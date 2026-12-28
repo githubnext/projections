@@ -5,6 +5,9 @@ using System.Collections.Generic;
 
 namespace Lib;
 
+public ref struct StackValue { public int F; }
+public struct StackResource { public void Dispose() { } }
+
 // Tuple element names: (x, y) here, (a, b) in A.
 public static class TupleMethodParameter { public static void M((int x, int y) p) { } }
 public class TupleConstructorParameter { public TupleConstructorParameter((int x, int y) p) { } }
@@ -87,3 +90,9 @@ public abstract unsafe class ConventionOrderAbstract { public abstract void M(de
 
 // Control: long here, int in A.
 public static class ControlReturn { public static long M() => 1; }
+
+// `scoped` parameters: removed from ScopedRemoved, added to the others, which A declares without it.
+public static class ScopedRemoved { public static Span<int> Make(ref int x) => default; }
+public static class ScopedAdded { public static Span<int> Make(scoped ref int x) => default; }
+public abstract class ScopedAddedAbstract { public abstract Span<int> Make(scoped ref int x); }
+public interface IScopedAdded { Span<int> Make(scoped ref int x); }

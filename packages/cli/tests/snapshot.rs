@@ -3244,7 +3244,7 @@ fn a_theme_colors_the_html_page_alone() {
     // A seed file's path is the -C directory's, wherever the command runs.
     fs::write(repo.path().join("site.json"), r##"{"light": {"background": "#eef6ff"}}"##).unwrap();
     let elsewhere = file("elsewhere.html");
-    let output = crate::support::projections()
+    let from_elsewhere = crate::support::projections()
         .arg("-C")
         .arg(repo.path())
         .args([
@@ -3261,7 +3261,7 @@ fn a_theme_colors_the_html_page_alone() {
         .env("PROJECTIONS_INSPECTOR_ASSETS", assets())
         .output()
         .unwrap();
-    succeeded(&output);
+    succeeded(&from_elsewhere);
     assert_eq!(
         export_data(Path::new(&elsewhere))["theme"],
         json!({"seed": {"light": {"background": "#eef6ff"}}})

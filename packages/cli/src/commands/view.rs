@@ -231,9 +231,7 @@ impl ViewShow {
         for path in [&mut self.document, &mut self.projections].into_iter().flatten() {
             *path = std::path::absolute(directory.join(&path)).unwrap_or_else(|_| directory.join(&path));
         }
-        if let Some(theme) = &mut self.theme {
-            *theme = crate::view::theme::in_directory(theme, directory);
-        }
+        self.theme = self.theme.take().map(|theme| crate::view::theme::in_directory(&theme, directory));
     }
 
     /// `open_projection`'s input.

@@ -4,6 +4,8 @@
 import type {Point} from './edge-arrows.js'
 import type {GlideBox, GlideItem} from './scope-glide.js'
 import {percentWhole} from './constants.js'
+import {redrawPresence} from './graph-transition/morph.js'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {glideCoverOutsideShare, glideCoverSlackPx} from './constants/glide-cover.js'
 
 const origin: Point = {x: 0, y: 0}
@@ -215,4 +217,14 @@ export function bandClips(shown: readonly (readonly Band[])[], height: number): 
     const held = previous && !alike(previous, bands) ? [{frame, clipPath: polygon(previous)}] : []
     return [...held, {frame, clipPath: polygon(bands)}]
   })
+}
+
+/**
+ * How present a block whose text the new view wraps differently is drawn, `mix` of the way through the change: as the
+ * old view wrapped it (`old`), fading out as a redrawn route does (`redrawPresence`), and as the new view wraps it,
+ * fading in after. Never both at once, so its two layouts never share a frame.
+ */
+export function rewrapPresence(mix: number, old: boolean): number {
+  if (old === showsAfter(mix)) return 0
+  return redrawPresence(mix)
 }

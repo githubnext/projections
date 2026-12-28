@@ -25,7 +25,12 @@ renderer has drawn it, moves each block from where it was to where it is:
   passes over it, so their text never runs through each other: one that arrives
   is revealed as the rows sliding past leave its place for good, and one that
   leaves is wiped where they have been. Played backwards, a departure draws the
-  arrival's frames.
+  arrival's frames. What a block covers is what it draws (its text and
+  pictures), not the whole of its box.
+- A block whose text the new view wraps onto other lines (a column drawn
+  narrower, say) is drawn again, as a route the kit can't morph is: its old wrap
+  moves with it and fades out, then its new wrap fades in, never both at once.
+  Its words never slide from one wrap to the other across the text around them.
 
 The glide measures where each block goes as the page is painted, after the kit's
 own layout fits (a token longer than its line, a replacement that wraps) have

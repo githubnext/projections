@@ -1,7 +1,8 @@
 // The scope cover page's script (scope-cover.spec.ts bundles it): a list that glides across a switch between Changes
 // and All (`useScopeGlide`), in which the rows both scopes draw slide past rows only All draws, which arrive where they
 // pass or leave from there; and a row above them that a kit layout fit (`layoutFit`) makes taller in All once each
-// commit is drawn, as a long token or a wrapping replacement does, before paint.
+// commit is drawn, as a long token or a wrapping replacement does, before paint; and below them a note whose words
+// All wraps onto more lines, as a narrower column does.
 import {createElement as h, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -65,6 +66,9 @@ function Fitted({scoped}: {scoped: boolean}) {
   )
 }
 
+/** The words of a note that both scopes draw, as tokens of their own. */
+const words = ['alpha', 'beta', 'gamma', 'delta', 'epsilon', 'zeta']
+
 /** The rows only All draws, between the fitted row and the two that slide past them. */
 const arriving = ['new-1', 'new-2', 'new-3']
 
@@ -83,6 +87,12 @@ function View({scoped}: {scoped: boolean}) {
       ...(scoped ? [] : arriving.map(row)),
       row('second'),
       row('third'),
+    ),
+    // Below the list, so it moves as the list grows: narrower in All, so its words wrap onto more lines there.
+    h(
+      'p',
+      {className: 'note', style: {width: scoped ? 360 : 180}},
+      ...words.flatMap((word, index) => [index ? ' ' : '', h('span', {key: word, className: 'word'}, word)]),
     ),
   )
 }

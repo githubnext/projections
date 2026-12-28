@@ -4,11 +4,12 @@
 // contents`, so the page's styles still reach it), among hidden stand-ins for its old siblings, clipped as it was, and
 // each of its own blocks placed where the old view had it, so it looks as it did.
 /* eslint-disable logical/inline-styles -- layout coordinates: each ghost is placed at the pixel position the old view measured. */
-import {departureFrames, type GlideBox} from '../scope-glide.js'
+import type {GlideBox} from '../scope-glide.js'
 import {departurePath, type GlidePath} from '../glide-cover.js'
 import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
 import {becameHidden, visibleHolder} from './glide-blocks.js'
 import {ghostClips} from './glide-covers.js'
+import {leaving} from './glide-rewrap.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
 /** What a ghost needs of the old view (`GlideCapture`). */
@@ -241,7 +242,8 @@ const placeable = (element: Node | undefined): element is HTMLElement | SVGEleme
 /**
  * Copies `element` into the copy of what it sat in (`frames`), in its place among its siblings, clipped as it was, and
  * places it where the old view had it. Returns the copy and its box. A copy that `moves`, or is `covered` (clipped as
- * it leaves, `GhostClips`), is clipped as it was by a mask, leaving its `clip-path` to that.
+ * it leaves, `GhostClips`), is clipped as it was by a mask, leaving its `clip-path` to that: one moving with what
+ * clipped it, or with itself (`follows`, as far as it goes, for a block drawn again), keeping the clip where it was on it.
  */
 function copyBlock(
   element: Element,
@@ -251,6 +253,7 @@ function copyBlock(
   ground: Ground,
   moves: boolean,
   covered: boolean,
+  follows: {x: number; y: number} | undefined,
 ): [HTMLElement | SVGElement, MaskAt | undefined] | undefined {
   const holder = frames.holder(element)
   if (!holder) return undefined
@@ -266,7 +269,7 @@ function copyBlock(
   if (!clip) return [ghost, undefined]
   // How far what made the clip has moved, as the page now draws it: the clip moves with it.
   const [then, now] = [captured.boxes.get(clip.holder), clip.holder.isConnected ? clip.holder.getBoundingClientRect() : undefined]
-  const moved = moves && then && now ? {x: now.x - then.x, y: now.y - then.y} : undefined
+  const moved = follows ?? (moves && then && now ? {x: now.x - then.x, y: now.y - then.y} : undefined)
   return [ghost, clipTo(ghost, was, clip.box, ground.scale, moves || covered ? (moved ?? still) : undefined)]
 }
 
@@ -316,7 +319,9 @@ function placeChildren(ghost: HTMLElement | SVGElement, element: Element, captur
  * Draws each block `captured` had that the new view drops (`departedBlocks`) as a ghost in `layer`: where the old view
  * had it, as present as it was drawn, under copies of what it sat in up to `root`, its own blocks where they were. Each
  * leaves for the fold that now presents it (`folds`, by its `data-entity-id`), where there is one, and draws only what
- * `clips` leaves of it. Returns the ghosts with their frames over `duration`.
+ * `clips` leaves of it. Each block whose text the new view wraps differently (`redrawn`, with where the new view puts
+ * it) is drawn as the old view wrapped it too, carried there and faded out before the block is drawn again
+ * (`rewrapFrames`). Returns the ghosts with their frames over `duration`.
  */
 export function drawGhosts(
   root: Element,
@@ -326,9 +331,10 @@ export function drawGhosts(
   duration: number,
   scale: {x: number; y: number},
   clips?: GhostClips,
+  redrawn: ReadonlyMap<Element, GlideBox> = new Map(),
 ): Ghost[] {
   const view = root.ownerDocument.defaultView
-  const departed = departedBlocks(captured, view ? {width: view.innerWidth, height: view.innerHeight} : undefined)
+  const departed = [...departedBlocks(captured, view ? {width: view.innerWidth, height: view.innerHeight} : undefined), ...redrawn.keys()]
   if (!departed.length) return []
   const {x, y} = layer.getBoundingClientRect()
   const ground = {origin: {x, y}, scale}
@@ -338,15 +344,13 @@ export function drawGhosts(
   const ghosts = departed.flatMap(element => {
     const was = captured.boxes.get(element)
     if (!was) return []
-    const id = element.getAttribute('data-entity-id')
-    const into = id === null ? undefined : folds.get(id)
-    const departure = departureFrames(was, into, duration)
+    const {into, departure, follows} = leaving(element, was, redrawn, folds, duration)
     const covered = clips?.(
       element,
       departurePath(was, into),
       departure.map(each => each.mix),
     )
-    const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, into !== undefined, covered !== undefined) ?? []
+    const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, into !== undefined, covered !== undefined, follows) ?? []
     if (!ghost) return []
     placed.push([ghost, was, scale])
     copies.push([ghost, element])

@@ -4,6 +4,7 @@ import type {Point} from '../edge-arrows.js'
 import type {GlideBox, GlideItem, GlideStep} from '../scope-glide.js'
 import {bandClips, denseMixes, glideStarts, shownBands, type BandClip, type GlidePath} from '../glide-cover.js'
 import {glideCoverSlackPx, glideCoverSteps} from '../constants/glide-cover.js'
+import {inkBoxes} from './glide-ink.js'
 import {glideLeastMovePx} from '../constants.js'
 
 /**
@@ -40,24 +41,27 @@ const within = (inner: GlideBox, outer: GlideBox) =>
   inner.x + inner.width <= outer.x + outer.width + glideCoverSlackPx &&
   inner.y + inner.height <= outer.y + outer.height + glideCoverSlackPx
 
-/** The blocks of a glide (`items`) both views draw that are drawn, with each one's path on screen. */
-export function glideMovers(items: readonly GlideItem<Element>[]): Mover[] {
+/**
+ * The blocks of a glide (`items`) both views draw that are drawn, with each one's path on screen, by what it draws
+ * (`inkBoxes`), leaving out what is drawn only late (`late`, a block drawn again), which passes over nothing.
+ */
+export function glideMovers(items: readonly GlideItem<Element>[], late: (element: Element) => boolean = () => false): Mover[] {
   const starts = glideStarts(items)
+  const ink = inkBoxes(late)
   const movers: Mover[] = []
-  const listed = new Map<Element, GlideItem<Element>>()
+  const listed = new Map<Element, GlidePath>()
   for (const item of items) {
     const start = starts.get(item.key)
     if (!item.was || item.own || !start || !item.now.width || !item.now.height || !drawn(item.key)) continue
+    const box = ink(item.key)
+    if (!box) continue
     const carrier = item.parent === undefined ? undefined : listed.get(item.parent)
-    const carried = carrier && starts.get(carrier.key)
-    // Its carrier stands for it only if it moves as the carrier does and stays inside it, never drawn past it.
+    // Its carrier stands for it only if it moves as the carrier does and draws inside it, never past it.
     const rigid =
-      carried !== undefined &&
-      carrier !== undefined &&
-      !travels({x: start.x - carried.x, y: start.y - carried.y}) &&
-      within(item.now, carrier.now)
-    listed.set(item.key, item)
-    movers.push({key: item.key, carrier: item.parent, rigid, path: {box: item.now, offset: start}})
+      carrier !== undefined && !travels({x: start.x - carrier.offset.x, y: start.y - carrier.offset.y}) && within(box, carrier.box)
+    const path = {box, offset: start}
+    listed.set(item.key, path)
+    movers.push({key: item.key, carrier: item.parent, rigid, path})
   }
   return movers
 }
@@ -129,6 +133,14 @@ export function arrivalClips(
   const path = {box: item.now, offset: starts.get(step.key) ?? {x: 0, y: 0}}
   const nested = (mover: Element) => mover.contains(step.key) || step.key.contains(mover)
   return coverKeyframes(movers, path, mixes, true, nested)
+}
+
+/**
+ * Whether `mover` moves with what is drawn leaving of the block `element` the old view drew (`parents`, each block's
+ * holder then): it is the block, holds it, or held it.
+ */
+export function leavesWith(parents: ReadonlyMap<Element, Element>, element: Element, mover: Element): boolean {
+  return mover === element || element.contains(mover) || heldBy(parents, element, mover)
 }
 
 /**

@@ -15,7 +15,8 @@ import {holdAnchor} from './glide-anchor.js'
 import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
-import {arrivalClips, coverKeyframes, glideMovers, heldBy} from './glide-covers.js'
+import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
+import {carriedWithin, redrawnAt, rewrapAnimations, rewrappedBlocks, textLines} from './glide-rewrap.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -40,6 +41,8 @@ export interface GlideCapture {
   clips: ReadonlySet<Element>
   /** How present each block was drawn: its opacity, as it was then, times that of each block it sat in. */
   opacities: ReadonlyMap<Element, number>
+  /** Where the lines of each block holding text of its own fell in it (`textLines`): a block drawn again where they move. */
+  lines: ReadonlyMap<Element, readonly GlideBox[]>
 }
 
 const box = (element: Element): GlideBox | undefined => {
@@ -81,6 +84,7 @@ export function captureGlide(root: Element): GlideCapture | undefined {
   const attributes = new Map<Element, (readonly [string, string])[]>()
   const clips = new Set<Element>()
   const opacities = new Map<Element, number>()
+  const lines = new Map<Element, GlideBox[]>()
   for (const {element, parent} of found) {
     const holder = parent ?? root
     parents.set(element, holder)
@@ -97,6 +101,8 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     const drawn = box(element)
     if (!drawn) continue
     boxes.set(element, drawn)
+    const laid = textLines(element, drawn)
+    if (laid.length) lines.set(element, laid)
     ids.set(element, element.getAttribute('data-entity-id'))
     for (const id of presents(element)) folds.set(id, drawn)
   }
@@ -104,7 +110,7 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     root,
     [...root.attributes].map(({name, value}) => [name, value] as const),
   )
-  const capture = {boxes, ids, folds, parents, children, attributes, clips, opacities}
+  const capture = {boxes, ids, folds, parents, children, attributes, clips, opacities, lines}
   heldWhole.set(capture, unmeasured(page.whole))
   return capture
 }
@@ -170,19 +176,33 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     drawn.set(element, item)
     items.push(item)
   }
-  const {steps, duration} = planGlide(items)
+  // A block whose text the new view wraps differently is drawn again, its old wrap leaving as the new one arrives, and
+  // what it holds is carried with it rather than moved from one wrap to the other.
+  const rewrapped = rewrappedBlocks(items, captured.lines)
+  const planned = carriedWithin(items, rewrapped)
+  const plannedBy = new Map(planned.map(item => [item.key, item]))
+  const {steps, duration} = planGlide(planned)
   // What moves past what arrives or leaves, which is drawn over it: each of those shows only what none passes over.
-  const movers = glideMovers(items)
+  // A redrawn block is drawn late, as an arrival is, so it passes over nothing.
+  const movers = glideMovers(planned, element => rewrapped.some(block => block.contains(element)))
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
-  const tables = tableClips(items, duration)
-  const reveals = tableReveals(tables, items, steps, duration)
+  const tables = tableClips(planned, duration)
+  const reveals = tableReveals(tables, planned, steps, duration)
   // Each block the new view drops, drawn leaving: into the fold that now presents it, where one does.
   const folds = new Map<string, GlideBox>()
   for (const {key, now} of items) for (const id of presents(key)) folds.set(id, now)
   const layer = ghostLayer(root, captured)
-  const ghosts = drawGhosts(root, layer, captured, folds, duration, drawnScale(root), (element, path, mixes) =>
-    coverKeyframes(movers, path, mixes, false, mover => heldBy(captured.parents, element, mover)),
+  const redrawn = redrawnAt(rewrapped, plannedBy)
+  const ghosts = drawGhosts(
+    root,
+    layer,
+    captured,
+    folds,
+    duration,
+    drawnScale(root),
+    (element, path, mixes) => coverKeyframes(movers, path, mixes, false, mover => leavesWith(captured.parents, element, mover)),
+    redrawn,
   )
   if (!ghosts.length) layer.remove()
   if (!steps.length && !ghosts.length) return
@@ -213,7 +233,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     leaving.add(animation)
     animations.push(animation)
   }
-  const starts = glideStarts(items)
+  const starts = glideStarts(planned)
   const mixes = glideMixes(duration)
   for (const step of steps) {
     const own = step.arrives ? Number(getComputedStyle(step.key).opacity) : 1
@@ -239,11 +259,12 @@ export function playGlide(root: Element, captured: GlideCapture): void {
           timing,
         ),
       )
-      const clips = arrivalClips(movers, step, drawn.get(step.key), starts, mixes)
+      const clips = arrivalClips(movers, step, plannedBy.get(step.key), starts, mixes)
       if (clips) animations.push(step.key.animate(clips, timing))
     }
   }
-  animations.push(...tableClipAnimations(tables, items, duration))
+  animations.push(...rewrapAnimations(rewrapped, plannedBy, movers, starts, mixes, duration))
+  animations.push(...tableClipAnimations(tables, planned, duration))
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,
   // replaced or dropped), so no hold outlives the glide.

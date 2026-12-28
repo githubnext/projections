@@ -142,7 +142,8 @@ These steps take no input from a model, from logs or from issue text:
   agent can't change those commits to close an open failure early.
 - **Updating open pull requests' branches** after an issue closes: every open
   pull request from this repository (not a fork) whose latest Projections run
-  failed, through the REST `update-branch` endpoint.
+  failed in one of the jobs the issue names, through the REST `update-branch`
+  endpoint. A pull request that failed for its own reasons is left alone.
 - **Starting the agent**, as above.
 
 ### Identity and permissions

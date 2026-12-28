@@ -111,8 +111,9 @@ nothing extra. A break can sit on `main` for up to a day before anyone sees it.
 runners are free, rather than on a schedule.
 
 - What it buys:
-  - A break is found within about one full run (about 1 hour 45 minutes) of its
-    merge on a busy day, not the next morning.
+  - A break is found within one or two full runs of its merge (about 1 hour 45
+    minutes each, so at most about 3½ hours) on a busy day, not the next
+    morning: a merge that lands just after a run starts waits for the next one.
   - Each run covers fewer merges, so attribution narrows faster.
   - It uses capacity that would otherwise sit idle, and stops by itself when
     nothing merges.

@@ -1,4 +1,4 @@
-import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {flushSync} from 'react-dom'
 import {fitScale, type ScrollStart} from '@githubnext/projections-renderer-kit'
 import {
@@ -35,7 +35,7 @@ import {schemaDrawn} from './drawn.js'
 import type {SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
 import {morphMs, morphPhase, morphSchemaFrame} from './morph.js'
-import {useNaturalHeight, useViewSize} from './view-size.js'
+import {frameHeight, useNaturalHeight, useStageBox, useViewSize} from './view-size.js'
 import {FoldAliases} from './mass-folds.js'
 import {moveMs, moveFrames, openingOpacity} from './constants.js'
 
@@ -101,6 +101,16 @@ function useFrameMorph(frame: SchemaFrame, layout: unknown, document: unknown, r
   // How far the cards themselves have moved (`morphPhase`): the kept view moves the drawing on their clock.
   const moved = current ? morphPhase(current.from, frame, current.mix).move : 1
   return [shown, current !== undefined, moved]
+}
+
+/**
+ * The tags' style while the schema moves: drawn from the foot of the frame they glide from (`SchemaFrame.tagsTop`), and
+ * offset with the drawing by the kept view (`kept`). A transform, not a margin: the stage stays the size of the layout
+ * it moves to, so nothing it centres or scrolls by changes during the move or as it settles.
+ */
+function tagsStyle(frame: SchemaFrame, kept: CSSProperties): CSSProperties {
+  if (frame.tagsTop === undefined) return kept
+  return {transform: `${kept.transform ?? ''} translateY(${frame.tagsTop - frame.height}px)`.trim()}
 }
 
 /**
@@ -234,6 +244,12 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const hold = useHeldScale(props.scope ? 'changes' : 'all', drawnScale, fit, {switching: false, moving})
   const {zoom, scale, keep} = useStageZoom(view, props.onAction, fit, {floor, start, ...(hold ? {hold} : {})})
   if (drawnScale !== scale) setDrawnScale(scale)
+  // The zoom box, and a content-sized host's stage, take their size in the commit they are drawn in, before the kept
+  // view measures the stage.
+  const zoomBox = useRef<HTMLDivElement>(null)
+  const frameBox = useRef<HTMLDivElement>(null)
+  const cap = useStageHeightCap()
+  useStageBox({view, frame: frameBox, zoom: zoomBox, content, scale, sized: sizing === 'content', padding: stage?.padding, cap})
   // The card in view stays where it is on screen across the switch while the rest move around it (the kit's
   // `useKeptView`): the stage scrolls to the new layout as it lands, and the drawing is drawn back where it was, by
   // what the cards have yet to move.
@@ -250,15 +266,13 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
     },
     keep,
   )
-  const kept = keptViewStyle(camera.offset, {moving, mix: moved})
-  // A content-sized host gets the schema's own height; zoomed in, the height it is drawn at, up to the room the host
-  // allows (its stage-max-height, else the protocol's maximum), so the stage grows into the page before it pans.
-  const cap = useStageHeightCap()
-  useFrameFill(
-    natural === undefined || !stage
-      ? undefined
-      : Math.ceil(Math.max(natural, Math.min(natural * scale, (cap ?? rendererLimits.maxHeight) - stage.padding)) + stage.padding),
-  )
+  // The kept view measures its offset on screen; the canvas is drawn in the scaled content, so it's offset in its units.
+  const kept = keptViewStyle(camera.offset && scale > 0 ? {x: camera.offset.x / scale, y: camera.offset.y / scale} : undefined, {
+    moving,
+    mix: moved,
+  })
+  // A content-sized host gets the schema's own height (`frameHeight`).
+  useFrameFill(natural === undefined || !stage ? undefined : frameHeight(natural, scale, stage.padding, cap))
   useContentAspect(natural !== undefined && natural !== 0 ? width / natural : undefined)
   useEffect(() => {
     if (props.selectedId === null) return
@@ -277,70 +291,73 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
       data-zoom={zoom}
       data-diff={diff ? '' : undefined}
       data-moving={moving ? '' : undefined}
+      data-moved={moving ? moved : undefined}
     >
       {text.probe}
-      <div className="database-zoom" style={{width: width * scale, height: natural === undefined ? undefined : natural * scale}}>
-        <div
-          className="database-content"
-          ref={content}
-          data-scale={scale}
-          style={{width, transform: scale === 1 ? undefined : `scale(${scale})`}}
-        >
-          {empty && <EmptyDomain>No database entities in this {props.comparing ? 'comparison' : 'extraction'}.</EmptyDomain>}
-          {!empty && (
-            <p className="sr-only" role="status">
-              {tableCount} tables, {linkCount} relationships shown.
-            </p>
-          )}
-          {/* Kept while a step has no tables, so the framing never changes while scrubbing, and while a move to a view
+      <div className="database-frame" ref={frameBox}>
+        <div className="database-zoom" ref={zoomBox} style={{width: width * scale}}>
+          <div
+            className="database-content"
+            ref={content}
+            data-scale={scale}
+            style={{width, transform: scale === 1 ? undefined : `scale(${scale})`}}
+          >
+            {empty && <EmptyDomain>No database entities in this {props.comparing ? 'comparison' : 'extraction'}.</EmptyDomain>}
+            {!empty && (
+              <p className="sr-only" role="status">
+                {tableCount} tables, {linkCount} relationships shown.
+              </p>
+            )}
+            {/* Kept while a step has no tables, so the framing never changes while scrubbing, and while a move to a view
               with none still draws the tables leaving it (drawn past the new view's bounds as they fade). */}
-          {(frame.height > 0 || frame.tables.length > 0 || frame.links.length > 0) && (
-            <div className="database-canvas" ref={canvas} style={{width: frame.width, height: frame.height, ...kept}}>
-              <GroupOutlines groups={frame.groups ?? []} width={frame.width} height={frame.height} />
-              <svg className="database-links" width={frame.width} height={frame.height} role="group" aria-label="Relationships">
-                {frame.links.map((link, index) => (
-                  <Link
-                    key={link.key}
-                    link={link}
+            {(frame.height > 0 || frame.tables.length > 0 || frame.links.length > 0) && (
+              <div className="database-canvas" ref={canvas} style={{width: frame.width, height: frame.height, ...kept}}>
+                <GroupOutlines groups={frame.groups ?? []} width={frame.width} height={frame.height} />
+                <svg className="database-links" width={frame.width} height={frame.height} role="group" aria-label="Relationships">
+                  {frame.links.map((link, index) => (
+                    <Link
+                      key={link.key}
+                      link={link}
+                      props={props}
+                      name={linkName(link)}
+                      focusable={frame.links.findIndex(other => other.relationship === link.relationship) === index}
+                      diff={diff}
+                      crosses={crossings.get(link.key) ?? []}
+                    />
+                  ))}
+                  <g aria-hidden="true">
+                    {raisedLinks(frame.links, props).map(link => (
+                      <RaisedLink key={link.key} link={link} props={props} />
+                    ))}
+                  </g>
+                </svg>
+                <GroupHeadings groups={frame.groups ?? []} width={frame.width} height={frame.height} />
+                {frame.tables.map(table => (
+                  <Table
+                    key={table.change.id}
+                    table={table}
                     props={props}
-                    name={linkName(link)}
-                    focusable={frame.links.findIndex(other => other.relationship === link.relationship) === index}
                     diff={diff}
-                    crosses={crossings.get(link.key) ?? []}
+                    wrap={(union ?? transition!).lines}
+                    grouped={grouped}
                   />
                 ))}
-                <g aria-hidden="true">
-                  {raisedLinks(frame.links, props).map(link => (
-                    <RaisedLink key={link.key} link={link} props={props} />
-                  ))}
-                </g>
-              </svg>
-              <GroupHeadings groups={frame.groups ?? []} width={frame.width} height={frame.height} />
-              {frame.tables.map(table => (
-                <Table
-                  key={table.change.id}
-                  table={table}
-                  props={props}
-                  diff={diff}
-                  wrap={(union ?? transition!).lines}
-                  grouped={grouped}
-                />
-              ))}
-              <svg className="database-links database-arrowheads" width={frame.width} height={frame.height} aria-hidden="true">
-                {/* A many-to-many relationship has no principal to point at. */}
-                {frame.links
-                  .filter(link => link.type !== 'many-to-many')
-                  .map(link => (
-                    <LinkHead key={link.key} link={link} props={props} />
-                  ))}
-              </svg>
+                <svg className="database-links database-arrowheads" width={frame.width} height={frame.height} aria-hidden="true">
+                  {/* A many-to-many relationship has no principal to point at. */}
+                  {frame.links
+                    .filter(link => link.type !== 'many-to-many')
+                    .map(link => (
+                      <LinkHead key={link.key} link={link} props={props} />
+                    ))}
+                </svg>
+              </div>
+            )}
+            {/* While the schema moves, the tags glide with its foot (`SchemaFrame.tagsTop`), offset with it by the kept view. */}
+            <div style={tagsStyle(frame, kept)}>
+              <DatabaseTags transition={tagSource} frame={frame} props={props} minWidth={frame.width} />
             </div>
-          )}
-          {/* While the schema moves, the tags glide with its foot (`SchemaFrame.tagsTop`), offset with it by the kept view. */}
-          <div style={{...(frame.tagsTop === undefined ? {} : {marginTop: frame.tagsTop - frame.height}), ...kept}}>
-            <DatabaseTags transition={tagSource} frame={frame} props={props} minWidth={frame.width} />
+            <Notice shown={Math.min(tagLimit, tagSource.tags.length)} total={tagSource.tags.length} noun="keys and indexes" />
           </div>
-          <Notice shown={Math.min(tagLimit, tagSource.tags.length)} total={tagSource.tags.length} noun="keys and indexes" />
         </div>
       </div>
     </div>

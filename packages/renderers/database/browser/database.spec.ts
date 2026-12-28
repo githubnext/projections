@@ -849,24 +849,81 @@ for (const width of [1440, 390]) {
   })
 }
 
+/** One painted frame of a scope switch: the move's share of the way (`data-moved`, 1 at rest after it), and each opaque card's place. */
+interface SwitchFrame {
+  moved: number | undefined
+  cards: Record<string, {x: number; y: number; width: number}>
+}
+
+/**
+ * Where a scope switch moves the picture other than by its own move: each card drawn whole is, in every frame from the
+ * one before the switch to the one after it, where the move's share of the way (`data-moved`) puts it, on the straight
+ * line from its first place to its last. The cards' boxes and the kept view's offset are both linear in that share,
+ * so anything else (a scroll, the schema re-centred in its stage, a host's late resize) is a jump of the whole picture.
+ * Returns, largest first, each card's farthest frame off its line by more than `tolerance` CSS px, in each switch.
+ */
+function framingJumps(frames: readonly SwitchFrame[], tolerance: number): string[] {
+  const problems: {off: number; text: string}[] = []
+  // Each switch: the frames it moves in, with the frame at rest either side (share 0 before, 1 after).
+  const runs: [number, number][] = []
+  frames.forEach((frame, index) => {
+    const moving = frame.moved !== undefined
+    const run = runs.at(-1)
+    if (moving && run?.[1] === index - 1) run[1] = index
+    else if (moving) runs.push([index, index])
+  })
+  for (const [number, [first, last]] of runs.entries()) {
+    const window = frames.slice(Math.max(0, first - 1), last + 2).map((frame, index, all) => ({
+      ...frame,
+      share: frame.moved ?? (index === 0 ? 0 : 1),
+      at: index === all.length - 1 ? 'settled' : `${index}`,
+    }))
+    const ids = new Set(window.flatMap(frame => Object.keys(frame.cards)))
+    for (const id of ids) {
+      const seen = window.flatMap(frame => {
+        const card = frame.cards[id]
+        return card ? [{share: frame.share, at: frame.at, card}] : []
+      })
+      const start = seen.reduce((a, b) => (b.share < a.share ? b : a))
+      const end = seen.reduce((a, b) => (b.share > a.share ? b : a))
+      const span = end.share - start.share
+      let worst = {off: 0, at: ''}
+      for (const {share, at, card} of seen) {
+        const t = span > 0 ? (share - start.share) / span : 0
+        const off = Math.hypot(
+          card.x - (start.card.x + (end.card.x - start.card.x) * t),
+          card.y - (start.card.y + (end.card.y - start.card.y) * t),
+        )
+        if (off > worst.off) worst = {off, at}
+      }
+      if (worst.off > tolerance) {
+        problems.push({off: worst.off, text: `switch ${number + 1}, frame ${worst.at}: ${id} ${Math.round(worst.off)} px off its move`})
+      }
+    }
+  }
+  return problems.toSorted((a, b) => b.off - a.off).map(problem => problem.text)
+}
+
 for (const width of [1440, 390]) {
-  test(`sql-commerce at ${width}px: switching Changes → All → Changes paints every frame at one scale, each card at one width`, async ({
+  test(`sql-commerce at ${width}px: switching Changes → All → Changes paints every frame at one scale, each card at one width, and never moves the picture but by the move`, async ({
     page,
   }) => {
     await page.setViewportSize({width, height: 900})
     await recordPaintedScales(page, '.database-content')
-    // Each card's on-screen width before every paint: a card's text never changes size, so neither may its box.
+    // Before every paint: the move's share of the way and each card drawn whole, with its place and width on screen.
     await page.context().addInitScript(() => {
-      const widths: Record<string, number[]> = {}
-      Object.assign(globalThis, {cardWidths: widths})
+      const frames: {moved: number | undefined; cards: Record<string, {x: number; y: number; width: number}>}[] = []
+      Object.assign(globalThis, {switchFrames: frames})
       const record = () => {
+        const view = document.querySelector<HTMLElement>('.database-view')
+        const cards: Record<string, {x: number; y: number; width: number}> = {}
         for (const card of document.querySelectorAll<HTMLElement>('.database-table')) {
-          if (Number(getComputedStyle(card).opacity) < 0.01) continue
-          const id = card.dataset.entityId ?? ''
-          const seen = widths[id] ?? []
-          const drawn = Math.round(card.getBoundingClientRect().width * 2) / 2
-          if (!seen.includes(drawn)) widths[id] = [...seen, drawn]
+          if (Number(getComputedStyle(card).opacity) < 0.99) continue
+          const box = card.getBoundingClientRect()
+          cards[card.dataset.entityId ?? ''] = {x: box.left, y: box.top, width: box.width}
         }
+        const moved = view?.dataset.moved
+        if (view) frames.push({moved: moved === undefined ? undefined : Number(moved), cards})
         requestAnimationFrame(record)
       }
       requestAnimationFrame(record)
@@ -886,6 +943,11 @@ for (const width of [1440, 390]) {
       await expect(view).not.toHaveAttribute('data-moving')
     }
     await expect(renderer.frame.locator('.database-table').first()).toBeVisible()
+    // From here: what opening drew isn't the switch's.
+    await renderer.frame.locator('body').evaluate(() => {
+      const recorded: unknown = Reflect.get(globalThis, 'switchFrames')
+      if (Array.isArray(recorded)) recorded.splice(0, recorded.length - 1)
+    })
     await renderer.filter({query: '', changesOnly: false, ids: null, scope: null})
     await settled()
     await renderer.filter({query: '', changesOnly: true, ids: null})
@@ -894,10 +956,21 @@ for (const width of [1440, 390]) {
     const {scales} = await paintedScales(page, renderer.frame)
     const drawn = scales.map(Number)
     expect(Math.max(...drawn) / Math.min(...drawn), `the view never zooms across the switch: ${scales.join(', ')}`).toBeLessThan(1.001)
-    const widths = await renderer.frame.locator('body').evaluate(() => {
-      const recorded: unknown = Reflect.get(globalThis, 'cardWidths')
-      return typeof recorded === 'object' && recorded !== null ? Object.entries(recorded) : []
+    const frames = await renderer.frame.locator('body').evaluate((): SwitchFrame[] => {
+      const recorded: unknown = Reflect.get(globalThis, 'switchFrames')
+      return Array.isArray(recorded) ? recorded.filter((frame): frame is SwitchFrame => typeof frame === 'object' && frame !== null) : []
     })
-    expect(widths.filter(([, seen]) => Array.isArray(seen) && seen.length > 1)).toEqual([])
+    expect(frames.filter(frame => frame.moved !== undefined).length, 'both switches move over several frames').toBeGreaterThan(8)
+    // A card's text never changes size, so neither may its box.
+    const widths = new Map<string, Set<number>>()
+    for (const frame of frames) {
+      for (const [id, card] of Object.entries(frame.cards)) {
+        widths.set(id, (widths.get(id) ?? new Set()).add(Math.round(card.width * 2) / 2))
+      }
+    }
+    expect([...widths].filter(([, seen]) => seen.size > 1).map(([id, seen]) => `${id}: ${[...seen].join(', ')}`)).toEqual([])
+    // A pixel and a half: rounding of the card's box and of the offset to device pixels, and the move's share as
+    // rendered; a re-framing of the picture is tens to thousands of pixels.
+    expect(framingJumps(frames, 1.5).slice(0, 12)).toEqual([])
   })
 }

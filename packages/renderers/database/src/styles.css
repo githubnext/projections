@@ -1,21 +1,4 @@
 /*
- * Fills the frame (the kit's `useFrameFill`) and centres the schema, fitted to the stage inside the kit's stage padding
- * (`pk-stage`, the same on all four sides); a zoomed schema scrolls. `.database-zoom` takes the schema's drawn (scaled)
- * size and `.database-content` is the schema at its own size.
- */
-.database-view {
-  overflow: auto;
-  display: flex;
-  flex-direction: column;
-}
-.database-zoom {
-  margin: auto;
-  flex: none;
-}
-.database-content {
-  transform-origin: 0 0;
-}
-/*
  * Geometry here must match src/text.ts (`textMetrics`, `defaultChrome`): 38px one-line headers, rows of 16px lines with
  * 8px padding. Every name, type, key and value is data, shown whole: the layout measures it in these fonts, sizes cards
  * to fit it on one line where the frame has room, and otherwise wraps it at its <wbr> break points and grows the row.

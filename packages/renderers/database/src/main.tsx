@@ -1,4 +1,5 @@
 import '@githubnext/projections-renderer-kit/react.css'
+import './stage.css'
 import './styles.css'
 import './lines.css'
 import './groups.css'

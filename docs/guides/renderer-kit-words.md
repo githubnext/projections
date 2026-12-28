@@ -2,11 +2,14 @@
 
 The kit's components show a few fixed words of their own: the status words
 (Added, Removed, Modified, Renamed), a table's Change heading, an absent
-revision's titles, the graph canvas's empty states and the like. Each is one
-whole message in one catalog, `kitMessages`, with a stable ID (`status.added`,
-`table.change-heading`, `absent.not-in-revision`) and its English default;
-`KitMessageId` names every ID. A kit renderer words any of them its own way with
-`MountOptions.messages`, and every ID it leaves out stays English:
+revision's titles, the graph canvas's empty states and the like, and one sign:
+the arrow an inline diff draws between a removed value and the added value that
+replaces it (`inline-diff.replaced-by`, `→`), which a right-to-left renderer may
+turn around. Each is one whole message in one catalog, `kitMessages`, with a
+stable ID (`status.added`, `table.change-heading`, `absent.not-in-revision`) and
+its English default; `KitMessageId` names every ID. A kit renderer words any of
+them its own way with `MountOptions.messages`, and every ID it leaves out stays
+English:
 
 ```tsx
 import type {ViewOptions} from '@githubnext/projections-sdk/kit/react'
@@ -54,6 +57,13 @@ each is listed as a whole sentence with its arguments:
   `{first} and {second}`, and `{first}, {second} and {last}` for more. The kit's
   own renamed and changed status is a whole message
   (`status.renamed-and-modified`), never two words joined.
+
+Until the kit has that message format
+([#1903](https://github.com/githubnext/projections/issues/1903)), translating
+`nouns` or the no-changes words gives sentences in two languages. `NoChanges`
+draws a translated `no-changes.explanation` under the English heading
+`No {noun} changes`, and the host's summary bar and PNG footer put translated
+nouns inside English sentences, such as `1 servicio added`.
 
 Words a renderer declares to the host and words the kit measures for layout
 can't be replaced yet either: the zoom and sort controls' labels (`Zoom in`,

@@ -67,6 +67,7 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
         reaches: "Maven or Gradle repositories, and the services the application's configuration names (it starts the application)",
         kind: NetworkKind::Application,
         offline: Offline::Unavailable(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),
+        remote_only: false,
     })
 }
 
@@ -212,8 +213,12 @@ fn snapshot(cx: &Context, snapshot: &str, schema: &str) -> Result<Value> {
     if !cx.subject_exists(snapshot)? {
         return Ok(projections_extractor_sdk::extraction(schema, vec![], vec![], None));
     }
+    // A writer wrote it, exact numbers and all, which this extractor's own writer writes again.
     read_json(cx.root(), snapshot)
-        .and_then(|value| projections_extractor_sdk::exported(value, schema))
+        .and_then(|mut value| {
+            projections_extractor_sdk::numbers::read_written(&mut value);
+            projections_extractor_sdk::exported(value, schema)
+        })
         .map_err(|error| failing(UNREADABLE, Some(snapshot), error))
 }
 

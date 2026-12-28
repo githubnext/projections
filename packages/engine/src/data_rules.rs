@@ -4,7 +4,7 @@
 //! requires it to equal `packages/schemas/fixtures/data-rules.json`.
 
 use crate::model::{Datum, Fields, ItemRef};
-use crate::{Failure, fail, pointer};
+use crate::{Failure, Path, fail_at};
 
 /// The value a field must hold.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,6 +61,11 @@ pub struct Field {
     pub name: &'static str,
     pub field_type: FieldType,
     pub required: bool,
+    /// Whether the field holds a value in its ecosystem's own idiom for
+    /// presentation, beside the structured fields a comparison judges, so a
+    /// difference in it is never a change (decision 0074). Only a rule's
+    /// top-level fields are marked.
+    pub presentation: bool,
 }
 
 /// Fields of the `data` of the items of one collection, in one schema, of the
@@ -81,6 +86,16 @@ const fn field(name: &'static str, field_type: FieldType, required: bool) -> Fie
         name,
         field_type,
         required,
+        presentation: false,
+    }
+}
+
+/// An optional top-level field that only shows facts the item holds
+/// elsewhere (decision 0074).
+const fn presentation(name: &'static str, field_type: FieldType) -> Field {
+    Field {
+        presentation: true,
+        ..field(name, field_type, false)
     }
 }
 
@@ -133,7 +148,10 @@ pub const DATA_RULES: &[DataRule] = &[
         vocabulary: None,
         collection: "entities",
         kinds: None,
-        fields: &[field("contract", Record(&api::CONTRACT), false)],
+        fields: &[
+            field("contract", Record(&api::CONTRACT), false),
+            presentation("written", Array(&Record(&api::WRITTEN_FRAGMENT))),
+        ],
     },
     DataRule {
         schema: "database/v0",
@@ -349,10 +367,10 @@ pub const DATA_RULES: &[DataRule] = &[
     },
 ];
 
-fn text(value: &Datum, path: &str, nonempty: bool) -> Result<(), Failure> {
+fn text(value: &Datum, path: &Path, nonempty: bool) -> Result<(), Failure> {
     match value.as_str() {
         Some(value) if !nonempty || !value.trim().is_empty() => Ok(()),
-        _ => Err(fail(
+        _ => Err(fail_at(
             "invalid-type",
             path,
             if nonempty {
@@ -365,9 +383,9 @@ fn text(value: &Datum, path: &str, nonempty: bool) -> Result<(), Failure> {
 }
 
 /// Checks a number; every number is finite.
-pub(crate) fn number(value: &Datum, path: &str, nonnegative: bool) -> Result<(), Failure> {
+fn number(value: &Datum, path: &Path, nonnegative: bool) -> Result<(), Failure> {
     if !value.as_f64().is_some_and(|n| !nonnegative || n >= 0.0) {
-        return Err(fail(
+        return Err(fail_at(
             "invalid-domain-value",
             path,
             if nonnegative {
@@ -380,34 +398,34 @@ pub(crate) fn number(value: &Datum, path: &str, nonnegative: bool) -> Result<(),
     Ok(())
 }
 
-fn array<'a>(value: &'a Datum, path: &str) -> Result<&'a [Datum], Failure> {
+fn array<'a>(value: &'a Datum, path: &Path) -> Result<&'a [Datum], Failure> {
     match value {
         Datum::Array(items) => Ok(items),
-        _ => Err(fail("invalid-type", path, "Expected an array")),
+        _ => Err(fail_at("invalid-type", path, "Expected an array")),
     }
 }
 
-fn check(value: &Datum, field_type: FieldType, path: &str) -> Result<(), Failure> {
+fn check(value: &Datum, field_type: FieldType, path: &Path) -> Result<(), Failure> {
     match field_type {
         Text => text(value, path, true),
         String => text(value, path, false),
         Number => number(value, path, false),
         Nonnegative => number(value, path, true),
         Boolean if matches!(value, Datum::Bool(_)) => Ok(()),
-        Boolean => Err(fail("invalid-domain-value", path, "Expected a boolean")),
+        Boolean => Err(fail_at("invalid-domain-value", path, "Expected a boolean")),
         NullableString if *value == Datum::Null => Ok(()),
-        NullableString => text(value, path, false).map_err(|_| fail("invalid-type", path, "Expected a string or null")),
+        NullableString => text(value, path, false).map_err(|_| fail_at("invalid-type", path, "Expected a string or null")),
         Strings => {
             for (index, item) in array(value, path)?.iter().enumerate() {
-                text(item, &pointer(path, &index.to_string()), false)?;
+                text(item, &path.index(index), false)?;
             }
             Ok(())
         }
         Object if value.as_object().is_some() => Ok(()),
-        Object => Err(fail("invalid-type", path, "Expected an object")),
+        Object => Err(fail_at("invalid-type", path, "Expected an object")),
         Enum(values) => match value.as_str() {
             Some(text) if values.contains(&text) => Ok(()),
-            _ => Err(fail(
+            _ => Err(fail_at(
                 "invalid-domain-value",
                 path,
                 &format!(
@@ -418,19 +436,21 @@ fn check(value: &Datum, field_type: FieldType, path: &str) -> Result<(), Failure
         },
         Array(items) => {
             for (index, item) in array(value, path)?.iter().enumerate() {
-                check(item, *items, &pointer(path, &index.to_string()))?;
+                check(item, *items, &path.index(index))?;
             }
             Ok(())
         }
         Record(record) => {
-            let object = value.as_object().ok_or_else(|| fail("invalid-type", path, "Expected an object"))?;
+            let object = value
+                .as_object()
+                .ok_or_else(|| fail_at("invalid-type", path, "Expected an object"))?;
             if let Some(key) = object
                 .keys()
                 .find(|key| !record.fields.iter().any(|field| field.name == key.as_str()))
             {
-                return Err(fail(
+                return Err(fail_at(
                     "unknown-field",
-                    &pointer(path, key),
+                    &path.key(key),
                     &format!("`{}` has no field `{key}`", record.name),
                 ));
             }
@@ -441,12 +461,12 @@ fn check(value: &Datum, field_type: FieldType, path: &str) -> Result<(), Failure
 
 /// Checks the typed fields of an object at `path`: each present field has
 /// its type, and every required field is present.
-fn check_fields(object: &Fields, fields: &[Field], path: &str) -> Result<(), Failure> {
+fn check_fields(object: &Fields, fields: &[Field], path: &Path) -> Result<(), Failure> {
     for field in fields {
         match object.get(field.name) {
-            Some(value) => check(value, field.field_type, &pointer(path, field.name))?,
+            Some(value) => check(value, field.field_type, &path.key(field.name))?,
             // Never a nullable string: the rules make those optional.
-            None if field.required => check(&Datum::Null, field.field_type, &pointer(path, field.name))?,
+            None if field.required => check(&Datum::Null, field.field_type, &path.key(field.name))?,
             None => {}
         }
     }
@@ -455,9 +475,9 @@ fn check_fields(object: &Fields, fields: &[Field], path: &str) -> Result<(), Fai
 
 /// Checks one item's `data` against every rule of its schema, declared
 /// vocabularies, collection and kind. `path` is the item's path.
-pub(crate) fn check_data(schema: &str, vocabularies: &[&str], item: &ItemRef, path: &str) -> Result<(), Failure> {
+pub(crate) fn check_data(schema: &str, vocabularies: &[&str], item: &ItemRef, path: &Path) -> Result<(), Failure> {
     let collection = item.collection.name();
-    let data_path = pointer(path, "data");
+    let data_path = path.key("data");
     for rule in DATA_RULES.iter().filter(|rule| {
         rule.schema == schema
             && rule.vocabulary.is_none_or(|vocabulary| vocabularies.contains(&vocabulary))

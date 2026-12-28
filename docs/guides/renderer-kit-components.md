@@ -57,8 +57,8 @@ not have to reinvent change emphasis, legends, summary bars, or styling rules:
   summary or statistics row—just name your kinds and provide any domain facts:
   - **Kinds:** pass `nouns` in view `options` or `mountRenderer`
     (`MountOptions.nouns`: `{kind: {singular, plural}}`, `false` to hide a
-    kind's count (structural kinds like `contains`), or `relationships:kind` for
-    a single collection; listed kinds come first in order, and kinds with
+    kind's count (structural kinds like `contains`), `relationships:kind` for
+    one collection, `parent` to [place](summary-bar-order.md) it, and kinds with
     identical names merge into one figure). To count a kind's items by a key, so
     items that share one count once, give it a `SummaryKindCount`:
     `{'tool-schema': {noun: {singular: 'tool', plural: 'tools'}, distinct: item => item.data?.name}}`
@@ -117,7 +117,7 @@ Every other container showing changes inside it (an added or removed card
 holding changed parts, a `Group` or graph boundary wrapping changed items
 (`boundariesHoldingChanges`), and an item changed two ways, whose status words
 differ in hue, `pk-mixed-change`) stays neutral: no fill, a neutral edge and a
-neutral band. Status text (`.pk-status-part`) is always in its own change's hue.
+neutral band. Status text (`.pk-status-part`) is in its own change's hue.
 
 The kit's stylesheets handle most cases automatically. Any element with
 `data-change` (or a progress-mode card with `data-status`) that contains
@@ -351,11 +351,11 @@ accept token scale steps rather than raw lengths or colors—this is how
   optional muted slots for `kind` above it ("Job", "Service"), a one-line
   `subtitle` below it ("6 runs · fail-fast off"), `aside` at the first line's
   end (a timeout) and `icon` before the kind word. `Facts` placed directly
-  inside a card align with its title; `change` adds a status footer band. A card
-  that stands for more than one entity or relationship lists the other IDs in
-  `aliases` (its `data-entity-aliases`), as a graph card and a `Fold` do: the
-  host's hover, selection and filter of an alias find the card, and the renderer
-  checks count each alias as drawn by it.
+  inside a card align with its title; `change` adds a status footer band,
+  `status` words it. A card that stands for more than one entity or relationship
+  lists the other IDs in `aliases` (its `data-entity-aliases`), as a graph card
+  and a `Fold` do: the host's hover, selection and filter of an alias find the
+  card, and the renderer checks count each alias as drawn by it.
 - `RelationshipList` and `RelationshipItem` list a card's relationships: units
   with IDs, `presence`, and in diff mode `mark` and `changeText`. An item whose
   children are blocks (a `Stack` of lines) is padded inside its tint.

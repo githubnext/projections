@@ -363,6 +363,14 @@ pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVe
 
 Said when the request speaks another protocol version.
 
+### `contract::messages::RESULT_TOO_LARGE`
+
+```rust
+pub const RESULT_TOO_LARGE: &str = "The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less"
+```
+
+Said when the extraction is larger than the request's `result.maxBytes`.
+
 ### `contract::messages::RESULT_WRITTEN_TWICE`
 
 ```rust
@@ -456,7 +464,7 @@ beforehand: its `Offline::Unavailable` hint, which `--offline`'s refusal ends wi
 ### `OFFLINE_VARIABLES`
 
 ```rust
-pub const OFFLINE_VARIABLES: [(&str, &str); 10] = _
+pub const OFFLINE_VARIABLES: [(&str, &str); 11] = _
 ```
 
 The variables that turn ecosystem tools' downloads off, which the runner sets for every extractor, prepare step and
@@ -758,6 +766,16 @@ returns it: the label is the runs joined. Empty runs are dropped and
 neighbours in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
+### `link_beneath`
+
+```rust
+pub fn link_beneath(root: &Path, relative: &str) -> Result<Link>
+```
+
+`read_link_beneath`, with the identity of the link the target was read from, so a caller can tell it is the link
+it inspected earlier. On Unix the link's metadata is read relative to the same held directory before and after its
+target, and the read fails when they differ.
+
 ### `normalize_extraction`
 
 ```rust
@@ -768,11 +786,88 @@ An extraction as the Engine normalizes it (validated, with its items in
 canonical order), for an extractor whose data holds other extractions, such
 as fixtures. Fails with the Engine's diagnostics when it isn't valid.
 
+### `numbers::big_integer`
+
+```rust
+pub fn big_integer(value: &Value) -> Option<&str>
+```
+
+The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
+
+### `numbers::parse`
+
+```rust
+pub fn parse(source: &str) -> Result<Value>
+```
+
+`source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value
+that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove.
+
+### `numbers::read_written`
+
+```rust
+pub fn read_written(extraction: &mut Value)
+```
+
+An extraction another SDK's writer wrote, as an extractor holds it: what a program in another language that an
+extractor runs writes (a Python, Go or .NET built-in's), read back before the extractor's own writer,
+`crate::Context::finish`, writes it again. Each value of its items' `data` and its `metadata` is read as a replayed
+generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that
+starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers
+never escaped as real objects. Anything but an object is left as it is.
+
+### `numbers::read_written_value`
+
+```rust
+pub fn read_written_value(value: Value) -> Value
+```
+
+A value a writer wrote, whole, as an extractor holds it (`read_written` for one value rather than an extraction's
+free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved
+extraction or comparison it embeds, which `crate::Context::finish` then writes again as that writer wrote it.
+
+### `numbers::string`
+
+```rust
+pub fn string(value: &Value) -> Option<&str>
+```
+
+The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits
+(`big_integer`), for a double's text a replayed value keeps as it was written, and for anything but a string.
+
+### `numbers::text`
+
+```rust
+pub fn text(value: &Value) -> String
+```
+
+`value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its
+document wrote it, at any depth.
+
 ### `object`
 
 ```rust
 pub fn object<'a>(value: &'a Value, label: &str) -> Result<&'a Map<String, Value>>
 ```
+
+### `open_beneath`
+
+```rust
+pub fn open_beneath(root: &Path, relative: &str) -> Result<File>
+```
+
+The regular file `relative` (`/`-separated, and on Windows also `\`) below the directory `root`, opened to read,
+reached without following a symlink or a junction at any component below `root`. `root` itself is opened as given,
+following a link it may be. On Unix each directory is opened with `openat` relative to the one before it, refusing
+a link (`O_NOFOLLOW | O_DIRECTORY`), and only to search it (`O_PATH` or `O_SEARCH`) when it may be searched but not
+read, as a lookup by path allows; the file is opened without blocking, so a FIFO swapped in is refused rather than
+waited on. On Windows each component is opened with `NtCreateFile` relative to the handle of the directory before
+it, as itself rather than what a reparse point names (`FILE_OPEN_REPARSE_POINT`, `OBJ_DONT_REPARSE`), and each
+directory is held to traverse, without delete sharing, until the file is open.
+
+Fails, keeping the operating system's error kind (`NotFound` for a missing component), when a component can't be
+opened, a directory on the way is a link or not a directory, or the file isn't a regular file; with
+`InvalidInput` when `relative` is empty, rooted, or climbs with `..`.
 
 ### `parent`
 
@@ -805,6 +900,18 @@ pub fn parse_yaml_documents(source: &str, label: &str) -> Result<Vec<Value>>
 
 Parses every document of a multi-document YAML stream into JSON, in order.
 Empty documents (such as a trailing `---`) become `null`.
+
+### `parse_yaml_within`
+
+```rust
+pub fn parse_yaml_within(source: &str, label: &str, nodes: usize, bytes: usize) -> Result<Value>
+```
+
+`parse_yaml` of a document that may be hostile, such as text embedded in another file: it fails once the document
+has more than `nodes` nodes (each scalar, mapping keys included, each sequence and each mapping, and the copies
+aliases make of them), or its scalars hold more than `bytes` bytes of text (each copy an alias makes counted again),
+before building more. So a small text whose aliases expand to a great many values, or copy one long value many
+times, can't take the memory they would.
 
 ### `path`
 
@@ -851,6 +958,19 @@ lexically: `.` and empty segments drop, and each `..` climbs one directory,
 out of the project if it must, but never out of the repository. The project
 itself is `project`; the repository's root is empty.
 
+### `read_beneath`
+
+```rust
+pub fn read_beneath(root: &Path, relative: &str, max_bytes: usize) -> Result<Vec<u8>>
+```
+
+Reads the bounded regular file `relative` below `root` without following a symlink or junction at any component
+below `root`: each directory is opened relative to the one before it (`crate::open_beneath`), so one swapped for
+a link after the path was checked can't redirect the read. Check the path first with `path` for its errors.
+`root` itself is opened as given: for a project below the repository's root, pass
+`crate::Context::repository_root` and `crate::Context::repository_path` so the project's own directories are
+protected too, as the context's reads (`crate::Context::read_bytes`) are.
+
 ### `read_failure_report`
 
 ```rust
@@ -876,11 +996,24 @@ pub fn read_json(root: &Path, relative: &str) -> Result<Value>
 A JSON file under `root`, parsed by the Engine, ignoring a leading byte
 order mark as Node, npm and .NET do.
 
+### `read_link_beneath`
+
+```rust
+pub fn read_link_beneath(root: &Path, relative: &str) -> Result<PathBuf>
+```
+
+The target of the symlink `relative` below the directory `root`, read relative to the directory holding it, which
+is reached as `open_beneath` reaches a file's: without following a link at any component below `root`. On Windows
+a symbolic link's or junction's target reads as `std::fs::read_link` reads it.
+
 ### `read_source`
 
 ```rust
 pub fn read_source(root: &Path, relative: &str) -> Result<String>
 ```
+
+A UTF-8 file below `root`, at most 32 MiB, read as `read_beneath` reads one: no link is followed below `root`,
+which is itself opened as given. `crate::Context::read_source` reads from the repository's root instead.
 
 ### `redaction::template_element_end`
 
@@ -1078,7 +1211,10 @@ pub fn run(extractor: &str, collect: impl FnOnce(&Context) -> Result<Value>) -> 
 ```
 
 Runs an extractor process: reads the request on stdin, calls `collect` and
-writes its extraction on stdout, or its failure on stderr with a nonzero exit.
+publishes its extraction to the file the request names in `result` (else
+stdout), or its failure report there and the error on stderr with a nonzero
+exit. Stdout is then free for any output; write diagnostics to stderr, the
+run's log, with `eprintln!`.
 
 ```no_run
 use projections_extractor_sdk::{Context, extraction, key, read_source, relationship};
@@ -1379,6 +1515,15 @@ parser ignore and some editors write. `read_json` and
 `crate::Context::read_json` drop it already; use this for JSON (a lockfile,
 a package manifest) read another way.
 
+### `written_text`
+
+```rust
+pub fn written_text(fragments: &[WrittenFragment], of: Option<&str>) -> String
+```
+
+A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments that
+belong to it (whose `of` is that pointer or one inside it).
+
 ## Other items
 
 ### `apart`
@@ -1470,6 +1615,7 @@ The shared protocol messages, each with `{placeholder}`s the SDK fills.
 | `REQUEST_NOT_JSON` | `pub const REQUEST_NOT_JSON: &str = "The extractor request on stdin is not JSON: {error}"` | Said when the request is not JSON. |
 | `REQUEST_NOT_OBJECT` | `pub const REQUEST_NOT_OBJECT: &str = "The extractor request on stdin is not a JSON object"` | Said when the request is JSON but not an object. |
 | `REQUEST_PROTOCOL_VERSION` | `pub const REQUEST_PROTOCOL_VERSION: &str = "The extractor request has protocolVersion {version}; this module speaks {protocolVersion}. Use the module of the Projections that runs the extractor"` | Said when the request speaks another protocol version. |
+| `RESULT_TOO_LARGE` | `pub const RESULT_TOO_LARGE: &str = "The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less"` | Said when the extraction is larger than the request's `result.maxBytes`. |
 | `RESULT_WRITTEN_TWICE` | `pub const RESULT_WRITTEN_TWICE: &str = "{function} already wrote this extractor's extraction; call it once, with everything"` | Said when the extraction was written a second time. |
 | `SCHEMA_NOT_DOMAIN` | `pub const SCHEMA_NOT_DOMAIN: &str = "schema must name a domain schema, such as {defaultSchema}, not {schema}"` | Said when the extraction names something other than a domain schema. |
 | `STAGE_DUPLICATE` | `` pub const STAGE_DUPLICATE: &str = "the pipeline has two stages named `{name}`; its stages are {stages}" `` | Said when a pipeline has two stages with one name. |
@@ -1623,6 +1769,32 @@ pub use projections_extractor_sdk::contract::MAX_WARNINGS;
 
 The most warnings one extraction reports; the rest are dropped.
 
+### `numbers`
+
+```rust
+pub mod numbers
+```
+
+Numbers as documents write them, which the Engine can't always hold. It
+holds integers to JavaScript's safe-integer range (±9007199254740991), but
+documents bound `int64` values by `9223372036854775807`. `parse` reads a
+document's JSON with every number exact: 64-bit integers as themselves, and
+an integer past even those as its digits, in a string marked as an
+integer's (`big_integer`). An extraction holds them as they are: its
+writer, `crate::Context::finish`, writes each number past the Engine's
+range as an exact number, `{"exactNumber": "9223372036854775807"}` ("Exact
+numbers" in the extractions contract), so an extractor copies what a
+document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
+
+| Member | Signature | Description |
+|---|---|---|
+| `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
+| `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove. |
+| `read_written` | `pub fn read_written(extraction: &mut Value)` | An extraction another SDK's writer wrote, as an extractor holds it: what a program in another language that an extractor runs writes (a Python, Go or .NET built-in's), read back before the extractor's own writer, `crate::Context::finish`, writes it again. Each value of its items' `data` and its `metadata` is read as a replayed generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers never escaped as real objects. Anything but an object is left as it is. |
+| `read_written_value` | `pub fn read_written_value(value: Value) -> Value` | A value a writer wrote, whole, as an extractor holds it (`read_written` for one value rather than an extraction's free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved extraction or comparison it embeds, which `crate::Context::finish` then writes again as that writer wrote it. |
+| `string` | `pub fn string(value: &Value) -> Option<&str>` | The string a value `parse` read holds, as its document wrote it: `None` for an integer past 64 bits (`big_integer`), for a double's text a replayed value keeps as it was written, and for anything but a string. |
+| `text` | `pub fn text(value: &Value) -> String` | `value` as compact JSON, an integer past 64 bits (`big_integer`) as the number it is and every string as its document wrote it, at any depth. |
+
 ### `pipeline`
 
 ```rust
@@ -1756,12 +1928,15 @@ so a document read and written back is unchanged.
 | `GitObjects` | `pub struct GitObjects { .. }` | In `git-objects` mode: the Git directory and the examined tree. |
 | `LabelFormat` | `pub enum LabelFormat` | `code`: an identifier, a path, a route, a package ID, set in the code font. `text`: words people wrote (a display name, a task name, a schedule), set in the UI font. |
 | `LabelPart` | `pub struct LabelPart { .. }` | One run of a label, in one format. |
+| `LinkFreeCopy` | `pub struct LinkFreeCopy { .. }` | A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode. |
 | `Location` | `pub struct Location { .. }` | The place in the source, when known. |
 | `Presence` | `pub enum Presence` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
+| `Presentation` | `pub struct Presentation { .. }` | A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a declaration as its language writes it, which would be exhausting to model as structured data. The item's structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for display concerns; when unsure, model it as structured data. |
 | `Projection` | `pub struct Projection { .. }` | The projection's ID and definition. |
 | `Relationship` | `pub struct Relationship { .. }` | A directed link between two entities, by their IDs. |
 | `Repository` | `pub struct Repository { .. }` | Where the examined revision is and what it is. |
 | `Request` | `pub struct Request { .. }` | The document an extractor receives on stdin. |
+| `ResultFile` | `pub struct ResultFile { .. }` | Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it. |
 | `Revision` | `pub struct Revision { .. }` | The examined revision: a commit, or the working tree. |
 | `Tolerance` | `pub struct Tolerance { .. }` | How much a numeric value may vary. Within when any declared bound holds; values that are not numbers on both sides are beyond. |
 | `Volatile` | `pub struct Volatile { .. }` | Values that may vary between runs at one revision. Without a tolerance any difference is expected variation; with one, only numbers within it are; a generated value is judged by its basis. A pair's declarations from both sides combine, the tighter winning. |
@@ -1787,13 +1962,14 @@ pub mod api
 | `interface` | `pub fn interface(id: &str, label: &str, data: &ExportData) -> Entity` | A `interface` entity, its `data` the record given. |
 | `member` | `pub fn member(id: &str, label: &str, data: &ExportData) -> Entity` | A `member` entity, its `data` the record given. |
 | `method` | `pub fn method(id: &str, label: &str, data: &ExportData) -> Entity` | A `method` entity, its `data` the record given. |
-| `Parameter` | `pub struct Parameter { .. }` | A parameter, in position order. |
+| `Parameter` | `pub struct Parameter { .. }` | A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted by name. |
 | `property` | `pub fn property(id: &str, label: &str, data: &ExportData) -> Entity` | A `property` entity, its `data` the record given. |
 | `Signature` | `pub struct Signature { .. }` | One way to call or construct a declaration. |
 | `Supertype` | `pub struct Supertype { .. }` | A type a declaration derives from or implements. |
 | `type` | `pub fn type(id: &str, label: &str, data: &ExportData) -> Entity` | A `type` entity, its `data` the record given. |
 | `TypeParameter` | `pub struct TypeParameter { .. }` | A generic parameter. |
 | `TypeRef` | `pub struct TypeRef { .. }` | A type where values flow: its text as the language writes it, and, when the extractor resolves it, its union constituents. |
+| `WrittenFragment` | `pub struct WrittenFragment { .. }` | One fragment of a declaration as its language writes it. |
 
 ### `schema::database`
 
@@ -1951,7 +2127,7 @@ same whoever starts it.
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
-| `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run (`Context::missing_inputs`: the subject's anchors only when none of them exists, or when it reports `presence` as `absent` itself) added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python, Go and .NET helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. `crate::serve` applies it to what an extractor returns. |
+| `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run (`Context::missing_inputs`: the subject's anchors only when none of them exists, or when it reports `presence` as `absent` itself) added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python, Go and .NET helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. It is the extraction's writer: each number past JavaScript's safe-integer range in its free-form data, and each integer `crate::numbers::parse` kept, becomes an exact number, `{"exactNumber": "9223372036854775807"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the extractions contract). `crate::serve` applies it to what an extractor returns, and `crate::testing::extract` to what a test extracts. |
 | `generations` | `pub fn generations(&self) -> Generations` | The generation store's snapshot the runner handed this run (`request.generations.file`), or an empty one: the first run, `--regenerate`, or an unreadable file. Reuse a value for an equal basis with `crate::Generations::generate`. |
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
 | `helper` | `pub fn helper(&self, installed: &str, source: PathBuf) -> Result<PathBuf>` | Locates a helper file or directory: `installed` relative to the helper directory, or `source`, its location in a source checkout. |
@@ -2265,6 +2441,35 @@ declares neither is code.
 | `name` | `pub fn name(self) -> &'static str` | The format as an extraction writes it. |
 | `Text` | `Text` |  |
 
+### `Link`
+
+```rust
+pub struct Link { .. }
+```
+
+A link read below a root (`link_beneath`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `identity` | `pub identity: Option<LinkIdentity>` | On Unix, which link it is; elsewhere `None`. |
+| `target` | `pub target: PathBuf` | The link's target, as the link holds it. |
+
+### `LinkIdentity`
+
+```rust
+pub struct LinkIdentity { .. }
+```
+
+Which link a `Link` was read from: its device and inode, and its change time, which a rename or a replacement
+changes.
+
+| Member | Signature | Description |
+|---|---|---|
+| `changed` | `pub changed: i64` | When the link last changed, in seconds since the Unix epoch. |
+| `changed_nanoseconds` | `pub changed_nanoseconds: i64` | The nanoseconds of `LinkIdentity::changed`. |
+| `device` | `pub device: u64` | The device holding the link. |
+| `inode` | `pub inode: u64` | The link's inode on that device. |
+
 ### `Network`
 
 ```rust
@@ -2277,8 +2482,10 @@ What an extractor's tools reach over the network with some inputs.
 |---|---|---|
 | `kind` | `pub kind: NetworkKind` |  |
 | `offline` | `pub offline: Offline` |  |
+| `only_with_remote` | `pub const fn only_with_remote(self) -> Self` | The same need, met only with remote use on or the definition saying it uses the network (`Network::remote_only`). |
 | `reaches` | `pub reaches: &'static str` | What they reach, as a noun phrase: `NuGet feeds (dotnet restore)`. |
 | `registry` | `pub const fn registry(reaches: &'static str) -> Self` | A registry the tools download from, which they can do without offline. |
+| `remote_only` | `pub remote_only: bool` | Whether the tools reach it only when remote use is on (`--remote`, the configuration's `remote`, or a host's `projections.remote`), as for the runner's own installs, or the definition says it uses the network (`execution.network: true`): what they fetch is a step the project's own CI takes before it runs, not part of reading the revision, so the default leaves it out and `crate::Context::network_allowed` is false without one of those. |
 | `without_offline_mode` | `pub const fn without_offline_mode(self, instead: Option<&'static str>) -> Self` | The same need, with no offline mode: `instead` says what to do instead, if anything. |
 
 ### `NetworkKind`
@@ -2462,6 +2669,7 @@ What an entity's `data` holds when its kind is `export`, `type`, `member`, `func
 | `contract` | `pub contract: Option<Contract>` | The facts compatibility rules read about the declaration, in terms every ecosystem shares. |
 | `signature` | `pub signature: String` | The declaration as source shows it, such as `(a: string) => void`. |
 | `unknown` | `pub unknown: Map<String, Value>` | Fields this release doesn't know, kept so that what is read is written back unchanged. |
+| `written` | `pub written: Option<Vec<WrittenFragment>>` | The declaration as its language writes it, as ordered fragments joined to exactly its `signature` (which a declaration with a written form always has), each pointing into `contract` at the structure it writes: each structure's fragments are contiguous, and a parameter list's run holds one for each parameter. Presentation: a difference in it is never a change. |
 
 ### `schema::api::Parameter`
 
@@ -2469,7 +2677,8 @@ What an entity's `data` holds when its kind is `export`, `type`, `member`, `func
 pub struct Parameter { .. }
 ```
 
-A parameter, in position order.
+A parameter, in position order; where arguments are named and their order carries no meaning (GraphQL), sorted
+by name.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -2537,6 +2746,20 @@ constituents.
 |---|---|---|
 | `text` | `pub text: String` | The type as the language writes it, such as `System.Int32` or `number \| undefined`. |
 | `union` | `pub union: Option<Vec<Constituent>>` | Each constituent of the type, a single one when it is no union; absent when the extractor resolves no unions. |
+
+### `schema::api::WrittenFragment`
+
+```rust
+pub struct WrittenFragment { .. }
+```
+
+One fragment of a declaration as its language writes it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `kind` | `pub kind: Option<String>` | What it is: a `keyword`, the declaration's own `name`, a `parameter`'s name, an argument `label`, a `receiver` the contract has no fact for (Python's `self`), a `type`, a `literal`, an `operator` (Python's `*`), or a `separator` between two siblings of its structure. Absent: other text. |
+| `of` | `pub of: Option<String>` | The innermost `contract` structure it belongs to, a JSON Pointer such as `/signatures/0`, `/signatures/0/parameters` (the list, brackets included), `/signatures/0/parameters/1` and its `/type`, `/signatures/0/returns`, `/type/union/2` or `/supertypes/0`; it also belongs to each structure whose pointer prefixes it. Absent: none. |
+| `text` | `pub text: String` | Its text, never empty. |
 
 ### `schema::Capabilities`
 
@@ -2683,10 +2906,12 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 
 | Member | Signature | Description |
 |---|---|---|
+| `correspondence` | `pub correspondence: Option<BTreeMap<String, Vec<String>>>` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `entities` | `pub entities: Vec<Entity>` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. |
 | `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
 | `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
 | `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
+| `presentation` | `pub presentation: Option<Vec<Presentation>>` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
 | `relationships` | `pub relationships: Vec<Relationship>` | The extraction's relationships: directed links between its entities, by their IDs. |
 | `schema` | `pub schema: String` | The domain schema the extraction follows, such as `graph/v0`. |
@@ -2775,6 +3000,20 @@ One run of a label, in one format.
 | `format` | `pub format: LabelFormat` | What the run is. |
 | `text` | `pub text: String` | The run's text; never empty. |
 
+### `schema::LinkFreeCopy`
+
+```rust
+pub struct LinkFreeCopy { .. }
+```
+
+A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree`
+for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools
+still run in `root`. Absent otherwise, and in `git-objects` mode.
+
+| Member | Signature | Description |
+|---|---|---|
+| `root` | `pub root: String` | A private directory holding a copy of the files the extractor may read (the listed files within `scope`, and `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every symlink, junction, other reparse point and special file is left out. |
+
 ### `schema::Location`
 
 ```rust
@@ -2803,6 +3042,25 @@ not reported, which is unknown, never present; v1 will require it. Part of the d
 |---|---|---|
 | `Absent` | `Absent` |  |
 | `Present` | `Present` |  |
+
+### `schema::Presentation`
+
+```rust
+pub struct Presentation { .. }
+```
+
+A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a
+declaration as its language writes it, which would be exhausting to model as structured data. The item's structured
+fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+display concerns; when unsure, model it as structured data.
+
+| Member | Signature | Description |
+|---|---|---|
+| `collection` | `pub collection: Option<String>` | Defaults to `entities`. |
+| `field` | `pub field: String` | A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread. |
+| `kinds` | `pub kinds: Option<Vec<String>>` | The kinds it applies to; absent for every kind. |
 
 ### `schema::Projection`
 
@@ -2854,6 +3112,7 @@ Where the examined revision is and what it is.
 | `declared_scope` | `pub declared_scope: Option<Vec<String>>` | The scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope. |
 | `files` | `pub files: Option<FileList>` | The examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `git` | `pub git: Option<GitObjects>` | In `git-objects` mode: the Git directory and the examined tree. |
+| `link_free` | `pub link_free: Option<LinkFreeCopy>` | A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode. |
 | `mode` | `pub mode: String` | How the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
 | `project` | `pub project: Option<String>` | The definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root. |
 | `revision` | `pub revision: Revision` | The examined revision. |
@@ -2876,6 +3135,21 @@ The document an extractor receives on stdin.
 | `projection` | `pub projection: Projection` | The projection's ID and definition. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |
 | `repository` | `pub repository: Repository` | Where the examined revision is and what it is. |
+| `result` | `pub result: Option<ResultFile>` | Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it. |
+
+### `schema::ResultFile`
+
+```rust
+pub struct ResultFile { .. }
+```
+
+Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then
+only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `file` | `pub file: String` | The absolute path of the file to publish the result to, in a private directory the runner made for this run: write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts. |
+| `max_bytes` | `pub max_bytes: i64` | The most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a failure report with the shared `resultTooLarge` message instead and exit 1. |
 
 ### `schema::Revision`
 
@@ -3018,3 +3292,20 @@ Whether an extractor can execute ecosystem tools or repository code.
 | `as_str` | `pub fn as_str(self) -> &'static str` |  |
 | `None` | `None` |  |
 | `WhenExecutingTools` | `WhenExecutingTools` |  |
+
+### `Written`
+
+```rust
+pub struct Written { .. }
+```
+
+A declaration's written form, built a fragment at a time, so `Written::signature` and `Written::fragments`
+(`data.written`) come from the same calls and always agree.
+
+| Member | Signature | Description |
+|---|---|---|
+| `fragments` | `pub fn fragments(&self) -> &[WrittenFragment]` | The fragments so far, in order: `data.written`. |
+| `into_fragments` | `pub fn into_fragments(self) -> Vec<WrittenFragment>` | The fragments, in order: `data.written`. |
+| `new` | `pub fn new() -> Self` | An empty written form. |
+| `push` | `pub fn push(&mut self, text: impl Into<String>, of: Option<&str>, kind: Option<&str>) -> &mut Self` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind`. Empty text appends nothing. |
+| `signature` | `pub fn signature(&self) -> String` | The declaration's text: the fragments' texts joined, `data.signature`. |

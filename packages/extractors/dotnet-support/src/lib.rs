@@ -13,7 +13,7 @@
 use anyhow::{Context as _, Result, anyhow};
 use failure::{failing, invalid_input};
 use projections_extractor_sdk::{
-    Context, Diagnostic, Failure, exported, extraction, fail, input, parse_json, path, read_json, relative_path, take_warnings,
+    Context, Diagnostic, Failure, exported, extraction, fail, input, numbers, parse_json, path, read_json, relative_path, take_warnings,
 };
 use serde_json::Value;
 use std::path::{Path, PathBuf};
@@ -58,8 +58,10 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("snapshot").is_none()
 }
 
-/// `value` as `contract`'s extraction, checked.
-fn checked(contract: &Contract, value: Value) -> Result<Value> {
+/// `value`, which the .NET SDK's writer wrote (a program's output or a snapshot it exported), as `contract`'s
+/// extraction, checked: its exact numbers read back, which this extractor's own writer writes again.
+fn checked(contract: &Contract, mut value: Value) -> Result<Value> {
+    numbers::read_written(&mut value);
     let value = exported(value, contract.schema)?;
     (contract.validate)(&value)?;
     Ok(value)
@@ -225,7 +227,12 @@ fn run_assembly(cx: &Context, id: &str, executable: &str, helper: &Path, assembl
         let root = Path::new(executable).parent().unwrap_or(Path::new(""));
         environment.insert("DOTNET_ROOT".into(), root.to_string_lossy().into_owned());
     }
-    let request = serde_json::to_string(cx.request())?;
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    let mut request = cx.request().clone();
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let request = serde_json::to_string(&request)?;
     // The program's own host policy: the granted DOTNET_ROLL_FORWARD is for the helper and the application, which run
     // on the .NET the repository selects, while the program runs on .NET [`PROGRAM_RUNTIME`] or any later major.
     let output = cx

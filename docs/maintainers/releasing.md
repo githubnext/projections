@@ -35,6 +35,10 @@ the rule is automatic and needs no manual allowlist:
   `Directory.Build.props` in `packages/` that `.sdks/` names as an SDK's
   manifest, which every package under it packs with
   ([NuGet publishing](nuget-publishing.md)).
+- The `version` of the PHP extractor SDK, `githubnext/projections-php`
+  (`packages/extractors/sdk-php/composer.json`): each `composer.json` in
+  `packages/` that `.sdks/` names as an SDK's manifest
+  ([Packagist publishing](packagist-publishing.md)).
 - Every internal dependency between those packages. Workspaces pin each other to
   the exact release version (`"@githubnext/projections-schemas": "0.1.0"`), as
   do versioned Cargo path dependencies.
@@ -69,9 +73,12 @@ npm ci && cargo check --workspace --locked   # confirm both lockfiles
 
 It prints every file it touched, including `CHANGELOG.md` and the fragments it
 deleted. If a fragment is invalid, the command lists the problem and changes
-nothing. Review the release notes, commit everything together (for example,
-"Release 0.2.0"), and merge through the normal PR flow with the `no changelog`
-label. For a prerelease, use a tag like `0.2.0-beta.1`.
+nothing. Folding the fragments looks up each entry's credit on GitHub with `gh`,
+as `gh` is signed in (see [credit](#credit)), so the bump needs the network;
+`--offline` folds without it, for a local preview. Review the release notes,
+commit everything together (for example, "Release 0.2.0"), and merge through the
+normal PR flow with the `no changelog` label. For a prerelease, use a tag like
+`0.2.0-beta.1`.
 
 ## Checking the version
 
@@ -132,6 +139,32 @@ Before bumping, preview the release notes with
 fragment (or write it directly in `CHANGELOG.md` after the bump), and edit the
 assembled release notes so they read well as a whole. dist also bundles
 `CHANGELOG.md` into every CLI archive next to the README and license.
+
+### Credit
+
+Contributors write no credit in their fragments. When the bump folds them, each
+entry ends with "Thanks to @handle." for the people outside the team who wrote
+the pull request it names: its author and its merge commit's `Co-authored-by`
+trailers, without bots or coding agents.
+[`changelog.d/credit.json`](../../changelog.d/credit.json) lists the team and
+the coding agents' emails; add a new maintainer there. The bump looks up every
+pull request with `gh api graphql` before it changes anything, and says so on
+stderr. It fails, naming each entry, when a number isn't a pull request, the
+pull request isn't merged, or a co-author's email belongs to no GitHub account.
+Fix the fragment's citation, or give the fragment `credit:`, and bump again.
+
+Use a fragment's `credit:` front matter only for what the lookup can't see: to
+thank someone who isn't an author, such as a reporter
+(`credit: @someone for the report (#123)`), to write a name as its owner
+prefers, or, with `credit: none`, to thank no one. It replaces the looked-up
+credit, so it names everyone to thank. The format is in
+[`changelog.d/README.md`](../../changelog.d/README.md#credit).
+
+`npm run tools -- version <version> --offline` folds without looking anything up
+and writes `(credit unresolved: #123)` where the credit would go. That's for a
+local preview: the `changelog` gate fails `CHANGELOG.md` while a mark is there.
+Likewise, `npm run tools -- changelog <version>` previews offline unless you add
+`--remote`.
 
 To preview the title and body before tagging, run the dist version pinned in
 `dist-workspace.toml` (its default output only lists artifacts):
@@ -238,23 +271,25 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections-sdk` and the .NET extractor SDK's packages. Once all
-   checks pass, it pauses at **Release approval / Approve and attest**
-   (`release-approval.yml`, a dist publish job) until a `release` environment
-   reviewer approves it. Only after approval does it attest the assets and draft
-   the `v0.2.0` GitHub release with its [notes](#release-notes), which dist's
-   announce job publishes containing:
+   `@githubnext/projections-sdk`, the .NET extractor SDK's packages and the Java
+   and Elixir extractor SDKs. Once all checks pass, it pauses at **Release
+   approval / Approve and attest** (`release-approval.yml`, a dist publish job)
+   until a `release` environment reviewer approves it. Only after approval does
+   it attest the assets and draft the `v0.2.0` GitHub release with its
+   [notes](#release-notes), which dist's announce job publishes containing:
 
-   | Asset                                                           | What                                                                      |
-   | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
-   | `projections-cli-<target>.tar.xz`, `.zip` on Windows            | dist's archives; the installers download them                             |
-   | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                            |
-   | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs |
-   | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API      |
-   | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside              |
-   | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL             |
-   | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source               |
-   | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository  |
+   | Asset                                                           | What                                                                               |
+   | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+   | `projections-cli-<target>.tar.xz`, `.zip` on Windows            | dist's archives; the installers download them                                      |
+   | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                                     |
+   | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs          |
+   | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API               |
+   | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside                       |
+   | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL                      |
+   | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source                        |
+   | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository           |
+   | `githubnext_projections-<version>.tar`                          | the Elixir extractor SDK's Hex package, which hex.pm publishing publishes          |
+   | `githubnext-projections-php-<version>.zip`                      | the PHP extractor SDK as a Composer package, installed from an artifact repository |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -307,14 +342,33 @@ first release:
    with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
    file and checksum where Maven looks, each POM at the release's version, and
    an extractor and an extension test built on the jars alone.
+   `githubnext-projections-php-<version>.zip` is the PHP extractor SDK as a
+   Composer package archive, until Packagist reads its mirror repository. The
+   release proof's `php-package` job packs it deterministically and proves it on
+   PHP 8.3 with
+   `node packages/extractors/sdk-php/scripts/check-package.mjs --zip`: its
+   files, `composer.json` at the release's version, and an extractor run on it
+   through its `autoload.php` and installed by Composer with no network
+   ([Packagist publishing](packagist-publishing.md)).
+
+   `githubnext_projections-<version>.tar` is the Elixir extractor SDK's Hex
+   package, packed reproducibly in Node from the files `mix.exs` lists, as Hex's
+   specification recommends. The `hex-package` job proves it on Elixir 1.16 with
+   `node packages/extractors/sdk-elixir/scripts/check-hex.mjs --tar`: its format
+   and inner checksum, its metadata at the release's version, Hex unpacking it,
+   and an extractor built on it alone.
 
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
    ([npm publishing](npm-publishing.md)), publish the attached `.nupkg` files to
-   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), tag the Go
-   extractor SDK, and — for stable releases — advance the major-version tag
-   (`v0`) that `uses: githubnext/projections@v0` tracks.
+   NuGet.org once approved ([NuGet publishing](nuget-publishing.md)), commit the
+   PHP SDK's archive to its mirror repository, which Packagist reads, once
+   approved ([Packagist publishing](packagist-publishing.md)), publish the
+   attached Hex package to hex.pm once configured
+   ([Hex publishing](hex-publishing.md)), tag the Go extractor SDK, and — for
+   stable releases — advance the major-version tag (`v0`) that
+   `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
    so `tag-go-module.yml` creates `packages/extractors/sdk-go/v0.2.0` at the

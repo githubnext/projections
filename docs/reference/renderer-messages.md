@@ -195,11 +195,12 @@ Each control's value from `options`, or its default when absent or invalid.
 ### `DeclaredNoun`
 
 ```ts
-type DeclaredNoun = SummaryNoun & { summary?: false }
+type DeclaredNoun = SummaryNoun & { parent?: SummaryParent; summary?: false }
 ```
 
 A kind's declared noun: its words, and `summary: false` for a kind a renderer draws and names (a fold of them reads
-`14 triggers removed`) but never counts in the summary bar.
+`14 triggers removed`) but never counts in the summary bar. `parent` places the kind's count in the summary bar
+directly after another kind's (`SummaryParent`).
 
 ### `DeclaredNouns`
 
@@ -347,10 +348,11 @@ A titled group of a renderer's details: a rule's clauses, its examples, its grad
 drawnRemedy: string
 ```
 
-Why a renderer most likely painted without saying what it draws, and what to do. A bundle doesn't record the SDK it
-was built with, so this names the likely cause rather than a detected one: a bundle built with an SDK before
-`drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in their renderer
-diagnostic, and the `drawn-reported` check in its failure.
+Why a renderer most likely painted without saying what it draws, and what to do. A host doesn't read the SDK a
+bundle records (`sdkVersionMeta`), so this names the likely cause rather than a detected one: a bundle built with an
+SDK before `drawnSinceSdk`, which neither sends `drawn` nor has the kit's components report it. Hosts show it in
+their renderer diagnostic, and the `drawn-reported` check in its failure when the bundle records no SDK version and
+its script never sends `drawn`.
 
 ### `drawnSinceSdk`
 
@@ -795,7 +797,8 @@ parseDeclaredNouns(value: unknown): Readonly<Record<string, DeclaredNoun | false
 ```
 
 Validated declared nouns (see `DeclaredNouns`), or undefined: at most `protocolLimits.nouns` keys, each a kind or a
-collection and a kind, and each value `false` or a summary noun with an optional `summary: false`.
+collection and a kind, and each value `false` or a summary noun with an optional `summary: false` and `parent` (a
+kind, or `false`).
 
 ### `parseDetails`
 
@@ -1279,6 +1282,16 @@ document itself.
 | `x` | `x: number` | Horizontal scroll offset, never negative. |
 | `y` | `y: number` | Vertical scroll offset, never negative. |
 
+### `sdkVersionMeta`
+
+```ts
+sdkVersionMeta: "projections-renderer-sdk"
+```
+
+The `<meta>` name under which a renderer document records the renderer SDK it was built or served with, the SDK's
+semver version as `content` (docs/contracts/renderer-frames.md). The SDK's build writes it, and the `drawn-reported`
+check reads it to tell a bundle built before `drawnSinceSdk` from a view that drew nothing it reports.
+
 ### `SpaceStep`
 
 ```ts
@@ -1399,6 +1412,17 @@ A noun of the renderer's domain, for one item and for any other count: `{singula
 |---|---|---|
 | `plural` | `plural: string` | The word for zero or several items, 1 to `rendererLimits.summaryNoun` characters. |
 | `singular` | `singular: string` | The word for exactly one item, 1 to `rendererLimits.summaryNoun` characters. |
+
+### `SummaryParent`
+
+```ts
+type SummaryParent = false | string
+```
+
+The kind whose count a kind's count follows in the summary bar, as a count of a subset of it: a kind, or a collection
+and a kind (`relationships:precedes`), as `DeclaredNouns` keys name them (a bare kind names the entity kind when
+there is one). `false` keeps the count in its own place even where the summary would derive a parent for it
+(`summaryItems`). A kind the bar has no count of is no parent: the count keeps its own place.
 
 ### `supportedComparisonModes`
 

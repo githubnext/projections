@@ -161,13 +161,12 @@ count per extraction kind (`12 workspaces · 18 dependencies`) and, in
 comparisons, color-coded deltas (`12 workspaces +1 −1 · 18 dependencies +2`).
 Clicking any figure filters the view to those items.
 
-Your renderer owns the wording. Send a `summary` message listing each kind, with
-singular and plural forms in `noun`; the summary bar shows kinds in count order.
-The `/presentation` helper `summaryItems(init, nouns)` builds these figures for
-you from an `InitPayload` (or host subject). Pass `nouns` as
-`{kind: {singular, plural}}`—use `false` to hide a kind, or prefix with
-`relationships:kind` or `entities:kind` to target one collection. A kind with no
-noun is sent without one, and hosts write it as written with its count,
+Your renderer owns the wording and order. Send a `summary` message listing each
+kind with singular and plural `noun`s; `summaryItems(init, nouns)` builds them,
+in [order](summary-bar-order.md), from an `InitPayload` (or host subject). Pass
+`nouns` as `{kind: {singular, plural}}`—use `false` to hide a kind, or prefix
+with `relationships:kind` or `entities:kind` to target one collection. A kind
+with no noun is sent without one, and hosts write it as written with its count,
 `service (3)` (`kindCountText`): nothing derives a plural from a kind's name.
 
 ```ts
@@ -373,10 +372,9 @@ change that adds it ("`v2-router.yml` doesn't exist at this revision. This
 change adds it."), "Workflow removed" after one that removes it, and otherwise
 "No workflow at this revision". Name the subject with `MountOptions.subjectNoun`
 (`workflow`); without it the titles are "Not added yet", "Removed" and "Not in
-this revision". A renderer that draws its sides through a transition draws
-`AbsentDomain` where it would otherwise say it is empty, and one whose empty
-state already says why sets `absent: 'renderer'` to draw absent revisions
-itself.
+this revision", which a renderer can [reword](renderer-kit-words.md). One that
+draws its sides through a transition draws `AbsentDomain` where it would say it
+is empty; one whose empty state already says why sets `absent: 'renderer'`.
 
 ## Theme tokens
 

@@ -528,11 +528,6 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
         png.fps.is_finite() && (1.0..=60.0).contains(&png.fps),
         "--fps must be between 1 and 60"
     );
-    let modes = png.color_modes();
-    ensure!(
-        modes.len() == 1 || (modes.len() == 2 && modes[0] != modes[1]),
-        "--color-mode names light or dark, or both once each"
-    );
     ensure!(
         comparison || !matches!(png.focus, Some(FocusOn::Changes)),
         "--focus changes applies to comparisons"
@@ -548,6 +543,12 @@ fn check_drawing(png: &Png, comparison: bool) -> Result<()> {
 /// `comparison` is unknown for a saved document until it is read.
 pub(super) fn ready_to_draw(png: &Png, comparison: Option<bool>) -> Result<()> {
     png.check_theme()?;
+    // Checked for the --html page too, which opens in the one mode given.
+    let modes = png.color_modes();
+    ensure!(
+        modes.len() == 1 || (modes.len() == 2 && modes[0] != modes[1]),
+        "--color-mode names light or dark, or both once each"
+    );
     pages::ready(png)?;
     let images: Vec<PathBuf> = [png.png.as_deref(), png.frames.as_deref(), png.apng.as_deref()]
         .into_iter()

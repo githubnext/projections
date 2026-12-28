@@ -131,8 +131,9 @@ export function viewerTheme(hostTheme: InspectorHost['theme']): {
  * (`themeChoiceModes`, `copilotCanvasThemeTokens`), so the stage is the app's too; otherwise the default themes follow
  * `prefers-color-scheme`. `projector`, the default, covers both modes with the page's own theme, so the page draws in
  * it even in the app's canvas. A theme decides only colors, fonts and radii: the color mode is the link's
- * (`?color-mode=`, `pinned`), else the app's, else the system's; in a color mode other than the app's, the app's
- * variables (that mode's colors) aren't used. All of it follows the app's theme as it changes.
+ * (`?color-mode=`, `pinned`), else the app's, else the system's. The app's variables are its own mode's colors, so in
+ * the other mode the page keeps them for that mode (a reader who chooses it gets them) and draws in its own theme. All
+ * of it follows the app's theme as it changes.
  */
 export function pageTheme(doc: Document = document, choice?: ThemeChoice, pinned?: ColorMode): NonNullable<InspectorHost['theme']> {
   const root = doc.documentElement
@@ -144,10 +145,11 @@ export function pageTheme(doc: Document = document, choice?: ThemeChoice, pinned
     const systemMode = dark.matches ? 'dark' : 'light'
     const markedMode = marked === 'dark' || marked === 'light' ? marked : systemMode
     const colorMode: ColorMode = pinned ?? app?.colorMode ?? markedMode
-    const linked = chosen.covers.includes(colorMode)
-    const appMode = app?.colorMode === colorMode ? app : undefined
-    const tokens = linked ? chosen.tokens[colorMode] : appMode && copilotCanvasThemeTokens(appMode.variables, appMode.colorMode)
-    return applyAppTheme(doc, {colorMode, tokens, modes: chosen.tokens}) ?? {colorMode}
+    // The app's variables are its own mode's colors: they color that mode, whichever the page is in, unless the link's
+    // theme covers it.
+    const modes: Partial<Record<ColorMode, Tokens>> = {...chosen.tokens}
+    if (app && !chosen.covers.includes(app.colorMode)) modes[app.colorMode] = copilotCanvasThemeTokens(app.variables, app.colorMode)
+    return applyAppTheme(doc, {colorMode, tokens: modes[colorMode], modes}) ?? {colorMode}
   }
   let current = read()
   let key = JSON.stringify(current)

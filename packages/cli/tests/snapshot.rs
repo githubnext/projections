@@ -3303,6 +3303,9 @@ fn a_color_mode_opens_the_html_page_in_it() {
     assert!(!refused.status.success());
     assert!(String::from_utf8_lossy(&refused.stderr).contains("--html"));
 
+    let twice = run(&["--html", &file("twice.html"), "--color-mode", "dark,dark"]);
+    assert!(!twice.status.success());
+    assert!(String::from_utf8_lossy(&twice.stderr).contains("both once each"));
     let (dark, artifact, both) = (file("dark.html"), file("dark.artifact.html"), file("both.html"));
     succeeded(&run(&["--html", &dark, "--pr-artifact", &artifact, "--color-mode", "dark"]));
     assert_eq!(export_data(Path::new(&dark))["colorMode"], json!("dark"));

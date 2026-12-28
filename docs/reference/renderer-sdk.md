@@ -4805,8 +4805,7 @@ rendererEntrySource(path: string, options: Omit<RendererBuildOptions, "entry" | 
 
 The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
-options, the catalogs in the renderer's `messages/<locale>.json` files (`MountOptions.catalogs`) and the view's own
-`options` export (`ViewOptions`), and a hot update that remounts it in place.
+options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
 
 ### `RendererJsx`
 

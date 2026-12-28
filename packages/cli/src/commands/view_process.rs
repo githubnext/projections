@@ -138,6 +138,23 @@ fn matching(record: registry::Record) -> Result<registry::Record> {
     }
 }
 
+/// The input of the viewer `record`'s tool `tool`, as that viewer takes it: a `screenshot` for a viewer an earlier
+/// version started names its color mode `theme`, and fails asking for a theme, which that viewer can't draw in, rather
+/// than drawing without it.
+pub(super) fn for_viewer(record: &registry::Record, tool: &str, input: &mut serde_json::Value) -> Result<()> {
+    if tool != "screenshot" || record.screenshot_themes {
+        return Ok(());
+    }
+    ensure!(
+        input.get("theme").is_none(),
+        "The running viewer was started by an earlier version of Projections, which draws screenshots in no theme but its own: run projections view show to restart it"
+    );
+    if let Some(color_mode) = input.as_object_mut().and_then(|input| input.remove("colorMode")) {
+        input["theme"] = color_mode;
+    }
+    Ok(())
+}
+
 /// Starts `projections view` in the background for this project of `root`,
 /// stopping itself when idle, and returns its URL once it is recorded and
 /// answers, with the record that says how to reach it. With `trust`, it replaces a viewer running without trust. It
@@ -260,6 +277,7 @@ mod tests {
             hold_extractor,
             offline,
             theme_names: true,
+            screenshot_themes: true,
         };
         assert!(mismatch(&record(false, false)).is_none());
         assert!(!replaces(&record(false, false), true, true));
@@ -276,9 +294,19 @@ mod tests {
         // A link naming a built-in theme replaces a viewer whose page takes only a seed's JSON, as an earlier version's.
         let earlier = registry::Record {
             theme_names: false,
+            screenshot_themes: false,
             ..record(false, false)
         };
         assert!(replaces(&earlier, false, true) && !replaces(&earlier, false, false));
+        // A screenshot for it names its color mode `theme`, and one asking for a theme fails; this version's takes both.
+        let mut input = serde_json::json!({"viewer": "v", "colorMode": "dark"});
+        for_viewer(&earlier, "screenshot", &mut input).unwrap();
+        assert_eq!(input, serde_json::json!({"viewer": "v", "theme": "dark"}));
+        let mut themed = serde_json::json!({"colorMode": "dark", "theme": "github"});
+        let refused = format!("{:#}", for_viewer(&earlier, "screenshot", &mut themed).unwrap_err());
+        assert!(refused.contains("restart it"), "{refused}");
+        for_viewer(&record(false, false), "screenshot", &mut themed).unwrap();
+        assert_eq!(themed, serde_json::json!({"colorMode": "dark", "theme": "github"}));
         // Asking what it shows extracts nothing, so its switches needn't match; replacing it keeps its trust.
         assert!(!extracts("current_view") && extracts("refresh") && extracts("screenshot"));
         assert!(kept_trust(false, Some(&record(true, false))));

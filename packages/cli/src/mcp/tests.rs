@@ -45,6 +45,10 @@ async fn it_speaks_mcp() {
     assert_eq!(initialized["result"]["serverInfo"]["name"], "projections");
     assert!(initialized["result"]["capabilities"]["tools"].is_object());
     assert!(initialized["result"]["capabilities"].get("resources").is_none());
+    assert_eq!(
+        initialized["result"]["_meta"]["builtInThemes"],
+        json!(crate::view::theme::built_in_names())
+    );
     send(json!({"jsonrpc": "2.0", "method": "notifications/initialized"}))
         .await
         .unwrap();

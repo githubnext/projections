@@ -355,6 +355,8 @@ export type {
 export {
   formatHostMessage,
   hostMessages,
+  hostWord,
+  spokenAround,
   type HostMessageArguments,
   type HostMessageId,
   type HostMessages,

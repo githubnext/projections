@@ -9,6 +9,7 @@ import {ToolbarPopover} from './toolbar-popover.js'
 import {revisionLabelName} from '../revision-label.js'
 import {pickerFocusMs} from '../constants.js'
 import {useHostMessages} from './messages.js'
+import {formatHostMessage} from '../messages.js'
 
 // Choosing another pair remounts the picker (the view is recomputed), so the control the person used gets focus back.
 let pendingFocus: {slot: 'before' | 'after' | 'swap'; until: number} | undefined
@@ -101,11 +102,11 @@ export function PairPicker({
       </Label>
       <RevisionSelect
         short={short}
-        label={pair.before ? revisionLabelName(pair.before.label) : 'None'}
+        label={pair.before ? revisionLabelName(pair.before.label) : words['revisions.none']}
         ref={before}
         id={`${id}-before`}
         className={select}
-        title={`Compare from: ${pair.before?.label ?? 'nothing'}`}
+        title={formatHostMessage('revisions.compare-from-label', {label: pair.before?.label ?? ''}, words)}
         value={pair.before?.key ?? ''}
         onChange={event => {
           remember('before')

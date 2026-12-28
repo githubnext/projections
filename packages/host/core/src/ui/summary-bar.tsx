@@ -226,6 +226,7 @@ function Figure({
   /** In the "…" popover: a full-width row, its counts in columns (`rowClass`). */
   menu?: boolean
 }) {
+  const words = useHostMessages()
   if (figure.type === 'fact') {
     return (
       <Fact
@@ -263,7 +264,7 @@ function Figure({
           type="button"
           className={buttonClass(menu)}
           aria-pressed={pressed()}
-          title={summaryToggleTitle(figure, pressed())}
+          title={summaryToggleTitle(figure, pressed(), words)}
           data-summary-total={figure.count}
           tabIndex={tab}
           onClick={() => toggle()}
@@ -287,7 +288,7 @@ function Figure({
               className={cn(buttonClass(menu), 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])}
               aria-pressed={pressed(delta)}
               aria-label={`${figureText(figure, figure[delta])} ${delta}`}
-              title={summaryDeltaTitle(figure, delta, pressed(delta))}
+              title={summaryDeltaTitle(figure, delta, pressed(delta), words)}
               data-summary-delta={delta}
               tabIndex={tab}
               onClick={() => toggle(delta)}

@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {formatHostMessage, hostMessages} from '../dist/index.js'
+import {formatHostMessage, hostMessages, hostWord, spokenAround} from '../dist/index.js'
 import {messageArguments} from '@githubnext/projections-renderer-sdk/presentation'
 
 test("every one of the host's words has a stable ID, an English default, and parses as MessageFormat 2", () => {
@@ -22,4 +22,26 @@ test("the host's messages with a count say today's English", () => {
     'notices.dismiss': '.input {$count :integer}\n.match $count\none {{Avis fermé}}\n* {{{$count} avis fermés}}',
   }
   assert.equal(formatHostMessage('notices.dismiss', {count: 2}, words), '2 avis fermés')
+})
+
+test("the host's messages with arguments say today's English, its own words unisolated and data isolated", () => {
+  const plain = text => text.replaceAll(/[\u2068\u2069]/gu, '')
+  assert.equal(formatHostMessage('pane.loading-renderer', {renderer: hostWord('Graph')}), 'Loading the Graph renderer…')
+  assert.equal(formatHostMessage('mode.current', {mode: hostWord('Side by side')}), 'Comparison mode: Side by side')
+  assert.equal(formatHostMessage('revisions.compare-from-label', {label: ''}), 'Compare from: nothing')
+  assert.equal(formatHostMessage('revisions.compare-from-label', {label: 'main'}), 'Compare from: \u2068main\u2069')
+  assert.equal(formatHostMessage('details.properties-of', {id: 'job:build'}, hostMessages, {isolate: false}), 'Properties of job:build')
+  assert.equal(
+    formatHostMessage('view.showing-return', {view: 'table', renderer: hostWord('Graph')}),
+    'Showing table; show the Graph renderer',
+  )
+  assert.equal(formatHostMessage('view.showing-return', {view: 'text', renderer: hostWord('')}), 'Showing text; show the renderer')
+  assert.deepEqual(spokenAround('view.showing', 'view'), ['Showing ', ''])
+  assert.equal(plain(formatHostMessage('rules.label-status', {status: 'Rules fail'})), 'Structural rules: Rules fail')
+  assert.equal(formatHostMessage('summary.show-only', {things: 'tables'}), 'Show only the tables')
+  assert.equal(formatHostMessage('summary.show-only-kind', {kind: ''}), 'Show only these items')
+  assert.equal(formatHostMessage('summary.show-only-kind', {kind: 'service'}), 'Show only service')
+  assert.equal(formatHostMessage('summary.show-only-delta', {things: 'tables', delta: 'added'}), 'Show only the tables added')
+  assert.equal(formatHostMessage('summary.show-only-kind-delta', {kind: 'service', delta: 'removed'}), 'Show only service removed')
+  assert.equal(formatHostMessage('summary.show-only-kind-delta', {kind: '', delta: 'modified'}), 'Show only these items modified')
 })

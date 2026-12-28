@@ -3,7 +3,13 @@
 // read them through `useHostMessage`. The IDs are the contract: renaming or removing one is a breaking change, and a
 // new word the host shows gets one here. A message with arguments is MessageFormat 2, formatted by the renderer SDK
 // (`formatHostMessage`).
-import {formatMessage} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  formatMessage,
+  formatMessageParts,
+  messageWord,
+  type MessageFormatting,
+  type MessageWord,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import {hostMessagesLocale} from './constants.js'
 
 /** The host's fixed words by stable ID, in English. */
@@ -208,6 +214,66 @@ one {{The notice moved to About this projection.}}
   'stage.controls': 'Stage controls',
   /** The accessible name of the divider between the revisions. */
   'stage.divider': 'Comparison divider',
+  /** The rules control's accessible name with the rules' standing (`status`), where it can't filter. */
+  'rules.label-status': 'Structural rules: {$status}',
+  /** The tooltip of the revision a comparison starts from, by its `label` (empty for none). */
+  'revisions.compare-from-label': `.input {$label :string}
+.match $label
+|| {{Compare from: nothing}}
+* {{Compare from: {$label}}}`,
+  /** A revision picker with no revision chosen. */
+  'revisions.none': 'None',
+  /** What a pane says while the embedder extracts the pair. */
+  'pane.extracting': 'Extracting…',
+  /** What a pane says while the embedder compares the pair. */
+  'pane.comparing': 'Comparing…',
+  /** What a pane says while its `renderer` loads. */
+  'pane.loading-renderer': 'Loading the {$renderer} renderer…',
+  /** The accessible name of an item's properties, by its `id`. */
+  'details.properties-of': 'Properties of {$id}',
+  /** The comparison mode menu's name, with the `mode` it shows. */
+  'mode.current': 'Comparison mode: {$mode}',
+  /** What assistive technology hears before the view a chip says is shown (`view`). */
+  'view.showing': 'Showing {$view}',
+  /**
+   * A chip's control that returns from the table or text `view` (`table`, `text`) to the `renderer` (empty when it has
+   * no title).
+   */
+  'view.showing-return': `.input {$view :string}
+.input {$renderer :string}
+.match $view $renderer
+table || {{Showing table; show the renderer}}
+table * {{Showing table; show the {$renderer} renderer}}
+text || {{Showing text; show the renderer}}
+text * {{Showing text; show the {$renderer} renderer}}
+* || {{Showing {$view}; show the renderer}}
+* * {{Showing {$view}; show the {$renderer} renderer}}`,
+  /** What pressing a figure's toggle does, by the noun's plural (`things`): `Show only the tables`. */
+  'summary.show-only': 'Show only the {$things :kit:noun}',
+  /** What pressing a figure's toggle does, for a `kind` nothing names (empty without one): `Show only service`. */
+  'summary.show-only-kind': `.input {$kind :string}
+.match $kind
+|| {{Show only these items}}
+* {{Show only {$kind :kit:noun}}}`,
+  /** What pressing one of a figure's change counts (`delta`) does: `Show only the tables added`. */
+  'summary.show-only-delta': `.input {$delta :string}
+.match $delta
+added {{Show only the {$things :kit:noun} added}}
+removed {{Show only the {$things :kit:noun} removed}}
+modified {{Show only the {$things :kit:noun} modified}}
+* {{Show only the {$things :kit:noun} {$delta}}}`,
+  /** `summary.show-only-delta` for a `kind` nothing names (empty without one): `Show only service added`. */
+  'summary.show-only-kind-delta': `.input {$kind :string}
+.input {$delta :string}
+.match $kind $delta
+|| added {{Show only these items added}}
+|| removed {{Show only these items removed}}
+|| modified {{Show only these items modified}}
+|| * {{Show only these items {$delta}}}
+* added {{Show only {$kind :kit:noun} added}}
+* removed {{Show only {$kind :kit:noun} removed}}
+* modified {{Show only {$kind :kit:noun} modified}}
+* * {{Show only {$kind :kit:noun} {$delta}}}`,
 } as const
 
 /** A stable ID of one of the host's fixed words (`hostMessages`). */
@@ -222,6 +288,28 @@ export interface HostMessageArguments {
   'notices.dismiss': {count: number}
   /** How many notices moved. */
   'notices.moved': {count: number}
+  /** The rules' standing. */
+  'rules.label-status': {status: string}
+  /** The revision's label, empty for none. */
+  'revisions.compare-from-label': {label: string}
+  /** The renderer's title. */
+  'pane.loading-renderer': {renderer: string | MessageWord}
+  /** The item's ID. */
+  'details.properties-of': {id: string}
+  /** The comparison mode's name. */
+  'mode.current': {mode: string | MessageWord}
+  /** The view's name, as drawn beside it. */
+  'view.showing': {view: unknown}
+  /** The view's kind, and the renderer's title (empty without one). */
+  'view.showing-return': {view: string; renderer: string | MessageWord}
+  /** The noun's plural. */
+  'summary.show-only': {things: string}
+  /** The kind as written, empty without one. */
+  'summary.show-only-kind': {kind: string}
+  /** The noun's plural, and the change. */
+  'summary.show-only-delta': {things: string; delta: string}
+  /** The kind as written (empty without one), and the change. */
+  'summary.show-only-kind-delta': {kind: string; delta: string}
 }
 
 /** The ID of one of the host's messages with arguments. */
@@ -232,6 +320,36 @@ export function formatHostMessage<Id extends HostMessageWithArguments>(
   id: Id,
   args: HostMessageArguments[Id],
   messages: HostMessages = hostMessages,
+  formatting: MessageFormatting = {},
 ): string {
-  return formatMessage(messages[id], hostMessagesLocale, args)
+  return formatMessage(messages[id], hostMessagesLocale, args, formatting)
+}
+
+/**
+ * The host's own English as an argument of one of its messages (a mode's name, a renderer's title, both English until
+ * they have catalogs): words of a known language, not isolated as data is (`messageWord`).
+ */
+export function hostWord(text: string): MessageWord {
+  return messageWord(text, hostMessagesLocale)
+}
+
+/**
+ * The text of one of the host's messages around one value drawn on its own: before it and after it, spoken, so a
+ * component puts each in a visually hidden span beside the value.
+ */
+export function spokenAround<Id extends HostMessageWithArguments>(
+  id: Id,
+  value: keyof HostMessageArguments[Id] & string,
+  messages: HostMessages = hostMessages,
+): [string, string] {
+  const marker = {drawn: true}
+  const gaps: string[] = []
+  let gap = ''
+  for (const piece of formatMessageParts(messages[id], hostMessagesLocale, {[value]: marker}, {isolate: false})) {
+    if (piece.type === 'value' && piece.value === marker) {
+      gaps.push(gap)
+      gap = ''
+    } else if (piece.type === 'text') gap += piece.value
+  }
+  return [gaps[0] ?? gap, gaps.length ? gap : '']
 }

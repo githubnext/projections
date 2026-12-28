@@ -184,7 +184,7 @@ const PROGRAM_ERROR: &str = "error: ";
 /// gathers. A snapshot needs no `dotnet`, so it is read here.
 ///
 /// The bridge from a Rust built-in to its C# extractor, which runs only for the built-ins' deprecated names and is
-/// deleted with them (`.decisions/0104-dotnet-extractors-are-nuget-packages.md`).
+/// deleted with them (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 pub fn program(cx: &Context, contract: &Contract, assembly: &str) -> Result<Value> {
     run_program(cx, contract, assembly).map_err(reported)
 }

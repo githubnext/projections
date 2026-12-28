@@ -16,7 +16,7 @@ const OPENAPI_AT_BUILD: &str = "Microsoft.Extensions.ApiDescription.Server";
 const MAX_PROJECTS: usize = 64;
 
 /// The .NET built-ins whose extraction a prebuilt C# program draws, and the .NET major version it runs on, or any later
-/// one. Only while their deprecated names run (`.decisions/0104-dotnet-extractors-are-nuget-packages.md`).
+/// one. Only while their deprecated names run (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAMS: [&str; 3] = ["dotnet-di", "dotnet-public-api", "efcore-schema"];
 const PROGRAM_RUNTIME: u64 = 10;
 

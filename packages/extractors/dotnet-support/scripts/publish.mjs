@@ -161,7 +161,7 @@ export const programsDirectory = path.join(sdkDirectory, 'cmd', 'publish')
 
 /**
  * Each .NET built-in's program, `cmd/<built-in>/<project>`, published into `programsDirectory` together. The CLI embeds
- * them only for the built-ins' deprecated names, and drops them with the names (.decisions/0104-dotnet-extractors-are-nuget-packages.md).
+ * them only for the built-ins' deprecated names, and drops them with the names (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
  */
 export const programs = [
   {builtIn: 'dotnet-di', project: 'cmd/dotnet-di/Projections.DotnetDi.csproj'},

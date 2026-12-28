@@ -613,7 +613,7 @@ pub fn exists(id: &str) -> bool {
 }
 
 /// The built-in names deprecated because their extractor moved to its ecosystem's registry, each with what the CLI
-/// says when a definition runs it (`deprecated.json`, `.decisions/0103-moved-built-ins-deprecated-for-one-minor.md`).
+/// says when a definition runs it (`deprecated.json`, `.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 /// `npm run tools -- version` refuses the minor release after the one that ships an entry until it's removed.
 const DEPRECATED: &str = include_str!("../deprecated.json");
 

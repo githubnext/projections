@@ -161,7 +161,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/dotnet-programs",
             "../extractors/sdk-dotnet/cmd/publish",
-            // Only for the .NET built-ins' deprecated names, and removed with them (.decisions/0104-dotnet-extractors-are-nuget-packages.md).
+            // Only for the .NET built-ins' deprecated names, and removed with them (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
             "The .NET built-ins' prebuilt programs (node packages/extractors/dotnet-support/scripts/publish.mjs)",
         ),
         (

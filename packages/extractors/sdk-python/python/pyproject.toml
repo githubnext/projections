@@ -1,14 +1,14 @@
 # The Python built-ins' library, `projections_python` (packages/extractors/sdk-python/README.md). Released with
 # Projections at its version, which `npm run tools -- version` sets here as in every shipped manifest. Until it publishes
 # to PyPI, the CLI bundles it with the programs of the built-ins it is the core of
-# (.decisions/0061-python-extractors-bundled-until-pypi.md).
+# (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
 [build-system]
 requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "githubnext-projections-python"
-version = "0.13.0"
+version = "0.14.0"
 description = "A Python package's public API for Projections extractors: the python-public-api built-in's library, to compose your conventions on"
 readme = "README.md"
 license = { text = "MIT" }

@@ -12,7 +12,7 @@ attaches them to the GitHub release as
 `GitHubNext.Projections.<name>.<version>.nupkg`, each with a `.sha256` checksum
 and the release's attestation. The .NET extractors are these packages, not
 built-ins
-([0104](../../.decisions/0104-dotnet-extractors-are-nuget-packages.md)).
+([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 
 ## The packages
 

@@ -1804,7 +1804,7 @@ fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
 }
 
 /// A built-in name deprecated because its extractor moved to a package still runs, and says so once, in the ledger's
-/// words: the package and how to reference it (decision 0103).
+/// words: the package and how to reference it (decision 0102).
 #[test]
 fn a_deprecated_built_in_name_still_runs_and_warns_naming_its_package() {
     let repo = repository(None);
@@ -3590,7 +3590,7 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
             "{preview}"
         );
     }
-    // A deprecated name is never adopted: the refusal says what replaced it (decision 0103).
+    // A deprecated name is never adopted: the refusal says what replaced it (decision 0102).
     let error = fail(cli(root, &["adopt", "dotnet-public-api", "--bookmarks", "0", "--dry-run"]));
     assert!(
         error.contains("Not adopting a deprecated built-in") && error.contains("GitHubNext.Projections.Extractors.PublicApi"),

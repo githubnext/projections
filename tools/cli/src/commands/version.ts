@@ -106,7 +106,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   if (pending.length) {
     throw new UsageError(
       `${options.set} can't ship while ${pending.length} removal(s) are still pending:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
-      'Make each removal and drop its ledger entry (decisions 0093 and 0103), then bump again: nothing was changed',
+      'Make each removal and drop its ledger entry (decisions 0093 and 0102), then bump again: nothing was changed',
     )
   }
   const fragments = options.set === undefined ? [] : creditedFragments(root, options)

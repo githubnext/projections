@@ -85,8 +85,8 @@ tool, a compiler, the repository's own code, or what such a program starts in
 turn, like a registry's credential helper. A built-in declares a program, and
 requires trust, only for the inputs that ask for what the program does. With
 other inputs it runs nothing and needs no trust, and `doctor` and `explore`
-don't look for the program. What a program reaches over the network is a
-separate gate, `--remote` ([0040](0040-no-surprise-network-use.md)).
+don't look for the program. What a program reaches over the network is gated
+separately from trust ([0040](0040-no-surprise-network-use.md)).
 
 ## Why
 

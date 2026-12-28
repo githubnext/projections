@@ -49,13 +49,22 @@ private func scalar<T: Decodable>(_ type: T.Type, _ value: JSONValue, _ path: [a
     case is String.Type:
         if case .string(let text) = value { return text as! T }
     case is Double.Type:
-        if case .number(let number) = value { return number.doubleValue as! T }
+        if case .number(let number) = value { return try finite(number.doubleValue, number, path) as! T }
     case is Float.Type:
-        if case .number(let number) = value { return Float(number.doubleValue) as! T }
+        if case .number(let number) = value { return try finite(Float(number.doubleValue), number, path) as! T }
     default:
         return try T(from: ValueDecoder(value: value, codingPath: path))
     }
     throw mismatch(type, value, path)
+}
+
+/// `converted`, `number` as a floating-point type holds it, unless it holds it only as an infinity (`1e400`).
+private func finite<F: BinaryFloatingPoint>(_ converted: F, _ number: JSONNumber, _ path: [any CodingKey]) throws -> F {
+    guard converted.isFinite else {
+        throw DecodingError.dataCorrupted(
+            DecodingError.Context(codingPath: path, debugDescription: "\(number.text) is not a finite \(F.self)"))
+    }
+    return converted
 }
 
 /// A whole number of `type`, read from JSON: one it holds exactly.

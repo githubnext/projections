@@ -321,9 +321,10 @@ it (section 5).
 
 **Conditional facts.** A vocabulary can require a fact where another one holds.
 `api-typescript/v0` requires `privateMembers` on a class whose `nominalBrand` is
-true, and `staticPrivateMembers` where `staticNominalBrand` is true, unless the
-entity lists the list in `unrecorded`. So a stamped branded class's missing list
-is never read as its default `[]`, and an unbranded class's is.
+true, and `staticPrivateMembers` where `staticNominalBrand` is true, when the
+extraction's edition includes the list and neither the run nor the entity lists
+it in `unrecorded`. So a stamped branded class's missing list is never read as
+its default `[]`, and an unbranded class's is.
 
 ### 3. One rule, in the Engine
 
@@ -356,7 +357,8 @@ Facts are compared after the volatile and presentation paths the Engine already
 sets aside, such as `data.written`, which stay outside this rule.
 
 The Engine reports `unrecorded` on the change, beside `varied`, as
-`[{path, side, value}]`, and marks the change `unrecordedOnly` when those facts
+`[{path, side, value}]`, for the facts above and for open native keys on one
+side only (section 2), and marks the change `unrecordedOnly` when those facts
 are the pair's only difference: no other content differs and the pair isn't a
 rename. The integrity check recomputes both exactly, as it recomputes `varied`
 and the status, and rejects a comparison where either differs.
@@ -455,8 +457,11 @@ declaration whose unknown facts were all recovered, after setting aside what
 recovery alone adds: each `recovered` finding is dropped, and a declaration left
 with none, an `unrecordedOnly` change whose facts were all recovered as equal,
 counts as no change. A recovery that reads the wrong value then disagrees with
-the full reference. And the test runs controls whose expected verdicts are
-written down.
+the full reference. A recovery that gives up fails the pair check as it fails
+identity: an `unknown` (rule `unrecorded`) in the mixed comparison for a fact on
+a declaration of a form its recovery reads, on either side, fails, so a
+`readonly ref struct S` that only the before fixture holds is checked too. And
+the test runs controls whose expected verdicts are written down.
 
 **Acceptance controls.** Each is a released base without editions against this
 checkout's head:
@@ -565,8 +570,9 @@ each ecosystem's rules.
   record names the lists of declarations (section 1).
 - The comparison schema: the vocabulary the Engine resolved for the comparison,
   and on a change, optional `unrecorded`, as `[{path, side, value}]`, present
-  exactly when a fact known to one side has a non-default value there, and
-  `unrecordedOnly` when those are the pair's only difference.
+  exactly when a fact known to one side has a non-default value there or an open
+  native key is on one side only, and `unrecordedOnly` when those are the pair's
+  only difference.
 - The comparator rule language: each side's facts as known values or unknown,
   three-valued `holds` and `is`, `unrecorded(change)`, the `recovered` and
   `unrecorded` findings, each naming its fact path, and each ecosystem's list of

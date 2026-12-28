@@ -23,7 +23,7 @@ from a repository of its own, `githubnext/projections-swift`, which holds the
 package at its root and is tagged with the CLI's version without the `v`, in
 lockstep ([the plan](../design/proposals/extractor-sdks.md#per-ecosystem)). A
 team depends on it as
-`.package(url: "https://github.com/githubnext/projections-swift", exact: "0.13.0")`.
+`.package(url: "https://github.com/githubnext/projections-swift", exact: "0.14.0")`.
 Nothing else writes to the mirror: each of its commits is one release's archive.
 
 ## The archive
@@ -76,7 +76,7 @@ the mirror before the release exists. In the `swift-mirror` environment, it:
    so the mirror gets exactly what was approved.
 2. **Commits the archive's files as the mirror's whole tree**, with the mirror's
    `main` as the parent, and names the release's tag and commit in the message.
-3. **Pushes the version's tag**, the version without its `v` (`0.13.0`), and
+3. **Pushes the version's tag**, the version without its `v` (`0.14.0`), and
    moves `main` to the same commit when the version is a stable release newer
    than every stable version the mirror has, or the mirror has no `main` yet, in
    one atomic push over SSH with the deploy key.
@@ -87,7 +87,7 @@ else. To sync a release again, run **Sync the Swift mirror** on that release's
 tag, since the environment lets only release tags deploy:
 
 ```sh
-gh workflow run sync-swift-mirror.yml --ref v0.13.0 -f tag=v0.13.0
+gh workflow run sync-swift-mirror.yml --ref v0.14.0 -f tag=v0.14.0
 ```
 
 ## Set up

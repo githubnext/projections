@@ -6,6 +6,7 @@ import {messageFunctions} from './messages/functions.js'
 import {textOf} from './messages/values.js'
 
 export {messageFunctions, messageWord, MessageWord, type MessageNoun, type NounData} from './messages/functions.js'
+export {localeChain, messageResolver, type MessageCatalog, type MessageCatalogs, type ResolvedMessage} from './messages/catalogs.js'
 
 /** One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given. */
 export type MessagePiece = {type: 'text'; value: string} | {type: 'value'; value: unknown}

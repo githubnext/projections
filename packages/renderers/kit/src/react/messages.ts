@@ -3,6 +3,7 @@
 import {createContext, createElement, Fragment, isValidElement, use, useMemo, type CSSProperties, type ReactNode} from 'react'
 import {
   formatKitMessageParts,
+  localeOf,
   kitMessageIds,
   kitMessages,
   type KitMessageArguments,
@@ -28,7 +29,7 @@ export function useKitMessage<Id extends KitMessageWithArguments>(id: Id, args: 
 export function useKitMessage(id: KitWordId | KitMessageWithArguments, args?: KitMessageArguments[KitMessageWithArguments]): string {
   const messages = use(KitMessagesContext)
   if (args === undefined) return messages[id]
-  else return formatMessage(messages[id], kitMessagesLocale, args)
+  else return formatMessage(messages[id], localeOf(messages, id), args)
 }
 
 /**
@@ -51,14 +52,14 @@ export function messageNodes(pieces: readonly MessagePiece[]): ReactNode[] {
 }
 
 /** The words of `id` in `messages` around `values`, if each appears once, in order; else undefined. */
-function gapsAround(source: string, values: readonly string[]): string[] | undefined {
+function gapsAround(source: string, locale: string, values: readonly string[]): string[] | undefined {
   // A value stands for an element drawn on its own: each its own marker, so the pieces say which is where.
   const markers = values.map(name => ({name}))
   const args = Object.fromEntries(values.map((name, index) => [name, markers[index]]))
   const gaps: string[] = []
   let gap = ''
   const seen: unknown[] = []
-  for (const piece of formatMessageParts(source, kitMessagesLocale, args, {isolate: false})) {
+  for (const piece of formatMessageParts(source, locale, args, {isolate: false})) {
     if (piece.type === 'value') {
       seen.push(piece.value)
       gaps.push(gap)
@@ -80,7 +81,7 @@ export function spokenGaps<Id extends KitMessageWithArguments>(
   values: readonly (keyof KitMessageArguments[Id] & string)[],
   messages: KitMessages,
 ): string[] {
-  return gapsAround(messages[id], values) ?? gapsAround(kitMessages[id], values) ?? []
+  return gapsAround(messages[id], localeOf(messages, id), values) ?? gapsAround(kitMessages[id], kitMessagesLocale, values) ?? []
 }
 
 /**

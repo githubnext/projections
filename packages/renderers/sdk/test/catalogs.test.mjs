@@ -1,0 +1,43 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {formatMessage, localeChain, messageResolver} from '../dist/presentation.js'
+
+test("a viewer's locale chain is the locale, each shorter tag, then English, each canonical and said once", () => {
+  assert.deepEqual(localeChain('pt-BR'), ['pt-BR', 'pt', 'en'])
+  assert.deepEqual(localeChain('zh-Hant-TW'), ['zh-Hant-TW', 'zh-Hant', 'zh', 'en'])
+  assert.deepEqual(localeChain('EN-gb'), ['en-GB', 'en'])
+  assert.deepEqual(localeChain('de-CH-u-co-phonebk'), ['de-CH', 'de', 'en'])
+  assert.deepEqual(localeChain('en'), ['en'])
+  assert.deepEqual(localeChain(undefined), ['en'])
+  assert.deepEqual(localeChain('not a tag!'), ['en'])
+})
+
+test('a message comes from the first locale of the chain that has it, and within it from the most specific owner', () => {
+  const kit = {en: {'status.added': 'Added', 'table.change-heading': 'Change'}, de: {'status.added': 'Hinzugefügt'}}
+  const renderer = {en: {'table.change-heading': 'Difference'}}
+  const repository = {en: {'table.change-heading': 'Delta'}}
+  const resolve = messageResolver(localeChain('de-AT'), [repository, renderer, kit])
+  // German has it: the kit's German, though the repository rewords its English.
+  assert.deepEqual(resolve('status.added'), {source: 'Hinzugefügt', locale: 'de'})
+  // German doesn't: English, and the repository's rewording of it before the renderer's and the kit's.
+  assert.deepEqual(resolve('table.change-heading'), {source: 'Delta', locale: 'en'})
+  assert.deepEqual(messageResolver(['en'], [renderer, kit])('table.change-heading'), {source: 'Difference', locale: 'en'})
+  assert.equal(resolve('no.such-id'), undefined)
+  // A catalog's locale is matched whatever its case.
+  assert.deepEqual(messageResolver(localeChain('pt-BR'), [{'pt-br': {x: 'olá'}}])('x'), {source: 'olá', locale: 'pt-BR'})
+})
+
+test('an English message a Japanese viewer falls back to is formatted with English plurals, its noun with its own', () => {
+  const resolve = messageResolver(localeChain('ja'), [
+    {en: {'fold.unchanged': '{$count :integer} unchanged {$noun :kit:noun count=$count}'}},
+  ])
+  const found = resolve('fold.unchanged')
+  assert.equal(found?.locale, 'en')
+  const workflow = {singular: 'workflow', plural: 'workflows'}
+  assert.equal(formatMessage(found.source, found.locale, {count: 1, noun: workflow}), '1 unchanged workflow')
+  // A Japanese message with only an English noun still says the noun's English form for one.
+  assert.equal(formatMessage('{$count :integer}件の{$noun :kit:noun count=$count}', 'ja', {count: 1, noun: workflow}), '1件のworkflow')
+  // A noun in Polish says Polish's forms: its own plural rules, not the message's.
+  const task = {singular: 'zadanie', plural: 'zadania', locale: 'pl'}
+  assert.equal(formatMessage('{$noun :kit:noun count=$count}', 'en', {count: 1, noun: task}), 'zadanie')
+})

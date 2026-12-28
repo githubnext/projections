@@ -12,10 +12,13 @@ import {
   formatMessageParts,
   generatedLabel,
   generatedTitle,
+  localeChain,
   messageArguments,
+  messageResolver,
   messageWord,
   noChangesWords,
   variedBeyondLabel,
+  type MessageCatalogs,
   type MessageFormatting,
   type MessageNoun,
   type MessageWord,
@@ -468,18 +471,47 @@ export function kitMessageProblems(overrides: Partial<Record<KitMessageId, strin
 /** Replacements that already reported their problem, so each reports once. */
 const reported = new Set<string>()
 
-/** Whether `override` replaces the English for `id`: a string, not blank unless blank means something there, and well formed. */
-function replaces(id: KitMessageId, override: unknown): override is string {
+/**
+ * Whether `override` replaces the English for `id`: a string, not blank unless blank means something there, and well
+ * formed. `where` names the catalog it came from in what it reports.
+ */
+function replaces(id: KitMessageId, override: unknown, where: string): override is string {
   if (typeof override !== 'string') return false
   if (override.trim() === '' && !blankable.has(id)) return false
   const problem = argumentProblem(id, override)
   if (problem === undefined) return true
-  if (!reported.has(`${id}\u0000${override}`)) {
-    reported.add(`${id}\u0000${override}`)
+  if (!reported.has(`${where}\u0000${id}\u0000${override}`)) {
+    reported.add(`${where}\u0000${id}\u0000${override}`)
     // eslint-disable-next-line no-console -- a renderer author's mistake: the message says its English instead
-    console.error(`MountOptions.messages['${id}'] ${problem}; the English is used instead.`)
+    console.error(`${where}['${id}'] ${problem}; the English is used instead.`)
   }
   return false
+}
+
+/** Each kit message's locale where it isn't English (the kit's catalog's language), by the words it is in. */
+const messageLocales = new WeakMap<KitMessages, Readonly<Partial<Record<KitMessageId, string>>>>()
+
+/** The locale `messages` says `id` in: the one its words were found in (`resolveKitMessages`), else English. */
+export function localeOf(messages: KitMessages, id: KitMessageId): string {
+  return messageLocales.get(messages)?.[id] ?? kitMessagesLocale
+}
+
+/** Where the kit's words come from besides its own English (`resolveKitMessages`). */
+export interface KitMessageSources {
+  /** The frame's BCP 47 locale (`init.locale`), whose chain (`localeChain`) the words are found in; English by default. */
+  locale?: string | undefined
+  /** A renderer's catalogs by locale, before its English replacements (`overrides`) and the kit's own words. */
+  catalogs?: MessageCatalogs | undefined
+}
+
+/** One owner's catalogs with only the entries that replace the kit's words (`replaces`), each named by `where` in what it reports. */
+function wellFormed(catalogs: MessageCatalogs, where: (locale: string) => string): MessageCatalogs {
+  return Object.fromEntries(
+    Object.entries(catalogs).map(([locale, catalog]) => [
+      locale,
+      Object.fromEntries(kitMessageIds.flatMap(id => (replaces(id, catalog[id], where(locale)) ? [[id, catalog[id]]] : []))),
+    ]),
+  )
 }
 
 /**
@@ -487,21 +519,39 @@ function replaces(id: KitMessageId, override: unknown): override is string {
  * without one keeps its English, as does one whose override isn't a string or is blank (but `legend.entity-kinds`,
  * which blank leaves out). A replacement of a message with arguments that isn't MessageFormat 2, or takes other
  * arguments than its English (`kitMessageProblems`), is reported as an error and keeps the English.
+ *
+ * With `sources`, each word is found in the frame's locale chain (`pt-BR`, `pt`, then English): at each locale, a
+ * renderer's catalog for it, then (in English) its `overrides`, then the kit's own. A word found in another language
+ * than English keeps it, and `formatKitMessage` formats it there, its plurals and numbers included.
  */
-export function resolveKitMessages(overrides: Partial<Record<KitMessageId, string>> | undefined): KitMessages {
-  if (!overrides) return kitMessages
+export function resolveKitMessages(
+  overrides: Partial<Record<KitMessageId, string>> | undefined,
+  sources: KitMessageSources = {},
+): KitMessages {
+  if (!overrides && !sources.catalogs) return kitMessages
+  const english = overrides ? {[kitMessagesLocale]: overrides} : {}
+  const owners = [
+    ...(sources.catalogs ? [wellFormed(sources.catalogs, locale => `MountOptions.catalogs.${locale}`)] : []),
+    wellFormed(english, () => 'MountOptions.messages'),
+    {[kitMessagesLocale]: kitMessages},
+  ]
+  const resolve = messageResolver(localeChain(sources.locale), owners)
   const resolved: Record<KitMessageId, string> = {...kitMessages}
+  const locales: Partial<Record<KitMessageId, string>> = {}
   for (const id of kitMessageIds) {
-    const override = overrides[id]
-    if (replaces(id, override)) resolved[id] = override
+    const found = resolve(id)
+    if (found === undefined) continue
+    resolved[id] = found.source
+    if (found.locale !== kitMessagesLocale) locales[id] = found.locale
   }
+  messageLocales.set(resolved, locales)
   return resolved
 }
 
 /**
- * One of the kit's messages with arguments in `messages` (the English by default), formatted with `args`: in English,
- * the language of the kit's catalog and of a renderer's replacements, its plurals and numbers included, whatever the
- * frame's locale. Each argument but a word (a noun, a list, a number) is wrapped in Unicode's first-strong isolates.
+ * One of the kit's messages with arguments in `messages` (the English by default), formatted with `args` in the locale
+ * its words were found in (`resolveKitMessages`): English, the language of the kit's catalog and of a renderer's
+ * replacements, unless a catalog of the frame's language had it, its plurals and numbers included. Each argument but a word (a noun, a list, a number) is wrapped in Unicode's first-strong isolates.
  */
 export function formatKitMessage<Id extends KitMessageWithArguments>(
   id: Id,
@@ -509,7 +559,7 @@ export function formatKitMessage<Id extends KitMessageWithArguments>(
   messages: KitMessages = kitMessages,
   formatting: MessageFormatting = {},
 ): string {
-  return formatMessage(messages[id], kitMessagesLocale, args, formatting)
+  return formatMessage(messages[id], localeOf(messages, id), args, formatting)
 }
 
 /**
@@ -522,5 +572,5 @@ export function formatKitMessageParts<Id extends KitMessageWithArguments>(
   messages: KitMessages = kitMessages,
   formatting: MessageFormatting = {},
 ): MessagePiece[] {
-  return formatMessageParts(messages[id], kitMessagesLocale, args, formatting)
+  return formatMessageParts(messages[id], localeOf(messages, id), args, formatting)
 }

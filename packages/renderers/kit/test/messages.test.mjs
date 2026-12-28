@@ -221,3 +221,23 @@ test("a list member's words go before its first part and after its last, however
   assert.deepEqual(spoken(renderToStaticMarkup(mark({end: false}))), [''])
   assert.deepEqual(spoken(renderToStaticMarkup(mark({sign: false}))), [' added'])
 })
+
+test("a renderer's catalogs word the kit in the frame's language, each word in the locale it was found in", t => {
+  t.mock.method(console, 'error', () => undefined)
+  const catalogs = {
+    es: {'status.added': 'Añadido', 'fold.unchanged': '{$count :integer} {$noun :kit:noun count=$count} sin cambios'},
+    'es-MX': {'status.added': 'Agregado'},
+  }
+  const messages = resolveKitMessages({'table.change-heading': 'Difference'}, {locale: 'es-MX', catalogs})
+  // The most specific locale first, then the language, then English: the renderer's own English before the kit's.
+  assert.equal(messages['status.added'], 'Agregado')
+  assert.equal(messages['table.change-heading'], 'Difference')
+  assert.equal(messages['status.removed'], 'Removed')
+  const noun = {singular: 'flujo', plural: 'flujos', locale: 'es'}
+  assert.equal(formatKitMessage('fold.unchanged', {count: 1234, noun}, messages), '1234 flujos sin cambios')
+  // A word that falls back is formatted in English: its numbers too.
+  assert.equal(formatKitMessage('fold.hide-unchanged', {count: 1234, noun}, messages), 'Hide 1,234 unchanged flujos')
+  // A catalog entry whose arguments aren't the English's is left out, so the next one in the chain is used.
+  const wrong = resolveKitMessages(undefined, {locale: 'es', catalogs: {es: {'fold.show': 'Mostrar {$etiqueta}'}}})
+  assert.equal(wrong['fold.show'], kitMessages['fold.show'])
+})

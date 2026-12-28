@@ -233,6 +233,12 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if extractor.id == "go-orm-schema" {
             continue;
         }
+        // nestjs-routes reads every source through its library, the TypeScript SDK's, which the Node helper shipped with
+        // Projections runs with the machine's Node.js, outside the repository: it reads the revision's files through the
+        // request and runs nothing else. That one tool run is its exception; its tests run it.
+        if extractor.id == "nestjs-routes" {
+            continue;
+        }
         let subject_root = scratch.path().join(extractor.id);
         let subject = if let Some(subject) = canary_fixture(extractor.id, &subject_root, &url) {
             subject

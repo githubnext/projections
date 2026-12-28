@@ -4,9 +4,11 @@
 //! The built-in is the TypeScript library `@githubnext/projections-sdk/extractors/nestjs-routes`'s default composition
 //! (`packages/extractors/nestjs-routes/src/routes.ts`), which the Node helper Projections ships runs
 //! (`../typescript-support`) with the machine's Node.js. It reads files alone: the runner may give it a commit as Git
-//! objects, and it needs no `--trust`. This crate describes it, and holds what `projections explore` reads without
-//! Node: which files it reads, and a cheap check for a computed global prefix.
+//! objects, and it needs no `--trust`. This crate describes it, and holds what must run before or without Node: its
+//! inputs' checks, the extraction of a revision without TypeScript source, and what `projections explore` reads (which
+//! files it reads, and a cheap check for a computed global prefix).
 
+mod absent;
 mod prefix;
 mod sources;
 
@@ -71,6 +73,12 @@ pub fn programs(_inputs: &Value) -> Vec<Program> {
 
 /// The routes the revision's controllers declare, read by the TypeScript library in the Node helper.
 pub fn collect(cx: &Context) -> Result<Value> {
+    // Checked here too, as the library checks them, so an invalid input fails the same way without Node, and a revision
+    // without TypeScript source to discover is absent without it.
+    absent::check_inputs(&cx.definition()["inputs"])?;
+    if let Some(extraction) = absent::without_source(cx)? {
+        return Ok(extraction);
+    }
     let mut extraction = projections_extractor_typescript_support::node_helper(cx)?;
     // A status code past JavaScript's safe integers comes as the exact number it is.
     projections_extractor_sdk::numbers::read_written(&mut extraction);

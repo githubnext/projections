@@ -7,14 +7,11 @@
 import path from 'node:path'
 import ts from 'typescript'
 import {globalBases} from './bases.js'
+import {TYPES_SCOPE, typedPackage} from './public-specifier.js'
 import type {Unresolved} from './unresolved.js'
 
 /** The file TypeScript resolves a tsconfig's `types` from, in the tsconfig's directory. */
 const INFERRED_TYPES_FILE = '__inferred type names__.ts'
-
-/** The scope type packages are published under, and the separator that stands for a scoped package's `/` in one. */
-const TYPES_SCOPE = '@types/'
-const SCOPE_SEPARATOR = '__'
 
 /** The manifest fields whose packages are installed beside it. */
 const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const
@@ -32,13 +29,7 @@ const typesMark = (name: string): string => `types ${JSON.stringify(name)}`
 /** A missing library reference, as marked: `lib "dom"`. */
 const libMark = (name: string): string => `lib ${JSON.stringify(name)}`
 
-/** The type reference directive a type package stands for: `@types/node` is `node`, `@types/scope__pkg` `@scope/pkg`. */
-function directive(dependency: string): string {
-  const name = dependency.slice(TYPES_SCOPE.length)
-  return name.includes(SCOPE_SEPARATOR) ? `@${name.replace(SCOPE_SEPARATOR, '/')}` : name
-}
-
-/** The type packages a manifest's text declares, by directive, or none when it isn't one. */
+/** The type packages a manifest's text declares, by the directive each stands for (`@types/node` is `node`). */
 function manifestTypes(text: string): string[] {
   let manifest: unknown
   try {
@@ -53,7 +44,7 @@ function manifestTypes(text: string): string[] {
     if (typeof dependencies !== 'object' || dependencies === null) return []
     return Object.keys(dependencies)
       .filter(name => name.startsWith(TYPES_SCOPE))
-      .map(directive)
+      .map(typedPackage)
   })
 }
 

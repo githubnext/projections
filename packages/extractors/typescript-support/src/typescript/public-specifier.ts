@@ -14,7 +14,7 @@ const DECLARED_AS: readonly (readonly [string, readonly string[]])[] = [
 ]
 
 /** A type package's scope, whose packages type the package their name encodes (`@types/scope__name`). */
-const TYPES_SCOPE = '@types/'
+export const TYPES_SCOPE = '@types/'
 /** How a type package's name separates a scoped package's scope from its name. */
 const TYPES_SEPARATOR = '__'
 const NODE_MODULES = '/node_modules/'
@@ -54,7 +54,7 @@ function matches(target: string, file: string): string | undefined {
 }
 
 /** The package that a package named `name` publishes types for: itself, or the one a type package types. */
-function typedPackage(name: string): string {
+export function typedPackage(name: string): string {
   if (!name.startsWith(TYPES_SCOPE)) return name
   const typed = name.slice(TYPES_SCOPE.length)
   const [scope, rest] = typed.split(TYPES_SEPARATOR)
@@ -68,7 +68,7 @@ function subpathOf(manifest: Manifest | undefined, relative: string): string | u
     for (const [subpath, files] of subpaths(manifest.exports)) {
       for (const target of files) {
         const star = matches(target, relative)
-        if (star !== undefined) return subpath.replace('*', star)
+        if (star !== undefined) return subpath.replaceAll('*', () => star)
       }
     }
     return undefined

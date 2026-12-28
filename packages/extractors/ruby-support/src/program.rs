@@ -1,4 +1,4 @@
-//! Interim (`.decisions/0099-ruby-extractors-bundled-until-rubygems.md`): the bridge from a Rust built-in to its Ruby
+//! Interim (`.decisions/0107-ruby-extractors-bundled-until-rubygems.md`): the bridge from a Rust built-in to its Ruby
 //! extractor, deleted when the Ruby extractors publish to RubyGems and move out of the CLI.
 //!
 //! A Ruby built-in is a program (`packages/extractors/sdk-ruby/cmd/<id>/main.rb`) composing its library's defaults, as a

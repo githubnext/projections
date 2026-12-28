@@ -1,7 +1,7 @@
 // The built-ins check's Ruby adapter: a library is a module of a gem under the Ruby extractors' directory
 // (`packages/extractors/sdk-ruby`), a directory with its `.rb` file beside it in the gem's `lib/`, read from its source
 // and gemspec without an interpreter. Interim, as the bridge that runs a Ruby built-in is
-// (.decisions/0099-ruby-extractors-bundled-until-rubygems.md), but for where its libraries live.
+// (.decisions/0107-ruby-extractors-bundled-until-rubygems.md), but for where its libraries live.
 import {escape, reachable} from '../bodies.mjs'
 import {languages, rubyExtractors, rubySdkRequire} from '../names.mjs'
 import {parent} from '../paths.mjs'

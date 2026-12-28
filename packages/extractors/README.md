@@ -119,7 +119,7 @@ verifies it on every use (see
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish to PyPI ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)) |
 | `helpers/ruby-sdk` | `sdk-ruby/lib`, the Ruby SDK's library, which the Ruby built-ins' programs require |
-| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s, which uses only Ruby's standard library and Prism), until they publish to RubyGems ([0099](../../.decisions/0099-ruby-extractors-bundled-until-rubygems.md)) |
+| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s, which uses only Ruby's standard library and Prism), until they publish to RubyGems ([0107](../../.decisions/0107-ruby-extractors-bundled-until-rubygems.md)) |
 | `helpers/java-programs` | The Java built-ins' programs (`projections-spring-di.jar`, first-party code only: the Java SDK, `projections-spring`, whose resources hold the helper's Java source the project's own JDK compiles, and the entry), built by `sdk-java/scripts/publish.mjs` and run with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 

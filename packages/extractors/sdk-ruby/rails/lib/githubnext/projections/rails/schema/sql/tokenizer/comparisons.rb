@@ -57,7 +57,8 @@ module GitHubNext
               when ">"
                 return operator("&", :ampersand) unless geometric?
 
-                getch
+                # One `getch`, for the `>`: sqlparser takes the character after it too, so its reader fails on
+                # `&>'(1,1),(0,0)'::box`, and this one reads it.
                 getch
                 make(:geometric, "&>")
               when "<"

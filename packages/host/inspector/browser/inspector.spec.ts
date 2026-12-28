@@ -869,7 +869,7 @@ test('the built-in renderer presents a saved review in a sandboxed frame', async
 test('the snapshot page presents the served document chrome-free and marks when every pane has painted', async ({page, app}) => {
   const snapshot = (query: string) => app.reviewUrl.replace('/#', `/?view=snapshot&${query}#`)
   const html = page.locator('html')
-  await page.goto(snapshot('mode=side-by-side&theme=dark&before-subject=Add%20the%20inventory%20worker'))
+  await page.goto(snapshot('mode=side-by-side&color-mode=dark&before-subject=Add%20the%20inventory%20worker'))
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
   await expect(page.locator('#snapshot[data-mode="side-by-side"]')).toBeVisible()
   await expect(page.locator('iframe.ph-frame')).toHaveCount(2)

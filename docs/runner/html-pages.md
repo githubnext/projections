@@ -106,7 +106,7 @@ lowest, the page takes:
 3. the theme written with `--theme`;
 4. the default theme, `projector`.
 
-A theme colors only the `--html` page: images draw in Projections' own theme in
-the color modes `--color-mode` names, so draw them in another run. The
+Images drawn in the same run (`--png`, `--apng`, `--frames`) take the same
+theme, in the color modes `--color-mode` names. The
 [pull request artifact page](../setup/pull-request-artifacts.md)
 (`--pr-artifact`) is drawn in `github`, so it takes no `--theme`.

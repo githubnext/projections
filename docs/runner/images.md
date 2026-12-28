@@ -25,8 +25,15 @@ follow `--color-mode`; for a README, draw both with `--color-mode light,dark`
 and switch between them using `<picture>` and `prefers-color-scheme`.
 `--theme light|dark` is `--color-mode`'s former name, deprecated: it still
 works, with a warning, until a later minor release
-([#1935](https://github.com/githubnext/projections/issues/1935)). `--theme`
-itself names a theme, which colors the [`--html` page](html-pages.md#theme).
+([#1935](https://github.com/githubnext/projections/issues/1935)).
+
+To draw in a theme other than Projections' own, give `--theme` a
+[built-in theme](agent-tools.md#built-in-themes)'s name or a
+[theme seed](agent-tools.md#a-theme-seed-for-another-apps-browser-pane), inline
+JSON or a JSON file: `--theme github --color-mode light,dark` draws GitHub's
+light and dark images, from one layout. The same `--theme` colors an
+[`--html` page](html-pages.md#theme) written in the same run. The screenshot
+agent tool and `projections view screenshot` take one too.
 
 <!-- prettier-ignore -->
 | Option | Default | Meaning |

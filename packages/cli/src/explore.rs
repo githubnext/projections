@@ -306,7 +306,6 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
     }
     specific.extend(general);
     let (mut specific, mut not_proposed) = not_proposed::split(specific);
-    not_proposed.extend(not_proposed::deprecated(&mut specific));
     django::named(&mut specific, ids, root, &listing);
     let mut specific = ids::usable(specific);
     // Each proposal guessed adoption its own way (some by extractor alone); count them all by what they read.
@@ -319,6 +318,8 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
     steps::scope(root, &mut specific);
     timeouts::annotate(&mut specific, &definitions);
     hints::hint(&mut specific);
+    // Last, so a candidate added by name (`explore django-schema`) is caught too, under the ID it would have had.
+    not_proposed.extend(not_proposed::deprecated(&mut specific));
     Ok(Explored {
         candidates: specific,
         not_proposed,

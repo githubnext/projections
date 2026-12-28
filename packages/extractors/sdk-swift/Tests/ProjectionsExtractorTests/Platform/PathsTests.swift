@@ -5,7 +5,9 @@ import Testing
 
 @Suite(.watched) struct PathsTests {
     /// A revision on disk holding `files` (each with its own path as its text), listed by the runner as `listed`.
-    func revision(_ files: [String], listed: [String]? = nil, scope: [String]? = nil) throws -> (Request, URL) {
+    func revision(_ files: [String], listed: [String]? = nil, scope: [String]? = nil, linkFree: String? = nil) throws
+        -> (Request, URL)
+    {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for file in files {
             let path = root.appendingPathComponent(file)
@@ -20,6 +22,9 @@ import Testing
         repository["files"] = ["file": .string(listing.path)]
         if let scope {
             repository["scope"] = .array(scope.map(JSONValue.string))
+        }
+        if let linkFree {
+            repository["linkFree"] = ["root": .string(linkFree)]
         }
         request["repository"] = .object(repository)
         return (try Request(json: JSONValue.object(request).json), root)
@@ -76,6 +81,33 @@ import Testing
             }
         }
     #endif
+
+    @Test func readsTheRunnersCopyWithNoLinksInItOnEveryPlatform() throws {
+        let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try FileManager.default.createDirectory(
+            at: copy.appendingPathComponent("src"), withIntermediateDirectories: true)
+        try Data("copied".utf8).write(to: copy.appendingPathComponent("src/b.txt"))
+        let (request, root) = try revision(
+            ["src/b.txt", "left-out.txt", "ignored.txt"], listed: ["src/b.txt", "left-out.txt"], linkFree: copy.path)
+        defer { try? FileManager.default.removeItem(at: root) }
+        // The copy, never the checkout, on Windows too.
+        #expect(try request.readText("src/b.txt") == "copied")
+        #expect(throws: ExtractorInputError.self) { try request.readBytes("src/b.txt", maxBytes: 2) }
+        // A file the copy left out (a link or a special file in the checkout) reads as absent.
+        #expect(throws: ExtractorInputError.self) { try request.readText("left-out.txt") }
+        #expect(throws: ExtractorInputError.self) { try request.readText("ignored.txt") }
+        #expect(throws: ExtractorInputError.self) { try request.readText("src") }
+        #if !os(Windows)
+            // Should the copy hold a link after all, nothing is read through it.
+            try FileManager.default.createSymbolicLink(
+                atPath: copy.appendingPathComponent("left-out.txt").path, withDestinationPath: "src/b.txt")
+            #expect(throws: ExtractorInputError.self) { try request.readText("left-out.txt") }
+        #endif
+        let (relative, other) = try revision(["a.txt"], linkFree: "copy")
+        defer { try? FileManager.default.removeItem(at: other) }
+        #expect(throws: ProtocolError.self) { try relative.readText("a.txt") }
+    }
 
     @Test func readsOnlyWithinTheDeclaredScope() throws {
         let (request, root) = try revision(["in/a.txt", "out/b.txt"], scope: ["in"])

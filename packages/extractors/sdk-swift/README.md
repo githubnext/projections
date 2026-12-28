@@ -130,7 +130,11 @@ path, whose package is `sdk-swift`.
   with one `git cat-file --batch`: a symbolic link is listed but never read, and
   `Request.root` says the request has no `repository.root`. Foundation has no
   no-follow open on Windows, so there a read from a revision on disk is refused
-  rather than risked; Git objects read everywhere.
+  rather than risked, unless the runner gave a copy of the revision's files with
+  no links in it (`repository.linkFree.root`, which an extractor asks for with
+  `"linkFree": ["windows"]` in its definition's `extractor`): `readBytes` reads
+  that copy by path wherever the runner gives one, and a file the copy left out
+  (a link or a special file) reads as absent. Git objects read everywhere.
 - Generated values: `Basis` (each part SHA-256, `model` kept verbatim), its
   `digest`, `Generations.read(from:)` and `generate(path:basis:_:)`, and
   `JSONValue.canonicalJSON` (RFC 8785).

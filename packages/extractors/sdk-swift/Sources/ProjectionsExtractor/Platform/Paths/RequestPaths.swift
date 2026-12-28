@@ -24,10 +24,12 @@ extension Request {
     /// The bytes of `relative`, a file of the revision (a path in the project), at most `maxBytes`. It is never read
     /// through a symlink, and only when it is one of the revision's own files: within the declared scope, and among
     /// its files (a file Git ignores in a checkout isn't one). A commit the runner gives as Git objects, with nothing
-    /// on disk, is read from them with `git`: a symbolic link is listed but never read.
+    /// on disk, is read from them with `git`: a symbolic link is listed but never read. When the runner gave a copy of
+    /// the revision's files with no links in it (`repository.linkFree.root`), the file is read there by its path, on
+    /// every platform; one the copy left out, a link or a special file, reads as absent.
     ///
     /// - Throws: ``ExtractorInputError`` when the path is refused or the file can't be read or holds more than
-    ///   `maxBytes`.
+    ///   `maxBytes`, and ``ProtocolError`` when `repository.linkFree.root` isn't absolute.
     public func readBytes(_ relative: String, maxBytes: Int = RepositoryPaths.maxReadBytes) throws -> Data {
         let normalized = try repositoryPath(relative)
         try requireInScope(normalized, relative)
@@ -35,6 +37,11 @@ extension Request {
             // Git objects, with nothing on disk: a symlink is refused when it is read.
             try requireRevisionFile(normalized, relative)
             return try blobs().read(normalized, maxBytes: maxBytes)
+        }
+        if let copy = try linkFreeRoot() {
+            // The runner's copy holds no link, whatever the checkout holds now.
+            try requireRevisionFile(normalized, relative)
+            return try RepositoryPaths.readCopied(copy, normalized, maxBytes: maxBytes, given: relative)
         }
         let root = try revisionRoot()
         // A symlink is refused before the listing is read, so the refusal says why.
@@ -59,6 +66,18 @@ extension Request {
         let root = try repositoryRoot
         guard (root as NSString).isAbsolutePath else {
             throw ProtocolError("The extractor request's repository.root must be absolute, not \(root)")
+        }
+        return root
+    }
+
+    /// The runner's copy of the revision's files with no link in it (`repository.linkFree.root`), which it gives where
+    /// the definition's `extractor.linkFree` names this operating system; `nil` when it gave none.
+    private func linkFreeRoot() throws -> String? {
+        guard let root = json.object("repository")?.object("linkFree")?.string("root"), !root.isEmpty else {
+            return nil
+        }
+        guard (root as NSString).isAbsolutePath else {
+            throw ProtocolError("The extractor request's repository.linkFree.root must be absolute, not \(root)")
         }
         return root
     }

@@ -115,7 +115,8 @@ public enum RepositoryPaths {
     /// The bytes of the regular file `relative` (repository-relative) under `root`, at most `maxBytes`, never through a
     /// symlink at any component below `root`, even one swapped in after the path was checked: each directory is opened
     /// relative to the one before it with `O_NOFOLLOW`. Windows has no such call in Foundation, so there a read from a
-    /// revision on disk is refused rather than risked; one from Git objects reads everywhere.
+    /// revision on disk is refused rather than risked, unless the runner gave a copy with no links in it
+    /// (``readCopied(_:_:maxBytes:given:)``); one from Git objects reads everywhere.
     static func readBeneath(_ root: String, _ relative: String, maxBytes: Int) throws -> Data {
         let parts = try segments(relative)
         let path = (root as NSString).appendingPathComponent(parts.joined(separator: "/"))
@@ -124,7 +125,8 @@ public enum RepositoryPaths {
             throw ExtractorInputError(
                 message:
                     "Cannot open \(path): the Swift SDK can't read a revision on disk on Windows without following "
-                    + "links; give the extractor the revision as Git objects (access: files)",
+                    + "links; declare windows in the definition's extractor.linkFree, so the runner gives the "
+                    + "extractor a copy with no links in it, or give it the revision as Git objects (access: files)",
                 path: relative)
         #else
             let descriptor = try openBeneath(root, parts, path, relative)

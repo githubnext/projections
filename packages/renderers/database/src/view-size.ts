@@ -77,7 +77,13 @@ export function useStageBox({view, frame: centred, zoom, content, scale, sized, 
     if (!stage || !around || !box || !drawn) return
     const height = drawn.offsetHeight * scale
     box.style.height = `${height}px`
-    if (!sized || padding === undefined) return
+    if (!sized || padding === undefined) {
+      // A host that sizes the frame itself (or no longer sizes it to the content): the stage fills it again.
+      stage.style.minHeight = ''
+      around.style.height = ''
+      around.style.flex = ''
+      return
+    }
     const frame = Math.min(
       rendererLimits.maxHeight,
       Math.max(rendererLimits.minHeight, frameHeight(drawn.offsetHeight, scale, padding, cap)),

@@ -12,7 +12,7 @@ import type {SchemaLayout} from './schema.js'
  */
 export function linkMorphStaysClear(
   morph: LinkMorph,
-  layouts: readonly [SchemaLayout, SchemaLayout],
+  layouts: readonly [Pick<SchemaLayout, 'tables'>, Pick<SchemaLayout, 'tables'>],
   self: boolean,
   ends: readonly string[],
 ): boolean {

@@ -233,30 +233,39 @@ test('every scope lays a card out as wide, so switching scope moves cards and ne
   }
 })
 
-test('switching scope keeps a link both scopes draw on the same sides drawn whole whenever both its cards are', async () => {
+test('switching scope never draws a link through a card, and keeps one drawn whole while its morph stays clear', async () => {
   const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
+  const {sampleSpline} = await import('@githubnext/projections-renderer-kit')
+  const inside = (point, box) =>
+    point.x > box.x + 1 && point.x < box.x + box.width - 1 && point.y > box.y + 1 && point.y < box.y + box.height - 1
+  let whole = 0
   for (const {available, diff, name} of scopeCases) {
-    const {whole, scoped} = await commerceScopes(available, diff)
+    const {whole: all, scoped} = await commerceScopes(available, diff)
     for (const [from, to, way] of [
-      [scoped, whole, 'Changes to All'],
-      [whole, scoped, 'All to Changes'],
+      [scoped, all, 'Changes to All'],
+      [all, scoped, 'All to Changes'],
     ]) {
-      const sides = new Map(from.links.map(link => [link.relationship, link.sides.join(',')]))
-      const kept = to.links.filter(link => sides.get(link.relationship) === link.sides.join(',')).map(link => link.relationship)
-      assert.ok(kept.length > 0, `${way} at ${name}`)
+      const drawnAt = new Map()
       for (let index = 0; index <= 200; index++) {
         const drawn = morphSchemaFrame(from, to, index / 200)
-        const presence = id => Math.max(0, ...drawn.tables.filter(table => table.change.id === id).map(table => table.opacity))
-        for (const relationship of kept) {
-          const links = drawn.links.filter(link => link.relationship === relationship)
-          const cards = Math.min(...links.flatMap(link => [presence(link.dependent), presence(link.principal)]))
-          if (cards < 1) continue
-          const where = `${relationship}, ${way} at ${name}, ${index / 200}`
-          assert.ok(links.length > 0 && links.every(link => link.opacity >= 0.99), `faded with its cards drawn: ${where}`)
+        for (const link of drawn.links.filter(item => item.opacity > 0.01)) {
+          const crossed = drawn.tables.find(
+            card =>
+              card.opacity >= 0.05 &&
+              card.change.id !== link.dependent &&
+              card.change.id !== link.principal &&
+              sampleSpline(linkRoute(link)).some(point => inside(point, card.box)),
+          )
+          assert.equal(crossed, undefined, `${link.relationship} through ${crossed?.change.id}, ${way} at ${name}, ${index / 200}`)
+          drawnAt.set(link.relationship, Math.min(drawnAt.get(link.relationship) ?? 1, link.opacity))
         }
       }
+      // Most links both scopes draw stay whole through the switch: only one that would cross a card is redrawn.
+      whole += [...drawnAt.values()].filter(opacity => opacity >= 0.99).length
     }
   }
+  assert.ok(whole > 0)
 })
 
 test("a link whose routes cross ranks the other's doesn't, at both ends, hands one over to the other, drawn whole throughout", async () => {

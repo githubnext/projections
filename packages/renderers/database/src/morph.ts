@@ -4,6 +4,7 @@ import type {FrameColumn, FrameLink, FrameTable, FrameTag, SchemaFrame} from './
 import {sideX, type LinkShape} from './links.js'
 import {linkMorph, morphAt, type LinkMorph} from './link-morph.js'
 import {handOverMorph} from './link-hand-over.js'
+import {linkMorphStaysClear} from './link-clearance.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'
 import {morphFadeMs, moveEasePower, moveMs, pixelTolerance} from './constants.js'
 import {compareIds} from '@githubnext/projections-renderer-kit'
@@ -148,8 +149,8 @@ function shapeOf(link: FrameLink, mode: SchemaFrame['mode']): LinkShape {
  * drawn, attached to its rows, throughout. Routes that cross ranks the other doesn't at both ends hand over: the old
  * one's crossings shrink into the dependent's end as the new one's grow out of the principal's (`handOverMorph`). Carrying either route to where the cards are mid-move would stray far from
  * both its ends, its waypoints routed round the cards where the other frame places them. One that can't morph (it
- * leaves another side, or the layout changes mode) is redrawn, as a step redraws one: it fades out on its old route
- * before the cards move and in on its new one once they have.
+ * leaves another side, the layout changes mode, or a frame of the morph would cross a moving card) is redrawn, as a step
+ * redraws one: it fades out on its old route before the cards move and in on its new one once they have.
  */
 function morphPlan(from: SchemaFrame, to: SchemaFrame): MorphPlan {
   const known = plans.get(from) ?? new WeakMap<SchemaFrame, MorphPlan>()
@@ -161,12 +162,18 @@ function morphPlan(from: SchemaFrame, to: SchemaFrame): MorphPlan {
   const previous = linkPairs(from, to)
   const morphs = new Map<string, LinkMorph>()
   const redrawn = new Set<string>()
+  // The cards that move from one frame's place to the other's: a morph keeps clear of them throughout, as a step's does
+  // (`linkMorphStaysClear`), else the link is redrawn. A card that jumps fades rather than moving through the others.
+  const placesOf = (frame: SchemaFrame) =>
+    new Map(frame.tables.filter(table => !jumpers.has(table.change.id)).map(table => [table.change.id, table.box]))
+  const moving = [{tables: placesOf(from)}, {tables: placesOf(to)}] as const
   for (const link of to.links) {
     const before = previous.get(link.key)
     if (!before || drawnAlike(before, link)) continue
     const [old, fresh] = [shapeOf(before, from.mode), shapeOf(link, to.mode)]
     const morph = linkMorph(old, fresh) ?? handOverMorph(old, fresh)
-    if (morph) morphs.set(link.key, morph)
+    const ends = [link.dependent, link.principal]
+    if (morph && linkMorphStaysClear(morph, moving, link.dependent === link.principal, ends)) morphs.set(link.key, morph)
     else redrawn.add(link.key)
   }
   const fades = jumpers.size > 0 || redrawn.size > 0

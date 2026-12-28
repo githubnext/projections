@@ -853,6 +853,8 @@ for (const width of [1440, 390]) {
 interface SwitchFrame {
   moved: number | undefined
   cards: Record<string, {x: number; y: number; width: number}>
+  /** How the frame was framed, for a failure to say: the stage's and the document's scroll, heights and the canvas's offset. */
+  framing: string
 }
 
 /**
@@ -912,7 +914,7 @@ for (const width of [1440, 390]) {
     await recordPaintedScales(page, '.database-content')
     // Before every paint: the move's share of the way and each card drawn whole, with its place and width on screen.
     await page.context().addInitScript(() => {
-      const frames: {moved: number | undefined; cards: Record<string, {x: number; y: number; width: number}>}[] = []
+      const frames: {moved: number | undefined; cards: Record<string, {x: number; y: number; width: number}>; framing: string}[] = []
       Object.assign(globalThis, {switchFrames: frames})
       const record = () => {
         const view = document.querySelector<HTMLElement>('.database-view')
@@ -923,7 +925,12 @@ for (const width of [1440, 390]) {
           cards[card.dataset.entityId ?? ''] = {x: box.left, y: box.top, width: box.width}
         }
         const moved = view?.dataset.moved
-        if (view) frames.push({moved: moved === undefined ? undefined : Number(moved), cards})
+        const canvas = view?.querySelector<HTMLElement>('.database-canvas')
+        const root = document.scrollingElement
+        const framing = view
+          ? `stage ${view.scrollLeft},${view.scrollTop} of ${view.clientHeight}/${view.scrollHeight}, document ${root?.scrollTop ?? 0} of ${innerHeight}, canvas ${canvas ? getComputedStyle(canvas).transform : 'none'}`
+          : ''
+        if (view) frames.push({moved: moved === undefined ? undefined : Number(moved), cards, framing})
         requestAnimationFrame(record)
       }
       requestAnimationFrame(record)
@@ -971,6 +978,9 @@ for (const width of [1440, 390]) {
     expect([...widths].filter(([, seen]) => seen.size > 1).map(([id, seen]) => `${id}: ${[...seen].join(', ')}`)).toEqual([])
     // A pixel and a half: rounding of the card's box and of the offset to device pixels, and the move's share as
     // rendered; a re-framing of the picture is tens to thousands of pixels.
-    expect(framingJumps(frames, 1.5).slice(0, 12)).toEqual([])
+    const jumps = framingJumps(frames, 1.5)
+    // Each frame's share of the move and framing, for a failure to show what moved the picture.
+    const framings = frames.filter((frame, index) => frame.moved !== undefined || frames[index - 1]?.moved !== undefined)
+    expect(jumps.slice(0, 12), framings.map(frame => `${frame.moved ?? '-'} ${frame.framing}`).join('\n')).toEqual([])
   })
 }

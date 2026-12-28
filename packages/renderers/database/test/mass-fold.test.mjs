@@ -133,3 +133,25 @@ test('columns and indexes removed together from a table that stays fold into one
     ],
   )
 })
+
+test('the Changes scope lays a card out as wide as All, which draws the same mass changes folded', async () => {
+  const {changesScope, scopedModel} = await import('@githubnext/projections-renderer-kit')
+  const {databaseContext} = await import('../node_modules/.cache/test/scope.js')
+  const scope = changesScope(model, {query: '', changesOnly: true, ids: null})
+  const scoped = scopedModel(model, new Set([...scope.shown, ...databaseContext(model, scope.changes)]), 'fold').model
+  // Each card's width, as the markup draws it.
+  const widths = html =>
+    new Map(
+      [...html.matchAll(/<section[^>]*data-entity-id="([^"]+)"[^>]*style="[^"]*width:([\d.]+)px/gu)].map(([, id, width]) => [
+        id,
+        Number(width),
+      ]),
+    )
+  for (const diff of [true, false]) {
+    const all = widths(render({diff}))
+    const changes = widths(render({diff, model: scoped, scope: {...scope, all: model, folds: new Map()}}))
+    const shared = [...changes].filter(([id]) => all.has(id))
+    assert.ok(shared.length > 2, `${shared.length} cards both draw`)
+    for (const [id, width] of shared) assert.equal(width, all.get(id), `${id}, ${diff ? 'diff' : 'animated'}`)
+  }
+})

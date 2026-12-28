@@ -614,3 +614,17 @@ test('in the diff, a table that moves into the only named namespace from the def
   const other = now.entities.find(entity => entity.kind === 'table' && entity.id !== card.id)
   assert.deepEqual(drawn(header(html, `Table ${other.label}`)).join(''), other.label)
 })
+
+test("a key's accessible name gives each table's whole name in a grouped schema, though its label leaves the namespace out", async () => {
+  const {linkNamer} = await import('../node_modules/.cache/test/link-names.js')
+  for (const [a, b] of [
+    [commerceBefore, commerceAfter],
+    [unqualified(commerceBefore), unqualified(commerceAfter)],
+  ]) {
+    const model = comparisonModel(a, b, await engine.compare(a, b))
+    const {frame} = createDatabaseDiff(model, {available: 1600})
+    const name = linkNamer(frame)
+    const key = frame.links.find(link => link.dependent === 'table:billing.invoice_lines' && link.principal === 'table:catalog.tax_rates')
+    assert.equal(name(key), 'Relationship from billing.invoice_lines.tax_rate_id to catalog.tax_rates.id')
+  }
+})

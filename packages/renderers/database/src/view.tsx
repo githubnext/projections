@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties} from 'react'
 import {flushSync} from 'react-dom'
-import {fitScale, type ScrollStart} from '@githubnext/projections-renderer-kit'
+import {fitScale, foldMassChanges, type ComparisonModel, type ScrollStart} from '@githubnext/projections-renderer-kit'
 import {
   EmptyDomain,
   Notice,
@@ -15,6 +15,7 @@ import {
   useHeldScale,
   useKeptView,
   useStageZoom,
+  useKindNoun,
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
@@ -122,14 +123,34 @@ export function DatabaseRenderer(given: RendererProps<typeof accepts>) {
   const document = given.filtered === false ? undefined : (given.scope?.all ?? given.model)
   // A schema's tables share one namespace: removed together, they fold whatever their foreign keys reach.
   const folding = useMassFolds(given, document ?? given.model, {byNeighbours: false})
+  // Every item's model as All draws it, with the same folds folded, which each scope takes its layout plan from.
+  const noun = useKindNoun()
+  const opened = [...folding.folds].flatMap(([id, fold]) => (fold.open ? [id] : [])).join('\u0000')
+  const all = given.scope?.all
+  const comparing = given.comparing
+  const locale = given.locale
+  const planned = useMemo(() => {
+    if (!all || !comparing) return all
+    const open = new Set(opened ? opened.split('\u0000') : [])
+    return foldMassChanges(all, {open, noun, locale, byNeighbours: false}).model
+  }, [all, comparing, opened, noun, locale])
   return (
     <FoldAliases value={folding.aliases}>
-      <Schema props={folding.props} document={document} />
+      <Schema props={folding.props} document={document} all={planned} />
     </FoldAliases>
   )
 }
 
-function Schema({props, document: shownDocument}: {props: RendererProps<typeof accepts>; document: unknown}) {
+function Schema({
+  props,
+  document: shownDocument,
+  all,
+}: {
+  props: RendererProps<typeof accepts>
+  document: unknown
+  /** Every item's model as All draws it, folds folded, when the view has scopes (`scope.all`). */
+  all: ComparisonModel | undefined
+}) {
   const {model, schedule, progress} = props
   const view = useRef<HTMLDivElement>(null)
   const {available, stage} = useViewSize(view)
@@ -144,7 +165,6 @@ function Schema({props, document: shownDocument}: {props: RendererProps<typeof a
   const chrome = useMemo(() => (props.comparing ? text.chrome : withoutStatus(text.chrome)), [props.comparing, text.chrome])
   // Every scope of the comparison orders its namespaces as the model of every item does, so a scope switch never swaps
   // two boxes (`namespace-order.ts`).
-  const all = props.scope?.all
   const namespaces = useMemo(() => scopeNamespaces(all, diff), [all, diff])
   // And lays out with the plan of every item, so a card is as wide in each scope and a switch only moves it.
   const plan = useMemo(

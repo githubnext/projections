@@ -4,7 +4,7 @@ name: Sync the Swift mirror
 # Package.swift at a repository's root, so it can't depend on the SDK's directory in this one
 # (docs/design/proposals/extractor-sdks.md#per-ecosystem). It commits the source archive the release attached,
 # githubnext-projections-swift-<version>.tar.gz, as the mirror's whole tree, and tags that commit with the version
-# without its v (0.13.0 for v0.13.0), as Swift packages tag theirs. The archive is the one release-proof.yml packed and
+# without its v (0.14.0 for v0.14.0), as Swift packages tag theirs. The archive is the one release-proof.yml packed and
 # proved and release-approval.yml attested once a person approved the release: this verifies its .sha256 and
 # attestation and never packs again. A version's tag is never moved; syncing a version again is a no-op when its tag
 # already holds the archive's tree. The mirror's main branch moves to the new commit only for a stable release newer
@@ -14,7 +14,7 @@ name: Sync the Swift mirror
 # it only says so; meanwhile every release attaches the archive, which teams depend on by path. The push uses a deploy
 # key with write access to the mirror alone: the swift-mirror environment's SWIFT_MIRROR_DEPLOY_KEY secret, its private
 # half. The environment lets only v*.*.* tags deploy, so to sync a release again, run this on that release's tag:
-#   gh workflow run sync-swift-mirror.yml --ref v0.13.0 -f tag=v0.13.0
+#   gh workflow run sync-swift-mirror.yml --ref v0.14.0 -f tag=v0.14.0
 # docs/maintainers/swift-mirror.md describes the one-time setup.
 on:
   workflow_call:
@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: The release tag to sync, such as v0.13.0
+        description: The release tag to sync, such as v0.14.0
         required: true
         type: string
 permissions: {}
@@ -73,7 +73,7 @@ jobs:
           TAG: ${{ inputs.tag || (inputs.plan && fromJson(inputs.plan).announcement_tag) || '' }}
         run: |
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
-            echo "::error title=Not a release tag::$TAG is not a release tag such as v0.13.0."
+            echo "::error title=Not a release tag::$TAG is not a release tag such as v0.14.0."
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"

@@ -1291,7 +1291,7 @@ class MessageWord extends String<MessageWord>
 
 Text in a language a message knows, such as another of the catalog's messages (a fold's label in `Show {$label}`):
 an argument said in its language's direction, so it isn't isolated in a message of the same direction, where text of
-unknown direction (a label, a title) is. Make one with `messageWord`.
+unknown direction (a label, a path) is. Make one with `messageWord`.
 
 | Member | Signature | Description |
 |---|---|---|

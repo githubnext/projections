@@ -54,7 +54,7 @@ English, keeps the English and logs an error; `kitMessageProblems` lists them
 for a renderer's own tests. A renderer's own components format one of them with
 `useKitMessage(id, args)`, whose arguments are typed by the ID, or
 `formatKitMessage(id, args, messages)` outside React. An argument that is data
-(a label, a title) is wrapped in Unicode's first-strong isolates (U+2068 and
+(a label, a path) is wrapped in Unicode's first-strong isolates (U+2068 and
 U+2069), so a right-to-left label can't reorder the sentence around it; nouns,
 lists and numbers aren't, so a fold's label keeps its length.
 

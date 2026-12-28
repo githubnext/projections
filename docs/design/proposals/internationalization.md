@@ -139,13 +139,13 @@ MF2 messages in `kitMessages`, each a whole sentence.
   reported as an error (on the console, and by `kitMessageProblems` for a
   renderer's own tests) and falls back to the English.
 
-Formatting wraps each argument that is data (a label, a title, a path) in
-Unicode's first-strong isolate characters (U+2068 and U+2069), so a
-right-to-left label can't reorder the sentence around it. Snapshot and text
-checks expect them. Words of the message's own language aren't data, so a noun,
-a list or a number takes the direction of its locale and isn't isolated in a
-message of the same direction: in English, a fold's label keeps its length,
-which the graph's cards are sized by.
+Formatting wraps each argument that is data (a label, a path) in Unicode's
+first-strong isolate characters (U+2068 and U+2069), so a right-to-left label
+can't reorder the sentence around it. Snapshot and text checks expect them.
+Words of the message's own language aren't data, so a noun, a list or a number
+takes the direction of its locale and isn't isolated in a message of the same
+direction: in English, a fold's label keeps its length, which the graph's cards
+are sized by.
 
 A sketch of a fold's message, in English and then in French, whose adjective
 agrees with the noun's gender:

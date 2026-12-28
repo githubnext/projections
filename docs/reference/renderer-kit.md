@@ -3925,7 +3925,7 @@ shown, never worded. Every other message takes none.
 | `graph.labels-without-room` | `"graph.labels-without-room": { count: number }` | How many relationships' labels had no room. |
 | `graph.status-count` | `"graph.status-count": { count: number; status: string }` | How many relationships changed alike, and their change. |
 | `no-changes.noun` | `"no-changes.noun": { noun: MessageNoun }` | What the projection tracks (`presentation.noun`). |
-| `no-changes.title` | `"no-changes.title": { title: string }` | The projection's title. |
+| `no-changes.title` | `"no-changes.title": { title: MessageWord \| string }` | The projection's title. |
 | `status.joined` | `"status.joined": { parts: ReadonlyArray<string> }` | The status's parts' words, each said once, in order. |
 
 ### `KitMessageId`

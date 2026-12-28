@@ -908,6 +908,18 @@ test('a changing number gives way to the other, never drawn over it, and its uni
   }
   assert.deepEqual(valueSwap(0), [1, 0])
   assert.deepEqual(valueSwap(1), [0, 1])
+  // Two details cut to the same text stay drawn, once, mid-step.
+  const {CardLines, cardLinesLayout} = await import('../dist/react/graph-canvas/card-lines.js')
+  const long = (end, id = 'a') => ({id, kind: 'package', label: 'p', data: {version: `1.0.0-${'x'.repeat(40)}${end}`}})
+  const pair = {before: long('1'), after: long('2')}
+  const drawing = {props: {textScale: 1, detail: item => item.data.version, labelLines: 1}, kindOf: () => undefined}
+  const node = {...pair, id: 'a', x: 0, y: 0, width: 200, height: 60, opacity: 1, local: 0.5, group: false, status: 'modified'}
+  const lines = cardLinesLayout(node, pair.after, drawing, false)
+  assert.equal(lines.shownDetails[0], lines.shownDetails[1])
+  const markup = renderToStaticMarkup(createElement(CardLines, {node, text: lines}))
+  const details = [...markup.matchAll(/<text[^>]*class="node-detail"[^>]*>/gu)].map(([tag]) => tag)
+  assert.equal(details.length, 1, markup)
+  assert.ok(!/opacity/u.test(details[0]), details[0])
 })
 
 test('the graph renderer docs list exactly the card icons', () => {

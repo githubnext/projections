@@ -16,7 +16,7 @@ import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
-import {carriedWithin, redrawnAt, rewrapAnimations, rewrappedBlocks, textLines} from './glide-rewrap.js'
+import {carriedWithin, oldWraps, redrawnAt, rewrapAnimations, rewrappedBlocks, textLines} from './glide-rewrap.js'
 
 export {stopGlide} from './glide-stop.js'
 
@@ -182,9 +182,14 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   const planned = carriedWithin(items, rewrapped)
   const plannedBy = new Map(planned.map(item => [item.key, item]))
   const {steps, duration} = planGlide(planned)
+  const redrawn = redrawnAt(rewrapped, plannedBy)
   // What moves past what arrives or leaves, which is drawn over it: each of those shows only what none passes over.
-  // A redrawn block is drawn late, as an arrival is, so it passes over nothing.
-  const movers = glideMovers(planned, element => rewrapped.some(block => block.contains(element)))
+  // A redrawn block's new wrap is drawn late, as an arrival is, so it passes over nothing; its old wrap, drawn leaving,
+  // passes over what it goes by as it fades.
+  const movers = [
+    ...glideMovers(planned, element => rewrapped.some(block => block.contains(element))),
+    ...oldWraps(redrawn, captured.boxes),
+  ]
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
   const tables = tableClips(planned, duration)
@@ -193,7 +198,6 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   const folds = new Map<string, GlideBox>()
   for (const {key, now} of items) for (const id of presents(key)) folds.set(id, now)
   const layer = ghostLayer(root, captured)
-  const redrawn = redrawnAt(rewrapped, plannedBy)
   const ghosts = drawGhosts(
     root,
     layer,

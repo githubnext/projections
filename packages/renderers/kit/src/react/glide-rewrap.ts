@@ -163,3 +163,17 @@ export function leaving(
   }
   return {into: now, departure: rewrapFrames(was, now, duration), follows: {x: now.x - was.x, y: now.y - was.y}}
 }
+
+/**
+ * The movers a redrawn block's old wrap (drawn leaving, `leaving`) adds: each block of `redrawn` (by where the new view
+ * puts it) as the old view drew it (`boxes`), carried to where it goes, covering what it passes while it fades.
+ */
+export function oldWraps(redrawn: ReadonlyMap<Element, GlideBox>, boxes: ReadonlyMap<Element, GlideBox>): Mover[] {
+  return [...redrawn].flatMap(([key, now]) => {
+    const was = boxes.get(key)
+    if (!was) return []
+    return [
+      {key, carrier: undefined, rigid: false, path: {box: {...was, x: now.x, y: now.y}, offset: {x: was.x - now.x, y: was.y - now.y}}},
+    ]
+  })
+}

@@ -73,7 +73,7 @@ test('an argument that is data is isolated, and words of the message, numbers an
   assert.equal(formatMessage('Show {$label}', 'en', {label: messageWord('3 things', 'en')}), 'Show 3 things')
   assert.equal(formatMessage('Show {$label}', 'en', {label: messageWord('شيء', 'ar')}), 'Show \u2067شيء\u2069')
   // In a right-to-left message even a number is isolated.
-  assert.match(formatMessage('{$count :integer}', 'ar', {count: 2}), /\u2066|\u2067|\u2068/u)
+  assert.match(formatMessage('{$count :integer}', 'ar', {count: 2}), /[\u2066\u2067\u2068]/u)
 })
 
 test("a message's pieces keep its element arguments in their places, without isolates around them", () => {

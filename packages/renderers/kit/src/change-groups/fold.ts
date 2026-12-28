@@ -3,7 +3,7 @@
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {kindCountWords} from '../counts.js'
-import {formatKitMessage, kitMessages, type KitMessages} from '../messages.js'
+import {formatKitMessage, kitMessages, kitWord, type KitMessages} from '../messages.js'
 import type {ChangeStatus, Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import {containmentOf, type Folding} from '../mass-fold/groups.js'
@@ -89,7 +89,7 @@ export function identicalGroupLabel(
   const {count, kind, status} = fold
   if (fold.collection === 'relationships') {
     const counted = kindCountWords(count, kind, noun, messages)
-    return open ? formatKitMessage('fold.hide', {label: counted}, messages) : counted
+    return open ? formatKitMessage('fold.hide', {label: kitWord(counted)}, messages) : counted
   }
   if (noun) return formatKitMessage(open ? 'fold.hide-changed' : 'fold.changed', {count, noun, status}, messages)
   else return formatKitMessage(open ? 'fold.hide-changed-kind' : 'fold.changed-kind', {count, kind, status}, messages)

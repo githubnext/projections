@@ -1,6 +1,6 @@
 // The `kit` namespace's MessageFormat 2 functions (decision 0095): a noun's form for a count, its gender and other
 // traits a language selects on, a list joined as a language joins one, and the case a word starts with.
-import {getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
+import {DefaultFunctions, getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
 import {nounLocale, serialListLength} from '../../constants.js'
 import {numberOf, plainOf, textOf} from './values.js'
 
@@ -182,10 +182,38 @@ const list: MessageFunction<string> = (context, options, input) => {
 }
 
 /**
+ * Text in a language a message knows, such as another of the catalog's messages (a fold's label in `Show {$label}`):
+ * an argument said in its language's direction, so it isn't isolated in a message of the same direction, where text of
+ * unknown direction (a label, a title) is. Make one with `messageWord`.
+ */
+export class MessageWord extends String {
+  /** The BCP 47 locale the text is in. */
+  readonly locale: string
+
+  constructor(text: string, locale: string) {
+    super(text)
+    this.locale = locale
+  }
+}
+
+/** `text`, in `locale`, as an argument a message says in that language's direction (`MessageWord`). */
+export function messageWord(text: string, locale: string): MessageWord {
+  return new MessageWord(text, locale)
+}
+
+/** MF2's `:string`, which also formats an unannotated text argument, with a `MessageWord`'s direction its language's. */
+const string: MessageFunction<string> = (context, options, input) => {
+  const base = DefaultFunctions.string(context, options, input)
+  if (input instanceof MessageWord && !context.dir) return {...base, dir: getLocaleDir(input.locale)}
+  else return base
+}
+
+/**
  * The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
- * `:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`.
+ * `:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`, and MF2's `:string`, which knows a `MessageWord`'s direction.
  */
 export const messageFunctions: Readonly<Record<string, MessageFunction<string>>> = {
+  string,
   'kit:noun': noun,
   'kit:gender': gender,
   'kit:trait': trait,

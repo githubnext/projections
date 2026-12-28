@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {describeChange, kitMessages, shownStatusParts, statusLabels, statusLine, statusParts} from '../dist/index.js'
 import {statusRoom} from '../dist/react/messages.js'
-import {formatKitMessage, kitMessageIds, kitMessageProblems, resolveKitMessages, takesArguments} from '../dist/messages.js'
+import {formatKitMessage, kitMessageIds, kitWord, kitMessageProblems, resolveKitMessages, takesArguments} from '../dist/messages.js'
 import {foldLabel} from '../dist/policy.js'
 import {massFoldLabel} from '../dist/mass-fold.js'
 import {identicalGroupLabel} from '../dist/change-groups.js'
@@ -139,16 +139,26 @@ test("the kit's messages with arguments say today's English, isolates aside", ()
   // Nouns, kinds and numbers are words: only data is isolated, so a fold's label keeps its length.
   assert.equal(formatKitMessage('fold.unchanged-kind', {count: 3, kind: 'service'}), 'service (3) unchanged')
   assert.equal(formatKitMessage('fold.show', {label: 'x'}), 'Show \u2068x\u2069')
+  // Its own words given to another of its messages are words too.
+  assert.equal(formatKitMessage('fold.show', {label: kitWord('3 unchanged packages')}), 'Show 3 unchanged packages')
 })
 
 test("the kit's fold labels say the messages, as the renderer words them", () => {
   const row = (id, kind) => ({after: {id, kind, label: id}})
   const nouns = kind => (kind === 'column' ? {singular: 'column', plural: 'columns'} : undefined)
   assert.equal(foldLabel([row('a', 'column'), row('b', 'column')], undefined, nouns), '2 unchanged columns')
-  assert.equal(foldLabel([row('a', 'column'), row('b', 'column'), row('c', 'index')], undefined, nouns, true), 'Hide 2 columns and index (1)')
+  assert.equal(
+    foldLabel([row('a', 'column'), row('b', 'column'), row('c', 'index')], undefined, nouns, true),
+    'Hide 2 columns and index (1)',
+  )
   assert.equal(massFoldLabel(48, 'removed', 'table', undefined), 'table (48) removed')
-  assert.equal(identicalGroupLabel({collection: 'relationships', status: 'added', kind: 'route', count: 40}, undefined, true), 'Hide \u2068route (40)\u2069')
-  const messages = resolveKitMessages({'fold.unchanged': '.input {$count :integer}\n.local $n = {$noun :kit:noun count=$count}\n{{{$n} sin cambios: {$count}}}'})
+  assert.equal(
+    identicalGroupLabel({collection: 'relationships', status: 'added', kind: 'route', count: 40}, undefined, true),
+    'Hide route (40)',
+  )
+  const messages = resolveKitMessages({
+    'fold.unchanged': '.input {$count :integer}\n.local $n = {$noun :kit:noun count=$count}\n{{{$n} sin cambios: {$count}}}',
+  })
   assert.equal(foldLabel([row('a', 'column'), row('b', 'column')], undefined, nouns, false, messages), 'columns sin cambios: 2')
 })
 

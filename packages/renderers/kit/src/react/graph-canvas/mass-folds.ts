@@ -5,7 +5,7 @@ import type {Entity} from '@githubnext/projections-schemas'
 import {isMassFold} from '../../mass-fold.js'
 import {useMassFolds as useFolding, type FoldedProps} from '../mass-folds.js'
 import type {GraphCanvasProps} from './props.js'
-import {formatKitMessage} from '../../messages.js'
+import {formatKitMessage, kitWord} from '../../messages.js'
 import {useKitMessages} from '../messages.js'
 
 /**
@@ -48,7 +48,7 @@ export function useCanvasFolds<F extends {open: boolean; presents: readonly stri
     syntheticAction: (entity: Entity) => {
       const fold = folds.get(entity.id)
       if (!fold) return syntheticAction?.(entity)
-      return {label: fold.open ? fold.label : formatKitMessage('fold.show', {label: fold.label}, messages), expanded: fold.open}
+      return {label: fold.open ? fold.label : formatKitMessage('fold.show', {label: kitWord(fold.label)}, messages), expanded: fold.open}
     },
     aliases: (id: string) => {
       const fold = folds.get(id)

@@ -13,9 +13,11 @@ import {
   generatedLabel,
   generatedTitle,
   messageArguments,
+  messageWord,
   noChangesWords,
   variedBeyondLabel,
   type MessageNoun,
+  type MessageWord,
   type MessagePiece,
 } from '@githubnext/projections-renderer-sdk/presentation'
 import {kitMessagesLocale} from './constants/messages.js'
@@ -271,9 +273,9 @@ export interface KitMessageArguments {
   /** How many items the fold holds, their kind as written, and their change. */
   'fold.hide-changed-kind': {count: number; kind: string; status: string}
   /** The fold's label. */
-  'fold.show': {label: string}
+  'fold.show': {label: string | MessageWord}
   /** The fold's label, or a run's own words. */
-  'fold.hide': {label: string}
+  'fold.hide': {label: string | MessageWord}
   /** How many items, and the noun that names them. */
   'count.noun': {count: number; noun: MessageNoun}
   /** How many items, and their kind as written. */
@@ -294,6 +296,14 @@ export interface KitMessageArguments {
   'generated.same-wording': {why: string}
   /** The status's parts' words, each said once, in order. */
   'status.joined': {parts: readonly string[]}
+}
+
+/**
+ * `text` as words of the kit's own language (English), such as one of its messages given to another (a fold's label in
+ * `fold.show`): an argument that isn't isolated, as text of unknown direction is (`messageWord`).
+ */
+export function kitWord(text: string): MessageWord {
+  return messageWord(text, kitMessagesLocale)
 }
 
 /** The ID of one of the kit's messages with arguments (`KitMessageArguments`). */

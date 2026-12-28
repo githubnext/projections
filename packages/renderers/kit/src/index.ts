@@ -41,6 +41,7 @@ export * from './emphasis.js'
 export {
   formatKitMessage,
   kitMessageProblems,
+  kitWord,
   kitMessages,
   type KitMessageArguments,
   type KitMessageId,

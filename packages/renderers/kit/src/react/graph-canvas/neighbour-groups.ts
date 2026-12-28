@@ -6,7 +6,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {GraphAnchor, GraphCanvasProps} from './props.js'
 import {isNeighbourGroup} from '../../scope-neighbourhood.js'
 import type {ComparisonModel} from '../../model.js'
-import {formatKitMessage} from '../../messages.js'
+import {formatKitMessage, kitWord} from '../../messages.js'
 import {useKitMessages} from '../messages.js'
 
 /**
@@ -53,8 +53,8 @@ export function useNeighbourGroups(props: GraphCanvasProps): GraphCanvasProps {
         const open = entity.data?.open === true
         // An open group is named by its closed label, without the English list's lead (`fold.unchanged-kinds`).
         const label = open
-          ? formatKitMessage('fold.hide', {label: entity.label.replace(/^Unchanged: /u, '')}, messages)
-          : formatKitMessage('fold.show', {label: entity.label}, messages)
+          ? formatKitMessage('fold.hide', {label: kitWord(entity.label.replace(/^Unchanged: /u, ''))}, messages)
+          : formatKitMessage('fold.show', {label: kitWord(entity.label)}, messages)
         return {label, expanded: open}
       },
       compact: (row: EntityChange<Entity>) => isNeighbourGroup(row.id) || (compact?.(row) ?? false),

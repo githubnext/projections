@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {formatMessage, formatMessageParts, messageArguments} from '../dist/presentation.js'
+import {formatMessage, formatMessageParts, messageArguments, messageWord} from '../dist/presentation.js'
 
 const unchanged = `.input {$count :integer}
 .local $things = {$noun :kit:noun count=$count}
@@ -66,6 +66,9 @@ test('`:kit:case` starts words lower or upper, and a sentence lower-cases only t
 test('an argument that is data is isolated, and words of the message, numbers and nouns are not', () => {
   assert.equal(formatMessage('Show {$label}', 'en', {label: 'abc'}), 'Show \u2068abc\u2069')
   assert.equal(formatMessage('{$count :integer} {$noun :kit:noun count=$count}', 'en', {count: 2, noun: workflow}), '2 workflows')
+  // Text in a known language takes that language's direction: isolated only where it differs.
+  assert.equal(formatMessage('Show {$label}', 'en', {label: messageWord('3 things', 'en')}), 'Show 3 things')
+  assert.equal(formatMessage('Show {$label}', 'en', {label: messageWord('شيء', 'ar')}), 'Show \u2067شيء\u2069')
   // In a right-to-left message even a number is isolated.
   assert.match(formatMessage('{$count :integer}', 'ar', {count: 2}), /\u2066|\u2067|\u2068/u)
 })

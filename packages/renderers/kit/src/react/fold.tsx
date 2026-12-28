@@ -5,7 +5,7 @@ import {foldList, keptBeyondScope, type ChangesScope, type Folded} from '../scop
 import {useScopeKept} from './shell/scope.js'
 import {surfaceMark} from '../surfaces.js'
 import {listedMark} from '../counts.js'
-import {formatKitMessage, type KitMessages} from '../messages.js'
+import {formatKitMessage, kitWord, type KitMessages} from '../messages.js'
 import {useKitMessages} from './messages.js'
 import {useDrawnItem} from './drawn-report.js'
 import {Interactive, useMedium} from './shell/frame.js'
@@ -126,7 +126,7 @@ export function Fold({
         className="pk-fold-button"
         onClick={onToggle}
         aria-expanded={open}
-        title={open ? label : formatKitMessage('fold.show', {label}, messages)}
+        title={open ? label : formatKitMessage('fold.show', {label: kitWord(label)}, messages)}
         data-projections-control=""
       >
         <FoldGlyph open={open} />
@@ -221,7 +221,7 @@ function foldWords(
 
 /** What a fold says of a run in its own words (`label`): as given, and open, `Hide 95 more tools` (`fold.hide`). */
 function saidWords(said: string, open: boolean, messages: KitMessages): string {
-  return open ? formatKitMessage('fold.hide', {label: said}, messages) : said
+  return open ? formatKitMessage('fold.hide', {label: kitWord(said)}, messages) : said
 }
 
 function warnUnchangedNoun(noun: string) {

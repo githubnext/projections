@@ -5,7 +5,7 @@ import {MessageFormat, parseMessage, validate, type MessagePart} from 'messagefo
 import {messageFunctions} from './messages/functions.js'
 import {textOf} from './messages/values.js'
 
-export {messageFunctions, type MessageNoun, type NounData} from './messages/functions.js'
+export {messageFunctions, messageWord, MessageWord, type MessageNoun, type NounData} from './messages/functions.js'
 
 /** One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given. */
 export type MessagePiece = {type: 'text'; value: string} | {type: 'value'; value: unknown}
@@ -39,7 +39,7 @@ function warnOnce(source: string): (error: unknown) => void {
 
 /**
  * `source`, a MessageFormat 2 message, formatted in `locale` with `args`, and the `kit` functions (`messageFunctions`).
- * Each argument but a word of the message's own language (`:kit:noun`, `:kit:list`, a number) is wrapped in Unicode's
+ * Each argument but a word of a known language (`:kit:noun`, `:kit:list`, a number, a `MessageWord`) is wrapped in Unicode's
  * first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorder the sentence around it.
  */
 export function formatMessage(source: string, locale: string, args: Readonly<Record<string, unknown>> = {}): string {

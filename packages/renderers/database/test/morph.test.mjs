@@ -329,3 +329,94 @@ test("a link whose routes cross ranks the other's doesn't, at both ends, hands o
     assert.deepEqual(morphSchemaFrame(a, b, 0).links[0].points, a.links[0].points)
   }
 })
+
+test('a link drawn alike in both frames is redrawn, not moved, when its waypoints would pass through a card between them', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
+  const {sampleSpline} = await import('@githubnext/projections-renderer-kit')
+  const card = (id, x, y, height) => ({
+    change: {id},
+    entity: {id, kind: 'table', label: id},
+    box: {x, y, width: 200, height},
+    header: 30,
+    status: 0,
+    opacity: 1,
+    columns: [],
+  })
+  // Over the card between its two ends in one frame (y 138), under it in the other (y 282): halfway is through it.
+  const layout = y => ({
+    mode: 'columns',
+    width: 1100,
+    height: 400,
+    tables: [card('orders', 0, 100, 160), card('blocker', 400, 150, 120), card('customers', 900, 100, 160)],
+    links: [
+      {
+        key: 'orders → customers',
+        relationship: 'orders → customers',
+        dependent: 'orders',
+        principal: 'customers',
+        type: 'many-to-one',
+        shape: 'curved',
+        points: [
+          {x: 200, y: 180},
+          {x: 300, y},
+          {x: 700, y},
+          {x: 900, y: 180},
+        ],
+        sides: ['right', 'left'],
+        tracks: [0, 0],
+        opacity: 1,
+        status: 'unchanged',
+      },
+    ],
+    tags: [],
+    groups: [],
+    stage: {from: 0, to: 0, mix: 0},
+  })
+  const blocker = {x: 400, y: 150, width: 200, height: 120}
+  const inside = point => point.x > 401 && point.x < 599 && point.y > 151 && point.y < 269
+  for (const [a, b] of [
+    [layout(138), layout(282)],
+    [layout(282), layout(138)],
+  ]) {
+    for (let index = 0; index <= 200; index++) {
+      const [link] = morphSchemaFrame(a, b, index / 200).links
+      if (!link || link.opacity <= 0.01) continue
+      assert.ok(
+        !sampleSpline(linkRoute(link)).some(inside),
+        `through the card at ${blocker.y}–${blocker.y + blocker.height}, ${index / 200}`,
+      )
+    }
+  }
+})
+
+test('a switch taken back mid-move never draws a card outside its namespace box', async () => {
+  const {morphSchemaFrame, morphPhases} = await import('../node_modules/.cache/test/morph.js')
+  const namespace = entity => entity?.data?.namespace ?? ''
+  const within = (box, outer) =>
+    box.x >= outer.x - 1 &&
+    box.y >= outer.y - 1 &&
+    box.x + box.width <= outer.x + outer.width + 1 &&
+    box.y + box.height <= outer.y + outer.height + 1
+  for (const {available, diff, name} of scopeCases) {
+    const {whole, scoped} = await commerceScopes(available, diff)
+    for (const [from, to, way] of [
+      [whole, scoped, 'All to Changes and back'],
+      [scoped, whole, 'Changes to All and back'],
+    ]) {
+      // Halfway through the cards' move: what leaves is gone, held at no opacity, and what arrives hasn't come.
+      const phases = morphPhases(from, to)
+      const halfway = (phases.leave + phases.move / 2) / (phases.leave + phases.move + phases.arrive)
+      const interrupted = morphSchemaFrame(from, to, halfway)
+      for (let index = 0; index <= 200; index++) {
+        const drawn = morphSchemaFrame(interrupted, from, index / 200)
+        const boxes = (drawn.groups ?? []).filter(group => group.opacity > 0)
+        if (!boxes.length) continue
+        for (const card of drawn.tables.filter(table => table.opacity > 0.01 && namespace(table.entity))) {
+          const home = boxes.find(group => group.name === namespace(card.entity))
+          assert.ok(home && within(card.box, home.box), `${card.change.id} outside its box, ${way} at ${name}, ${index / 200}`)
+        }
+      }
+    }
+  }
+})

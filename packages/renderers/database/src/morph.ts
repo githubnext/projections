@@ -1,13 +1,14 @@
 import {lerp, lerpBox, smooth} from './fading.js'
 import {morphGroups} from './group-frames.js'
 import type {FrameColumn, FrameLink, FrameTable, FrameTag, SchemaFrame} from './frame.js'
-import {sideX, type LinkShape} from './links.js'
+import {sideX} from './links.js'
 import {linkMorph, morphAt, type LinkMorph} from './link-morph.js'
 import {handOverMorph} from './link-hand-over.js'
 import {linkMorphStaysClear} from './link-clearance.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'
 import {morphFadeMs, moveEasePower, moveMs, pixelTolerance} from './constants.js'
 import {compareIds} from '@githubnext/projections-renderer-kit'
+import {drawnAlike, drawnOf, linkPairs, samePoints, shapeOf} from './morph-links.js'
 
 /**
  * Where a move between two frames is (`morphSchemaFrame`), in three phases that never overlap: what only the old frame
@@ -86,32 +87,6 @@ function crossingCards(from: SchemaFrame, to: SchemaFrame): Set<string> {
   return jumpers
 }
 
-/** Whether a link is drawn the same way in two frames: the same shape, waypoints and sides, so its waypoints can move. */
-function drawnAlike(was: FrameLink, link: FrameLink): boolean {
-  return (
-    was.shape === link.shape && was.points.length === link.points.length && was.sides[0] === link.sides[0] && was.sides[1] === link.sides[1]
-  )
-}
-
-/**
- * Each link `to` draws and the one `from` drew for it: by its key, else the same relationship drawn another way
- * (between rows in one layout and between the tables' headers in the other, as when its column folds).
- */
-function linkPairs(from: SchemaFrame, to: SchemaFrame): Map<string, FrameLink> {
-  const keys = new Set(to.links.map(link => link.key))
-  const unmatched = from.links.filter(link => !keys.has(link.key))
-  const byKey = new Map(from.links.map(link => [link.key, link]))
-  const previous = new Map<string, FrameLink>()
-  const taken = new Set<string>()
-  for (const link of to.links) {
-    const was = byKey.get(link.key) ?? unmatched.find(item => item.relationship === link.relationship && !taken.has(item.key))
-    if (!was) continue
-    previous.set(link.key, was)
-    taken.add(was.key)
-  }
-  return previous
-}
-
 /**
  * What a move between two frames needs, worked out once per pair of frames: the cards that jump, each link and the one
  * it was, the links whose route changes and how each morphs (`morphs`, by key), the links drawn another way in each
@@ -127,21 +102,6 @@ interface MorphPlan {
 
 const plans = new WeakMap<SchemaFrame, WeakMap<SchemaFrame, MorphPlan>>()
 
-/** A frame's drawing of a link as the link morph reads one (`linkMorph`): its route between its ends, on its sides. */
-function shapeOf(link: FrameLink, mode: SchemaFrame['mode']): LinkShape {
-  const start = link.points[0] ?? {x: 0, y: 0}
-  return {
-    mode,
-    sides: link.sides,
-    route: link.points.slice(1, -1),
-    tracks: link.tracks,
-    ports: {from: 0, to: 0},
-    start,
-    end: link.points.at(-1) ?? start,
-    signature: '',
-  }
-}
-
 /**
  * The move from `from` to `to` (`MorphPlan`): a fade only when something leaves or arrives, a card jumps or a link is
  * redrawn. A link routed another way in each frame on the same sides morphs from one route into the other as a step's
@@ -152,7 +112,8 @@ function shapeOf(link: FrameLink, mode: SchemaFrame['mode']): LinkShape {
  * leaves another side, the layout changes mode, or a frame of the morph would cross a moving card) is redrawn, as a step
  * redraws one: it fades out on its old route before the cards move and in on its new one once they have.
  */
-function morphPlan(from: SchemaFrame, to: SchemaFrame): MorphPlan {
+function morphPlan(given: SchemaFrame, target: SchemaFrame): MorphPlan {
+  const [from, to] = [drawnOf(given), drawnOf(target)]
   const known = plans.get(from) ?? new WeakMap<SchemaFrame, MorphPlan>()
   plans.set(from, known)
   const found = known.get(to)
@@ -169,12 +130,16 @@ function morphPlan(from: SchemaFrame, to: SchemaFrame): MorphPlan {
   const moving = [{tables: placesOf(from)}, {tables: placesOf(to)}] as const
   for (const link of to.links) {
     const before = previous.get(link.key)
-    if (!before || drawnAlike(before, link)) continue
+    if (!before || samePoints(before, link)) continue
     const [old, fresh] = [shapeOf(before, from.mode), shapeOf(link, to.mode)]
-    const morph = linkMorph(old, fresh) ?? handOverMorph(old, fresh)
+    const alike = drawnAlike(before, link)
+    const morph = alike ? linkMorph(old, fresh) : (linkMorph(old, fresh) ?? handOverMorph(old, fresh))
     const ends = [link.dependent, link.principal]
-    if (morph && linkMorphStaysClear(morph, moving, link.dependent === link.principal, ends)) morphs.set(link.key, morph)
-    else redrawn.add(link.key)
+    const clear = morph !== undefined && linkMorphStaysClear(morph, moving, link.dependent === link.principal, ends)
+    // Drawn alike, its waypoints move with the cards; otherwise one route morphs into the other. Either way only while
+    // every frame of it keeps clear of the moving cards: a route above a card and one below it would cross it.
+    if (!clear) redrawn.add(link.key)
+    else if (!alike) morphs.set(link.key, morph)
   }
   const fades = jumpers.size > 0 || redrawn.size > 0
   const leaves = fades || [...was].some(id => !now.has(id))
@@ -288,8 +253,9 @@ function morphTags(from: readonly FrameTag[], to: readonly FrameTag[], phase: Mo
  * before the rest moves and in after (`morphPhase`). A link routed another way in each morphs from one route into the
  * other, and one that can't is redrawn (`morphPlan`), so no route is drawn against cards it wasn't routed round. `mix` is the share of the move's time gone, 0 (`from`) to 1 (`to`).
  */
-export function morphSchemaFrame(from: SchemaFrame, to: SchemaFrame, mix: number): SchemaFrame {
-  if (mix >= 1) return to
+export function morphSchemaFrame(given: SchemaFrame, target: SchemaFrame, mix: number): SchemaFrame {
+  if (mix >= 1) return target
+  const [from, to] = [drawnOf(given), drawnOf(target)]
   const phase = morphPhase(from, to, mix)
   const move = phase.move
   const {jumpers, previous, morphs, redrawn} = morphPlan(from, to)

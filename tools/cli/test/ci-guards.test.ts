@@ -122,8 +122,11 @@ test("a semicolon inside an item's signature doesn't end its guard", () => {
     '\n',
   )
   assert.deepEqual(guardedLines(rust), [{from: 1, to: 5}])
-  // authoring.rs's Unix-only timing_out_repository(slow: [bool; 7]), edited in its body.
-  assert.ok(plan('packages/cli/tests/authoring.rs', 2966).platforms.length > 0)
+  // authoring.rs's Unix-only timing_out_repository(slow: [bool; 7]), edited in its body, wherever the file has it.
+  const authoring = present(readText(root, 'packages/cli/tests/authoring.rs'), 'authoring.rs').split('\n')
+  const signature = authoring.findIndex(line => line.startsWith('fn timing_out_repository(slow: [bool; 7])'))
+  assert.ok(signature >= 0, 'authoring.rs has timing_out_repository')
+  assert.ok(plan('packages/cli/tests/authoring.rs', signature + 2).platforms.length > 0)
 })
 
 test('a guard reads on past a block an expression carries on, and stops at the end of what it guards', () => {

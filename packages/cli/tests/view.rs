@@ -1205,6 +1205,8 @@ fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silent
     assert!(String::from_utf8_lossy(&said.stdout).contains(&format!("Showing Package map in the viewer: {seeded}\n")));
     let said = projections(&["view", "--theme", seed]);
     assert!(String::from_utf8_lossy(&said.stdout).contains(&format!("already running for this repository: {seeded}\n")));
+    // A built-in theme goes in the link by its name, which the page resolves.
+    assert_eq!(show(&["--theme", "github"]), format!("{first}?theme=github"));
     let refused = projections(&["view", "show", "--theme", r#"{"light": {"background": "white"}}"#]);
     assert!(!refused.status.success());
     assert!(String::from_utf8_lossy(&refused.stderr).contains("theme.light.background isn't a color"));

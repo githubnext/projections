@@ -202,11 +202,13 @@ pub struct ViewShow {
     /// [default: the default viewer]
     #[arg(long, value_name = "NAME")]
     pub viewer: Option<String>,
-    /// Color the page as the app that shows it, for a harness whose surfaces the default theme doesn't match: a theme
-    /// seed: a built-in one's name (`claude`, Claude Code's Preview pane; `chatgpt`, the ChatGPT and Codex apps; `t3code`, T3 Code's in-app browser), inline JSON or a JSON file,
-    /// `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`), so only a
-    /// page opened from that link takes it [default: the page's own theme]
-    #[arg(long, value_name = "SEED")]
+    /// The theme to show the page in, as the app that shows it, for a harness whose surfaces the default theme doesn't
+    /// match: a built-in theme's name (`projector`, Projections' own; `github`, GitHub's; `claude`, Claude Code's Preview
+    /// pane; `chatgpt`, the ChatGPT and Codex apps; `t3code`, T3 Code's in-app browser), or a theme seed, inline JSON or
+    /// a JSON file, `{"light": {"background": …, "border": …}, "dark": {…}}`. It goes in the printed link (`?theme=`),
+    /// so only a page opened from that link takes it, over a theme the page detects from the app [default: the page's
+    /// own theme]
+    #[arg(long, value_name = "THEME")]
     pub theme: Option<String>,
 }
 
@@ -219,7 +221,7 @@ pub enum ViewMode {
 }
 
 impl ViewShow {
-    /// The theme seed `--theme` gives, checked, as the page's `?theme=` takes it.
+    /// The theme `--theme` gives (a built-in theme's name, or a checked seed), as the page's `?theme=` takes it.
     fn seed(&self) -> Result<Option<String>> {
         self.theme.as_deref().map(crate::view::theme::read).transpose()
     }

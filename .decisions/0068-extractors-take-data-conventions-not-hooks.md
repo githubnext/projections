@@ -1,12 +1,12 @@
 ---
 id: '0068'
 title: Extractors take data conventions, not expression hooks
-status: accepted
+status: superseded
 date: 2026-12-26
 kind: decision
 supersedes:
   - '0029'
-superseded_by: []
+superseded_by: ['0100']
 keywords:
   - CEL
   - Common Expression Language
@@ -56,7 +56,6 @@ links:
   - ".decisions/0039-cel-and-starlark-boundary.md"
   - ".decisions/0067-built-ins-move-to-their-ecosystem-runtime.md"
   - ".decisions/0092-built-ins-may-require-ecosystem-runtimes.md"
-  - ".decisions/0100-customize-in-the-formats-language-or-starlark.md"
   - "https://github.com/githubnext/projections/pull/1256"
 ---
 
@@ -85,12 +84,6 @@ simpler to learn and to keep correct than two.
 
 ## Implications
 
-- Scope note: the team's own stage is in its ecosystem's language where the
-  ecosystem has one. For a format with no language of its own, such as an
-  OpenAPI document, that stage is a Starlark script
-  ([0100](0100-customize-in-the-formats-language-or-starlark.md),
-  [0038](0038-starlark-for-bundled-built-ins.md)); this record doesn't
-  replace 0038.
 - A definition that gives a hook fails to load, naming where it is and saying to
   use a stage in your own language instead.
 - `conventions/v0.json` keeps `fields.<key>.value`, `naming.<rule>.name` and

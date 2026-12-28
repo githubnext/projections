@@ -3,8 +3,8 @@
 Status: **decision 1 taken, the rest proposed; nothing here is implemented.**
 The bundled Rust built-ins offer Starlark, `openapi-spec` first, marked
 experimental, once the `openapi` and `kubernetes` crates' stage-factory fix
-lands ([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)).
-Where CEL ends and a script begins is
+lands ([0100](../../../.decisions/0100-how-a-built-in-is-customized.md)). Where
+CEL ends and a script begins is
 [0039](../../../.decisions/0039-cel-and-starlark-boundary.md). Decisions 2 to 8
 are [open](#decisions-for-the-owner). It builds on the extractor model in
 [#1309](https://github.com/githubnext/projections/pull/1309) (the
@@ -1065,8 +1065,8 @@ taken; 2 to 8 are open.
    in Rust. **Taken** (2026-12-19): provide it. The bundled Rust built-ins offer
    Starlark, `openapi-spec` first, marked experimental, and only after the
    stage-factory fix lands for the `openapi` and `kubernetes` crates
-   ([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)). CEL
-   keeps a single predicate or value; anything that needs a stage is code
+   ([0100](../../../.decisions/0100-how-a-built-in-is-customized.md)). CEL keeps
+   a single predicate or value; anything that needs a stage is code
    ([0039](../../../.decisions/0039-cel-and-starlark-boundary.md)).
 
 Open:

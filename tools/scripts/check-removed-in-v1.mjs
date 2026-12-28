@@ -40,8 +40,9 @@ function lineOf(text, needle, occurrence = 0) {
   return text.slice(0, index).split('\n').length
 }
 
-const removals = Array.isArray(ledger?.removals) ? ledger.removals : []
-const listedIds = new Set(removals.map(entry => `${entry?.schema}#${entry?.pointer}`))
+// Entries in either list: a problem with one is reported at the ledger, not at its schema.
+const entries = [ledger?.removals, ledger?.removed].flatMap(list => (Array.isArray(list) ? list : []))
+const listedIds = new Set(entries.map(entry => `${entry?.schema}#${entry?.pointer}`))
 for (const problem of ledgerProblems(schemas, ledger)) {
   const unlisted = problem.schema !== null && problem.schema in files && !listedIds.has(`${problem.schema}#${problem.pointer}`)
   if (unlisted) {

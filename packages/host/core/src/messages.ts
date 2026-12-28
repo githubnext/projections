@@ -333,23 +333,30 @@ export function hostWord(text: string): MessageWord {
   return messageWord(text, hostMessagesLocale)
 }
 
+/** The words of `source` before and after its one `value`; undefined unless it says the value exactly once. */
+function aroundOne(source: string, value: string): [string, string] | undefined {
+  const marker = {drawn: true}
+  const gaps: string[] = []
+  let gap = ''
+  for (const piece of formatMessageParts(source, hostMessagesLocale, {[value]: marker}, {isolate: false})) {
+    if (piece.type === 'value') {
+      gaps.push(gap)
+      gap = ''
+    } else gap += piece.value
+  }
+  const [before] = gaps
+  return gaps.length === 1 && before !== undefined ? [before, gap] : undefined
+}
+
 /**
  * The text of one of the host's messages around one value drawn on its own: before it and after it, spoken, so a
- * component puts each in a visually hidden span beside the value.
+ * component puts each in a visually hidden span beside the value. A wording that doesn't say the value exactly once
+ * says the English instead.
  */
 export function spokenAround<Id extends HostMessageWithArguments>(
   id: Id,
   value: keyof HostMessageArguments[Id] & string,
   messages: HostMessages = hostMessages,
 ): [string, string] {
-  const marker = {drawn: true}
-  const gaps: string[] = []
-  let gap = ''
-  for (const piece of formatMessageParts(messages[id], hostMessagesLocale, {[value]: marker}, {isolate: false})) {
-    if (piece.type === 'value' && piece.value === marker) {
-      gaps.push(gap)
-      gap = ''
-    } else if (piece.type === 'text') gap += piece.value
-  }
-  return [gaps[0] ?? gap, gaps.length ? gap : '']
+  return aroundOne(messages[id], value) ?? aroundOne(hostMessages[id], value) ?? ['', '']
 }

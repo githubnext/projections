@@ -37,6 +37,12 @@ test("the host's messages with arguments say today's English, its own words unis
   )
   assert.equal(formatHostMessage('view.showing-return', {view: 'text', renderer: hostWord('')}), 'Showing text; show the renderer')
   assert.deepEqual(spokenAround('view.showing', 'view'), ['Showing ', ''])
+  // A wording that says the value twice would drop words around one of them: the English is said instead.
+  assert.deepEqual(spokenAround('view.showing', 'view', {...hostMessages, 'view.showing': '{$view} shown; {$view} is active'}), [
+    'Showing ',
+    '',
+  ])
+  assert.deepEqual(spokenAround('view.showing', 'view', {...hostMessages, 'view.showing': 'Vista: {$view}.'}), ['Vista: ', '.'])
   assert.equal(plain(formatHostMessage('rules.label-status', {status: 'Rules fail'})), 'Structural rules: Rules fail')
   assert.equal(formatHostMessage('summary.show-only', {things: 'tables'}), 'Show only the tables')
   assert.equal(formatHostMessage('summary.show-only-kind', {kind: ''}), 'Show only these items')

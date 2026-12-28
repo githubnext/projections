@@ -28,15 +28,20 @@ import sys
 
 from ._canonical import canonical_json
 from ._contract import DEFAULT_SCHEMA, MAX_BASIS_PART_BYTES, MAX_BASIS_PARTS, MAX_WARNINGS, PROTOCOL_VERSION
+from ._exact_numbers import _with_exact_numbers
 from ._extraction import extraction
 from ._files import _listed, _listed_before, _walk
 from ._generations import Generations, basis, basis_digest, generations, sha256
 from . import _paths
 from ._messages import _quoted, _say
+from ._objects import _OBJECTS_LOCK
+from ._objects import GitObjects as _GitObjects
 from ._paths import MAX_READ_BYTES, ExtractorInputError
 from ._pipeline import Context, Entry, Graph, Namespace, Pipeline, Stage, StageFailedError, relationship_id, stage_names
-from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, set_summaries, warn
-from ._subject import _anchor, _anchor_name, _glob, _require_in_scope
+from ._publish import _over_bound, _publish, _publish_to
+from ._report import _extracted, _report_failures, _stdout_lock, _warnings, fail, log, set_summaries, warn
+from ._streams import _lf_output
+from ._subject import _anchor, _anchor_name, _glob, _matches_any, _require_in_scope
 from ._tokens import TOKEN_ESTIMATORS, estimate_tokens
 from ._tools import (
     ToolError,
@@ -49,6 +54,7 @@ from ._tools import (
     _run_tool,
     _tool_environment,
 )
+from ._written_form import Written, written_text
 
 __all__ = [
     "DEFAULT_SCHEMA",
@@ -73,6 +79,7 @@ __all__ = [
     "ToolNotStartedError",
     "ToolOutput",
     "ToolOutputTooLargeError",
+    "Written",
     "basis",
     "basis_digest",
     "canonical_json",
@@ -80,6 +87,7 @@ __all__ = [
     "extraction",
     "fail",
     "generations",
+    "log",
     "read_request",
     "relationship_id",
     "request",
@@ -88,7 +96,12 @@ __all__ = [
     "sha256",
     "stage_names",
     "warn",
+    "written_text",
 ]
+
+# The mode in which the runner gives the revision as Git objects, with nothing on disk.
+_GIT_OBJECTS = "git-objects"
+
 
 class Request(dict):
     """The extractor request: the protocol's JSON object, as a dict, with accessors.
@@ -128,6 +141,8 @@ class Request(dict):
         any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed
         dependencies and generated files are never among them, though they stay on disk to read by path. List the
         revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
+        A commit the runner gives as Git objects (`repository.mode` `git-objects`), with no `root`, is listed from its
+        tree, and `read_bytes()` and `read_text()` read its files from the same objects.
         """
         # Listed from the repository's root, so a revision from before a nested project existed has no files in it.
         names = self._revision_names()
@@ -143,14 +158,15 @@ class Request(dict):
     def _revision_names(self):
         """The revision's own files, repository-relative, with the build outputs the definition declares: what `files()`
         lists, before it narrows them to the project and the scope."""
-        root = self.repository_root
         listing = (self.repository.get("files") or {}).get("file")
         if listing:
             names = _listed_before(listing)
+        elif self.repository.get("mode") == _GIT_OBJECTS:
+            names = self._objects().files()
         elif self.repository.get("mode") == "materialized":
-            names = _walk(root)
+            names = _walk(self.repository_root)
         else:
-            names = _listed(root)
+            names = _listed(self.repository_root)
         return [*names, *(self.repository.get("buildOutputs") or [])]
 
     def repository_path(self, relative):
@@ -187,15 +203,28 @@ class Request(dict):
                     "declare it in the definition's scope",
                     relative,
                 )
-        # A symlink is refused before the listing is read, so the refusal says why.
-        _paths.resolve(self.repository_root, normalized, given=relative)
+        objects = self.repository.get("mode") == _GIT_OBJECTS
+        # A symlink is refused before the listing is read, so the refusal says why; Git objects refuse one when read.
+        if not objects:
+            _paths.resolve(self.repository_root, normalized, given=relative)
         if not hasattr(self, "_revision"):
             self._revision = {_paths.normalize(name) for name in self._revision_names()}
         if normalized not in self._revision:
             raise _paths.ExtractorInputError(
                 f"{normalized} is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative
             )
+        if objects:
+            return self._objects().read(normalized, max_bytes)
         return _paths.read_beneath(self.repository_root, normalized, max_bytes)
+
+    def _objects(self):
+        """The examined commit's Git objects, in `git-objects` mode (`repository.git`), opened once, whichever thread
+        asks first."""
+        with _OBJECTS_LOCK:
+            if not hasattr(self, "_git_objects"):
+                git = self.repository.get("git") or {}
+                self._git_objects = _GitObjects(git.get("directory"), git.get("tree"))
+        return self._git_objects
 
     def read_text(self, relative):
         """`relative`, a UTF-8 file of the revision (a path in the project, at most `MAX_READ_BYTES`), read as
@@ -210,9 +239,10 @@ class Request(dict):
         """Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema
         file), is one of the project's `files()` or a folder holding some.
 
-        One that isn't is recorded as a missing input, and `result()` reports the subject's `presence`: `absent` when no
-        anchor checked exists (the extraction must then have no items), else `present`. Don't check inputs whose
-        absence leaves the subject in place this way.
+        `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then
+        have no items, and names those anchors in `missingInputs`), else `present`, when anchors checked beside one that
+        exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in
+        place this way.
         """
         name = _anchor_name(path)
         _require_in_scope(name, self.project, self.repository)
@@ -223,15 +253,23 @@ class Request(dict):
 
     def subject_matches(self, pattern):
         """`subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-        character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-        path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-        within the scope."""
+        character) matches one of the project's `files()`. One that matches none is a missing input when no anchor
+        exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a
+        wildcard is matched within the scope."""
         name = _anchor_name(pattern, glob=True)
         _require_in_scope(name, self.project, self.repository, glob=True)
         expression = _glob(name)
         matches = any(expression.match(file) for file in self._listing())
         _anchor(name, matches)
         return matches
+
+    def subject_matches_any(self, patterns):
+        """`subject_matches()` for alternative globs an extractor discovers its subject with when its inputs don't name
+        it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of the project's `files()`. Those that
+        match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches,
+        every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so
+        it is left out, and it is an error only when every one is."""
+        return _matches_any(self, patterns)
 
     def _listing(self):
         if not hasattr(self, "_files"):
@@ -350,8 +388,10 @@ def read_request(stream=None):
     if stream is None:
         stream = sys.stdin
     if stream is sys.stdin:
-        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report.
+        # An extractor reads its request from stdin; from there on, an exception it doesn't catch is its failure report,
+        # and what it writes ends each line with `\n` on every platform.
         _report_failures()
+        _lf_output()
     if stream.isatty():
         raise RuntimeError(_say("no_request"))
     data = stream.buffer.read() if hasattr(stream, "buffer") else stream.read()
@@ -368,6 +408,7 @@ def read_request(stream=None):
         if "protocolVersion" not in value:
             raise ValueError(_say("request_no_protocol_version", protocolVersion=PROTOCOL_VERSION))
         raise ValueError(_say("request_protocol_version", version=_quoted(version), protocolVersion=PROTOCOL_VERSION))
+    _publish_to(value.get("result"))
     return Request(value)
 
 
@@ -388,12 +429,15 @@ _written = False
 
 
 def result(entities=(), relationships=(), *, schema=None, **fields):
-    """Writes the extraction to stdout, with the warnings `warn()` reported beside it, and returns it. Call it once, with
-    everything; see `extraction()`."""
+    """Publishes the extraction, to the file the request names in `result` or else to stdout, with the warnings `warn()`
+    reported beside it, and returns it as written. Call it once, with everything; see `extraction()`. It is the
+    extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's safe-integer range (an
+    `int`, or an integer-valued `float`) is an exact number, `{"exactNumber": "<text>"}`, and a real object that looks
+    like one is escaped with `~` ("Exact numbers" in the extractions contract)."""
     global _written
     if _written:
         raise RuntimeError(_say("result_written_twice", function="result()"))
-    document = extraction(entities, relationships, schema=schema, **fields)
+    document = _with_exact_numbers(extraction(entities, relationships, schema=schema, **fields))
     # The warnings travel beside the extraction; Projections takes them off before reading it.
     text = _json(dict(document, warnings=_warnings) if _warnings else document)
     with _stdout_lock:
@@ -403,16 +447,13 @@ def result(entities=(), relationships=(), *, schema=None, **fields):
         # Encoded, so a failure to encode leaves stdout to the failure report; then claimed before it's written, so an
         # interrupt part-way through doesn't let one follow it.
         encoded = text.encode("utf-8")
+        bound = _over_bound(encoded)
+        if bound is not None:
+            # More than the runner reads: the extractor fails saying so instead, in the shared words.
+            fail(_say("result_too_large", bytes=len(encoded), maxBytes=bound))
         _written = True
         _extracted.append(True)
-        sys.stdout.flush()
-        buffer = getattr(sys.stdout, "buffer", None)
-        if buffer is not None:
-            buffer.write(encoded)
-            buffer.flush()
-        else:
-            sys.stdout.write(text)
-            sys.stdout.flush()
+        _publish(encoded)
     return document
 
 

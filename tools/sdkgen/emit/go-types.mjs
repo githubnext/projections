@@ -11,10 +11,12 @@ const records = [
   'Repository',
   'FileList',
   'GitObjects',
+  'LinkFreeCopy',
   'Revision',
   'Capabilities',
   'GenerationSnapshot',
   'ExtractorCache',
+  'ResultFile',
   'Entity',
   'Relationship',
   'Evidence',
@@ -22,6 +24,7 @@ const records = [
   'LabelPart',
   'Volatile',
   'Tolerance',
+  'Presentation',
 ]
 
 /** Hand-written state a record embeds, which no JSON carries: the request's listing, subject checks and warnings. */

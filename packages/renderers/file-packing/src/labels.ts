@@ -1,5 +1,5 @@
 import type {Entity} from '@githubnext/projections-schemas'
-import {isChanged, statusParts} from '@githubnext/projections-renderer-kit'
+import {isChanged, statusLine, statusParts} from '@githubnext/projections-renderer-kit'
 import type {Circle} from './transition.js'
 import {
   arcEndReach,
@@ -8,9 +8,10 @@ import {
   labelEpsilon,
   labelHalfLine,
   shortestFolderName,
+  statusLineRadius,
   folderArc,
   folderNameRadius,
-  glyphEms,
+  folderStatusClearance,
   glyphPadding,
   leastFitted,
   nameBoxPadding,
@@ -19,12 +20,17 @@ import {
   namePadding,
   nameRadius,
   statusAdvance,
+  loneIconStep,
+  statusIcon,
   statusHalfLine,
   statusLinePadding,
   statusPartGap,
   statusPlacement,
 } from './constants.js'
+import {lineStatus, noChanges, widestText, type ChangePart, type ChangeWordings} from './changes.js'
 import {crossfaded} from '@githubnext/projections-renderer-sdk/crossover'
+import {flagDots, ringRoom, visibleFill} from './ring.js'
+import {flagsOf} from './files.js'
 
 /** Truncates text to `room` characters with an ellipsis, or nothing when fewer than three fit. */
 export function fitText(text: string, room: number): string | undefined {
@@ -38,10 +44,70 @@ export const nameOf = (entity: Entity, path: string | undefined) => {
   return base ?? entity.label
 }
 
-/** Width of a status line in CSS px, estimated from the label size (sans, about 0.56 em per character). */
-export function statusWidth(row: Circle['row'], font: number): number {
-  const parts = statusParts(row)
-  return parts.reduce((sum, part) => sum + (part.label.length + 2) * font * statusAdvance, 0) + (parts.length - 1) * statusPartGap
+/** What a circle's item changed, as its status line may name it (`circleChanges`); none for a status alone. */
+export type ChangesOf = (row: Circle['row']) => ChangeWordings
+
+const unchanged: ChangesOf = () => noChanges
+
+/** Which of a modified item's wordings (`ChangeWordings`) its status line draws. */
+export type Wording = keyof ChangeWordings
+
+/**
+ * The wordings a circle's status line may take, most complete first, each with the changes it names: `full`, then
+ * `compact` when it has one. A circle whose item names no change has its status alone, as `full` with none.
+ */
+function lineWordings(changes: ChangeWordings): [Wording, readonly ChangePart[]][] {
+  if (!changes.full.length) return [['full', []]]
+  if (!changes.compact.length) return [['full', changes.full]]
+  return [
+    ['full', changes.full],
+    ['compact', changes.compact],
+  ]
+}
+
+/**
+ * Where a named file's glyph goes when its status line doesn't fit: below its name, in the line's place, on a circle
+ * large enough for one (its name is lifted to make that room, see `placeLabels`); above its name on a smaller one.
+ */
+function namedGlyphY(r: number, font: number): number {
+  if (r >= statusLineRadius) return font * statusPlacement.filledLine.y
+  return -font * statusPlacement.namedGlyph.lift
+}
+
+/**
+ * The words a status line draws: its status's one string (`Added`, `Renamed and modified`, see `lineStatus`), or for a
+ * modified item what changed in it (`61 → 70 lines`), when `changes` names any, in place of `Modified`. Each change is measured at its widest
+ * (`widestText`): a difference a held pane draws as its side's value, so a line placed fits there too.
+ */
+export function statusWords(row: Circle['row'], changes: readonly ChangePart[]): string[] {
+  const {head, modified} = lineStatus(statusParts(row), changes)
+  return [...(head ? [head.label] : []), ...(modified ? [changes.map(widestText).join(' ')] : [])]
+}
+
+/**
+ * The pieces a status line draws, as `StatusLine` does: its status's one string after its one icon (`lineStatus`); and
+ * for a modified item each change it names, a value's change without an icon (it states the change), a flag gained or lost
+ * by name after its icon.
+ */
+function statusPieces(row: Circle['row'], changes: readonly ChangePart[]): {text: string; icon: boolean}[] {
+  const {head, modified} = lineStatus(statusParts(row), changes)
+  return [
+    ...(head ? [{text: head.label, icon: true}] : []),
+    ...(modified
+      ? changes.map(change => (change.type === 'flag' ? {text: change.flag, icon: true} : {text: widestText(change), icon: false}))
+      : []),
+  ]
+}
+
+/**
+ * Width of a status line in CSS px, its words estimated from the label size (sans, about 0.56 em per character), each
+ * piece's icon and its gap where it has one (`statusIcon`), and `statusPartGap` between pieces.
+ */
+export function statusWidth(row: Circle['row'], font: number, changes: readonly ChangePart[] = []): number {
+  const pieces = statusPieces(row, changes)
+  const width = ({text, icon}: {text: string; icon: boolean}) =>
+    text.length * font * statusAdvance + (icon ? font * (statusIcon.size + statusIcon.gap) : 0)
+  return pieces.reduce((sum, piece) => sum + width(piece), 0) + (pieces.length - 1) * statusPartGap
 }
 
 /** Chord length of a circle of radius `r` at distance `y` from its centre. */
@@ -57,7 +123,37 @@ export interface Decoration {
    */
   arc?: 'top' | 'bottom' | 'inside'
   status?: 'line' | 'glyph'
+  /** Which wording of a modified item's change its status line draws (`ChangeWordings`). */
+  wording?: Wording
   statusY: number
+  /**
+   * Half the width and height of the box its status takes, as placed: for a file's icon alone, the box the icon paints,
+   * which always lies on the fill its ring leaves.
+   */
+  statusHalf?: {width: number; height: number}
+  /** A file's icon alone: its size, in layout units, shrunk from the label size to fit its fill (`loneIconSize`). */
+  iconSize?: number
+}
+
+/** How far a point lies from a box of half-size `half` centred `y` below a circle's centre: 0 inside it. */
+const boxReach = (point: {x: number; y: number}, y: number, half: {width: number; height: number}) =>
+  Math.hypot(Math.max(0, Math.abs(point.x) - half.width), Math.max(0, Math.abs(point.y - y) - half.height))
+
+/** Whether a box of half-size `half`, centred `y` below a circle's centre, lies inside a circle of radius `r`. */
+export const liesWithin = (r: number, y: number, half: {width: number; height: number}) =>
+  Math.hypot(half.width, Math.abs(y) + half.height) <= r
+
+/**
+ * Whether a circle's status, as placed, lies on the fill its ring and gap leave uncovered (a radius, `visibleFill`)
+ * rather than crossing them: a file's icon alone always does, as it is placed and sized to (`loneIconSize`).
+ */
+export function statusLiesOnFill(
+  {statusY, statusHalf, iconSize}: {statusY: number; statusHalf: Decoration['statusHalf'] | undefined; iconSize: number | undefined},
+  fill: number,
+): boolean {
+  if (iconSize !== undefined) return true
+  else if (statusHalf === undefined) return false
+  else return liesWithin(fill, statusY, statusHalf)
 }
 
 interface Box {
@@ -84,7 +180,8 @@ export function folderText(r: number, name: string, charWidth: number): string |
   if (r < folderNameRadius) return undefined
   const room = Math.floor((r * folderArc) / charWidth)
   if (name.length <= room) return name
-  return room >= shortestFolderName ? fitText(name, room) : undefined
+  if (room >= shortestFolderName) return fitText(name, room)
+  return undefined
 }
 
 /** The box a name takes: across a filled circle's middle, or along the top or bottom of a folder's outline. */
@@ -111,22 +208,77 @@ function nameBox(circle: Circle, width: number, labelY: number, font: number, ar
   }
 }
 
-/** Where a changed circle's status may go, in order of preference: its status line, else its glyph. */
-function statusCandidates(circle: Circle, named: boolean, font: number): {status: 'line' | 'glyph'; y: number; width: number}[] {
+/** A place a changed circle's status may take: a line in one of its wordings, or its glyph. */
+interface StatusCandidate {
+  status: 'line' | 'glyph'
+  wording?: Wording
+  y: number
+  width: number
+  /** A file's icon alone: its size, and half the box it paints. */
+  icon?: {size: number; painted: {width: number; height: number}}
+}
+
+/**
+ * The size a file's icon alone is drawn at, centered `y` below its circle's center: the largest from `full` down to
+ * `least` whose square lies on the fill its ring leaves (`fill`, a radius) and `clear`s whatever else is drawn on it
+ * (its flag dots); none below `least`, where the ring alone says the file changed.
+ */
+export function loneIconSize(
+  fill: number,
+  y: number,
+  {full, least}: {full: number; least: number},
+  clear: (half: number) => boolean = () => true,
+): number | undefined {
+  // The largest square centered `y` down whose far corner reaches `fill`: half² + (|y| + half)² = fill².
+  const reach = 2 * fill * fill - y * y
+  if (reach <= 0) return undefined
+  let size = Math.min(full, Math.max(0, -Math.abs(y) + Math.sqrt(reach)))
+  if (size < least) return undefined
+  // Shrinks a step at a time to clear the dots, its last step landing on `least` itself rather than past it.
+  while (!clear(size / 2)) {
+    if (size <= least) return undefined
+    size = Math.max(least, size - loneIconStep)
+  }
+  return size
+}
+
+/**
+ * Where a changed circle's status may go, in order of preference: its status line, naming what changed in a modified
+ * item as fully as fits (`lineWordings`: old → new, else the difference alone), else its glyph. Never a `Modified` that
+ * says less than a line would: where no wording fits, the glyph does.
+ */
+function statusCandidates(circle: Circle, named: boolean, font: number, changes: ChangeWordings): StatusCandidate[] {
   const {r} = circle
   const {filledLine, namedGlyph, unnamedGlyph, folderLine, folderGlyph} = statusPlacement
-  const line = statusWidth(circle.row, font) + statusLinePadding,
-    glyph = statusParts(circle.row).length * font * glyphEms + glyphPadding
+  // One icon, for its one status line (`statusLine`).
+  const iconRow = statusLine(statusParts(circle.row)) ? font * statusIcon.size : 0
+  const glyph = iconRow + glyphPadding
+  // Its flag dots, where the circle draws them (`FlagDots`), which an icon alone never covers.
+  const dots = flagDots(r, flagsOf(crossfaded(circle.row, circle.local)).length, ringRoom(r))
+  // A file's icon alone lies on the fill its ring and gap leave uncovered (`visibleFill`), clear of its flag dots:
+  // shrunk to fit, down to the least size (`statusIcon.least`), or not drawn. Never across the ring or a dot.
+  const lone = (y: number): StatusCandidate[] => {
+    if (!iconRow) return []
+    const size = loneIconSize(visibleFill(r, {folder: false, changed: true}), y, {full: iconRow, least: font * statusIcon.least}, half =>
+      dots.every(dot => boxReach(dot, y, {width: half, height: half}) >= dot.r),
+    )
+    if (size === undefined) return []
+    else return [{status: 'glyph', y, width: size + glyphPadding, icon: {size, painted: {width: size / 2, height: size / 2}}}]
+  }
+  // A line at `y` in each wording whose width `fits`, most complete first.
+  const lines = (y: number, fits: (width: number) => boolean): StatusCandidate[] =>
+    lineWordings(changes).flatMap(([wording, parts]) => {
+      const width = statusWidth(circle.row, font, parts) + statusLinePadding
+      return fits(width) ? [{status: 'line' as const, wording, y, width}] : []
+    })
   return circle.filled
     ? [
-        ...(r >= filledLine.radius && chord(r, font * filledLine.chordDepth) >= line
-          ? [{status: 'line' as const, y: font * filledLine.y, width: line}]
-          : []),
-        ...(named && r >= namedGlyph.radius ? [{status: 'glyph' as const, y: -font * namedGlyph.lift, width: glyph}] : []),
-        ...(!named && r >= unnamedGlyph.radius ? [{status: 'glyph' as const, y: 0, width: glyph}] : []),
+        ...(r >= filledLine.radius ? lines(font * filledLine.y, width => chord(r, font * filledLine.chordDepth) >= width) : []),
+        ...(named && r >= namedGlyph.radius ? lone(namedGlyphY(r, font)) : []),
+        ...(!named && r >= unnamedGlyph.radius ? lone(0) : []),
       ]
     : [
-        ...(r >= folderLine.radius && chord(r, r - font) >= line + 2 ? [{status: 'line' as const, y: r - font, width: line}] : []),
+        ...(r >= folderLine.radius ? lines(r - font, width => chord(r, r - font) >= width + 2) : []),
         ...(r >= folderGlyph.radius ? [{status: 'glyph' as const, y: r - font * folderGlyph.inset, width: glyph}] : []),
       ]
 }
@@ -135,8 +287,10 @@ function statusCandidates(circle: Circle, named: boolean, font: number): {status
  * Which circles are labelled, and where change status goes. A file's name
  * goes across its middle when it fits, a folder's along the top of its
  * outline when it fits a 110° arc (abbreviated when it doesn't). Status
- * goes in a band reserved inside the circle (`+ Added` below a file's name, at
- * the bottom of a folder), or as its glyph alone where the band doesn't fit.
+ * goes in a band reserved inside the circle (its icon and `Added` below a file's name, at
+ * the bottom of a folder; for a modified item, what changed in it as
+ * `changesOf` names it, `61 → 70 lines`), or as its icon alone where the
+ * band doesn't fit.
  * Names are placed first (shallow folders, then larger files), then status;
  * anything that would overlap text already placed is left out or falls back
  * to the glyph, so nothing prints over anything else. A folder whose top is
@@ -153,6 +307,7 @@ export function placeLabels(
   paths: ReadonlyMap<string, string>,
   charWidth: number,
   font: number,
+  changesOf: ChangesOf = unchanged,
 ): Map<string, Decoration> {
   const result = new Map<string, Decoration>()
   const placed: Box[] = []
@@ -181,10 +336,20 @@ export function placeLabels(
       if (!circle.filled) bottomNames.push({circle, text, name})
     }
   }
+  // What a folder holds, by how its circle contains theirs: its status is never drawn over any of them.
+  const contentsOf = (folder: Circle) =>
+    circles.filter(other => other !== folder && Math.hypot(other.x - folder.x, other.y - folder.y) + other.r <= folder.r + labelEpsilon)
+  const clearOf = (box: Box, others: readonly Circle[]) =>
+    others.every(other => {
+      const x = Math.min(Math.max(other.x, box.left), box.right),
+        y = Math.min(Math.max(other.y, box.top), box.bottom)
+      return Math.hypot(other.x - x, other.y - y) >= other.r + folderStatusClearance
+    })
   for (const circle of order) {
     if (!isChanged(circle.row)) continue
     const decoration = result.get(circle.id)!
-    const candidates = statusCandidates(circle, decoration.text !== undefined, font)
+    const contents = circle.filled ? [] : contentsOf(circle)
+    const candidates = statusCandidates(circle, decoration.text !== undefined, font, changesOf(circle.row))
     for (const candidate of candidates) {
       const box = {
         left: circle.x - candidate.width / 2,
@@ -192,9 +357,16 @@ export function placeLabels(
         top: circle.y + candidate.y - font * statusHalfLine,
         bottom: circle.y + candidate.y + font * statusHalfLine,
       }
-      if (!free(box)) continue
+      if (!free(box) || !clearOf(box, contents)) continue
       placed.push(box)
-      result.set(circle.id, {...decoration, status: candidate.status, statusY: candidate.y})
+      result.set(circle.id, {
+        ...decoration,
+        status: candidate.status,
+        ...(candidate.wording ? {wording: candidate.wording} : {}),
+        statusY: candidate.y,
+        statusHalf: candidate.icon?.painted ?? {width: candidate.width / 2, height: (box.bottom - box.top) / 2},
+        ...(candidate.icon ? {iconSize: candidate.icon.size} : {}),
+      })
       break
     }
   }

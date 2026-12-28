@@ -78,6 +78,44 @@ tampered cached helper. Setting
 mandatory, and `--gh-extension` installs the binary as an offline local GitHub
 CLI extension and invokes it through `gh`.
 
+## An older release's extractions
+
+A pull request's base is often extracted by an older release than its head,
+since CI publishes each commit's extractions with the release it ran, and one
+CLI compares both. The upgrade test, `npm run tools -- test upgrade`
+([`tools/scripts/upgrade.mjs`](../../tools/scripts/upgrade.mjs)), checks that
+this works for every built-in extractor with fixtures
+([`cases.yaml`](../../tools/scripts/upgrade/cases.yaml)). It extracts each
+fixture with the release
+[`release.json`](../../tools/scripts/upgrade/release.json) pins and with this
+checkout's CLI, then compares them with this checkout's:
+
+- **Identity.** The same files, released extraction before, new after: no
+  change, and nothing `unknown`.
+- **Pair.** A fixture's before and after revisions, with real changes: the
+  released before against the new after gives every change the same verdict
+  (status, correspondence, and the comparator's level and each finding's level
+  and rule) as new against new.
+
+A failure names each disagreeing item and the data paths in which the two CLIs'
+extractions differ, so a fact an older extractor didn't record shows as `absent`
+on one side. A CLI that can't extract or compare is always a failure, never a
+known one. Failures on `main` are listed in
+[`known.json`](../../tools/scripts/upgrade/known.json), each with a reason and
+the items that fail with their verdicts, so a known failure hides no other
+item's regression; the list only shrinks
+([0011](../../.decisions/0011-debt-only-steps-down.md)). Both CLIs extract the
+fixtures the run checked out, so it checks out and extracts no other commit
+([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
+
+The release is downloaded from its GitHub Release once per pin, checked against
+the pinned SHA-256 and cached (`PROJECTIONS_UPGRADE_CACHE`, else
+`~/.cache/projections-upgrade`); `--from <executable>` uses another. A case
+whose toolchain is missing is skipped, and CI's `--strict` fails instead. CI
+runs it as `public-product (ubuntu-latest, upgrade)` when a change reaches what
+extracts or compares, and every night, which also fails while the pin is behind
+the latest release ([releasing](releasing.md#cutting-a-release), step 6).
+
 ## Platform coverage
 
 Because Projections ships on Linux, macOS, and Windows, CI runs each test suite
@@ -85,22 +123,25 @@ on the platforms where behavior can actually differ. Text-only checks (format,
 lint, types, file standards, generated docs) behave identically everywhere and
 run on Linux and macOS.
 
-| What                                                       | Linux                                  | macOS                      | Windows                                             |
-| ---------------------------------------------------------- | -------------------------------------- | -------------------------- | --------------------------------------------------- |
-| Rust suites (`cargo test --workspace`)                     | `public-product`                       | `public-product`           | `windows`                                           |
-| Node suites (`npm test`)                                   | `public-product`                       | `public-product`           | `windows-node`                                      |
-| Installed-package proof (`test:installed`)                 | `public-product`                       | `public-product`           | `windows-node`                                      |
-| `gh` extension proof (`test:gh`)                           | `public-product`                       | `public-product`           | release proof (`test:binary --gh-extension`)        |
-| Release executable without Node (`test:binary`)            | release proof                          | release proof              | release proof                                       |
-| Portability, boundaries, casing, links and READMEs         | `public-product`                       | `public-product`           | `windows-node`                                      |
-| Format, lint, types, file standards, TSDoc and notices     | `public-product`                       | `public-product`           | —                                                   |
-| Generated reference documentation                          | `public-product`                       | —                          | —                                                   |
-| .NET extractor SDK (build, `dotnet format`, tests)         | `dotnet (ubuntu-24.04)`                | —                          | `dotnet (windows-2025)`                             |
-| Native tool suites (.NET, Django, Spring, SCIP) and Docker | `public-product`                       | —                          | —                                                   |
-| Browser suites, Chromium                                   | `browser`, every suite                 | —                          | `windows-integration`: the CLI's and one renderer's |
-| Browser suites, WebKit                                     | `browser`, every suite                 | `browser-macos`: renderers | —                                                   |
-| VS Code extension                                          | unit suites; release proof installs it | the same                   | unit suites; smoke test in VS Code (`test:vscode`)  |
-| GitHub Action end to end (`.github/actions/action-e2e`)    | `public-product`                       | `public-product`           | `windows-integration`                               |
+| What                                                           | Linux                                  | macOS                      | Windows                                             |
+| -------------------------------------------------------------- | -------------------------------------- | -------------------------- | --------------------------------------------------- |
+| Rust suites (`cargo test --workspace`)                         | `public-product`                       | `public-product`           | `windows`                                           |
+| Node suites (`npm test`)                                       | `public-product`                       | `public-product`           | `windows-node`                                      |
+| Installed-package proof (`test:installed`)                     | `public-product`                       | `public-product`           | `windows-node`                                      |
+| Java extractor SDK's tests (`test:java`)                       | `public-product`                       | `public-product`           | `windows-node`                                      |
+| `gh` extension proof (`test:gh`)                               | `public-product`                       | `public-product`           | release proof (`test:binary --gh-extension`)        |
+| Release executable without Node (`test:binary`)                | release proof                          | release proof              | release proof                                       |
+| Portability, boundaries, casing, links and READMEs             | `public-product`                       | `public-product`           | `windows-node`                                      |
+| Format, lint, types, file standards, TSDoc and notices         | `public-product`                       | `public-product`           | —                                                   |
+| Generated reference documentation                              | `public-product`                       | —                          | —                                                   |
+| .NET extractor SDK (build, `dotnet format`, tests)             | `dotnet (ubuntu-24.04)`                | —                          | `dotnet (windows-2025)`                             |
+| Native tool suites (.NET, Django, Spring, SCIP) and Docker     | `public-product`                       | —                          | —                                                   |
+| Built-in extractors' end-to-end cases (`test:extractor-cases`) | `public-product`                       | `public-product`           | —                                                   |
+| sql-schema against SQLite and PostgreSQL                       | `public-product`                       | —                          | —                                                   |
+| Browser suites, Chromium                                       | `browser`, every suite                 | —                          | `windows-integration`: the CLI's and one renderer's |
+| Browser suites, WebKit                                         | `browser`, every suite                 | `browser-macos`: renderers | —                                                   |
+| VS Code extension                                              | unit suites; release proof installs it | the same                   | unit suites; smoke test in VS Code (`test:vscode`)  |
+| GitHub Action end to end (`.github/actions/action-e2e`)        | `public-product`                       | `public-product`           | `windows-integration`                               |
 
 `public-product` runs as parallel jobs, each building the workspace first: on
 Linux, `ubuntu-latest, checks` (static checks, types, lint and the
@@ -419,7 +460,7 @@ the public root:
 
 ```sh
 python3 -m venv .venv
-.venv/bin/python -m pip install -r packages/extractors/django-models/helper/requirements.txt
+.venv/bin/python -m pip install -r packages/extractors/sdk-python/django/projections_django/schema/helper/requirements.txt
 PROJECTIONS_DJANGO_PYTHON="$PWD/.venv/bin/python" \
   cargo test -p projections-cli --test native_tools native_django
 ```

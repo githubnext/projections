@@ -1,6 +1,7 @@
 package com.githubnext.projections.extractors.spring;
 
 import com.githubnext.projections.extractor.Extractor;
+import com.githubnext.projections.extractor.Request;
 import com.githubnext.projections.extractor.Summaries;
 import com.githubnext.projections.extractor.json.Json;
 import com.githubnext.projections.extractor.json.JsonObject;
@@ -86,13 +87,45 @@ public final class Fixtures {
      * @return the request's JSON
      */
     public static String request(JsonValue inputs, boolean trusted) {
-        String root = Json.quote(directory().resolve("revision").toString());
+        return request(inputs, trusted, directory().resolve("revision"));
+    }
+
+    /**
+     * The request of a {@code spring-di} definition {@code beans} with {@code inputs}, examining a materialized copy of
+     * the revision at {@code revision}.
+     *
+     * @param inputs the definition's inputs
+     * @param trusted whether the run is trusted
+     * @param revision the revision's directory
+     * @return the request's JSON
+     */
+    public static String request(JsonValue inputs, boolean trusted, Path revision) {
+        String root = Json.quote(revision.toString());
         return "{\"protocolVersion\":0,\"projection\":{\"id\":\"beans\",\"definition\":"
                 + "{\"id\":\"beans\",\"extractor\":\"spring-di\",\"inputs\":" + Json.write(inputs) + "}},"
                 + "\"repository\":{\"mode\":\"materialized\",\"root\":" + root + ",\"checkout\":" + root + ","
                 + "\"revision\":{\"kind\":\"working-tree\",\"ref\":\"working-tree\","
                 + "\"commit\":\"0000000000000000000000000000000000000000\",\"dirty\":false}},"
                 + "\"capabilities\":{\"trusted\":" + trusted + ",\"network\":false}}";
+    }
+
+    /**
+     * Why the SDK refuses to read the revision's files on this platform, or null where it reads them. Without a
+     * directory walk that never follows a link ({@code SecureDirectoryStream}: Windows, and macOS before Java 24), it
+     * refuses every read rather than risk reading outside the revision; its own tests assert that refusal there.
+     *
+     * @return the refusal's message, or null
+     */
+    public static String readsRefused() {
+        try {
+            Request.read(request(new JsonObject(), true)).readBytes("spring.json");
+            return null;
+        } catch (IOException refused) {
+            if (String.valueOf(refused.getMessage()).contains("SecureDirectoryStream")) {
+                return refused.getMessage();
+            }
+            throw new UncheckedIOException(refused);
+        }
     }
 
     /**

@@ -33,9 +33,36 @@ def _extract(case):
     if "fail" in case:
         projections.fail(*case["fail"])
     if "result" in case:
-        projections.result(**case["result"])
+        store = projections.generations(projections.request) if "generations" in case else None
+        projections.result(**_native(case["result"], store, projections.request))
     else:
         sys.stdout.write(json.dumps(checked, ensure_ascii=False))
+
+
+def _native(value, store, request):
+    """`value` with each `{"native": [type, text]}` in it the number a Python extractor holds: a `double` as a float,
+    and an `int64`, `uint64` or any-size `integer` as an int; each `{"replayed": [path, model]}` the value `store`
+    holds for that path and a basis of that model alone; and each `{"input": name}` that input as `request.inputs`
+    reads it."""
+    import projections
+
+    if isinstance(value, list):
+        return [_native(item, store, request) for item in value]
+    if not isinstance(value, dict):
+        return value
+    if list(value) == ["native"]:
+        kind, text = value["native"]
+        return float(text) if kind == "double" else int(text)
+    if list(value) == ["replayed"]:
+        path, model = value["replayed"]
+
+        def missing():
+            raise KeyError(f"the generation store holds no value for {path} and a basis of model {model}")
+
+        return store.generate(path, projections.basis({"model": model}), missing)
+    if list(value) == ["input"]:
+        return request.inputs[value["input"]]
+    return {key: _native(item, store, request) for key, item in value.items()}
 
 
 def _protocol(case):
@@ -139,6 +166,35 @@ def _failures(case):
     return {"value": {"exit": run.returncode, "report": report, "stderr": run.stderr.decode("utf-8", "replace")}}
 
 
+def _result(case):
+    """A result case, run as an extractor runs: its exit status and what it wrote to stdout. The runner reads its result."""
+    run = subprocess.run(
+        [sys.executable, __file__, "--result"],
+        input=json.dumps(case["stdin"]).encode("utf-8"),
+        capture_output=True,
+        env={**os.environ, CASE: json.dumps(case), "PYTHONIOENCODING": "utf8"},
+        check=False,
+    )
+    return {"value": {"exit": run.returncode, "stdout": run.stdout.decode("utf-8", "replace")}}
+
+
+def _publishing(case):
+    """A result case's extractor: it reads the request, prints around publishing its extraction or failing, and runs its
+    child, whose stdout is the extractor's."""
+    import projections
+
+    projections.request.root  # noqa: B018 - reading the request is the point
+    if "before" in case.get("print", {}):
+        print(case["print"]["before"], flush=True)
+    if "child" in case:
+        subprocess.run(case["child"]["command"], check=True)
+    if "fail" in case:
+        projections.fail(case["fail"])
+    projections.result(entities=case.get("entities", ()))
+    if "after" in case.get("print", {}):
+        print(case["print"]["after"], flush=True)
+
+
 class _Group(Exception):
     """Python before 3.11's stand-in for `ExceptionGroup`, as the `exceptiongroup` backport is one: its `exceptions`."""
 
@@ -233,6 +289,7 @@ FAMILIES = {
     "scope-globs": _protocol,
     "round-trip": _round_trip,
     "failures": _failures,
+    "result": _result,
     "contract": _contract,
     "tokens": _tokens,
     "composition": _composition,
@@ -242,6 +299,8 @@ FAMILIES = {
 if __name__ == "__main__":
     if "--failure" in sys.argv:
         _failing(json.loads(os.environ[CASE]))
+    elif "--result" in sys.argv:
+        _publishing(json.loads(os.environ[CASE]))
     elif "--extract" in sys.argv:
         try:
             _extract(json.loads(os.environ[CASE]))

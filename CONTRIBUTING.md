@@ -518,16 +518,20 @@ Follow [runner and extractor guidance](docs/runner.md) and the language-neutral
 examples when building new extractors; supported-domain extractors shouldn't
 need their names added to the Engine. To add a built-in extractor, read
 [contribute a built-in extractor](docs/guides/contribute-a-built-in-extractor.md)
-first. Keep fixtures synthetic and reproducible— never commit credentials,
+first; an extractor for Ruby, Elixir, PHP or Swift targets that ecosystem's SDK,
+not a Rust reader of its source, with an issue first while the SDK isn't
+released. Keep fixtures synthetic and reproducible— never commit credentials,
 private source, captured private artifacts, or machine state—and keep generated
 build output out of source changes.
 
 When opening a pull request, describe what behavior changed, its limits, and the
 evidence backing it. Update affected docs, include regression tests for fixes,
 and add a [changelog fragment](changelog.d/README.md) or the `no changelog`
-label. Contributing source does not imply publication, deployment, repository
-administration, or credential changes. First-party contributions fall under the
-repository's [MIT license](LICENSE); keep third-party notices intact.
+label. Don't credit yourself in the fragment: the release thanks a pull
+request's authors (see [credit](changelog.d/README.md#credit)). Contributing
+source does not imply publication, deployment, repository administration, or
+credential changes. First-party contributions fall under the repository's
+[MIT license](LICENSE); keep third-party notices intact.
 
 ## Licenses and notices
 

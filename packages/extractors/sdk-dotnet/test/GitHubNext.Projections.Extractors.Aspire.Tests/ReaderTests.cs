@@ -840,6 +840,16 @@ public class ReaderTests
         }
     }
 
+    [Fact]
+    public void AGlobsQuestionMarkIsOneCharacterOutsideTheBasicPlane()
+    {
+        // `😀` is one character, two UTF-16 code units: `?` matches it whole, and two `?`s don't split it.
+        var files = new Dictionary<string, string> { ["\U0001F600.cs"] = Declaring };
+        Assert.Single(Reading.Hosts(files, include: ["?.cs"]));
+        Assert.Empty(Reading.Hosts(files, include: ["??.cs"]));
+        Assert.Single(Reading.Hosts(files, include: ["*?.cs"]));
+    }
+
     /// <summary>Source that declares an AppHost.</summary>
     private const string Declaring = "var builder = DistributedApplication.CreateBuilder(args);\nbuilder.AddRedis(\"cache\");\n";
 

@@ -107,8 +107,8 @@ public sealed record AspireOptions(IReadOnlyList<string> Include, IReadOnlyList<
 /// </summary>
 internal static class Globs
 {
-    /// <summary>One character that isn't <c>/</c>: a code point, a surrogate pair's two halves together.</summary>
-    private const string OneCharacter = @"(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[^/])";
+    /// <summary>One character that isn't <c>/</c>: a code point, a surrogate pair's two halves together and never either alone.</summary>
+    private const string OneCharacter = @"(?:[\uD800-\uDBFF][\uDC00-\uDFFF]|[^/\uD800-\uDFFF])";
 
     public static Regex Compile(string pattern)
     {

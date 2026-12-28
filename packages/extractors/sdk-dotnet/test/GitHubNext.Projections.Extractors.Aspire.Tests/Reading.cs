@@ -22,9 +22,10 @@ internal static class Reading
 
     /// <summary>
     /// The AppHosts a revision of <paramref name="files"/> (each path's text) holds, found and evaluated as the built-in
-    /// does: with their projects' symbols, the constants their names may be and their helper files.
+    /// does: with their projects' symbols, the constants their names may be and their helper files, among the C# files
+    /// <paramref name="include"/> selects (every one when none).
     /// </summary>
-    internal static List<AppHost> Hosts(IReadOnlyDictionary<string, string> files, bool tests = false)
+    internal static List<AppHost> Hosts(IReadOnlyDictionary<string, string> files, bool tests = false, IReadOnlyList<string>? include = null)
     {
         var root = Directory.CreateTempSubdirectory("aspire-reader-");
         try
@@ -37,7 +38,7 @@ internal static class Reading
             }
 
             var context = new AppModelContext(GoldenTests.Request(root.FullName, []));
-            context.FindHosts([], [], tests);
+            context.FindHosts(include ?? [], [], tests);
             context.Evaluate(Kinds.Aspire());
             return [.. context.Hosts.Select(host => host.App)];
         }

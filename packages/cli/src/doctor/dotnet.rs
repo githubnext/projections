@@ -18,7 +18,7 @@ mod nuget;
 mod runtime;
 
 pub(crate) use nuget::need as nuget_need;
-pub(crate) use runtime::runtime_need;
+pub(crate) use runtime::{reads_no_csharp, runtime_need};
 
 /// The built-in extractors that run `dotnet`.
 pub(crate) const BUILTINS: [&str; 4] = ["dotnet-di", "dotnet-public-api", "efcore-schema", "nuget-dependencies"];

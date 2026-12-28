@@ -19,6 +19,12 @@ fn reading_need(root: &Path) -> Option<String> {
     reading_runtime_missing(&executable(root, &Value::Null)?.ok()?)
 }
 
+/// Whether `definition` is `aspire-app-model`'s on a checkout whose `files` hold no C# file: then it is absent without
+/// starting .NET, as its bridge returns it, so it needs neither `dotnet` nor its runtime.
+pub(crate) fn reads_no_csharp(definition: &Value, files: &[String]) -> bool {
+    definition["extractor"].as_str() == Some(READING) && !files.iter().any(|file| file.ends_with(".cs"))
+}
+
 /// What `dotnet` lacks to run `aspire-app-model`'s program, as [`reading_need`] says it.
 fn reading_runtime_missing(dotnet: &Path) -> Option<String> {
     let missing = program_runtime_missing(&runtimes(dotnet)?)?;

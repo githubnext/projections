@@ -48,6 +48,7 @@ fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'stati
         "go-orm-schema" => Some(("shop", "models/models.go", "//")),
         "sql-schema" => Some(("billing/v2", "db/migrations/000002_create_invoices.up.sql", "--")),
         "graphql-schema" => Some(("storefront/before", "schema/schema.graphql", "#")),
+        "container-images" => Some(("storefront/v1", "Dockerfile", "download")),
         _ => None,
     };
     if let Some((fixture, subject, style)) = fixture {
@@ -67,6 +68,8 @@ fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'stati
             }
             "markdown" => format!("{contents}\n[canary]({url})\n"),
             "requirement" => format!("{contents}\n-r {url}\n"),
+            // A Containerfile's downloads: a `RUN` that fetches the URL, and an `ADD` of it.
+            "download" => format!("{contents}\nRUN curl -fsSLO {url}/tool/1.0.0/tool.tgz\nADD {url}/add/1.0.0/add.tgz /tmp/\n"),
             "remote" => {
                 let remotes = [
                     "  remote: https://github.com/heartcombo/devise.git\n",
@@ -281,6 +284,13 @@ fn files_only_extractors_leave_repository_urls_inert() {
             "python-dependencies" => extraction["metadata"]["skipped"]
                 .as_array()
                 .is_some_and(|skipped| skipped.contains(&json!(["requirements.txt", format!("-r {url}")]))),
+            "container-images" => ["tool", "add"].iter().all(|name| {
+                extraction["entities"].as_array().unwrap().iter().any(|entity| {
+                    entity["kind"] == "download"
+                        && entity["label"] == *name
+                        && entity["data"]["url"].as_str().is_some_and(|source| source.starts_with(&url))
+                })
+            }),
             "bundler-dependencies" => ["devise", "rails"].iter().all(|name| {
                 extraction["entities"].as_array().unwrap().iter().any(|entity| {
                     entity["label"] == *name && entity["data"]["source"].as_str().is_some_and(|source| source.ends_with(&url))

@@ -13,6 +13,7 @@ projections-extractor-azure-what-if = { path = "../azure-what-if" }
 projections-extractor-bundler-dependencies = { path = "../bundler-dependencies" }
 projections-extractor-cargo-dependencies = { path = "../cargo-dependencies" }
 projections-extractor-code-statistics = { path = "../code-statistics" }
+projections-extractor-container-images = { path = "../container-images" }
 projections-extractor-conventions = { path = "../conventions" }
 projections-extractor-django = { path = "../django" }
 projections-extractor-django-migrations = { path = "../django-migrations" }

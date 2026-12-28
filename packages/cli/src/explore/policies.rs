@@ -169,6 +169,13 @@ const PLAIN: &[Policy] = &[
     Policy::template("swift-package-dependencies").toolchain(Toolchain::Swift),
     Policy::template("xcode-modules").toolchain(Toolchain::Swift),
     Policy::template("composer-dependencies"),
+    // `Dockerfile.*` also matches a builder's ignore file (`Dockerfile.dockerignore`), which isn't a Containerfile.
+    Policy::template("container-images").detect(|_, matched| {
+        matched
+            .into_iter()
+            .filter(|(_, file)| !file.ends_with(".dockerignore") && !file.ends_with(".containerignore"))
+            .collect()
+    }),
     Policy::each_file("github-actions-jobs"),
     Policy::template("openrewrite-data-tables"),
     Policy::undiscoverable("code-statistics"),

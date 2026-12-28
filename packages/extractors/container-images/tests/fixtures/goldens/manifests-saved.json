@@ -1,0 +1,397 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "docker.io",
+        "repository": "library/alpine"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 8
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "image:docker.io/library/alpine",
+      "kind": "image",
+      "label": "alpine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "registry.example.test",
+        "repository": "team/absent"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 7
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "image:registry.example.test/team/absent",
+      "kind": "image",
+      "label": "registry.example.test/team/absent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "registry.example.test",
+        "repository": "team/base"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 2
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "image:registry.example.test/team/base",
+      "kind": "image",
+      "label": "registry.example.test/team/base"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "registry.example.test",
+        "repository": "team/multi"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "image:registry.example.test/team/multi",
+      "kind": "image",
+      "label": "registry.example.test/team/multi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "registry": "registry.example.test",
+        "repository": "team/tampered"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "image:registry.example.test/team/tampered",
+      "kind": "image",
+      "label": "registry.example.test/team/tampered"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 5,
+        "name": "absent"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 7
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#absent",
+      "kind": "stage",
+      "label": "absent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": true,
+        "index": 7
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 9
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#final",
+      "kind": "stage",
+      "label": "stage 7"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 4,
+        "name": "mismatch"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 6
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#mismatch",
+      "kind": "stage",
+      "label": "mismatch"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 1,
+        "name": "picked",
+        "platform": "linux/arm64"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 3
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#picked",
+      "kind": "stage",
+      "label": "picked"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 0,
+        "name": "single"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 2
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#single",
+      "kind": "stage",
+      "label": "single"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 6,
+        "name": "tagged"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 8
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#tagged",
+      "kind": "stage",
+      "label": "tagged"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 3,
+        "name": "unlisted",
+        "platform": "linux/s390x"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 5
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#unlisted",
+      "kind": "stage",
+      "label": "unlisted"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "file": "Dockerfile",
+        "final": false,
+        "index": 2,
+        "name": "unpicked"
+      },
+      "evidence": [
+        {
+          "kind": "file",
+          "location": {
+            "line": 4
+          },
+          "source": "Dockerfile"
+        }
+      ],
+      "id": "stage:Dockerfile#unpicked",
+      "kind": "stage",
+      "label": "unpicked"
+    }
+  ],
+  "metadata": {
+    "files": 1,
+    "limitations": [
+      "This is what the Containerfiles declare, not a built image: build arguments passed at build time and what a base image already contains aren't shown.",
+      "Layers and sizes are shown only for base images pinned by a sha256 digest whose manifest was found and matches it; one pinned by tag or not at all shows none.",
+      "Variables are expanded only from the defaults ARG and ENV declare in the file; one without a default reads as written.",
+      "RUN commands inside if, for, while and case aren't read, and only the downloads and package installs the recognizers know are shown.",
+      "A download's name is its file's name without version or extension, so renaming the file shows as a download removed and another added.",
+      "A RUN in exec form (RUN [\"curl\", …]) isn't read, and one after SHELL is read as sh reads it, so what PowerShell or cmd runs (Invoke-WebRequest, curl.exe) isn't shown."
+    ],
+    "source": "Containerfiles"
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "pin": "digest",
+        "reference": "registry.example.test/team/absent@sha256:cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd"
+      },
+      "from": "stage:Dockerfile#absent",
+      "id": "builds-on:stage%3ADockerfile%23absent:image%3Aregistry.example.test%2Fteam%2Fabsent",
+      "kind": "builds-on",
+      "to": "image:registry.example.test/team/absent"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:abababababababababababababababababababababababababababababababab",
+        "pin": "digest",
+        "reference": "registry.example.test/team/tampered@sha256:abababababababababababababababababababababababababababababababab"
+      },
+      "from": "stage:Dockerfile#mismatch",
+      "id": "builds-on:stage%3ADockerfile%23mismatch:image%3Aregistry.example.test%2Fteam%2Ftampered",
+      "kind": "builds-on",
+      "to": "image:registry.example.test/team/tampered"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:ba475165b1d35b75db789f9b40ec52c5f56db805b250f06828b6894249bb3ff9",
+        "layers": 2,
+        "mediaType": "application/vnd.oci.image.index.v1+json",
+        "pin": "digest",
+        "platforms": [
+          "linux/amd64",
+          "linux/arm64/v8"
+        ],
+        "reference": "registry.example.test/team/multi:1.0@sha256:ba475165b1d35b75db789f9b40ec52c5f56db805b250f06828b6894249bb3ff9",
+        "size": 4250000,
+        "tag": "1.0"
+      },
+      "from": "stage:Dockerfile#picked",
+      "id": "builds-on:stage%3ADockerfile%23picked:image%3Aregistry.example.test%2Fteam%2Fmulti",
+      "kind": "builds-on",
+      "to": "image:registry.example.test/team/multi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:07c76fffd09ab1d415a37f5f74fd89b95ac355cde950b4136e36bfe42132491d",
+        "layers": 3,
+        "mediaType": "application/vnd.oci.image.manifest.v1+json",
+        "pin": "digest",
+        "reference": "registry.example.test/team/base@sha256:07c76fffd09ab1d415a37f5f74fd89b95ac355cde950b4136e36bfe42132491d",
+        "size": 4672895
+      },
+      "from": "stage:Dockerfile#single",
+      "id": "builds-on:stage%3ADockerfile%23single:image%3Aregistry.example.test%2Fteam%2Fbase",
+      "kind": "builds-on",
+      "to": "image:registry.example.test/team/base"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "pin": "tag",
+        "reference": "alpine:3.20",
+        "tag": "3.20"
+      },
+      "from": "stage:Dockerfile#tagged",
+      "id": "builds-on:stage%3ADockerfile%23tagged:image%3Adocker.io%2Flibrary%2Falpine",
+      "kind": "builds-on",
+      "to": "image:docker.io/library/alpine"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:ba475165b1d35b75db789f9b40ec52c5f56db805b250f06828b6894249bb3ff9",
+        "mediaType": "application/vnd.oci.image.index.v1+json",
+        "pin": "digest",
+        "platforms": [
+          "linux/amd64",
+          "linux/arm64/v8"
+        ],
+        "reference": "registry.example.test/team/multi@sha256:ba475165b1d35b75db789f9b40ec52c5f56db805b250f06828b6894249bb3ff9"
+      },
+      "from": "stage:Dockerfile#unlisted",
+      "id": "builds-on:stage%3ADockerfile%23unlisted:image%3Aregistry.example.test%2Fteam%2Fmulti",
+      "kind": "builds-on",
+      "to": "image:registry.example.test/team/multi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "digest": "sha256:ba475165b1d35b75db789f9b40ec52c5f56db805b250f06828b6894249bb3ff9",
+        "mediaType": "application/vnd.oci.image.index.v1+json",
+        "pin": "digest",
+        "platforms": [
+          "linux/amd64",
+          "linux/arm64/v8"
+        ],
+        "reference": "registry.example.test/team/multi@sha256:ba475165b1d35b75db789f9b40ec52c5f56db805b250f06828b6894249bb3ff9"
+      },
+      "from": "stage:Dockerfile#unpicked",
+      "id": "builds-on:stage%3ADockerfile%23unpicked:image%3Aregistry.example.test%2Fteam%2Fmulti",
+      "kind": "builds-on",
+      "to": "image:registry.example.test/team/multi"
+    },
+    {
+      "confidence": "authoritative",
+      "from": "stage:Dockerfile#final",
+      "id": "copies-from:stage%3ADockerfile%23final:stage%3ADockerfile%23single",
+      "kind": "copies-from",
+      "to": "stage:Dockerfile#single"
+    }
+  ],
+  "schema": "architecture/v0"
+}

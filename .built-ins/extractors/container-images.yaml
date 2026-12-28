@@ -1,0 +1,7 @@
+parts:
+  extractors/container-images:
+    library: [packages/extractors/containerfile]
+    entry: [packages/extractors/container-images/src/lib.rs]
+    composition: defaults
+    conformance: packages/extractors/containerfile/tests/extend.rs
+pending: []

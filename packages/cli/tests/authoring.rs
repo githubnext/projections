@@ -1462,6 +1462,35 @@ fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
 }
 
 #[test]
+fn explore_proposes_container_images_for_a_containerfile_not_an_ignore_file() {
+    let repo = repository(None);
+    let root = repo.path();
+    let write = |file: &str, text: &str| {
+        fs::create_dir_all(root.join(file).parent().unwrap()).unwrap();
+        fs::write(root.join(file), text).unwrap();
+    };
+    write("app/Dockerfile.dockerignore", "node_modules\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let examples = |root: &Path| -> Option<Value> {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|item| item["id"] == "container-images")
+            .map(|item| item["basis"]["examples"].clone())
+    };
+    // An ignore file alone isn't a Containerfile.
+    assert_eq!(examples(root), None);
+
+    write("app/Dockerfile", "FROM alpine:3.20\n");
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Build the app"]);
+    assert_eq!(examples(root), Some(json!(["app/Dockerfile"])));
+}
+
+#[test]
 fn explore_proposes_the_rails_schema_of_an_application_that_keeps_structure_sql() {
     let repo = repository(None);
     let root = repo.path();

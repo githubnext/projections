@@ -283,7 +283,7 @@ export interface KitMessageArguments {
   /** What the projection tracks (`presentation.noun`). */
   'no-changes.noun': {noun: MessageNoun}
   /** The projection's title. */
-  'no-changes.title': {title: string}
+  'no-changes.title': {title: string | MessageWord}
   /** How many entities the graph draws. */
   'graph.label': {count: number}
   /** How many shared dependencies the list holds. */

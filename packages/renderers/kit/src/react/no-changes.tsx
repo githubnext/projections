@@ -3,7 +3,7 @@ import type {NoChangesSubject} from '@githubnext/projections-renderer-sdk/presen
 import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
 import {useKitMessages} from './messages.js'
-import {formatKitMessage, type KitMessages} from '../messages.js'
+import {formatKitMessage, kitWord, type KitMessages} from '../messages.js'
 
 /**
  * The heading in the kit's words: `no-changes.noun` with the definition's noun, else `no-changes.title`; in English,
@@ -11,7 +11,8 @@ import {formatKitMessage, type KitMessages} from '../messages.js'
  */
 function heading(projection: NoChangesSubject, messages: KitMessages): string {
   if (projection.noun) return formatKitMessage('no-changes.noun', {noun: projection.noun}, messages)
-  else return formatKitMessage('no-changes.title', {title: projection.title}, messages)
+  // A definition's title is its English, as its nouns are, until definitions have catalogs of their own.
+  else return formatKitMessage('no-changes.title', {title: kitWord(projection.title)}, messages)
 }
 
 /**

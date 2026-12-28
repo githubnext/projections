@@ -168,6 +168,16 @@ fn helpers(destination: &Path) -> String {
             "php-public-api's library (githubnext/projections-php-api)",
         ),
         (
+            "helpers/php-extractors/laravel/autoload.php",
+            "../extractors/sdk-php/laravel/autoload.php",
+            "laravel-schema's library's autoloader",
+        ),
+        (
+            "helpers/php-extractors/laravel/src",
+            "../extractors/sdk-php/laravel/src",
+            "laravel-schema's library (githubnext/projections-laravel)",
+        ),
+        (
             "helpers/java-programs",
             "../extractors/sdk-java/cmd/publish",
             // Interim, until the Java extractors publish to Maven Central (.decisions/0063-java-extractors-bundled-until-maven-central.md).

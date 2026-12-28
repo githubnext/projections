@@ -34,6 +34,8 @@ paths:
   - "packages/extractors/php-api/**"
   - "packages/extractors/sdk-php/cmd/**"
   - "packages/extractors/sdk-php/php-api/**"
+  - "packages/extractors/laravel-schema/**"
+  - "packages/extractors/sdk-php/laravel/**"
   - "packages/cli/build.rs"
 links:
   - ".decisions/0030-bundled-extractors.md"

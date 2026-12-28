@@ -14,14 +14,18 @@ module Fixtures
   # The rails-schema crate's fixtures: its golden cases and their goldens.
   ROOT = File.expand_path("../../../rails-schema/tests/fixtures", __dir__)
 
+  # The rails-routes crate's fixtures: its golden cases and their goldens.
+  ROUTES = File.expand_path("../../../rails-routes/tests/fixtures", __dir__)
+
   module_function
 
-  # A request for the revision in `root`, a directory read as it is, with `inputs`.
-  def request(root, inputs = {})
-    definition = {"id" => "schema", "extractor" => "rails-schema", "inputs" => inputs}
+  # A request for the revision in `root`, a directory read as it is, with `inputs`, for the projection `id` of the
+  # built-in `extractor`.
+  def request(root, inputs = {}, id: "schema", extractor: "rails-schema")
+    definition = {"id" => id, "extractor" => extractor, "inputs" => inputs}
     json = {
       "protocolVersion" => 0,
-      "projection" => {"id" => "schema", "definition" => definition},
+      "projection" => {"id" => id, "definition" => definition},
       "repository" => {"root" => File.expand_path(root), "mode" => "materialized"},
       "capabilities" => {"trusted" => false, "network" => false}
     }

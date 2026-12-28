@@ -105,7 +105,9 @@ final class PathsTest
         );
         Assert::throws(ExtractorInputException::class, 'Path must stay within the repository: ../../etc/passwd', fn () => $this->request(null, $copy, $listed)->readBytes('../../etc/passwd'));
         Assert::throws(\RuntimeException::class, '…', fn () => $this->request(null, $copy, $listed)->readBytes('src/App.php', 4));
-        Assert::throws(\RuntimeException::class, "The extractor request's repository.linkFree.root must be absolute, not copy", fn () => $this->request(null, 'copy', $listed)->readBytes('src/App.php'));
+        foreach (['copy', '\\copy', 'C:copy', ...(PHP_OS_FAMILY === 'Windows' ? [] : ['C:/copy', 'C:\\copy'])] as $relative) {
+            Assert::throws(\RuntimeException::class, "The extractor request's repository.linkFree.root must be absolute, not {$relative}", fn () => $this->request(null, $relative, $listed)->readBytes('src/App.php'));
+        }
         if (PHP_OS_FAMILY !== 'Windows') {
             symlink("{$this->root}/outside", "{$copy}/app/linked");
             Assert::throws(ExtractorInputException::class, 'Extractor input may not traverse symlinks: app/linked/secret.txt', fn () => $this->request(null, $copy, [...$listed, 'app/linked/secret.txt'])->readBytes('linked/secret.txt'));

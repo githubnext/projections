@@ -57,14 +57,14 @@ defmodule Projections.ExactNumbers do
 
   def fields(other), do: other
 
-  defp value(%Held{text: text}), do: %{@exact_number => text}
+  defp value(%Held{} = held), do: %{@exact_number => text!(held)}
   defp value(value) when is_list(value), do: Enum.map(value, &value/1)
 
   defp value(value) when is_map(value) and not is_struct(value) and map_size(value) == 1 do
     [{key, inner}] = Map.to_list(value)
 
     if collides?(key),
-      do: %{("~" <> key) => value(inner)},
+      do: %{("~" <> name(key)) => value(inner)},
       else: %{key => value(inner)}
   end
 
@@ -181,6 +181,30 @@ defmodule Projections.ExactNumbers do
     ArgumentError -> nil
   end
 
-  defp collides?(key) when is_binary(key), do: String.trim_leading(key, "~") == @exact_number
-  defp collides?(_key), do: false
+  # A key as the JSON writer names it: an atom by its name.
+  defp name(key) when is_binary(key), do: key
+  defp name(key) when is_atom(key) and key not in [nil, true, false], do: Atom.to_string(key)
+  defp name(_key), do: nil
+
+  defp collides?(key) do
+    case name(key) do
+      nil -> false
+      named -> String.trim_leading(named, "~") == @exact_number
+    end
+  end
+
+  @doc """
+  A held number's text, a double's exponent form as an exact number writes it; raises `ArgumentError` for any other
+  text, which isn't a number JSON can be written with.
+  """
+  @spec text!(Held.t()) :: String.t()
+  def text!(%Held{text: text}) do
+    if is_binary(text) and text =~ @exponent_text,
+      do: text,
+      else:
+        raise(
+          ArgumentError,
+          "A held number's text is a double's exponent form, not #{inspect(text)}"
+        )
+  end
 end

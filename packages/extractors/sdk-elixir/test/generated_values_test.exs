@@ -73,6 +73,13 @@ defmodule Projections.GeneratedValuesTest do
       |> Graph.entity(%{"id" => "b", "kind" => "k", "label" => "B"})
       |> Graph.connect(%{"kind" => "caps", "from" => "a", "to" => "b", "data" => data})
 
+    assert_raise ArgumentError, ~r/exponent form/, fn ->
+      Projections.JSON.encode!([%Projections.ExactNumbers.Held{text: "1,2"}])
+    end
+
+    assert Projections.ExactNumbers.fields(%{"tag" => %{exactNumber: "12"}}) ==
+             %{"tag" => %{"~exactNumber" => "12"}}
+
     assert graph.nodes["a"]["data"] == data
     assert graph.edges["caps:a->b"]["data"] == data
   end

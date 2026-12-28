@@ -322,7 +322,7 @@ defmodule Projections.JSON do
   defp encode(value) when is_binary(value), do: [?", escape(value), ?"]
   defp encode(value) when is_integer(value), do: Integer.to_string(value)
   defp encode(value) when is_float(value), do: :erlang.float_to_binary(value, [:short])
-  defp encode(%Projections.ExactNumbers.Held{text: text}), do: text
+  defp encode(%Projections.ExactNumbers.Held{} = held), do: Projections.ExactNumbers.text!(held)
 
   defp encode(value) when is_list(value),
     do: [?[, Enum.intersperse(Enum.map(value, &encode/1), ?,), ?]]

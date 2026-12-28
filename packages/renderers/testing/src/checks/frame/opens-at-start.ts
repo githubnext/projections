@@ -94,8 +94,9 @@ export const opensAtStartChecks: Pick<Checks, 'opens-at-start'> = {
       const hidden = unfocused.changes.inView + unfocused.canvases.reduce((sum, canvas) => sum + canvas.changes.inView, 0) === 0
       if (!count) notes.push(`${where}: no change is marked (data-change), so its landing isn't measured.`)
       else if (!inView) {
+        const zooms = focused.canvases.map(canvas => `${canvas.element} at zoom ${canvas.zoom}`).join(', ')
         failures.push(
-          `${where}, opens with none of its ${count} changes in view; a focus the host asks for opens on what it names (the kit's useOpeningReveal, or a canvas's focusArea).`,
+          `${where}, opens with none of its ${count} changes in view (the document scrolled to [${focused.scroll.left}, ${focused.scroll.top}]${zooms ? `, ${zooms}` : ''}); a focus the host asks for opens on what it names (the kit's useOpeningReveal, or a canvas's focusArea).`,
         )
       } else notes.push(`${where}: ${inView} of ${count} changes in view${hidden ? ', none of which open in view without it' : ''}.`)
     }

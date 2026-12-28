@@ -33,6 +33,7 @@ test('--focus changes under a wide Changes scope frames the changes and one neig
   // Hugging the area, an image is as wide as the change and its neighbours, not the path from the root.
   assert.ok(area.box.x > node('d', path.indexOf('d')).x + 60, 'the path before the change is left out')
   assert.ok(area.box.x + area.box.width >= node('leaf', path.indexOf('leaf')).x + 60, 'the change and its dependency are framed')
+  assert.equal(area.drawn.length, path.length, 'every drawn card still bounds where the view may stop')
 })
 
 test('only scope context is a neighbour: a card the scope leaves out is not framed', () => {

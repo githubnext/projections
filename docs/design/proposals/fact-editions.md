@@ -13,8 +13,9 @@ Engine, the comparator rules and the docs, and contributors keep getting it
 wrong in one direction or the other.
 
 This proposal makes the schema say what each fact's default is, and makes each
-extraction say which facts its extractor knows. With both, one rule in the
-Engine settles every fact the same way.
+extraction say which facts its extractor recorded. With both, one rule in the
+Engine settles every fact the same way, and comparators classify only what both
+sides know, recovering a fact from the declaration itself where they can.
 
 ## Settled decisions this touches
 
@@ -25,9 +26,13 @@ Engine settles every fact the same way.
   can make, and keeps readers first. When accepted, its record supersedes the
   "Only `printed`" implication of 0043 and nothing else.
 - [0012](../../../.decisions/0012-additive-schemas.md), _additive schemas_.
-  Everything here is additive within `v0`: an optional envelope field, and
-  annotations on existing properties. An edition only grows, and a fact is never
-  removed from one.
+  Everything here is additive within `v0`: optional envelope and item fields,
+  and annotations on existing properties. An edition only grows, and a fact is
+  never removed from one.
+- [0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md), _a
+  schema field is replaced in three steps_. A fact's meaning, `since` and
+  default never change within a major; a fact that must change is replaced this
+  way, as `database/v0`'s `namespace` will be.
 - [0003](../../../.decisions/0003-ci-job-projects-own-commit.md), _a CI job
   projects only its own commit_. It is why the base and head come from different
   releases: the base's artifact was made by whatever release its own CI ran, and
@@ -35,7 +40,8 @@ Engine settles every fact the same way.
   comparable as they are, rather than asking anyone to re-extract.
 - [0004](../../../.decisions/0004-one-engine.md), _one Engine_. The rule lives
   in the Rust Engine (change detection and integrity) and in the comparator
-  runtime that feeds the rules, never in JavaScript.
+  runtime that feeds the rules, never in JavaScript. Reading an ecosystem's
+  signature syntax to recover a fact stays in that ecosystem's rules.
 - [0009](../../../.decisions/0009-public-sdks-for-first-party.md) and
   [0021](../../../.decisions/0021-built-ins-from-public-parts.md). The SDKs
   write the edition for every extractor, first-party or not, from a public
@@ -163,53 +169,88 @@ failure such as `data.contract.native.refLike: absent → false`.
 
 ## Proposal
 
-### 1. The schema declares each fact
+### 1. Facts, and what absence means
 
-Every optional fact in a domain schema or vocabulary declares how it compares
-when one side doesn't have it. Whether a fact has a default is whether its
-schema property has `default`; there's no separate marker:
+A **fact** is a property of an item's `data` whose schema declares `since`, the
+edition that added it (section 2). Absence means one of two things, and the
+schema says which:
 
-- **With a `default`**: absent means this value. Extractors omit it, and
-  comparison reads an absent fact as its default on both sides. So
-  `refLike: false` and no `refLike` are the same. `readonly: false`,
-  `static: false`, `fieldRefKind: "value"`, `refLike: false` and `scoped: []`
+- **With a `default`**: absent means that value, and extractors leave it out.
+  `readonly: false`, `refLike: false`, `scoped: []` and `fieldRefKind: "value"`
   are this kind.
 - **Without a `default`**: absent means "not recorded for this item", never a
-  value, so one side's absence says nothing. `printed` (emit can fail for one
-  declaration) and `placed` (derived from names the extraction already holds)
-  are this kind. This is today's `ONE_SIDED`, declared where the fact is.
+  value. `printed` (emit can fail for one declaration) and `placed` (derived
+  from names the extraction already holds) are this kind.
 
-Each fact also declares the **edition** that introduced it (below), as a plain
-keyword of our own, `since`, on its schema property. JSON Schema ignores
-keywords it doesn't know, so `since` needs no prefix and no annotation
-vocabulary, and a consumer's validator reads the schema as before:
+Whether a fact has a default is whether `default` is present; nothing else marks
+it. `since` is a plain keyword of our own: JSON Schema ignores keywords it
+doesn't know, so it needs no `x-` prefix, and a consumer's validator reads the
+schema as before. The repository's own strict schema test, which rejects unknown
+keywords, registers it. For a hypothetical fact added at edition 7:
 
 ```json
-"refLike": {
+"partial": {
   "type": "boolean",
   "default": false,
-  "since": 3,
+  "since": 7,
   "description": "…"
 }
 ```
 
-The repository's own strict schema test, which rejects unknown keywords,
-registers `since` as a known one.
+**Nonexistence is a value.** Where absence means "there is none", the fact's
+`default` is the value that says so: `false`, `[]` or `{}`. So there's no third
+kind. `access` is one fact with `default: {}`, and inside its value an absent
+accessor still means it doesn't exist, so `{read, write}` → `{read}` is a
+removed setter, a change, as today. `write` declares no `since`: it's part of
+`access`'s value, not a fact of its own.
+
+**Boundaries.** A fact's value compares whole, with three exceptions:
+
+- A property inside a fact's value that declares its own `since` is a nested
+  fact: the parent compares without it, and it compares by the same rule.
+  `placed.supertypes` and `placed.constraints`, added after `placed`, are nested
+  facts without a default.
+- A list of declarations, such as a .NET record's compiler-generated members
+  (`contract.native.generated`), is matched member by member by `id` and
+  position, as the Engine's `NESTED` list does today, and each member's facts
+  compare by this rule. The Engine's typed record for the schema or vocabulary
+  names these lists, instead of a hand-kept list in `assess.rs`. Any other list
+  is a value, compared with its order and multiplicity: parameters by position,
+  `privateMembers` as written.
+- A container left empty once absent defaults and unknown facts are set aside
+  compares as absent, so `{}` → `{native: {scoped: []}}` is no change.
+
+A fact's path is a list of segments under `data`, where a member of a list of
+declarations is `{"id": …}`, so a reported path names the member, not just
+`contract.native.generated`.
+
+**Fixed meaning.** A fact's meaning, `since` and `default` never change within a
+major. A fact whose meaning has to change is replaced in three steps
+([0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)):
+during the overlap, readers read the old form as the new one before comparing,
+and an item that writes both with values that disagree is invalid.
 
 Native facts get typed homes: one vocabulary per ecosystem over `api/v0`
 (`api-dotnet/v0`, `api-typescript/v0`, …), using the existing `vocabularies`
 mechanism, which already types an extraction's `data` per kind and is checked by
-the Engine. The extractors' READMEs and the compatibility models document 28
+the Engine. The extractors' READMEs and the compatibility models document the
 native facts today, typed nowhere; each moves into its ecosystem's vocabulary
-with its type and default.
+with its type, `since` and default.
 
-### 2. Each extraction declares its editions
+### 2. What an extraction knows
 
-An **edition** is a number per schema and per vocabulary: the count of fact
-additions so far. Adding a fact appends it at the next edition; nothing else
-changes an edition. An extraction declares the edition its extractor writes for
-each schema and vocabulary it follows, plus any facts of those editions that
-this run didn't record (a dropped stage, decision 0019):
+An **edition** is a number per schema and per vocabulary. Edition 1 holds the
+facts that every release that wrote the schema has recorded, with their current
+meaning. Each later release that added facts gets the next edition. A survey of
+release history assigns these once, when the readers land; after that, each fact
+addition takes the next edition. An edition only grows.
+
+An extraction declares the edition its extractor writes for each schema and
+vocabulary it follows, and the facts it didn't record, for the whole run (a
+dropped stage,
+[0019](../../../.decisions/0019-extractors-are-stage-pipelines.md)) or for one
+item (one declaration whose emit failed, one table whose namespace couldn't be
+resolved):
 
 ```json
 {
@@ -217,85 +258,176 @@ this run didn't record (a dropped stage, decision 0019):
   "schema": "api/v0",
   "vocabularies": ["api-dotnet/v0"],
   "editions": {"api/v0": 4, "api-dotnet/v0": 3},
-  "unrecorded": ["contract.printed"]
+  "unrecorded": [["contract", "printed"]],
+  "items": [
+    {"id": "…", "unrecorded": [["contract", "native", "placed"]], "data": {…}}
+  ]
 }
 ```
 
-A fact is **known** to a side when its edition is at most that side's edition
-for its schema or vocabulary, and it isn't `unrecorded`. Extractors written with
-the SDKs get the edition from a constant generated from the schema
-(tools/sdkgen, as the SDKs' other schema constants), so a team never types it. A
-stage that writes a fact registers it, so dropping the stage lists the fact in
-`unrecorded`.
+A fact is **known** for an item when its edition is within that side's editions
+and neither the run nor the item lists it. A value written for a fact the run or
+the item lists makes the extraction invalid. A stamped extraction gives an
+edition for every schema and vocabulary it follows; one missing is invalid.
+
+**Writers.** Knowing an edition doesn't mean recording every fact in it. The
+SDKs write `editions` from a constant generated from the schema (tools/sdkgen),
+and `unrecorded` from the stages that ran: each stage registers the facts it
+writes, and every fact of those editions that no stage registered is listed. So
+a third-party extractor that has no stage for a fact lists it without trying
+([0009](../../../.decisions/0009-public-sdks-for-first-party.md),
+[0021](../../../.decisions/0021-built-ins-from-public-parts.md)). A writer
+outside the SDKs that writes `editions` claims every fact in them except the
+ones it lists.
+
+**Extractions without editions** read as edition 1, never placed by their
+provenance release (alternative E). Edition 1 holds only facts every earlier
+release recorded, so that claim holds for every old writer. A later fact is
+known in such an extraction only for an item that writes a value for it; where
+the item doesn't, it's unknown. If the survey finds a fact whose written values
+meant something else in an earlier release, the readers don't count an unstamped
+value of it as known. That list is part of the survey and never grows, because
+every later extraction states its editions.
+
+**Vocabularies for old extractions.** An `api/v0` extraction without
+`vocabularies` is bound to its ecosystem's vocabulary by `metadata.ecosystem`,
+the way `api-compatibility` resolves the ecosystem today. Without one, or where
+it conflicts with the comparison's ecosystem option, its native facts are
+compared as open data, strictly, as they are today. Native keys a vocabulary
+doesn't declare, such as a third-party extractor's, stay open data too. Nothing
+written is dropped.
 
 ### 3. One rule, in the Engine
 
-For each declared fact of each item pair:
+The rule runs after correspondence: exact IDs, configured claims, then
+`previousIds`. It applies to one-to-one pairs. Splits and merges keep today's
+handling, and a rename is classified as it is today, with the pair's facts
+compared by this rule.
 
-| Known to   | Values                                      | Result                                                           |
-| ---------- | ------------------------------------------- | ---------------------------------------------------------------- |
-| Both sides | compared with absent read as its default    | a change exactly when they differ                                |
-| One side   | that side's value is the default, or absent | no change                                                        |
-| One side   | a non-default value                         | `modified`, with the fact listed as unrecorded on the other side |
-| Neither    | —                                           | ignored                                                          |
+For each fact of each pair:
 
-A fact without a default is never a change when only one side has a value,
-whatever the editions say.
+| Known to   | Values                                   | Result                                                                   |
+| ---------- | ---------------------------------------- | ------------------------------------------------------------------------ |
+| Both sides | compared with absent read as its default | a change exactly when they differ                                        |
+| One side   | its default there, or absent             | no change reported from this fact                                        |
+| One side   | a non-default value there                | `modified`, with the fact listed in `unrecorded` with its side and value |
+| Neither    | —                                        | ignored                                                                  |
 
-The Engine reports a one-sided non-default value on the change itself, as
-`unrecorded: [{path, side}]`, beside `varied`. So every comparator and renderer
-can see it, and the integrity check accepts `modified` for it. The comparator
-runtime normalizes declarations before rules run: known absent facts become
-their defaults, and unknown ones are removed. So `facts(d)` no longer needs
-"absent booleans are false", and `nativeFact` no longer conflates absent with
-unknown. The declaration as written stays available beside the normalized facts,
-for the legacy fallbacks of rollout step 2. Rules also get one primitive,
-`unrecorded(change)`, the paths above. `api-compatibility` adds one rule,
-`unrecorded`: each unrecorded fact adds an `unknown` finding beside the findings
-for the facts that did change, as a one-sided `printed` does today. The message
-reads like "The base's extractor (api-dotnet edition 2) didn't record
-`native.refLike`, which the head records as `true`; re-extract the base to
-classify it". Ordinary rules never see an unrecorded fact as a value, since the
-runtime removes it. The existing order of levels (`compatible`, `additive`,
-`unknown`, `breaking`) then decides the declaration: a proven break stays
-`breaking`, and otherwise the uncertainty outranks a compatible or additive
-change on the same declaration, such as a visibility expansion. `unknown`
-applies to that declaration alone.
+A fact without a default is compared only when both sides have a value.
 
-The default comparator and the `api` renderer show an unrecorded fact as not
-recorded in the base (or the head), with the side's value, never as an ordinary
-`old → new` modification. It's an honest unknown: the item may not have changed
-at all. A modified item still shows each fact that did change with its old and
-new value beside it.
+"No change reported" isn't proof of equality. If the side that doesn't know a
+fact held a non-default value and the other side holds the default (a
+`ref struct` that became a plain struct, against a base from before `refLike`),
+this fact reports nothing. The change still shows where another fact or the
+signature records it, and the rules' recovery (section 4) classifies it. That is
+the limit beside [0043](../../../.decisions/0043-public-api-fidelity.md): an
+older extraction can't report what it never recorded, and nothing here claims it
+did.
+
+The Engine reports `unrecorded` on the change, beside `varied`, as
+`[{path, side, value}]`. The integrity check recomputes it exactly, as it
+recomputes `varied` and the status, and rejects a comparison whose `unrecorded`
+differs.
 
 An extraction whose edition is newer than the reader's is refused with a clear
 message ("api/v0 edition 6; this CLI knows edition 4: update Projections"). This
 replaces today's "unknown contract field". Readers still come first.
 
-### 4. The upgrade test stays as the guardrail
+### 4. Comparators: known values only
 
-The upgrade test ([#1848](https://github.com/githubnext/projections/pull/1848))
-compares the pinned release's extractions of every built-in fixture with this
-checkout's. A fact that lands without a declaration shows up there as an
-identity failure naming the path (`absent → …`), before any user sees it.
+The comparator runtime gives rules each fact as a known value or as unknown. A
+transition is evaluated only when both sides know the fact: a fact unknown on
+either side is left out of both sides' `facts(d)`, so `is` never turns an
+unknown into `false` and no ordinary rule sees `absent → true`. The known side's
+value stays available through `unrecorded(change)`, for reporting.
 
-A declared fact can differ too: a fixture that exercises its non-default value
-is `modified` and `unknown` against a release that predates it, which is the
-declared answer, not a regression. So the test becomes edition-aware. Its
-identity check accepts a change whose only differences are `unrecorded` facts
-the released extraction's editions don't include, and fails on any other
-difference. Its pair check compares each declaration's level and every finding's
-level and rule (`tools/scripts/upgrade/verdicts.mjs`), so both of its
-comparisons have to see the same facts. Its reference, new → new, uses the new
-extraction of the before side reduced, item by item, to what the released
-extraction records: each fact the released item doesn't write removed, its
-`editions` lowered to the released ones and the released `unrecorded` copied.
-Then the mixed-version comparison and the reference read the same facts the same
-way, legacy omissions included, and must agree finding for finding: an
-independent finding, such as a CP0002 beside an `unrecorded` one, still has to
-match even when it's the only one left. Neither adds to the known failures,
-which only shrink ([0011](../../../.decisions/0011-debt-only-steps-down.md)); an
-undeclared fact still fails as before.
+**Recovery.** An ecosystem's rules may recover an unknown fact from fields of
+the same declaration that state it. A .NET `signature` states `ref struct` and
+each `scoped` parameter. A recovered value takes part in the ordinary rules as a
+known one. Recovery reads the declaration's facts and its `signature`, never the
+presentation in `data.written`. It belongs to the ecosystem's rules, which know
+its syntax, not to the Engine ([0004](../../../.decisions/0004-one-engine.md)).
+It applies however the fact came to be unknown, an older writer or an unrecorded
+stage. A signature the rules can't read recovers nothing, and the fact stays
+unknown. Each ecosystem's rules declare the facts they recover.
+
+**Findings.**
+
+- Recovered, and equal to the other side: the fact adds a `compatible` finding,
+  rule `recovered`, such as "The base's extractor didn't record
+  `native.refLike`; its signature shows it was already a `ref struct`".
+- Recovered, and different: the ordinary rules classify the transition, so
+  `struct` → `ref struct` is still a binary and source break.
+- Not recovered: an `unknown` finding, rule `unrecorded`, beside the findings
+  for the facts that did change. The message reads like "The base's extractor
+  (api-dotnet edition 2) didn't record `native.refLike`, which the head records
+  as `true`; re-extract the base to classify it". The existing order of levels
+  (`compatible`, `additive`, `unknown`, `breaking`) decides the declaration: a
+  proven break stays `breaking`, and otherwise the uncertainty outranks a
+  compatible or additive change, such as a visibility expansion.
+
+**Dependent findings.** Some rules read another declaration's facts: whether
+adding an abstract member breaks consumers depends on whether its type could be
+inherited, and losing `virtual` depends on the parent's sealing. Those reads go
+through the same accessors. A rule that reads a fact unknown on the side it
+consults gives an `unknown` finding, rule `unrecorded`, naming that declaration
+and fact, instead of the finding that depends on it. Findings that don't read it
+are unaffected.
+
+A fact without a default has rules only for when both sides have a value, as
+`printedChanged` does today; a `printed` on one side adds no finding.
+
+The default comparator and the `api` renderer show an unrecorded fact as not
+recorded in the base (or the head), with the other side's value, never as an
+ordinary `old → new` modification. It's an honest unknown: the item may not have
+changed at all. A modified item still shows each fact that did change with its
+old and new value.
+
+### 5. The upgrade test
+
+The upgrade test ([#1848](https://github.com/githubnext/projections/pull/1848),
+`tools/scripts/upgrade.mjs`) compares the pinned release's extractions of every
+built-in fixture with this checkout's. It becomes edition-aware without adding
+to its known failures, which only shrink
+([0011](../../../.decisions/0011-debt-only-steps-down.md)).
+
+**Identity.** A change passes only when every difference the Engine reports is
+an `unrecorded` fact and each one is either recovered and equal (`compatible`,
+rule `recovered`) or, for a fact its ecosystem's rules don't recover, `unknown`
+(rule `unrecorded`). Any other difference fails, a `compatible` one included,
+and so does an `unknown` for a fact the rules say they recover, since that is a
+broken recovery. An undeclared fact fails as before, as `absent → …`.
+
+**Pair.** The pair check compares each declaration's level and every finding's
+level and rule (`tools/scripts/upgrade/verdicts.mjs`). Its reference, new → new,
+uses the new extraction of the before side reduced, item by item through the
+same correspondence, to what the released extraction records: each fact the
+released item doesn't write removed, its `editions` lowered and the released
+`unrecorded` copied. That compares like with like, but it would repeat a
+recovery bug, since the reduced reference recovers the same way. So the test
+also runs controls whose expected verdicts are written down.
+
+**Acceptance controls.** Each is a released base without editions against this
+checkout's head:
+
+| Base                                | Head                                   | Expected                                                                      |
+| ----------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------- |
+| `public ref struct S`, no `refLike` | `public ref struct S`, `refLike: true` | `modified`, `refLike` unrecorded; `compatible` (`recovered`); identity passes |
+| `public struct S`                   | `public ref struct S`, `refLike: true` | `breaking`, binary and source                                                 |
+| `public ref struct S`, no `refLike` | `public struct S`                      | `breaking`, source                                                            |
+| a signature the rules can't read    | `public ref struct S`, `refLike: true` | `unknown` (`unrecorded`), not a proven break                                  |
+| `public struct S`                   | `public struct S`, `refLike: false`    | no change                                                                     |
+| `M(scoped ref int x)`, no `scoped`  | `M(scoped ref int x)`, `scoped: ["x"]` | `compatible` (`recovered`); identity passes                                   |
+| `M(scoped ref int x)`, no `scoped`  | `M(ref int x)`                         | `breaking`, source                                                            |
+
+The third row shows the limit in section 3 at work: `refLike` reports nothing
+there, since the head holds its default, but the signature changed, and recovery
+reads `true` from the base's signature, so the rules classify `true → false`.
+
+**Conformance.** Fixtures only catch the facts they exercise. A schema check
+also fails when a built-in's fixture output writes a property under `data` that
+is neither a declared fact nor part of one's value, and an SDK conformance case
+checks `editions` and `unrecorded` against the stages that ran.
 
 ## Alternatives
 
@@ -307,8 +439,8 @@ is silently nothing. 0043 forbids exactly that. And the allowlist lives in the
 Engine, so third-party extractors can't add their facts to it.
 
 **B. Defaults alone, with no editions.** The schema declares defaults, and an
-absent fact always means its default. This fixes #1830's `false` against missing
-and #1828's unchanged struct. But it gives **false breaks** when an old
+absent fact always means its default. This fixes `refLike: false` against
+missing and an unchanged struct field. But it gives **false breaks** when an old
 extractor couldn't see a non-default value. Take an unchanged `ref int F` with a
 base extracted before `fieldRefKind`: the base reads as the default `value`, the
 head records `ref`, and the comparator reports `value → ref`, CP0002, on an API
@@ -322,128 +454,144 @@ a version on each fact. It needs no new envelope field. But raw extractor output
 has no provenance, and saved documents from command extractors have no release.
 Extractors are versioned per ecosystem (0018, 0048), and some are third-party,
 so each fact would need a version per extractor ID, kept in the schema or the
-Engine for extractors we don't own. And it can't express a dropped stage. It
-would be workable for our bundled built-ins alone.
+Engine for extractors we don't own. And it can't express a dropped stage.
 
-**D. The full set of recorded facts in each extraction.** For example
-`"facts": ["contract.readonly", "contract.native.refLike", …]`. It is exact, it
-handles dropped stages, and it assumes no ordering. But it costs a list of paths
-in every extraction (dozens for `api/v0` with a vocabulary), and an extractor's
-list can drift from what it writes unless the SDK derives the list from the
-stages that ran. Editions plus `unrecorded` say the same thing compactly,
-because facts are only ever appended (0012).
+**D. The full set of recorded facts in each extraction.** For example a list of
+every fact path. It is exact and handles dropped stages. But it costs a list of
+paths in every extraction (dozens for `api/v0` with a vocabulary), and the list
+can drift from what the extractor writes. Editions plus `unrecorded` say the
+same thing compactly, because facts are only ever appended (0012).
 
 **E. Placing an extraction without editions by its provenance release.** For
 bundled built-ins, `provenance.extractor.release` could map an old artifact to
 the edition its release wrote. But raw extractor output and command extractors
-carry no release, so it would be a second path to the same answer that covers
-only our extractors. An extraction without editions reads as edition 1 instead.
+carry no release, so it would be a second path that covers only our extractors.
+Edition 1, defined as what every release recorded, needs no placement.
 
-**Chosen:** editions plus `unrecorded` (this proposal), with each fact's `since`
-and, where it has one, its `default` declared on its schema property.
+**F. Edition 1 as the facts of the last release before the readers.** It assumes
+every older writer recorded every one of those facts. One that didn't would have
+its omission read as the default: an old `class C` without `sealed` reads as
+unsealed, and a head that records `sealed: true` for the same class reports a
+break nobody made.
+
+**G. A marker for "absent means it doesn't exist".** A third kind beside the
+two. A value says the same thing: `false`, `[]` or `{}` as the default, with
+absence inside a fact's value keeping its plain meaning. So `default` stays the
+one marker.
+
+**H. Recovery in the Engine, so recovered equality is no change.** The item
+would show as unchanged. But the Engine would have to read every ecosystem's
+signature syntax, which its rules already own, and change detection, integrity
+and compatibility would all need the same recovery. `modified` with a
+`recovered` finding is what the CLI shows for these facts today.
+
+**I. An identity exception for any compatible change.** It would pass the
+unchanged `ref struct`, and also every real change the rules call compatible,
+which defeats the test.
+
+**Chosen:** editions plus `unrecorded` (this proposal), each fact's `since` and,
+where it has one, its `default` declared on its schema property, and recovery in
+each ecosystem's rules.
 
 ## Contract and schema shape
 
-- `extraction/v0.json`: two optional envelope fields, `editions` (an object from
-  schema or vocabulary ID to a positive integer) and `unrecorded` (unique fact
-  paths, each a dotted path under `data`). Both are part of the digest. Since
-  the envelope has `additionalProperties: false`, readers must ship first.
-- Domain schemas and vocabularies: on each optional fact's property, `since`
-  (the edition that added it, a positive integer) and, when it has one, the
-  standard `default`. Nothing else marks a fact: a property without `default` is
-  a fact without one. A schema's current edition is the highest `since` among
-  its facts, which the generator computes for the SDKs' constant; no top-level
-  keyword repeats it. `since` is a plain keyword, with no `x-` prefix and no
-  `x-projections` object: JSON Schema ignores unknown keywords, and the
-  repository's strict schema test registers it.
-- The comparison schema: `unrecorded` on a change, optional, present exactly
-  when a fact differs because one side didn't know it.
-- The comparator rule language: normalized declarations, and the
-  `unrecorded(change)` function. Nothing else; rules stop handling absence.
+- `extraction/v0.json`: optional `editions` (an object from schema or vocabulary
+  ID to a positive integer) and `unrecorded` (unique fact paths, each a list of
+  segments under `data`) on the envelope, and an optional `unrecorded` on each
+  item. All are part of the digest. Since the envelope and items have
+  `additionalProperties: false`, readers must ship first.
+- Domain schemas and vocabularies: `since` (a positive integer) on each fact's
+  property and, when it has one, the standard `default`. A schema's current
+  edition is the highest `since` among its facts, which the generator computes
+  for the SDKs' constant; no top-level keyword repeats it. The Engine's typed
+  record names the lists of declarations (section 1).
+- The comparison schema: `unrecorded` on a change, optional, as
+  `[{path, side, value}]`, present exactly when a fact known to one side has a
+  non-default value there.
+- The comparator rule language: facts as known values or unknown,
+  `unrecorded(change)`, the `recovered` and `unrecorded` findings, and each
+  ecosystem's list of the facts it recovers.
 
 ## Rollout
 
 1. **Readers.** The Engine and the comparator runtime accept `editions` and
-   `unrecorded`, read each fact's `since` and `default`, normalize, and report
-   `unrecorded`. `api/v0` and the new ecosystem vocabularies declare every
-   current fact with `since: 1` and, where it has one, its `default`. The
-   current set is **edition 1**. Nothing writes `editions` yet.
-2. **Old extractions.** An extraction without `editions` is read as edition 1:
-   the facts of the last release before this lands, each absent one read as its
-   default, as the rule above says. Nothing places it by its provenance release
-   (alternative E). So a real change such as `readonly` becoming true still
-   classifies against an old base. But releases before edition 1 lack some of
-   its facts, such as `printed`, `typeParameters`, `refLike` and `scoped`, where
-   reading absence as the default could mislead. `printed` and `placed` have no
-   default, so their absence says nothing anyway. For the others, the rules keep
-   the declaration as written beside the normalized facts, so a signature
-   fallback (`unrecordedTypeParameters`, `dotnetStructKind` for `refLike`,
-   `dotnetSignatureScoped`) still sees that an extraction without `editions`
-   doesn't write the fact and reads the signature instead. An unchanged
-   `ref struct` from such a base against a head that records `refLike: true` is
-   then `modified`, as today, and the fallback classifies it `compatible`, never
-   a break. The fallbacks stay until such artifacts age out of use; the upgrade
-   test's pinned release shows when they have.
-3. **Writers.** The SDKs (TypeScript, Python, .NET, Java, Go, Rust) write their
-   editions from the generated constant, with an SDK conformance case. Built-ins
-   follow in the next release.
+   `unrecorded`, read each fact's `since` and `default`, normalize, mask unknown
+   facts and report `unrecorded`. The survey assigns `since` to every current
+   fact of `api/v0` and the new ecosystem vocabularies. The signature fallbacks
+   (`unrecordedTypeParameters`, `dotnetStructKind` for `refLike`,
+   `dotnetSignatureScoped`) become the .NET and TypeScript rules' recoveries.
+   Nothing writes `editions` yet.
+2. **Old extractions.** They read as edition 1 (section 2). Recoveries stay for
+   the rest of the major: removing one would change how a saved document reads,
+   and a moving upgrade pin can't show that no such document is still in use.
+   The next major's upgrade step
+   ([0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)) is
+   where they can go.
+3. **Writers.** The SDKs (TypeScript, Python, .NET, Java, Go, Rust) write
+   `editions` and `unrecorded`, with an SDK conformance case. Built-ins follow
+   in the next release.
 4. **New facts.** A fact lands as a schema or vocabulary addition with the next
    edition as its `since` and, if it has one, its `default`, and its extractor's
    stage registers it. No Engine or rule edits for absence.
-5. **`database/v0` next.** After `api/v0`, `database/v0` adopts editions, which
-   lets its `namespace` fact split its two meanings of absence (the default
-   namespace, or unknown) at a new edition.
+5. **`database/v0` next.** Its `namespace` is "null or absent when the item is
+   in the default one, or it's unknown". An edition alone can't split that, so
+   `database/v0` replaces it in three steps (0093) with a fact whose `default`
+   is the default namespace and whose unknown value an extractor lists in the
+   item's `unrecorded`. The old `namespace` reads as the new fact where it names
+   a namespace, and as unknown for that item where it's null or absent.
 
 ## Effects on the .NET facts
 
 Each becomes a declaration in `api-dotnet/v0`, and none needs the Engine:
 
-- **#1821** (merged): `placed`, with no `default`. Its `ONE_SIDED` entries and
-  the comparator's `native.placed` exclusion go away.
-- **#1830** (merged): `refLike`, `default: false`, omitted when false. Explicit
-  `false` against missing is no change. Against a base from a release that
-  predates it, a head's `true` reads as a change from `false`, and its signature
-  fallback reads the struct header to settle it (rollout step 2). Its
-  `oneSidedNative` exclusion goes away, and the fallback stays only for
-  pre-edition artifacts.
-- **#1929** (merged): `scoped`, `default: []`. The same: its signature fallback
-  stays only for pre-edition artifacts.
+- **#1821** (merged): `placed`, no default, with `supertypes` and `constraints`
+  as nested facts. Its `ONE_SIDED` entries and the comparator's `native.placed`
+  exclusion go away.
+- **#1830** (merged): `refLike`, `default: false`, at the edition the survey
+  gives the release that added it. Against an older base, its signature recovery
+  settles it, as the acceptance controls show. Its `oneSidedNative` exclusion
+  goes away.
+- **#1929** (merged): `scoped`, `default: []`. The same: its signature reading
+  becomes its recovery.
 - **#1828** (open): `fieldRefKind`, `default: "value"`. If it lands before the
-  readers, it's in edition 1 and its signature fallback stays for pre-edition
-  artifacts, as the others' do. If it lands after, at a later edition, an
-  unchanged value field from a base at an earlier edition is no change, and
-  `int F` → `ref int F` from such a base is `unknown` for that field (rule
-  `unrecorded`), then CP0002 once the base is extracted at an edition that
-  includes the fact.
+  readers, the survey gives it an edition and its signature reading becomes its
+  recovery. If it lands after, it takes the next edition; `int F` → `ref int F`
+  against a base before it is recovered from the field's signature, or is
+  `unknown` for that field where the signature doesn't say.
 
 These pull requests land, or have landed, as they are. Moving their special
 cases onto editions is part of this work, in rollout step 1, not theirs.
 
 ## Migration of today's special cases
 
-| Today                                                                     | After                                                                                        |
-| ------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `ONE_SIDED` and `NESTED` (`printed`, `placed`, `privateMembers`, …)       | facts without a `default` in the schema; `ONE_SIDED` and `NESTED` removed                    |
-| `facts(d)`: absent booleans are false                                     | schema `default: false`; the runtime normalizes                                              |
-| `printedChanged`: both non-null; `changedFacts` drops `printed`, `placed` | the runtime removes one-sided facts without a `default` before rules run                     |
-| `oneSidedNative` exclusions (`refLike`, `privateMembers`, …)              | removed; the runtime normalizes or reports `unrecorded(change)`                              |
-| `nativeFact` null for absent                                              | normalized: a known fact has its default; an unknown one is reported by `unrecorded(change)` |
-| signature fallbacks (`unrecordedTypeParameters`, `refLike`, `scoped`)     | stay until pre-edition artifacts age out, then removed                                       |
-| `public-api-fidelity.md`'s "only `printed`" rule                          | replaced by a link to the schema's declarations                                              |
-| READMEs listing native facts                                              | each ecosystem's vocabulary; READMEs link to its reference page                              |
+| Today                                                                     | After                                                                     |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `ONE_SIDED` (`printed`, `placed`, `privateMembers`, …)                    | facts without a `default` in the schema; `ONE_SIDED` removed              |
+| `NESTED` (`generated`)                                                    | the typed record names the list of declarations                           |
+| `facts(d)` and `is`: absent booleans are false                            | schema `default: false`; the runtime normalizes and masks unknown facts   |
+| `printedChanged`: both non-null; `changedFacts` drops `printed`, `placed` | rules for facts without a `default` run only when both sides have a value |
+| `oneSidedNative` exclusions (`refLike`, `privateMembers`, …)              | removed; masked as unknown, then recovered or `unknown`                   |
+| `nativeFact` null for absent                                              | a known fact has its default; an unknown one is masked                    |
+| signature fallbacks (`unrecordedTypeParameters`, `refLike`, `scoped`)     | declared recoveries, kept for the major                                   |
+| `public-api-fidelity.md`'s "only `printed`" rule                          | replaced by a link to the schema's declarations                           |
+| READMEs listing native facts                                              | each ecosystem's vocabulary; READMEs link to its reference page           |
 
 ## Settled
 
 1. **Editions plus `unrecorded`**, not the explicit fact list (alternative D).
+   `unrecorded` can be per run or per item.
 2. **The envelope names** are `editions` and `unrecorded`. "Revision" means a
    commit here, "version" a schema's major, and "vocabulary" is taken.
 3. **The annotation** is a plain `since` keyword on each fact's property, beside
    the standard `default` where the fact has one. There's no `x-projections`
    keyword, no `x-` prefix, no kind marker and no `$defs` table of facts.
+   Nonexistence is a default value (alternative G).
 4. **An extraction without editions reads as edition 1.** Nothing places it by
-   `provenance.extractor.release` (alternative E).
+   `provenance.extractor.release` (alternative E). Edition 1 holds the facts
+   every release recorded, so the reading never claims a fact an old writer
+   didn't record (alternative F).
 5. **Display.** The default comparator and the `api` renderer show an unrecorded
    fact as not recorded in the base, an honest unknown, distinct from an
    ordinary modification.
 6. **Next schema.** `database/v0`, for its `namespace` fact, adopts editions
-   after `api/v0`.
+   after `api/v0`, replacing `namespace` as rollout step 5 says.

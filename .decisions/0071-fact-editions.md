@@ -34,6 +34,10 @@ keywords:
   - printed
   - scoped
   - since
+  - recovery
+  - recovered
+  - nonexistence
+  - edition 1
   - signature fallback
   - not recorded
   - database/v0
@@ -60,29 +64,33 @@ links:
 
 ## Decision
 
-Each optional fact in a domain schema or vocabulary declares, on its schema
-property, the edition that added it (`since`) and, when it has one, its
-`default` (absent means that value); a fact without a `default` is absent when
-not recorded. Each extraction declares the editions its extractor writes
-(`editions`) and the facts this run didn't record (`unrecorded`). One rule in
-the Engine compares every fact:
+Each fact in a domain schema or vocabulary declares the edition that added it
+(`since`) and, when absence means a value, that value (`default`); without a
+`default`, absence means not recorded. Each extraction declares the editions it
+writes (`editions`) and the facts it didn't record, for the run or for one item
+(`unrecorded`). After items are matched, one rule in the Engine compares every
+fact:
 
 - known to both sides: compared, with absent read as its default;
-- known to one side only: a default value is no change, and a non-default one
-  makes the item `modified` with the fact reported as `unrecorded`, which
-  `api-compatibility` classifies `unknown` for that declaration alone;
-- a fact without a default is never a change when only one side has a value.
+- known to one side only: its default there reports no change, and a non-default
+  value makes the item `modified` with the fact listed as `unrecorded`;
+- without a `default`: compared only when both sides have a value.
 
-`api/v0` adopts it first, and its native facts move into one typed vocabulary
-per ecosystem; `database/v0` follows.
+Comparators classify a fact only where both sides know it. Where one side
+doesn't, an ecosystem's rules may recover it from the declaration itself, such
+as a .NET signature; otherwise `api-compatibility` adds an `unknown` finding
+beside the others, so a proven break still wins. An extraction without editions
+reads as edition 1, the facts every earlier release recorded. `api/v0` adopts
+this first, with one typed vocabulary per ecosystem for its native facts;
+`database/v0` follows.
 
 ## Why
 
 A pull request's base is often extracted by an older release than its head
 ([0003](0003-ci-job-projects-own-commit.md)). Today an extraction can't say
-whether a missing fact is its default or one its extractor didn't know. So each
-new fact settles that by hand, in the Engine's `ONE_SIDED` allowlist, in the
-comparator rules and in prose, and .NET's native facts got three different
+whether a missing fact is its default or one its extractor didn't record. So
+each new fact settles that by hand, in the Engine's `ONE_SIDED` allowlist, in
+the comparator rules and in prose, and .NET's native facts got three different
 mechanisms: an allowlist entry (#1821), a rule that ignores a one-sided fact and
 per-fact readings of the signature (#1828, #1830, #1929). Defaults alone would
 turn an old base into false breaks, an allowlist hides real changes, and
@@ -93,31 +101,39 @@ extractor versions don't reach third-party or command extractors. See the
 
 - Supersedes the "Only `printed`" implication of
   [0043](0043-public-api-fidelity.md): `printed` becomes a fact without a
-  `default`, like any other, and `ONE_SIDED` goes away.
+  `default`, like any other, and `ONE_SIDED` goes away. "No change reported" for
+  a one-sided default isn't proof of equality: an older extraction can't report
+  what it never recorded.
 - `since` is a plain keyword on the property, with no `x-` prefix: JSON Schema
   ignores keywords it doesn't know. Whether a fact has a default is whether
-  `default` is present; nothing else marks it.
-- Additive within `v0` ([0012](0012-additive-schemas.md)): optional envelope
-  fields and schema annotations. Readers ship a release before any writer.
-- An extraction without editions reads as edition 1: the facts of the last
-  release before this lands, with each absent fact read as its default. It is
-  never placed by its provenance release. Rules keep the declaration as written
-  beside the normalized facts, so the signature fallbacks for facts older
-  releases didn't write still apply until such artifacts age out.
-- The default comparator and the `api` renderer show an unrecorded fact as not
-  recorded on that side, an honest unknown, distinct from an ordinary
-  modification.
-- The SDKs write editions from a generated constant, and a stage that writes a
-  fact registers it, so dropping the stage marks the fact unrecorded
+  `default` is present. Where absence means "there is none", the default is the
+  value that says so (`false`, `[]`, `{}`), and absence inside a fact's value
+  keeps its plain meaning, so a removed setter is still a change.
+- A fact's meaning, `since` and `default` never change within a major; one that
+  must change is replaced in three steps
+  ([0093](0093-schema-field-replaced-in-three-steps.md)).
+- Additive within `v0` ([0012](0012-additive-schemas.md)): optional envelope and
+  item fields and schema annotations. Readers ship a release before any writer.
+- Edition 1 holds the facts every release that wrote the schema recorded, and a
+  survey of release history gives later facts their editions. An extraction
+  without editions is never placed by its provenance release; it knows a later
+  fact only for an item that writes it.
+- Recovery reads the declaration's own facts and signature, never presentation.
+  An unknown fact also makes `unknown` the findings of other declarations that
+  depend on it, such as an added abstract member whose type's `sealed` is
+  unknown. Recoveries stay for the rest of the major.
+- The SDKs write `editions` from a generated constant and `unrecorded` from the
+  stages that ran, so an extractor that has no stage for a fact lists it
   ([0019](0019-extractors-are-stage-pipelines.md),
   [0021](0021-built-ins-from-public-parts.md)).
-- `api-compatibility` adds an `unknown` finding for each unrecorded fact beside
-  the findings for facts that changed, so a proven break stays `breaking` and
-  the uncertainty outranks a compatible or additive change.
-- The upgrade test (#1848) stays as the guardrail and becomes edition-aware: a
-  fact that lands without a declaration fails its identity check, and a declared
-  fact's `unrecorded` difference against an older release is the declared
-  answer, not a failure, without adding to its known failures.
+- The default comparator and the `api` renderer show an unrecorded fact as not
+  recorded on that side, distinct from an ordinary modification.
+- The upgrade test (#1848) stays as the guardrail, without adding known
+  failures. Its identity check passes a change only when every difference is an
+  unrecorded fact that is recovered as equal or, where the rules recover
+  nothing, `unknown`. Written controls cover an unchanged legacy `ref struct`
+  (passes identity), `struct` to `ref struct` and back (breaking) and an
+  unreadable signature (`unknown`).
 
 ## Rejected alternatives
 
@@ -136,3 +152,12 @@ extractor versions don't reach third-party or command extractors. See the
 - Placing an extraction without editions by its provenance release: raw output
   and command extractors carry none, so it would be a second path that covers
   only our built-ins.
+- Edition 1 as the facts of the last release before the readers: an older writer
+  that didn't record one of them would have its omission read as the default, a
+  false break.
+- A third marker for "absent means it doesn't exist": a default value says the
+  same, so `default` stays the one marker.
+- Recovery in the Engine, so recovered equality is no change: the Engine would
+  read every ecosystem's syntax, which its rules already own.
+- An identity exception for any compatible change: it would pass real changes
+  too, which defeats the upgrade test.

@@ -163,7 +163,7 @@ that runs the same commands from anywhere, using the checkout you are in.
 GitHub Copilot cloud agent runs on an Ubuntu GitHub Actions runner prepared by
 [`copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml) before
 the agent's first step. It installs the Node version from `.node-version`, Ruby
-3.3 (the Ruby SDK's floor, which rails-schema's program runs on) and the Rust
+3.3 (the Ruby SDK's floor, which the Rails built-ins' programs run on) and the Rust
 toolchain pinned in `rust-toolchain.toml` (with Clippy, rustfmt, and the Wasm
 target), runs `npm ci`, and installs Considered. Next, it builds every workspace
 with `npm run build` (native engine, CLI, and Storybook included) and installs

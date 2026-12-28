@@ -155,7 +155,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/ruby-extractors/rails/lib",
             "../extractors/sdk-ruby/rails/lib",
-            "The Rails built-ins' library (rails-schema's)",
+            "The Rails built-ins' library (rails-schema's and rails-routes')",
         ),
         (
             "helpers/java-programs",

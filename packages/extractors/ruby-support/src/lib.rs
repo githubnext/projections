@@ -7,9 +7,10 @@
 //! model, it keeps as text ([`Kind::Other`], [`Stmt::Other`]), so a reader
 //! can report what it didn't evaluate instead of guessing.
 //!
-//! [`program::run`] runs a Ruby built-in's program (`rails-schema`'s), with the
-//! machine's Ruby, isolated: interim, until the Ruby extractors publish to
-//! RubyGems (`.decisions/0107-ruby-extractors-bundled-until-rubygems.md`).
+//! [`program::run`] runs a Ruby built-in's program (`rails-schema`'s and
+//! `rails-routes`'), with the machine's Ruby, isolated: interim, until the Ruby
+//! extractors publish to RubyGems
+//! (`.decisions/0107-ruby-extractors-bundled-until-rubygems.md`).
 
 mod ast;
 pub mod inflect;

@@ -75,17 +75,21 @@ fn echo() -> Value {
     json!({"id": "echo", "extractor": "echo"})
 }
 
-/// Whether this machine has a Ruby new enough to run a program, as the built-ins need.
+/// Whether this machine has a Ruby new enough to run a program, as the built-ins need: probed once, as the tests that
+/// ask run at once and would otherwise each replace the probe's directory while another reads it.
 fn ruby_here() -> bool {
-    let installed = Installed::new("probe", "");
-    let ruby = machine_ruby(&installed.context(vec![], echo(), &[]), "echo", &installed.root);
-    if ruby.is_err() {
-        eprintln!(
-            "no Ruby {}.{} or newer is on PATH, so a program isn't run",
-            MINIMUM_RUBY.0, MINIMUM_RUBY.1
-        );
-    }
-    ruby.is_ok()
+    static HERE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *HERE.get_or_init(|| {
+        let installed = Installed::new("probe", "");
+        let ruby = machine_ruby(&installed.context(vec![], echo(), &[]), "echo", &installed.root);
+        if ruby.is_err() {
+            eprintln!(
+                "no Ruby {}.{} or newer is on PATH, so a program isn't run",
+                MINIMUM_RUBY.0, MINIMUM_RUBY.1
+            );
+        }
+        ruby.is_ok()
+    })
 }
 
 #[test]

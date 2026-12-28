@@ -49,16 +49,19 @@ const exceptions = new Map([
     "Its one tool run is the host's Python running the built-in's program, which ships with Projections and imports only the Python SDK, its library and the standard library, run isolated (-I -S -B) outside the repository. " +
       'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
-  [
-    'rails-schema:packages/extractors/ruby-support/src/program.rs',
+  ...[
+    ['rails-schema', 'schema'],
+    ['rails-routes', 'routes'],
+  ].map(([id, files]) => [
+    `${id}:packages/extractors/ruby-support/src/program.rs`,
     "Its one tool run is the machine's Ruby, found on PATH outside the repository, running the built-in's program, which ships with Projections and requires only the Ruby SDK, its library, Ruby's standard library and Prism: " +
       "run in a directory of its own, isolated from the user's Ruby settings (RUBYOPT, RUBYLIB, Bundler and RubyGems paths) with only the granted environment. " +
-      'The program reads the schema files as text through the SDK, never running them, and runs nothing else. The loopback canary skips it for the same reason.',
-  ],
-  // ruby-support also holds the Ruby reader and inflections these read with; they never call its program runner.
-  ...['rails-routes', 'laravel-schema', 'laravel-routes'].map(id => [
+      `The program reads the ${files} files as text through the SDK, never running them, and runs nothing else. The loopback canary skips it for the same reason.`,
+  ]),
+  // ruby-support also holds the ActiveSupport inflections these read with; they never call its program runner.
+  ...['laravel-schema', 'laravel-routes'].map(id => [
     `${id}:packages/extractors/ruby-support/src/program.rs`,
-    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's), which this built-in never calls: it uses only the crate's Ruby reader and inflections.",
+    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's and rails-routes'), which this built-in never calls: it uses only the crate's inflections.",
   ]),
 ])
 

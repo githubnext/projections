@@ -34,7 +34,7 @@ for (const name of required) {
 /** The oldest JDK spring-di's program runs on: the Java SDK's floor. */
 const JAVA_FLOOR = 17
 
-/** The oldest Ruby rails-schema's program runs on, as `[major, minor]`: the Ruby SDK's floor. */
+/** The oldest Ruby the Rails built-ins' programs run on, as `[major, minor]`: the Ruby SDK's floor. */
 const RUBY_FLOOR = [3, 3]
 
 /** The `[major, minor]` version of the `ruby` at `file`, or null when it doesn't run. */
@@ -351,13 +351,14 @@ try {
     proved.java = true
   }
 
-  // Ruby: rails-schema's embedded program, with the embedded Ruby SDK, run with the machine's Ruby, without trust.
+  // Ruby: rails-schema's and rails-routes' embedded programs, with the embedded Ruby SDK, run with the machine's Ruby,
+  // without trust.
   const ruby = find('ruby')
   const rubyRelease = ruby && rubyVersion(ruby)
   if (!ruby) skip('ruby', 'ruby is not on PATH')
   else if (!rubyRelease) skip('ruby', `${ruby} doesn't run`)
   else if (rubyRelease[0] < RUBY_FLOOR[0] || (rubyRelease[0] === RUBY_FLOOR[0] && rubyRelease[1] < RUBY_FLOOR[1])) {
-    skip('ruby', `ruby is ${rubyRelease.join('.')}, and rails-schema needs Ruby ${RUBY_FLOOR.join('.')} or newer`)
+    skip('ruby', `ruby is ${rubyRelease.join('.')}, and the Rails built-ins need Ruby ${RUBY_FLOOR.join('.')} or newer`)
   } else {
     await mkdir(path.join(repo, 'rails/db'), {recursive: true})
     await writeFile(
@@ -369,14 +370,27 @@ try {
       path.join(repo, '.github/projections/rails/projection.json'),
       JSON.stringify({id: 'rails', renderer: 'database', extractor: 'rails-schema', inputs: {schema: 'rails/db/structure.sql'}}),
     )
+    await mkdir(path.join(repo, 'rails/config'), {recursive: true})
+    await writeFile(path.join(repo, 'rails/config/routes.rb'), 'Rails.application.routes.draw do\n  resources :users, only: :show\nend\n')
+    await mkdir(path.join(repo, '.github/projections/rails-routes'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/rails-routes/projection.json'),
+      JSON.stringify({id: 'rails-routes', renderer: 'api', extractor: 'rails-routes', inputs: {routes: 'rails/config/routes.rb'}}),
+    )
     commit('Rails')
     const rails = json(['show', '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
     assert.ok(
       rails.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
       JSON.stringify(rails.extraction.entities),
     )
+    const routes = json(['show', '-p', 'rails-routes', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    assert.ok(
+      routes.extraction.entities.some(entity => entity.id === 'route:rails:/users/:id GET'),
+      JSON.stringify(routes.extraction.entities),
+    )
     const helpers = await cached()
-    for (const name of ['ruby-extractors/cmd/rails-schema/main.rb', 'ruby-sdk/githubnext/projections.rb']) {
+    const unpacked = ['ruby-extractors/cmd/rails-schema/main.rb', 'ruby-extractors/cmd/rails-routes/main.rb', 'ruby-sdk/githubnext/projections.rb']
+    for (const name of unpacked) {
       assert.ok(existsSync(path.join(helpers, name)), `${name} isn't unpacked`)
     }
     proved.ruby = true

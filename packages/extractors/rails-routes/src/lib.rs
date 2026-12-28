@@ -1,18 +1,26 @@
-//! Rails routes: the route table a Rails application's `config/routes.rb`
-//! declares, read without running Ruby or booting the application.
+//! Rails routes: the route table a Rails application's `config/routes.rb` declares, read without running the
+//! application or booting it.
 //!
-//! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
-//! everything it extracts is the public `projections-extractor-rails-routing`
-//! library, and its extraction is that library's default composition,
-//! `extract(cx, defaults)`, as a custom extractor that composes its own
-//! routing helpers on top runs it. This crate only describes it.
+//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public Ruby
+//! library `githubnext-projections-rails` (`packages/extractors/sdk-ruby/rails`), and its extraction is that library's
+//! default composition, run by its program (`packages/extractors/sdk-ruby/cmd/rails-routes`) as a custom extractor that
+//! composes its own routing helpers on top runs it. This crate describes it and runs the program.
 
 use anyhow::Result;
-use projections_extractor_rails_routing::{defaults, extract};
+use projections_extractor_ruby_support::program::{LAUNCHER, Program};
 use projections_extractor_sdk::{Context, Descriptor, Trust};
 use serde_json::{Value, json};
 
 pub const ID: &str = "rails-routes";
+
+/// The built-in's program, which composes `GitHubNext::Projections::Rails::Routes`' `defaults`. Interim, as the bridge
+/// that runs it is (`.decisions/0107-ruby-extractors-bundled-until-rubygems.md`).
+const PROGRAM: Program = Program {
+    id: ID,
+    libraries: &["rails/lib"],
+    schema: "api/v0",
+    validate,
+};
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
@@ -70,7 +78,21 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default pipeline of the `rails-routing` library's stages.
+/// The programs this extractor runs, which `projections doctor` and `explore` check are installed: the machine's Ruby,
+/// which runs its program.
+pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
+    vec![projections_extractor_sdk::Program::fixed(
+        LAUNCHER,
+        "install Ruby 3.3 or newer (https://www.ruby-lang.org/en/downloads/) on PATH, outside the repository, which runs the built-in's program; only its standard library is used",
+    )]
+}
+
+/// The default composition of the `githubnext-projections-rails` library's stages, run by its program.
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults)
+    projections_extractor_ruby_support::program::run(cx, &PROGRAM)
+}
+
+/// An `api/v0` extraction has nothing to check beyond its envelope, which the bridge checks.
+fn validate(_value: &Value) -> Result<()> {
+    Ok(())
 }

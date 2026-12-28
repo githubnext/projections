@@ -34,7 +34,7 @@ a Ruby program
 ([`cmd/rails-routes/main.rb`](../sdk-ruby/cmd/rails-routes/main.rb)) the CLI
 bundles and runs with the machine's Ruby 3.3 or newer, outside the repository
 and isolated from its Ruby settings
-([0107](../../../.decisions/0107-ruby-extractors-bundled-until-rubygems.md)).
+([0110](../../../.decisions/0110-ruby-extractors-bundled-until-rubygems.md)).
 This crate describes it and runs the program with
 [`ruby-support`](../ruby-support/README.md)'s runner. A team's own routing
 helpers are methods it adds to the library's routing DSL in a small custom

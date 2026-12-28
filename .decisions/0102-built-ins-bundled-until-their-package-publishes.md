@@ -95,16 +95,23 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
 
 ## Implications
 
-- Each ecosystem's built-ins, library, registry, runtime and embedded location:
-
-  | Ecosystem | Built-ins                                                 | Library (namespace)                                                                                            | Registry      | Runtime                                                                                            | Embedded as                                       |
-  | --------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-  | .NET      | `efcore-schema`, `dotnet-di`, `dotnet-public-api`         | `GitHubNext.Projections.Extractors.EfCore`, `.DotnetServices`, `.PublicApi`                                    | NuGet.org     | the machine's `dotnet`, with the .NET SDK 8.0.100 or newer the repository's `global.json` selects  | `helpers/dotnet-programs`                         |
-  | Python    | `django-schema`, `django-migrations`, `python-public-api` | `githubnext-projections-django` (`projections_django`), `githubnext-projections-python` (`projections_python`) | PyPI          | Python 3.9 or newer: the first of `python3`, `python` and `py -3` on `PATH` outside the repository | `helpers/python-sdk`, `helpers/python-extractors` |
-  | Java      | `spring-di`                                               | `com.githubnext.projections:projections-spring` (`com.githubnext.projections.extractors.spring`)               | Maven Central | the repository's JDK 17 or newer (`JAVA_HOME`, else `java` on `PATH`), behind `--trust`            | `helpers/java-programs`                           |
-
-- A pull request that moves an ecosystem's built-in edits that ecosystem's row,
-  or adds one.
+- Each ecosystem, its built-ins, its library and namespace, where the library
+  publishes, the runtime the program runs with, and where the CLI embeds it:
+  - **.NET**: `efcore-schema`, `dotnet-di` and `dotnet-public-api`;
+    `GitHubNext.Projections.Extractors.EfCore`, `.DotnetServices` and
+    `.PublicApi`; NuGet.org; the machine's `dotnet`, with the .NET SDK 8.0.100
+    or newer the repository's `global.json` selects; `helpers/dotnet-programs`.
+  - **Python**: `django-schema`, `django-migrations` and `python-public-api`;
+    `githubnext-projections-django` (`projections_django`) and
+    `githubnext-projections-python` (`projections_python`); PyPI; Python 3.9 or
+    newer, the first of `python3`, `python` and `py -3` on `PATH` outside the
+    repository; `helpers/python-sdk` and `helpers/python-extractors`.
+  - **Java**: `spring-di`; `com.githubnext.projections:projections-spring`
+    (`com.githubnext.projections.extractors.spring`); Maven Central; the
+    repository's JDK 17 or newer (`JAVA_HOME`, else `java` on `PATH`), behind
+    `--trust`; `helpers/java-programs`.
+- A pull request that moves an ecosystem's built-in edits that ecosystem's
+  entry, or adds one.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s
   `program`, `python-support`'s `run`, `java-support`'s `program`, each crate's
   call to it, and the CLI's embedded helpers), so it can be deleted at the

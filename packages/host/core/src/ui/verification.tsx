@@ -28,6 +28,7 @@ import {Popover, PopoverContent, PopoverTrigger} from './components/popover.js'
 import {Prose} from './prose.js'
 import {cn} from './lib/utils.js'
 import {figureButton, figureStill, fixedFigure} from './summary-button.js'
+import {useHostMessages} from './messages.js'
 
 const subheading = 'pj:text-xs pj:font-semibold pj:text-muted-foreground'
 
@@ -184,6 +185,7 @@ function ExceptionsSection({verification: v}: {verification: VerificationView}) 
  * lacked, and the exceptions to update.
  */
 export function VerificationPanel({verification: v, showing}: {verification: VerificationView; showing?: ViolationShowing | undefined}) {
+  const words = useHostMessages()
   const itemsId = useId()
   const documentId = useId()
   const unjudgedId = useId()
@@ -198,7 +200,7 @@ export function VerificationPanel({verification: v, showing}: {verification: Ver
           <h4 id={itemsId} className={subheading}>
             Violations
           </h4>
-          <ViolationList violations={v.itemViolations} label="Violations" showing={showing} />
+          <ViolationList violations={v.itemViolations} label={words['rules.violations']} showing={showing} />
         </section>
       )}
       {v.documentViolations.length > 0 && (
@@ -206,7 +208,7 @@ export function VerificationPanel({verification: v, showing}: {verification: Ver
           <h4 id={documentId} className={subheading}>
             Across several items
           </h4>
-          <ViolationList violations={v.documentViolations} label="Violations across several items" showing={showing} />
+          <ViolationList violations={v.documentViolations} label={words['rules.violations-across']} showing={showing} />
         </section>
       )}
       {v.unjudged.length > 0 && (
@@ -282,6 +284,7 @@ function VerificationStill({verification: v}: {verification: Shown}) {
 
 /** The verification's figure where it can be used: the violations toggle and the button that opens the panel. */
 function VerificationControls({projection: p, verification: v}: {projection: ProjectionController; verification: Shown}) {
+  const words = useHostMessages()
   const [open, setOpen] = useState(false)
   // The panel's items, indexed once while it is open (`violationItemsOf`).
   const items = useMemo(() => (open ? violationItemsOf(p.subject, p.rows) : noItems), [open, p.subject, p.rows])
@@ -306,7 +309,7 @@ function VerificationControls({projection: p, verification: v}: {projection: Pro
           type="button"
           className={cn(figureButton, 'ph-violations-toggle pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
           aria-pressed={pressed}
-          title={pressed ? 'Show every item' : 'Show only the items that break a structural rule'}
+          title={pressed ? words['filter.show-every-item'] : words['filter.rule-breaking-only']}
           data-violations={v.violations}
           onClick={() => p.setSummaryFilter(pressed ? null : violationsFilter)}
         >
@@ -319,8 +322,8 @@ function VerificationControls({projection: p, verification: v}: {projection: Pro
           <button
             type="button"
             className={cn(figureButton, 'ph-verification-open pj:gap-1 pj:[&_svg]:size-3 pj:[&_svg]:shrink-0')}
-            aria-label={filterable ? 'Structural rules' : `Structural rules: ${status}`}
-            title="Structural rules"
+            aria-label={filterable ? words['rules.label'] : `Structural rules: ${status}`}
+            title={words['rules.label']}
           >
             {filterable ? (
               <ListChecks aria-hidden="true" />
@@ -336,7 +339,7 @@ function VerificationControls({projection: p, verification: v}: {projection: Pro
           side="top"
           align="end"
           collisionPadding={8}
-          aria-label="Structural rules"
+          aria-label={words['rules.label']}
           className="ph-verification-popover pj:max-h-(--radix-popover-content-available-height) pj:w-auto pj:max-w-[calc(100vw-1rem)] pj:overflow-y-auto pj:p-1"
         >
           <VerificationPanel verification={v} showing={showing} />

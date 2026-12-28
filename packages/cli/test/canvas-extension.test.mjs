@@ -78,6 +78,7 @@ test(
   async () => {
     const workspace = await mkdtemp(join(tmpdir(), 'projections-canvas-test-'))
     const saved = {cli: process.env.PROJECTIONS_CLI, log: process.env.STAND_IN_LOG, old: process.env.STAND_IN_OLD}
+    delete process.env.STAND_IN_OUTSIDE
     try {
       const cli = join(workspace, 'projections')
       const log = join(workspace, 'calls.log')
@@ -86,7 +87,7 @@ test(
       await writeFile(
         cli,
         `#!/bin/sh
-if [ "$1" = mcp ]; then echo '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"builtInThemes":["projector","github"]}}}'; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
+if [ "$1" = mcp ]; then [ -n "$STAND_IN_OUTSIDE" ] || echo '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"builtInThemes":["projector","github"]}}}'; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
 echo "$*" >> "$STAND_IN_LOG"
 case " $* " in *" --color-mode "*) if [ -n "$STAND_IN_OLD" ]; then echo "error: unexpected argument '--color-mode' found" >&2; exit 2; fi;; esac
 previous=""
@@ -133,6 +134,14 @@ echo Rendered
       const tried = (await calls()).length
       await assert.rejects(() => take({colorMode: 'dark', theme: 'github'}))
       assert.equal((await calls()).length, tried + 1)
+
+      // Started outside any repository, the canvas asks the CLI for the themes' names in the project it draws.
+      delete process.env.STAND_IN_OLD
+      process.env.STAND_IN_OUTSIDE = '1'
+      const outside = (await load(workspace)).actions.find(action => action.name === 'screenshot')
+      delete process.env.STAND_IN_OUTSIDE
+      await outside.handler({instanceId: 'shot', input: {viewer: 'v', theme: 'github'}, session: {workingDirectory: workspace}})
+      assert.equal((await calls()).at(-1).replace(/--out \S+ /u, ''), 'view screenshot --viewer v --theme github')
     } finally {
       if (saved.cli === undefined) delete process.env.PROJECTIONS_CLI
       else process.env.PROJECTIONS_CLI = saved.cli

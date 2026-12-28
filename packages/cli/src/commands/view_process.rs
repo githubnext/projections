@@ -142,7 +142,7 @@ fn matching(record: registry::Record) -> Result<registry::Record> {
 /// version started names its color mode `theme`, and fails asking for a theme, which that viewer can't draw in, rather
 /// than drawing without it.
 pub(super) fn for_viewer(record: &registry::Record, tool: &str, input: &mut serde_json::Value) -> Result<()> {
-    if tool != "screenshot" || record.screenshot_themes {
+    if tool != "screenshot" || record.screenshot_color_mode {
         return Ok(());
     }
     ensure!(
@@ -277,7 +277,7 @@ mod tests {
             hold_extractor,
             offline,
             theme_names: true,
-            screenshot_themes: true,
+            screenshot_color_mode: true,
         };
         assert!(mismatch(&record(false, false)).is_none());
         assert!(!replaces(&record(false, false), true, true));
@@ -294,7 +294,7 @@ mod tests {
         // A link naming a built-in theme replaces a viewer whose page takes only a seed's JSON, as an earlier version's.
         let earlier = registry::Record {
             theme_names: false,
-            screenshot_themes: false,
+            screenshot_color_mode: false,
             ..record(false, false)
         };
         assert!(replaces(&earlier, false, true) && !replaces(&earlier, false, false));

@@ -167,6 +167,15 @@ test('an environment without a medium makes a static frame interactive again, th
   assert.equal(sent.findLast(message => message.type === 'environment').medium, 'interactive')
 })
 
+test("the words from catalogs an init carries are sent again with the frame's environment", () => {
+  const {frame, sent, answer, init} = setup()
+  answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  const messages = {definition: {fr: {'/title': 'Flux'}}}
+  frame.setInit({...init(2), messages})
+  frame.setFill(!frame.sizeReport().fill)
+  assert.deepEqual(sent.findLast(message => message.type === 'environment').messages, messages)
+})
+
 test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {
   const {frame, sent, answer, init} = setup()
   answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})

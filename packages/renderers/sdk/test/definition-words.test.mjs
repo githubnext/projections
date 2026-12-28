@@ -1,0 +1,92 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {formatMessage, localizedProjection} from '../dist/presentation.js'
+import {parseFrameMessages, parseHostMessage} from '../dist/protocol.js'
+
+const channel = 'abcdefghijklmnop0123'
+const envelope = message => ({projections: 0, channel, ...message})
+const environment = {theme: {colorMode: 'dark', tokens: {'color-fg': '#fff'}}, reducedMotion: false, locale: 'pl'}
+const extraction = {protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}
+
+const workflow = {
+  forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'},
+  cases: {genitive: {one: 'przepływu', few: 'przepływów', many: 'przepływów', other: 'przepływu'}},
+  variants: {short: {forms: {one: 'pp', other: 'pp.'}}},
+  gender: 'masculine',
+}
+
+test("a noun's forms say each plural category of its language, and its cases and variants where it has them", () => {
+  const noun = {singular: 'przepływ', plural: 'przepływy', ...workflow, locale: 'pl'}
+  const say = (source, count) => formatMessage(source, 'pl', {count, noun})
+  assert.equal(say('{$noun :kit:noun count=$count}', 1), 'przepływ')
+  assert.equal(say('{$noun :kit:noun count=$count}', 2), 'przepływy')
+  assert.equal(say('{$noun :kit:noun count=$count}', 5), 'przepływów')
+  assert.equal(say('{$noun :kit:noun count=$count case=genitive}', 1), 'przepływu')
+  // A case or variant the noun doesn't list says its own forms.
+  assert.equal(say('{$noun :kit:noun count=$count case=dative}', 5), 'przepływów')
+  assert.equal(say('{$noun :kit:noun count=$count variant=short}', 5), 'pp.')
+  assert.equal(say('{$noun :kit:noun count=$count variant=long}', 2), 'przepływy')
+  // Without forms, a noun says its singular and plural, as before.
+  const english = {singular: 'workflow', plural: 'workflows'}
+  assert.equal(formatMessage('{$noun :kit:noun count=$count}', 'en', {count: 2, noun: english}), 'workflows')
+})
+
+test("a frame's words from catalogs keep their well-formed entries, and drop the rest without the environment", () => {
+  const parsed = parseFrameMessages({
+    definition: {
+      pl: {'/title': 'Przepływy CI', '/presentation/noun': {...workflow, traits: {animacy: 'inanimate', '': 'x'}}, '/blank': ' '},
+      'not a tag!': {'/title': 'x'},
+      fr: {'/presentation/noun': {forms: {one: 'flux'}}},
+    },
+    repository: {pl: {'/title': 'x'}},
+  })
+  assert.deepEqual(parsed, {
+    definition: {pl: {'/title': 'Przepływy CI', '/presentation/noun': {...workflow, traits: {animacy: 'inanimate'}}}},
+  })
+  assert.equal(parseFrameMessages({definition: {fr: {}}}), undefined)
+  const messages = {definition: {pl: {'/title': 'Przepływy CI'}}}
+  const init = parseHostMessage(
+    envelope({
+      type: 'init',
+      mode: 'extraction',
+      extraction,
+      projection: {id: 'p', title: 'P', renderer: 'graph'},
+      ...environment,
+      messages,
+    }),
+    channel,
+  )
+  assert.deepEqual(init.messages, messages)
+  assert.deepEqual(parseHostMessage(envelope({type: 'environment', ...environment, messages}), channel).messages, messages)
+  const malformed = parseHostMessage(envelope({type: 'environment', ...environment, messages: {definition: 'pl'}}), channel)
+  assert.ok(malformed)
+  assert.equal('messages' in malformed, false)
+})
+
+test("a projection's own text says the first locale of the frame's chain that words it, else its English", () => {
+  const projection = {
+    id: 'ci',
+    title: 'CI workflows',
+    renderer: 'graph',
+    noun: {singular: 'workflow', plural: 'workflows'},
+    kinds: {
+      'a/b': {noun: {singular: 'job', plural: 'jobs'}, color: 'blue'},
+      dependency: {fields: {version: {phrase: 'requires'}, range: {phrase: 'allows'}}},
+    },
+  }
+  const definition = {
+    pl: {'/presentation/noun': workflow, '/presentation/kinds/a~1b/noun': {forms: {one: 'zadanie', other: 'zadania'}}},
+    'pl-PL': {'/title': 'Przepływy CI'},
+    en: {'/presentation/kinds/dependency/fields/version/phrase': 'needs'},
+  }
+  const localized = localizedProjection(projection, {locale: 'pl-PL', messages: {definition}})
+  assert.equal(localized.title, 'Przepływy CI')
+  assert.equal(localized.noun.locale, 'pl')
+  assert.equal(formatMessage('{$noun :kit:noun count=$count}', 'pl', {count: 5, noun: localized.noun}), 'przepływów')
+  assert.equal(localized.kinds['a/b'].noun.singular, 'zadanie')
+  assert.equal(localized.kinds['a/b'].color, 'blue')
+  // English is the chain's last locale: a definition's `en` catalog rewords its English too.
+  assert.deepEqual(localized.kinds.dependency.fields, {version: {phrase: 'needs'}, range: {phrase: 'allows'}})
+  assert.equal(localizedProjection(projection, {locale: 'pl'}), projection)
+  assert.equal(localizedProjection(projection, {locale: 'de', messages: {definition}}).title, 'CI workflows')
+})

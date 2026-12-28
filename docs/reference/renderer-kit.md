@@ -9284,7 +9284,7 @@ width on the same line, never wrapping below or clipping at the edge.
 ### `NoChanges`
 
 ```ts
-NoChanges({ projection }: { projection: NoChangesSubject }): Element
+NoChanges({ projection }: { projection: { noun?: ProjectionNoun | undefined; title: string; titleLocale?: string | undefined } }): Element
 ```
 
 What a kit renderer draws in the Changes scope of a comparison without changes (`showsNoChanges`), in place of its

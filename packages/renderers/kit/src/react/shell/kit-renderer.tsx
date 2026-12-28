@@ -2,7 +2,7 @@ import {presentedEnvironment} from './environment.js'
 import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
-import {sideAbsent, subjectPresence, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import {localizedProjection, sideAbsent, subjectPresence, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import {AbsentDomain} from '../absent.js'
 import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
@@ -113,7 +113,9 @@ export function KitRenderer({
   const owners = useMemo(() => partOwners(resolved), [resolved])
   const partOf = useCallback((id: string) => owners.get(id), [owners])
   // In a view where nothing can be selected (the host says so for every pane alike), clicks and hover select nothing.
-  const selectable = (renderer.environment ?? init)?.selectable !== false
+  // The host's latest environment, else the one its `init` carried.
+  const frameEnvironment = renderer.environment ?? init
+  const selectable = frameEnvironment?.selectable !== false
   const selecting = useSelection(client, {selection, selectionVersion}, root, interactive, partOf, selectable)
   const selected = selectable ? selecting.selected : null
   const {setSelection} = selecting
@@ -139,10 +141,12 @@ export function KitRenderer({
     model: model && model.init === init ? model.model : undefined,
     controls,
   })
-  const pane = renderer.environment ? renderer.environment.pane : init?.pane
+  const pane = frameEnvironment?.pane
   // A kind's declared words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its
   // count; none where neither the definition nor the renderer declares them (`kindCountText`).
-  const definitionKinds = init?.projection.kinds
+  // The definition's own text in the frame's language, from the catalogs the host sends (`localizedProjection`).
+  const projection = useMemo(() => init && localizedProjection(init.projection, frameEnvironment), [init, frameEnvironment])
+  const definitionKinds = projection?.kinds
   const kindIcons = useMemo(
     () => new Map(Object.entries(definitionKinds ?? {}).flatMap(([kind, entry]) => (entry.icon ? [[kind, entry.icon] as const] : []))),
     [definitionKinds],
@@ -167,9 +171,9 @@ export function KitRenderer({
     }
     return rows
   }, [resolved])
-  const environment = useMemo(() => presentedEnvironment(renderer.environment ?? init), [renderer.environment, init])
-  const sizing = renderer.environment ? renderer.environment.sizing : init?.sizing
-  const tokens = (renderer.environment ?? init)?.theme.tokens
+  const environment = useMemo(() => presentedEnvironment(frameEnvironment), [frameEnvironment])
+  const sizing = frameEnvironment?.sizing
+  const tokens = frameEnvironment?.theme.tokens
   const stageInset = stageInsetOf(tokens)
   const stageInsetTop = stageInsetOf(tokens, 'stage-inset-top')
   const stageInsetBottom = stageInsetOf(tokens, 'stage-inset-bottom')
@@ -182,7 +186,7 @@ export function KitRenderer({
   const reportKept = useScopeContextReport(client, resolved, options.scope, init?.projection.renderer)
   // A switch between Changes and All moves the page from the old scope's view to the new one's, once the page draws a
   // view (`content`): not the placeholder it shows until the host's first document is modeled.
-  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, renderer.environment ?? init, Boolean(model))
+  const {reportLanding, subscribeSwitch} = useScopeGlide(root, client, scope, frameEnvironment, Boolean(model))
   const {comparing, diff, position, schedule, highlighting, emphasis, sign} = useTimeline(
     init,
     document,
@@ -247,7 +251,7 @@ export function KitRenderer({
       return (
         <FrameFill value={fill}>
           <StatePane>
-            <NoChanges projection={init.projection} />
+            <NoChanges projection={projection ?? init.projection} />
           </StatePane>
         </FrameFill>
       )

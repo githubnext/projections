@@ -48,8 +48,10 @@ export function localeChain(locale: string | undefined): string[] {
 }
 
 /** `catalogs` with each locale's key canonical, so `pt-br` finds `pt-BR`; a key that isn't a BCP 47 tag is left out. */
-function byCanonicalLocale(catalogs: MessageCatalogs): ReadonlyMap<string, MessageCatalog> {
-  const found = new Map<string, MessageCatalog>()
+function byCanonicalLocale<T>(
+  catalogs: Readonly<Record<string, Readonly<Record<string, T>>>>,
+): ReadonlyMap<string, Readonly<Record<string, T>>> {
+  const found = new Map<string, Readonly<Record<string, T>>>()
   for (const [key, catalog] of Object.entries(catalogs)) {
     const tag = canonical(key)
     if (tag !== undefined) found.set(tag, {...found.get(tag), ...catalog})
@@ -71,6 +73,34 @@ export function messageResolver(chain: readonly string[], owners: readonly Messa
         const source = layer.get(locale)?.[id]
         if (typeof source === 'string') return {source, locale}
       }
+    }
+    return undefined
+  }
+}
+
+/** An entry of a catalog as found for a viewer (`entryFinder`): the entry, and the locale it was found in. */
+export interface FoundEntry<T> {
+  /** The catalog's entry. */
+  entry: T
+  /** The BCP 47 locale whose catalog had it. */
+  locale: string
+}
+
+/**
+ * A finder of entries for a viewer's `chain` in one owner's `catalogs` (by locale): for a key, the first locale of the
+ * chain whose catalog has an entry of its own under it that `accepts` takes. Undefined when none does.
+ */
+export function entryFinder<C>(
+  chain: readonly string[],
+  catalogs: Readonly<Record<string, Readonly<Record<string, C>>>>,
+): <T extends C>(key: string, accepts: (entry: C) => entry is T) => FoundEntry<T> | undefined {
+  const layer = byCanonicalLocale(catalogs)
+  return <T extends C>(key: string, accepts: (entry: C) => entry is T) => {
+    for (const locale of chain) {
+      const catalog = layer.get(locale)
+      if (!catalog || !Object.hasOwn(catalog, key)) continue
+      const entry = catalog[key]
+      if (entry !== undefined && accepts(entry)) return {entry, locale}
     }
     return undefined
   }

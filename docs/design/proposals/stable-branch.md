@@ -81,14 +81,14 @@ all but name, and with more maintainers merging it gets harder to hold.
 Run the keeper on GitHub, as two workflows:
 
 - **`keeper.yml`, a plain Actions workflow**, for every write that follows a
-  rule: moving `stable`, closing fixed issues, updating open pull requests'
-  branches and starting escalations. No model reads anything here, so nothing
-  untrusted can steer it.
+  rule: moving `stable`, opening and closing the "`main` is red" issues,
+  updating open pull requests' branches and starting the agent. No model reads
+  anything here, so nothing untrusted can steer it.
 - **`keeper-triage.md`, an agentic workflow**
   ([GitHub Agentic Workflows](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-github-agentic-workflows),
   gh-aw), for the judgment: reading a failed full run's logs, attributing the
-  failure to a merge, filing or updating the "`main` is red" issue, and, for a
-  clear case, opening a fix or revert pull request.
+  failure to a merge in a comment on the "`main` is red" issue, and, for a clear
+  case, opening a fix or revert pull request.
 
 The maintainer's local coordinator watches the "`main` is red" label and steps
 in when an issue escalates. It doesn't run the keeper, so nothing depends on a
@@ -98,9 +98,9 @@ laptop being awake.
 
 | Workflow           | Trigger                                                                                  | What it does                                                                                                                                                                                        |
 | ------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `keeper.yml`       | `workflow_run` of the Projections workflow (`ci.yml`), `completed`, on `main`            | On a passing full run: fast-forward `stable`, close fixed issues, update open pull requests' branches. On a failing one: start `keeper-triage` if it still matters.                                 |
+| `keeper.yml`       | `workflow_run` of the Projections workflow (`ci.yml`), `completed`, on `main`            | On a passing full run: fast-forward `stable`, close fixed issues, update open pull requests' branches. On a failing one that still matters: open or update its issue, then start `keeper-triage`.   |
 | `keeper.yml`       | `schedule`, daily                                                                        | Start `keeper-triage` to escalate any "`main` is red" issue open past a day. Later, if [rolling CI](../../maintainers/stable-branch.md#how-often-full-runs-happen) is adopted, start full runs too. |
-| `keeper-triage.md` | `workflow_dispatch` from `keeper.yml`, with the failed run's ID or the issue to escalate | Attribute, file or update the issue, and open a fix or revert pull request.                                                                                                                         |
+| `keeper-triage.md` | `workflow_dispatch` from `keeper.yml`, with the failed run's ID or the issue to escalate | Attribute the failure in a comment on the issue, and open a fix or revert pull request.                                                                                                             |
 
 `keeper.yml` decides whether the agent runs at all, so the agent never starts on
 a smoke run, a pass, a report-only failure or a failure `stable` has already
@@ -120,10 +120,15 @@ These steps take no input from a model, from logs or from issue text:
   `run_attempt` 1, and its commit is on `main` and descends from `stable`. Then
   push that commit to `stable` without force, so Git refuses anything but a
   fast-forward.
-- **Closing fixed issues.** Each "`main` is red" issue records the first commit
-  that showed its failure, in a fixed field the agent writes and a person can
-  correct. A passing full run whose commit contains it closes the issue, unless
-  it carries the flaky label.
+- **Opening and closing the issues.** When a full run fails and still matters,
+  `keeper.yml` opens the "`main` is red" issue itself, or adds the run to an
+  open one that names the same failed jobs. The App writes the issue's body,
+  including the failed run and its commit, taken from the validated triggering
+  run. Only the App and maintainers can edit that body; the agent can only
+  comment. A passing full run whose commit contains the issue's first failed
+  commit closes it, unless a maintainer marked it flaky. The keeper trusts only
+  a body the App wrote, so a steered agent can't move that commit to close an
+  open failure early.
 - **Updating open pull requests' branches** after an issue closes: every open
   pull request from this repository (not a fork) whose latest Projections run
   failed, through the REST `update-branch` endpoint.
@@ -131,12 +136,12 @@ These steps take no input from a model, from logs or from issue text:
 
 ### Identity and permissions
 
-| Who                                | Acts as                | Permissions                                                                                                                 | Used for                                                                                    |
-| ---------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| The keeper's GitHub App            | `<app>[bot]`           | Contents write, pull requests write, issues write, Actions read. **Not** workflows, so it can't change `.github/workflows`. | Pushing `stable` (the only bypass actor on its ruleset), updating branches, closing issues. |
-| `keeper.yml`'s `GITHUB_TOKEN`      | `github-actions[bot]`  | Actions write (dispatch), Actions read                                                                                      | Reading runs and artifacts, starting `keeper-triage`.                                       |
-| `keeper-triage`'s agent job        | Nobody: it can't write | Read-only: contents, Actions, issues, pull requests; `copilot-requests: write` for the model                                | Reading logs, diffs, issues and pull requests.                                              |
-| `keeper-triage`'s safe-output jobs | `github-actions[bot]`  | Issues write; contents and pull requests write for one pull request per run                                                 | Applying the agent's validated outputs.                                                     |
+| Who                                | Acts as                | Permissions                                                                                                                 | Used for                                                                                                    |
+| ---------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| The keeper's GitHub App            | `<app>[bot]`           | Contents write, pull requests write, issues write, Actions read. **Not** workflows, so it can't change `.github/workflows`. | Pushing `stable` (the only bypass actor on its ruleset), opening and closing the issues, updating branches. |
+| `keeper.yml`'s `GITHUB_TOKEN`      | `github-actions[bot]`  | Actions write (dispatch), Actions read                                                                                      | Reading runs and artifacts, starting `keeper-triage`.                                                       |
+| `keeper-triage`'s agent job        | Nobody: it can't write | Read-only: contents, Actions, issues, pull requests; `copilot-requests: write` for the model                                | Reading logs, diffs, issues and pull requests.                                                              |
+| `keeper-triage`'s safe-output jobs | `github-actions[bot]`  | Issues write for one comment; contents and pull requests write for one pull request per run                                 | Applying the agent's validated outputs.                                                                     |
 
 Two choices in that table matter:
 
@@ -171,14 +176,14 @@ steered and limits what that achieves:
   separate job validates and applies it
   ([safe outputs](https://github.github.com/gh-aw/reference/safe-outputs/)).
 - **Narrow safe outputs.**
-  - `create-issue`: at most one, with the "`main` is red" label and a fixed
-    title prefix.
-  - `update-issue` and `add-comment`: only on issues with that label.
+  - `add-comment`: only on the issue `keeper.yml` passed in. The agent can't
+    create, edit, label or close issues, so it can't touch what the keeper's
+    deterministic steps read.
   - `create-pull-request`: at most one, as a draft, with a fixed label;
     `protected-files: fallback-to-issue`, so a patch that touches `.github/` or
     the release configuration becomes an issue instead.
-  - No `update-pull-request`, no `push-to-pull-request-branch`, no
-    `assign-to-agent`.
+  - No `create-issue`, `update-issue`, `update-pull-request`,
+    `push-to-pull-request-branch` or `assign-to-agent`.
 - **Threat detection.** gh-aw runs a detection job over the agent's outputs and
   patch before any safe output applies, looking for prompt injection, leaked
   secrets and malicious changes
@@ -189,9 +194,9 @@ steered and limits what that achieves:
 - **What it can't do at all.** It never pushes to `main` or `stable`, merges,
   tags, approves a release, updates another pull request or re-runs a job. Those
   are either the App's deterministic steps or a person's.
-- **The worst case.** An injected instruction can make the agent file a
-  misleading issue or a bad draft pull request. A person reads both before
-  anything runs or merges.
+- **The worst case.** An injected instruction can make the agent post a
+  misleading comment or open a bad draft pull request. A person reads both
+  before anything runs or merges.
 
 The workflow runs only on `main`'s full runs and on its own dispatch, never on a
 fork's pull request, so no fork code runs in its context.
@@ -276,10 +281,16 @@ reviews only the entries the new section adds:
   cut held is in the tag's notes. It still only reads files.
 - **`.github/workflows/release-approval.yml`**: one new check, before
   publishing, that the tagged commit is a cut's version commit:
-  - its first parent (the cut) is on `main`, and, once `stable` exists, `stable`
-    contains it;
-  - it changes only release files relative to the cut: the manifests and
-    lockfiles `tools version` writes, `CHANGELOG.md`, and deleted fragments.
+  - the tagged commit itself is on `main`'s history (`compare/main...<tag>` is
+    `identical` or `behind`), so a version commit whose pull request hasn't
+    merged can't publish;
+  - its first parent (the cut) is on `main` too, and, once `stable` exists,
+    `stable` contains it;
+  - it differs from the cut only as `tools version <version>` makes it: running
+    that at the cut gives the same files, except `CHANGELOG.md`, where the owner
+    may have edited the new section's wording. That covers every file the
+    command writes (manifests, lockfiles, the version-pinned links in
+    `docs/agents/`, the folded fragments), without a list to keep up.
 
   The existing check, that the tagged commit has a full run that passed, stays.
   Step 3's manual run is that run.

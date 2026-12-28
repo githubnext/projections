@@ -169,6 +169,28 @@ defmodule Projections.Ecto.OutputTest do
     check("absent-nothing", nothing, %{})
   end
 
+  test "declared paths are normalized, and one that leaves the project is an invalid input" do
+    v2 = Path.join([@fixtures, "storefront", "v2"])
+
+    {0, plain, _logged} =
+      run(v2, %{"paths" => ["lib/storefront/catalog"], "migrations" => "priv/repo/migrations"})
+
+    # A `./` prefix, `.` segments and an inner `..` name the same directories.
+    {0, spelled, _logged} =
+      run(v2, %{
+        "paths" => ["./lib/storefront/orders/../catalog/"],
+        "migrations" => "./priv/./repo/migrations/"
+      })
+
+    assert spelled == plain
+
+    {status, written, _logged} = run(v2, %{"paths" => ["lib/../../shared"]})
+    assert status != 0
+    %{"failure" => %{"summary" => summary, "first" => %{"message" => first}}} = written
+    assert summary =~ "inputs.paths doesn't name directories or files"
+    assert first == "inputs.paths must stay inside the project, and `lib/../../shared` leaves it"
+  end
+
   defp write(root, path, text) do
     path = Path.join(root, path)
     File.mkdir_p!(Path.dirname(path))

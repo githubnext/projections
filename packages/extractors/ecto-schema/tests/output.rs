@@ -250,6 +250,25 @@ fn an_absent_revision_needs_no_elixir() {
     }
 }
 
+/// A declared path that leaves the project is an invalid input, which the built-in says without Elixir, as the
+/// library does.
+#[test]
+fn a_path_that_leaves_the_project_is_invalid_without_elixir() {
+    let scratch = tempfile::tempdir().unwrap();
+    write(scratch.path(), "lib/shop.ex", "defmodule Shop do\nend\n");
+    for (inputs, path) in [
+        (json!({"paths": ["lib/../../shared"]}), "inputs.paths"),
+        (json!({"migrations": "../priv/repo/migrations"}), "inputs.migrations"),
+    ] {
+        let cx = context(scratch.path(), inputs.clone(), "");
+        let error = format!("{:#}", testing::extract(&cx, collect).unwrap_err());
+        assert!(
+            error.contains(&format!("{path} must stay inside the project, and `")),
+            "{inputs}: {error}"
+        );
+    }
+}
+
 /// The `database` renderer's scenario fixtures are the storefront revisions' extractions, as the runner normalizes them.
 #[test]
 fn the_database_renderer_scenario_is_this_extractor_s_output() {

@@ -13,7 +13,7 @@ defmodule Projections.Phoenix.Routing do
   """
 
   alias Projections.{Extractor, Request}
-  alias Projections.Elixir.Anchor
+  alias Projections.Elixir.Paths
   alias Projections.Phoenix.{Build, Dsl, Options, Router, RouterFile}
 
   @enforce_keys [:request]
@@ -89,18 +89,11 @@ defmodule Projections.Phoenix.Routing do
      %{routing | missing_inputs: routing.missing_inputs ++ missing}}
   end
 
-  # A declared router as the subject's anchor (`Projections.Elixir.Anchor.in_project/1`); one outside the project fails.
+  # A declared router as the subject's anchor: its path in the project (`Projections.Elixir.Paths.normalize/1`), which
+  # `Projections.Phoenix.Options.check_router!/1` has checked stays inside it.
   defp anchor(path) do
-    case Anchor.in_project(path) do
-      {:ok, anchor} ->
-        anchor
-
-      :outside ->
-        Extractor.fail(
-          "A router file is outside the project: name each router by its path in the project, such as lib/shop_web/router.ex, or put the definition in a project that holds it",
-          "`#{path}` leaves the project"
-        )
-    end
+    {:ok, anchor} = Paths.normalize(path)
+    anchor
   end
 
   @doc "The evaluate stage: the router modules each file defines, evaluated with `dsl`; a file that defines none fails."

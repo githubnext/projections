@@ -254,7 +254,7 @@ defmodule Projections.Phoenix.RoutesTest do
     assert failure.first.line == nil
   end
 
-  test "a router outside the project fails, saying to name it in the project", %{tmp_dir: root} do
+  test "a router outside the project is an invalid input", %{tmp_dir: root} do
     write(
       root,
       "web/lib/web_web/router.ex",
@@ -262,28 +262,21 @@ defmodule Projections.Phoenix.RoutesTest do
     )
 
     File.mkdir_p!(Path.join(root, "app"))
-
-    fixture =
-      Testing.fixture_request(root,
-        id: "routes",
-        inputs: %{"router" => "../web/lib/web_web/router.ex"}
-      )
-
+    router = "../web/lib/web_web/router.ex"
+    fixture = Testing.fixture_request(root, id: "routes", inputs: %{"router" => router})
     nested = put_in(fixture.json, ["repository", "project"], "app")
     request = nested |> Projections.JSON.encode!() |> IO.iodata_to_binary() |> Request.read!()
 
     failure =
-      try do
-        with_io(:stderr, fn -> Phoenix.extract(request, &Phoenix.defaults/1) end)
-        flunk("a router outside the project didn't fail")
-      rescue
-        error in Projections.StageFailedError -> error.cause
+      assert_raise Projections.ExtractorFailedError, fn ->
+        Phoenix.extract(request, &Phoenix.defaults/1)
       end
 
     assert failure.summary ==
-             "A router file is outside the project: name each router by its path in the project, such as lib/shop_web/router.ex, or put the definition in a project that holds it"
+             "inputs.router doesn't name router files: name each router to read, such as lib/shop_web/router.ex, or leave it out to find them"
 
-    assert failure.first.message == "`../web/lib/web_web/router.ex` leaves the project"
+    assert failure.first.message ==
+             "inputs.router must stay inside the project, and `../web/lib/web_web/router.ex` leaves it"
   end
 
   test "computed plugs, resource scopes, forward options and shared applications", %{

@@ -9,8 +9,12 @@ defmodule Projections.Ecto.Options do
     * `migrations`: `inputs.migrations`, the migration directories to apply, the part
       `Projections.Ecto.migrations/1` takes; `nil` finds every `priv/<repo>/migrations`, and an
       empty list (`false`, or `[]`) applies none.
+
+  Each path is normalized (`Projections.Elixir.Paths.normalize/1`: `./lib/` is `lib`, and
+  `web/../lib` is `lib`), and one that leaves the project is an invalid input.
   """
 
+  alias Projections.Elixir.Paths
   alias Projections.Extractor
 
   defstruct paths: nil, migrations: nil
@@ -33,7 +37,7 @@ defmodule Projections.Ecto.Options do
         {:ok, value} -> strings(value, "inputs.paths", &invalid_paths/1)
       end
 
-    if paths, do: check_paths!(paths)
+    paths = if paths, do: checked_paths!(paths)
 
     migrations =
       case Map.fetch(inputs, "migrations") do
@@ -44,25 +48,42 @@ defmodule Projections.Ecto.Options do
         {:ok, value} -> strings(value, "inputs.migrations", &invalid_migrations/1)
       end
 
-    if migrations, do: check_migrations!(migrations)
+    migrations = if migrations, do: checked_migrations!(migrations)
     %__MODULE__{paths: paths, migrations: migrations}
   end
 
   @doc false
-  # That `paths` names at least one directory or file, each a nonempty string, as `inputs.paths` must (a single path as
-  # a list of one); the files stage checks it too.
-  @spec check_paths!([String.t()]) :: :ok
-  def check_paths!(paths) do
+  # `paths` normalized (`Projections.Elixir.Paths.normalize/1`), once it names at least one directory or file, each a
+  # nonempty string inside the project, as `inputs.paths` must (a single path as a list of one); the files stage checks
+  # it too.
+  @spec checked_paths!([String.t()]) :: [String.t()]
+  def checked_paths!(paths) do
     if paths == [], do: invalid_paths("inputs.paths must name at least one directory or file")
     entries(paths, "inputs.paths", &invalid_paths/1)
+    normalized(paths, "inputs.paths", &invalid_paths/1)
   end
 
   @doc false
-  # That each of `directories` is a nonempty string, as `inputs.migrations`' must be (a single directory as a list of
-  # one); none applies no migrations. The migrations stage checks it too.
-  @spec check_migrations!([String.t()]) :: :ok
-  def check_migrations!(directories),
-    do: entries(directories, "inputs.migrations", &invalid_migrations/1)
+  # `directories` normalized, once each is a nonempty string inside the project, as `inputs.migrations`' must be (a
+  # single directory as a list of one); none applies no migrations. The migrations stage checks it too.
+  @spec checked_migrations!([String.t()]) :: [String.t()]
+  def checked_migrations!(directories) do
+    entries(directories, "inputs.migrations", &invalid_migrations/1)
+    normalized(directories, "inputs.migrations", &invalid_migrations/1)
+  end
+
+  # Each of `paths` normalized, failing with `invalid` on one that leaves the project.
+  defp normalized(paths, label, invalid) do
+    Enum.map(paths, fn path ->
+      case Paths.normalize(path) do
+        {:ok, normalized} ->
+          normalized
+
+        {:error, :outside_project} ->
+          invalid.("#{label} must stay inside the project, and `#{path}` leaves it")
+      end
+    end)
+  end
 
   defp invalid_paths(why) do
     Extractor.fail(

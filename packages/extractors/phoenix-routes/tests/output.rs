@@ -235,8 +235,8 @@ fn phoenix_routes_output_is_pinned() {
     check("not-a-router", &broken, json!({}));
 }
 
-/// A revision without an application's router has no routes, and an `inputs.router` that names none is an error: the
-/// built-in says both without Elixir.
+/// A revision without an application's router has no routes, and an `inputs.router` that names none, or one outside the
+/// project, is an error: the built-in says both without Elixir.
 #[test]
 fn an_absent_revision_and_an_invalid_input_need_no_elixir() {
     let scratch = tempfile::tempdir().unwrap();
@@ -251,11 +251,27 @@ fn an_absent_revision_and_an_invalid_input_need_no_elixir() {
     let extraction = testing::extract(&cx, collect).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["**/lib/*_web/router.ex"]));
-    for router in [json!([]), json!([""]), json!(7)] {
+    for router in [
+        json!([]),
+        json!([""]),
+        json!(7),
+        json!("../web/lib/web_web/router.ex"),
+        json!(["/lib/x"]),
+    ] {
         let cx = context(scratch.path(), json!({"router": router}), "");
         let error = format!("{:#}", testing::extract(&cx, collect).unwrap_err());
         assert!(error.starts_with("inputs.router doesn't name router files"), "{router}: {error}");
     }
+    let cx = context(
+        scratch.path(),
+        json!({"router": ["lib/shop_web/router.ex", "lib/../../web/router.ex"]}),
+        "",
+    );
+    let error = format!("{:#}", testing::extract(&cx, collect).unwrap_err());
+    assert!(
+        error.ends_with("inputs.router must stay inside the project, and `lib/../../web/router.ex` leaves it"),
+        "{error}"
+    );
 }
 
 /// The `api` renderer's scenario fixtures are the storefront revisions' extractions, as the runner normalizes them.

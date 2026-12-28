@@ -65,12 +65,11 @@ pinned Rust toolchain's `char` by
 so the reader and a library built on it decide the same way whichever Unicode
 version the machine's Elixir has.
 
-`Projections.Elixir.Anchor.in_project/1` names a path a definition's inputs give
-(a router, a directory of schemas) as the subject's anchor, as the Rust SDK
-names it: `.` and empty segments drop and each `..` climbs a directory, or it is
-`:outside` the project, which `Projections.Request.subject_exists?/2` can't
-check. The Elixir built-ins' libraries share it, so a declared path written
-`lib/./shop_web/router.ex` is found as it was.
+A path an extractor's inputs declare is normalized with
+`Projections.Elixir.Paths.normalize/1` before it's read or checked as the
+subject: `./lib/` and `web/../lib` are `lib`, the project itself is `"."`, and
+one that leaves the project (`../shared`, `/lib`) is
+`{:error, :outside_project}`, which a library reports as an invalid input.
 
 ## Tests
 

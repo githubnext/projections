@@ -5,9 +5,12 @@ defmodule Projections.Phoenix.Options do
   it's created, never while it runs.
 
     * `router`: `inputs.router`, the router files to read, at least one, the part
-      `Projections.Phoenix.files/1` takes; `nil` finds every application's.
+      `Projections.Phoenix.files/1` takes; `nil` finds every application's. Each is a path in the
+      project: the files stage checks each as the subject by its normalized path
+      (`Projections.Elixir.Paths.normalize/1`), and one that leaves the project is an invalid input.
   """
 
+  alias Projections.Elixir.Paths
   alias Projections.Extractor
 
   defstruct router: nil
@@ -36,8 +39,8 @@ defmodule Projections.Phoenix.Options do
   end
 
   @doc false
-  # That `router` names at least one router file, each a nonempty string without NULs, as `inputs.router` must (a single
-  # file as a list of one); the files stage checks it so too.
+  # That `router` names at least one router file, each a nonempty string without NULs inside the project, as
+  # `inputs.router` must (a single file as a list of one); the files stage checks it so too.
   @spec check_router!([String.t()]) :: :ok
   def check_router!(router) do
     Enum.each(router, fn
@@ -50,7 +53,11 @@ defmodule Projections.Phoenix.Options do
     end)
 
     if router == [], do: invalid_router("inputs.router must name at least one router file")
-    :ok
+
+    Enum.each(router, fn path ->
+      if Paths.normalize(path) == {:error, :outside_project},
+        do: invalid_router("inputs.router must stay inside the project, and `#{path}` leaves it")
+    end)
   end
 
   defp invalid_router(why) do

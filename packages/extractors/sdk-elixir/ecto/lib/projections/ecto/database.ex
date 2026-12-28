@@ -71,7 +71,7 @@ defmodule Projections.Ecto.Database do
   """
   @spec read_files(t(), [String.t()] | nil) :: t()
   def read_files(%__MODULE__{request: request} = database, selected) do
-    if selected, do: Options.check_paths!(selected)
+    selected = if selected, do: Options.checked_paths!(selected)
 
     chosen = fn file ->
       if selected,
@@ -135,7 +135,7 @@ defmodule Projections.Ecto.Database do
   """
   @spec apply_migrations(t(), [String.t()] | nil) :: t()
   def apply_migrations(%__MODULE__{request: request} = database, directories) do
-    if directories, do: Options.check_migrations!(directories)
+    directories = if directories, do: Options.checked_migrations!(directories)
 
     files =
       request

@@ -62,6 +62,12 @@ toolchain's `char` by
 so the reader and a library built on it decide the same way whichever Unicode
 version the machine's Elixir has.
 
+A path an extractor's inputs declare is normalized with
+`Projections.Elixir.Paths.normalize/1` before it's read or checked as the
+subject: `./lib/` and `web/../lib` are `lib`, the project itself is `"."`, and
+one that leaves the project (`../shared`, `/lib`) is
+`{:error, :outside_project}`, which a library reports as an invalid input.
+
 ## Tests
 
 `mix test` runs the reader's tests (`npm run test:elixir` runs every Elixir

@@ -169,7 +169,8 @@ fn check_inputs(inputs: &Value) -> Result<()> {
     if let Some(paths) = paths {
         (|| {
             ensure!(!paths.is_empty(), "inputs.paths must name at least one directory or file");
-            entries(&paths, "inputs.paths")
+            entries(&paths, "inputs.paths")?;
+            inside(&paths, "inputs.paths")
         })()
         .map_err(|error| invalid_paths(&error))?;
     }
@@ -178,7 +179,38 @@ fn check_inputs(inputs: &Value) -> Result<()> {
         Some(Value::String(directory)) => vec![directory.clone()],
         Some(value) => strings(value, "inputs.migrations").map_err(|error| invalid_migrations(&error))?,
     };
-    entries(&directories, "inputs.migrations").map_err(|error| invalid_migrations(&error))
+    entries(&directories, "inputs.migrations")
+        .and_then(|()| inside(&directories, "inputs.migrations"))
+        .map_err(|error| invalid_migrations(&error))
+}
+
+/// That each of `paths` stays inside the project, as the library normalizes it (`Projections.Elixir.Paths`): it doesn't
+/// start with `/`, and no `..` resolves above the project.
+fn inside(paths: &[String], label: &str) -> Result<()> {
+    for path in paths {
+        ensure!(
+            !leaves_project(path),
+            "{label} must stay inside the project, and `{path}` leaves it"
+        );
+    }
+    Ok(())
+}
+
+/// Whether `path` starts with `/` or has a `..` with no segment before it to resolve against.
+fn leaves_project(path: &str) -> bool {
+    if path.starts_with('/') {
+        return true;
+    }
+    let mut depth = 0usize;
+    for segment in path.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." if depth == 0 => return true,
+            ".." => depth -= 1,
+            _ => depth += 1,
+        }
+    }
+    false
 }
 
 /// The failure of an `inputs.paths` that doesn't name directories and files, for `error`.

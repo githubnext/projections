@@ -116,14 +116,12 @@ echo Rendered
         ['view screenshot --viewer v --color-mode dark', 'view screenshot --viewer v --theme dark'],
       )
     } finally {
-      for (const [key, name] of [
-        ['cli', 'PROJECTIONS_CLI'],
-        ['log', 'STAND_IN_LOG'],
-        ['old', 'STAND_IN_OLD'],
-      ]) {
-        if (saved[key] === undefined) delete process.env[name]
-        else process.env[name] = saved[key]
-      }
+      if (saved.cli === undefined) delete process.env.PROJECTIONS_CLI
+      else process.env.PROJECTIONS_CLI = saved.cli
+      if (saved.log === undefined) delete process.env.STAND_IN_LOG
+      else process.env.STAND_IN_LOG = saved.log
+      if (saved.old === undefined) delete process.env.STAND_IN_OLD
+      else process.env.STAND_IN_OLD = saved.old
       await rm(workspace, {recursive: true, force: true})
     }
   },

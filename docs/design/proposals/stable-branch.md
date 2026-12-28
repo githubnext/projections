@@ -1,57 +1,46 @@
-# Proposal: a `stable` branch and a keeper
+# Proposal: running the keeper, and pinning a release
 
-Status: **accepted** as
-[decision 0099](../../../.decisions/0099-releases-from-stable.md), which
-supersedes [decision 0027](../../../.decisions/0027-no-merge-queue.md). Nothing
-here is implemented yet. The decision fixes no frequency for full runs: the
-keeper works from the nightly run at least, and more runs are added only if
-breaks keep surviving a day.
+Status: **proposed**. Nothing here is implemented. The
+[`stable` branch and keeper procedure](../../maintainers/stable-branch.md) is
+how we work now, run by hand. This proposal designs the two parts it leaves
+open:
 
-`main` stays the branch every pull request targets and everyone clones. It may
-still be red between full runs. A new branch, `stable`, only ever fast-forwards
-to a `main` commit whose full CI run passed. So `stable` always points at the
-newest commit known to be good on every platform. Releases are tagged on commits
-that `stable` holds. A keeper watches the full CI runs on `main` (the nightly
-run at least), advances `stable` when one passes, and gets a fix started when
-one fails.
+1. [Where the keeper runs](#where-the-keeper-runs): an agentic workflow on
+   GitHub, with every write that doesn't need judgment done by plain workflow
+   steps.
+2. [Pinning a release](#pinning-a-release): once the owner approves a release's
+   notes, what ships is exactly that code with exactly those notes, while other
+   maintainers keep merging.
 
 ## Settled decisions this touches
 
 - [0003](../../../.decisions/0003-ci-job-projects-own-commit.md), a CI job
-  projects only the commit it checked out: unchanged. The keeper starts ordinary
-  full runs of the Projections workflow, each on the commit it checks out. It
-  never extracts or projects another commit. Attributing a failure reads CI
-  runs, logs and diffs, not extractions.
+  projects only the commit it checked out: unchanged. The keeper reads CI runs,
+  logs and diffs. It never extracts or projects a commit. The release cut's own
+  full run checks out that commit.
 - [0014](../../../.decisions/0014-failing-check-is-evidence.md), a failing check
-  is evidence: the keeper never re-runs a failure until it passes. Only a run's
-  first attempt can advance `stable`.
-- [0027](../../../.decisions/0027-no-merge-queue.md), no merge queue: kept. Pull
-  requests still squash-merge on their own `ci-ok` and `fragment` checks, and
-  `main` may still be red. Its release rule changes. A release is still tagged
-  only on a commit whose own full run passed. That commit must now also be on
-  `stable`. Decision 0099 records this and supersedes 0027, keeping its merge
-  rule.
+  is evidence: the keeper never re-runs a failure until it passes, and only a
+  run's first attempt moves `stable`.
+- [0027](../../../.decisions/0027-no-merge-queue.md), no merge queue: unchanged.
+  Pull requests still squash-merge on their own checks, and `main` may be red. A
+  release is still tagged only on a `main` commit whose own full run passed. The
+  recommended release flow keeps the tag on `main`'s history (it merges the
+  version pull request with a merge commit), so it needs no new record.
 - [0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md),
   CI scope: unchanged. Pull requests keep running Linux and Chromium plus what
-  their files reach. The keeper works from its nightly run, and may add full
-  runs later. Its implications on releases point to 0099.
+  their files reach.
 
 ## The problem
-
-Pull requests deliberately run partial CI (0051). A break that only macOS,
-Windows or WebKit shows is found after merging. The nightly run is the only
-regular full run, so a break can sit on `main` for up to a day before anyone
-sees it. Nobody is assigned to it when it's found.
 
 ### Evidence from December 2026
 
 Three merges on December 26 broke Windows:
 
-| Merged                                                                | What broke on Windows                                                 | Fix                                                                                       |
-| --------------------------------------------------------------------- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| [#1845](https://github.com/githubnext/projections/pull/1845) at 11:07 | The Java SDK's `GitObjectsTest` couldn't delete Git's read-only files | [#1858](https://github.com/githubnext/projections/pull/1858)                              |
-| [#1846](https://github.com/githubnext/projections/pull/1846) at 14:28 | `django-migrations`' pinned diagnostics differed in line endings      | [#1859](https://github.com/githubnext/projections/pull/1859)                              |
-| [#1772](https://github.com/githubnext/projections/pull/1772) at 17:24 | `swift-public-api`'s symbol graph locations and a test on Windows     | [#1860](https://github.com/githubnext/projections/pull/1860), open at the time of writing |
+| Merged                                                                | What broke on Windows                                                 | Fix                                                          |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [#1845](https://github.com/githubnext/projections/pull/1845) at 11:07 | The Java SDK's `GitObjectsTest` couldn't delete Git's read-only files | [#1858](https://github.com/githubnext/projections/pull/1858) |
+| [#1846](https://github.com/githubnext/projections/pull/1846) at 14:28 | `django-migrations`' pinned diagnostics differed in line endings      | [#1859](https://github.com/githubnext/projections/pull/1859) |
+| [#1772](https://github.com/githubnext/projections/pull/1772) at 17:24 | `swift-public-api`'s symbol graph locations and a test on Windows     | [#1860](https://github.com/githubnext/projections/pull/1860) |
 
 Times are UTC. All three merged after that day's nightly run (06:26 UTC), so no
 full run saw them. They showed up in other pull requests instead: unrelated pull
@@ -59,10 +48,8 @@ requests whose plans ran Windows went red.
 [#1858](https://github.com/githubnext/projections/pull/1858) names two,
 [#1695](https://github.com/githubnext/projections/pull/1695) and
 [#1711](https://github.com/githubnext/projections/pull/1711). Each break was
-found by whoever happened to hit it.
-
-The nightly run had already failed six days in a row, each time on something
-different:
+found by whoever happened to hit it. The nightly run had already failed six days
+in a row, each time on something different:
 
 | Nightly run (06:00 to 06:35 UTC)                                                  | Failed jobs                                          |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -73,544 +60,327 @@ different:
 | [December 25](https://github.com/githubnext/projections/actions/runs/51739661865) | `public-product (macos-latest, Node)`                |
 | [December 26](https://github.com/githubnext/projections/actions/runs/51909044985) | `public-product (macos-latest, Node)`                |
 
-A release must be tagged on a commit whose own full run passed (0027, 0051).
-Nothing requires a freeze for that.
-[Cutting a release](../../maintainers/releasing.md#cutting-a-release) lets other
-pull requests keep merging, and the approval checks only the tagged commit. But
-the version commit carries every break merged before it. To release in a week
-like this one, someone has to get `main` fully green first, and nobody owns
-that. In practice the maintainer drives the fixes and asks people to hold merges
-until the version commit's run passes. That is an informal freeze, not a rule.
+Nobody owned those failures, so nobody attributed them. The
+[procedure](../../maintainers/stable-branch.md#the-keepers-job) gives them an
+owner. Doing that by hand every day is the cost this proposal removes.
 
-[Merging](../../maintainers/merging.md#when-to-revisit) lists "a red `main`
-starts delaying releases" as the reason to revisit 0027. That has now happened.
+Releases have a second problem. A version pull request folds the changelog
+fragments that have merged into one section, and the owner approves it. Today
+the `release-fragments` gate then fails if any pull request with a fragment
+merges before the version pull request does: the maintainer folds again, and the
+owner reviews the notes again. What the release ships is whatever `main` holds
+when the version commit lands, including changes merged after the approval. So
+in practice merges pause while a version pull request is open. They did for
+v0.13.0, and they are paused now until v0.14.0 lands. That pause is a freeze in
+all but name, and with more maintainers merging it gets harder to hold.
 
-## The topology
+## Where the keeper runs
 
-```text
-pull requests ──squash──▶ main ──fast-forward only, to commits whose full run passed──▶ stable ──▶ tags v*.*.*
-```
+### Recommendation
 
-- **`main`** is unchanged. It's the default branch. Every pull request targets
-  it, everyone clones it, and its push runs the smoke set (0051). It may be red.
-- **`stable`** is new. It only moves forward, and only to a `main` commit whose
-  full Projections run passed on its first attempt. Squash merges keep `main`'s
-  history linear, so `stable` is always an ancestor of `main` (or equal to it).
-- No pull request targets `stable`, and no person pushes to it. A ruleset on
-  `stable` blocks deletion and force-pushes. It restricts updates to one bypass
-  actor, the keeper's GitHub App, which also signs the keeper's other writes
-  ([where the agent runs](#where-the-agent-runs)).
-  - GitHub doesn't allow the Actions app (`GITHUB_TOKEN`) as a bypass actor,
-    which is why the major-version tag uses a deploy key
-    ([repository settings](../../maintainers/releasing.md#repository-settings)).
-  - A deploy key would work here too, but a single App identity is simpler.
-- Moving `stable` starts no workflow. `ci.yml` and `projections.yml` keep
-  `push: branches: [main]`, so `stable` costs no CI of its own.
-- Releases are tagged on commits `stable` holds.
+Run the keeper on GitHub, as two workflows:
 
-`stable` also gives everyone a name for "the newest commit known to be good
-everywhere":
+- **`keeper.yml`, a plain Actions workflow**, for every write that follows a
+  rule: moving `stable`, closing fixed issues, updating open pull requests'
+  branches and starting escalations. No model reads anything here, so nothing
+  untrusted can steer it.
+- **`keeper-triage.md`, an agentic workflow**
+  ([GitHub Agentic Workflows](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-github-agentic-workflows),
+  gh-aw), for the judgment: reading a failed full run's logs, attributing the
+  failure to a merge, filing or updating the "`main` is red" issue, and, for a
+  clear case, opening a fix or revert pull request.
 
-- a repository that pins this one can pin it;
-- a person bisecting a failure starts there;
-- a team trying an unreleased fix can install from it.
+The maintainer's local coordinator watches the "`main` is red" label and steps
+in when an issue escalates. It doesn't run the keeper, so nothing depends on a
+laptop being awake.
 
-"Stable" also names a release that isn't a prerelease, and Rust's stable
-toolchain. Docs write "the `stable` branch" wherever it could be read either
-way.
+### Triggers
 
-## The keeper
+| Workflow           | Trigger                                                                                  | What it does                                                                                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `keeper.yml`       | `workflow_run` of the Projections workflow (`ci.yml`), `completed`, on `main`            | On a passing full run: fast-forward `stable`, close fixed issues, update open pull requests' branches. On a failing one: start `keeper-triage` if it still matters.                                 |
+| `keeper.yml`       | `schedule`, daily                                                                        | Start `keeper-triage` to escalate any "`main` is red" issue open past a day. Later, if [rolling CI](../../maintainers/stable-branch.md#how-often-full-runs-happen) is adopted, start full runs too. |
+| `keeper-triage.md` | `workflow_dispatch` from `keeper.yml`, with the failed run's ID or the issue to escalate | Attribute, file or update the issue, and open a fix or revert pull request.                                                                                                                         |
 
-The keeper has two parts. Moving `stable` must not depend on an agent being
-available, so the mechanical part is a workflow. Deciding what broke is
-judgment, so that part is an agent.
+`keeper.yml` decides whether the agent runs at all, so the agent never starts on
+a smoke run, a pass, a report-only failure or a failure `stable` has already
+moved past. gh-aw also supports `workflow_run` directly
+([triggers](https://github.github.com/gh-aw/reference/triggers/)), but starting
+it by dispatch keeps that filtering in reviewed, deterministic code and keeps
+model costs to real failures. A dispatch started with `GITHUB_TOKEN` creates a
+run
+([triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)).
 
-### Cadence
+### What stays deterministic
 
-The decision fixes no frequency.
+These steps take no input from a model, from logs or from issue text:
 
-- **The nightly run, at least.** The keeper works from the full runs on `main`
-  that already happen: the nightly run, manual runs and the version bump's push.
-  It needs no runs of its own to start.
-- **More runs, if breaks keep surviving a day.** The keeper can then start extra
-  full runs on `main`'s head (`gh workflow run ci.yml --ref main`, which runs
-  everything, as a manual run does today), every four hours for example.
-  - It skips a run when `main`'s head already has a full run, finished or in
-    progress, so quiet days cost little.
-  - A full run takes about 1 hour 45 minutes of wall time. Four hours leaves
-    room for one run to finish before the next starts. Two hours finds breaks
-    sooner, at twice the cost ([costs](#costs)).
-- **A scheduled check of open issues.** At least daily, whether or not a run
-  started, the keeper checks the open "`main` is red" issues. One open past the
-  revert threshold starts the agent to escalate
-  ([judgment duties](#judgment-duties-an-agent-started-by-a-failed-full-run)). A
-  failure on a head that nothing merges past still escalates on time.
+- **Moving `stable`.** On a completed run of the Projections workflow, check
+  that its `ci-plan` artifact ran everything, its `ci-ok` passed, it's
+  `run_attempt` 1, and its commit is on `main` and descends from `stable`. Then
+  push that commit to `stable` without force, so Git refuses anything but a
+  fast-forward.
+- **Closing fixed issues.** Each "`main` is red" issue records the first commit
+  that showed its failure, in a fixed field the agent writes and a person can
+  correct. A passing full run whose commit contains it closes the issue, unless
+  it carries the flaky label.
+- **Updating open pull requests' branches** after an issue closes: every open
+  pull request from this repository (not a fork) whose latest Projections run
+  failed, through the REST `update-branch` endpoint.
+- **Starting the agent**, as above.
 
-### Mechanical duties (a workflow)
+### Identity and permissions
 
-- **Advance `stable`.**
-  - When a Projections run on a non-pull-request event finishes, the workflow
-    checks four things:
-    1. Its `ci-plan` artifact says it ran everything.
-    2. Its `ci-ok` passed.
-    3. It's the run's first attempt.
-    4. Its commit is on `main` and descends from `stable`.
-  - If all four hold, it pushes that commit to `stable` without force, so Git
-    refuses anything that isn't a fast-forward.
-  - The test is the one `release-approval.yml` already applies to a release's
-    commit, plus the first-attempt and ancestry checks.
-  - A run counts whatever ref started it (`main`, a tag or a temporary branch),
-    as long as its commit is on `main`.
-  - Advancing `stable` doesn't depend on any open issue. Full runs on `main` may
-    overlap (`ci.yml` doesn't cancel them), so an older commit can pass after a
-    newer one failed. `stable` still moves to the older commit.
-- **Start extra full runs**, once they're added ([cadence](#cadence)).
-- **Bring open pull requests up to date** after a red spell.
-  - Each "`main` is red" issue records the first commit that showed its failure.
-    When a passing full run's commit contains that commit, the red spell is
-    over: the workflow lists open pull requests whose latest Projections run
-    failed. A passing run on an older commit ends nothing.
-  - It then closes the issue, unless the agent marked its failure flaky. A
-    passing run doesn't show that a flaky test is fixed. That issue stays open,
-    with the flaky label, until a fix lands, as
-    [flaky tests](../../maintainers/flaky-tests.md) requires.
-  - It updates each one's branch from `main` (the REST `update-branch` endpoint,
-    as `gh pr update-branch` calls). Each update starts a new run that includes
-    the fix.
-  - This step is a rule, not a judgment, so it doesn't need the agent. It uses
-    the keeper's GitHub App token, not `GITHUB_TOKEN`. A `pull_request` run
-    started by `GITHUB_TOKEN` waits until someone with write access approves it
-    ([triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)).
-  - A pull request whose branch it can't update, from a fork or with a conflict,
-    is left as it is. The issue already explains the failure.
+| Who                                | Acts as                | Permissions                                                                                                                 | Used for                                                                                    |
+| ---------------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| The keeper's GitHub App            | `<app>[bot]`           | Contents write, pull requests write, issues write, Actions read. **Not** workflows, so it can't change `.github/workflows`. | Pushing `stable` (the only bypass actor on its ruleset), updating branches, closing issues. |
+| `keeper.yml`'s `GITHUB_TOKEN`      | `github-actions[bot]`  | Actions write (dispatch), Actions read                                                                                      | Reading runs and artifacts, starting `keeper-triage`.                                       |
+| `keeper-triage`'s agent job        | Nobody: it can't write | Read-only: contents, Actions, issues, pull requests; `copilot-requests: write` for the model                                | Reading logs, diffs, issues and pull requests.                                              |
+| `keeper-triage`'s safe-output jobs | `github-actions[bot]`  | Issues write; contents and pull requests write for one pull request per run                                                 | Applying the agent's validated outputs.                                                     |
 
-### Judgment duties (an agent, started by a failed full run)
+Two choices in that table matter:
 
-It starts when a full run on `main` fails its `ci-ok`. A failed job that `ci-ok`
-ignores, such as the report-only `renderer-coverage`, doesn't count: that run
-can still advance `stable`, so it's no red `main`. It also starts from the
-scheduled check to escalate an issue past the revert threshold. When a full run
-fails, the agent:
+- **Branch updates use the App, so their CI starts by itself.** A `pull_request`
+  run that `GITHUB_TOKEN` starts waits until someone with write access approves
+  it
+  ([triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow#triggering-a-workflow-from-a-workflow)).
+  An update only merges `main` into a branch whose code already ran, so running
+  it unattended is safe.
+- **The agent's pull requests use `GITHUB_TOKEN`, so their CI waits.** A
+  maintainer approves the run after reading the patch. A pull request from this
+  repository runs with the repository's secrets, and the patch came from a model
+  that read untrusted text, so a person looks first.
 
-1. **Checks the failure still matters.** Full runs can finish out of order. If
-   `stable` already contains the failed commit, a newer commit has passed since.
-   Then the agent files no "`main` is red" issue and proposes no revert. It
-   records the failure as possible flaky-test evidence, in the flaky test's own
-   issue. It checks again before it updates or escalates any issue.
-2. **Attributes the failure.**
-   - The candidates are the merges between `stable` and the failed commit.
-   - It reads each failed job's failing tests (Playwright's and nextest's
-     failure lines, as
-     [flaky tests](../../maintainers/flaky-tests.md#finding-them) describes) and
-     matches them against the files each candidate merge changed.
-   - `ci-miss` already reports the jobs a merged plan skipped, and that narrows
-     it further.
-   - A day can hold dozens of merges (92 on December 23), so this matching
-     matters. When it can't narrow to one merge, it names every candidate and
-     starts with the likeliest.
-3. **Gets a fix started.**
-   - It files a "`main` is red" issue for the failure, or updates the open one
-     for the same failure. The issue names the merge, the failing tests, the
-     evidence and the first commit that showed the failure.
-   - For a clear case, it opens a fix pull request itself. A larger fix goes to
-     Copilot coding agent or to the merge's author.
-   - A failure that a later run shows again gets no new issue.
-   - A test that fails and then passes on the same commit is a flaky test. It
-     goes to [flaky tests](../../maintainers/flaky-tests.md), and the agent
-     never re-runs it until it passes.
-4. **Escalates a long red.** If an issue is still open after 24 hours, it opens
-   a pull request that reverts the attributed merge. The revert follows the
-   normal pull request flow and merges only with a person's approval.
+Inference uses `permissions: copilot-requests: write`, which bills the
+organization through the Actions token, with no personal token
+([authentication](https://github.github.com/gh-aw/reference/auth/)). Handing a
+larger fix to Copilot coding agent (`assign-to-agent`) needs a user's
+fine-grained personal access token
+([Copilot cloud agent outputs](https://github.github.com/gh-aw/reference/copilot-cloud-agent/)),
+so it stays off; the issue names a fixer instead.
 
-When a run passes, the workflow advances `stable`. It closes only the issues
-whose first failing commit that run's commit contains
-([mechanical duties](#mechanical-duties-a-workflow)).
+### Reading untrusted text in a public repository
 
-The keeper never:
+Everything the agent reads can carry instructions someone planted: pull request
+titles and bodies, commit messages, test output in CI logs, and comments anyone
+can leave on the "`main` is red" issue. The design assumes the agent can be
+steered and limits what that achieves:
 
-- pushes to `main`;
-- merges a pull request;
-- tags or approves a release;
-- re-runs a failed job until it passes.
-
-### Where the agent runs
-
-Only the judgment duties need an agent. The options were checked against their
-documentation on December 26, 2026.
-
-**1. The maintainer's own machine.** A local coordinator on a timer polls CI and
-starts sessions.
-
-- What it does well: it has the most context, it can drive local sessions, and
-  `gh pr update-branch` and every other `gh` command are available.
-- Identity: the maintainer. Every issue, comment and pull request it makes
-  carries the maintainer's name.
-- Reliability: it runs only while one laptop is awake and signed in.
-- Visibility: anyone else sees nothing until it posts.
-- Cost: the maintainer's own Copilot usage.
-
-**2. GitHub Agentic Workflows (gh-aw).** A Markdown workflow compiled to an
-Actions workflow
-([about agentic workflows](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-github-agentic-workflows)).
-
-- Trigger: `workflow_run` completion of the Projections workflow, filtered to
-  failures on `main`
-  ([triggers](https://github.github.com/gh-aw/reference/triggers/)). The agent
-  must still check two things in the run: its `ci-plan` artifact, to tell a full
-  run from a smoke run, and that `ci-ok` itself failed. A schedule also starts
-  it for escalation.
-- What it can read: with `actions: read`, it can read the failed jobs' logs.
-  gh-aw's CI Doctor example does this kind of failure investigation
-  ([CI failure investigation](https://github.github.com/gh-aw/gallery/ci-failure-investigation/)).
-- How it writes: the agent itself has a read-only token. It writes only through
-  declared safe outputs, which separate jobs apply after validating them
+- **No write token in the agent step.** The agent's job has read-only
+  permissions. Every write is a safe output: the agent emits a request, and a
+  separate job validates and applies it
   ([safe outputs](https://github.github.com/gh-aw/reference/safe-outputs/)).
-- Safe outputs available:
-  - `create-issue`, `update-issue` and `add-comment`;
-  - `create-pull-request`, enough for a revert or a fix;
-  - `update-pull-request` with `update-branch: true`, which can update any open
-    pull request's branch
-    ([pull request outputs](https://github.github.com/gh-aw/reference/safe-outputs-pull-requests/)).
-- Handing a fix to Copilot coding agent: `assign-to-agent` and
-  `create-agent-session` do this. Both need a fine-grained personal access
-  token, not the workflow's token
-  ([Copilot cloud agent outputs](https://github.github.com/gh-aw/reference/copilot-cloud-agent/)).
-- Identity: a bot, either `github-actions[bot]` or a GitHub App configured for
-  the safe outputs.
-- Limits:
-  - a network firewall with an allowlist
-    ([network](https://github.github.com/gh-aw/reference/network/));
-  - a 20-minute default time limit
-    ([frontmatter](https://github.github.com/gh-aw/reference/frontmatter/));
-  - no memory between runs beyond an Actions cache or a repository branch it
-    saves to
-    ([cache memory](https://github.github.com/gh-aw/reference/cache-memory/),
-    [repo memory](https://github.github.com/gh-aw/reference/repo-memory/)). The
-    open issue serves as its memory.
-- Reliability: it runs on GitHub-hosted runners, with no machine to keep awake.
-- Visibility: issues, pull requests and Actions logs that anyone can read.
-- Cost: standard runner minutes, free for a public repository, plus model usage,
-  only when a full run fails.
+- **Narrow safe outputs.**
+  - `create-issue`: at most one, with the "`main` is red" label and a fixed
+    title prefix.
+  - `update-issue` and `add-comment`: only on issues with that label.
+  - `create-pull-request`: at most one, as a draft, with a fixed label;
+    `protected-files: fallback-to-issue`, so a patch that touches `.github/` or
+    the release configuration becomes an issue instead.
+  - No `update-pull-request`, no `push-to-pull-request-branch`, no
+    `assign-to-agent`.
+- **Threat detection.** gh-aw runs a detection job over the agent's outputs and
+  patch before any safe output applies, looking for prompt injection, leaked
+  secrets and malicious changes
+  ([threat detection](https://github.github.com/gh-aw/reference/threat-detection/)).
+  Set it to strict, so a finding blocks the output.
+- **A firewall.** The agent reaches only GitHub and the model's endpoint
+  ([network](https://github.github.com/gh-aw/reference/network/)).
+- **What it can't do at all.** It never pushes to `main` or `stable`, merges,
+  tags, approves a release, updates another pull request or re-runs a job. Those
+  are either the App's deterministic steps or a person's.
+- **The worst case.** An injected instruction can make the agent file a
+  misleading issue or a bad draft pull request. A person reads both before
+  anything runs or merges.
 
-**3. Copilot coding agent, assigned an issue.**
+The workflow runs only on `main`'s full runs and on its own dispatch, never on a
+fork's pull request, so no fork code runs in its context.
 
-- Trigger: an assigned issue, an `@copilot` mention or the API. It doesn't watch
-  CI by itself
-  ([starting sessions](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/start-copilot-sessions)).
-- What it can do: work on one branch, a new `copilot/` branch or the pull
-  request it was mentioned on. It can't update other pull requests' branches
-  ([risks and mitigations](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations)).
-- Identity: Copilot, with the assigner as co-author. Programmatic assignment
-  needs a user's token
-  ([using the API](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/use-cloud-agent-via-the-api)).
-- Review: by default its pull requests' workflow runs wait for approval, and a
-  person reviews and merges them.
-- Verdict: a good fixer, not a keeper. It pairs with option 2: the agentic
-  workflow triages and files, and the coding agent fixes what the workflow can't
-  fix in one step.
+### Cost
 
-**4. Cloud agent sessions started by a coordinator.** The same cloud agent,
-started with `gh agent-task create` or the agent tasks API
-([from the CLI](https://docs.github.com/en/copilot/how-tos/use-copilot-agents/cloud-agent/use-cloud-agent-from-cli),
-[agent tasks API](https://docs.github.com/en/rest/agent-tasks/agent-tasks#start-a-task)).
+- **Runners.** Standard GitHub-hosted runners cost no money on a public
+  repository
+  ([Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)).
+  `keeper.yml`'s jobs take seconds. `keeper-triage` runs only on a full run that
+  failed and still matters, for up to its 20-minute default timeout
+  ([frontmatter](https://github.github.com/gh-aw/reference/frontmatter/)).
+- **Model.** One agent session per real failure, plus one per escalation, billed
+  to the organization's Copilot. With the nightly run, that's at most one or two
+  a day, and none on a green day.
+- **Upkeep.** The agentic workflow is compiled to a lock file (`gh aw compile`)
+  that the workflow lockfile check covers like any other action.
 
-- Identity: the API takes a user's token, not an App's.
-- Reliability: the coordinator still has to notice the failure. If the
-  coordinator is local, this inherits option 1's dependence on one machine.
-- Verdict: useful for the fix, not for watching CI.
+### The other options
 
-**5. Copilot automations.** The published trigger list covers schedules, issue
-and pull request events, and the API. Its live catalog also offered a
-`workflow_run` failure trigger, but the published docs don't confirm it. Shared
-automations act as Copilot
-([about automations](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-automations)).
+| Where                                              | Notices a failure by itself | Acts as                    | Needs a machine awake       | Why not                                                                                                                                                                                                                                                                                        |
+| -------------------------------------------------- | --------------------------- | -------------------------- | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **The maintainer's local coordinator, on a timer** | Only by polling             | The maintainer             | Yes                         | Every issue and pull request carries the maintainer's name; it stops when the laptop sleeps; nobody else sees its state. It's the right escalation layer, not the keeper.                                                                                                                      |
+| **Copilot coding agent, assigned an issue**        | No                          | Copilot, with the assigner | No                          | A good fixer, not a watcher: it works on one branch per task and doesn't update other pull requests ([risks and mitigations](https://docs.github.com/en/copilot/concepts/security-governance-and-network-settings/risks-and-mitigations)). Assigning it programmatically needs a user's token. |
+| **Cloud agent sessions started by a coordinator**  | No                          | The user who started it    | If the coordinator is local | The same agent as above; something else still has to notice the failure ([agent tasks API](https://docs.github.com/en/rest/agent-tasks/agent-tasks#start-a-task)).                                                                                                                             |
+| **Copilot automations**                            | Possibly                    | Copilot                    | No                          | Documented for private and internal repositories only ([availability](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-automations#availability-and-permissions)).                                                                  |
+| **A plain workflow alone, no agent**               | Yes                         | A bot                      | No                          | Moves `stable` and updates branches well, but can't attribute a failure or write a fix. It's the deterministic half of the recommendation.                                                                                                                                                     |
 
-- Blocker: the docs make cloud automations available only in private and
-  internal repositories, so this public repository can't host one
-  ([availability](https://docs.github.com/en/copilot/concepts/agent-capabilities/agent-powered-workflows-and-operations/about-automations#availability-and-permissions)).
-- Verdict: ruled out for now. Revisit if public repositories gain support.
+## Pinning a release
 
-#### Compared
+### What has to hold
 
-| Where                     | Notices a failure by itself | Files the issue, opens a fix or revert | Updates other pull requests' branches | Acts as                    | Needs a machine awake                       |
-| ------------------------- | --------------------------- | -------------------------------------- | ------------------------------------- | -------------------------- | ------------------------------------------- |
-| 1. Maintainer's machine   | Only by polling             | Yes                                    | Yes                                   | The maintainer             | Yes                                         |
-| 2. Agentic workflow       | Yes, on `workflow_run`      | Yes, through safe outputs              | Yes, through a safe output            | A bot                      | No                                          |
-| 3. Coding agent           | No                          | A fix on one branch                    | No                                    | Copilot, with the assigner | No                                          |
-| 4. Coordinator's sessions | No                          | Yes                                    | Through the coordinator               | The user who started it    | If the coordinator is local                 |
-| 5. Copilot automations    | Possibly (unconfirmed)      | Depends on the tools granted           | No such tool listed                   | Copilot                    | No, but not offered for public repositories |
+- Once the owner approves a release's notes, what ships is exactly the code
+  those notes describe, and the notes don't change.
+- Nobody pauses merging. Other maintainers merge whenever they like.
+- If something new must go in, the owner reviews only what was added.
+- The tag stays on `main`'s history: a commit whose own full run passed (0027),
+  which a repository that pins this one to a release tag also needs.
 
-#### Recommendation
+### Recommendation: cut from a known-good commit, merge with a merge commit
 
-- **The keeper's agent is an event-driven agentic workflow (option 2) that acts
-  as a bot.** It starts when a full run on `main` fails. It files or updates the
-  "`main` is red" issue with its attribution. For a clear case, it opens a
-  revert or fix pull request itself. A larger fix goes to Copilot coding agent
-  (option 3). That handoff needs a fine-grained personal access token, scoped to
-  this repository. Until one is set up, the workflow assigns the merge's author
-  instead.
-- **Updating open pull requests' branches is a plain workflow step**, not an
-  agent decision ([mechanical duties](#mechanical-duties-a-workflow)).
-  - The step uses a GitHub App's token, not `GITHUB_TOKEN`. Runs that
-    `GITHUB_TOKEN` starts on a pull request wait for someone to approve them,
-    and the point is to need nobody.
-  - The same App can sign the agentic workflow's pull requests, so their CI
-    starts unattended too. A person still reviews and merges them.
-- **The maintainer's local coordinator (option 1) watches the issue.** It
-  doesn't do the keeper's work. It picks up the "`main` is red" issue, which
-  carries a label, and steps in when:
-  - the issue stays open past the revert threshold;
-  - attribution names several candidates;
-  - a fix needs judgment the bot can't give. The coordinator learns of a red
-    `main` from the issue, so nothing depends on the laptop being awake.
+1. **Cut.** Branch from the commit `stable` points at, or from any `main` commit
+   whose own full run passed: `git switch -c release/0.14.0 <cut>`. Run
+   `npm run tools -- version 0.14.0` there. It folds exactly the fragments the
+   cut holds. The result is one version commit, `V`, whose parent is the cut.
+2. **Approve.** Open the version pull request from that branch. The owner
+   reviews and approves the notes at `V`. Merges to `main` carry on; they can't
+   change `V`.
+3. **Prove `V`.** Start a full run on the branch while its head is `V`:
+   `gh workflow run ci.yml --ref release/0.14.0`. A manual run runs everything
+   (0051).
+4. **Merge with a merge commit.** Once `V`'s run passes, merge the version pull
+   request into `main` with "Create a merge commit", not squash. `V` is then on
+   `main`'s history, unchanged. Fragments that merged after the cut stay in
+   `changelog.d/` for the next release.
+5. **Tag `V`**, by its full commit ID, as today. The Release workflow and the
+   owner's approval in the `release` environment are unchanged.
 
-## Releasing
+What ships is `V`: the cut's code with the approved notes, by construction. A
+merge after the approval can't reach it.
 
-### The flow
+If the merge conflicts, which can happen in a lockfile when a dependency changed
+on `main` after the cut, merge `main` into the release branch. Its head moves
+past `V`, but `V` stays its ancestor, so tag `V`, not the head.
 
-1. Merge the version pull request into `main` like any pull request
-   ([bumping the version](../../maintainers/releasing.md#bumping-the-version)).
-   Nobody stops merging. Its push changes the root `Cargo.toml`, so it runs
-   everything, as today.
-2. When that run passes, the keeper fast-forwards `stable` to the version
-   commit.
-3. Tag the version commit and push the tag, as today. The owner approves the
-   release in the `release` environment, as today.
-4. `release-approval.yml` checks two things, and publishes nothing unless both
-   hold:
-   - the existing check: the tagged commit has a full run that passed;
-   - a new check: `stable` contains the tagged commit (`compare/<sha>...stable`
-     is `identical` or `ahead`).
+If something must go into the release after approval, such as a fix for `V`'s
+failing run, fix it on `main` and cut again from a newer good commit. The owner
+reviews only the entries the new section adds:
+`git diff <old V> <new V> -- CHANGELOG.md`.
 
-### Where the tag sits
+### What changes
 
-The tag sits on the version commit, which is on `main`. `stable` reaches that
-commit before the tag is pushed, so the tag is always reachable from both
-branches. Nothing new needs to merge back anywhere.
+- **`tools/cli/src/lib/release-fragments.ts` and the `release-fragments` gate
+  (`releaseFragmentsPlan` in `tools/cli/src/lib/gates.ts`).** Today a version
+  change fails for any fragment left in `changelog.d/`. The new rule: a version
+  change fails for a leftover fragment only if the new version's section already
+  credits its pull request (each entry credits it as `(#N)`). Fragments that
+  merged after the cut belong to the next release, and pass. At `V` itself,
+  nothing is left over, as today.
+- **`tools version --tag`**, which the release's inputs job runs: also fails if
+  `changelog.d/` at the tagged commit holds any fragment, so every fragment the
+  cut held is in the tag's notes. It still only reads files.
+- **`.github/workflows/release-approval.yml`**: one new check, before
+  publishing, that the tagged commit is a cut's version commit:
+  - its first parent (the cut) is on `main`, and, once `stable` exists, `stable`
+    contains it;
+  - it changes only release files relative to the cut: the manifests and
+    lockfiles `tools version` writes, `CHANGELOG.md`, and deleted fragments.
 
-**If `main` has moved on by then**, nothing changes:
+  The existing check, that the tagged commit has a full run that passed, stays.
+  Step 3's manual run is that run.
 
-- `stable` fast-forwards to the commit whose run passed, not to `main`'s head.
-  Later merges are after the release and don't affect it.
-- If a later run already advanced `stable` past the version commit, `stable`
-  still contains it. Tag it all the same.
+- **`.github/workflows/ci.yml`: unchanged.** It still runs on pushes to `main`,
+  pull requests, manual runs and the nightly schedule. The merge commit's push
+  changes the root `Cargo.toml`, so it runs everything, which also lets `stable`
+  advance past the release.
+- **`.github/workflows/release.yml`: unchanged.** It still runs on version tags.
+- **The "Release tags" rulesets: unchanged.** Maintainers still create `v*.*.*`
+  tags, and nobody moves or deletes them.
+- **The repository's merge settings.** Allow merge commits, and add `merge` to
+  the `main` ruleset's allowed merge methods. Squash stays the default, and only
+  version pull requests use a merge commit. GitHub can't restrict a merge method
+  to some pull requests, so the `release-fragments` job on `main`'s push also
+  warns about a merge commit whose second parent isn't a version commit.
+- **[Releasing](../../maintainers/releasing.md#cutting-a-release)**: the steps
+  above replace "Cutting a release" steps 1 to 3, and the advice to merge the
+  version pull request quickly goes away.
 
-**If the version commit's own run fails**:
+### Alternatives
 
-1. Fix forward on `main`.
-2. Fold any fragments that merged since into the same release section, with
-   `npm run tools -- version <the same version>` in a follow-up pull request.
-   [Cutting a release](../../maintainers/releasing.md#cutting-a-release) already
-   describes this step.
-3. Tag that commit once it has a passing full run and `stable` contains it,
-   never before.
-   - If no keeper run landed on it, start one without a tag. If `main` still
-     points at it, run `gh workflow run ci.yml --ref main`.
-   - Otherwise, push a temporary branch at the commit and run the workflow on
-     that branch. Delete the branch afterward.
-   - When the run passes, the keeper advances `stable` to the commit (or
-     `stable` is already past it). Then tag it.
+- **A version pull request that merges only if `main` hasn't moved since the
+  approval**, with re-approval of the added entries otherwise. It pins the code,
+  but with several maintainers merging, the version pull request keeps losing
+  the race, which is a freeze again. It also costs a full run per attempt.
+- **A release branch whose version commit is tagged off `main`, then
+  squash-merged back** with a gate that knows the cut. It pins code and notes
+  the same way, but the tag is never on `main`'s history. That needs a new
+  record superseding 0027's "a `main` commit" rule, `stable` would never contain
+  a release, and a repository that requires its pin of a release to be on `main`
+  would have to change its rule. The recommendation gets the same pinning with a
+  merge commit instead.
+- **Today's flow, folding again whenever a fragment merges.** The notes change
+  after the approval, the owner reviews them again, and in practice merges
+  pause. That's the problem.
+- **Building the notes at tag time, from the tag's fragments.** The owner could
+  approve a preview, but the code still ships from whatever `main` holds when
+  the version commit lands, so it pins nothing.
 
-### What this changes for a release, and what it doesn't
+## Rejected topologies
 
-- **Unchanged.** A release waits only for its own commit, and merges after the
-  version commit can't delay it. That's already true:
-  [cutting a release](../../maintainers/releasing.md#cutting-a-release) lets
-  merges continue, and the approval checks only the tagged commit. Any freeze
-  today is informal.
-- **Changed.** Every red full run has an owner: it's attributed and has a fix
-  under way. That happens before release day, not during it, so the maintainer
-  no longer drives `main` to green, or holds merges, to release.
-- **Changed.** `stable` names the newest commit known good everywhere. "Is
-  `main` releasable right now?" has an answer without reading CI: it is when
-  `stable` equals `main`. That's the best moment to merge the version pull
-  request.
-- **Changed.** The rule that a release is tagged on a known-good commit is
-  enforced in one place: `stable` contains the tagged commit.
-- **Unchanged.** A break merged _before_ the version commit still has to be
-  fixed before that release. `stable` doesn't remove that. Finding breaks sooner
-  shortens the wait, which is the reason to add full runs. Fully decoupling a
-  release from what merged before it needs a release commit off `main`, which
-  the alternatives below reject.
-
-## Alternatives
-
-- **Mirror topology: `main` always green, `develop` as the working branch.**
-  Logically the same as this proposal, with the names swapped. Rejected:
-  - GitHub's default branch decides what pull requests target and what the front
-    page shows, so `develop` would have to become the default branch anyway.
-  - Everything already keys on `main`:
-    - the 58 open pull requests;
-    - CI triggers (`ci.yml` and `projections.yml` on push to `main`,
-      `schemas-pages.yml` and `tag-go-module.yml` dispatched on `main`);
-    - the `main` ruleset (it targets the default branch);
-    - CONTRIBUTING and agents' session briefs;
-    - the rule in a repository that embeds this one that its pin must be on
-      `main`.
-  - Renaming would cost about ten times this migration and gain nothing.
-- **A release branch per version.** Every fix a release needs lands twice, on
-  `main` and on the release branch. Release notes and fragments would split
-  between them.
+- **`main` always green, with `develop` as the working branch.** Logically the
+  same as `stable` with the names swapped. GitHub's default branch decides what
+  pull requests target and what the front page shows, and the open pull
+  requests, CI triggers, rulesets, contributing guide, agents' instructions and
+  a pinning repository's rules all key on `main`. Renaming costs far more and
+  gains nothing.
+- **A long-lived release branch per version line.** Every fix lands twice. The
+  cut above is short-lived: it holds one version commit and merges back.
 - **A merge queue.** Rejected in
-  [0027](../../../.decisions/0027-no-merge-queue.md) for its cost: a second CI
-  run for every pull request, two or three merges an hour, and pull requests
-  dropped over flaky tests. Batched full runs on `main`, even every four hours,
-  check every merge since the last one for a fraction of that.
-- **Tagging a version commit built on `stable`, off `main`.** Doing so decouples
-  a release from breaks merged before it. Rejected:
-  - The tag would be on neither long-lived branch.
-  - `main` would need its own copy of the version bump, and fragments merged
-    between `stable` and `main` would land in one branch's notes but not the
-    other's.
-  - The embedding repository's pin rule would break.
-- **Every platform on every pull request.** Rejected in
-  [0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)
-  for cost: about ten times what its value justified.
-- **No change, with an informal freeze before each release.** That's what this
-  proposal removes the need for. A freeze holds every contributor for the
-  slowest platform's fix.
-
-## Costs
-
-### CI minutes
-
-A full run is about 1,200 job-minutes:
-
-| Runner  | Job-minutes |
-| ------- | ----------- |
-| Linux   | 750 to 800  |
-| macOS   | about 270   |
-| Windows | about 170   |
-
-The figures come from the passing manual run
-[51015857545](https://github.com/githubnext/projections/actions/runs/51015857545)
-and the December 26 nightly run.
-
-| Schedule                         | Full runs a day | Job-minutes a day |
-| -------------------------------- | --------------- | ----------------- |
-| Decided: the nightly run         | 1               | about 1,200       |
-| Option: every four hours         | up to 6         | up to 7,200       |
-| Option: every two hours          | up to 12        | up to 14,400      |
-| Before 0051, for comparison only | –               | about 395,000     |
-
-As decided, the keeper adds no full runs, so its CI cost is nothing beyond
-today's. If runs every four hours are added later, skipped runs make the real
-number lower: on a day with seven merges, as on December 25, most would be
-skipped. That option adds at most about 6,000 job-minutes a day, under 2% of
-what CI cost before 0051. About 450 minutes of each run is macOS and Windows,
-which bill at higher rates.
-
-The agent's cost is one session per red run, plus a short scheduled check.
-
-### If `main` stays red for days
-
-- `stable` stops moving, so releases wait for the fix, as they do today.
-  Development doesn't stop: pull requests keep merging into `main`.
-- Pull requests whose plans run the broken platform are red for a reason that
-  isn't theirs, as [#1695](https://github.com/githubnext/projections/pull/1695)
-  and [#1711](https://github.com/githubnext/projections/pull/1711) were. The
-  keeper's issue names the cause. Its branch updates pick up the fix as soon as
-  it lands.
-- A second failure can land while the first is open. `stable` waits for a run
-  where both are fixed. Each failure gets its own issue and fix.
-- After 24 hours on the same failure, the keeper proposes a revert. A long red
-  then costs one reverted change, not a frozen branch.
-- Only a run's first attempt counts, so re-running a flaky failure can't qualify
-  a commit (0014). It doesn't keep a flaky test out of `stable`: the test can
-  fail on one commit and pass on the next commit's first run, and `stable` then
-  advances. The test stays tracked in its issue and in
-  [flaky tests](../../maintainers/flaky-tests.md) until it's fixed.
+  [0027](../../../.decisions/0027-no-merge-queue.md) for its cost.
 
 ## Migration
 
-The order matters: `stable` must exist before the approval checks it, and the
-docs change when the keeper starts.
-
 ### This repository
 
-- [ ] Create the keeper's GitHub App. Give it contents and pull requests write,
-      issues write and Actions read on this repository alone. Keep its private
-      key in a `keeper` environment, restricted to the default branch, with no
-      required reviewers.
-- [ ] Create `stable` at the newest `main` commit with a passing full run.
-- [ ] Add a ruleset for `refs/heads/stable`. It blocks deletion and non-fast-
-      forward updates and restricts updates. Its only bypass actor is the
-      keeper's App.
-- [ ] Add the keeper's workflow:
-  - a `workflow_run` trigger on the Projections workflow that advances `stable`
-    and closes the "`main` is red" issue, as described under
-    [mechanical duties](#mechanical-duties-a-workflow);
-  - the step that updates open pull requests' branches after a red spell;
-  - a scheduled check of open "`main` is red" issues, at least daily, which
-    starts the agent's escalation past the threshold;
-  - later, only if breaks keep surviving a day, a schedule of extra full runs on
-    `main` that skips a head that already has one.
-- [ ] Keep the nightly `schedule` in `ci.yml`: the keeper works from it.
-- [ ] Add the keeper's agentic workflow (gh-aw), with its compiled lock file and
-      the workflow lockfile updated:
-  - it triggers on a full run on `main` whose `ci-ok` failed, and on the
-    keeper's escalation check;
-  - its safe outputs are `create-issue`, `update-issue`, `add-comment` and
-    `create-pull-request`, signed by the keeper's App;
-  - optionally, `assign-to-agent`, which needs a fine-grained personal access
-    token scoped to this repository.
-- [ ] Add the "`main` is red" label that the issue carries and the maintainer's
-      coordinator watches, and a flaky label for issues that stay open until a
-      flaky test is fixed.
-- [ ] `release-approval.yml`: add the check that `stable` contains the tagged
-      commit, after the existing full-run check. Its errors name the keeper and
-      what to run. They no longer say to run CI on the tag, since a tag now
-      comes after `stable` reaches its commit.
-- [ ] `docs/maintainers/releasing.md`:
-  - "Cutting a release", steps 1 to 3: the flow above, and that nobody holds
-    merges;
-  - "Repository settings": the `stable` ruleset, the keeper's App and its
-    environment.
-- [ ] `docs/maintainers/merging.md`: "The decision" says releases come from
-      `stable`, and "When to revisit" is updated.
-- [ ] `CONTRIBUTING.md` ["What CI runs"](../../../CONTRIBUTING.md#what-ci-runs):
-  - the paragraph after the table says the keeper attributes a platform break a
-    full run finds, and `stable` holds the last good commit.
-- [x] Accept [0099](../../../.decisions/0099-releases-from-stable.md), with 0027
-      superseded and 0051's release implication pointing at 0099 (done in
-      [#1864](https://github.com/githubnext/projections/pull/1864)).
-- [ ] Leave `schemas-pages.yml`, `tag-go-module.yml` and `move-major-tag.yml` as
-      they are. They run on the default branch or the release tag, and neither
-      changes.
+- [ ] Create the keeper's GitHub App, with the permissions above, installed on
+      this repository alone. Keep its private key in a `keeper` environment
+      restricted to the default branch, with no required reviewers.
+- [ ] Create `stable` at the newest `main` commit with a passing full run, and a
+      ruleset for `refs/heads/stable` that blocks deletion and non-fast-forward
+      updates and restricts updates, with the App as its only bypass actor.
+- [ ] Add `keeper.yml` (the deterministic steps and the daily escalation check).
+- [ ] Add `keeper-triage.md` and its compiled lock file, with the safe outputs
+      and threat detection above, and update the workflow lockfile.
+- [ ] Add the "`main` is red" and flaky labels.
+- [ ] For pinning a release: the `release-fragments` rule,
+      `tools version --tag`, the `release-approval.yml` check, the merge
+      settings and
+      [releasing](../../maintainers/releasing.md#cutting-a-release), as listed
+      under [what changes](#what-changes).
+- [ ] Update the [procedure](../../maintainers/stable-branch.md) as each part
+      lands.
 
 ### A repository that embeds this one
 
-- [ ] The pin rule ("the pin is on public `main`") still holds, because `stable`
-      is on `main`. Decide whether deploys should pin to `stable` or a release
-      tag instead of any `main` commit.
-- [ ] The release checklist's "nothing is tagged until `main`'s own full run at
-      the version commit is green" becomes "until `stable` contains the version
-      commit". The owner still approves each release.
-- [ ] Session briefs and coordinator instructions that say to wait for `main` to
-      be green, or to freeze merges, before releasing.
-- [ ] The maintainer's coordinator watches the "`main` is red" issue and
-      escalates from it, rather than polling CI itself.
+- [ ] Its rule that a pin is on this repository's `main` still holds: `stable`
+      and every release tag are on `main`'s history.
+- [ ] Its release checklist: cut from `stable`, approve the notes on the version
+      pull request, merge it with a merge commit, then tag the version commit.
+- [ ] Its coordinator watches the "`main` is red" label and escalates from it,
+      rather than polling CI.
 
 ### Rollback
 
-Delete the keeper's workflows. Drop the approval's `stable` check, and delete
-the branch, its ruleset and the keeper's App. Nothing else depends on `stable`.
+Delete the keeper's workflows, the `stable` branch, its ruleset and the App.
+Restore squash-only merges and the strict `release-fragments` rule. Nothing else
+depends on them.
 
 ## Open questions
 
-1. **When to add full runs.** The decision keeps the nightly run as the minimum.
-   Runs every four hours, or two, find breaks sooner. What should count as
-   breaks surviving a day often enough to add them?
-2. **Where the keeper's agent runs.** An agentic workflow acting as a bot is
-   recommended, with the maintainer's coordinator as escalation
-   ([where the agent runs](#where-the-agent-runs)). Is that the right split?
-3. **Handing fixes to Copilot coding agent.** It needs a fine-grained personal
-   access token, which acts as a user. Whose token should it be, or should the
-   keeper assign the merge's author instead?
-4. **The revert threshold.** Should it be 24 hours, or a number of red runs? And
-   should the keeper open the revert, or only propose it in the issue?
-5. **Bisecting.** When attribution can't narrow to one merge, should the
-   Projections workflow gain a manual input that runs only the failed jobs, so
-   the keeper can test each candidate cheaply?
-6. **The name.** `stable` reads well but collides with "stable release" and
-   Rust's stable toolchain. Alternatives are `green` and `releasable`.
+1. **Rolling CI.** Whether to start full runs whenever the runners are free, and
+   how to tell that they are
+   ([tradeoffs](../../maintainers/stable-branch.md#how-often-full-runs-happen)).
+2. **Handing fixes to Copilot coding agent.** It needs a user's fine-grained
+   token. Whose, or should the issue keep naming a person?
+3. **The revert threshold.** A day, or a number of red runs? And should the
+   agent open the revert, or only propose it in the issue?
+4. **A helper for the cut.** Should `tools version` take `--at <commit>` and
+   refuse a commit without a passing full run, rather than relying on the
+   maintainer to branch from the right one?
+5. **The name.** `stable` collides with "stable release" and Rust's stable
+   toolchain. Alternatives are `green` and `releasable`.

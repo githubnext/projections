@@ -78,7 +78,7 @@ CI runs less than everything except where everything is needed:
 
 We accept that a break only macOS, Windows or WebKit shows is caught by the
 nightly run rather than before merging, and that `main` may be red until it's
-fixed, as it may between full runs ([0099](0099-releases-from-stable.md)).
+fixed, as it may between releases ([0027](0027-no-merge-queue.md)).
 
 ## Why
 
@@ -93,10 +93,10 @@ same whether found before merging or the next morning.
 ## Implications
 
 - A release is still tagged only from a commit whose own full run passed
-  ([0099](0099-releases-from-stable.md)): the version bump's push runs
-  everything, and the release approval (`release-approval.yml`) fails unless the
-  tagged commit has a full Projections run whose `ci-ok` passed. Without one,
-  run the workflow on the release's tag.
+  ([0027](0027-no-merge-queue.md)): the version bump's push runs everything, and
+  the release approval (`release-approval.yml`) fails unless the tagged commit
+  has a full Projections run whose `ci-ok` passed. Without one, run the workflow
+  on the release's tag.
 - A change whose risk is on one platform should carry `ci:platforms`, or extend
   the `platform-dependent` condition, rather than wait for the nightly run.
 - When the nightly run fails on one platform, fix it forward like any red
@@ -112,5 +112,4 @@ same whether found before merging or the next morning.
   CLI's process supervision or the GitHub Action would merge untested on the
   platforms it's most likely to break.
 - A merge queue running the platforms before merging: rejected for its own
-  reasons in [0027](0027-no-merge-queue.md), kept in
-  [0099](0099-releases-from-stable.md).
+  reasons in [0027](0027-no-merge-queue.md).

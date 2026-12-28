@@ -271,7 +271,10 @@ first release:
    the tagged commit has none (it isn't the bump's commit, or that run failed),
    run the Projections workflow on the tag
    (`gh workflow run ci.yml --ref v0.2.0`) and re-run the approval once it
-   passes.
+   passes. The newest commit known to have passed one is the one
+   [the `stable` branch](stable-branch.md) tracks; a proposal to cut releases
+   from it, so a release's code and notes are pinned once approved, is in
+   [pinning a release](../design/proposals/stable-branch.md#pinning-a-release).
 3. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
    maintainers and prevent moving or deleting tags afterward:
 

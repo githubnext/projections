@@ -204,8 +204,7 @@
               "packages/extractors/sdk/src/process**",
               "packages/extractors/sdk/src/tools**",
               "packages/extractors/sdk/src/paths.rs",
-              "packages/extractors/swift-api/src/locations.rs",
-              "packages/extractors/swift-public-api/tests/swift.rs",
+              "packages/extractors/swift-api/**",
               "packages/extractors/sdk-java/extractor/src/main/java/**/Windows*.java",
               "packages/extractors/sdk-java/extractor/src/test/java/**/WindowsArgumentsTest.java",
               "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
@@ -338,7 +337,7 @@
               {"if": "os-specific"},
               {"if": "java-os-specific"},
               {"if": "swift-os-specific"},
-              {"changes": ["packages/extractors/sdk-elixir/**"]}
+              {"changes": ["packages/extractors/sdk-elixir/**", "packages/extractors/swift-api/**"]}
             ]
           },
           "with": {"os": "macos-latest", "part": "checks node"}

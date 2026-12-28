@@ -1432,6 +1432,7 @@ dependencies = [
  "projections-extractor-catalog",
  "projections-extractor-go-support",
  "projections-extractor-sdk",
+ "projections-extractor-swift-runtime",
  "projections-rules-yaml",
  "projections-tokens",
  "rand 0.9.5",
@@ -2602,17 +2603,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-swift-api"
-version = "0.13.0"
-dependencies = [
- "anyhow",
- "projections-extractor-sdk",
- "projections-extractor-swift-support",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-swift-package-dependencies"
 version = "0.13.0"
 dependencies = [
@@ -2640,9 +2630,19 @@ version = "0.13.0"
 dependencies = [
  "anyhow",
  "projections-extractor-sdk",
- "projections-extractor-swift-api",
+ "projections-extractor-swift-runtime",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "projections-extractor-swift-runtime"
+version = "0.13.0"
+dependencies = [
+ "anyhow",
+ "projections-extractor-python-support",
+ "projections-extractor-sdk",
+ "serde_json",
 ]
 
 [[package]]

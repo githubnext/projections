@@ -80,6 +80,25 @@ fn go() -> bool {
             )
 }
 
+/// Whether Swift 6.4 or newer, which builds and runs `swift-public-api`'s program, is on PATH.
+fn swift() -> bool {
+    let Ok(output) = Command::new("swift").arg("--version").output() else {
+        return false;
+    };
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let Some((_, version)) = said.split_once("Swift version ") else {
+        return false;
+    };
+    let mut parts = version.split(|character: char| !character.is_ascii_digit());
+    let mut number = || parts.next().and_then(|part| part.parse::<u64>().ok());
+    let (major, minor) = projections_extractor_swift_runtime::MINIMUM_SWIFT;
+    output.status.success() && (number(), number()) >= (Some(major), Some(minor))
+}
+
 fn node() -> bool {
     Command::new("node")
         .arg("--version")
@@ -213,7 +232,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("swift-package-dependencies", json!({"root": "swift"})),
         ("xcode-modules", json!({"projects": ["xcode/Harbor.xcodeproj"]})),
         ("openrewrite-data-tables", json!({"tables": "openrewrite"})),
-        ("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})),
         ("nuget-dependencies", json!({"assetsPaths": ["nuget/nuget/project.assets.json"]})),
         ("python-dependencies", json!({"root": "python"})),
         ("bundler-dependencies", json!({"lockfile": "bundler/Gemfile.lock"})),
@@ -295,6 +313,9 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         // The fixture server, a dependency-free Node script, started by its own command.
         copy(&fixtures("mcp-server").join("notes/after"), &root.join("mcp"));
         cases.push(("mcp-server", json!({"command": ["node", "server.mjs"], "directory": "mcp"})));
+    }
+    if swift() {
+        cases.push(("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})));
     }
     if go() {
         cases.push(("go-orm-schema", json!({"paths": ["go-orm"]})));

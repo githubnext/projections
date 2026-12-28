@@ -27,5 +27,8 @@ export const extendingHeading = /^##\s+Extending\b/mu
 /** The Python extractors' directory, whose distributions publish the Python built-ins' libraries and programs. */
 export const pythonExtractors = 'packages/extractors/sdk-python'
 
-export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py'}
+/** The Swift SDK's modules, public API to a Swift built-in's entry. */
+export const swiftSdkModules = ['ProjectionsExtractor', 'ProjectionsExtractorTesting']
+
+export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py', swift: '.swift'}
 export const scriptFile = /\.[cm]?[jt]sx?$/u

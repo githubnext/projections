@@ -30,6 +30,7 @@ first.
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
+| `swift-runtime/` | Interim: builds and runs the Swift built-ins' programs with the machine's Swift, until they publish from their mirror ([Swift runtime](swift-runtime/README.md)) |
 
 Built-in extractors are deterministic: the same revision produces the same
 extraction, in a stable order, from declared or resolved structure rather than
@@ -118,6 +119,8 @@ verifies it on every use (see
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish to PyPI ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)) |
+| `helpers/swift-sdk` | `sdk-swift`'s manifest and the targets it declares, the Swift extractor SDK that custom Swift extractors and the Swift built-ins' package build with ([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)) |
+| `helpers/swift-extractors` | `swift-api`'s manifest and the targets it declares, the Swift built-ins' library and programs, which the machine's Swift builds, until they publish from their mirror ([0106](../../.decisions/0106-swift-extractors-bundled-until-their-mirror-publishes.md)) |
 | `helpers/java-programs` | The Java built-ins' programs (`projections-spring-di.jar`, first-party code only: the Java SDK, `projections-spring`, whose resources hold the helper's Java source the project's own JDK compiles, and the entry), built by `sdk-java/scripts/publish.mjs` and run with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 
@@ -146,7 +149,7 @@ The table below says what each needs in this release.
 | `typescript-public-api` | Node.js 20+ and the repository's own installed `typescript` 5.x/6.x (or `@typescript/typescript6` beside TypeScript 7) ([TypeScript support](typescript-support/README.md)) |
 | `effect-di` | Node.js 20+, the repository's own installed `typescript` 5.x/6.x and Effect 3 declarations ([Effect](effect-di/README.md)) |
 | `nestjs-di` | Node.js 20+, the repository's own installed `typescript` 5.x/6.x and `@nestjs/core` 9.3+ ([NestJS](nestjs-di/README.md)) |
-| `swift-public-api` | The package's Swift toolchain 5.9+, which builds it, when not importing symbol graphs ([Swift public API](swift-public-api/README.md)) |
+| `swift-public-api` | Swift 6.4+ on `PATH`, outside the repository, which builds and runs its program (not at a revision without the package or the graphs it reads), and, to dump the graphs, the package's Swift toolchain 5.9+. Before this release, importing graphs needed nothing ([Swift public API](swift-public-api/README.md), [0092][0092]) |
 | `go-public-api` | Go 1.24+ ([Go public API](go-public-api/README.md), [Go support](go-support/README.md)) |
 | `go-request-flows` | Go 1.24+; it type-checks the module and never runs it ([Go request flows](go-request-flows/README.md), [Go support](go-support/README.md)) |
 | `rust-public-api` | The project's Cargo with a nightly toolchain for rustdoc JSON format 61 ([Rust public API](rust-public-api/README.md)) |

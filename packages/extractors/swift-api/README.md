@@ -1,36 +1,36 @@
 ---
-description: "The core of swift-public-api, public so a team composes its own API conventions on top"
+description: "The core of swift-public-api, a Swift package, public so a team composes its own API conventions on top"
 ---
 
 # Swift API
 
-`projections-extractor-swift-api` is the core of the
+`ProjectionsSwiftAPI` is the core of the
 [`swift-public-api`](../swift-public-api/README.md) built-in, public so a team
-can encode its own API conventions on top of it rather than fork it. The
-built-in is this crate's default composition:
+can encode its own API conventions on top of it rather than fork it. It is a
+SwiftPM package, `projections-swift-api`, depending on the
+[Swift extractor SDK](../sdk-swift/README.md) and Foundation alone, for Swift
+6.4 or newer. Its executable product `swift-public-api` is the built-in, the
+library's default composition:
 
-```rust
-projections_extractor_swift_api::extract(cx, projections_extractor_swift_api::defaults)
+```swift
+import ProjectionsSwiftAPI
+
+SwiftAPI.run(SwiftAPI.defaults)
 ```
 
-An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `run`:
+An extension is a custom extractor in Swift: the same composition with stages of
+its own, run as an extractor process by `SwiftAPI.run`:
 
-```rust
-fn main() -> std::process::ExitCode {
-    projections_extractor_swift_api::run(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored()]))
-}
+```swift
+SwiftAPI.run { try SwiftAPI.defaults($0).before(SwiftAPI.stageDeclarations, underscored) }
 ```
 
-It uses [`swift-support`](../swift-support/README.md) to read the package
-manifest and the [Rust extractor SDK](../sdk/README.md). Add it from this
-repository at the release of the Projections that runs it:
-
-```toml
-[dependencies]
-projections-extractor-swift-api = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
-projections-extractor-sdk = { git = "https://github.com/githubnext/projections", tag = "v<version>" }
-```
+Until the package publishes from its mirror repository
+(`githubnext/projections-swift-api`), the CLI ships it and builds the built-in's
+program with the machine's Swift
+([0106](../../../.decisions/0106-swift-extractors-bundled-until-their-mirror-publishes.md));
+a team's extractor depends on it by path, from a checkout of this repository at
+the release of the Projections that runs it.
 
 ## The core
 
@@ -38,43 +38,47 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   one per module and one per module it extends: each symbol with its identifier,
   path, names, declaration fragments, access level and location, and the
   relationships between them (`memberOf`, `conformsTo`, `inheritsFrom`,
-  `defaultImplementationOf`, ...).
-- `api(graphs, modules, sources)` converts the public symbols of `modules` in
-  `graphs` into `api/v0`: a module entity each, and a declaration for each
-  symbol, contained by its module or the type it is a member of, with the
+  `defaultImplementationOf`, ...). The library keeps them as the SDK's
+  `JSONValue`s, as the compiler wrote them.
+- The declarations stage converts the public symbols of the modules read into
+  `api/v0`: a module entity each, and a declaration for each symbol, contained
+  by its module or the type it is a member of, with the
   [contract facts](../../../docs/reference/schemas/api.md#contract). `Sources`
   says where the package's files are, for evidence.
-- `retain_symbols(graphs, keep)` leaves out the symbols `keep` rejects, in any
-  graph, and what can't be part of the API without them (their members,
+- `SwiftAPI.retainSymbols(&graphs, keep)` leaves out the symbols `keep` rejects,
+  in any graph, and what can't be part of the API without them (their members,
   extensions and requirements, and the default implementations of a rejected
   requirement, which would otherwise stand in its place), with every
   relationship from or to them. A stage leaves declarations out of the API with
-  it. `declared_name(symbol)` is the name a symbol declares, its path's last
-  component: a symbol's title can be qualified (`Box.Element`).
-- `declaring_module(symbol)` is the module that declares a symbol, read from its
-  precise identifier as Swift demangles it: the module of the innermost
+  it. `SwiftAPI.declaredName(symbol)` is the name a symbol declares, its path's
+  last component: a symbol's title can be qualified (`Box.Element`).
+- `SwiftAPI.declaringModule(symbol)` is the module that declares a symbol, read
+  from its precise identifier as Swift demangles it: the module of the innermost
   extension it's in (`Facade` in
   `s:20FoundationNetworking10URLSessionC6FacadeE…`, word substitutions and
   Punycode identifiers included, and a constrained extension's module before its
   generic signature), else the module the identifier starts in; none when the
   identifier doesn't say (C and Objective-C declarations, extension blocks of
   conformances alone, an identifier Swift's demangler wouldn't read).
-- `leave_out_reexported(graphs, package, located)` leaves out the symbols
-  declared outside the `package`'s modules (where the identifier doesn't say,
-  those at a location `located` doesn't accept), keeping members of the
+- `SwiftAPI.leaveOutReexported(&graphs, package:located:)` leaves out the
+  symbols declared outside the `package`'s modules (where the identifier doesn't
+  say, those at a location `located` doesn't accept), keeping members of the
   package's own whose identifiers don't name another module. It moves the
   package's members and conformances of the types it leaves out to extension
   blocks and returns the modules each module re-exports from outside the
   package. The re-exports stage runs it with the project's files; a team that
   wants the re-exported declarations as the package's drops the stage
-  (`without(STAGE_REEXPORTS)`).
+  (`without(SwiftAPI.stageReexports)`).
+
+Strings compare, hash and sort by their UTF-8 bytes throughout, never by Swift's
+canonical equivalence, so IDs and their order are what the Engine sees.
 
 ## Stages
 
-A `Stage` is a named step over the `Database` stages share: the extractor's
-context (`cx`), the symbol `graphs`, the `modules` whose declarations are the
-API, the `sources`, and the `entities`, `relationships` and more `metadata`.
-`defaults(options)` is, in order:
+A `Stage<SwiftAPI.Database>` is a named step over the database stages share: the
+extractor's `request`, the symbol `graphs`, the `modules` whose declarations are
+the API, the `sources`, and the `entities`, `relationships` and more `metadata`.
+`SwiftAPI.defaults(options)` is, in order:
 
 | Stage                           | What it does                                                                                                          |
 | ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -83,19 +87,21 @@ API, the `sources`, and the `entities`, `relationships` and more `metadata`.
 | `swift-public-api/declarations` | Converts the modules' public symbols into declarations with their contract facts.                                     |
 
 Each stage has a factory that makes it:
-`graphs_stage(package, graphs, modules)`, `reexports()` and `declarations()`.
-`defaults(options)` builds the pipeline from them, giving the graphs stage its
-part of `Options`, the package's directory (`package`), where the symbol graphs
-come from (`graphs`, a `Graphs`: imported, or dumped with a Swift executable and
-scratch directory) and the modules (`modules`), which `options(definition)`
-reads once from the definition's inputs; no stage reads the inputs while it
-runs. The graphs stage checks them as the inputs are.
+`SwiftAPI.graphs(package:graphs:modules:)`, `SwiftAPI.reexports()` and
+`SwiftAPI.declarations()`. `SwiftAPI.defaults` builds the pipeline from them,
+giving the graphs stage its part of `Options`, the package's directory
+(`package`), where the symbol graphs come from (`graphs`, a `Graphs`: imported,
+or dumped with a Swift executable and scratch directory) and the modules
+(`modules`), which `Options(definition:)` reads once from the definition's
+inputs; no stage reads the inputs while it runs. The graphs stage checks them as
+the inputs are.
 
-Compose with `before`, `after`, `replace` and `without`, by stage name. A
-composition that names a stage it doesn't have, or has two stages with one name,
-fails, naming the stages it has. Leave symbols out of the API, or change them,
-before `declarations`; annotate the declarations after it. A revision without
-the package (or the graphs) has no graphs, and its extraction is absent.
+Compose with the SDK's `Pipeline`: `before`, `after`, `replacing(_:with:)` and
+`without`, by stage name. A composition that names a stage it doesn't have, or
+has two stages with one name, fails, naming the stages it has. Leave symbols out
+of the API, or change them, before `declarations`; annotate the declarations
+after it. A revision without the package (or the graphs) has no graphs, and its
+extraction is absent.
 
 ## Extending
 
@@ -104,31 +110,35 @@ shouldn't use, so packages mark such declarations by convention: a leading
 underscore, as the standard library does. The built-in shows them as API. This
 stage leaves them out, with every relationship to them:
 
-```rust
-use projections_extractor_swift_api::{STAGE_DECLARATIONS, Stage, declared_name, defaults, retain_symbols};
+```swift
+import ProjectionsExtractor
+import ProjectionsSwiftAPI
 
-fn underscored() -> Stage {
-    Stage::new("underscored", |database| {
-        retain_symbols(&mut database.graphs, |symbol| !declared_name(symbol).starts_with('_'));
-        Ok(())
-    })
+let underscored = Stage<SwiftAPI.Database>("underscored") { database in
+    SwiftAPI.retainSymbols(&database.graphs) { !SwiftAPI.declaredName($0).hasPrefix("_") }
 }
 
-fn main() -> std::process::ExitCode {
-    projections_extractor_swift_api::run(|options| defaults(options).before(STAGE_DECLARATIONS, [underscored()]))
-}
+SwiftAPI.run { try SwiftAPI.defaults($0).before(SwiftAPI.stageDeclarations, underscored) }
 ```
 
-[`tests/extend.rs`](tests/extend.rs) is the built-in's extension conformance
-test: it composes this stage on top of the default and checks that the
-extraction is the built-in's without the underscored declaration and what refers
-to it.
+[`ExtendTests.swift`](Tests/ProjectionsSwiftAPITests/ExtendTests.swift) is the
+built-in's extension conformance test: it composes this stage on top of the
+default and checks that the extraction is the built-in's without the underscored
+declaration and what refers to it.
 
 ## Tests
 
 ```sh
-cargo test -p projections-extractor-swift-api
+swift test
 ```
 
-The built-in's output, pinned on its fixtures, is
-[`swift-public-api`](../swift-public-api/README.md#tests)' test.
+The tests read [`swift-public-api`](../swift-public-api/README.md#tests)'
+fixtures. `OutputTests` pins the extraction (or failure) the built-in writes for
+each fixture and input in its `tests/fixtures/goldens`, byte for byte as Rust's
+`serde_json` writes them, members in byte order of their names: the goldens the
+Rust built-in wrote before it moved to Swift. `ExtractionTests` imports the
+fixtures' graphs, compares `after` with `after.expected.json` and each package
+with its `package.expected.json`, and stands in for `swift` to check the
+commands the graphs stage runs, a dump that fails after writing the graphs, and
+a failed build's report. Regenerate the golden files with
+`PROJECTIONS_UPDATE_GOLDEN=1 swift test`.

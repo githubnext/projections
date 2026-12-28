@@ -1,0 +1,249 @@
+//! Interim, until the Swift built-ins' package publishes from its mirror repository
+//! (`.decisions/0106-swift-extractors-bundled-until-their-mirror-publishes.md`): the bridge from a Rust built-in to its
+//! Swift extractor, deleted when they move out of the CLI.
+//!
+//! A Swift built-in is a program, an executable product of its library's package (`packages/extractors/swift-api`'s
+//! `swift-public-api`), composing the library's defaults as a team's own extractor composes them. SwiftPM builds a
+//! package from its source, so the CLI embeds the package's source beside the Swift extractor SDK's
+//! (`helpers/swift-extractors`, `helpers/swift-sdk`), and [`run`] builds its program with the machine's Swift (the
+//! first `swift` on `PATH` outside the examined repository, never one the repository controls), in release mode, into
+//! a build directory of its own kept across runs, then runs it with the request on stdin. The package depends on the
+//! SDK by the path `PROJECTIONS_SWIFT_SDK` names, as a custom extractor's starter does
+//! (`.decisions/0091-sdks-bundled-until-their-registry-publishes.md`). The build runs in an environment of the
+//! extractor's base variables alone, without the definition's grants; the program gets those, as any extractor does.
+//! Its extraction is read again here with `serde_json`, its exact numbers as the numbers they are
+//! (`numbers::read_written`), so its numbers are what a Rust built-in writes.
+
+use anyhow::{Context as _, Result};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use serde_json::{Value, json};
+use std::collections::BTreeMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
+use std::path::{Path, PathBuf};
+
+/// Where an installed distribution keeps the Swift extractor SDK's package, relative to its helper directory.
+pub const SDK_ASSET: &str = "helpers/swift-sdk/projections-swift";
+
+/// Where an installed distribution keeps the Swift built-ins' package, relative to its helper directory.
+pub const EXTRACTORS_ASSET: &str = "helpers/swift-extractors/swift-api";
+
+/// The variable the built-ins' manifest reads the SDK's directory from.
+pub const SDK_VARIABLE: &str = "PROJECTIONS_SWIFT_SDK";
+
+/// The program that builds and runs a built-in's program, found on `PATH`.
+pub const SWIFT: &str = "swift";
+
+/// The oldest Swift the SDK and the built-ins' package build with (`.decisions/0090-swift-sdk-foundation-alone.md`).
+pub const MINIMUM_SWIFT: (u64, u64) = (6, 4);
+
+/// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
+const LISTING: &str = "files.json";
+
+/// The directory, beside the helper directories in the per-user cache, that holds the programs' build directories.
+const BUILDS: &str = "swift-builds";
+
+/// The build directory in a source checkout, below its `target`.
+const SOURCE_BUILDS: &str = "swift-built-ins";
+
+/// A Swift built-in: what [`run`] runs, and what its extraction must be.
+pub struct Program {
+    /// The built-in's ID, which names its program, an executable product of the package.
+    pub id: &'static str,
+    /// The schema of its extraction.
+    pub schema: &'static str,
+    /// Checks the extraction beyond its envelope.
+    pub validate: fn(&Value) -> Result<()>,
+}
+
+/// The extraction `program` writes for the revision `cx` examines: its program, built with the machine's Swift, run
+/// with the request on stdin, its warnings reported to `cx` and its failure report read as its failure.
+pub fn run(cx: &Context, program: &Program) -> Result<Value> {
+    let (sdk, package) = located(cx, program)?;
+    let scratch = Scratch::temporary("swift")?;
+    let mut build = cx.environment(&[]);
+    build.insert(SDK_VARIABLE.into(), sdk.to_string_lossy().into_owned());
+    let (swift, version) = machine_swift(cx, program.id, &package, &build)?;
+    let builds = builds(cx, &version)?;
+    let swift_build = |extra: &[&str], purpose: &str| {
+        cx.tool(swift.to_string_lossy())
+            .args(["build", "-c", "release", "--product", program.id, "--package-path"])
+            .arg(package.to_string_lossy())
+            .arg("--scratch-path")
+            .arg(builds.to_string_lossy())
+            .args(extra.iter().copied())
+            .dir(&package)
+            .env_clear()
+            .envs(build.clone())
+            .skip_trust_check()
+            .purpose(purpose)
+            .run_reporting()
+    };
+    swift_build(&[], "Building the built-in's Swift program").map_err(|error| program_failure(program.id, "build", error))?;
+    let shown = swift_build(&["--show-bin-path"], "Finding the built-in's Swift program")
+        .map_err(|error| program_failure(program.id, "build", error))?;
+    let executable = Path::new(shown.stdout.trim()).join(format!("{}{}", program.id, std::env::consts::EXE_SUFFIX));
+    let listing = scratch.0.join(LISTING);
+    std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
+    let mut request = cx.request().clone();
+    request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let directory = cx
+        .directory()
+        .filter(|directory| directory.is_dir())
+        .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
+    let output = cx
+        .tool(executable.to_string_lossy())
+        .dir(&directory)
+        .stdin(serde_json::to_string(&request)?)
+        .env_clear()
+        .envs(cx.environment(&cx.granted()?))
+        .skip_trust_check()
+        .run_reporting()
+        .map_err(|error| program_failure(program.id, "program", error))?;
+    let mut value: Value =
+        serde_json::from_str(&output.stdout).with_context(|| format!("The {} program did not write an extraction", program.id))?;
+    if let Some(object) = value.as_object_mut() {
+        for warning in take_warnings(object) {
+            cx.warn(warning);
+        }
+    }
+    numbers::read_written(&mut value);
+    let value = exported(value, program.schema)?;
+    (program.validate)(&value)?;
+    Ok(value)
+}
+
+/// The SDK's package and the built-ins' package: an installed distribution keeps them in its helper directory, and a
+/// source checkout in `packages/extractors`.
+fn located(cx: &Context, program: &Program) -> Result<(PathBuf, PathBuf)> {
+    let extractors = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let sdk = cx.helper(SDK_ASSET, extractors.join("sdk-swift"))?;
+    let package = cx.helper(EXTRACTORS_ASSET, extractors.join("swift-api"))?;
+    let Some(missing) = [&sdk, &package]
+        .into_iter()
+        .map(|directory| directory.join("Package.swift"))
+        .find(|manifest| !manifest.is_file())
+    else {
+        return Ok((sdk, package));
+    };
+    Err(fail(
+        "This Projections distribution lacks the Swift built-ins' programs: install Projections again",
+        Some(Diagnostic::new(format!(
+            "`{}` builds its Swift program with the Swift extractor SDK, which this distribution lacks ({} is missing)",
+            program.id,
+            missing.display()
+        ))),
+    ))
+}
+
+/// The machine's Swift, at least [`MINIMUM_SWIFT`]: the first `swift` on `PATH` outside the examined repository, which
+/// says its version in `environment`, run in the package's directory, and what it said.
+fn machine_swift(cx: &Context, id: &str, package: &Path, environment: &BTreeMap<String, String>) -> Result<(PathBuf, String)> {
+    let (major, minor) = MINIMUM_SWIFT;
+    let missing = |reason: String| {
+        fail(
+            format!(
+                "{id} needs Swift {major}.{minor} or newer on PATH, which builds its program: install Swift (https://www.swift.org/install/)"
+            ),
+            Some(Diagnostic::new(format!(
+                "`{id}` builds and runs its program with the machine's Swift {major}.{minor} or newer, outside the repository: {reason}"
+            ))),
+        )
+    };
+    let path = environment
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+        .map(|(_, value)| value.as_str());
+    let swift = projections_extractor_python_support::resolve(SWIFT, path, &projections_extractor_python_support::repositories(cx))
+        .map_err(|error| missing(format!("{error:#}")))?;
+    let said = cx
+        .tool(swift.to_string_lossy())
+        .arg("--version")
+        .dir(package)
+        .env_clear()
+        .envs(environment.clone())
+        .skip_trust_check()
+        .run_reporting()
+        .map_err(|_| missing(format!("{} didn't run", swift.display())))?;
+    let said = format!("{}\n{}", said.stdout, said.stderr);
+    match version(&said) {
+        Some(found) if found >= MINIMUM_SWIFT => Ok((swift, said.trim().to_owned())),
+        Some((found_major, found_minor)) => Err(missing(format!("{} is Swift {found_major}.{found_minor}", swift.display()))),
+        None => Err(missing(format!("{} didn't say its version", swift.display()))),
+    }
+}
+
+/// The major and minor version `swift --version` says: `6.4` in `Apple Swift version 6.4.1 (…)` or
+/// `Swift version 6.4 (swift-6.4-RELEASE)`.
+fn version(said: &str) -> Option<(u64, u64)> {
+    let (_, rest) = said.split_once("Swift version ")?;
+    let mut parts = rest.split(|character: char| !character.is_ascii_digit());
+    Some((parts.next()?.parse().ok()?, parts.next()?.parse().ok()?))
+}
+
+/// The build directory of the programs for the toolchain that said `version`, kept across runs: beside the helper
+/// directory in the per-user cache, named for the helpers and the toolchain, or, in a source checkout, below its
+/// `target`.
+fn builds(cx: &Context, version: &str) -> Result<PathBuf> {
+    let mut hasher = DefaultHasher::new();
+    version.hash(&mut hasher);
+    let toolchain = format!("{:016x}", hasher.finish());
+    let directory = match cx.helper_directory()? {
+        Some(helpers) => {
+            let identity = helpers
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let base = helpers
+                .parent()
+                .and_then(Path::parent)
+                .context("The helper directory has no per-user cache around it")?;
+            base.join(BUILDS).join(format!("{identity}-{toolchain}"))
+        }
+        None => Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("..")
+            .join("..")
+            .join("..")
+            .join("target")
+            .join(SOURCE_BUILDS)
+            .join(toolchain),
+    };
+    std::fs::create_dir_all(&directory).with_context(|| format!("Cannot create {}", directory.display()))?;
+    Ok(directory)
+}
+
+/// Why `id`'s program failed to `stage` (build or run): the failure it reported, else that it failed, its error the
+/// first one, whose whole text is in the run's log.
+fn program_failure(id: &str, stage: &str, error: anyhow::Error) -> anyhow::Error {
+    if error.downcast_ref::<Failed>().is_some() || error.chain().any(|cause| cause.is::<Failed>()) {
+        return error;
+    }
+    let summary = if stage == "build" {
+        format!("The {id} program didn't build with this Swift: the run's log says why")
+    } else {
+        format!("The {id} program failed: the run's log says why")
+    };
+    fail(summary, Some(Diagnostic::new(format!("{error:#}"))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::version;
+
+    #[test]
+    fn reads_the_version_swift_says() {
+        assert_eq!(
+            version("swift-driver version: 1.168.6 Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)"),
+            Some((6, 4))
+        );
+        assert_eq!(
+            version("Swift version 6.4 (swift-6.4-RELEASE)\nTarget: x86_64-unknown-linux-gnu"),
+            Some((6, 4))
+        );
+        assert_eq!(version("Swift version 5.10.1 (swift-5.10.1-RELEASE)"), Some((5, 10)));
+        assert_eq!(version("swift: command not found"), None);
+    }
+}

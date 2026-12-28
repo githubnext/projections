@@ -118,6 +118,16 @@ function RunNote({scoped}: {scoped: boolean}) {
   )
 }
 
+/** A note whose words All wraps onto more lines, and of which Changes drops the last. */
+function LosingNote({scoped}: {scoped: boolean}) {
+  const kept = ['one', 'two', 'three', 'four', 'five']
+  return h(
+    'p',
+    {className: 'note', style: {width: scoped ? 360 : 140}},
+    ...[...kept, ...(scoped ? [] : ['six'])].flatMap((word, index) => [index ? ' ' : '', h('span', {key: word, className: 'word'}, word)]),
+  )
+}
+
 function View({scoped, far}: {scoped: boolean; far: number}) {
   const page = useRef<HTMLDivElement>(null)
   useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion: false}, true)
@@ -142,7 +152,17 @@ function View({scoped, far}: {scoped: boolean; far: number}) {
     // Below the list, so it moves as the list grows: narrower in All, so its words wrap onto more lines there; a second
     // just under it, which slides down as the first grows while its own words rewrap too.
     h(Note, {key: 'note', scoped}),
+    // A second card just after the first, whose start margin collapses with the first's end margin.
+    h('section', {key: 'next', className: 'pk-group next'}, h('span', {className: 'row', 'data-entity-id': 'next'}, 'Row next')),
+    // A card that keeps its footer at its foot (as the kit's entity cards do), shorter in Changes.
+    h(
+      'section',
+      {key: 'footed', className: 'pk-frame footed'},
+      ...(scoped ? [] : [h('span', {key: 'extra', className: 'row', 'data-entity-id': 'extra'}, 'Row extra')]),
+      h('span', {key: 'foot', className: 'row foot', 'data-entity-id': 'foot'}, 'Foot'),
+    ),
     h(Note, {key: 'stacked', scoped}),
+    h(LosingNote, {key: 'losing', scoped}),
     h(RunNote, {key: 'run', scoped}),
     ...(far ? [h('div', {key: 'gap', style: {height: farBelow}})] : []),
     ...Array.from({length: far}, (_, index) => h(Note, {key: `far-${index}`, scoped})),

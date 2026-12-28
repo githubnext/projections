@@ -194,7 +194,8 @@ export function redrawnAt(blocks: readonly Element[], planned: ReadonlyMap<Eleme
  * How a block the old view drew at `was` is drawn leaving: a redrawn block's old wrap (one of `redrawn`, by where the
  * new view puts it) carried there with it and faded out before it is drawn again (`rewrapFrames`), the copy keeping
  * what clipped it where it was on it (`follows`, how far it goes); any other block closing into the fold that now
- * presents it (`folds`, by its `data-entity-id`), if any, else fading out where it was (`departureFrames`).
+ * presents it (`folds`, by its `data-entity-id`), if any, else fading out where it was (`departureFrames`); with the
+ * glide's own frames, evenly spaced in time, that what covers it runs on (`mixes`).
  */
 export function leaving(
   element: Element,
@@ -202,14 +203,22 @@ export function leaving(
   redrawn: ReadonlyMap<Element, GlideBox>,
   folds: ReadonlyMap<string, GlideBox>,
   duration: number,
-): {into: GlideBox | undefined; departure: ReturnType<typeof departureFrames>; follows: {x: number; y: number} | undefined} {
+): {
+  into: GlideBox | undefined
+  departure: ReturnType<typeof departureFrames>
+  follows: {x: number; y: number} | undefined
+  mixes: number[]
+} {
   const now = redrawn.get(element)
   if (!now) {
     const id = element.getAttribute('data-entity-id')
     const fold = id === null ? undefined : folds.get(id)
-    return {into: fold, departure: departureFrames(was, fold, duration), follows: undefined}
+    const departure = departureFrames(was, fold, duration)
+    return {into: fold, departure, follows: undefined, mixes: departure.map(frame => frame.mix)}
   }
-  return {into: now, departure: rewrapFrames(was, now, duration), follows: {x: now.x - was.x, y: now.y - was.y}}
+  // Its covers run on the glide's own frames, evenly spaced in time, not on the extra one its fade has at the turn.
+  const mixes = departureFrames(was, now, duration).map(frame => frame.mix)
+  return {into: now, departure: rewrapFrames(was, now, duration), follows: {x: now.x - was.x, y: now.y - was.y}, mixes}
 }
 
 /**

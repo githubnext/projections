@@ -5,6 +5,7 @@ import {glideMixes, waitingFrames, waitingPresence} from '../dist/glide-reveal.j
 import {bandClips, denseMixes, rewrapPresence, shownBands, withTurn} from '../dist/glide-cover.js'
 import {viewChangeDuration} from '../dist/graph-canvas/view-change.js'
 import {glideKeyframes} from '../dist/constants.js'
+import {leaving as ghostLeaving} from '../dist/react/glide-rewrap.js'
 
 // A page's view change: a list whose second item the new view shows above its third, and what each block does.
 
@@ -238,4 +239,16 @@ test("a rewrapped block's two wraps are never drawn between the same two frames,
   assert.equal(played(before, 0), 1, 'the old wrap is whole as the change starts')
   assert.equal(played(after, 1), 1, 'the new wrap is whole as it lands')
   assert.ok(dark / 2000 < 0.05, `neither is drawn for ${((dark / 2000) * 100).toFixed(1)}% of the change`)
+})
+
+test("a rewrapped block's old wrap is covered on the glide's own frames, evenly spaced, not on the extra one its fade has", () => {
+  const block = {}
+  const [was, now] = [box(40), box(80)]
+  const {departure, mixes} = ghostLeaving(block, was, new Map([[block, now]]), new Map(), 500)
+  assert.equal(departure.length, glideKeyframes + 2, 'its fade has one frame more, at the turn')
+  assert.deepEqual(
+    mixes,
+    departureFrames(was, now, 500).map(frame => frame.mix),
+    'what covers it runs on the frames every block moves on',
+  )
 })

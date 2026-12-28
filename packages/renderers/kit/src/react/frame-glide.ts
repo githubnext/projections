@@ -8,22 +8,77 @@ import {glideMixes} from '../glide-reveal.js'
 import type {GlideItem} from '../scope-glide.js'
 import {layoutSize} from './layout-size.js'
 import type {TableClip} from './table-glide.js'
+import {frameGlideSteadyPx} from '../constants/glide-cover.js'
 
 /** A kit frame whose box the glide eases from its old height to its new one, measured before anything is drawn. */
 export interface FrameGlide {
   element: HTMLElement
   /** Its border box's height, in its own layout's px, at each of the glide's frames (`glideMixes`). */
   heights: number[]
-  /** Its border box's height as the new view lays it out, in its own px. */
-  height: number
-  /** Its own `margin-block-end` in the new view, px. */
-  margin: number
+  /** Its `margin-block-end` at each of those frames: what keeps where everything after it goes. */
+  margins: number[]
+}
+
+/** The margin two adjoining margins collapse to: the larger positive one plus the more negative one. */
+const collapsed = (a: number, b: number) => Math.max(a, b, 0) + Math.min(a, b, 0)
+
+/** The end margin that, collapsed with the next block's start margin (`next`, if it adjoins), leaves `gap` between them. */
+function marginFor(gap: number, next: number | undefined): number {
+  if (next === undefined) return gap
+  else if (next >= 0 && gap < next) return gap - next
+  else if (next < 0 && gap >= next) return gap - next
+  else return gap
+}
+
+/** The next block after `element` in the flow it sits in, unless the two lay out side by side (a flex or grid parent). */
+function adjoining(element: Element): {next: Element | undefined; collapses: boolean} {
+  const parent = element.parentElement
+  const display = parent ? getComputedStyle(parent).display : 'block'
+  const collapses = ['block', 'flow-root', 'list-item'].includes(display)
+  let next = element.nextElementSibling
+  while (next && ['none', 'contents'].includes(getComputedStyle(next).display)) next = next.nextElementSibling
+  return {next: next ?? undefined, collapses}
+}
+
+/** What a frame's own height could move: each element in it, and what follows it in the page (or the page's end). */
+function witnesses(element: Element): () => number[] {
+  const after: Element[] = []
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    const {next} = adjoining(at)
+    if (next) {
+      after.push(next)
+      break
+    }
+  }
+  const page = element.ownerDocument.scrollingElement
+  return () => [
+    ...[...element.children, ...after].map(each => each.getBoundingClientRect().top),
+    ...(after.length ? [] : [page?.scrollHeight ?? 0]),
+  ]
+}
+
+/**
+ * Whether drawing `element` `height` px tall with `margin` as its end margin moves nothing it holds or anything after
+ * it (a footer its frame's flex layout keeps at its foot would move, as would what follows a margin that collapses some
+ * other way): tried, measured and undone at once.
+ */
+function holdsStill(element: HTMLElement, height: number, margin: number): boolean {
+  const read = witnesses(element)
+  const before = read()
+  const {style} = element
+  const kept = [style.height, style.boxSizing, style.marginBlockEnd] as const
+  Object.assign(style, {height: `${height}px`, boxSizing: 'border-box', marginBlockEnd: `${margin}px`})
+  const during = read()
+  ;[style.height, style.boxSizing, style.marginBlockEnd] = kept
+  return before.every((top, index) => Math.abs(top - (during[index] ?? top)) <= frameGlideSteadyPx)
 }
 
 /**
  * The kit frames among `items` that clip what they hold and that the new view draws a different height, with how tall
  * each is drawn at each frame of a glide `duration` ms long: its bottom moves from where it was to where it goes as
- * what it holds does, on the same clock, so whatever sits inside it at both ends stays inside it throughout. A frame
+ * what it holds does, on the same clock, so whatever sits inside it at both ends stays inside it throughout. Its end
+ * margin takes up the difference, collapsed as the page collapses it, so where everything after it goes stays as the
+ * new view lays it out; a frame whose height would move what it holds or what follows it is left as it is. A frame
  * around a table that eases its own box (`tables`) is left to that.
  */
 export function frameGlides(items: readonly GlideItem<Element>[], tables: readonly TableClip[], duration: number): FrameGlide[] {
@@ -38,25 +93,27 @@ export function frameGlides(items: readonly GlideItem<Element>[], tables: readon
     if (!height || !now.height) return []
     // How much larger than its layout it is drawn (a zoomed stage, say).
     const scale = now.height / height
+    const own = Number.parseFloat(style.marginBlockEnd) || 0
+    const {next, collapses} = adjoining(key)
+    const start = next && collapses ? Number.parseFloat(getComputedStyle(next).marginBlockStart) || 0 : undefined
+    const gap = start === undefined ? own : collapsed(own, start)
     const heights = mixes.map(mix => (now.height + (was.height - now.height) * (1 - mix)) / scale)
-    return [{element: key, heights, height, margin: Number.parseFloat(style.marginBlockEnd) || 0}]
+    const margins = heights.map(drawn => marginFor(gap - (drawn - height), start))
+    if (!holdsStill(key, heights[0] ?? height, margins[0] ?? own)) return []
+    return [{element: key, heights, margins}]
   })
 }
 
-/**
- * Draws each frame (`frames`) at its eased height over `duration` ms, with its block-end margin taking up the
- * difference, so the room it takes in the page, and so where everything after it goes, stays as the new view lays it
- * out.
- */
+/** Draws each frame (`frames`) at its eased height, with its eased end margin, over `duration` ms. */
 export function frameGlideAnimations(frames: readonly FrameGlide[], duration: number): Animation[] {
   const timing = {duration, id: viewChangeAnimationId}
-  return frames.map(({element, heights, height, margin}) =>
+  return frames.map(({element, heights, margins}) =>
     element.animate(
       heights.map((drawn, index) => ({
         offset: index / glideKeyframes,
         boxSizing: 'border-box',
         height: `${drawn}px`,
-        marginBlockEnd: `${margin + height - drawn}px`,
+        marginBlockEnd: `${margins[index] ?? 0}px`,
       })),
       timing,
     ),

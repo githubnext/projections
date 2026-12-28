@@ -32,7 +32,7 @@ function coverPage() {
     const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
     // Held, a frame callback waits for good: the test then plays the glide's animations itself.
     const hold = `const nativeFrame = requestAnimationFrame.bind(globalThis); globalThis.requestAnimationFrame = callback => (globalThis.holdFrames ? 0 : nativeFrame(callback))`
-    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block } .card { overflow: clip } .list > :nth-child(even) { background: rgb(200, 200, 200) }`
+    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block } .card { overflow: clip; margin-block-end: 12px } .next { overflow: clip; margin-block-start: 20px } .footed { display: flex; flex-direction: column; overflow: clip } .foot { margin-block-start: auto } .list > :nth-child(even) { background: rgb(200, 200, 200) }`
     return `<!doctype html><html><head><style>${style}</style><script>${hold}</script></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return built
@@ -187,7 +187,8 @@ function overlaps(glide: readonly {runs: Run[]}[]): string[] {
 test('no run of text is drawn over another at any moment of a switch, either way: rows sliding past, words rewrapping', async ({page}) => {
   await switchHeld(page, true)
   const leaving = await readGlide(page)
-  const ghosts = leaving[0]?.rows.filter(row => row.ghost) ?? []
+  // The rows the list drops; the card below it drops one of its own.
+  const ghosts = leaving[0]?.rows.filter(row => row.ghost && row.id !== 'extra') ?? []
   expect(
     ghosts.map(row => row.id),
     'the rows only All draws are drawn leaving',
@@ -374,4 +375,31 @@ test('a block covers by the parts it draws, not the gaps between them, and leave
   expect(read.parts.length, 'its name and its status').toBe(2)
   for (const width of read.parts) expect(width, 'each as wide as its text').toBeLessThan(100)
   expect(read.apart, 'what goes its own way covers for itself').toBe(1)
+})
+
+test("what follows a card that eases its height, and a footer kept at a card's foot, start where they were, both ways", async ({page}) => {
+  for (const scoped of [true, false]) {
+    const top = (id: string) =>
+      page.evaluate(each => document.querySelector(`.page [data-entity-id="${each}"]`)?.getBoundingClientRect().top ?? Number.NaN, id)
+    const was = {next: await top('next'), foot: await top('foot')}
+    await switchHeld(page, scoped)
+    const [first] = await readGlide(page)
+    for (const id of ['next', 'foot'] as const) {
+      const started = first?.rows.find(row => row.id === id && !row.ghost)?.top ?? Number.NaN
+      expect(Math.abs(started - was[id]), `${id}, switching to ${scoped ? 'Changes' : 'All'}, starts where it was`).toBeLessThan(slack)
+    }
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.finish()
+      globalThis.holdFrames = false
+    })
+  }
+})
+
+test('a note drawn again that also drops a word is drawn as it was from the first moment', async ({page}) => {
+  await switchHeld(page, true)
+  const [first] = await readGlide(page)
+  const words = new Set(first?.runs.map(run => run.text))
+  for (const word of ['one', 'two', 'three', 'four', 'five', 'six']) {
+    expect(words.has(word), `${word} drawn as the switch starts`).toBe(true)
+  }
 })

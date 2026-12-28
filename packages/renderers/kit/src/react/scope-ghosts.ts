@@ -7,7 +7,7 @@
 import type {GlideBox} from '../scope-glide.js'
 import {departurePath, type GlidePath} from '../glide-cover.js'
 import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
-import {becameHidden, boxToPlace, restoreAttributes, visibleHolder} from './glide-blocks.js'
+import {becameHidden, boxToPlace, restoreAttributes, seatCopy, visibleHolder} from './glide-blocks.js'
 import {ghostClips} from './glide-covers.js'
 import {leaving} from './glide-rewrap.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
@@ -118,11 +118,12 @@ class GhostFrames {
     return parent && this.copy(parent)
   }
 
-  /** Puts `copy` where `original` sat in `holder`: in its stand-in's place. */
+  /**
+   * Puts `copy` where `original` sat in `holder`: in its stand-in's place, or, once a copy of it holds what of it is
+   * drawn leaving (a block drawn again that also drops a block it held), beside that copy.
+   */
   seat(holder: Element, original: Element, copy: Element): void {
-    const standIn = this.standIns.get(original)
-    if (standIn) standIn.replaceWith(copy)
-    else holder.appendChild(copy)
+    seatCopy(copy, holder, this.standIns.get(original), this.copies.get(original))
   }
 
   private copy(element: Element): Element | undefined {
@@ -259,7 +260,7 @@ function copyBlock(
   if (!holder) return undefined
   const ghost = element.cloneNode(true)
   if (!placeable(ghost)) return undefined
-  restoreAttributes(element, ghost, captured.attributes)
+  restoreAttributes(element, ghost, captured)
   if (becameHidden(element, captured.attributes)) ghost.removeAttribute('hidden')
   strip(ghost)
   ghost.setAttribute('aria-hidden', 'true')
@@ -345,12 +346,8 @@ export function drawGhosts(
   const ghosts = departed.flatMap(element => {
     const was = captured.boxes.get(element)
     if (!was) return []
-    const {into, departure, follows} = leaving(element, was, redrawn, folds, duration)
-    const covered = clips?.(
-      element,
-      departurePath(was, into),
-      departure.map(each => each.mix),
-    )
+    const {into, departure, follows, mixes} = leaving(element, was, redrawn, folds, duration)
+    const covered = clips?.(element, departurePath(was, into), mixes)
     const [ghost, maskAt] = copyBlock(element, was, holders, captured, ground, into !== undefined, covered !== undefined, follows) ?? []
     if (!ghost) return []
     placed.push([ghost, was, scale])

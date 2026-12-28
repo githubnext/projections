@@ -20,3 +20,5 @@ export const glideCoverSteps = 8
  * on each side of the turn (`rewrapPresence`): short, so a page of rewrapped rows never dims together.
  */
 export const glideRewrapFade = 0.25
+/** How far, CSS px, a block may move while a kit frame is measured at an eased height and still be where it was: rounding. */
+export const frameGlideSteadyPx = 0.5

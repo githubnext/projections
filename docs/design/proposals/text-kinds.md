@@ -124,9 +124,10 @@ One function lays out every kind, given a width to fill and a way to measure:
    (`wrappedLabelRoom`).
 4. A hash never breaks. It shows whole where it fits, else its start and its end
    around an ellipsis, after any algorithm prefix (`sha256:6c41f2a9e0…7e8f`). A
-   hash inside another kind's text keeps this rule. A changed hash, cut, keeps
-   where its two sides differ (`cutChange`), so two hashes that differ only in
-   their middle never read the same.
+   hash inside prose, a name or a path keeps the hash rule; a pattern's
+   characters are never taken for a hash. A changed hash, cut, keeps where its
+   two sides differ (`cutChange`), so two hashes that differ only in their
+   middle never read the same.
 5. HTML values wrap as far as they need: a changed value is never cut, except a
    hash. Where lines are limited (SVG titles at 3 lines, density cuts), the last
    line is cut as the table says. Breaking and cutting are the two ways text

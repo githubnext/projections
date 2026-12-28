@@ -1,0 +1,271 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [
+          "if Rails.env.development?"
+        ],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "LetterOpenerWeb::Engine",
+        "name": "letter_opener_web",
+        "path": "/letter_opener",
+        "pattern": "/letter_opener",
+        "scope": null,
+        "signature": "mount LetterOpenerWeb::Engine as letter_opener_web if Rails.env.development?",
+        "verbs": [
+          "ANY"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "mount:web:/letter_opener",
+      "kind": "mount",
+      "label": "/letter_opener"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [
+          "unless ENV[\"NO_HEALTH\"]"
+        ],
+        "constraints": [],
+        "controller": "rails/health",
+        "defaults": [],
+        "endpoint": null,
+        "name": "rails_health_check",
+        "path": "/up",
+        "pattern": "/up(.:format)",
+        "scope": null,
+        "signature": "rails/health#show as rails_health_check unless ENV[\"NO_HEALTH\"]",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/up GET",
+      "kind": "route",
+      "label": "GET /up",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/up"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "->(request) { request.format == :json }"
+        ],
+        "controller": "photos",
+        "defaults": [],
+        "endpoint": null,
+        "name": "photos",
+        "path": "/photos",
+        "pattern": "/photos(.:format)",
+        "scope": null,
+        "signature": "photos#index as photos constraints ->(request) { request.format == :json }",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 17
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/photos GET",
+      "kind": "route",
+      "label": "GET /photos",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/photos"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`devise_for` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`devise_for` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "devise_for :users, controllers: { sessions: \"users/sessions\" }"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:web:web/config/routes.rb:devise_for :users, controllers: { sessions: \"users/sessions\" }",
+      "kind": "unresolved",
+      "label": "devise_for :users, controllers: { sessions: \"users/sessions\" }"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`authenticate` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`authenticate` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "authenticate :user, ->(user) { user.admin? } do\n    mount Sidekiq::Web => \"/sidekiq\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 5
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:web:web/config/routes.rb:authenticate :user, ->(user) { user.admin? } do",
+      "kind": "unresolved",
+      "label": "authenticate :user, ->(user) { user.admin? } do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "%w[about terms].each do |page|\n    get page, to: \"pages##{page}\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:web:web/config/routes.rb:%w[about terms].each do |page|",
+      "kind": "unresolved",
+      "label": "%w[about terms].each do |page|"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get \"status/#{ENV[\"REGION\"]}\", to: \"status#show\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:web:web/config/routes.rb:get \"status/#{ENV[\"REGION\"]}\", to: \"status#show\"",
+      "kind": "unresolved",
+      "label": "get \"status/#{ENV[\"REGION\"]}\", to: \"status#show\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "config/routes/missing.rb doesn't exist",
+        "signature": "config/routes/missing.rb doesn't exist",
+        "text": "draw :missing"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:web:web/config/routes.rb:draw :missing",
+      "kind": "unresolved",
+      "label": "draw :missing"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its controller isn't given, which raises an error in Rails",
+        "signature": "Its controller isn't given, which raises an error in Rails",
+        "text": "get \"about\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:web:web/config/routes.rb:get \"about\"",
+      "kind": "unresolved",
+      "label": "get \"about\""
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "web/config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 6
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

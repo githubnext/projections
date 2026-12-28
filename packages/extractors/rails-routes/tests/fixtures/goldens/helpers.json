@@ -1,0 +1,776 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": "shops",
+        "path": "/shops",
+        "pattern": "/shops(.:format)",
+        "scope": null,
+        "signature": "shops#index as shops",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops GET",
+      "kind": "route",
+      "label": "GET /shops",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/shops"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/shops",
+        "pattern": "/shops(.:format)",
+        "scope": null,
+        "signature": "shops#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops POST",
+      "kind": "route",
+      "label": "POST /shops",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/shops"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "new",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": "new_shop",
+        "path": "/shops/new",
+        "pattern": "/shops/new(.:format)",
+        "scope": null,
+        "signature": "shops#new as new_shop",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops/new GET",
+      "kind": "route",
+      "label": "GET /shops/new",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/shops/new"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "edit",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": "edit_shop",
+        "path": "/shops/:id/edit",
+        "pattern": "/shops/:id/edit(.:format)",
+        "scope": null,
+        "signature": "shops#edit as edit_shop",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops/:id/edit GET",
+      "kind": "route",
+      "label": "GET /shops/:id/edit",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/shops/:id/edit"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": "shop",
+        "path": "/shops/:id",
+        "pattern": "/shops/:id(.:format)",
+        "scope": null,
+        "signature": "shops#show as shop",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops/:id GET",
+      "kind": "route",
+      "label": "GET /shops/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/shops/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/shops/:id",
+        "pattern": "/shops/:id(.:format)",
+        "scope": null,
+        "signature": "shops#update",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /shops/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/shops/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/shops/:id",
+        "pattern": "/shops/:id(.:format)",
+        "scope": null,
+        "signature": "shops#update",
+        "verbs": [
+          "PUT"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops/:id PUT",
+      "kind": "route",
+      "label": "PUT /shops/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PUT "
+        },
+        {
+          "format": "code",
+          "text": "/shops/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "destroy",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shops",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/shops/:id",
+        "pattern": "/shops/:id(.:format)",
+        "scope": null,
+        "signature": "shops#destroy",
+        "verbs": [
+          "DELETE"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shops/:id DELETE",
+      "kind": "route",
+      "label": "DELETE /shops/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "DELETE "
+        },
+        {
+          "format": "code",
+          "text": "/shops/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`health_check` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`health_check` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "health_check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:health_check",
+      "kind": "unresolved",
+      "label": "health_check"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`probes` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`probes` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "probes"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:probes",
+      "kind": "unresolved",
+      "label": "probes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`api_version` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`api_version` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "api_version 1 do\n    resources :orders, only: %i[index show]\n    health_check\n    api_version 2 do\n      get \"nested\", to: \"nested#show\"\n    end\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:api_version 1 do",
+      "kind": "unresolved",
+      "label": "api_version 1 do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`api_version` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`api_version` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "api_version VERSION do\n    get \"computed\", to: \"computed#show\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:api_version VERSION do",
+      "kind": "unresolved",
+      "label": "api_version VERSION do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`api_version` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`api_version` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "api_version 3 do\n      resources :users, only: :index\n    end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:api_version 3 do",
+      "kind": "unresolved",
+      "label": "api_version 3 do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`probes` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`probes` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "probes"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:probes #2",
+      "kind": "unresolved",
+      "label": "probes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "versioned :carts"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 20
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:versioned :carts",
+      "kind": "unresolved",
+      "label": "versioned :carts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "versioned :wishlists, version: 4"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 21
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:versioned :wishlists, version: 4",
+      "kind": "unresolved",
+      "label": "versioned :wishlists, version: 4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "versioned :coupons"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:versioned :coupons",
+      "kind": "unresolved",
+      "label": "versioned :coupons"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "versioned :gifts, version: 6"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:versioned :gifts, version: 6",
+      "kind": "unresolved",
+      "label": "versioned :gifts, version: 6"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "versioned VERSIONED_NAME"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 26
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:versioned VERSIONED_NAME",
+      "kind": "unresolved",
+      "label": "versioned VERSIONED_NAME"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`restricted` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`restricted` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "restricted AdminConstraint.new(role: :admin) do\n    get \"dashboard\", to: \"dashboard#show\"\n    restricted subdomain: \"ops\" do\n      get \"ops\", to: \"ops#show\"\n    end\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 27
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:restricted AdminConstraint.new(role: :admin) do",
+      "kind": "unresolved",
+      "label": "restricted AdminConstraint.new(role: :admin) do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`restricted` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`restricted` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "restricted do\n    get \"open\", to: \"open#show\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:restricted do",
+      "kind": "unresolved",
+      "label": "restricted do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`legacy` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`legacy` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "legacy \"/old-shop\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 36
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:legacy \"/old-shop\"",
+      "kind": "unresolved",
+      "label": "legacy \"/old-shop\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`feature` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`feature` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "feature :checkout do\n    resources :payments, only: :create\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 37
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:feature :checkout do",
+      "kind": "unresolved",
+      "label": "feature :checkout do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`twice` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`twice` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "twice do\n    get \"twice\", to: \"twice#show\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 40
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:twice do",
+      "kind": "unresolved",
+      "label": "twice do"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`health_check` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`health_check` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "health_check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 44
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:health_check #2",
+      "kind": "unresolved",
+      "label": "health_check"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`versioned` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "versioned :reviews, version: 2"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 45
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:versioned :reviews, version: 2",
+      "kind": "unresolved",
+      "label": "versioned :reviews, version: 2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [
+          "if ENV[\"PROBES\"]"
+        ],
+        "reason": "`probes` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`probes` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded (if ENV[\"PROBES\"])",
+        "text": "probes"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 48
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:probes #3",
+      "kind": "unresolved",
+      "label": "probes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`unknown_helper` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`unknown_helper` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "unknown_helper :ignored"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 54
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:unknown_helper :ignored",
+      "kind": "unresolved",
+      "label": "unknown_helper :ignored"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 20
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

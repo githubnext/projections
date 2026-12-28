@@ -1,0 +1,1 @@
+A routes file doesn't parse as Ruby: fix it, or report it if Ruby runs it. First: config/routes/broken.rb:1: this block is never closed

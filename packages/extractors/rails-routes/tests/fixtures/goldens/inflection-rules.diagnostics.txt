@@ -1,0 +1,3 @@
+config/initializers/inflections.rb: inflection rule not read: inflect.clear :plurals
+config/initializers/inflections.rb: inflection rule not read: inflect.irregular SINGULAR, PLURAL
+config/initializers/inflections.rb: inflection rule not read: inflect.plural(/^(foo)$/i) { |word| word + "s" }

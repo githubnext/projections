@@ -1,0 +1,108 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "crlf",
+        "defaults": [],
+        "endpoint": null,
+        "name": "crlf",
+        "path": "/crlf",
+        "pattern": "/crlf(.:format)",
+        "scope": null,
+        "signature": "crlf#show as crlf",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/crlf GET",
+      "kind": "route",
+      "label": "GET /crlf",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/crlf"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "lines",
+        "defaults": [],
+        "endpoint": null,
+        "name": "lines",
+        "path": "/lines",
+        "pattern": "/lines(.:format)",
+        "scope": null,
+        "signature": "lines#index as lines",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/lines GET",
+      "kind": "route",
+      "label": "GET /lines",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/lines"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

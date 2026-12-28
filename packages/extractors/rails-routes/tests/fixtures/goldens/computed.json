@@ -1,0 +1,195 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "DOMAINS"
+        ],
+        "path": "/",
+        "scope": null,
+        "signature": "constraints DOMAINS"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "scope:web:/ DOMAINS",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "home",
+        "defaults": [
+          "protocol: (Rails.application.config.force_ssl ? \"https://\" : \"http://\")"
+        ],
+        "endpoint": null,
+        "name": "root",
+        "path": "/",
+        "pattern": "/",
+        "scope": null,
+        "signature": "home#index as root defaults protocol: (Rails.application.config.force_ssl ? \"https://\" : \"http://\")",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/ GET",
+      "kind": "route",
+      "label": "GET /",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "d",
+        "defaults": [],
+        "endpoint": null,
+        "name": "d",
+        "path": "/d",
+        "pattern": "/d(.:format)",
+        "scope": "scope:web:/ DOMAINS",
+        "signature": "d#show as d",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/d GET",
+      "kind": "route",
+      "label": "GET /d",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/d"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "redirect { |params, _| \"/new/#{params[:rest]}\" }",
+        "name": null,
+        "path": "/old/*rest",
+        "pattern": "/old/*rest(.:format)",
+        "scope": null,
+        "signature": "redirect { |params, _| \"/new/#{params[:rest]}\" }",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/old/*rest GET",
+      "kind": "route",
+      "label": "GET /old/*rest",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/old/*rest"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get \"x\", to: \"x#show\", as: SOME_NAME"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "unresolved:web:web/config/routes.rb:get \"x\", to: \"x#show\", as: SOME_NAME",
+      "kind": "unresolved",
+      "label": "get \"x\", to: \"x#show\", as: SOME_NAME"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "web/config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 1
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

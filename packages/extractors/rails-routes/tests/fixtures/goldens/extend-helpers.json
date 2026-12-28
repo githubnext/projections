@@ -1,0 +1,272 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "products",
+        "path": "/products",
+        "pattern": "/products(.:format)",
+        "scope": null,
+        "signature": "products#index as products",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products GET",
+      "kind": "route",
+      "label": "GET /products",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "products",
+        "defaults": [],
+        "endpoint": null,
+        "name": "product",
+        "path": "/products/:id",
+        "pattern": "/products/:id(.:format)",
+        "scope": null,
+        "signature": "products#show as product",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/products/:id GET",
+      "kind": "route",
+      "label": "GET /products/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/products/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "v2/orders",
+        "defaults": [],
+        "endpoint": null,
+        "name": "v2_orders",
+        "path": "/v2/orders",
+        "pattern": "/v2/orders(.:format)",
+        "scope": null,
+        "signature": "v2/orders#index as v2_orders",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/v2/orders GET",
+      "kind": "route",
+      "label": "GET /v2/orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/v2/orders"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "create",
+        "conditions": [],
+        "constraints": [],
+        "controller": "v2/orders",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/v2/orders",
+        "pattern": "/v2/orders(.:format)",
+        "scope": null,
+        "signature": "v2/orders#create",
+        "verbs": [
+          "POST"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 4
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/v2/orders POST",
+      "kind": "route",
+      "label": "POST /v2/orders",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "POST "
+        },
+        {
+          "format": "code",
+          "text": "/v2/orders"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "rails/health",
+        "defaults": [],
+        "endpoint": null,
+        "name": "rails_health_check",
+        "path": "/up",
+        "pattern": "/up(.:format)",
+        "scope": null,
+        "signature": "rails/health#show as rails_health_check",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/up GET",
+      "kind": "route",
+      "label": "GET /up",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/up"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin/users",
+        "defaults": [],
+        "endpoint": null,
+        "name": "admin_users",
+        "path": "/admin/users",
+        "pattern": "/admin/users(.:format)",
+        "scope": null,
+        "signature": "admin/users#index as admin_users",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/admin/users GET",
+      "kind": "route",
+      "label": "GET /admin/users",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin/users"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

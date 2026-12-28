@@ -1,7 +1,9 @@
-//! rails-routes' output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and input,
-//! byte for byte, so a change to how it is built can prove its output unchanged.
+//! rails-routes' output, pinned: the extraction (or failure) and the diagnostics it writes for each case of
+//! `tests/fixtures/goldens.json`, byte for byte, so a change to how it is built can prove its output unchanged. The
+//! cases and their goldens are a differential corpus: `tests/fixtures/README.md` says where they came from.
 
 use projections_extractor_rails_routes::collect;
+use projections_extractor_rails_routing::{Dsl, Method, Options, STAGE_EVALUATE, Stmt, defaults, evaluate_stage, extract};
 use projections_extractor_sdk::{Diagnostic, Failed, Summaries, testing};
 use serde_json::{Value, json};
 use std::fs;
@@ -45,13 +47,114 @@ fn golden(path: &Path, actual: &str) {
     );
 }
 
-/// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json` (or the failure as `<name>.txt`),
-/// and its diagnostics as `<name>.diagnostics.txt` when it has any.
-fn check(name: &str, root: &Path, inputs: Value) {
+/// The routing helpers of the corpus' extension cases (`"dsl": "helpers"`): a team's own methods of the routing DSL, one
+/// for each utility a method uses (`scope_block`, `expand`, `constraints_block`, `unresolved`, `run`, `evaluate`), its
+/// options and a removed method. The Ruby library's golden test runs the same helpers, written in Ruby.
+fn helpers() -> Dsl {
+    let block = |call: &projections_extractor_rails_routing::Call| -> Vec<Stmt> {
+        call.block.as_ref().map(|block| block.body.clone()).unwrap_or_default()
+    };
+    let mut dsl = Dsl::rails();
+    // `api_version N do … end`: its routes under `vN`, their path, controller module and name.
+    dsl.define(
+        "api_version",
+        Method::new(move |mapper, expr, call, _| {
+            let version = call.positional().next().map(|v| v.text.clone()).unwrap_or_default();
+            let options = Options::from_ruby(&format!("path: \"v{version}\", module: \"v{version}\", as: \"v{version}\""))?;
+            mapper.scope_block(expr, &options, None, &block(call))
+        }),
+    );
+    // `health_check`: one line of Rails routing.
+    dsl.define(
+        "health_check",
+        Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show", as: :rails_health_check"#)),
+    );
+    // `probes`: several lines, all at the helper's line.
+    dsl.define(
+        "probes",
+        Method::new(|mapper, expr, _, _| {
+            mapper.expand(
+                expr,
+                "namespace :health do\n  get \"live\", to: \"probes#live\"\n  get \"ready\", to: \"probes#ready\"\nend\n",
+            )
+        }),
+    );
+    // `versioned :name, version: N`: a resource's index and show under `vN/name`, its version an option (from
+    // `with_options` too).
+    dsl.define(
+        "versioned",
+        Method::new(|mapper, expr, call, options| {
+            let Some(name) = call.positional().next().and_then(|name| name.name()) else {
+                mapper.unresolved(&expr.text, expr.line, "Its resource isn't named");
+                return Ok(());
+            };
+            let version = options
+                .get("version")
+                .map_or_else(|| "1".to_owned(), |version| version.text.clone());
+            mapper.expand(
+                expr,
+                &format!("resources :{name}, path: \"v{version}/{name}\", only: %i[index show]"),
+            )
+        }),
+    );
+    // `restricted CONSTRAINT do … end`: its routes under the constraint object it's given, recorded on their scope.
+    dsl.define(
+        "restricted",
+        Method::new(move |mapper, expr, call, _| mapper.constraints_block(expr, call.positional().next(), &block(call)))
+            .computed_arguments(),
+    );
+    // `legacy "/path"`: routes another application serves, listed with why.
+    dsl.define(
+        "legacy",
+        Method::new(|mapper, expr, _, _| {
+            mapper.unresolved(&expr.text, expr.line, "Legacy routes are served by the old application");
+            Ok(())
+        }),
+    );
+    // `feature :name do … end`: each call in its block evaluated as the DSL's method of its name, and anything else run.
+    dsl.define(
+        "feature",
+        Method::new(move |mapper, _, call, _| {
+            for statement in block(call) {
+                match &statement {
+                    Stmt::Expr(inner) if inner.call().is_some_and(|call| call.receiver.is_none()) => {
+                        mapper.evaluate(inner, inner.call().expect("a call"))?
+                    }
+                    _ => mapper.run(std::slice::from_ref(&statement))?,
+                }
+            }
+            Ok(())
+        }),
+    );
+    // `twice do … end`: its block, run twice.
+    dsl.define(
+        "twice",
+        Method::new(move |mapper, _, call, _| {
+            let body = block(call);
+            mapper.run(&body)?;
+            mapper.run(&body)
+        }),
+    );
+    // Without `direct`, its calls are unresolved.
+    dsl.remove("direct");
+    dsl
+}
+
+/// Pins what collecting `root` with `inputs` writes, with the built-in or, for `"dsl": "helpers"`, its evaluate stage
+/// made with [`helpers`]: the extraction as `<name>.json` (or the failure as `<name>.txt`), and its diagnostics as
+/// `<name>.diagnostics.txt` when it has any.
+fn check(name: &str, root: &Path, inputs: Value, dsl: Option<&str>) {
     let goldens = fixtures().join("goldens");
     fs::create_dir_all(&goldens).unwrap();
     let cx = testing::trusted(root, json!({"id": "routes", "extractor": "rails-routes", "inputs": inputs}));
-    match testing::extract(&cx, collect) {
+    let result = match dsl {
+        None => testing::extract(&cx, collect),
+        Some("helpers") => testing::extract(&cx, |cx| {
+            extract(cx, |options| defaults(options).replace(STAGE_EVALUATE, evaluate_stage(helpers())))
+        }),
+        Some(other) => panic!("{name}: no DSL {other}"),
+    };
+    match result {
         Ok(extraction) => golden(
             &goldens.join(format!("{name}.json")),
             &format!("{}\n", serde_json::to_string_pretty(&extraction).unwrap()),
@@ -65,144 +168,17 @@ fn check(name: &str, root: &Path, inputs: Value) {
     }
 }
 
-/// Routing that exercises what the fixtures don't: gems and Ruby the reader doesn't evaluate, conditions, computed
-/// values, constraint objects and lambdas, nested constrained blocks, `with_options`, concerns, mounts and draws.
-const MIXED: &str = r#"require "sidekiq/web"
-
-Rails.application.routes.draw do
-  devise_for :users, controllers: { sessions: "users/sessions" }
-  authenticate :user, ->(user) { user.admin? } do
-    mount Sidekiq::Web => "/sidekiq"
-  end
-  %w[about terms].each do |page|
-    get page, to: "pages##{page}"
-  end
-  get "status/#{ENV["REGION"]}", to: "status#show"
-  if Rails.env.development?
-    mount LetterOpenerWeb::Engine, at: "/letter_opener"
-  end
-  get "/up", to: "rails/health#show", as: :rails_health_check unless ENV["NO_HEALTH"]
-  draw :missing
-  draw :admin
-  resources :photos, only: :index, constraints: ->(request) { request.format == :json }
-  root to: "home#index", protocol: (Rails.application.config.force_ssl ? "https://" : "http://"), as: "root"
-  constraints DOMAINS do
-    get "d", to: "d#show"
-  end
-  get "/old/*rest" => redirect { |params, _| "/new/#{params[:rest]}" }
-  get "x", to: "x#show", as: SOME_NAME
-  constraints subdomain: "api" do
-    resources :reports, only: %i[index show], constraints: { id: /\d+/ } do
-      constraints format: :json do
-        get :preview, on: :member
-      end
-    end
-    namespace :admin, constraints: { ip: /10\./ } do
-      resources :users, only: :index
-    end
-  end
-  concern :commentable do
-    resources :comments, only: %i[index create]
-  end
-  resources :posts, concerns: :commentable, constraints: { id: /\d+/ } do
-    resources :tags, only: :index
-  end
-  concerns :missing_concern
-  with_options controller: "pages" do |pages|
-    pages.get "help", action: :help
-    pages.get "faq", action: :faq, as: :questions
-  end
-  scope ":locale", locale: /en|fr/ do
-    resources :people, path_names: { new: "nouveau" }
-  end
-  direct :homepage do
-    "https://example.com"
-  end
-  match "photos/:id", to: "photos#show", via: %i[get post]
-  get "/~:user" => "users#show", :as => "user"
-  get "/~:user" => "users#legacy"
-end
-"#;
-
-const ADMIN: &str = r#"namespace :admin do
-  resources :audits, only: %i[index show]
-  draw :admin
-end
-"#;
-
-const INFLECTIONS: &str = r#"ActiveSupport::Inflector.inflections(:en) do |inflect|
-  inflect.irregular "person", "people"
-  inflect.uncountable %w[equipment]
-  inflect.acronym "API"
-end
-"#;
-
 #[test]
 fn rails_routes_output_is_pinned() {
+    let manifest: Value = serde_json::from_str(&fs::read_to_string(fixtures().join("goldens.json")).unwrap()).unwrap();
     let scratch = tempfile::tempdir().unwrap();
-    let root = |name: &str| {
+    for case in manifest["cases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        // A copy, so nothing the extraction might write lands in the fixtures.
         let root = scratch.path().join(name);
-        fs::create_dir_all(&root).unwrap();
-        root
-    };
-
-    // Each fixture application at the root.
-    for app in ["storefront", "api"] {
-        let at = root(app);
-        copy(&fixtures().join(app), &at);
-        check(app, &at, json!({}));
+        copy(&fixtures().join(case["repository"].as_str().unwrap()), &root);
+        check(name, &root, case["inputs"].clone(), case["dsl"].as_str());
     }
-
-    // Several applications, discovered, and one under a test folder that isn't.
-    let monorepo = root("monorepo");
-    copy(&fixtures().join("storefront"), &monorepo.join("web"));
-    copy(&fixtures().join("api"), &monorepo.join("services/api"));
-    write(
-        &monorepo,
-        "spec/dummy/config/routes.rb",
-        "Rails.application.routes.draw do\n  get \"dummy\"\nend\n",
-    );
-    write(&monorepo, "mixed/config/routes.rb", MIXED);
-    write(&monorepo, "mixed/config/routes/admin.rb", ADMIN);
-    write(&monorepo, "mixed/config/initializers/inflections.rb", INFLECTIONS);
-    write(
-        &monorepo,
-        "mixed/config/application.rb",
-        "module Mixed\n  class Application < Rails::Application\n    config.api_only = true\n  end\nend\n",
-    );
-    check("monorepo", &monorepo, json!({}));
-    check("mixed", &monorepo, json!({"routes": "mixed/config/routes.rb"}));
-    check(
-        "selected",
-        &monorepo,
-        json!({"routes": ["web/config/routes.rb", "missing/config/routes.rb", "services/api/config/routes.rb"]}),
-    );
-    check(
-        "inflections",
-        &monorepo,
-        json!({"routes": ["web/config/routes.rb"], "inflections": "mixed/config/initializers/inflections.rb"}),
-    );
-    check("selected-missing", &monorepo, json!({"routes": "missing/config/routes.rb"}));
-    check("selected-none", &monorepo, json!({"routes": []}));
-
-    // A revision without routes, and a routes file that isn't one.
-    let empty = root("empty");
-    write(&empty, "README.md", "No application yet\n");
-    check("absent", &empty, json!({}));
-    let broken = root("broken");
-    write(&broken, "config/routes.rb", "puts \"no routes here\"\n");
-    check("not-routes", &broken, json!({}));
-    write(
-        &broken,
-        "config/initializers/inflections.rb",
-        "ActiveSupport::Inflector.inflections { |i| i.human \"x\", \"y\" }\n",
-    );
-    write(
-        &broken,
-        "config/routes.rb",
-        "Rails.application.routes.draw do\n  resources :people\nend\n",
-    );
-    check("unread-inflection", &broken, json!({}));
 }
 
 #[test]

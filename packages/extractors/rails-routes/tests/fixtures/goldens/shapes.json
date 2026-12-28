@@ -1,0 +1,313 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "first",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shapes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "first",
+        "path": "/first",
+        "pattern": "/first(.:format)",
+        "scope": null,
+        "signature": "shapes#first as first",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/first GET",
+      "kind": "route",
+      "label": "GET /first",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/first"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "second",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shapes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "second",
+        "path": "/second",
+        "pattern": "/second(.:format)",
+        "scope": null,
+        "signature": "shapes#second as second",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/second GET",
+      "kind": "route",
+      "label": "GET /second",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/second"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "extra",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shapes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "extra",
+        "path": "/extra",
+        "pattern": "/extra(.:format)",
+        "scope": null,
+        "signature": "shapes#extra as extra",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 12
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/extra GET",
+      "kind": "route",
+      "label": "GET /extra",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/extra"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "fallback",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shapes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "fallback",
+        "path": "/fallback",
+        "pattern": "/fallback(.:format)",
+        "scope": null,
+        "signature": "shapes#fallback as fallback",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/fallback GET",
+      "kind": "route",
+      "label": "GET /fallback",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/fallback"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "configured",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shapes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "configured",
+        "path": "/configured",
+        "pattern": "/configured(.:format)",
+        "scope": null,
+        "signature": "shapes#configured as configured",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 22
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/configured GET",
+      "kind": "route",
+      "label": "GET /configured",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/configured"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "named_app",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shapes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "named_app",
+        "path": "/named-app",
+        "pattern": "/named-app(.:format)",
+        "scope": null,
+        "signature": "shapes#named_app as named_app",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 27
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/named-app GET",
+      "kind": "route",
+      "label": "GET /named-app",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/named-app"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "braces",
+        "conditions": [],
+        "constraints": [],
+        "controller": "shapes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "braces",
+        "path": "/braces",
+        "pattern": "/braces(.:format)",
+        "scope": null,
+        "signature": "shapes#braces as braces",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 35
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/braces GET",
+      "kind": "route",
+      "label": "GET /braces",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/braces"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

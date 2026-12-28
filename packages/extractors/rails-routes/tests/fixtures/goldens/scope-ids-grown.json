@@ -1,0 +1,419 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "page: /\\d+/",
+          "user: USERNAME"
+        ],
+        "path": "/",
+        "scope": null,
+        "signature": "constraints page: /\\d+/, user: USERNAME"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "scope:web:/",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "format: :xml"
+        ],
+        "path": "/",
+        "scope": "scope:web:/",
+        "signature": "constraints format: :xml"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "scope:web:/ format",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "id: DOMAINS"
+        ],
+        "path": "/",
+        "scope": "scope:web:/",
+        "signature": "constraints id: DOMAINS"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 10
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "scope:web:/ id",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "identifier: ORIGINS"
+        ],
+        "path": "/",
+        "scope": "scope:web:/",
+        "signature": "constraints identifier: ORIGINS"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "scope:web:/ identifier",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "AdminConstraint.new(role: :admin)"
+        ],
+        "path": "/",
+        "scope": "scope:web:/",
+        "signature": "constraints AdminConstraint.new(role: :admin)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "scope:web:/ AdminConstraint.new",
+      "kind": "scope",
+      "label": "/"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "constraints": [
+          "id: DOMAINS"
+        ],
+        "path": "/mod",
+        "scope": "scope:web:/",
+        "signature": "constraints id: DOMAINS"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 20
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "scope:web:/mod id",
+      "kind": "scope",
+      "label": "/mod"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "feeds",
+        "defaults": [],
+        "endpoint": null,
+        "name": "feed",
+        "path": "/feed",
+        "pattern": "/feed(.:format)",
+        "scope": "scope:web:/ format",
+        "signature": "feeds#show as feed",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/feed GET",
+      "kind": "route",
+      "label": "GET /feed",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/feed"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "id: DOMAINS"
+        ],
+        "controller": "domains",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/domains/:id",
+        "pattern": "/domains/:id(.:format)",
+        "scope": null,
+        "signature": "domains#show constraints id: DOMAINS",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/domains/:id GET",
+      "kind": "route",
+      "label": "GET /domains/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/domains/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "identifier: ORIGINS"
+        ],
+        "controller": "origins",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/origins/:identifier",
+        "pattern": "/origins/:identifier(.:format)",
+        "scope": null,
+        "signature": "origins#show constraints identifier: ORIGINS",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 14
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/origins/:identifier GET",
+      "kind": "route",
+      "label": "GET /origins/:identifier",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/origins/:identifier"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "admin",
+        "defaults": [],
+        "endpoint": null,
+        "name": "admin",
+        "path": "/admin",
+        "pattern": "/admin(.:format)",
+        "scope": "scope:web:/ AdminConstraint.new",
+        "signature": "admin#index as admin",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 17
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/admin GET",
+      "kind": "route",
+      "label": "GET /admin",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/admin"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "update",
+        "conditions": [],
+        "constraints": [
+          "id: DOMAINS"
+        ],
+        "controller": "mod/domains",
+        "defaults": [],
+        "endpoint": null,
+        "name": "mod",
+        "path": "/mod/domains/:id",
+        "pattern": "/mod/domains/:id(.:format)",
+        "scope": null,
+        "signature": "mod/domains#update as mod constraints id: DOMAINS",
+        "verbs": [
+          "PATCH"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 21
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/mod/domains/:id PATCH",
+      "kind": "route",
+      "label": "PATCH /mod/domains/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "PATCH "
+        },
+        {
+          "format": "code",
+          "text": "/mod/domains/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "user: USERNAME"
+        ],
+        "controller": "users",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/~:user",
+        "pattern": "/~:user(.:format)",
+        "scope": null,
+        "signature": "users#show constraints user: USERNAME",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/~:user GET",
+      "kind": "route",
+      "label": "GET /~:user",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/~:user"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "web/config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

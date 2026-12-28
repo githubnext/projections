@@ -1,0 +1,1952 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "single",
+        "conditions": [],
+        "constraints": [],
+        "controller": "quotes",
+        "defaults": [],
+        "endpoint": null,
+        "name": "single",
+        "path": "/single",
+        "pattern": "/single(.:format)",
+        "scope": null,
+        "signature": "quotes#single as single",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/single GET",
+      "kind": "route",
+      "label": "GET /single",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/single"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "escaped",
+        "conditions": [],
+        "constraints": [],
+        "controller": "quotes",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/escapes\"inside",
+        "pattern": "/escapes\"inside(.:format)",
+        "scope": null,
+        "signature": "quotes#escaped",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 7
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/escapes\"inside GET",
+      "kind": "route",
+      "label": "GET /escapes\"inside",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/escapes\"inside"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "single_escaped",
+        "conditions": [],
+        "constraints": [],
+        "controller": "quotes",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/single'quote",
+        "pattern": "/single'quote(.:format)",
+        "scope": null,
+        "signature": "quotes#single_escaped",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 8
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/single'quote GET",
+      "kind": "route",
+      "label": "GET /single'quote",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/single'quote"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "backslash",
+        "conditions": [],
+        "constraints": [],
+        "controller": "quotes",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/back\\slash",
+        "pattern": "/back\\slash(.:format)",
+        "scope": null,
+        "signature": "quotes#backslash",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/back\\slash GET",
+      "kind": "route",
+      "label": "GET /back\\slash",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/back\\slash"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "sign",
+        "conditions": [],
+        "constraints": [],
+        "controller": "hash",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/hash#sign",
+        "pattern": "/hash#sign(.:format)",
+        "scope": null,
+        "signature": "hash#sign",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 10
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/hash#sign GET",
+      "kind": "route",
+      "label": "GET /hash#sign",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/hash#sign"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "upper",
+        "conditions": [],
+        "constraints": [],
+        "controller": "percent",
+        "defaults": [],
+        "endpoint": null,
+        "name": "percent_Q",
+        "path": "/percent-Q",
+        "pattern": "/percent-Q(.:format)",
+        "scope": null,
+        "signature": "percent#upper as percent_Q",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 11
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/percent-Q GET",
+      "kind": "route",
+      "label": "GET /percent-Q",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/percent-Q"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "brace",
+        "conditions": [],
+        "constraints": [],
+        "controller": "percent",
+        "defaults": [],
+        "endpoint": null,
+        "name": "percent_paren",
+        "path": "/percent-paren",
+        "pattern": "/percent-paren(.:format)",
+        "scope": null,
+        "signature": "percent#brace as percent_paren",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 12
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/percent-paren GET",
+      "kind": "route",
+      "label": "GET /percent-paren",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/percent-paren"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "quoted_symbol",
+        "conditions": [],
+        "constraints": [],
+        "controller": "quoted",
+        "defaults": [],
+        "endpoint": null,
+        "name": "quoted_symbol",
+        "path": "/quoted-symbol",
+        "pattern": "/quoted-symbol(.:format)",
+        "scope": null,
+        "signature": "quoted#quoted_symbol as quoted_symbol",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 14
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/quoted-symbol GET",
+      "kind": "route",
+      "label": "GET /quoted-symbol",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/quoted-symbol"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "single_symbol",
+        "conditions": [],
+        "constraints": [],
+        "controller": "singles",
+        "defaults": [],
+        "endpoint": null,
+        "name": "single_symbol",
+        "path": "/single-symbol",
+        "pattern": "/single-symbol(.:format)",
+        "scope": null,
+        "signature": "singles#single_symbol as single_symbol",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/single-symbol GET",
+      "kind": "route",
+      "label": "GET /single-symbol",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/single-symbol"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "symbol",
+        "conditions": [],
+        "constraints": [],
+        "controller": "interp",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/sym#{\"bol\"}",
+        "pattern": "/sym#{\"bol\"}(.:format)",
+        "scope": null,
+        "signature": "interp#symbol",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 17
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/sym#{\"bol\"} GET",
+      "kind": "route",
+      "label": "GET /sym#{\"bol\"}",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/sym#{\"bol\"}"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [
+          "id: /\\A[a-z]+\\z/i"
+        ],
+        "controller": "regex",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/regex/:id",
+        "pattern": "/regex/:id(.:format)",
+        "scope": null,
+        "signature": "regex#show constraints id: /\\A[a-z]+\\z/i",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 18
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/regex/:id GET",
+      "kind": "route",
+      "label": "GET /regex/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/regex/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "r",
+        "conditions": [],
+        "constraints": [
+          "id: %r{[a-z]+/[0-9]+}x"
+        ],
+        "controller": "regex",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/regex-r/:id",
+        "pattern": "/regex-r/:id(.:format)",
+        "scope": null,
+        "signature": "regex#r constraints id: %r{[a-z]+/[0-9]+}x",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 19
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/regex-r/:id GET",
+      "kind": "route",
+      "label": "GET /regex-r/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/regex-r/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "interp",
+        "conditions": [],
+        "constraints": [
+          "id: /#{PATTERN}/"
+        ],
+        "controller": "regex",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/regex-interp/:id",
+        "pattern": "/regex-interp/:id(.:format)",
+        "scope": null,
+        "signature": "regex#interp constraints id: /#{PATTERN}/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 20
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/regex-interp/:id GET",
+      "kind": "route",
+      "label": "GET /regex-interp/:id",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/regex-interp/:id"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "numbers",
+        "defaults": [
+          "limit: 1_000",
+          "ratio: 1.5e3",
+          "hex: 0x1F",
+          "neg: -42",
+          "rational: 3r",
+          "big: 10**6"
+        ],
+        "endpoint": null,
+        "name": "numbers",
+        "path": "/numbers",
+        "pattern": "/numbers(.:format)",
+        "scope": null,
+        "signature": "numbers#show as numbers defaults limit: 1_000, ratio: 1.5e3, hex: 0x1F, neg: -42, rational: 3r, big: 10**6",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 21
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/numbers GET",
+      "kind": "route",
+      "label": "GET /numbers",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/numbers"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "booleans",
+        "defaults": [
+          "enabled: true",
+          "disabled: false"
+        ],
+        "endpoint": null,
+        "name": "booleans",
+        "path": "/booleans",
+        "pattern": "/booleans(.:format)",
+        "scope": null,
+        "signature": "booleans#show as booleans defaults enabled: true, disabled: false",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 22
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/booleans GET",
+      "kind": "route",
+      "label": "GET /booleans",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/booleans"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [
+          "alias: Foo::Bar"
+        ],
+        "endpoint": "TopLevel",
+        "name": "consts",
+        "path": "/consts",
+        "pattern": "/consts(.:format)",
+        "scope": null,
+        "signature": "TopLevel as consts defaults alias: Foo::Bar",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/consts GET",
+      "kind": "route",
+      "label": "GET /consts",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/consts"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "heredoc",
+        "defaults": [
+          "note: <<~NOTE"
+        ],
+        "endpoint": null,
+        "name": "heredoc",
+        "path": "/heredoc",
+        "pattern": "/heredoc(.:format)",
+        "scope": null,
+        "signature": "heredoc#show as heredoc defaults note: <<~NOTE",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/heredoc GET",
+      "kind": "route",
+      "label": "GET /heredoc",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/heredoc"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "raw",
+        "conditions": [],
+        "constraints": [],
+        "controller": "heredoc",
+        "defaults": [
+          "note: <<-'RAW'"
+        ],
+        "endpoint": null,
+        "name": "squiggly",
+        "path": "/squiggly",
+        "pattern": "/squiggly(.:format)",
+        "scope": null,
+        "signature": "heredoc#raw as squiggly defaults note: <<-'RAW'",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 28
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/squiggly GET",
+      "kind": "route",
+      "label": "GET /squiggly",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/squiggly"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "colon",
+        "conditions": [],
+        "constraints": [],
+        "controller": "semi",
+        "defaults": [],
+        "endpoint": null,
+        "name": "semi",
+        "path": "/semi",
+        "pattern": "/semi(.:format)",
+        "scope": null,
+        "signature": "semi#colon as semi",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 35
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/semi GET",
+      "kind": "route",
+      "label": "GET /semi",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/semi"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "other",
+        "conditions": [],
+        "constraints": [],
+        "controller": "semi",
+        "defaults": [],
+        "endpoint": null,
+        "name": "colon",
+        "path": "/colon",
+        "pattern": "/colon(.:format)",
+        "scope": null,
+        "signature": "semi#other as colon",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 35
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/colon GET",
+      "kind": "route",
+      "label": "GET /colon",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/colon"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "config&.target",
+        "name": "safe",
+        "path": "/safe",
+        "pattern": "/safe(.:format)",
+        "scope": null,
+        "signature": "config&.target as safe",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/safe GET",
+      "kind": "route",
+      "label": "GET /safe",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/safe"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "to",
+        "name": "shorthand",
+        "path": "/shorthand",
+        "pattern": "/shorthand(.:format)",
+        "scope": null,
+        "signature": "to as shorthand",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 39
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/shorthand GET",
+      "kind": "route",
+      "label": "GET /shorthand",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/shorthand"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "symbol",
+        "conditions": [],
+        "constraints": [],
+        "controller": "rocket",
+        "defaults": [],
+        "endpoint": null,
+        "name": "string_key",
+        "path": "/rocket-symbol",
+        "pattern": "/rocket-symbol(.:format)",
+        "scope": null,
+        "signature": "rocket#symbol as string_key",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 40
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/rocket-symbol GET",
+      "kind": "route",
+      "label": "GET /rocket-symbol",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/rocket-symbol"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "lambda do |env|\n    [200, {}, []]\n  end",
+        "name": "lambda_do",
+        "path": "/lambda-do",
+        "pattern": "/lambda-do(.:format)",
+        "scope": null,
+        "signature": "lambda do |env|\n    [200, {}, []]\n  end as lambda_do",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 44
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/lambda-do GET",
+      "kind": "route",
+      "label": "GET /lambda-do",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/lambda-do"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "->(env) do\n    [200, {}, []]\n  end",
+        "name": "stabby_do",
+        "path": "/stabby-do",
+        "pattern": "/stabby-do(.:format)",
+        "scope": null,
+        "signature": "->(env) do\n    [200, {}, []]\n  end as stabby_do",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 47
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/stabby-do GET",
+      "kind": "route",
+      "label": "GET /stabby-do",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/stabby-do"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": null,
+        "conditions": [],
+        "constraints": [],
+        "controller": null,
+        "defaults": [],
+        "endpoint": "Routing.endpoint(:nested, version: Version.current)",
+        "name": "nested_call",
+        "path": "/nested-call",
+        "pattern": "/nested-call(.:format)",
+        "scope": null,
+        "signature": "Routing.endpoint(:nested, version: Version.current) as nested_call",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 50
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/nested-call GET",
+      "kind": "route",
+      "label": "GET /nested-call",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/nested-call"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [
+          "if defined?(Defined)"
+        ],
+        "constraints": [],
+        "controller": "defined",
+        "defaults": [],
+        "endpoint": null,
+        "name": "defined",
+        "path": "/defined",
+        "pattern": "/defined(.:format)",
+        "scope": null,
+        "signature": "defined#show as defined if defined?(Defined)",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 51
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/defined GET",
+      "kind": "route",
+      "label": "GET /defined",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/defined"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "or",
+        "conditions": [
+          "if ENV[\"A\"] and not ENV[\"B\"] or ENV[\"C\"]"
+        ],
+        "constraints": [],
+        "controller": "and",
+        "defaults": [],
+        "endpoint": null,
+        "name": "and_or",
+        "path": "/and-or",
+        "pattern": "/and-or(.:format)",
+        "scope": null,
+        "signature": "and#or as and_or if ENV[\"A\"] and not ENV[\"B\"] or ENV[\"C\"]",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 52
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/and-or GET",
+      "kind": "route",
+      "label": "GET /and-or",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/and-or"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "close",
+        "conditions": [],
+        "constraints": [],
+        "controller": "paren",
+        "defaults": [],
+        "endpoint": null,
+        "name": "paren_close",
+        "path": "/paren-close",
+        "pattern": "/paren-close(.:format)",
+        "scope": null,
+        "signature": "paren#close as paren_close",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 83
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/paren-close GET",
+      "kind": "route",
+      "label": "GET /paren-close",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/paren-close"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "open",
+        "conditions": [],
+        "constraints": [],
+        "controller": "paren",
+        "defaults": [],
+        "endpoint": null,
+        "name": "paren_open",
+        "path": "/paren-open",
+        "pattern": "/paren-open(.:format)",
+        "scope": null,
+        "signature": "paren#open as paren_open",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 85
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/paren-open GET",
+      "kind": "route",
+      "label": "GET /paren-open",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/paren-open"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "show",
+        "conditions": [],
+        "constraints": [],
+        "controller": "tab",
+        "defaults": [],
+        "endpoint": null,
+        "name": null,
+        "path": "/tab\tseparated",
+        "pattern": "/tab\tseparated(.:format)",
+        "scope": null,
+        "signature": "tab#show",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 89
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/tab\tseparated GET",
+      "kind": "route",
+      "label": "GET /tab\tseparated",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/tab\tseparated"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "after",
+        "conditions": [],
+        "constraints": [],
+        "controller": "comment",
+        "defaults": [],
+        "endpoint": null,
+        "name": "after_comment",
+        "path": "/after-comment",
+        "pattern": "/after-comment(.:format)",
+        "scope": null,
+        "signature": "comment#after as after_comment",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 90
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "route:/after-comment GET",
+      "kind": "route",
+      "label": "GET /after-comment",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/after-comment"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get %w[w1 w2].first, to: \"w#first\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get %w[w1 w2].first, to: \"w#first\"",
+      "kind": "unresolved",
+      "label": "get %w[w1 w2].first, to: \"w#first\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get \"interp/#{1 + 1}\", to: \"interp#show\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 16
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"interp/#{1 + 1}\", to: \"interp#show\"",
+      "kind": "unresolved",
+      "label": "get \"interp/#{1 + 1}\", to: \"interp#show\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get \"x\".freeze, to: \"frozen#show\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 31
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"x\".freeze, to: \"frozen#show\"",
+      "kind": "unresolved",
+      "label": "get \"x\".freeze, to: \"frozen#show\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its arguments are computed, so its routes aren't known without running the application",
+        "signature": "Its arguments are computed, so its routes aren't known without running the application",
+        "text": "get \"concat\" + \"enated\", to: \"concat#show\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"concat\" + \"enated\", to: \"concat#show\"",
+      "kind": "unresolved",
+      "label": "get \"concat\" + \"enated\", to: \"concat#show\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "get \"continued\" \\\n      \"-string\", to: \"continued#show\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"continued\" \\",
+      "kind": "unresolved",
+      "label": "get \"continued\" \\"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "get \"chars\", to: \"chars#show\", char: ?a"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 36
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"chars\", to: \"chars#show\", char: ?a",
+      "kind": "unresolved",
+      "label": "get \"chars\", to: \"chars#show\", char: ?a"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its controller isn't given, which raises an error in Rails",
+        "signature": "Its controller isn't given, which raises an error in Rails",
+        "text": "get \"xstring\", to: `whoami`"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 37
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"xstring\", to: `whoami`",
+      "kind": "unresolved",
+      "label": "get \"xstring\", to: `whoami`"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its options are computed",
+        "signature": "Its options are computed",
+        "text": "get \"kwargs\", **{ to: \"kwargs#show\" }"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 41
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"kwargs\", **{ to: \"kwargs#show\" }",
+      "kind": "unresolved",
+      "label": "get \"kwargs\", **{ to: \"kwargs#show\" }"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its options are computed",
+        "signature": "Its options are computed",
+        "text": "get \"splat-array\", *[\"splat#array\"]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 42
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"splat-array\", *[\"splat#array\"]",
+      "kind": "unresolved",
+      "label": "get \"splat-array\", *[\"splat#array\"]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Its options are computed",
+        "signature": "Its options are computed",
+        "text": "get \"block-pass\", to: \"block#pass\", &handler"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:get \"block-pass\", to: \"block#pass\", &handler",
+      "kind": "unresolved",
+      "label": "get \"block-pass\", to: \"block#pass\", &handler"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "self.get \"self-call\", to: \"self#call\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 53
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:self.get \"self-call\", to: \"self#call\"",
+      "kind": "unresolved",
+      "label": "self.get \"self-call\", to: \"self#call\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "@router.get \"ivar\", to: \"ivar#call\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 54
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:@router.get \"ivar\", to: \"ivar#call\"",
+      "kind": "unresolved",
+      "label": "@router.get \"ivar\", to: \"ivar#call\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "router = self"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 55
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:router = self",
+      "kind": "unresolved",
+      "label": "router = self"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "router.get \"local\", to: \"local#call\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 56
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:router.get \"local\", to: \"local#call\"",
+      "kind": "unresolved",
+      "label": "router.get \"local\", to: \"local#call\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "routes = %i[one two]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 57
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:routes = %i[one two]",
+      "kind": "unresolved",
+      "label": "routes = %i[one two]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "routes.each { |name| get name.to_s, to: \"loop##{name}\" }"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 58
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:routes.each { |name| get name.to_s, to: \"loop##{name}\" }",
+      "kind": "unresolved",
+      "label": "routes.each { |name| get name.to_s, to: \"loop##{name}\" }"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "ENV[\"FLAG\"] ||= \"1\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 59
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:ENV[\"FLAG\"] ||= \"1\"",
+      "kind": "unresolved",
+      "label": "ENV[\"FLAG\"] ||= \"1\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "first, second = \"a\", \"b\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 60
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:first, second = \"a\", \"b\"",
+      "kind": "unresolved",
+      "label": "first, second = \"a\", \"b\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "def helper_route(name)\n    get name, to: \"helpers##{name}\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 61
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:def helper_route(name)",
+      "kind": "unresolved",
+      "label": "def helper_route(name)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`helper_route` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`helper_route` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "helper_route \"defined-method\""
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 64
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:helper_route \"defined-method\"",
+      "kind": "unresolved",
+      "label": "helper_route \"defined-method\""
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "class Constraint; end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 65
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:class Constraint; end",
+      "kind": "unresolved",
+      "label": "class Constraint; end"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "module Mod; end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 66
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:module Mod; end",
+      "kind": "unresolved",
+      "label": "module Mod; end"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "begin\n    get \"begin\", to: \"begin#show\"\n  rescue NameError\n    nil\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 67
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:begin",
+      "kind": "unresolved",
+      "label": "begin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "case ENV[\"MODE\"]\n  when \"a\" then get \"case-a\", to: \"case#a\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 72
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:case ENV[\"MODE\"]",
+      "kind": "unresolved",
+      "label": "case ENV[\"MODE\"]"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "while false\n    get \"while\", to: \"while#show\"\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 75
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:while false",
+      "kind": "unresolved",
+      "label": "while false"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "until true\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 78
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:until true",
+      "kind": "unresolved",
+      "label": "until true"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Ruby the routes reader doesn't evaluate",
+        "signature": "Ruby the routes reader doesn't evaluate",
+        "text": "for x in []\n  end"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 80
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:for x in []",
+      "kind": "unresolved",
+      "label": "for x in []"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "`loop` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "signature": "`loop` isn't part of Rails' routing DSL (it may come from a gem), so its routes aren't expanded",
+        "text": "loop { break }"
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 82
+          },
+          "source": "config/routes.rb"
+        }
+      ],
+      "id": "unresolved:config/routes.rb:loop { break }",
+      "kind": "unresolved",
+      "label": "loop { break }"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 28
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

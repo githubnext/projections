@@ -1,0 +1,153 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "post_id: /\\d+/"
+        ],
+        "controller": "comments",
+        "defaults": [],
+        "endpoint": null,
+        "name": "post_comments",
+        "path": "/posts/:post_id/comments",
+        "pattern": "/posts/:post_id/comments(.:format)",
+        "scope": null,
+        "signature": "comments#index as post_comments constraints post_id: /\\d+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/posts/:post_id/comments GET",
+      "kind": "route",
+      "label": "GET /posts/:post_id/comments",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/posts/:post_id/comments"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [
+          "tag_slug: /[a-z]+/"
+        ],
+        "controller": "stories",
+        "defaults": [],
+        "endpoint": null,
+        "name": "tag_stories",
+        "path": "/tags/:tag_slug/stories",
+        "pattern": "/tags/:tag_slug/stories(.:format)",
+        "scope": null,
+        "signature": "stories#index as tag_stories constraints tag_slug: /[a-z]+/",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 6
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/tags/:tag_slug/stories GET",
+      "kind": "route",
+      "label": "GET /tags/:tag_slug/stories",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/tags/:tag_slug/stories"
+        }
+      ]
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "index",
+        "conditions": [],
+        "constraints": [],
+        "controller": "hats",
+        "defaults": [],
+        "endpoint": null,
+        "name": "user_hats",
+        "path": "/users/:user_id/hats",
+        "pattern": "/users/:user_id/hats(.:format)",
+        "scope": null,
+        "signature": "hats#index as user_hats",
+        "verbs": [
+          "GET"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-routes",
+          "location": {
+            "line": 9
+          },
+          "source": "web/config/routes.rb"
+        }
+      ],
+      "id": "route:web:/users/:user_id/hats GET",
+      "kind": "route",
+      "label": "GET /users/:user_id/hats",
+      "labelParts": [
+        {
+          "format": "text",
+          "text": "GET "
+        },
+        {
+          "format": "code",
+          "text": "/users/:user_id/hats"
+        }
+      ]
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "apiOnly": false,
+        "routes": "web/config/routes.rb"
+      }
+    ],
+    "authority": "Rails config/routes.rb, evaluated statically by Projections",
+    "framework": "rails",
+    "limitations": [
+      "The routes config/routes.rb declares, read statically: routes a gem adds (devise_for and the like), routes built in loops or from computed values, and engines' own routes are listed as unresolved or as their mount, not expanded.",
+      "Constraint objects and lambdas, and conditions such as `if Rails.env.development?`, are recorded as written, not evaluated: a route under a condition is listed with it.",
+      "Resource names are singularized and pluralized with ActiveSupport's default inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "config.api_only is read from config/application.rb when it is assigned literally.",
+      "Routes are listed by path, not in the order Rails matches them."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

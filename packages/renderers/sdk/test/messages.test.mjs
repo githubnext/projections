@@ -50,6 +50,9 @@ test('`:kit:list` joins as the locale does, and `serial=false` keeps English wit
   assert.equal(formatMessage('{$parts :kit:list type=unit}', 'en', {parts: ['a', 'b', 'c']}), 'a, b, c')
   assert.equal(formatMessage('{$parts :kit:list type=disjunction}', 'en', {parts: ['a', 'b']}), 'a or b')
   assert.equal(formatMessage(joined, 'de', {parts: ['a', 'b', 'c']}), 'a, b und c')
+  // The joining word may depend on the items: Spanish says `e` before an `i` sound.
+  assert.equal(formatMessage(joined, 'es', {parts: ['Francia', 'España', 'Italia']}), 'Francia, España e Italia')
+  assert.equal(formatMessage(joined, 'en', {parts: ['', 'b', 'c']}), ', b and c')
 })
 
 test('`:kit:case` starts words lower or upper, and a sentence lower-cases only the words after its first, keeping acronyms', () => {
@@ -87,6 +90,14 @@ test("a message's pieces keep its element arguments in their places, without iso
     {type: 'text', value: ', now '},
     {type: 'value', value: code},
   ])
+})
+
+test("a message's pieces say what its text says: a cased word, and an argument it lacks as its placeholder", t => {
+  t.mock.method(console, 'warn', () => undefined)
+  assert.deepEqual(formatMessageParts('{$noun :kit:case style=upper} first', 'en', {noun: 'workflow'}), [
+    {type: 'text', value: 'Workflow first'},
+  ])
+  assert.deepEqual(formatMessageParts('Hello {$name}', 'en', {}), [{type: 'text', value: 'Hello \u2068{$name}\u2069'}])
 })
 
 test("a message's arguments are what it takes, not what it declares, and a malformed one throws", () => {

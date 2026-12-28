@@ -62,6 +62,8 @@ function partPieces(part: MessagePart<string>): MessagePiece[] {
     )
   }
   if (part.type === 'unknown' && 'value' in part) return [{type: 'value', value: part.value}]
+  // An argument it couldn't resolve, said as its placeholder (`{$name}`), as `formatMessage` says it.
+  if (part.type === 'fallback' && 'source' in part) return [{type: 'text', value: `{${part.source}}`}]
   if ('value' in part && part.value !== undefined) return [{type: 'text', value: textOf(part.value)}]
   else return [{type: 'text', value: parts ? innerText(parts) : ''}]
 }

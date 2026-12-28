@@ -120,7 +120,15 @@ const kase: MessageFunction<string> = (context, options, input) => {
   const start = (item: unknown, index: number) => (style && typeof item === 'string' ? style(item, index, locale) : item)
   const value: unknown = Array.isArray(given) ? given.map(start) : start(given, 0)
   const text = Array.isArray(value) ? value.map(textOf).join(' ') : textOf(value)
-  return {type: 'kit:case', dir: getLocaleDir(locale), toString: () => text, valueOf: () => value}
+  const dir = getLocaleDir(locale)
+  const known = dir === 'auto' ? {} : {dir}
+  return {
+    type: 'kit:case',
+    dir,
+    toParts: () => [{type: 'kit:case', locale, value: text, ...known}],
+    toString: () => text,
+    valueOf: () => value,
+  }
 }
 
 /** A list's pieces: each item as given (`element`), and the literal text between them. */
@@ -129,24 +137,40 @@ export interface ListPiece {
   value: unknown
 }
 
-/** `items`' pieces as `format` lists them: each item in its place, whatever its value (an element too). */
+/** What `Intl.ListFormat` reads for an item it can't read: Unicode's object replacement character. */
+const opaqueItem = '\uFFFC'
+
+/** An item's text, as `Intl.ListFormat` reads it to choose its words (Spanish's `e` before `Italia`). */
+function itemText(item: unknown): string {
+  const text = typeof item === 'string' ? item : ''
+  return text === '' ? opaqueItem : text
+}
+
+/**
+ * `items`' pieces as `format` lists them: each item in its place, whatever its value (an element too). The format reads
+ * each text item's own text, since a language's joining word may depend on it.
+ */
 function formatted(format: Intl.ListFormat, items: readonly unknown[]): ListPiece[] {
-  return format.formatToParts(items.map((_item, index) => String(index))).map(part => ({
-    type: part.type,
-    value: part.type === 'element' ? items[Number(part.value)] : part.value,
-  }))
+  let next = 0
+  return format.formatToParts(items.map(itemText)).map(part => {
+    if (part.type === 'literal') return {type: 'literal', value: part.value}
+    const item = items[next]
+    next += 1
+    return {type: 'element', value: item}
+  })
 }
 
 /**
  * `items` as a list in `locale` (`Intl.ListFormat` with `options`): with `serial` false, the literal before the last of
- * three or more items is the one the language puts between two, so English says `a, b and c`, not `a, b, and c`.
+ * three or more items is the one the language puts between the last two alone, so English says `a, b and c`, not
+ * `a, b, and c`.
  */
 function listPieces(items: readonly unknown[], locale: string, options: Intl.ListFormatOptions, serial: boolean): ListPiece[] {
   const format = new Intl.ListFormat(locale, options)
   const pieces = formatted(format, items)
   const last = pieces.findLastIndex(piece => piece.type === 'literal')
   if (serial || items.length < serialListLength || last < 0) return pieces
-  const pair = formatted(format, ['', '']).find(piece => piece.type === 'literal')
+  const pair = formatted(format, items.slice(-2)).find(piece => piece.type === 'literal')
   if (pair === undefined) return pieces
   else return pieces.with(last, pair)
 }

@@ -1350,6 +1350,69 @@
       }
     },
     {
+      "renderer": "graph",
+      "id": "size-within-rounding-long-kind-metrics",
+      "title": "A long kind beside a header metric that changes by less than its rounding",
+      "description": "As the long-kind scenario, with the size as a named header metric (presentation.rendererOptions.metrics) rather than Size by. At Before and After the kind is cut where each revision alone cuts it, beside 2.9K files.",
+      "presentation": {
+        "rendererOptions": {
+          "metrics": [
+            {
+              "field": "/data/size",
+              "unit": "files",
+              "icon": "flask-conical"
+            }
+          ]
+        }
+      },
+      "before": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "secret",
+            "kind": "aws_secretsmanager_secret_version",
+            "label": "db",
+            "data": {
+              "size": 2893
+            }
+          },
+          {
+            "id": "other",
+            "kind": "aws_s3_bucket",
+            "label": "logs",
+            "data": {
+              "size": 14
+            }
+          }
+        ],
+        "relationships": []
+      },
+      "after": {
+        "protocolVersion": 0,
+        "schema": "graph/v0",
+        "entities": [
+          {
+            "id": "secret",
+            "kind": "aws_secretsmanager_secret_version",
+            "label": "db",
+            "data": {
+              "size": 2890
+            }
+          },
+          {
+            "id": "other",
+            "kind": "aws_s3_bucket",
+            "label": "logs",
+            "data": {
+              "size": 14
+            }
+          }
+        ],
+        "relationships": []
+      }
+    },
+    {
       "renderer": "architecture",
       "id": "architecture-icons",
       "title": "Card icons",

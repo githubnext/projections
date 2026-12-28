@@ -904,6 +904,11 @@ test('a number told apart more precisely than its revision alone writes it reads
   assert.deepEqual(shown(false, 0.5), ['2.893K files', '2.89K files'])
   assert.deepEqual(shown(false, 1), ['2.9K files'])
   assert.deepEqual(shown(true, 1), ['2.893K → 2.89K files'])
+  // Its accessible words say what is drawn: in the diff, a presentation field's unmarked value as told apart too.
+  const {metricWords} = await import('../dist/react/graph-canvas/header-metrics.js')
+  const quiet = {slots: [{was: '2.893K', now: '2.89K', wasAlone: '2.9K', nowAlone: '2.9K', changed: false, unit: 'files'}]}
+  assert.equal(metricWords(quiet, true, 1), ', 2.89K files')
+  assert.equal(metricWords(quiet, false, 1), ', 2.9K files')
 })
 
 test('the graph renderer docs list exactly the card icons', () => {

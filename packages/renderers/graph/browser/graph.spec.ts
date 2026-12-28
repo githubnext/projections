@@ -380,9 +380,12 @@ test('a number that changes by less than its rounding reads as each revision alo
   expect(await shown()).toEqual(['2.893K', '2.89K'])
   await renderer.seek(1)
   expect(await shown()).toEqual(['2.9K'])
-  // A kind longer than the widest card holds beside the number is cut where each revision alone cuts it.
-  const long = await checkScenario(page, harnessInspector(), `${scenario}-long-kind`, {checks: ['neutral-endpoints']})
-  expect(checkFailures(long)).toEqual([])
+  // A kind longer than the widest card holds beside the number, the size's or a named metric's, is cut where each
+  // revision alone cuts it.
+  for (const variant of ['long-kind', 'long-kind-metrics']) {
+    const long = await checkScenario(page, harnessInspector(), `${scenario}-${variant}`, {checks: ['neutral-endpoints']})
+    expect(checkFailures(long), variant).toEqual([])
+  }
 })
 
 test('a label cut short carries its whole text, the text its font was chosen by', async ({page}) => {

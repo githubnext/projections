@@ -44,8 +44,10 @@ export type LaidOutGraphProps = GraphCanvasProps & {
 export interface Drawing {
   props: LaidOutGraphProps
   /**
-   * `props` with each revision's detail and header metrics as it alone writes them (`GraphCanvasProps.detailAlone`,
-   * `CardMetric.alone`): a card's text outside its step is laid out with them, as an unchanged comparison lays it out.
+   * `props` with each revision's detail as it alone writes it (`GraphCanvasProps.detailAlone`, else its `detail`): a
+   * card's text outside its step is laid out with it, as an unchanged comparison lays it out. Header metrics keep their
+   * room: a card's width cap grows with it (`graphCardWidth`), so its kind has the room an unchanged comparison gives
+   * it, and each slot shows its revision's own value there (`toldApartFades`).
    */
   alone: LaidOutGraphProps
   /** Whether this is diff mode's static frame. */
@@ -117,10 +119,8 @@ export function drawing(props: LaidOutGraphProps, diff: boolean, inset: number, 
     ...(diff ? changeMark(change) : {}),
     style: {'--emphasis': emphasis} as CSSProperties,
   })
-  const {metrics} = props
-  const aloneMetrics =
-    metrics && ((entity: Entity) => metrics(entity)?.map(({alone, ...metric}) => ({...metric, value: alone ?? metric.value})))
-  const alone = {...props, detail: props.detailAlone ?? props.detail, metrics: aloneMetrics}
+  const {detail, detailAlone} = props
+  const alone = detailAlone ? {...props, detail: (entity: Entity) => detailAlone(entity) ?? detail?.(entity)} : props
   return {props, alone, diff, inset, stroke, kindOf, statusOf, label, mark, select, receded, selectable}
 }
 

@@ -47,8 +47,8 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const compact = props.compact?.(node) ?? false
   // The lines a fitting status takes: as the diff card laid them out, else as the card grew for them.
   const lines = card?.statusLines ?? props.statusLines?.get(node.id)
-  // Outside its step (at Before and After), a card's text is laid out as each revision alone writes it, so a long kind
-  // is cut where an unchanged comparison cuts it; while the step plays, it keeps room for the comparison's wider values.
+  // Outside its step (at Before and After), a card's text is laid out around each revision's own detail, so a long kind
+  // is cut where an unchanged comparison cuts it; while the step plays, it keeps room for the comparison's wider one.
   const own = !card && !held && (node.local <= 0 || node.local >= 1)
   const text = cardLinesLayout(
     node,

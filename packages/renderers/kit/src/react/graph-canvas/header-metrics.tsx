@@ -10,11 +10,11 @@ import type {CardLinesLayout} from './card-lines.js'
 
 /**
  * Describe exactly the numbers on the card, including transitions the field list leaves out: as the comparison tells
- * a change's values apart in the diff, in a held pane (`held`) and while the card's step plays, and as each revision
- * alone writes it before and after (`MetricSlot.wasAlone`).
+ * a change's values apart in the diff (a presentation field's unmarked value too), in a held pane (`held`) and while
+ * the card's step plays, and as each revision alone writes it before and after (`MetricSlot.wasAlone`).
  */
 export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, local: number, held = false): string {
-  const told = held || (local > 0 && local < 1)
+  const told = diff || held || (local > 0 && local < 1)
   return slots
     .map(({was, now, wasAlone, nowAlone, changed, unit}) => {
       if (diff && changed) return `, ${was ?? 'absent'} to ${now ?? 'absent'} ${unit}`

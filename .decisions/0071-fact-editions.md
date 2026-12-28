@@ -100,9 +100,11 @@ extractor versions don't reach third-party or command extractors. See the
 - Additive within `v0` ([0012](0012-additive-schemas.md)): optional envelope
   fields and schema annotations. Readers ship a release before any writer.
 - An extraction without editions reads as edition 1: the facts of the last
-  release before this lands. It is never placed by its provenance release.
-  Signature fallbacks for facts older artifacts lack stay until those artifacts
-  age out.
+  release before this lands. It is never placed by its provenance release. It
+  knows an edition 1 fact only where it writes it, since older releases lack
+  some, so an absent one stays absent rather than taking its default, and the
+  signature fallbacks for those facts read it first. They stay until such
+  artifacts age out.
 - The default comparator and the `api` renderer show an unrecorded fact as not
   recorded on that side, an honest unknown, distinct from an ordinary
   modification.
@@ -110,8 +112,13 @@ extractor versions don't reach third-party or command extractors. See the
   fact registers it, so dropping the stage marks the fact unrecorded
   ([0019](0019-extractors-are-stage-pipelines.md),
   [0021](0021-built-ins-from-public-parts.md)).
-- The upgrade test (#1848) stays as the guardrail: a fact that lands without a
-  declaration fails its identity check.
+- `api-compatibility` adds an `unknown` finding for each unrecorded fact beside
+  the findings for facts that changed, so a proven break stays `breaking` and
+  the uncertainty outranks a compatible or additive change.
+- The upgrade test (#1848) stays as the guardrail and becomes edition-aware: a
+  fact that lands without a declaration fails its identity check, and a declared
+  fact's `unrecorded` difference against an older release is the declared
+  answer, not a failure, without adding to its known failures.
 
 ## Rejected alternatives
 

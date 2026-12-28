@@ -249,12 +249,16 @@ runtime normalizes declarations before rules run: known absent facts become
 their defaults, and unknown ones are removed. So `facts(d)` no longer needs
 "absent booleans are false", and `nativeFact` no longer conflates absent with
 unknown. Rules also get one primitive, `unrecorded(change)`, the paths above.
-`api-compatibility` adds one rule: a change whose only differences are
-unrecorded facts is `unknown`, rule `unrecorded`. The message reads like "The
-base's extractor (api-dotnet edition 2) didn't record `native.refLike`, which
-the head records as `true`; re-extract the base to classify it". Facts the rules
-do classify still classify as before; `unknown` applies to that declaration
-alone.
+`api-compatibility` adds one rule, `unrecorded`: each unrecorded fact adds an
+`unknown` finding beside the findings for the facts that did change, as a
+one-sided `printed` does today. The message reads like "The base's extractor
+(api-dotnet edition 2) didn't record `native.refLike`, which the head records as
+`true`; re-extract the base to classify it". Ordinary rules never see an
+unrecorded fact as a value, since the runtime removes it. The existing order of
+levels (`compatible`, `additive`, `unknown`, `breaking`) then decides the
+declaration: a proven break stays `breaking`, and otherwise the uncertainty
+outranks a compatible or additive change on the same declaration, such as a
+visibility expansion. `unknown` applies to that declaration alone.
 
 The default comparator and the `api` renderer show an unrecorded fact as not
 recorded in the base (or the head), with the side's value, never as an ordinary
@@ -272,6 +276,17 @@ The upgrade test ([#1848](https://github.com/githubnext/projections/pull/1848))
 compares the pinned release's extractions of every built-in fixture with this
 checkout's. A fact that lands without a declaration shows up there as an
 identity failure naming the path (`absent → …`), before any user sees it.
+
+A declared fact can differ too: a fixture that exercises its non-default value
+is `modified` and `unknown` against a release that predates it, which is the
+declared answer, not a regression. So the test becomes edition-aware. Its
+identity check accepts a change whose only differences are `unrecorded` facts
+the released extraction's editions don't include, and fails on any other
+difference. Its pair check compares verdicts after setting aside, on both sides,
+the declarations whose mixed-version verdict comes only from the `unrecorded`
+rule. Neither adds to the known failures, which only shrink
+([0011](../../../.decisions/0011-debt-only-steps-down.md)); an undeclared fact
+still fails as before.
 
 ## Alternatives
 
@@ -346,12 +361,19 @@ and, where it has one, its `default` declared on its schema property.
    current set is **edition 1**. Nothing writes `editions` yet.
 2. **Old extractions.** An extraction without `editions` is read as edition 1:
    the facts of the last release before this lands. Nothing places it by its
-   provenance release (alternative E). Extractions from older releases may lack
-   facts from before edition 1, such as `printed`, `typeParameters`, `refLike`
-   and `scoped`. For those, `printed` and `placed` have no default anyway, and
-   the signature fallbacks (`unrecordedTypeParameters`, `dotnetStructKind` for
-   `refLike`, `dotnetSignatureScoped`) stay until such artifacts age out of use.
-   The upgrade test's pinned release shows when they have.
+   provenance release (alternative E). But edition 1 is a ceiling for such an
+   extraction, not a promise: releases before it may lack facts from edition 1,
+   such as `printed`, `typeParameters`, `refLike` and `scoped`. So an extraction
+   without `editions` knows an edition 1 fact only where it writes it. An absent
+   one is not recorded rather than filled with its default: against the other
+   side's default it's no change, and against a non-default value it's
+   `unrecorded`, as the rule above says. The runtime keeps it absent, so the
+   signature fallbacks (`unrecordedTypeParameters`, `dotnetStructKind` for
+   `refLike`, `dotnetSignatureScoped`) still read the signature first, and only
+   a fact they can't recover stays `unknown`. An unchanged `ref struct` from
+   such a base against a head that records `refLike: true` stays no break. The
+   fallbacks stay until such artifacts age out of use; the upgrade test's pinned
+   release shows when they have.
 3. **Writers.** The SDKs (TypeScript, Python, .NET, Java, Go, Rust) write their
    editions from the generated constant, with an SDK conformance case. Built-ins
    follow in the next release.
@@ -369,10 +391,10 @@ Each becomes a declaration in `api-dotnet/v0`, and none needs the Engine:
 - **#1821** (merged): `placed`, with no `default`. Its `ONE_SIDED` entries and
   the comparator's `native.placed` exclusion go away.
 - **#1830** (merged): `refLike`, `default: false`, omitted when false. Explicit
-  `false` against missing is no change; a base that predates it against a head
-  where it's `true` is `unknown` for that type alone, once the base is at an
-  edition. Its `oneSidedNative` exclusion goes away, and its signature fallback
-  stays only for pre-edition artifacts (rollout step 2).
+  `false` against missing is no change. Against a base from a release that
+  predates it, a head's `true` is `unrecorded`, and its signature fallback reads
+  the struct header to settle it (rollout step 2). Its `oneSidedNative`
+  exclusion goes away, and the fallback stays only for pre-edition artifacts.
 - **#1929** (merged): `scoped`, `default: []`. The same: its signature fallback
   stays only for pre-edition artifacts.
 - **#1828** (open): `fieldRefKind`, `default: "value"`. An unchanged struct

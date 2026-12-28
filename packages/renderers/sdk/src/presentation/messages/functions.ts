@@ -6,7 +6,9 @@ import {numberOf, plainOf, textOf} from './values.js'
 
 /** A noun's words and grammar, as a message reads them (see `MessageNoun`). */
 export interface NounData {
+  /** Its form for one item, CLDR's `one`. */
   singular: string
+  /** Its form for any other count, CLDR's `other`. */
   plural: string
   /** Its grammatical gender, as the language's messages name it (`masculine`, `feminine`). */
   gender?: string | undefined

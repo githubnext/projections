@@ -240,32 +240,59 @@ export type KitMessageId = keyof typeof kitMessages
  * shown, never worded. Every other message takes none.
  */
 export interface KitMessageArguments {
+  /** The noun as it starts a title (`Workflow`). */
   'absent.noun-not-added-yet': {label: MessageNoun}
+  /** The noun as it starts a title (`Workflow`). */
   'absent.noun-removed': {label: MessageNoun}
+  /** The noun as written (`workflow`). */
   'absent.noun-not-in-revision': {noun: MessageNoun}
+  /** How many inputs are missing, what the comparison does to them, and the names shown (each an element, then `absent.more`). */
   'absent.missing': {count: number; change: 'adds' | 'removes' | 'none'; names: readonly unknown[]}
+  /** How many missing inputs `absent.missing` doesn't name. */
   'absent.more': {count: number}
+  /** How many items the fold holds, and the noun that names them. */
   'fold.unchanged': {count: number; noun: MessageNoun}
+  /** How many items the fold holds, and the noun that names them. */
   'fold.hide-unchanged': {count: number; noun: MessageNoun}
+  /** How many items the fold holds, and their kind as written. */
   'fold.unchanged-kind': {count: number; kind: string}
+  /** How many items the fold holds, and their kind as written. */
   'fold.hide-unchanged-kind': {count: number; kind: string}
+  /** Each kind's count, worded (`count.noun`, `count.kind`), most first. */
   'fold.unchanged-kinds': {counts: readonly string[]}
+  /** Each kind's count, worded (`count.noun`, `count.kind`), most first. */
   'fold.hide-kinds': {counts: readonly string[]}
+  /** How many items the fold holds, the noun that names them, and their change (`added`, `removed`, `modified`). */
   'fold.changed': {count: number; noun: MessageNoun; status: string}
+  /** How many items the fold holds, the noun that names them, and their change. */
   'fold.hide-changed': {count: number; noun: MessageNoun; status: string}
+  /** How many items the fold holds, their kind as written, and their change. */
   'fold.changed-kind': {count: number; kind: string; status: string}
+  /** How many items the fold holds, their kind as written, and their change. */
   'fold.hide-changed-kind': {count: number; kind: string; status: string}
+  /** The fold's label. */
   'fold.show': {label: string}
+  /** The fold's label, or a run's own words. */
   'fold.hide': {label: string}
+  /** How many items, and the noun that names them. */
   'count.noun': {count: number; noun: MessageNoun}
+  /** How many items, and their kind as written. */
   'count.kind': {count: number; kind: string}
+  /** What the projection tracks (`presentation.noun`). */
   'no-changes.noun': {noun: MessageNoun}
+  /** The projection's title. */
   'no-changes.title': {title: string}
+  /** How many entities the graph draws. */
   'graph.label': {count: number}
+  /** How many shared dependencies the list holds. */
   'graph.inspect-shared': {count: number}
+  /** How many relationships' labels had no room. */
   'graph.labels-without-room': {count: number}
+  /** How many relationships changed alike, and their change. */
   'graph.status-count': {count: number; status: string}
+  /** The passage's reason, worded. */
   'generated.same-wording': {why: string}
+  /** The status's parts' words, each said once, in order. */
   'status.joined': {parts: readonly string[]}
 }
 

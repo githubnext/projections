@@ -878,6 +878,25 @@ filterFrame(frame: PresentationFrame, state: Pick<ViewerState, "kind" | "search"
 never drawn dangling; a relationship that doesn't match stays when both its endpoints are kept. Other fields are
 unchanged.
 
+### `formatMessage`
+
+```ts
+formatMessage(source: string, locale: string, args?: Readonly<Record<string, unknown>>): string
+```
+
+`source`, a MessageFormat 2 message, formatted in `locale` with `args`, and the `kit` functions (`messageFunctions`).
+Each argument but a word of the message's own language (`:kit:noun`, `:kit:list`, a number) is wrapped in Unicode's
+first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorder the sentence around it.
+
+### `formatMessageParts`
+
+```ts
+formatMessageParts(source: string, locale: string, args?: Readonly<Record<string, unknown>>): Array<MessagePiece>
+```
+
+`formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
+in order, so a component can draw elements inside a message. An element isn't isolated: it is an element of its own.
+
 ### `FrameOptions`
 
 ```ts
@@ -1220,6 +1239,42 @@ Whether a row passes the viewer's filters: its `status` equals `state.status` (u
 `state.kind` (unless empty), and either version's ID, label, kind or JSON `data` contains the trimmed `state.search`,
 ignoring case (an empty search matches).
 
+### `messageArguments`
+
+```ts
+messageArguments(source: string): ReadonlySet<string>
+```
+
+The arguments `source` takes, by name (`count` and `noun` for `{$count} unchanged {$noun :kit:noun}`), not the names
+it declares itself (`.local`). Throws a `MessageSyntaxError` when `source` isn't a MessageFormat 2 message.
+
+### `messageFunctions`
+
+```ts
+messageFunctions: Readonly<Record<string, MessageFunction<string>>>
+```
+
+The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
+`:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`.
+
+### `MessageNoun`
+
+```ts
+type MessageNoun = NounData | string
+```
+
+A noun a message words (`:kit:noun`): its form for one item and for any other count, and, where the language has
+them, its grammatical gender (`:kit:gender`) and other traits its grammar selects on, such as animacy (`:kit:trait`).
+A string is a noun with one form for every count.
+
+### `MessagePiece`
+
+```ts
+type MessagePiece = { type: "text"; value: string } | { type: "value"; value: unknown }
+```
+
+One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given.
+
 ### `motionWindow`
 
 ```ts
@@ -1317,6 +1372,21 @@ normalizedRuns(runs: ReadonlyArray<LabelRun>): Array<LabelRun>
 ```
 
 Runs with no empty text, and neighbours in one format joined into one run.
+
+### `NounData`
+
+```ts
+interface NounData
+```
+
+A noun's words and grammar, as a message reads them (see `MessageNoun`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `gender` | `gender?: string \| undefined` | Its grammatical gender, as the language's messages name it (`masculine`, `feminine`). |
+| `plural` | `plural: string` | Its form for any other count, CLDR's `other`. |
+| `singular` | `singular: string` | Its form for one item, CLDR's `one`. |
+| `traits` | `traits?: Readonly<Record<string, string>> \| undefined` | Any other property its language's grammar selects on, by name: `{animacy: 'animate'}`. |
 
 ### `numberValue`
 

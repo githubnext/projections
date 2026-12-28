@@ -297,6 +297,8 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         ViewCommand::Show { show, .. } => show.seed()?,
         _ => None,
     };
+    // The built-in theme the link names, which a viewer an earlier version started can't resolve.
+    let built_in = seed.as_deref().filter(|theme| crate::view::theme::is_built_in(theme));
     let (name, input, json_output, start) = match &command {
         ViewCommand::Show {
             show, json, trust, port, ..
@@ -386,14 +388,14 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
     let record = match (running, start) {
         // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked), as
         // is one that holds the extractor fixed when this command doesn't, or the other way round.
-        (Some(record), Some((trust, _))) if replaces(&record, trust, seed.as_deref().is_some_and(crate::view::theme::is_built_in)) => {
-            start_viewer(root, trust || record.trust, None).await?
+        (Some(record), Some((trust, _))) if replaces(&record, trust, built_in.is_some()) => {
+            start_viewer(root, trust || record.trust, None, built_in).await?
         }
         // One that refreshes or screenshots extracts with its own switches, which this command mustn't differ on; asking
         // what it shows extracts nothing.
         (Some(record), None) => usable(record, name)?,
         (Some(record), Some(_)) => record,
-        (None, Some((trust, port))) => start_viewer(root, trust, port).await?,
+        (None, Some((trust, port))) => start_viewer(root, trust, port, built_in).await?,
         (None, None) => bail!(
             "No viewer is running for this repository: start one with projections view, or show a projection with projections view show"
         ),

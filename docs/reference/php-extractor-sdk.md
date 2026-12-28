@@ -100,11 +100,9 @@ contract).
 |---|---|---|
 | `ExactNumber::$text` | `public readonly string $text` | The number's canonical text: an integer's digits, or a double's exponent form. |
 | `ExactNumber::integer()` | `public static function integer(string $digits): self` | An integer of any size, from its decimal digits (`"18446744073709551615"`, `"-0012"`). |
-| `ExactNumber::jsonSerialize()` | `public function jsonSerialize(): string` | The number as JSON writes it inside the SDK: a mark `Json::encode` replaces with its text, and `Json::tree` reads back as this number. |
-| `ExactNumber::mark()` | `public static function mark(): string` | The mark held numbers are serialized with in this process: random, so no string a document holds is one. |
+| `ExactNumber::jsonSerialize()` | `public function jsonSerialize(): string` | The number as `json_encode` writes it: its text, a string. While `Json::encode` or `Json::tree` writes a value, it is a mark of that write alone, which the write replaces with the number its text is. |
 | `ExactNumber::parse()` | `public static function parse(string $text): int\|float\|self\|null` | The number an exact number's canonical text stands for, as a reader reads `{"exactNumber": text}` back: an integer's digits as an `int` when one holds it, and a double's exponent form as a `float` when one writes it; otherwise an `ExactNumber` of the text. Null when the text isn't canonical (`"n/a"`, `"007"`, `"1E+20"`), so the object holds no exact number. |
 | `ExactNumber::textOf()` | `public static function textOf(mixed $value): ?string` | The canonical text an extraction writes `value` in as an exact number, when it is a number the Engine can't hold: an integer outside ±(2^53 − 1) as its digits, and an integer-valued float of that magnitude in exponent form, as ECMAScript's `Number#toExponential()` writes it (`1e+308`, `9.223372036854776e+18`), so an integer and a double never share a text. An `ExactNumber` past that range is its text. Null for anything else. |
-| `ExactNumber::unmarked()` | `public static function unmarked(string $value): string\|self` | The held number a string `jsonSerialize` gave stands for, or the string itself. |
 
 ### `Extractor`
 

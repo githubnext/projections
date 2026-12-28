@@ -63,5 +63,9 @@ final class GenerationsTest
         Assert::same('[340282366920938463463374607431768211455,12]', Json::encode([$wide, ExactNumber::integer('12')]));
         $tree = Json::tree((object) ['wide' => $wide]);
         Assert::same(true, $tree->wide instanceof ExactNumber && $tree->wide->text === $wide->text);
+        // A string is a string, even one a held number wrote.
+        $literal = $wide->jsonSerialize();
+        Assert::same('{"literal":"340282366920938463463374607431768211455"}', Json::encode(['literal' => $literal]));
+        Assert::same($literal, Json::tree((object) ['literal' => $literal])->literal);
     }
 }

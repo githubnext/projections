@@ -22,10 +22,10 @@ final class ExactNumber implements \JsonSerializable
     /** The largest integer JavaScript holds exactly, `Number.MAX_SAFE_INTEGER`, as the Engine checks numbers. */
     private const int SAFE_INTEGER = 9007199254740991;
 
-    /** How many random bytes make the mark a held number is serialized with inside the SDK. */
+    /** How many random bytes make the mark a held number is serialized with while the SDK writes JSON. */
     private const int MARK_BYTES = 16;
 
-    /** The mark this process serializes a held number with, made once (`mark`). */
+    /** The mark of the JSON write under way (`marking`), made afresh for each; null when none is. */
     private static ?string $mark = null;
 
     private function __construct(
@@ -96,25 +96,43 @@ final class ExactNumber implements \JsonSerializable
     }
 
     /**
-     * The number as JSON writes it inside the SDK: a mark `Json::encode` replaces with its text, and `Json::tree` reads
-     * back as this number.
+     * The number as `json_encode` writes it: its text, a string. While `Json::encode` or `Json::tree` writes a value, it is
+     * a mark of that write alone, which the write replaces with the number its text is.
      */
     public function jsonSerialize(): string
     {
-        return self::mark() . $this->text;
+        return (self::$mark ?? '') . $this->text;
     }
 
-    /** The mark held numbers are serialized with in this process: random, so no string a document holds is one. */
-    public static function mark(): string
+    /**
+     * `write`'s result, run with a fresh mark that `jsonSerialize` writes each held number with, and that mark: random
+     * and never given out before, so no string a value already holds carries it.
+     *
+     * @internal `Json` writes with it.
+     *
+     * @param callable(): string $write
+     *
+     * @return array{string, string}
+     */
+    public static function marking(callable $write): array
     {
-        return self::$mark ??= "\u{E000}" . bin2hex(random_bytes(self::MARK_BYTES)) . "\u{E000}";
+        $outer = self::$mark;
+        $mark = "\u{E000}" . bin2hex(random_bytes(self::MARK_BYTES)) . "\u{E000}";
+        self::$mark = $mark;
+        try {
+            return [$write(), $mark];
+        } finally {
+            self::$mark = $outer;
+        }
     }
 
-    /** The held number a string `jsonSerialize` gave stands for, or the string itself. */
-    public static function unmarked(string $value): string|self
+    /**
+     * The held number a string `jsonSerialize` wrote with `mark` stands for, or the string itself.
+     *
+     * @internal `Json` reads with it.
+     */
+    public static function unmarked(string $value, string $mark): string|self
     {
-        $mark = self::mark();
-
         return str_starts_with($value, $mark) ? new self(substr($value, strlen($mark))) : $value;
     }
 

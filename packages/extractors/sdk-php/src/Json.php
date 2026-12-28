@@ -40,8 +40,7 @@ final class Json
      */
     public static function encode(mixed $value, int $flags = 0): string
     {
-        $written = self::marked($value, $flags);
-        $mark = ExactNumber::mark();
+        [$written, $mark] = self::marked($value, $flags);
         if (!str_contains($written, $mark)) {
             return $written;
         }
@@ -61,34 +60,40 @@ final class Json
      */
     public static function tree(mixed $value): mixed
     {
-        $written = self::marked($value, 0);
+        [$written, $mark] = self::marked($value, 0);
         $tree = self::decode($written);
 
-        return str_contains($written, ExactNumber::mark()) ? self::unmarked($tree) : $tree;
+        return str_contains($written, $mark) ? self::unmarked($tree, $mark) : $tree;
     }
 
-    /** `value` as `json_encode` writes it, each `ExactNumber` as its mark. */
-    private static function marked(mixed $value, int $flags): string
+    /**
+     * `value` as `json_encode` writes it, each `ExactNumber` with a mark of this write alone, and that mark.
+     *
+     * @return array{string, string}
+     */
+    private static function marked(mixed $value, int $flags): array
     {
-        $precision = ini_get('serialize_precision');
-        ini_set('serialize_precision', '-1');
-        try {
-            return json_encode($value, self::WRITE | $flags, self::MAX_DEPTH);
-        } finally {
-            ini_set('serialize_precision', $precision === false ? '-1' : $precision);
-        }
+        return ExactNumber::marking(static function () use ($value, $flags): string {
+            $precision = ini_get('serialize_precision');
+            ini_set('serialize_precision', '-1');
+            try {
+                return json_encode($value, self::WRITE | $flags, self::MAX_DEPTH);
+            } finally {
+                ini_set('serialize_precision', $precision === false ? '-1' : $precision);
+            }
+        });
     }
 
-    /** A decoded value with each held number's mark the `ExactNumber` it stands for. */
-    private static function unmarked(mixed $value): mixed
+    /** A decoded value with each held number `mark` marks the `ExactNumber` it stands for. */
+    private static function unmarked(mixed $value, string $mark): mixed
     {
         if (is_string($value)) {
-            return ExactNumber::unmarked($value);
+            return ExactNumber::unmarked($value, $mark);
         } elseif (is_array($value)) {
-            return array_map(self::unmarked(...), $value);
+            return array_map(static fn (mixed $item): mixed => self::unmarked($item, $mark), $value);
         } elseif ($value instanceof \stdClass) {
             foreach (get_object_vars($value) as $name => $item) {
-                $value->{$name} = self::unmarked($item);
+                $value->{$name} = self::unmarked($item, $mark);
             }
 
             return $value;

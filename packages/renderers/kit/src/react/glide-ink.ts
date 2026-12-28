@@ -57,42 +57,63 @@ function boxOf(element: Element): GlideBox | undefined {
 /** Elements drawn whole as marks of their own, whose box is what they draw. */
 const pictures = new Set(['svg', 'img', 'canvas', 'video'])
 
+/** Where the blocks of a page draw their marks: each one's box around them all (`ink`), or in parts (`parts`). */
+export interface InkReader {
+  ink: (element: Element) => GlideBox | undefined
+  parts: (element: Element) => GlideBox[]
+}
+
 /**
  * Where each element draws its marks on screen as the change starts: the box around its text and pictures, and those
- * of what it holds, each measured once, as far as an element that clips what overflows it lets them show, leaving out
- * what is drawn only late (`late`); undefined for one that draws none. A block covers only what it draws: its box may
- * reach where it draws nothing (a column the new view draws wider, the padding around a row's text). It looks at no
- * more than `glideElementLimit` elements, as the glide's measure does: past that, an element covers its whole box.
+ * of what it holds that moves with it (not `apart`, which goes its own way and covers for itself), each measured once,
+ * as far as an element that clips what overflows it lets them show, leaving out what is drawn only late (`late`);
+ * undefined for one that draws none. Or in parts: the box around its own text, and each such element's it holds, as
+ * a row's name, value and status are, rather than one box spanning the gaps between them. A block covers only what it
+ * draws: its box may reach where it draws nothing (a column the new view draws wider, the padding around a row's
+ * text). It looks at no more than `glideElementLimit` elements, as the glide's measure does: past that, an element
+ * covers its whole box.
  */
-export function inkBoxes(late: (element: Element) => boolean): (element: Element) => GlideBox | undefined {
+export function inkBoxes(late: (element: Element) => boolean, apart: (element: Element) => boolean = () => false): InkReader {
   const known = new Map<Element, GlideBox | undefined>()
   let looked = 0
-  const marks = (element: Element): GlideBox | undefined => {
+  /** The box around the text `element` holds itself, and each of the elements it holds that moves with it. */
+  const pieces = (element: Element): (GlideBox | undefined)[] => {
     const range = element.ownerDocument.createRange()
-    let drawn: GlideBox | undefined
+    let text: GlideBox | undefined
+    const held: (GlideBox | undefined)[] = []
     for (const node of element.childNodes) {
-      if (looked >= glideElementLimit) return boxOf(element)
-      if (node instanceof Element) drawn = span(drawn, ink(node))
+      if (looked >= glideElementLimit) return [boxOf(element)]
+      if (node instanceof Element && !apart(node)) held.push(ink(node))
       if (node.nodeType !== Node.TEXT_NODE || !node.textContent?.trim()) continue
       range.selectNodeContents(node)
-      for (const {x, y, width, height} of range.getClientRects()) if (width && height) drawn = span(drawn, {x, y, width, height})
+      for (const {x, y, width, height} of range.getClientRects()) if (width && height) text = span(text, {x, y, width, height})
     }
-    return drawn
+    return [text, ...held]
   }
-  const measure = (element: Element): GlideBox | undefined => {
+  /** `element`'s marks in parts, each as far as it shows them; undefined for one drawn late or unseen. */
+  const measured = (element: Element): (GlideBox | undefined)[] | undefined => {
     if (late(element)) return undefined
-    if (looked >= glideElementLimit) return boxOf(element)
+    if (looked >= glideElementLimit) return [boxOf(element)]
     looked += 1
     const style = getComputedStyle(element)
     if (unseen(element, style)) return undefined
-    if (pictures.has(element.localName)) return boxOf(element)
-    return clipped(marks(element), element, style)
+    if (pictures.has(element.localName)) return [boxOf(element)]
+    return pieces(element).map(piece => clipped(piece, element, style))
   }
+  const split = new Map<Element, GlideBox[]>()
   function ink(element: Element): GlideBox | undefined {
     if (known.has(element)) return known.get(element)
-    const drawn = measure(element)
-    known.set(element, drawn)
-    return drawn
+    const drawn = (measured(element) ?? []).filter(piece => piece !== undefined)
+    split.set(element, drawn)
+    const whole = drawn.reduce<GlideBox | undefined>((all, piece) => span(all, piece), undefined)
+    known.set(element, whole)
+    return whole
   }
-  return ink
+  return {
+    ink,
+    parts(element) {
+      ink(element)
+      return split.get(element) ?? []
+    },
+  }
 }

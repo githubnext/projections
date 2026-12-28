@@ -2,7 +2,7 @@
 // again, as a redrawn route is, rather than moving the pieces of its text from one wrap to the other, which would draw
 // them across each other and over text that can't move at all (an inline run's box takes no translate).
 import {departureFrames, type GlideBox, type GlideItem} from '../scope-glide.js'
-import {rewrapPresence} from '../glide-cover.js'
+import {rewrapPresence, withTurn} from '../glide-cover.js'
 import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
 import type {Point} from '../edge-arrows.js'
 import {glideLeastMovePx} from '../constants.js'
@@ -117,7 +117,9 @@ export function carriedWithin(items: readonly GlideItem<Element>[], blocks: read
  * the new one does (`into`) with the block, fading out before the block is drawn again (`rewrapPresence`).
  */
 export function rewrapFrames(was: GlideBox, into: GlideBox | undefined, duration: number): ReturnType<typeof departureFrames> {
-  return departureFrames(was, into, duration).map(frame => ({...frame, opacity: rewrapPresence(frame.mix, true)}))
+  const [x, y] = into ? [into.x - was.x, into.y - was.y] : [0, 0]
+  const turn = (offset: number, mix: number) => ({offset, x: x * mix, y: y * mix, opacity: 0, mix})
+  return withTurn(departureFrames(was, into, duration), turn).map(frame => ({...frame, opacity: rewrapPresence(frame.mix, true)}))
 }
 
 /**
@@ -140,8 +142,12 @@ export function rewrapAnimations(
     const item = planned.get(block)
     if (!item) return []
     const own = Number(getComputedStyle(block).opacity)
+    const frames = withTurn(
+      mixes.map((mix, index) => ({offset: index / last, mix})),
+      (offset, mix) => ({offset, mix}),
+    )
     const fade = block.animate(
-      mixes.map((mix, index) => ({offset: index / last, opacity: rewrapPresence(mix, false) * own})),
+      frames.map(({offset, mix}) => ({offset, opacity: rewrapPresence(mix, false) * own})),
       timing,
     )
     const path = {box: item.now, offset: starts.get(block) ?? {x: 0, y: 0}}
@@ -166,7 +172,7 @@ export function newWraps(
   const drawn = mixes.findIndex(mix => rewrapPresence(mix, false) > 0)
   if (drawn < 0) return []
   const since = mixes[Math.max(0, drawn - 1)] ?? 0
-  const ink = inkBoxes(() => false)
+  const {ink} = inkBoxes(() => false)
   return blocks.flatMap(block => {
     const box = planned.has(block) ? ink(block) : undefined
     if (!box) return []

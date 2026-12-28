@@ -43,11 +43,23 @@ const within = (inner: GlideBox, outer: GlideBox) =>
 
 /**
  * The blocks of a glide (`items`) both views draw that are drawn, with each one's path on screen, by what it draws
- * (`inkBoxes`), leaving out what is drawn only late (`late`, a block drawn again), which passes over nothing.
+ * (`inkBoxes`), in parts, leaving out what is drawn only late (`late`, a block drawn again), which passes over nothing.
  */
 export function glideMovers(items: readonly GlideItem<Element>[], late: (element: Element) => boolean = () => false): Mover[] {
   const starts = glideStarts(items)
-  const ink = inkBoxes(late)
+  // What goes its own way from the nearest block it sits in that glides covers for itself, as a mover of its own.
+  const startOf = (element: Element | null): Point | undefined => {
+    for (let at = element; at; at = at.parentElement) {
+      const start = starts.get(at)
+      if (start) return start
+    }
+    return undefined
+  }
+  const apart = (element: Element) => {
+    const [own, held] = [starts.get(element), startOf(element.parentElement)]
+    return own !== undefined && held !== undefined && travels({x: own.x - held.x, y: own.y - held.y})
+  }
+  const {ink, parts} = inkBoxes(late, apart)
   const movers: Mover[] = []
   const listed = new Map<Element, GlidePath>()
   for (const item of items) {
@@ -59,9 +71,9 @@ export function glideMovers(items: readonly GlideItem<Element>[], late: (element
     // Its carrier stands for it only if it moves as the carrier does and draws inside it, never past it.
     const rigid =
       carrier !== undefined && !travels({x: start.x - carrier.offset.x, y: start.y - carrier.offset.y}) && within(box, carrier.box)
-    const path = {box, offset: start}
-    listed.set(item.key, path)
-    movers.push({key: item.key, carrier: item.parent, rigid, path})
+    listed.set(item.key, {box, offset: start})
+    // Each part of what it draws covers on its own: one box around them all would cover the gaps between them too.
+    for (const part of parts(item.key)) movers.push({key: item.key, carrier: item.parent, rigid, path: {box: part, offset: start}})
   }
   return movers
 }

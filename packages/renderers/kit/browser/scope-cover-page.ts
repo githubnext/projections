@@ -139,5 +139,5 @@ globalThis.scopeCover = {
   send(message) {
     for (const listener of listeners) listener(message)
   },
-  ink: element => inkBoxes(() => false)(element),
+  ink: element => inkBoxes(() => false).ink(element),
 }

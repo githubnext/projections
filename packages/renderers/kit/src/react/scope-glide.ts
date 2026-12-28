@@ -15,6 +15,8 @@ import {holdAnchor} from './glide-anchor.js'
 import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
+import {frameGlideAnimations, frameGlides} from './frame-glide.js'
+import {paintAnimations} from './glide-paint.js'
 import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
 import {
   carriedWithin,
@@ -52,6 +54,8 @@ export interface GlideCapture {
   opacities: ReadonlyMap<Element, number>
   /** Where the lines of each block holding text of its own fell in it (`textLines`): a block drawn again where they move. */
   lines: ReadonlyMap<Element, readonly GlideBox[]>
+  /** Each block's background color: one the new view paints another color changes color as it glides (`paintAnimations`). */
+  backgrounds: ReadonlyMap<Element, string>
 }
 
 const box = (element: Element): GlideBox | undefined => {
@@ -94,6 +98,7 @@ export function captureGlide(root: Element): GlideCapture | undefined {
   const clips = new Set<Element>()
   const opacities = new Map<Element, number>()
   const lines = new Map<Element, GlideBox[]>()
+  const backgrounds = new Map<Element, string>()
   for (const {element, parent} of found) {
     const holder = parent ?? root
     parents.set(element, holder)
@@ -107,6 +112,7 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     const style = getComputedStyle(element)
     if (style.overflowX !== 'visible' || style.overflowY !== 'visible') clips.add(element)
     opacities.set(element, Number(style.opacity) * (opacities.get(holder) ?? 1))
+    backgrounds.set(element, style.backgroundColor)
     const drawn = box(element)
     if (!drawn) continue
     boxes.set(element, drawn)
@@ -119,7 +125,7 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     root,
     [...root.attributes].map(({name, value}) => [name, value] as const),
   )
-  const capture = {boxes, ids, folds, parents, children, attributes, clips, opacities, lines}
+  const capture = {boxes, ids, folds, parents, children, attributes, clips, opacities, lines, backgrounds}
   heldWhole.set(capture, unmeasured(page.whole))
   return capture
 }
@@ -210,6 +216,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   // The tables whose box changes height, measured before anything is drawn moving; a row that arrives in a growing one
   // waits until its box has grown over it.
   const tables = tableClips(planned, duration)
+  const easedFrames = frameGlides(planned, tables, duration)
   const reveals = tableReveals(tables, planned, steps, duration)
   // Each block the new view drops, drawn leaving: into the fold that now presents it, where one does.
   const folds = new Map<string, GlideBox>()
@@ -284,6 +291,8 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   }
   animations.push(...rewrapAnimations(rewrapped, plannedBy, movers, starts, mixes, duration))
   animations.push(...tableClipAnimations(tables, planned, duration))
+  animations.push(...frameGlideAnimations(easedFrames, duration))
+  animations.push(...paintAnimations(planned, captured.backgrounds, duration))
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,
   // replaced or dropped), so no hold outlives the glide.

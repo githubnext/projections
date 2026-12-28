@@ -5,7 +5,7 @@ import type {Point} from './edge-arrows.js'
 import type {GlideBox, GlideItem} from './scope-glide.js'
 import {percentWhole} from './constants.js'
 import {crossover, showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
-import {glideCoverOutsideShare, glideCoverSlackPx} from './constants/glide-cover.js'
+import {glideCoverOutsideShare, glideCoverSlackPx, glideRewrapFade} from './constants/glide-cover.js'
 
 const origin: Point = {x: 0, y: 0}
 
@@ -226,12 +226,27 @@ export function bandClips(shown: readonly (readonly Band[])[], height: number): 
 
 /**
  * How present a block whose text the new view wraps differently is drawn, `mix` of the way through the change: as the
- * old view wrapped it (`old`), easing out to nothing just as the change turns (`showsAfter`), and as the new view wraps
- * it, easing in from there. Never both at once, so its two layouts never share a frame, and neither is ever held at
- * nothing: each runs straight into the turn, so the text dissolves into its new lines rather than blinking off.
+ * old view wrapped it (`old`), easing out over the `glideRewrapFade` of the change just before it turns
+ * (`showsAfter`), and as the new view wraps it, easing in over as much just after. Never both at once, so its two
+ * layouts never share a frame, and each runs straight into the turn, so the text dissolves into its new lines within
+ * a few frames rather than dimming for half the change.
  */
 export function rewrapPresence(mix: number, old: boolean): number {
   if (old === showsAfter(mix)) return 0
-  if (old) return 1 - (mix / crossover) ** 2
-  else return 1 - (1 - (mix - crossover) / (1 - crossover)) ** 2
+  if (old) return 1 - Math.min(1, Math.max(0, (mix - crossover + glideRewrapFade) / glideRewrapFade)) ** 2
+  else return 1 - (1 - Math.min(1, (mix - crossover) / glideRewrapFade)) ** 2
+}
+
+/**
+ * `frames` (a glide's, in time order, each `mix` of the way through the change) with one more where the change turns
+ * (`crossover`) when none falls there, its time and mix found between the two around it, as a player interpolating
+ * them draws it: a block's old wrap fades out to nothing there and its new wrap fades in from there
+ * (`rewrapPresence`), so the two are never drawn between the same two frames.
+ */
+export function withTurn<F extends {offset: number; mix: number}>(frames: readonly F[], at: (offset: number, mix: number) => F): F[] {
+  const index = frames.findIndex(frame => frame.mix >= crossover)
+  const [before, after] = [frames[index - 1], frames[index]]
+  if (!before || !after || after.mix === crossover) return [...frames]
+  const share = (crossover - before.mix) / (after.mix - before.mix)
+  return [...frames.slice(0, index), at(before.offset + (after.offset - before.offset) * share, crossover), ...frames.slice(index)]
 }

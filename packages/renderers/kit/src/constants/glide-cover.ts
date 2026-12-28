@@ -15,3 +15,8 @@ export const glideCoverOutsideShare = 1
  * the glide's own: where two of its edges meet between them, it is that much nearer to exact.
  */
 export const glideCoverSteps = 8
+/**
+ * How much of a change a block whose text it wraps differently takes to dissolve from its old wrap into its new one,
+ * on each side of the turn (`rewrapPresence`): short, so a page of rewrapped rows never dims together.
+ */
+export const glideRewrapFade = 0.25

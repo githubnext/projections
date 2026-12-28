@@ -3241,6 +3241,31 @@ fn a_theme_colors_the_html_page_alone() {
     let plain = file("plain.html");
     succeeded(&run(&["--html", &plain]));
     assert!(export_data(Path::new(&plain)).get("theme").is_none());
+    // A seed file's path is the -C directory's, wherever the command runs.
+    fs::write(repo.path().join("site.json"), r##"{"light": {"background": "#eef6ff"}}"##).unwrap();
+    let elsewhere = file("elsewhere.html");
+    let output = crate::support::projections()
+        .arg("-C")
+        .arg(repo.path())
+        .args([
+            "compare",
+            range.as_str(),
+            "-p",
+            "files",
+            "--html",
+            &elsewhere,
+            "--theme",
+            "site.json",
+        ])
+        .current_dir(output.path())
+        .env("PROJECTIONS_INSPECTOR_ASSETS", assets())
+        .output()
+        .unwrap();
+    succeeded(&output);
+    assert_eq!(
+        export_data(Path::new(&elsewhere))["theme"],
+        json!({"seed": {"light": {"background": "#eef6ff"}}})
+    );
 }
 
 /// A bare frame drawn unfitted (a pull request artifact's still) is the stage at exactly its size, as a viewer opens it:

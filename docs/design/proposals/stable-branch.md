@@ -73,11 +73,14 @@ different:
 | [December 25](https://github.com/githubnext/projections/actions/runs/51739661865) | `public-product (macos-latest, Node)`                |
 | [December 26](https://github.com/githubnext/projections/actions/runs/51909044985) | `public-product (macos-latest, Node)`                |
 
-A release must be tagged on a commit whose own full run passed (0027, 0051). To
-release in a week like this one, someone has to get `main` fully green, then
-keep it green while the version pull request merges and its full run finishes.
-In practice that means asking everyone to stop merging, a freeze. Merging
-decides when the next release can happen, and a release stops development.
+A release must be tagged on a commit whose own full run passed (0027, 0051).
+Nothing requires a freeze for that.
+[Cutting a release](../../maintainers/releasing.md#cutting-a-release) lets other
+pull requests keep merging, and the approval checks only the tagged commit. But
+the version commit carries every break merged before it. To release in a week
+like this one, someone has to get `main` fully green first, and nobody owns
+that. In practice the maintainer drives the fixes and asks people to hold merges
+until the version commit's run passes. That is an informal freeze, not a rule.
 
 [Merging](../../maintainers/merging.md#when-to-revisit) lists "a red `main`
 starts delaying releases" as the reason to revisit 0027. That has now happened.
@@ -164,9 +167,13 @@ The decision fixes no frequency.
 - **Start extra full runs**, once they're added ([cadence](#cadence)).
 - **Bring open pull requests up to date** after a red spell.
   - Each "`main` is red" issue records the first commit that showed its failure.
-    When a passing full run's commit contains that commit, the failure is fixed:
-    the workflow closes the issue and lists open pull requests whose latest
-    Projections run failed. A passing run on an older commit closes nothing.
+    When a passing full run's commit contains that commit, the red spell is
+    over: the workflow lists open pull requests whose latest Projections run
+    failed. A passing run on an older commit ends nothing.
+  - It then closes the issue, unless the agent marked its failure flaky. A
+    passing run doesn't show that a flaky test is fixed. That issue stays open,
+    with the flaky label, until a fix lands, as
+    [flaky tests](../../maintainers/flaky-tests.md) requires.
   - It updates each one's branch from `main` (the REST `update-branch` endpoint,
     as `gh pr update-branch` calls). Each update starts a new run that includes
     the fix.
@@ -185,7 +192,12 @@ can still advance `stable`, so it's no red `main`. It also starts from the
 scheduled check to escalate an issue past the revert threshold. When a full run
 fails, the agent:
 
-1. **Attributes the failure.**
+1. **Checks the failure still matters.** Full runs can finish out of order. If
+   `stable` already contains the failed commit, a newer commit has passed since.
+   Then the agent files no "`main` is red" issue and proposes no revert. It
+   records the failure as possible flaky-test evidence, in the flaky test's own
+   issue. It checks again before it updates or escalates any issue.
+2. **Attributes the failure.**
    - The candidates are the merges between `stable` and the failed commit.
    - It reads each failed job's failing tests (Playwright's and nextest's
      failure lines, as
@@ -196,7 +208,7 @@ fails, the agent:
    - A day can hold dozens of merges (92 on December 23), so this matching
      matters. When it can't narrow to one merge, it names every candidate and
      starts with the likeliest.
-2. **Gets a fix started.**
+3. **Gets a fix started.**
    - It files a "`main` is red" issue for the failure, or updates the open one
      for the same failure. The issue names the merge, the failing tests, the
      evidence and the first commit that showed the failure.
@@ -206,7 +218,7 @@ fails, the agent:
    - A test that fails and then passes on the same commit is a flaky test. It
      goes to [flaky tests](../../maintainers/flaky-tests.md), and the agent
      never re-runs it until it passes.
-3. **Escalates a long red.** If an issue is still open after 24 hours, it opens
+4. **Escalates a long red.** If an issue is still open after 24 hours, it opens
    a pull request that reverts the attributed merge. The revert follows the
    normal pull request flow and merges only with a person's approval.
 
@@ -401,14 +413,20 @@ branches. Nothing new needs to merge back anywhere.
 
 ### What this changes for a release, and what it doesn't
 
-- **Changed.** A release waits only for its own commit. A merge after the
-  version commit can't delay it, so nobody has to stop merging. Today the
-  maintainer watches `main`'s head and asks people to hold merges.
-- **Changed.** Every red full run is attributed and has a fix under way. That
-  happens before release day, not during it.
-- **Changed.** "Is `main` releasable right now?" has an answer without reading
-  CI: it is when `stable` equals `main`. That's the best moment to merge the
-  version pull request.
+- **Unchanged.** A release waits only for its own commit, and merges after the
+  version commit can't delay it. That's already true:
+  [cutting a release](../../maintainers/releasing.md#cutting-a-release) lets
+  merges continue, and the approval checks only the tagged commit. Any freeze
+  today is informal.
+- **Changed.** Every red full run has an owner: it's attributed and has a fix
+  under way. That happens before release day, not during it, so the maintainer
+  no longer drives `main` to green, or holds merges, to release.
+- **Changed.** `stable` names the newest commit known good everywhere. "Is
+  `main` releasable right now?" has an answer without reading CI: it is when
+  `stable` equals `main`. That's the best moment to merge the version pull
+  request.
+- **Changed.** The rule that a release is tagged on a known-good commit is
+  enforced in one place: `stable` contains the tagged commit.
 - **Unchanged.** A break merged _before_ the version commit still has to be
   fixed before that release. `stable` doesn't remove that. Finding breaks sooner
   shortens the wait, which is the reason to add full runs. Fully decoupling a
@@ -448,8 +466,9 @@ branches. Nothing new needs to merge back anywhere.
 - **Every platform on every pull request.** Rejected in
   [0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)
   for cost: about ten times what its value justified.
-- **No change, freezing `main` before each release.** That's what this proposal
-  removes. A freeze holds every contributor for the slowest platform's fix.
+- **No change, with an informal freeze before each release.** That's what this
+  proposal removes the need for. A freeze holds every contributor for the
+  slowest platform's fix.
 
 ## Costs
 
@@ -536,7 +555,8 @@ docs change when the keeper starts.
   - optionally, `assign-to-agent`, which needs a fine-grained personal access
     token scoped to this repository.
 - [ ] Add the "`main` is red" label that the issue carries and the maintainer's
-      coordinator watches.
+      coordinator watches, and a flaky label for issues that stay open until a
+      flaky test is fixed.
 - [ ] `release-approval.yml`: add the check that `stable` contains the tagged
       commit, after the existing full-run check. Its errors name the keeper and
       what to run. They no longer say to run CI on the tag, since a tag now

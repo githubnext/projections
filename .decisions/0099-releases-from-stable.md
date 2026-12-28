@@ -82,10 +82,12 @@ Pull requests run partial CI on purpose
 ([0051](0051-ci-scope-linux-chromium-on-pull-requests.md)), so a break that only
 macOS, Windows or WebKit shows is found after merging. On December 26, 2026,
 three merges broke Windows unseen, and the nightly run had failed six days in a
-row. Releasing on a red `main` needs a freeze until it's fully green, so a
-release stops development and merging decides when the next release can happen.
-`stable` lets a release wait only for its own commit, and the keeper makes sure
-every red full run is attributed and has a fix under way.
+row. Nothing requires a freeze to release, but the version commit carries every
+break merged before it. Nobody owns getting `main` green, so in practice the
+maintainer drives the fixes and holds merges to release. The keeper gives every
+red full run an owner, so `main` gets green without a release driving it.
+`stable` names the newest commit known good everywhere, where a release can be
+tagged.
 
 0027's reasons against a merge queue still hold: it ran CI twice for every pull
 request, held merges to two or three an hour and dropped pull requests over
@@ -142,5 +144,5 @@ flaky tests, and its fast subset still let a breaking change merge.
   batched, cost a fraction of it.
 - A version commit built on `stable`, off `main`: the tag would sit on neither
   long-lived branch, and the version bump and release notes would split.
-- Freezing `main` before each release: it holds every contributor for the
-  slowest platform's fix, which is what this removes.
+- An informal freeze before each release: it holds every contributor for the
+  slowest platform's fix, which is what this removes the need for.

@@ -866,20 +866,23 @@ interface SwitchFrame {
  */
 function framingJumps(frames: readonly SwitchFrame[], tolerance: number): string[] {
   const problems: {off: number; text: string}[] = []
-  // Each switch: the frames it moves in, with the frame at rest either side (share 0 before, 1 after).
+  // Each switch: the frames it moves in, with the frame either side (share 0 before, 1 after). A host can paint no
+  // frame at rest between two switches (an idle frame isn't always drawn), so a share that falls back starts another.
   const runs: [number, number][] = []
   frames.forEach((frame, index) => {
-    const moving = frame.moved !== undefined
+    if (frame.moved === undefined) return
     const run = runs.at(-1)
-    if (moving && run?.[1] === index - 1) run[1] = index
-    else if (moving) runs.push([index, index])
+    const previous = frames[index - 1]?.moved
+    if (run?.[1] === index - 1 && previous !== undefined && frame.moved >= previous) run[1] = index
+    else runs.push([index, index])
   })
   for (const [number, [first, last]] of runs.entries()) {
-    const window = frames.slice(Math.max(0, first - 1), last + 2).map((frame, index, all) => ({
-      ...frame,
-      share: frame.moved ?? (index === 0 ? 0 : 1),
-      at: index === all.length - 1 ? 'settled' : `${index}`,
-    }))
+    const [ahead, behind] = [frames[first - 1], frames[last + 1]]
+    const window = [
+      ...(ahead ? [{...ahead, share: 0, at: 'before'}] : []),
+      ...frames.slice(first, last + 1).map((frame, index) => ({...frame, share: frame.moved ?? 0, at: `${index + 1}`})),
+      ...(behind ? [{...behind, share: 1, at: 'after'}] : []),
+    ]
     const ids = new Set(window.flatMap(frame => Object.keys(frame.cards)))
     for (const id of ids) {
       const seen = window.flatMap(frame => {

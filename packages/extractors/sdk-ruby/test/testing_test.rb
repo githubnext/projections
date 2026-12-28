@@ -50,6 +50,14 @@ class TestingTest < Minitest::Test
     assert_equal ["fk"], graph.relationships.map { |relationship| relationship["id"] }
   end
 
+  def test_a_relationship_id_given_as_anything_but_text_is_refused_not_derived
+    graph = Projections::Graph.new
+    edge = {kind: "calls", from: "a", to: "b"}
+
+    assert_raises(TypeError) { graph.connect(edge.merge(id: false)) }
+    assert_equal ["calls:a->b"], graph.connect(edge.merge(id: nil)).relationships.map { |relationship| relationship["id"] }
+  end
+
   def test_an_extension_that_changes_a_shared_string_in_place_is_caught
     label = +"api"
     built_in = -> { {entities: [{id: "a", kind: "k", label:}]} }

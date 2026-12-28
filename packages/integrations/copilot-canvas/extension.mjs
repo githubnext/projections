@@ -178,7 +178,11 @@ async function call({cwd, root}, name, input) {
         run(
           [
             ...root,
-            ...['view', 'screenshot', '--out', out, ...options(input, keys)],
+            'view',
+            'screenshot',
+            '--out',
+            out,
+            ...options(input, keys),
             ...(colorMode ? [flag, colorMode] : []),
             ...(themed && theme ? ['--theme', theme] : []),
           ],

@@ -1856,6 +1856,59 @@ fn explore_points_a_django_or_python_project_at_its_distribution() {
     );
 }
 
+/// A Python built-in's deprecated name still runs and says so once per process, in the ledger's words: on a fresh run,
+/// on one the cache answers, through the entrypoint, and from the entrypoint on its own unless the runner said it
+/// (decision 0102).
+#[test]
+fn a_deprecated_python_name_warns_once_naming_its_distribution() {
+    let repo = repository(None);
+    let root = repo.path();
+    let snapshot = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/django-schema/tests/fixtures/django.extraction.json");
+    fs::create_dir_all(root.join("exports")).unwrap();
+    fs::copy(snapshot, root.join("exports/django.json")).unwrap();
+    let definitions = root.join(".github/projections");
+    for (id, extractor) in [
+        ("models", json!("django-schema")),
+        ("models-again", json!("django-schema")),
+        (
+            "models-entrypoint",
+            json!({"command": [env!("CARGO_BIN_EXE_projections"), "__extract", "django-schema"]}),
+        ),
+    ] {
+        fs::create_dir_all(definitions.join(id)).unwrap();
+        fs::write(
+            definitions.join(id).join("projection.json"),
+            json!({"id": id, "title": id, "extractor": extractor, "renderer": "database", "inputs": {"snapshot": "exports/django.json"}})
+                .to_string(),
+        )
+        .unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let warning = projections_cli::extractors::deprecation("django-schema").unwrap();
+    assert!(warning.contains("githubnext-projections-django"), "{warning}");
+    // Three extractions in one process, one of them through the entrypoint, then again from the cache.
+    for _ in 0..2 {
+        let output = cli(root, &["show", "--all", "--json", "--trust"]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(output.status.success(), "{stderr}");
+        assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+    }
+    // The entrypoint run by hand says it, unless the runner already has.
+    let entrypoint = |args: &[&str]| {
+        let output = crate::support::projections()
+            .args(["__extract", "django-schema"])
+            .args(args)
+            .current_dir(root)
+            .stdin(std::process::Stdio::null())
+            .output()
+            .unwrap();
+        String::from_utf8_lossy(&output.stderr).matches(warning).count()
+    };
+    assert_eq!(entrypoint(&[]), 1);
+    assert_eq!(entrypoint(&["--warned"]), 0);
+}
+
 #[test]
 fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
     let repo = repository(None);

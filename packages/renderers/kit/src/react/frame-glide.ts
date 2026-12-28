@@ -40,7 +40,10 @@ function adjoining(element: Element): {next: Element | undefined; collapses: boo
   return {next: next ?? undefined, collapses}
 }
 
-/** What a frame's own height could move: each element in it, and what follows it in the page (or the page's end). */
+/**
+ * What a frame's own height could move: each element in it, and the first block after it or after what holds it. With
+ * nothing after it, the page only reaches further while it is drawn taller, which moves nothing.
+ */
 function witnesses(element: Element): () => number[] {
   const after: Element[] = []
   for (let at: Element | null = element; at; at = at.parentElement) {
@@ -50,11 +53,7 @@ function witnesses(element: Element): () => number[] {
       break
     }
   }
-  const page = element.ownerDocument.scrollingElement
-  return () => [
-    ...[...element.children, ...after].map(each => each.getBoundingClientRect().top),
-    ...(after.length ? [] : [page?.scrollHeight ?? 0]),
-  ]
+  return () => [...element.children, ...after].map(each => each.getBoundingClientRect().top)
 }
 
 /**

@@ -30,18 +30,36 @@ export function elixirProjects(root: string, inside: readonly string[]): string[
   return [...new Set(directories)].filter(path => !within(path, inside) && !within(path, directories)).toSorted()
 }
 
-/** A Mix project's tests (`mix test`), those whose full name (`test reads the request`) is `filter`. */
-export function elixirTestArguments(filter: string | undefined): string[] {
-  return ['mix', 'test', ...(filter === undefined ? [] : ['--exclude', 'test', '--include', `test:${filter}`])]
+/**
+ * `mix` with `args`: on Windows through cmd.exe, which alone runs Mix's batch file, given only these fixed words, never
+ * text from elsewhere.
+ */
+export function mix(...args: string[]): string[] {
+  return process.platform === 'win32' ? ['cmd.exe', '/d', '/s', '/c', 'mix', ...args] : ['mix', ...args]
+}
+
+/** The variable a Mix project's `test_helper.exs` reads the test filter from, as ExUnit's `test:` tag. */
+export const elixirTestFilterVariable = 'PROJECTIONS_TEST_FILTER'
+
+/**
+ * A Mix project's tests (`mix test`), those whose full name (`test reads the request`) is `filter`. The filter goes
+ * through the environment, never the command line, which on Windows cmd.exe would read as more commands or variables.
+ */
+export function elixirTestCommand(filter: string | undefined): {argv: string[]; env?: Record<string, string>} {
+  return {argv: mix('test'), ...(filter === undefined ? {} : {env: {[elixirTestFilterVariable]: filter}})}
 }
 
 /** The Mix projects to check: every one, or those the change touches. */
 const elixirUnits = (context: GateContext) =>
   context.units.filter(unit => unit.kinds.includes('elixir') && (!context.affected || context.affected.changed.includes(unit.path)))
 
+/** The script that packs the Elixir SDK's Hex package and proves it, as the release does. */
+const hexCheck = 'packages/extractors/sdk-elixir/scripts/check-hex.mjs'
+
 /**
  * Each Mix project formatted as `mix format` formats it and compiled with every warning an error, its conformance
- * driver too (MIX_ENV=conformance); without Elixir, a problem in CI and a skip elsewhere.
+ * driver too (MIX_ENV=conformance), and the Elixir SDK's Hex package packed and proved as the release packs it; without
+ * Elixir, a problem in CI and a skip elsewhere.
  */
 export function elixirPlan(context: GateContext): Plan {
   const units = elixirUnits(context)
@@ -50,11 +68,15 @@ export function elixirPlan(context: GateContext): Plan {
     if (!process.env.CI) return {skip: 'needs Elixir, 1.16 or newer (https://elixir-lang.org/install.html)'}
     return {internal: () => [{file: undefined, line: undefined, message: 'Elixir is not installed, so the Mix projects went unchecked'}]}
   }
+  const sdk = units.some(unit => existsSync(join(context.root, unit.path, 'scripts/check-hex.mjs')))
   return {
-    commands: units.flatMap(unit => [
-      {argv: ['mix', 'format', '--check-formatted'], cwd: unit.path},
-      {argv: ['mix', 'compile', '--force'], cwd: unit.path},
-      {argv: ['mix', 'compile', '--force'], cwd: unit.path, env: {MIX_ENV: 'conformance'}},
-    ]),
+    commands: [
+      ...units.flatMap(unit => [
+        {argv: mix('format', '--check-formatted'), cwd: unit.path},
+        {argv: mix('compile', '--force'), cwd: unit.path},
+        {argv: mix('compile', '--force'), cwd: unit.path, env: {MIX_ENV: 'conformance'}},
+      ]),
+      ...(sdk ? [{argv: ['node', hexCheck]}] : []),
+    ],
   }
 }

@@ -53,7 +53,7 @@ export const RemovedInV1Schema = Closed({
 
 /**
  * `packages/extractors/catalog/deprecated.json`: the built-in names deprecated because their extractor moved to its
- * ecosystem's registry, each with the warning the CLI prints when a definition runs it (decision 0103;
+ * ecosystem's registry, each with the warning the CLI prints when a definition runs it (decision 0102;
  * tools/cli/src/lib/pending-removals.ts).
  */
 export const DeprecatedNamesSchema = Closed({

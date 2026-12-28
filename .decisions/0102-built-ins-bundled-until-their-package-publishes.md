@@ -20,6 +20,10 @@ keywords:
   - publish
   - deprecated
   - deprecation
+  - removal ledger
+  - deprecated.json
+  - tools version
+  - next minor
   - move out
   - .NET
   - NuGet
@@ -54,6 +58,8 @@ paths:
   - "packages/extractors/sdk-java/cmd/**"
   - "packages/extractors/sdk-java/scripts/publish.mjs"
   - "packages/cli/build.rs"
+  - packages/extractors/catalog/deprecated.json
+  - tools/cli/src/lib/pending-removals.ts
 links:
   - ".decisions/0030-bundled-extractors.md"
   - ".decisions/0018-integrations-as-extractors.md"
@@ -112,6 +118,11 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     `--trust`; `helpers/java-programs`.
 - A pull request that moves an ecosystem's built-in edits that ecosystem's
   entry, or adds one.
+- When a library publishes, its built-ins' names go in the removal ledger,
+  `packages/extractors/catalog/deprecated.json`, each with the warning the CLI
+  gives when a definition runs it and `projections explore` gives for a project
+  it finds. `npm run tools -- version` records the release that ships each one,
+  and refuses the next minor release while it remains.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s
   `program`, `python-support`'s `run`, `java-support`'s `program`, each crate's
   call to it, and the CLI's embedded helpers), so it can be deleted at the

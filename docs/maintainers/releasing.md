@@ -116,7 +116,7 @@ by hand the same way.
 
 A built-in name whose extractor moved to its ecosystem's registry stays for one
 minor release, deprecated, and goes in the next
-([0103](../../.decisions/0103-moved-built-ins-deprecated-for-one-minor.md)).
+([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 [`packages/extractors/catalog/deprecated.json`](../../packages/extractors/catalog/deprecated.json)
 lists each one. `npm run tools -- version <version>` sets each new entry's
 `since` to the version it bumps to, and refuses any later minor release

@@ -324,19 +324,19 @@ Use these where two names seem to fit.
 
 ### Worked examples
 
-| Example                                                                | Today's word            | Name under this proposal                                                        |
-| ---------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
-| `projections show --png files.png --theme light,dark`                  | theme                   | two color modes: `--color-mode light,dark`                                      |
-| `projections view show --theme t3code`                                 | theme seed (preset)     | the built-in theme `t3code`. T3 Code's live `data-color-mode` is the color mode |
-| `?theme={"dark":{"background":"#000"}}` in a viewer link               | theme seed              | a theme, given by a seed, in the link                                           |
-| A pull request artifact in "GitHub's look"                             | look, `theme: 'github'` | the built-in theme `github`                                                     |
-| VS Code's Dark High Contrast                                           | theme kind              | a host theme (VS Code's color theme) in the dark color mode, with high contrast |
-| `{type: 'theme', colorMode: 'dark', tokens: {'bgColor-default': …}}`   | theme                   | a color mode and a host theme's colors for that mode (proposed field: `colors`) |
-| Inspector "Theme: Dark"                                                | theme                   | color mode preference: "Color mode: Dark"                                       |
-| Storybook "Theme" and "VS Code theme" toolbars                         | theme, theme            | "Color mode", and a host theme ("VS Code theme" stays)                          |
-| `--matte '#ffffff'`                                                    | (a color)               | an image setting, not a theme                                                   |
-| `chart-3`, `languageColor('Rust', 'dark')`                             | palette                 | category palette                                                                |
-| "derives the viewer's full palette" (`docs/runner/agent-tools.md:322`) | palette                 | "derives the viewer's whole theme"                                              |
+| Example                                                                                                                                | Today's word            | Name under this proposal                                                        |
+| -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `projections show --png files.png --theme light,dark`                                                                                  | theme                   | two color modes: `--color-mode light,dark`                                      |
+| `projections view show --theme t3code`                                                                                                 | theme seed (preset)     | the built-in theme `t3code`. T3 Code's live `data-color-mode` is the color mode |
+| `?theme=%7B%22dark%22%3A%7B%22background%22%3A%22%23000%22%7D%7D` in a viewer link (`{"dark":{"background":"#000"}}`, percent-encoded) | theme seed              | a theme, given by a seed, in the link                                           |
+| A pull request artifact in "GitHub's look"                                                                                             | look, `theme: 'github'` | the built-in theme `github`                                                     |
+| VS Code's Dark High Contrast                                                                                                           | theme kind              | a host theme (VS Code's color theme) in the dark color mode, with high contrast |
+| `{type: 'theme', colorMode: 'dark', tokens: {'bgColor-default': …}}`                                                                   | theme                   | a color mode and a host theme's colors for that mode (proposed field: `colors`) |
+| Inspector "Theme: Dark"                                                                                                                | theme                   | color mode preference: "Color mode: Dark"                                       |
+| Storybook "Theme" and "VS Code theme" toolbars                                                                                         | theme, theme            | "Color mode", and a host theme ("VS Code theme" stays)                          |
+| `--matte '#ffffff'`                                                                                                                    | (a color)               | an image setting, not a theme                                                   |
+| `chart-3`, `languageColor('Rust', 'dark')`                                                                                             | palette                 | category palette                                                                |
+| "derives the viewer's full palette" (`docs/runner/agent-tools.md:322`)                                                                 | palette                 | "derives the viewer's whole theme"                                              |
 
 ## Surface
 

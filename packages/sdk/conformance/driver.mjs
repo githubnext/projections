@@ -11,7 +11,8 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {native} from './native.mjs'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
 const QUOTED_CHARS = 60
@@ -34,7 +35,7 @@ function requestFrom(text) {
 }
 
 /** A protocol case, run in this process as an extractor: what it writes, or `error: <message>` on stderr. */
-function extract(testCase) {
+async function extract(testCase) {
   if (testCase.accessors) {
     process.stdout.write(JSON.stringify(Object.fromEntries(testCase.accessors.map(name => [name, request[name] ?? null]))))
     return
@@ -42,7 +43,8 @@ function extract(testCase) {
   const checked = (testCase.checks ?? []).map(([name, argument]) => request[name](argument))
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)
-  if (testCase.result) result(testCase.result)
+  const store = testCase.generations ? await generations(request) : undefined
+  if (testCase.result) result(native(testCase.result, store))
   else process.stdout.write(JSON.stringify(checked))
 }
 
@@ -59,7 +61,8 @@ function protocol(testCase) {
   // An error is its message only from an extractor that failed and wrote nothing: one that also wrote, or exited 0,
   // broke the protocol, and the case says so.
   const error = run.status !== 0 && !run.stdout ? /^error: (.*)$/mu.exec(run.stderr) : null
-  return error ? {error: error[1]} : {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
+  if (error) return {error: error[1]}
+  else return {error: `the extractor exited with ${run.status}, stdout ${JSON.stringify(run.stdout)}: ${run.stderr}`}
 }
 
 /** A composition case: its stages, each recording its name in the context's analysis (one named `fails` fails), composed. */
@@ -216,7 +219,7 @@ if (process.argv.includes('--result')) {
   void failing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
 } else if (process.argv.includes('--extract')) {
   try {
-    extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
+    await extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
   } catch (error) {
     process.stderr.write(`error: ${error.message}\n`)
     process.exitCode = 1

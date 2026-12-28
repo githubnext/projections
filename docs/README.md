@@ -65,7 +65,9 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [Python extractor SDK API](reference/python-extractor-sdk.md), the
   [Elixir extractor SDK API](reference/elixir-extractor-sdk.md), the
   [PHP extractor SDK API](reference/php-extractor-sdk.md) and the
-  [extraction schemas](reference/schemas/README.md) nearby as references.
+  [extraction schemas](reference/schemas/README.md) nearby as references. Before
+  you declare a value volatile, generated, presentation or propagated, read
+  [special values](concepts/special-values.md) (draft).
 - **Comparators** determine what changed between revisions. See real examples in
   [Custom comparators: what they make possible](guides/comparators.md), follow
   [control the order of changes](guides/order-of-changes.md) to write your own,
@@ -148,6 +150,7 @@ single renderer and comparator can work for all of them:
   [releasing](maintainers/releasing.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),
+  [Hex publishing](maintainers/hex-publishing.md),
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),

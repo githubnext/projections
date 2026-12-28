@@ -46,6 +46,9 @@ function repository(): string {
     'packages/py-shop/pyproject.toml': '[project]\nname = "x-shop"\nversion = "0.1.0"\n',
     '.sdks/dotnet.yaml': 'language: dotnet\nmanifest: packages/cs/Directory.Build.props\n',
     'packages/cs/Directory.Build.props': '<Project>\n  <PropertyGroup>\n    <Version>0.1.0</Version>\n  </PropertyGroup>\n</Project>\n',
+    '.sdks/elixir.yaml': 'language: elixir\nmanifest: packages/ex/mix.exs\n',
+    'packages/ex/mix.exs':
+      'defmodule X.MixProject do\n  use Mix.Project\n\n  @version "0.1.0"\n\n  def project, do: [version: @version]\nend\n',
     '.sdks/java.yaml': 'language: java\nroot: packages/java\nmanifest: packages/java/core/pom.xml\n',
     'packages/java/core/pom.xml': pom(
       'core',
@@ -57,6 +60,8 @@ function repository(): string {
       '<dependencies><dependency><groupId>com.x</groupId><artifactId>core</artifactId><version>0.1.0</version></dependency><dependency><groupId>org.other</groupId><artifactId>lib</artifactId><version>0.1.0</version></dependency></dependencies>',
     ),
     'packages/java/build/stale/pom.xml': pom('stale'),
+    '.sdks/php.yaml': 'language: php\nmanifest: packages/php/composer.json\n',
+    'packages/php/composer.json': json({name: 'x/sdk', version: '0.1.0', require: {php: '>=8.3'}}),
   }
   const lockPackages = Object.fromEntries(
     Object.entries(files)
@@ -110,10 +115,12 @@ test('setting the version changes every shipped manifest, their dependencies and
       'Cargo.toml',
       'package-lock.json',
       'packages/cs/Directory.Build.props',
+      'packages/ex/mix.exs',
       'packages/java/core/pom.xml',
       'packages/java/testing/pom.xml',
       'packages/js/core/package.json',
       'packages/js/sdk/package.json',
+      'packages/php/composer.json',
       'packages/py-shop/pyproject.toml',
       'packages/py/pyproject.toml',
       'packages/sdk/Cargo.toml',
@@ -138,6 +145,8 @@ test('setting the version changes every shipped manifest, their dependencies and
       read(root, 'packages/cs/Directory.Build.props'),
       '<Project>\n  <PropertyGroup>\n    <Version>0.2.0</Version>\n  </PropertyGroup>\n</Project>\n',
     )
+    assert.equal(read(root, 'packages/php/composer.json'), json({name: 'x/sdk', version: '0.2.0', require: {php: '>=8.3'}}))
+    assert.match(read(root, 'packages/ex/mix.exs'), /\n {2}@version "0\.2\.0"\n\n {2}def project, do: \[version: @version\]\n/u)
     assert.match(read(root, 'Cargo.toml'), /\[workspace\.package\]\nversion = "0\.2\.0"\n/u)
     assert.match(
       read(root, 'packages/sdk/Cargo.toml'),
@@ -216,18 +225,22 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       join(root, 'packages/cs/Directory.Build.props'),
       '<Project>\n  <PropertyGroup>\n    <Version>0.0.9</Version>\n  </PropertyGroup>\n</Project>\n',
     )
+    writeFileSync(join(root, 'packages/ex/mix.exs'), read(root, 'packages/ex/mix.exs').replace('"0.1.0"', '"0.0.9"'))
     writeFileSync(
       join(root, 'packages/java/testing/pom.xml'),
       read(root, 'packages/java/testing/pom.xml')
         .replace('<version>0.1.0</version>\n', '<version>0.0.9</version>\n')
         .replace('<artifactId>core</artifactId><version>0.1.0', '<artifactId>core</artifactId><version>0.0.8'),
     )
+    writeFileSync(join(root, 'packages/php/composer.json'), json({name: 'x/sdk', version: '0.0.9'}))
     const messages = versionProblems(root).map(problem => `${problem.file}: ${problem.message}`)
     assert.deepEqual(messages, [
       'Cargo.lock: Cargo.lock has engine 0.0.9, not 0.1.0: run cargo update --workspace',
       'packages/py/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
       'packages/py-shop/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
       'packages/cs/Directory.Build.props: The .NET packages are 0.0.9, not the release version 0.1.0: set <Version>',
+      'packages/php/composer.json: The Composer package is 0.0.9, not the release version 0.1.0: set "version"',
+      'packages/ex/mix.exs: The Hex package is 0.0.9, not the release version 0.1.0: set @version',
       'packages/java/testing/pom.xml: The Maven artifact is 0.0.9, not the release version 0.1.0: set its <version>',
       'packages/java/testing/pom.xml: The Maven artifact depends on core 0.0.8, which releases with it at 0.1.0',
       'packages/js/sdk/package.json: @x/sdk is 0.1.1, not the release version 0.1.0',
@@ -288,6 +301,115 @@ test('the release bump fails when its notes would be too long for a GitHub relea
     assert.match(report.next[0] ?? '', /npm run tools -- changelog 0\.2\.0/u)
     // The bump itself went ahead: the notes are shortened in CHANGELOG.md.
     assert.match(read(root, 'CHANGELOG.md'), /^## v0\.2\.0$/mu)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('a major release fails while its removal ledger still lists fields, naming each, and changes nothing', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    const ledger = {
+      description: 'Fields a v0 schema keeps only for compatibility.',
+      removals: [
+        {
+          schema: 'extraction/v0',
+          pointer: '/$defs/volatile/properties/generated',
+          replacement: 'The top-level `generated` list.',
+          upgrade: 'Moves there.',
+          decision: '0083',
+        },
+      ],
+    }
+    mkdirSync(join(root, 'packages/schemas'), {recursive: true})
+    writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), json(ledger))
+    const cargo = read(root, 'Cargo.toml')
+    // A minor release before 1.0 doesn't replace any schema version.
+    assert.deepEqual(versionProblems(root), [])
+    assert.throws(
+      () => versionReport(root, {set: '1.0.0', offline: true}),
+      (error: unknown) =>
+        error instanceof UsageError &&
+        error.message.includes('packages/schemas/removed-in-v1.json:6') &&
+        error.message.includes('extraction/v0 still has /$defs/volatile/properties/generated to remove'),
+    )
+    assert.equal(read(root, 'Cargo.toml'), cargo)
+    // A major already set by hand fails the version check, listing the same entry.
+    writeFileSync(join(root, 'Cargo.toml'), cargo.replace('version = "0.1.0"', 'version = "1.0.0-beta.1"'))
+    assert.ok(
+      versionProblems(root).some(
+        problem => problem.file === 'packages/schemas/removed-in-v1.json' && problem.message.includes('1.0.0-beta.1 is a major release'),
+      ),
+    )
+    // An empty ledger lets the major through.
+    writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), json({...ledger, removals: []}))
+    assert.ok(versionProblems(root).every(problem => problem.file !== 'packages/schemas/removed-in-v1.json'))
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+/** A repository whose removed-in-v1 ledger lists the same pointer for two schemas, and a way to check it at a version. */
+function ledgerRepository() {
+  const root = repository()
+  const removal = (schema: string) => ({schema, pointer: '/$defs/hook', replacement: 'A stage.', upgrade: 'None.', decision: '0068'})
+  const text = json({
+    description: 'Fields a v0 schema keeps only for compatibility.',
+    removals: [removal('conventions/v0'), removal('rules/v0')],
+  })
+  mkdirSync(join(root, 'packages/schemas'), {recursive: true})
+  writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), text)
+  const cargo = read(root, 'Cargo.toml')
+  const ledgerLines = (version: string) => {
+    writeFileSync(join(root, 'Cargo.toml'), cargo.replace('version = "0.1.0"', `version = "${version}"`))
+    return versionProblems(root)
+      .filter(problem => problem.file === 'packages/schemas/removed-in-v1.json')
+      .map(problem => problem.line)
+  }
+  return {root, text, ledgerLines}
+}
+
+test("only a major's first release and its prereleases wait on the ledger", () => {
+  const {root, ledgerLines} = ledgerRepository()
+  try {
+    for (const later of ['1.1.0', '1.0.1', '1.2.0-beta.1']) assert.deepEqual(ledgerLines(later), [], later)
+    assert.equal(ledgerLines('1.0.0').length, 2)
+    assert.equal(ledgerLines('1.0.0-rc.2').length, 2)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('entries that share a pointer are each reported at their own line', () => {
+  const {root, text, ledgerLines} = ledgerRepository()
+  try {
+    const pointerLines = text.split('\n').flatMap((line, index) => (line.includes('"pointer"') ? [index + 1] : []))
+    assert.equal(new Set(pointerLines).size, 2)
+    assert.deepEqual(ledgerLines('1.0.0'), pointerLines)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('pending removals are reported at their own entries when the removed list comes first', () => {
+  const root = repository()
+  try {
+    const removal = (schema: string) => ({schema, pointer: '/$defs/hook', replacement: 'A stage.', decision: '0068'})
+    const text = json({
+      description: 'Fields a v0 schema keeps only for compatibility.',
+      removed: [removal('conventions/v0'), removal('rules/v0')],
+      removals: [{...removal('rules/v0'), upgrade: 'None.'}],
+    })
+    mkdirSync(join(root, 'packages/schemas'), {recursive: true})
+    writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), text)
+    writeFileSync(join(root, 'Cargo.toml'), read(root, 'Cargo.toml').replace('version = "0.1.0"', 'version = "1.0.0"'))
+    const lines = versionProblems(root)
+      .filter(problem => problem.file === 'packages/schemas/removed-in-v1.json')
+      .map(problem => problem.line)
+    const pointerLines = text.split('\n').flatMap((line, index) => (line.includes('"pointer"') ? [index + 1] : []))
+    // The pending entry is the last pointer in the file, after the two done ones.
+    assert.deepEqual(lines, [pointerLines.at(-1)])
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

@@ -13,6 +13,7 @@ import {
   unreleasedVersion,
   type VersionProblem,
 } from './release.ts'
+import {pendingRemovals} from './pending-removals.ts'
 import {readText} from './repo.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from './guards.ts'
 
@@ -41,13 +42,14 @@ function ownVersionProblems(
  */
 export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const problems: VersionProblem[] = []
-  const {version, crates, workspaces, python, dotnet, maven} = readRelease(root)
+  const {version, crates, workspaces, python, dotnet, maven, composer, mix} = readRelease(root)
   const cargo = readText(root, 'Cargo.toml') ?? ''
   if (!version) {
     problems.push({file: 'Cargo.toml', message: 'Cargo.toml has no [workspace.package] version, the release version'})
     return problems
   }
   if (!isVersion(version)) problems.push({file: 'Cargo.toml', message: `The release version ${version} is not MAJOR.MINOR.PATCH`})
+  problems.push(...pendingRemovals(root, version))
   if (tag !== undefined) {
     const tagged = tagVersion(tag)
     const index = cargo.indexOf(`"${version}"`)
@@ -109,6 +111,17 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
   for (const props of dotnet) {
     problems.push(
       ...ownVersionProblems(props, version, found => `The .NET packages are ${found}, not the release version ${version}: set <Version>`),
+    )
+  }
+
+  // Packages whose manifest holds its own version: what each is, and the field that holds it.
+  const ownVersions = [
+    ...composer.map(manifest => ({manifest, what: 'The Composer package', field: '"version"'})),
+    ...mix.map(manifest => ({manifest, what: 'The Hex package', field: '@version'})),
+  ]
+  for (const {manifest, what, field} of ownVersions) {
+    problems.push(
+      ...ownVersionProblems(manifest, version, found => `${what} is ${found}, not the release version ${version}: set ${field}`),
     )
   }
 

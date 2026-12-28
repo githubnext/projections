@@ -129,10 +129,11 @@ exclude = [
   "examples/polyglot/services.json",
   "examples/mermaid/test/fixtures/services.before.json",
   "examples/mermaid/test/fixtures/services.after.json",
-  # rails-schema's golden cases, a test-only list of each case's repository and inputs that the Ruby library's golden
-  # test and the Rust output test both read, and a snapshot that is deliberately not JSON, which the library's test
-  # reads to check the failure it reports.
+  # rails-schema's and rails-routes' golden cases, test-only lists of each case's repository and inputs that the Ruby
+  # library's golden tests and the Rust output tests both read, and a snapshot that is deliberately not JSON, which the
+  # library's test reads to check the failure it reports.
   "packages/extractors/rails-schema/tests/fixtures/goldens.json",
+  "packages/extractors/rails-routes/tests/fixtures/goldens.json",
   "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
 ]
 

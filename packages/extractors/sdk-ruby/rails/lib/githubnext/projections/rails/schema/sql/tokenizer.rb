@@ -173,7 +173,7 @@ module GitHubNext
                 return word(char)
               end
               simple = SIMPLE[char] unless char == "[" && @dialect.sqlite?
-              return getch && make(simple) if simple
+              return getch && make(simple, char) if simple
 
               case char
               when " ", "\t", "\n" then getch && make(:whitespace)
@@ -441,7 +441,7 @@ module GitHubNext
                 error("Unexpected character '_'") unless previous_code&.type == :word
 
                 getch
-                return make(:period)
+                return make(:period, ".")
               end
               text = number_part(/[0-9]/)
               if text == "0" && @dialect.postgres?
@@ -455,10 +455,10 @@ module GitHubNext
                 return make(:hex, number_part(/[0-9A-Fa-f]/))
               end
               text << getch if peek == "."
-              return make(:period) if text == "." && @dialect.mysql? && previous&.type == :word
+              return make(:period, ".") if text == "." && @dialect.mysql? && previous&.type == :word
 
               text << number_part(/[0-9]/)
-              return make(:period) if text == "."
+              return make(:period, ".") if text == "."
 
               exponent = exponent_part
               text << exponent

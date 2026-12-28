@@ -58,8 +58,17 @@ module GitHubNext
 
               private
 
+              # A query's text, its tokens written back with a space between each but around `.`, inside parentheses
+              # and before a comma: close to, if not always exactly, how sqlparser writes it.
               def query_text(start)
-                @tokens[start...@index].map { |token| token_text(token) }.join(" ")
+                text = +""
+                @tokens[start...@index].each_with_index do |token, at|
+                  glued = at.zero? || %i[period comma rparen].include?(token.type) ||
+                          %i[period lparen].include?(@tokens[start + at - 1].type)
+                  text << " " unless glued
+                  text << token_text(token)
+                end
+                text
               end
 
               def token_text(token)
@@ -207,7 +216,7 @@ module GitHubNext
               def limit_clause
                 if keyword("LIMIT")
                   keyword("ALL") || expr
-                  if dialect.mysql? && consume(:comma)
+                  if (dialect.mysql? || dialect.sqlite?) && consume(:comma)
                     expr
                     return
                   end

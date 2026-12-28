@@ -473,13 +473,19 @@ module GitHubNext
                 where = one_of("BOTH", "LEADING", "TRAILING")
                 text = +"TRIM("
                 text << "#{where} " if where
-                inner = expr
-                if keyword("FROM")
-                  text << "#{inner} FROM #{expr}"
-                elsif dialect.sqlite? && consume(:comma)
-                  text << "#{inner}, #{Ast.comma(comma_separated { expr })}"
+                comma = dialect.postgres? || dialect.sqlite?
+                if comma && keyword("FROM")
+                  text << expr.to_s
+                  text << ", #{Ast.comma(comma_separated { expr })}" if consume(:comma)
                 else
-                  text << inner.to_s
+                  inner = expr
+                  if keyword("FROM")
+                    text << "#{inner} FROM #{expr}"
+                  elsif comma && consume(:comma)
+                    text << "#{inner}, #{Ast.comma(comma_separated { expr })}"
+                  else
+                    text << inner.to_s
+                  end
                 end
                 expect(:rparen)
                 Ast::Written.new(text: text << ")")

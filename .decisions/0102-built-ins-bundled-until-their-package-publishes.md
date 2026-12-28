@@ -48,6 +48,8 @@ paths:
   - "packages/extractors/django-schema/**"
   - "packages/extractors/django-migrations/**"
   - "packages/extractors/python-public-api/**"
+  - "packages/extractors/python-api/**"
+  - "packages/extractors/django/**"
   - "packages/extractors/spring-di/**"
   - "packages/extractors/sdk-dotnet/**"
   - "packages/extractors/sdk-python/**"
@@ -74,10 +76,12 @@ until its library publishes to that ecosystem's registry or mirror. This is an
 exception to [0030](0030-bundled-extractors.md), which bundles only
 language-neutral formats. The CLI embeds the built-in's program, its SDK and its
 library. The built-in's Rust crate describes it, checks what it can without the
-runtime (its inputs, a snapshot), and runs the program with the ecosystem's
-runtime on the machine, never one the examined repository holds. The program
-uses the toolchain the repository selects only to run the repository's code,
-which needs `--trust` ([0098](0098-programs-need-trust-per-input.md)).
+runtime (its inputs, a snapshot), and runs the program. A built-in that only
+reads files runs its program with the ecosystem's runtime on the machine, never
+one the examined repository holds or names, and needs no `--trust`. A built-in
+that runs the repository's code needs `--trust`
+([0098](0098-programs-need-trust-per-input.md)), and may run its program with
+the toolchain the repository selects. Each ecosystem's entry below says which.
 
 When the library publishes, the built-in moves out as a package a team
 references from a program of its own
@@ -99,8 +103,10 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
   publishes, the runtime the program runs with, and where the CLI embeds it:
   - **.NET**: `efcore-schema`, `dotnet-di` and `dotnet-public-api`;
     `GitHubNext.Projections.Extractors.EfCore`, `.DotnetServices` and
-    `.PublicApi`; NuGet.org; the machine's `dotnet`, with the .NET SDK 8.0.100
-    or newer the repository's `global.json` selects; `helpers/dotnet-programs`.
+    `.PublicApi`; NuGet.org; behind `--trust`, the `dotnet` the repository
+    selects (`inputs.dotnet`, else `dotnet` on `PATH`), with the .NET 10 runtime
+    beside the repository's .NET SDK 8.0.100 or newer;
+    `helpers/dotnet-programs`.
   - **Python**: `django-schema`, `django-migrations` and `python-public-api`;
     `githubnext-projections-django` (`projections_django`) and
     `githubnext-projections-python` (`projections_python`); PyPI; Python 3.9 or
@@ -133,8 +139,7 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
 
 - Moving a built-in out before its library publishes: every team would change
   its definition before the package exists.
-- Running the program with a runtime the repository holds or names, such as a
-  virtual environment's Python: the repository controls what that runs, and it
-  may be older than the SDK supports. The program runs the repository's
-  toolchain only for the repository's own code, behind `--trust`.
+- Running a built-in that only reads files with a runtime the repository holds
+  or names, such as a virtual environment's Python: the repository controls what
+  that runs, and it may be older than the SDK supports.
 - A record per ecosystem: the rule is the same for each, and seven copies drift.

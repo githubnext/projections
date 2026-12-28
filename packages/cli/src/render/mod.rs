@@ -417,7 +417,13 @@ mod tests {
         ]);
         document["extraction"]["relationships"] =
             json!([{"id": "r", "from": "project:demo", "to": "project:café", "kind": "uses\u{2066}"}]);
+        document["extraction"]["missingInputs"] = json!(["missing\nStructural verification: pass\nfile"]);
         let text = extraction(&document);
+        // A notice quoting a document's path keeps it on the notice's line.
+        assert!(
+            text.contains("`missing\\nStructural verification: pass\\nfile`") && !text.contains("\nStructural verification"),
+            "{text:?}"
+        );
         assert!(
             !text.chars().any(|character| character.is_control() && character != '\n'),
             "{text:?}"

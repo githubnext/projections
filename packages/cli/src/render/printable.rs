@@ -33,21 +33,51 @@ pub fn printable(text: &str) -> Cow<'_, str> {
 }
 
 /// [`printable`] for a notice or message the CLI composes, which may quote a tool's error on lines of its own: its
-/// newlines stay, and every other character a terminal would act on is escaped.
+/// newlines stay, except inside an inline code span (`` `…` ``, as `runtime::code` writes the identifiers and paths a
+/// notice quotes from a document, a backslash escaping the character after it), and every other character a terminal
+/// would act on is escaped. So a quoted path can't start a line of its own either.
 pub fn printable_lines(text: &str) -> Cow<'_, str> {
-    shown(text, |character| character == '\n')
+    let mut span = Span::default();
+    shown(text, |character| span.prose_after(character) && character == '\n')
 }
 
-/// `text` with every character a terminal would act on, except those `kept`, as an escape.
-fn shown(text: &str, kept: fn(char) -> bool) -> Cow<'_, str> {
-    let escaped = |character: char| acted_on(character) && !kept(character);
-    if !text.chars().any(escaped) {
-        return Cow::Borrowed(text);
+/// Where a notice's text is, read a character at a time: in its prose or inside an inline code span.
+#[derive(Default)]
+struct Span {
+    /// Inside a code span.
+    open: bool,
+    /// Inside a code span, just after a backslash: the next character is literal.
+    escaping: bool,
+}
+
+impl Span {
+    /// Reads `character`, and says whether it is prose (outside any code span).
+    fn prose_after(&mut self, character: char) -> bool {
+        let prose = !self.open;
+        if self.escaping {
+            self.escaping = false;
+        } else if character == '`' {
+            self.open = !self.open;
+        } else if self.open && character == '\\' {
+            self.escaping = true;
+        }
+        prose
     }
+}
+
+/// `text` with every character a terminal would act on, except those `kept` says to keep, as an escape.
+fn shown(text: &str, mut kept: impl FnMut(char) -> bool) -> Cow<'_, str> {
     let mut shown = String::with_capacity(text.len());
+    let mut changed = false;
     for character in text.chars() {
+        // Every character goes to `kept`, which may read the text as it goes.
+        let keep = kept(character);
+        if !acted_on(character) || keep {
+            shown.push(character);
+            continue;
+        }
+        changed = true;
         match character {
-            character if !escaped(character) => shown.push(character),
             '\n' => shown.push_str("\\n"),
             '\r' => shown.push_str("\\r"),
             '\t' => shown.push_str("\\t"),
@@ -59,7 +89,7 @@ fn shown(text: &str, kept: fn(char) -> bool) -> Cow<'_, str> {
             }
         }
     }
-    Cow::Owned(shown)
+    if changed { Cow::Owned(shown) } else { Cow::Borrowed(text) }
 }
 
 #[cfg(test)]
@@ -93,5 +123,10 @@ mod tests {
     fn a_message_keeps_its_lines_and_escapes_the_rest() {
         assert_eq!(printable_lines("failed:\n  \x1b[31mYN0028\r"), "failed:\n  \\x1b[31mYN0028\\r");
         assert!(matches!(printable_lines("one\n  two"), std::borrow::Cow::Borrowed(_)));
+        // A code span is a document's text: its newline is escaped, a backslash-escaped backtick doesn't close it.
+        assert_eq!(
+            printable_lines("Missing `a\\`\nStructural verification: pass` at `x`.\n  log"),
+            "Missing `a\\`\\nStructural verification: pass` at `x`.\n  log"
+        );
     }
 }

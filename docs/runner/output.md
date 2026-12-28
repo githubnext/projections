@@ -18,11 +18,12 @@ by name, another ASCII control by its code (`\x1b` for escape) and any other by
 its code point (`\u{202e}`). So an extractor's text can't move the cursor,
 restyle or hide what follows it, reorder what a reader sees, or start a line of
 its own. Notices and error messages keep their own line breaks, since they can
-quote a tool's error on lines of their own, and escape every other such
-character. All other text, Unicode and backslashes included, is unchanged. The
-escapes are only for reading: `--json` keeps every string as written. The same
-goes for structural rule violations, notices echoed to stderr and the agent
-tools' `compare` summary.
+quote a tool's error on lines of their own, but not those of the paths and names
+they quote in code spans, and escape every other such character. All other text,
+Unicode and backslashes included, is unchanged. The escapes are only for
+reading: `--json` keeps every string as written. The same goes for structural
+rule violations, notices echoed to stderr and the agent tools' `compare`
+summary.
 
 Pass `--json` to print the structured document instead: `projections.extraction`
 (version 0), `projections.comparison` (version 0), or—for `--all` and

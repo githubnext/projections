@@ -55,7 +55,7 @@ export function useColorModePreference(): {
     id: `colorMode.${value}`,
     group: 'Color mode',
     label: `Color mode: ${label}${preference === value ? ' (current)' : ''}`,
-    keywords: 'theme appearance light dark',
+    keywords: 'theme appearance',
     run: () => setPreference(value),
   }))
   return {preference, setPreference, colorMode, themeTokens, commands}

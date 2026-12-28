@@ -188,7 +188,7 @@ export function HostHarness() {
             </select>
           </label>
           <label>
-            Theme
+            Color mode
             <select aria-label="Color mode" value={colorMode} onChange={event => setColorMode(event.target.value as typeof colorMode)}>
               <option value="auto">System</option>
               <option value="light">Light</option>

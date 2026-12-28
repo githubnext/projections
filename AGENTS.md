@@ -16,6 +16,12 @@ follow what it returns. When a decision changes, add a record that supersedes it
 in the same pull request. A design proposal cites the records it touches and
 never reopens one silently ([proposals](docs/design/proposals/README.md)).
 
+A record states what stays true once the work is done (a lasting rule, design or
+principle), never a one-time migration, move, plan or schedule: those go in the
+pull request, an issue or a design proposal. Before writing one, check whether
+an existing record already states the rule, and cite or supersede it rather than
+adding a near-duplicate.
+
 ## Invariants
 
 Each is a decision record, listed in
@@ -129,6 +135,14 @@ that runs the same commands from anywhere, using the checkout you are in.
   a comment each, never inline: lint enforces all three (`no-nested-ternary`,
   `ternaries/no-returned-after-if`, `constants/no-bare-numbers`; see
   [linting](docs/maintainers/linting.md#rules-of-our-own)).
+- Styles use CSS logical properties, in stylesheets and inline:
+  `margin-inline-start` / `marginInlineStart`, not `margin-left`;
+  `inset-block-start`, not `top`; `padding-block` and `padding-inline`, not a
+  two-value `padding`; `text-align: start`. Box sizes may stay `width` and
+  `height`. A layout engine's coordinates (a graph card's `left` and `top`, a
+  tooltip at the pointer) keep `left` and `top` with a disable comment saying
+  so. `npm run check:styles` and lint (`logical/inline-styles`) enforce it
+  ([0094](.decisions/0094-css-logical-properties.md)).
 - Browser suites run only as `tools test <workspace> --browser <project>`: one
   project at a time, never in parallel.
 - Format with `npm run format` (oxfmt), never `npx prettier`, which applies its

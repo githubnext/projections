@@ -9,7 +9,7 @@ can be an extractor instead (see [Write your first extractor](../guides/first-ex
 An input that names a file, folder or glob the examined revision doesn't have (a revision before it was added, or after
 it was removed) isn't an error: the extractor describes that revision without it and lists it in the extraction's
 `missingInputs`, so a comparison shows its contents as added or removed, with a notice (see
-[Output](../runner/commands.md#output)). One that exists but can't be parsed still fails, and so does
+[Output](../runner/output.md)). One that exists but can't be parsed still fails, and so does
 `projections check`.
 
 Each extractor declares how long it may run when its definition sets no `execution.timeoutMs`: 30 seconds for one
@@ -796,7 +796,7 @@ A definition to start from:
 | Input | Meaning |
 |---|---|
 | `exclude` | Array of globs to skip. |
-| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust), and read paths only when it is set too. |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template --include-crds (requires trust), and read paths only when it is set too. values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
 | `namespace` | Namespace of the objects that name none, by default helm.namespace; custom resources are left without one. |
 | `paths` | Array of globs selecting the manifests to read; default every .yaml and .yml file. Files without Kubernetes objects, and Helm charts' templates, are skipped. |
 | `renderedManifestsPath` | A file of rendered manifests (helm template or kustomize build output) to read instead of paths: a committed one, or one CI writes that execution.buildOutputs declares. |
@@ -915,7 +915,7 @@ A definition to start from:
 | `agentValuesPath` | The Tetragon Helm chart values file the repository deploys the agent with. |
 | `crdPath` | A file, or array of files, holding the TracingPolicy CRDs the repository deploys; policies are checked against them. |
 | `exclude` | Array of globs to skip. |
-| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust). |
+| `helm` | {chart, values?, releaseName?, namespace?, helmPath?}: render a chart in the repository with helm template (requires trust). values lists files or globs of them. Dependencies its charts/ directory lacks are fetched as Chart.lock pins them only with --remote. |
 | `kernelProfilesPath` | A YAML or JSON file of kernel profiles ({profiles: [{name, kernel?, config?, symbols?, errorInjection?}]}) of the nodes policies load on. |
 | `kustomize` | {path, kustomizePath?}: render a kustomization in the repository with kustomize build (requires trust). |
 | `namespace` | Namespace for TracingPolicyNamespaced resources and workloads that name none. |

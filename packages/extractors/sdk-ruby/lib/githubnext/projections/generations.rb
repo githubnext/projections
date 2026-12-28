@@ -22,7 +22,8 @@ module GitHubNext
 
         text = begin
           File.read(file, encoding: Encoding::UTF_8)
-        rescue SystemCallError, IOError
+        rescue SystemCallError, IOError, ArgumentError
+          # ArgumentError: a path File can't name, one holding a NUL.
           ""
         end
         new(text.each_line.each_with_object({}) do |line, values|

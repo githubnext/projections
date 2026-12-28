@@ -16,7 +16,7 @@ import {buildGem, gemVersion, name, run, sdk} from './release-asset.mjs'
 export const expected = {
   name,
   requiredRuby: '>= 3.3',
-  dependencies: [['fiddle', '~> 1.1']],
+  dependencies: [['fiddle', '~> 1.1, >= 1.1.1']],
   license: 'MIT',
 }
 

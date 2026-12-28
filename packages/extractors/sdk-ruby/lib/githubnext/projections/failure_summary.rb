@@ -35,7 +35,8 @@ module GitHubNext
       NAME = Module.instance_method(:name)
       TO_S = Exception.instance_method(:to_s)
       HELD = Kernel.instance_method(:instance_variable_get)
-      private_constant :CAUSE, :CLASS, :NAME, :TO_S, :HELD
+      ID = BasicObject.instance_method(:__id__)
+      private_constant :CAUSE, :CLASS, :NAME, :TO_S, :HELD, :ID
 
       # The errors pipelines raised for stages that failed, each with its words: an error raised another way, whatever
       # it says, never reaches a summary as a stage's. Held weakly, so a handled failure and what it holds are freed, and
@@ -63,9 +64,12 @@ module GitHubNext
         kind = nil
         at = error
         MAX_CAUSES.times do
-          break if at.nil? || visited.key?(at.__id__)
+          break if NilClass === at
 
-          visited[at.__id__] = true
+          id = ID.bind_call(at)
+          break if visited.key?(id)
+
+          visited[id] = true
           tool = tool_failure(at)
           return with_tool(at, tool, stages, said, messages) if tool
 

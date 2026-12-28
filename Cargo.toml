@@ -12,12 +12,13 @@ members = [
   "packages/tokens",
   "examples/extractors/cargo-features",
 ]
-# The Go, .NET, Python, Java, PHP and Ruby extractor SDKs and the TypeScript Prisma extractor are not crates.
+# The Go, .NET, Python, Java, Elixir, PHP and Ruby extractor SDKs and the TypeScript Prisma extractor are not crates.
 exclude = [
   "packages/extractors/sdk-go",
   "packages/extractors/sdk-dotnet",
   "packages/extractors/sdk-python",
   "packages/extractors/sdk-java",
+  "packages/extractors/sdk-elixir",
   "packages/extractors/sdk-php",
   "packages/extractors/sdk-ruby",
   "packages/extractors/prisma-typescript",
@@ -25,7 +26,7 @@ exclude = [
 resolver = "2"
 
 [workspace.package]
-version = "0.12.0"
+version = "0.13.0"
 edition = "2024"
 license = "MIT"
 # Where releases are published; dist builds installer download URLs from it.

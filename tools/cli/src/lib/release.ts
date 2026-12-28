@@ -6,7 +6,8 @@
 // crates come from the root package.json's `workspaces` and Cargo.toml's `members`, the Python packages from the
 // `pyproject.toml` manifests `.sdks/` names and the distributions of the Python libraries `.built-ins/` declares, the
 // .NET packages from the `Directory.Build.props` manifest `.sdks/` names, the Maven artifacts from the `pom.xml` files of
-// an SDK whose manifest is one, and the Ruby gems from the `version.rb` manifests `.sdks/` names, so nothing here lists
+// an SDK whose manifest is one, the Hex packages from the `mix.exs` manifests `.sdks/` names and the Ruby gems from its
+// `version.rb` manifests, so nothing here lists
 // paths.
 import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -127,6 +128,12 @@ export interface MavenPackage {
   dependencies: {artifactId: string; value: string; index: number}[]
 }
 
+/** A Composer package in `packages/`: its `composer.json`, and the `version` in it, which Composer's artifact repositories read. */
+export type ComposerPackage = PythonPackage
+
+/** The Hex packages in `packages/`: their `mix.exs`, and the `@version` in it, which the project's `version:` reads. */
+export type MixPackage = PythonPackage
+
 export interface Release {
   /** The Cargo workspace's version. */
   version: string | undefined
@@ -135,6 +142,8 @@ export interface Release {
   python: PythonPackage[]
   dotnet: DotnetPackages[]
   maven: MavenPackage[]
+  composer: ComposerPackage[]
+  mix: MixPackage[]
   ruby: RubyPackage[]
 }
 
@@ -282,6 +291,41 @@ export function dotnetPackages(root: string): DotnetPackages[] {
   })
 }
 
+/** A `composer.json`'s own `"version"`, a top-level member written two spaces in: its value and the index of the value. */
+export function composerVersion(text: string): {value: string; index: number} | undefined {
+  const match = /^ {2}"version":\s*"([^"]*)"/mu.exec(text)
+  const value = match?.[1]
+  if (!match || value === undefined) return undefined
+  else return {value, index: match.index + match[0].length - value.length - 1}
+}
+
+/** The Composer packages that release: each `composer.json` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function composerPackages(root: string): ComposerPackage[] {
+  return sdkManifests(root, 'composer.json').flatMap(file => {
+    if (!isReleased(file)) return []
+    const text = readText(root, file)
+    if (text === undefined) return []
+    return [{file, text, version: composerVersion(text)}]
+  })
+}
+
+/** `@version "…"` in a mix.exs: its value and the index of the value in the file. */
+export function mixVersion(text: string): {value: string; index: number} | undefined {
+  const match = /^[ \t]*@version "([^"]*)"$/mu.exec(text)
+  const value = match?.[1]
+  return match && value !== undefined ? {value, index: match.index + match[0].length - value.length - 1} : undefined
+}
+
+/** The Hex packages that release: each `mix.exs` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function mixPackages(root: string): MixPackage[] {
+  return sdkManifests(root, 'mix.exs').flatMap(file => {
+    if (!isReleased(file)) return []
+    const text = readText(root, file)
+    if (text === undefined) return []
+    return [{file, text, version: mixVersion(text)}]
+  })
+}
+
 /** `VERSION = "…"` in a Ruby file: its value and the index of the value in the file. */
 export function rubyVersion(text: string): {value: string; index: number} | undefined {
   const match = /^\s*VERSION = "([^"]*)"$/mu.exec(text)
@@ -330,6 +374,8 @@ export function readRelease(root: string): Release {
     python: pythonPackages(root),
     dotnet: dotnetPackages(root),
     maven: mavenPackages(root),
+    composer: composerPackages(root),
+    mix: mixPackages(root),
     ruby: rubyPackages(root),
   }
 }

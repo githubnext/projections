@@ -30,8 +30,9 @@ module GitHubNext
       end
 
       def object(value)
-        # A string key and a symbol of the same name are one member, the last given, as `Json.jsonable` makes them.
-        members = value.to_h { |key, item| [Json.member(key), item] }
+        # A string key and a symbol of the same name are one member, the last given, as `Json.jsonable` makes them; so
+        # are names in different encodings that are one text in UTF-8.
+        members = value.to_h { |key, item| [utf8(Json.member(key)), item] }
         sorted = members.sort_by { |key, _| key.encode(Encoding::UTF_16BE).b }
         "{#{sorted.map { |key, item| "#{string(key)}:#{write(item)}" }.join(',')}}"
       end
@@ -78,11 +79,16 @@ module GitHubNext
       # A string as `JSON.stringify` writes it: only quotes, backslashes and control characters escaped. A string that
       # isn't UTF-8 is an `EncodingError`.
       def string(value)
+        escaped = utf8(value).gsub(/["\\\x00-\x1f]/) { |character| ESCAPES.fetch(character) { format("\\u%04x", character.ord) } }
+        "\"#{escaped}\""
+      end
+
+      # `value` in UTF-8, or an `EncodingError` when it isn't text.
+      def utf8(value)
         text = value.encode(Encoding::UTF_8)
         raise EncodingError, "JSON strings are UTF-8, and #{text.inspect} isn't" unless text.valid_encoding?
 
-        escaped = text.gsub(/["\\\x00-\x1f]/) { |character| ESCAPES.fetch(character) { format("\\u%04x", character.ord) } }
-        "\"#{escaped}\""
+        text
       end
     end
 

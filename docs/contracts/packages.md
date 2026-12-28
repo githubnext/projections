@@ -111,6 +111,33 @@ artifacts depend on the JDK alone, from Java 17
 packs and proves the repository on every change, and the release proof does it
 again on the attached zip.
 
+## The PHP extractor SDK
+
+The PHP extractor SDK ships as a release asset too, until Packagist reads its
+mirror repository: every release attaches
+`githubnext-projections-php-<version>.zip`, the Composer package
+`githubnext/projections-php` at the CLI's version, which a team installs from a
+Composer `artifact` repository, or unzips and adds as a `path` repository
+([installing](../../packages/extractors/sdk-php/README.md#installing)). It
+depends on PHP 8.3 and its bundled extensions alone
+([decision 0086](../../.decisions/0086-php-sdk-bundled-extensions-alone.md)).
+The `php` gate packs and proves the archive on every change, and the release
+proof does it again on the attached zip
+([Packagist publishing](../maintainers/packagist-publishing.md)).
+
+## The Elixir extractor SDK
+
+The Elixir extractor SDK is the Hex package `githubnext_projections`, at the
+CLI's version, which depends on Elixir and OTP alone, from Elixir 1.16
+([decision 0087](../../.decisions/0087-elixir-sdk-elixir-and-otp-alone.md)).
+Until publishing to hex.pm is configured
+([Hex publishing](../maintainers/hex-publishing.md)), every release attaches
+`githubnext_projections-<version>.tar`, the package tarball Hex would publish,
+and a team adds the package from the repository at the release's tag
+([installing](../../packages/extractors/sdk-elixir/README.md#installing)). The
+`elixir` gate packs and proves the tarball on every change, and the release
+proof does it again on the attached one.
+
 ## The Ruby extractor SDK
 
 The Ruby extractor SDK ships as a release asset too, until rubygems.org

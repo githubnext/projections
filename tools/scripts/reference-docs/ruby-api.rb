@@ -66,9 +66,23 @@ def add(id, label, kind, location, signature, parent = nil)
   @docs["#{file}:#{line}"] = doc unless doc.empty?
 end
 
+# A class's constructor, `.new`, when its sources define `initialize`: Ruby makes `initialize` private and inherits
+# `.new`, so neither is among its public methods, yet its parameters are what `.new` takes.
+def constructor_of(owner, id, named)
+  return unless owner.is_a?(Class) && owner.private_instance_methods(false).include?(:initialize)
+  return if owner.singleton_methods(false).include?(:new)
+
+  location = located(owner.instance_method(:initialize).source_location)
+  return unless location
+
+  signature = declaration(*location, :initialize).sub(/\Adef initialize\b/, "def self.new")
+  add("#{id}.new", "#{named}.new", "method", location, signature, id)
+end
+
 # Each public method `owner` defines in the SDK's sources, `.name` for its own and `#name` for an instance's, after
-# `named`.
+# `named`, its constructor first.
 def methods_of(owner, id, named = "")
+  constructor_of(owner, id, named)
   singles = owner.singleton_methods(false).map { |name| [".", owner.method(name)] }
   instances = owner.is_a?(Class) ? owner.public_instance_methods(false).map { |name| ["#", owner.instance_method(name)] } : []
   (singles + instances).each do |mark, method|

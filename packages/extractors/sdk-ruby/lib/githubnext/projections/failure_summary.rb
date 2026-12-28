@@ -106,8 +106,8 @@ module GitHubNext
         purpose = ran ? HELD.bind_call(at, :@purpose) : nil
         return led(purpose, [*stages, tool].join(": ")) unless messages
 
-        whole = message_of(at)
-        own = own_words(said, message_of(at)).map { |message| without_tool(message, whole) }.reject(&:empty?)
+        whole = ran ? HELD.bind_call(at, :@raised) || message_of(at) : message_of(at)
+        own = own_words(said, whole).map { |message| without_tool(message, whole) }.reject(&:empty?)
         led(purpose, [*own, tool].join(": "))
       end
 

@@ -112,6 +112,15 @@ class RunTest < Minitest::Test
     assert_equal "The extractor failed with Unanswering", Projections::Json.parse(stdout)["failure"]["summary"]
   end
 
+  def test_a_failure_is_reported_whatever_an_error_it_wraps_says_of_its_identity
+    _, stdout, = Fixtures.run(@root) do
+      raise Unanswering
+    rescue Unanswering
+      raise "Cannot read the schema"
+    end
+    assert_equal "The extractor failed with RuntimeError", Projections::Json.parse(stdout)["failure"]["summary"]
+  end
+
   def test_a_schema_that_is_not_a_string_is_refused_not_defaulted
     error = assert_raises(ArgumentError) { Projections.normalize({schema: false}) }
     assert_equal 'schema must name a domain schema, such as "graph/v0", not false', error.message

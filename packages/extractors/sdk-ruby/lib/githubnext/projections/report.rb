@@ -25,10 +25,11 @@ module GitHubNext
       def said(error)
         at = error
         MAX_CAUSES.times do
-          return at if at.is_a?(ExtractorFailedError)
+          # `===` asks the class, never the error, which may answer `is_a?` or `nil?` any way it likes.
+          return at if ExtractorFailedError === at
 
           at = FailureSummary.cause_of(at)
-          break if at.nil?
+          break if NilClass === at
         end
         nil
       end

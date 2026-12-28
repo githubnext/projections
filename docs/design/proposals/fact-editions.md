@@ -313,11 +313,12 @@ where the item writes it.
 Native keys outside any resolved vocabulary, because none resolves or because a
 third-party extractor writes keys the vocabulary doesn't declare, stay open
 data, and nothing written is dropped. Nothing says what their absence means, so
-a key on both sides compares strictly and a key on one side only is listed as
-`unrecorded`, never compared as a change and never skipped. That is a change
-from today, where `ONE_SIDED` skips a one-sided `native.placed` whatever the
-ecosystem and every other open key compares strictly; a written control covers
-it (section 5).
+a key on both sides compares strictly, and a key on one side only is treated
+like a non-default fact known to that side: the item is `modified` with the key
+listed in `unrecorded`, never an ordinary `old → new` change and never skipped.
+That is a change from today, where `ONE_SIDED` skips a one-sided `native.placed`
+whatever the ecosystem and every other open key compares strictly; a written
+control covers it (section 5).
 
 **Conditional facts.** A vocabulary can require a fact where another one holds.
 `api-typescript/v0` requires `privateMembers` on a class whose `nominalBrand` is

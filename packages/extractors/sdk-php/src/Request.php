@@ -326,11 +326,24 @@ final class Request
         $root = $this->repository()->linkFree?->root;
         if ($root === null || $root === '') {
             return null;
-        } elseif (!str_starts_with($root, '/') && preg_match('~^(?:[A-Za-z]:)?[\\\\/]~', $root) !== 1) {
+        } elseif (!self::absolute($root)) {
             throw new \RuntimeException("The extractor request's repository.linkFree.root must be absolute, not {$root}");
         }
 
         return $root;
+    }
+
+    /**
+     * Whether `path` is absolute on this platform: from `/` elsewhere; on Windows, from a drive's root (`C:\`) or a
+     * share (`\\server\share`), never one that depends on the current drive (`\copy`) or its directory (`C:copy`).
+     */
+    private static function absolute(string $path): bool
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return str_starts_with($path, '/');
+        }
+
+        return preg_match('~^(?:[A-Za-z]:[\\\\/]|[\\\\/]{2}[^\\\\/])~', $path) === 1;
     }
 
     /**

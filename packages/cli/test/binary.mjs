@@ -389,7 +389,11 @@ try {
       JSON.stringify(routes.extraction.entities),
     )
     const helpers = await cached()
-    const unpacked = ['ruby-extractors/cmd/rails-schema/main.rb', 'ruby-extractors/cmd/rails-routes/main.rb', 'ruby-sdk/githubnext/projections.rb']
+    const unpacked = [
+      'ruby-extractors/cmd/rails-schema/main.rb',
+      'ruby-extractors/cmd/rails-routes/main.rb',
+      'ruby-sdk/githubnext/projections.rb',
+    ]
     for (const name of unpacked) {
       assert.ok(existsSync(path.join(helpers, name)), `${name} isn't unpacked`)
     }

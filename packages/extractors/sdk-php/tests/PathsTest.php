@@ -112,6 +112,27 @@ final class PathsTest
         }
     }
 
+    public function testAJunctionInTheCopyIsNeverFollowedOnWindows(): void
+    {
+        if (PHP_OS_FAMILY !== 'Windows') {
+            return;
+        }
+        $copy = "{$this->root}/copy";
+        mkdir("{$copy}/app", 0o777, true);
+        $junction = str_replace('/', '\\', "{$copy}/app/junction");
+        exec('mklink /J ' . escapeshellarg($junction) . ' ' . escapeshellarg(str_replace('/', '\\', "{$this->root}/outside")) . ' 2>&1', $output, $status);
+        Assert::same(0, $status, implode("\n", $output));
+        try {
+            Assert::throws(
+                ExtractorInputException::class,
+                'Extractor input may not traverse symlinks: app/junction/secret.txt',
+                fn () => $this->request(null, $copy, ['app/junction/secret.txt'])->readBytes('junction/secret.txt'),
+            );
+        } finally {
+            rmdir($junction);
+        }
+    }
+
     public function testAPathLeavingTheRepositoryOrItsScopeIsRefused(): void
     {
         Assert::throws(ExtractorInputException::class, 'Path must stay within the repository: ../../etc/passwd', fn () => $this->request()->readBytes('../../etc/passwd'));

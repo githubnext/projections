@@ -130,7 +130,18 @@ export function typeFacts(checker: ts.TypeChecker, text: TypeText) {
     return checkerFact(value, expand)
   }
   const textFact = (written: string): Json => ({text: written, union: [{text: written}]})
-  const named = (node: ts.TypeNode): string => text.written(node, new Set()) ?? type(checker.getTypeFromTypeNode(node), new Set())
+  /**
+   * A constraint's or default's type as compatibility compares it: as the checker gives it, as the checked analysis
+   * writes it, so the same type spelled two ways (an alias and what it names) compares the same; syntax first, as written
+   * where a name in it didn't resolve.
+   */
+  const named = (node: ts.TypeNode): string => {
+    const checked = (): string => type(checker.getTypeFromTypeNode(node), new Set())
+    if (!text.syntaxFirst) return text.written(node, new Set()) ?? checked()
+    const {value: written, unresolved} = text.collect(() => text.written(node, new Set()))
+    if (written !== undefined && unresolved.length) return written
+    else return checked()
+  }
   /**
    * Generic parameters as api/v0 contract facts: each name, its constraint and its default, which merged declarations
    * may give in any of them (`interface Box<T> {}` then `interface Box<T = string> {}`).

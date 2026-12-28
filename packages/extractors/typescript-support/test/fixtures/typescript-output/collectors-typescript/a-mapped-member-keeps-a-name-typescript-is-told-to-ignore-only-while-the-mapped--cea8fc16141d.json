@@ -1605,10 +1605,15 @@
         "metadata": {
           "ecosystem": "typescript",
           "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "missingAmbient": [
+            "import(\"first-addon\")",
+            "import(\"second-addon\")"
+          ],
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
             "Declaration merging and structural types use checker-visible public shape.",
-            "11 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `First` (index.ts:6), `First` (index.ts:7), `First` (index.ts:8), `Gone` (index.ts:10), `Second` (index.ts:12), `Second` (index.ts:15), `Second` (index.ts:16), `Second` (index.ts:19), `Second` (index.ts:21), `First` (index.ts:22), `Second` (index.ts:22). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
+            "11 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `First` (index.ts:6), `First` (index.ts:7), `First` (index.ts:8), `Gone` (index.ts:10), `Second` (index.ts:12), `Second` (index.ts:15), `Second` (index.ts:16), `Second` (index.ts:19), `Second` (index.ts:21), `First` (index.ts:22), `Second` (index.ts:22). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it.",
+            "Ambient types or modules the project asks for aren't there (`import(\"first-addon\")`, `import(\"second-addon\")`, in `metadata.missingAmbient`), and could add to globals or to dependencies' declarations. No declaration of the public API reaches what they could add to."
           ]
         },
         "warnings": [

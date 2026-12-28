@@ -50,12 +50,19 @@ export interface Export {
    * names. Drawn as one marked entity, so the names it stands for aren't lost silently.
    */
   readonly star?: string
+  /** Syntax first, every statement that reaches the same star (`export * from "./generated.js"` in two directories). */
+  readonly sites?: readonly ts.Node[]
   /**
    * Syntax first, for an export whose target didn't resolve, the deepest re-export it goes through, the one that names
    * the module that didn't (`export {Client} from './generated.js'`): which entry reports it is decided by it, as by
    * the declaration once it resolves, so the same entries report it before and after.
    */
   readonly unresolvedAt?: ts.Declaration
+  /**
+   * Syntax first, what an export whose target didn't resolve asks for, as one key (its module and the name in it):
+   * re-exports of the same are one declaration, reported once, as they are once it resolves.
+   */
+  readonly unresolvedKey?: string
   /**
    * Whether this entry reports it: a declaration a wildcard subpath (`./*`) reaches is reported once, under a subpath
    * of its own when one exports it, else under the wildcard subpath of the module declaring it, else under the first
@@ -234,9 +241,10 @@ export class Api {
   }
 
   /**
-   * Record, syntax first, evidence about a drawn entity that what didn't resolve leaves uncertain, beside its marks: a
-   * `contract.native` fact (the bases its members come from, where an export comes from), written when the extraction
-   * is. Left out when empty, so an extraction from before it was recorded compares the same.
+   * Record evidence about a drawn entity that what didn't resolve or isn't there leaves uncertain, beside its marks: a
+   * `contract.native` fact (the bases its members come from, where an export comes from, what it reaches that a missing
+   * ambient declaration could add to), written when the extraction is. Left out when empty, so an extraction from before
+   * it was recorded compares the same.
    */
   note(id: string, fact: string, value: Json): void {
     if (Array.isArray(value) && !value.length) return

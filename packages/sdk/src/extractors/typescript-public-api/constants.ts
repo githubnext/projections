@@ -47,3 +47,6 @@ export const OBJECT_TYPE = {open: '{ ', close: ' }', empty: '{}'} as const
 export const MEMBER_SEPARATOR = '; '
 /** The text between an object type's member's key and its type. */
 export const KEY_SEPARATOR = ': '
+
+/** How many missing ambient declarations a limitation names before saying how many more there are. */
+export const MAX_MISSING_LISTED = 5

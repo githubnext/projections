@@ -31,15 +31,26 @@ function hidden(node: ts.Node): boolean {
   return isPrivate || (node.name !== undefined && ts.isPrivateIdentifier(node.name))
 }
 
-/** The type references and names in `node` that don't resolve, outside function bodies and private members. */
-export function unresolvedNodes(checker: ts.TypeChecker, node: ts.Node): (ts.TypeNode | ts.Identifier)[] {
+/** Whether a node is the body of a function-like whose return type isn't written, which its type is inferred from. */
+function inferredBody(node: ts.Node): boolean {
+  const parent = node.parent as ts.Node | undefined
+  if (parent === undefined || !ts.isFunctionLike(parent)) return false
+  const declaration = parent as ts.SignatureDeclaration & {body?: ts.Node}
+  return declaration.body === node && declaration.type === undefined
+}
+
+/**
+ * The type references and names in `node` that don't resolve, outside function bodies and private members; with
+ * `bodies`, inside the bodies of function-likes whose return type is inferred too, as what it's inferred from.
+ */
+export function unresolvedNodes(checker: ts.TypeChecker, node: ts.Node, bodies = false): (ts.TypeNode | ts.Identifier)[] {
   const found: (ts.TypeNode | ts.Identifier)[] = []
   const visit = (child: ts.Node): void => {
     const reference =
       ts.isTypeReferenceNode(child) || ts.isExpressionWithTypeArguments(child) || ts.isImportTypeNode(child) || ts.isTypeQueryNode(child)
-    if (ts.isBlock(child) || hidden(child)) {
+    if (hidden(child) || (ts.isBlock(child) && !(bodies && inferredBody(child)))) {
       // A function body or a private member isn't the API.
-    } else if (ts.isArrowFunction(child)) {
+    } else if (ts.isArrowFunction(child) && !(bodies && child.type === undefined)) {
       // Nor is an arrow function's expression body.
       ts.forEachChild(child, part => (part === child.body ? undefined : visit(part)))
     } else if (reference && unresolvedType(checker.getTypeFromTypeNode(child))) {

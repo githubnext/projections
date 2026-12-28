@@ -5,6 +5,7 @@
 // an object literal's and a class expression's members aren't emitted from their source, so they are never left out.
 import type * as TypeScript from 'typescript'
 import type {Api, Member} from './api.ts'
+import {computedName} from '@githubnext/projections-typescript-support/api'
 import {elementKey, elementsOf, memberKey} from './printed-syntax.ts'
 
 /** A structured type's call and construct signatures, by the key of the member that draws them. */
@@ -79,7 +80,8 @@ export function strippedInternal(api: Api, checker: TypeScript.TypeChecker, symb
 /**
  * Whether a program with `stripInternal` leaves a drawn member out of its declaration files: its property or method, or
  * for a constructor, call, construct or index signature, which has no symbol, every one of its container's declarations
- * of that kind (an index signature's of its key type).
+ * of that kind (an index signature's of its key type), or, for a member keyed by a value that didn't resolve, those its key
+ * writes.
  */
 export function strippedMember(api: Api, member: Member): boolean {
   const parent = api.declaration(member.parent)
@@ -88,6 +90,18 @@ export function strippedMember(api: Api, member: Member): boolean {
   if (!stripsInternal(api, checker)) return false
   const ts = api.analysis.compiler
   if (member.symbol) return allInternal(api, checker, member.symbol.declarations ?? [])
+  // Syntax first, a member keyed by a value that didn't resolve has no symbol either: its declarations are those its key
+  // writes.
+  const keyed = (parent.exported.symbol.declarations ?? [])
+    .flatMap(declaration => elementsOf(ts, declaration))
+    .filter(
+      (element): element is TypeScript.ClassElement | TypeScript.TypeElement =>
+        (ts.isClassElement(element) || ts.isTypeElement(element)) &&
+        element.name !== undefined &&
+        ts.isComputedPropertyName(element.name) &&
+        computedName(element.name) === member.entity.label,
+    )
+  if (keyed.length) return allInternal(api, checker, keyed)
   const key = memberKey(member)
   const elements = (parent.exported.symbol.declarations ?? [])
     .flatMap(declaration => elementsOf(ts, declaration))

@@ -68,10 +68,14 @@
         "metadata": {
           "ecosystem": "typescript",
           "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "missingAmbient": [
+            "import(\"zod/v4\")"
+          ],
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
             "Declaration merging and structural types use checker-visible public shape.",
-            "TypeScript reported 2 errors outside the public API's declarations, which don't reach its types:\nsrc/commands.ts:1: TS2307\nsrc/index.test.ts:1: TS2322"
+            "TypeScript reported 2 errors outside the public API's declarations, which don't reach its types:\nsrc/commands.ts:1: TS2307\nsrc/index.test.ts:1: TS2322",
+            "Ambient types or modules the project asks for aren't there (`import(\"zod/v4\")`, in `metadata.missingAmbient`), and could add to globals or to dependencies' declarations. No declaration of the public API reaches what they could add to."
           ]
         },
         "warnings": [

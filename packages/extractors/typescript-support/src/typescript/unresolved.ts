@@ -43,10 +43,11 @@ function written(node: ts.TypeNode, source: ts.SourceFile): string {
  * none does (a type inferred from another module's), the declaration itself, so the failure still says where to look.
  * Without `noImplicitAny`, one imported from a module that resolved to JavaScript without declarations (`untyped`) is
  * marked `implicit`: TypeScript types it as `any`. One whose error the compiler is told to ignore is marked `ignored`.
+ * With `bodies`, the bodies a return type is inferred from count too (see `unresolvedNodes`).
  */
-export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node, untyped?: UntypedModule): Unresolved[] {
+export function unresolvedIn(checker: ts.TypeChecker, node: ts.Node, untyped?: UntypedModule, bodies = false): Unresolved[] {
   const source = node.getSourceFile()
-  return unresolvedNodes(checker, node).map(child => {
+  return unresolvedNodes(checker, node, bodies).map(child => {
     const line = source.getLineAndCharacterOfPosition(child.getStart(source)).line + 1
     const name = ts.isIdentifier(child) ? child.text : written(child, source)
     if (untyped && implicitAny(checker, child, untyped)) return {name, file: source.fileName, line, implicit: true}

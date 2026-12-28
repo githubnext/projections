@@ -54,7 +54,7 @@ function matches(target: string, file: string): string | undefined {
 }
 
 /** The package that a package named `name` publishes types for: itself, or the one a type package types. */
-export function typedPackage(name: string): string {
+function typedPackage(name: string): string {
   if (!name.startsWith(TYPES_SCOPE)) return name
   const typed = name.slice(TYPES_SCOPE.length)
   const [scope, rest] = typed.split(TYPES_SEPARATOR)

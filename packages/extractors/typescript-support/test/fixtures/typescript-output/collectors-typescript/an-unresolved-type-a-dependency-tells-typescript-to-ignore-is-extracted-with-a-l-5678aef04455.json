@@ -24,7 +24,12 @@
                     "relation": "extends",
                     "type": "Omit<UserConfig, \"root\">"
                   }
-                ]
+                ],
+                "native": {
+                  "ambient": [
+                    "UserConfig"
+                  ]
+                }
               }
             },
             "evidence": [
@@ -361,10 +366,16 @@
         "metadata": {
           "ecosystem": "typescript",
           "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "missingAmbient": [
+            "import(\"theme-addon\")",
+            "import(\"types\")",
+            "peer \"devtools-addon/config\""
+          ],
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
             "Declaration merging and structural types use checker-visible public shape.",
-            "6 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `Theme` (index.ts:6), `Theme` (index.ts:7), `typeof makeTheme<string>` (index.ts:8), `import(\"types\").Far` (index.ts:10), `DevToolsConfig` (node_modules/bundler/index.d.ts:4), `Inspector` (node_modules/bundler/index.d.ts:6). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it."
+            "6 types the public API uses didn't resolve where the declarations tell TypeScript to ignore the error (`@ts-ignore` or `@ts-expect-error`), as they do for an optional dependency that isn't installed: `Theme` (index.ts:6), `Theme` (index.ts:7), `typeof makeTheme<string>` (index.ts:8), `import(\"types\").Far` (index.ts:10), `DevToolsConfig` (node_modules/bundler/index.d.ts:4), `Inspector` (node_modules/bundler/index.d.ts:6). Each is written by the name its declaration gives it, so a change to what it stands for isn't seen; install the dependency that declares it to read it.",
+            "Ambient types or modules the project asks for aren't there (`import(\"theme-addon\")`, `import(\"types\")`, `peer \"devtools-addon/config\"`, in `metadata.missingAmbient`), and could add to globals or to dependencies' declarations. 1 declaration reaches what they could add to, or has an inferred type, each recorded in `contract.native.ambient`: their members and types are as read without them, so a comparison with a revision missing different ones classifies a change to them `unknown`. Install the dependencies, or run the steps that generate sources, to read them."
           ]
         },
         "warnings": [

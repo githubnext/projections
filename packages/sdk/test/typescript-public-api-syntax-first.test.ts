@@ -4,6 +4,7 @@ import {ANALYSIS, type Extraction, UNRESOLVED_FACT} from '@githubnext/projection
 import {FIXTURES, type Outcome} from './typescript-public-api/syntax-first.ts'
 import {REVIEW_FIXTURES} from './typescript-public-api/syntax-first-review.ts'
 import {AMBIENT_FIXTURES} from './typescript-public-api/syntax-first-ambient.ts'
+import {HUNT_FIXTURES} from './typescript-public-api/syntax-first-hunt.ts'
 import {afterPackage, extracted, lendingCheckout, repositoryCheckout} from './typescript-public-api/syntax-first-context.ts'
 
 /** The most a fixture's two extractions may take: far more than any does, far less than an exponential one. */
@@ -30,19 +31,28 @@ function idsBySubpath(extraction: Extraction): Record<string, string[]> {
 const signatures = (extraction: Extraction): Map<string, unknown> =>
   new Map(extraction.entities.map(entity => [localId(entity.id), entity.data?.signature]))
 
-/** The marks of an extraction's entities, by their ID after the package and subpath. */
-function marks(extraction: Extraction): Record<string, unknown> {
+/** A `contract.native` fact of an extraction's entities, by their ID after the package and subpath. */
+function natives(extraction: Extraction, fact: string): Record<string, unknown> {
   return Object.fromEntries(
     extraction.entities.flatMap(entity => {
       const contract = entity.data?.contract
       const native = isRecord(contract) ? contract.native : undefined
-      const marked = isRecord(native) ? native[UNRESOLVED_FACT] : undefined
-      return marked === undefined ? [] : [[localId(entity.id), marked]]
+      const value = isRecord(native) ? native[fact] : undefined
+      return value === undefined ? [] : [[localId(entity.id), value]]
     }),
   )
 }
 
-for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES, ...AMBIENT_FIXTURES]) {
+/** The marks of an extraction's entities, by their ID after the package and subpath. */
+const marks = (extraction: Extraction): Record<string, unknown> => natives(extraction, UNRESOLVED_FACT)
+
+/** What an extraction records missing, and what its entities record they reach that those could add to. */
+const ambientOf = (extraction: Extraction): {missing: unknown; ambient: Record<string, unknown>} => ({
+  missing: extraction.metadata?.missingAmbient ?? [],
+  ambient: natives(extraction, 'ambient'),
+})
+
+for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES, ...AMBIENT_FIXTURES, ...HUNT_FIXTURES]) {
   // A bounded run: the nested-types fixture took minutes when every expansion was rendered again (seconds now).
   test(`syntax first: ${fixture.title} (${fixture.id})`, {timeout: FIXTURE_TIMEOUT_MS}, async t => {
     const {lent} = fixture
@@ -64,6 +74,10 @@ for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES, ...AMBIENT_FIXTURES]) {
     )
     // Every declaration that uses a type that didn't resolve is marked with its names, and nothing else is.
     assert.deepEqual(marks(syntaxFirst), fixture.marked ?? {})
+    // What isn't there is recorded, with every declaration it could add to, and nothing else is, read either way.
+    const expected = {missing: fixture.missingAmbient ?? [], ambient: fixture.ambient ?? {}}
+    assert.deepEqual(ambientOf(syntaxFirst), expected)
+    if (!(checked instanceof Error)) assert.deepEqual(ambientOf(checked), expected)
     const limitations = syntaxFirst.metadata?.limitations
     const said =
       Array.isArray(limitations) &&

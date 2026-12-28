@@ -47,6 +47,19 @@ variables:
   - name: ecosystem
     expression: |-
       variables.named in ['dotnet', 'typescript', 'rust', 'go', 'graphql', 'mcp'] ? variables.named : null
+  # typescript-public-api writes how it read a revision (`metadata.analysisMode`) and the ambient declarations it
+  # lacked (`metadata.missingAmbient`): a change between revisions read differently, or missing different ones, may be
+  # theirs rather than the API's.
+  - name: mixedAnalysis
+    expression: analysisMode(before) != analysisMode(after)
+  - name: ambientDifference
+    expression: |-
+      missing(missingAmbient(before), missingAmbient(after)) + missing(missingAmbient(after), missingAmbient(before))
+  # What either side lacks that could add to others' declarations: an optional peer that only dependencies import for
+  # its names (`peer "sass"`) declares types of its own instead.
+  - name: ambientLacking
+    expression: |-
+      ids.sort(missingAmbient(before) + missing(missingAmbient(after), missingAmbient(before))).filter(m, !m.startsWith('peer '))
   - name: notices
     expression: |-
       cond({
@@ -65,6 +78,24 @@ functions:
   orElse:
     params: ['value', 'fallback']
     body: 'value == null ? fallback : value'
+  analysisMode:
+    description: >-
+      How an extraction was read (`metadata.analysisMode`, which typescript-public-api writes when
+      it reads syntax first), or `checked`, as every extraction without it was.
+    params: ['extraction']
+    variables:
+      - name: value
+        expression: 'extraction.?metadata.?analysisMode.orValue(null)'
+    body: "type(variables.value) == string ? variables.value : 'checked'"
+  missingAmbient:
+    description: >-
+      The ambient declarations an extraction's programs asked for that weren't there
+      (`metadata.missingAmbient`: `types "node"`, `import("express-session")`), or none.
+    params: ['extraction']
+    variables:
+      - name: value
+        expression: 'extraction.?metadata.?missingAmbient.orValue(null)'
+    body: 'type(variables.value) == list ? variables.value : []'
   missing:
     description: 'The items of one list that another lacks, in order.'
     params: ['items', 'others']
@@ -231,6 +262,93 @@ functions:
     description: "One of a declaration's ecosystem-specific facts (`contract.native`), or null."
     params: ['d', 'key']
     body: 'facts(d).?native.orValue({})[?key].orValue(null)'
+  ambientNames:
+    description: >-
+      What a declaration reaches that a missing ambient declaration could add to
+      (`contract.native.ambient`), or none.
+    params: ['d']
+    body: "d != null && type(nativeFact(d, 'ambient')) == list ? nativeFact(d, 'ambient') : []"
+  unreadModules:
+    description: >-
+      The modules an export whose target didn't resolve reads from, as `import("…")`: an
+      `export *`'s, or a named re-export's origins (`contract.native.origins`).
+    params: ['d']
+    variables:
+      - name: origins
+        expression: nativeFact(d, 'origins')
+    body: |-
+      starModule(d) != '' ? [starModule(d)]
+        : (unresolvedTarget(d) && type(variables.origins) == list
+          ? variables.origins.map(o, 'import(' + json(o.module) + ')') : [])
+  sameModuleUnread:
+    description: >-
+      Whether the other side has an export whose target didn't resolve from one of `modules`, at
+      the same package: a name may have moved between an `export *` and a named re-export of
+      the same module, or between subpaths that re-export it, which reading it can't tell.
+    params: ['d', {name: modules, type: list<string>}]
+    variables:
+      - name: other
+        expression: "d.side == 'before' ? 'after' : 'before'"
+    body: |-
+      lookup[variables.other].entities.exists(id, lookup[variables.other].entities[id].data.?package.orValue(null)
+        == d.item.data.?package.orValue(null)
+        && unreadModules(decl(lookup[variables.other].entities[id], variables.other)).exists(m, m in modules))
+  starModule:
+    description: >-
+      The module an `export *` that didn't resolve stands for, as `metadata.missingAmbient` names
+      it (`import("zod")`), or none.
+    params: ['d']
+    body: |-
+      d.item.label.startsWith('* from ') ? 'import(' + d.item.label.substring(size('* from ')) + ')' : ''
+  inheritsAmbient:
+    description: >-
+      Whether a member's container, on either side, reaches what a missing ambient declaration
+      could add members to (`Error`, a dependency's `Request`; not an inferred type): that
+      declaration may declare the member too, so the container may have it either way.
+    params: ['d']
+    variables:
+      - name: parent
+        expression: parentOf(d)
+    body: |-
+      variables.parent != null
+        && (ambientNames(variables.parent) + ambientNames(counterpart(variables.parent))).exists(n, n != '<inferred>')
+  reachesAmbient:
+    description: >-
+      Whether a declaration, or its container on either side, reaches what a missing ambient
+      declaration could add to: its shape or type may then be the environment's.
+    params: ['d']
+    variables:
+      - name: parent
+        expression: parentOf(d)
+    body: |-
+      size(ambientNames(d)) > 0
+        || (variables.parent != null && size(ambientNames(variables.parent) + ambientNames(counterpart(variables.parent))) > 0)
+  environmental:
+    description: >-
+      An entity change's findings, unless what the revisions had installed or how they were read
+      could explain them: a member added or removed where its container reaches what a missing
+      ambient declaration (on either side, `lacking`) could add members to is unknown, as that may
+      declare it; a declaration reaching what an ambient declaration missing on one side only
+      (`ambient`) could add to is unknown whatever changed; and a modified one read by different
+      analyses is unknown unless every finding is compatible.
+    params: ['mixed', 'ambient', 'lacking', 'change', 'decls', {name: found, type: list<Finding>}]
+    returns: list<Finding>
+    body: |-
+      cond({
+        change.status != 'modified' && decls.exists(d, size(unreadModules(d)) > 0
+          && sameModuleUnread(d, unreadModules(d))): [unknown('unresolved',
+          "What it stands for is read from a module that didn't resolve on the other side too, so whether it is there can't be told")],
+        size(ambient) > 0 && change.status != 'modified' && decls.exists(d, starModule(d) in ambient || unresolvedTarget(d)):
+          [unknown('unresolved', "It stands for what a module that is missing on one side only exports, so whether that changed can't be told")],
+        size(ambient) > 0 && decls.exists(d, reachesAmbient(d)): [unknown('ambient',
+          template("It reaches what ambient types or modules missing on one side only ({names}) could add to, so the rules can't tell its change from theirs",
+            {'names': codes(ambient)}))],
+        size(lacking) > 0 && change.status != 'modified' && decls.exists(d, inheritsAmbient(d)): [unknown('ambient',
+          template("Its container reaches what ambient types or modules that aren't there ({names}) could add to, which may declare it too, so whether the container has it can't be told",
+            {'names': codes(lacking)}))],
+        mixed && change.status == 'modified' && found.exists(f, f.level != 'compatible'): [unknown('analysis',
+          "The revisions were read by different analyses (checked and syntax first), which can write the same declaration differently, so the rules can't tell what changed")],
+      }, found)
   field:
     description: '`value[key]` of a native fact, or null when it is no map or lacks the key.'
     params: ['value', 'key']
@@ -655,6 +773,7 @@ functions:
     body: |-
       cond({
         size(uncovered(after)) > 0: [uncoveredFinding(uncovered(after))],
+        size(starCover(after)) > 0: [starFinding(starCover(after))],
         ecosystem == 'dotnet' && dotnetGeneratedEntry(variables.existing, after.item.id) != null:
           dotnetReplaced(dotnetGeneratedEntry(variables.existing, after.item.id), after,
             template('{owner} now writes it by hand instead of the compiler generating it', {'owner': labelCode(variables.parent)})),
@@ -786,7 +905,7 @@ functions:
           && !(ecosystem == 'dotnet' && name == 'native.refLike' && oneSidedNative(before, after, 'refLike')
             && type(dotnetStructKind(before)) == bool && dotnetStructKind(before) == dotnetStructKind(after))
           && !(name in ['native.privateMembers', 'native.staticPrivateMembers'] && oneSidedNative(before, after, name.substring(size('native.'))))
-          && !unrecordedEvidence(before, after, name))
+          && !unrecordedEvidence(before, after, name) && name != 'native.ambient')
       - name: printed
         expression: printedChanged(before, after)
       - name: unresolved
@@ -794,6 +913,8 @@ functions:
     body: |-
       cond({
         unresolvedTarget(before) || unresolvedTarget(after): [unresolvedFinding(variables.unresolved)],
+        parentOf(before) != null && size(incompleteNames(before) + incompleteNames(after)) > 0:
+          [inheritedFinding((incompleteNames(before) + incompleteNames(after)).distinct())],
         size(variables.unresolved) > 0: unresolvedFindings(variables.found, variables.unresolved),
         size(variables.found) > 0: variables.found + collect({
           variables.printed && !variables.found.exists(f, f.level == 'breaking'): printedFinding(),
@@ -834,11 +955,22 @@ functions:
     description: >-
       Findings for a modified declaration that uses types that didn't resolve on either side:
       the rules compare what the extractor could read, so a finding that isn't breaking can't
-      be trusted, and the change is unknown; a breaking one stands, as nothing makes it safe.
+      be trusted, and the change is unknown. A breaking one stands where the declaration's own
+      syntax decides it, as nothing makes it safe: a parameter now required or removed, a
+      modifier (`static`, `abstract`, `readonly`, optional, protected). Any other (its kind, a
+      type, a base, a default, its private members) the checker read through what didn't
+      resolve, so it is no evidence; nor is any, where the declaration's type is computed
+      (marked `<computed>`: a conditional over what didn't resolve), as its shape is the
+      checker's, not written.
     params: [{name: found, type: list<Finding>}, {name: names, type: list<string>}]
     returns: list<Finding>
+    variables:
+      - name: trusted
+        expression: |-
+          '<computed>' in names ? [] : found.filter(f, f.level == 'breaking' && f.rule in ['required-parameter-added',
+            'parameter-removed', 'static', 'abstract', 'readonly', 'optionality', 'protected'])
     body: |-
-      found.exists(f, f.level == 'breaking') ? found.filter(f, f.level == 'breaking') : [unresolvedFinding(names)]
+      size(variables.trusted) > 0 ? variables.trusted : [unresolvedFinding(names)]
   unresolvedFinding:
     description: >-
       The finding for a modified declaration that uses types that didn't resolve: unknown.
@@ -855,12 +987,13 @@ functions:
     body: "kind(d) == 're-export' && typeText(d) == '<unresolved>'"
   unrecordedEvidence:
     description: >-
-      Whether a changed fact is syntax-first evidence (`native.incomplete`, `native.origins`) only
+      Whether a changed fact is syntax-first evidence (`native.incomplete`, `native.origins`,
+      `native.readFrom`) only
       one side has: an extraction from before typescript-public-api recorded it, which says
       nothing about it.
     params: ['before', 'after', 'name']
     body: |-
-      name in ['native.incomplete', 'native.origins']
+      name in ['native.incomplete', 'native.origins', 'native.readFrom']
         && (nativeFact(before, name.substring(7)) == null) != (nativeFact(after, name.substring(7)) == null)
   incompleteNames:
     description: >-
@@ -871,21 +1004,71 @@ functions:
     body: "d != null && type(nativeFact(d, 'incomplete')) == list ? nativeFact(d, 'incomplete') : []"
   uncovered:
     description: >-
-      For a member on one side only, the bases its container's other side couldn't read
-      (`incompleteNames`): the member may come from one of them there, so its absence there
-      says nothing. None when the container's other side is complete or missing.
+      For a member on one side only, what its container couldn't read: on the other side, the
+      bases it couldn't (`incompleteNames`), or, where it is an export whose target didn't
+      resolve, that target, as the member may come from one of them there; and on its own side,
+      the bases it couldn't, as the member may be what reading without them invented (a key
+      written as `[ key ]` for the `foo` it stands for). None when the container is complete.
     params: ['d']
     variables:
       - name: parent
         expression: parentOf(d)
-    body: 'variables.parent != null ? incompleteNames(counterpart(variables.parent)) : []'
+      - name: other
+        expression: 'variables.parent != null ? counterpart(variables.parent) : null'
+    body: |-
+      (variables.other != null && unresolvedTarget(variables.other) ? unresolvedNames(variables.other)
+        : incompleteNames(variables.other)) + incompleteNames(variables.parent)
+  inheritedFinding:
+    description: >-
+      The finding for a modified member its container inherits, or the checker makes for it,
+      from bases that didn't resolve on either side (`contract.native.incomplete` on the member):
+      its shape is theirs, so no finding about it can be trusted.
+    params: [{name: names, type: list<string>}]
+    body: |-
+      unknown('unresolved', template("It comes from bases that didn't resolve ({names}), so the rules can't tell what changed",
+        {'names': codes(ids.sort(names))}))
+  starCover:
+    description: >-
+      For a declaration on one side only, whose outermost container (or itself) is on that side
+      only too, the `export *` of the same package and subpath that didn't resolve on the other
+      side (`* from "zod"`, which typescript-public-api's syntax-first analysis draws): it may
+      stand for the declaration there, so its absence there says nothing. None otherwise.
+    params: ['d']
+    variables:
+      - name: parent
+        expression: parentOf(d)
+      - name: grandparent
+        expression: 'variables.parent != null ? parentOf(variables.parent) : null'
+      - name: root
+        expression: 'variables.grandparent != null ? variables.grandparent : (variables.parent != null ? variables.parent : d)'
+      - name: other
+        expression: "d.side == 'before' ? 'after' : 'before'"
+    body: |-
+      counterpart(variables.root) != null ? [] : lookup[variables.other].entities.filter(id,
+        starExport(lookup[variables.other].entities[id], variables.root.item)).map(id, lookup[variables.other].entities[id].label)
+  starExport:
+    description: >-
+      Whether an item is an `export *` that didn't resolve (labeled `* from "…"`), of the
+      package and subpath `item` is exported at.
+    params: ['star', 'item']
+    body: |-
+      star.label.startsWith('* from ') && star.data.?package.orValue(null) == item.data.?package.orValue(null)
+        && star.data.?subpath.orValue(null) == item.data.?subpath.orValue(null)
+  starFinding:
+    description: >-
+      The finding for a declaration on one side only that an `export *` that didn't resolve on
+      the other side may stand for: unknown.
+    params: [{name: stars, type: list<string>}]
+    body: |-
+      unknown('unresolved', template("It may come through {stars}, which didn't resolve on the other side, so whether it is there can't be told",
+        {'stars': codes(stars)}))
   uncoveredFinding:
     description: >-
       The finding for a member on one side only whose container's other side has bases that
       didn't resolve: unknown, never a removal or addition inferred from what wasn't read.
     params: [{name: names, type: list<string>}]
     body: |-
-      unknown('unresolved', template("Its container's bases didn't resolve on the other side ({names}), so whether it is there can't be told",
+      unknown('unresolved', template("What its container is made of didn't resolve on the other side ({names}), so whether it is there can't be told",
         {'names': codes(ids.sort(names))}))
   printedChanged:
     description: >-
@@ -927,6 +1110,7 @@ functions:
     body: |-
       cond({
         size(uncovered(before)) > 0: [uncoveredFinding(uncovered(before))],
+        size(starCover(before)) > 0: [starFinding(starCover(before))],
         ecosystem == 'rust': rustRemoved(before),
         ecosystem == 'graphql': [graphqlRemoved(before)],
         ecosystem == 'dotnet' && dotnetNowGenerated(before) != null:
@@ -2462,12 +2646,15 @@ functions:
       || sourceText == 'any' ? 'yes' : typescriptRejected(sources.filter(c, !typescriptAccepts(targets, c)), targets)
   typescriptAssignable:
     description: >-
-      `source ⊑ target` as far as union constituents tell: 'yes', 'no' or 'undecided'.
+      `source ⊑ target` as far as union constituents tell: 'yes', 'no' or 'undecided'. The
+      same text is the same type, unless both sides list constituents and they differ (an alias
+      whose target changed).
     params: ['source', 'target']
     body: |-
       cond({
         source == null || target == null: 'undecided',
-        textOf(source) == textOf(target): 'yes',
+        textOf(source) == textOf(target) && (typescriptConstituents(source) == typescriptConstituents(target)
+          || size(source.?union.orValue([])) == 0 || size(target.?union.orValue([])) == 0): 'yes',
       }, typescriptVerdict(textOf(source), typescriptConstituents(source), typescriptConstituents(target)))
   typescriptAdded:
     description: >-
@@ -2849,7 +3036,7 @@ functions:
     params: ['oldReturn', 'newReturn', 'overload']
     body: |-
       collect({
-        oldReturn != newReturn && textOf(oldReturn) != 'void':
+        oldReturn != newReturn && textOf(oldReturn) != 'void' && oldReturn.?union.orValue([]).map(item, item.text) != ['void']:
           typescriptReturnVerdict(typescriptAssignable(newReturn, oldReturn), oldReturn, newReturn, overload),
       })
   typescriptReturnVerdict:
@@ -3183,7 +3370,9 @@ classify:
     - name: news
       expression: "afters.map(item, decl(item, 'after'))"
     - name: result
-      expression: 'classification(findings(variables.ecosystem, change, variables.olds, variables.news))'
+      expression: |-
+        classification(environmental(variables.mixedAnalysis, variables.ambientDifference, variables.ambientLacking, change,
+          variables.olds + variables.news, findings(variables.ecosystem, change, variables.olds, variables.news)))
   summary: 'sentence(variables.result)'
   annotation: variables.result
 metadata:
@@ -3195,6 +3384,10 @@ metadata:
     - name: all
       expression: |-
         variables.notices + collect({
+          variables.mixedAnalysis: 'The revisions were read by different analyses (checked and syntax first); a declaration they write differently is classified unknown unless every finding is compatible. Compare extractions read the same way.',
+          size(variables.ambientDifference) > 0: template(
+            'Ambient types or modules are missing on one side only ({names}); a declaration that reaches what they could add to is classified unknown.',
+            {'names': codes(variables.ambientDifference)}),
           variables.uncontracted > 0 && variables.ecosystem != null: template(
             '{count} changed {declarations} no contract facts (`data.contract`); their changes are classified by the rules every ecosystem shares.',
             {'count': string(variables.uncontracted),

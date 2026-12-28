@@ -21,6 +21,10 @@ export interface UnresolvedKey {
   readonly readonly: boolean
   /** The type its value is written with: a property's annotation, a getter's return, a setter's parameter's. */
   readonly written: ts.TypeNode | undefined
+  /** A method's overloads after the first, which are one member with it, as the checker reads overloads. */
+  readonly overloads: readonly (ts.ClassElement | ts.TypeElement)[]
+  /** Whether it is `private`: not the API, but its key still keeps the checker from knowing the declaration's shape. */
+  readonly hidden: boolean
 }
 
 /** The type a member's value is written with, if it writes one (a method's is its signature, read apart). */
@@ -49,12 +53,32 @@ export function unresolvedKeys(checker: ts.TypeChecker, symbol: ts.Symbol): read
   const side = (item: (typeof keyed)[number]): string => `${item.static ? 'static' : 'instance'} ${item.label}`
   const getters = new Set(keyed.filter(item => ts.isGetAccessor(item.member)).map(side))
   const setters = new Set(keyed.filter(item => ts.isSetAccessor(item.member)).map(side))
+  // A method's overloads for one key are one member too, drawn by the first.
+  const method = (item: (typeof keyed)[number]): boolean => ts.isMethodSignature(item.member) || ts.isMethodDeclaration(item.member)
+  const overloads = new Map<string, (ts.ClassElement | ts.TypeElement)[]>()
+  for (const item of keyed.filter(method)) overloads.set(side(item), [...(overloads.get(side(item)) ?? []), item.member])
   return keyed
     .filter(item => !ts.isSetAccessor(item.member) || !getters.has(side(item)))
+    .filter(item => !method(item) || overloads.get(side(item))?.[0] === item.member)
     .map(item => ({
       ...item,
       key: entityText(item.name.expression),
       readonly: declares(item.member, ts.SyntaxKind.ReadonlyKeyword) || (ts.isGetAccessor(item.member) && !setters.has(side(item))),
       written: writtenType(item.member),
+      overloads: method(item) ? (overloads.get(side(item)) ?? []).slice(1) : [],
+      // A private member isn't the API, whatever its key.
+      hidden: declares(item.member, ts.SyntaxKind.PrivateKeyword),
     }))
+}
+
+/**
+ * A keyed member's call signatures: a method's, with its overloads, as the checker gives an overloaded method's (one
+ * with a body beside overloads isn't one), or none for a property or accessor.
+ */
+export function keyedSignatures(checker: ts.TypeChecker, item: UnresolvedKey): ts.Signature[] {
+  const signatureOf = (element: ts.ClassElement | ts.TypeElement): ts.Signature | undefined =>
+    ts.isMethodSignature(element) || ts.isMethodDeclaration(element) ? checker.getSignatureFromDeclaration(element) : undefined
+  const implementation = (element: ts.ClassElement | ts.TypeElement): boolean =>
+    ts.isMethodDeclaration(element) && element.body !== undefined && item.overloads.length > 0
+  return [item.member, ...item.overloads].filter(element => !implementation(element)).flatMap(element => signatureOf(element) ?? [])
 }

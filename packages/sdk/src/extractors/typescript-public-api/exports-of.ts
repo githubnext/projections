@@ -63,7 +63,16 @@ export function exportsOf(api: Api): Export[] {
  */
 export function reporting(found: readonly Omit<Export, 'reported'>[]): Export[] {
   // An export that didn't resolve is reported as its deepest re-export would be: as its declaration is once it resolves.
-  const reporter = (item: Omit<Export, 'reported'>) => item.declaration ?? item.unresolvedAt
+  // Re-exports of the same name from the same module that didn't resolve are one declaration, as they are once it does.
+  const canonical = new Map<string, NonNullable<Export['unresolvedAt']>>()
+  const unread = (item: Omit<Export, 'reported'>) => {
+    const {unresolvedAt: at, unresolvedKey: key} = item
+    if (at === undefined || key === undefined) return at
+    const first = canonical.get(key) ?? at
+    canonical.set(key, first)
+    return first
+  }
+  const reporter = (item: Omit<Export, 'reported'>) => item.declaration ?? unread(item)
   const reports = wildcardReporters(found.map(item => ({...item, declaration: reporter(item)})))
   return found.map(item => {
     const declaration = reporter(item)

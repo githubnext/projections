@@ -25,6 +25,7 @@ import {abstractConstructor, predicateText, signatureHead, tupleElement, typeLit
 import {Shadows} from './shadows.js'
 import {perNode} from './per-node.js'
 import {Qualifier} from './qualify.js'
+import {Computed} from './computed.js'
 
 /** What writing an annotation from its syntax needs of the type renderer (syntax first). */
 export interface SyntaxRenderer {
@@ -79,9 +80,14 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
     const alias = aliasOf(node)
     return render.type(value, seen, alias && checker.getSymbolAtLocation(alias.name))
   }
-  const resolved = (node: ts.TypeNode, seen: Trail): string => checkerText(node, typeOf(node), seen)
   const mark = (node: ts.Node, text: string): void => {
     render.unresolved(node, text)
+  }
+  const computed = new Computed(checker)
+  /** The checker's text for a node, with what it was computed from that didn't resolve met (see `Computed`). */
+  const resolved = (node: ts.TypeNode, seen: Trail): string => {
+    computed.meetWithin(node, mark)
+    return checkerText(node, typeOf(node), seen)
   }
   const typeArguments = (nodes: readonly ts.TypeNode[] | undefined, seen: Trail): string =>
     nodes !== undefined && nodes.length > 0 ? `<${nodes.map(item => write(item, seen)).join(', ')}>` : ''
@@ -118,6 +124,8 @@ export function syntaxWrittenOf(checker: ts.TypeChecker, render: SyntaxRenderer)
       if (!symbol || render.recorded() === before) mark(node, entityText(name))
       return text
     }
+    // An alias's value is computed from its right side: what that names that didn't resolve is met here too.
+    computed.meetAlias(symbol, mark)
     if (symbol === undefined || !render.spelled(symbol)) return checkerText(node, value, seen)
     else return `${spelledHere(node, name, symbol)}${typeArguments(args, seen)}`
   }

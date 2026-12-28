@@ -82,3 +82,6 @@ export const MAX_SINGLE_UNIT_CODE_POINT = 0xffff
  * code that doesn't type-check. Angle-bracketed, as `<module>` and `<repository>` are, so it can't be read as a type.
  */
 export const UNRESOLVED_TEXT = '<unresolved>'
+
+/** How many hexadecimal digits of a SHA-256 digest name the source a marked declaration was read from (`readFrom`). */
+export const READ_FROM_DIGITS = 16

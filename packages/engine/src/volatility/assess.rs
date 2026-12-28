@@ -247,8 +247,12 @@ impl<'a> Content<'a> {
 /// members a nominal class's declaration file lists, and typescript-public-api's
 /// syntax-first evidence, `contract.native.incomplete` (the bases a
 /// declaration's members come from that didn't resolve) and
-/// `contract.native.origins` (where an export that didn't resolve comes from).
-/// When both sides have one, it compares like any other fact.
+/// `contract.native.origins` (where an export that didn't resolve comes from),
+/// and its `contract.native.ambient` (what a declaration reaches that an ambient
+/// declaration missing from its revision could add to, which a revision with
+/// everything installed doesn't write), and its `contract.native.readFrom` (a
+/// digest of a marked declaration's source). When both sides have one, it
+/// compares like any other fact.
 const ONE_SIDED: &[&[&str]] = &[
     &["contract", "printed"],
     &["contract", "native", "placed"],
@@ -258,6 +262,8 @@ const ONE_SIDED: &[&[&str]] = &[
     &["contract", "native", "staticPrivateMembers"],
     &["contract", "native", "incomplete"],
     &["contract", "native", "origins"],
+    &["contract", "native", "ambient"],
+    &["contract", "native", "readFrom"],
 ];
 
 /// Lists of declarations nested in an item's data, whose `data` can hold the

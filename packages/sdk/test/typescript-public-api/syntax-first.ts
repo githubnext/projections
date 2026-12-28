@@ -29,6 +29,13 @@ export interface Fixture {
    * (`Options:instance:app` for a member), each with the names it marks.
    */
   readonly marked?: Readonly<Record<string, readonly string[]>>
+  /**
+   * What the extraction records missing (`metadata.missingAmbient`), in either analysis that extracts it, and what each
+   * entity records it reaches that those could add to (`contract.native.ambient`), by its ID after the package and
+   * subpath: nothing, unless given.
+   */
+  readonly missingAmbient?: readonly string[]
+  readonly ambient?: Readonly<Record<string, readonly string[]>>
   /** Entities, by their ID after the package and subpath, whose syntax-first signature is exactly checked's. */
   readonly sameAsChecked?: readonly string[]
   /**
@@ -161,6 +168,7 @@ export const VERSION = '1.0.0'
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("hono")'],
     ids: {
       '.': [
         'ServeOptions',
@@ -198,6 +206,10 @@ export function connect(url: string): Promise<void> {
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("./src/generated/client.js")'],
+    // Missing a module of its own, what `connect` returns (`Promise`) may have been added to there, and so may the
+    // package's own functions (an overload, by `declare module "./index.js"`).
+    ambient: {connect: ['Promise', 'connect'], greet: ['greet']},
     ids: {
       '.': ['PrismaClient', 'User', 'connect', 'greet'],
     },
@@ -225,6 +237,7 @@ export interface PageData {
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("$lib/session")'],
     ids: {
       '.': ['PageData', 'PageData:instance:title', 'load'],
     },
@@ -283,6 +296,9 @@ export interface BuildOptions {
     },
     checked: 'extracts',
     syntaxFirst: 'extracts',
+    // The dependency's import of its optional peer doesn't resolve, and the peer may add to what `SiteConfig` extends.
+    missingAmbient: ['peer "@fixture/devtools"'],
+    ambient: {SiteConfig: ['BuildOptions']},
     ids: {
       '.': ['SiteConfig', 'SiteConfig:instance:devtools', 'SiteConfig:instance:minify', 'SiteConfig:instance:root'],
     },
@@ -361,6 +377,9 @@ export function mount(selector: string): void {}
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("./src/Devtools.vue")'],
+    // Missing a module of its own, which may add an overload to its own `mount`.
+    ambient: {mount: ['mount']},
     ids: {
       '.': ['Devtools', 'mount'],
     },
@@ -800,6 +819,7 @@ export function fail(status, reason) {
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("@fixture/missing-runtime")', 'import("@fixture/missing-schemas/v4")'],
     ids: {
       '.': ['* from "@fixture/missing-runtime"', '* from "@fixture/missing-schemas/v4"', 'local', 'ok'],
     },
@@ -825,6 +845,7 @@ export interface FilteredAlias extends Partial<Omit<TextInputAlias, 'onChange'>>
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("@fixture/missing-dom")'],
     ids: {
       '.': [
         'FilteredAlias',
@@ -879,6 +900,7 @@ export class Editor { select(element: Element): Helper | null { return null } cl
     },
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("@fixture/missing-geometry")'],
     ids: {
       '.': [
         'Editor',

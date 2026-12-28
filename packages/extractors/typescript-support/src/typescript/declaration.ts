@@ -42,6 +42,18 @@ function heritageText(checker: ts.TypeChecker, render: Renderer, declaration: Ge
     : ''
 }
 
+/**
+ * A heritage clause's type as compatibility compares it: as the checker gives it, as the checked analysis writes it, so
+ * the same base spelled two ways (`I` and `I<string>` with a default, an alias and what it names) is one base, and a
+ * revision read either way compares the same; syntax first, as written where a name in it didn't resolve.
+ */
+function heritageFact(checker: ts.TypeChecker, render: Renderer, type: ts.ExpressionWithTypeArguments): string {
+  if (!render.syntaxFirst) return heritageType(checker, render, type)
+  const {value: written, unresolved} = render.collect(() => render.written(type, new Set()))
+  if (written !== undefined && unresolved.length) return written
+  else return render.type(checker.getTypeAtLocation(type))
+}
+
 /** The supertypes a class or interface names, as contract facts. */
 function supertypes(checker: ts.TypeChecker, render: Renderer, declaration: GenericDeclaration | undefined) {
   return declaration && !ts.isTypeAliasDeclaration(declaration)
@@ -49,7 +61,7 @@ function supertypes(checker: ts.TypeChecker, render: Renderer, declaration: Gene
         .flatMap(clause =>
           clause.types.map(type => ({
             relation: clause.token === ts.SyntaxKind.ExtendsKeyword ? 'extends' : 'implements',
-            type: heritageType(checker, render, type),
+            type: heritageFact(checker, render, type),
           })),
         )
         .toSorted((a, b) => {

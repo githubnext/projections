@@ -18,14 +18,14 @@ import {
   type Diagnostic,
   type Entity,
   type Extraction,
-  type Json,
   type Unresolved,
   type Warned,
 } from '@githubnext/projections-typescript-support/api'
 import {ENTITY, type Api, type ApiContext, type Export} from './api.ts'
 import {MAX_UNRESOLVED_LISTED} from './constants.ts'
-import {builtInLimitations, written} from './outcome.ts'
+import {builtInLimitations, withNative, written} from './outcome.ts'
 import {ORIGINS_FACT, originMark, originOf, withOrigin} from './syntax-first-origins.ts'
+import {noteReadFrom} from './syntax-first-read-from.ts'
 
 /**
  * Syntax first: an export whose target didn't resolve (`export {Client} from './generated'` before generating it), drawn
@@ -35,8 +35,11 @@ import {ORIGINS_FACT, originMark, originOf, withOrigin} from './syntax-first-ori
  */
 export function declareUnresolved(api: Api, item: Export, site: TypeScript.Declaration, surfaces: Map<string, string>): void {
   const {entry} = item
-  const signature = item.star === undefined ? `${item.name}: ${UNRESOLVED_TEXT}` : `export * from ${JSON.stringify(item.star)}`
+  const star = `export ${item.typeOnly ? 'type ' : ''}* from ${JSON.stringify(item.star)}`
+  const signature = item.star === undefined ? `${item.name}: ${UNRESOLVED_TEXT}` : star
   const surface = surfaces.get(item.id)
+  // One way to it that resolved (another format condition's target) doesn't conflict: it is what the export is.
+  if (surface !== undefined && !surface.endsWith(UNRESOLVED_TEXT) && item.star === undefined) return
   if (surface !== undefined && surface !== signature) {
     throw new Error(
       `Conflicting public exports for ${code(`${entry.pkg.name}:${entry.subpath}:${item.name}`)}; give entrypoints distinct subpath keys`,
@@ -49,7 +52,11 @@ export function declareUnresolved(api: Api, item: Export, site: TypeScript.Decla
   const place = {file: source.fileName, line: source.getLineAndCharacterOfPosition(at.getStart(source)).line + 1}
   if (item.star !== undefined) {
     const mark = {name: `import(${JSON.stringify(item.star)})`, ...place}
-    if (!api.has(item.id)) api.drawUnresolved(unresolvedEntity(api, item, site, signature), [mark])
+    if (!api.has(item.id)) {
+      api.drawUnresolved(unresolvedEntity(api, item, site, signature), [mark])
+      // What it forwards (`export = D.Next`) and where it's written tell apart stars that read alike.
+      noteReadFrom(api, item.id, item.checker, site, item.sites)
+    }
     return
   }
   const origin = originOf(api, item, site)
@@ -58,6 +65,7 @@ export function declareUnresolved(api: Api, item: Export, site: TypeScript.Decla
   if (api.declaration(item.id) === undefined) {
     api.mark(item.id, [{name: originMark(origin), ...place}])
     api.note(item.id, ORIGINS_FACT, withOrigin(api.noted().get(item.id)?.[ORIGINS_FACT], origin))
+    noteReadFrom(api, item.id, item.checker, site)
   }
 }
 
@@ -121,20 +129,9 @@ export function localized(api: Api, context: ApiContext): Warned<Extraction> {
       api.mark(entity.id, [{name: `${source} doesn't parse`, file: path.join(root, source), line: line ?? 0}])
     }
   }
-  const drawn = new Map(api.entities().map(entity => [entity.id, entity]))
+  const drawn = new Set(api.entities().map(entity => entity.id))
   const marked = [...api.marked()].filter(([id]) => drawn.has(id))
-  const facts = new Map<string, Record<string, Json>>([...api.noted()].map(([id, noted]) => [id, {...noted}]))
-  for (const [id, items] of marked) {
-    facts.set(id, {...facts.get(id), [UNRESOLVED_FACT]: [...new Set(items.map(item => item.name))].toSorted()})
-  }
-  for (const [id, recorded] of facts) {
-    const entity = drawn.get(id)
-    const contract = entity?.data?.contract
-    if (!entity || typeof contract !== 'object' || contract === null || Array.isArray(contract)) continue
-    const own = (contract as Record<string, Json>).native
-    const nativeFacts = typeof own === 'object' && own !== null && !Array.isArray(own) ? own : {}
-    entity.data = {...entity.data, contract: {...contract, native: {...nativeFacts, ...recorded}}}
-  }
+  withNative(api, new Map(marked.map(([id, items]) => [id, {[UNRESOLVED_FACT]: [...new Set(items.map(item => item.name))].toSorted()}])))
   const limitations = [...builtInLimitations(api), SYNTAX_FIRST_LIMITATION]
   const warnings: Diagnostic[] = []
   if (marked.length) {

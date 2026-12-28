@@ -346,11 +346,20 @@ top in a custom extractor, without forking or patching the built-in.
   that uses it (`contract.native.unresolved`, the names as written) and listed
   in `metadata.limitations` instead of failing the extraction. Only an entry
   point that can't be found or parsed fails it. A class or interface whose bases
-  didn't resolve records them (`contract.native.incomplete`), as one whose bases
-  reach a global (`extends Error`) records the ambient types that aren't
-  installed (`types "node"`), which may have added to it, and an export whose
-  target didn't resolve records where it comes from (`contract.native.origins`).
-  See the
+  didn't resolve records them (`contract.native.incomplete`), an export whose
+  target didn't resolve records where it comes from (`contract.native.origins`),
+  and a marked declaration records a digest of the source its type is read from
+  (`contract.native.readFrom`), so a change there is a change though it prints
+  the same. A syntax-first extraction says so (`metadata.analysisMode`).
+- **Ambient types that aren't there**, read either way. An extraction records
+  the ambient types packages and modules its programs ask for that aren't there
+  and could add to globals or dependencies' declarations
+  (`metadata.missingAmbient`: `types "node"`, `import("express-session")`, or
+  `peer "sass"` for an optional peer only dependencies import), and, while any
+  are, each declaration records what it reaches that they could add to
+  (`contract.native.ambient`: `Error`, a dependency's `Request`, `<inferred>`
+  for an inferred type), so `api-compatibility` doesn't take what they would add
+  for a change to the API. See the
   [proposal](../../../docs/design/typescript-public-api-syntax-first.md); the
   built-in's default is unchanged.
 - **Changing the API.** A stage after `exports` can filter `api.exports`: an

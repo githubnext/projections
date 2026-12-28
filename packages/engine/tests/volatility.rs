@@ -505,7 +505,9 @@ fn syntax_first_evidence_on_one_side_only_is_no_change() {
     let origin = |name: &str| json!([{"module": "./missing.js", "name": name, "file": "src/index.ts", "typeOnly": false}]);
     let assess = |a: Value, b: Value| assessed(&declarations, &a, &b);
     // An extraction from before they were recorded against one that records them.
-    let recorded = json!({"incomplete": ["Base"], "origins": origin("Original")});
+    // And what a declaration reaches that a missing ambient declaration could add to, which a revision with everything
+    // installed doesn't record.
+    let recorded = json!({"incomplete": ["Base"], "origins": origin("Original"), "ambient": ["Error"], "readFrom": "0123456789abcdef"});
     assert!(assess(declared(None), declared(Some(recorded.clone()))).unchanged());
     assert!(assess(declared(Some(recorded)), declared(None)).unchanged());
     let marked = json!({"unresolved": ["Base"]});

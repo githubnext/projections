@@ -21,6 +21,8 @@ export interface Comparison {
   readonly inputs?: Record<string, Json>
   /** The analyses that read both sides, each on its own; syntax first alone by default. */
   readonly modes?: readonly AnalysisMode[]
+  /** Whether the before side is read checked and the after side syntax first, as across a switch between them. */
+  readonly mixed?: boolean
   /**
    * `contract.native` facts left out of the before side, as an extraction from before they were recorded writes it:
    * evidence on one side only says nothing.
@@ -112,6 +114,7 @@ export const REVIEW_FIXTURES: readonly Fixture[] = [
     files: pkg('@fixture/box', inherited(true)),
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("@fixture/base")'],
     ids: {'.': ['Box', 'Box:instance:ok', 'make']},
     marked: {Box: ['Base']},
   },
@@ -121,6 +124,7 @@ export const REVIEW_FIXTURES: readonly Fixture[] = [
     files: pkg('@fixture/keyed', keyed),
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("@fixture/base")'],
     // By its key as written, as with the dependency, never an index signature; a getter as a property it reads, a
     // setter beside it making it writable.
     ids: {
@@ -154,6 +158,7 @@ export interface Labels extends Mapped { own: string }
     ),
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("@fixture/base")'],
     ids: {'.': ['Labels', 'Labels:instance:own']},
     marked: {Labels: ['Names']},
   },
@@ -163,6 +168,7 @@ export interface Labels extends Mapped { own: string }
     files: pkg('@fixture/renamed', renamed('{Original as Client}')),
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("./src/missing.js")'],
     ids: {'.': ['Client', 'ok']},
     marked: {Client: ['import("./missing.js").Original']},
   },
@@ -173,6 +179,7 @@ export interface Labels extends Mapped { own: string }
     inputs: {},
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("./src/generated-cjs.cjs")', 'import("./src/generated-esm.js")'],
     ids: {'.': ['Client']},
     marked: {Client: ['import("./generated-cjs.cjs").Client', 'import("./generated-esm.js").Client']},
   },
@@ -183,6 +190,7 @@ export interface Labels extends Mapped { own: string }
     inputs: {},
     checked: 'fails',
     syntaxFirst: 'extracts',
+    missingAmbient: ['import("./src/generated.js")'],
     // Reported where it is once generated: at the root alone.
     ids: {'.': ['Client']},
     marked: {Client: ['import("./generated.js").Client']},
@@ -197,7 +205,48 @@ export interface Labels extends Mapped { own: string }
   },
 ]
 
+/** A dependency a package re-exports from and names through a namespace import. */
+const exporting = installed(
+  '@fixture/dep',
+  'export interface Options { port: number }\nexport declare class Client { connect(): void }\nexport type Id = string\n',
+)
+
+/** A package that re-exports from `@fixture/dep`, with it installed or not, as `index` does. */
+const reexporting = (index: string, present: boolean): Files => pkg('@fixture/reexports', index, present ? exporting : {})
+
 export const COMPARISONS: readonly Comparison[] = [
+  {
+    id: 'dependency-behind-a-re-export-goes-missing',
+    title: "The dependency a class is re-exported from stops being installed: its members aren't removed",
+    before: reexporting("export {Client} from '@fixture/dep'\n", true),
+    after: reexporting("export {Client} from '@fixture/dep'\n", false),
+    lent: {},
+    changes: {'.:Client': 'unknown', '.:Client:constructor': 'unknown', '.:Client:instance:connect': 'unknown'},
+  },
+  {
+    id: 'dependency-behind-a-star-export-goes-missing',
+    title: "The dependency an `export *` stands for stops being installed: what it gave isn't removed, read either way round",
+    before: reexporting("export * from '@fixture/dep'\nexport const ok = 1\n", true),
+    after: reexporting("export * from '@fixture/dep'\nexport const ok = 1\n", false),
+    lent: {},
+    changes: {
+      '.:* from "@fixture/dep"': 'unknown',
+      '.:Client': 'unknown',
+      '.:Client:constructor': 'unknown',
+      '.:Client:instance:connect': 'unknown',
+      '.:Id': 'unknown',
+      '.:Options': 'unknown',
+      '.:Options:instance:port': 'unknown',
+    },
+  },
+  {
+    id: 'base-through-a-namespace-import-goes-missing',
+    title: "The dependency a base is named from through a namespace import (`D.Options`) stops being installed: the base isn't lost",
+    before: reexporting("import type * as D from '@fixture/dep'\nexport interface W extends D.Options {}\n", true),
+    after: reexporting("import type * as D from '@fixture/dep'\nexport interface W extends D.Options {}\n", false),
+    lent: {},
+    changes: {'.:W': 'unknown', '.:W:instance:port': 'unknown'},
+  },
   {
     id: 'predicate-and-type-parameter-removed',
     // Code narrowing with the predicate (TS18046) or passing the type argument (TS2558) fails. The rules don't
@@ -257,7 +306,8 @@ export const COMPARISONS: readonly Comparison[] = [
     before: wildcard(false),
     after: wildcard(true),
     inputs: {},
-    changes: {'.:Client': 'unknown', '.:Client:constructor': 'additive'},
+    // What it is now may have been there all along: it is the generated module's.
+    changes: {'.:Client': 'unknown', '.:Client:constructor': 'unknown'},
   },
   {
     id: 'evidence-from-an-older-extraction',

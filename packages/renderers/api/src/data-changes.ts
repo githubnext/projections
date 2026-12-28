@@ -41,9 +41,17 @@ const drawnByRow: ReadonlySet<string> = new Set(['signature', 'attributes'])
 /**
  * Facts that say nothing on one side only: a declaration printed (an older extraction, or an extractor that leaves its
  * stage out), and typescript-public-api's syntax-first evidence of what didn't resolve, which an older extraction doesn't
- * record (the bases its members come from, an export's origins).
+ * record (the bases its members come from, an export's origins), and what a declaration reaches that an ambient declaration
+ * missing from its revision could add to, which a revision with everything installed doesn't record, and a digest of a
+ * marked declaration's source.
  */
-const ONE_SIDED = new Set(['contract.printed', 'contract.native.incomplete', 'contract.native.origins'])
+const ONE_SIDED = new Set([
+  'contract.printed',
+  'contract.native.incomplete',
+  'contract.native.origins',
+  'contract.native.ambient',
+  'contract.native.readFrom',
+])
 
 /**
  * What changed in a modified declaration's `data` besides its signature and attributes, which the row draws itself: every other field

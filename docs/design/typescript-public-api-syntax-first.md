@@ -213,7 +213,24 @@ and the default analysis are unchanged; syntax first is
   anything else becomes `unknown`, "Types it uses didn't resolve (…), so the
   rules can't tell what changed", never `compatible`
   ([comparator](../../packages/comparators/api-compatibility/api-compatibility.comparator.yaml),
-  with a test case).
+  with a test case). The rules that came with the review (below) refine it.
+- **What isn't there, in either analysis.** Ambient types and modules a program
+  asks for that aren't there are recorded, with what each declaration reaches
+  that they could add to (see [Ambient types](#ambient-types)).
+- **Which analysis read it.** A syntax-first extraction says so
+  (`metadata.analysisMode`), and a comparison of revisions read differently
+  calls a modified declaration `unknown` unless every finding is compatible.
+- **What a type is read from.** Where something didn't resolve or isn't there,
+  each declaration's closure (the package's own declarations its type is read
+  from, through aliases, re-exports, a generic alias's arguments and, where its
+  type is inferred, initializers; and the dependency declarations those name) is
+  walked
+  ([`closure.ts`](../../packages/extractors/typescript-support/src/typescript/closure.ts),
+  [the SDK's `closures.ts`](../../packages/sdk/src/extractors/typescript-public-api/closures.ts)).
+  Syntax first, the declaration is marked with what didn't resolve anywhere in
+  it, `<computed>` when its shape is a type the checker computes from that, and
+  records a digest of the closure's source (`contract.native.readFrom`), so a
+  change to what it reads is a change even when it prints the same.
 
 ## Options
 
@@ -615,10 +632,10 @@ that failed before, and the comparisons in it run through `api-compatibility`
   deleted. A class or interface whose bases reach a type that didn't resolve now
   records them (`contract.native.incomplete`), and `api-compatibility` calls a
   member on one side only `unknown` when its container's other side is
-  incomplete: "Its container's bases didn't resolve on the other side (`Base`),
-  so whether it is there can't be told". Independent evidence stands: in the
-  same change, a parameter that became required is still breaking, and removing
-  the member from a `Base` that resolves on both sides still breaks
+  incomplete: "What its container is made of didn't resolve on the other side
+  (`Base`), so whether it is there can't be told". Independent evidence stands:
+  in the same change, a parameter that became required is still breaking, and
+  removing the member from a `Base` that resolves on both sides still breaks
   (`dependency-supplying-a-base-removed`, `inherited-member-removed`). A member
   keyed by a value that didn't resolve (`[key](): void`, `key` a unique symbol
   from a missing dependency) was drawn as a numeric index signature, which code
@@ -702,98 +719,257 @@ accepts what didn't resolve (#1667's exception, implicit `any`). So a comparison
 across the switch is read the same way on both sides, or classified knowing
 which analysis read each.
 
+**Measured again after the known cases below were fixed**, the same way:
+
+<!-- prettier-ignore -->
+| Revision | Checked | Syntax first | `api-compatibility`, checked to syntax first | Time, syntax first to checked |
+|---|---|---|---|---|
+| self-authoring-sdk, v0.10.0 | 3,159 | 3,159 (810 marked) | 815 unknown, 38 compatible | 1.10× |
+| self-authoring-sdk, 7d58e59e1 | 2,959 | 2,959 (769 marked) | 773 unknown, 36 compatible | 1.08× |
+| self-authoring-sdk, 6e27a4412 | 2,605 | 2,605 (681 marked) | 685 unknown, 28 compatible | 0.97× |
+| machine, 4 revisions, and through `./*`, 2 | 91, 94 | 91, 94 | 3 compatible | 0.91× to 1.03× |
+| 24 fixtures both extract | 273 | 273 | 61 unknown, 51 compatible | |
+
+IDs and `printed` still never differ. Nothing is breaking across the analyses:
+the bases the checker writes with their arguments are `unknown` now that a
+comparison knows which analysis read each side. The SDK's marks are the cost of
+the both-sides rules in this setup: the renderer kit imports the state machine
+library, which the lent checkout doesn't resolve for it, so every declaration
+whose type is inferred is marked with it (3 are marked when modules imported
+only by dependencies, and not by the package, are the only ones missing). The
+SDK at HEAD and v0.12.0 and the renderer kit still fail checked and extract
+syntax first, the kit in 1.2× to 2× checked's time to fail. With `--bare`,
+checked fails on all 15 revisions and syntax first extracts all 15; the state
+machine library marks 9 declarations whose types are inferred, as its own files
+import `react`, which isn't there.
+
+### Every known problem case
+
+Before deciding on syntax first, every case anyone has found where it could give
+a wrong verdict (a false break, a false compatible or additive, or a change
+missed) is listed here, with what settles it. "Fixed" means a hand-written
+fixture
+([`syntax-first-hunt.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-hunt.ts),
+[`syntax-first-review.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-review.ts),
+[`syntax-first-ambient.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-ambient.ts))
+compares through `api-compatibility` and gives what checked gives with
+everything installed, or `unknown`; it failed before the fix. Run against
+`afae7bb7`, the head before this round, 79 of the 91 comparisons fail; the 12
+that pass compare cases fixed in earlier rounds. `unknown` is never a wrong
+verdict: it says the rules can't tell, and names why.
+
+**Joe Feser's review** (thanks to [@joefeser](https://github.com/joefeser), who
+found these with cases of his own):
+
+<!-- prettier-ignore -->
+| Case | Status |
+|---|---|
+| Comparing a checked extraction with a syntax-first one reports what the analyses write differently (`A<B>` against `A`) | Fixed: a syntax-first extraction records `metadata.analysisMode`, and across analyses a modified declaration is `unknown` unless every finding is compatible (`read-by-different-analyses`) |
+| Predicates and a signature's own type parameters were dropped | Fixed (`predicates-and-own-type-parameters`, `predicate-and-type-parameter-removed`) |
+| An inherited member was reported removed when the base's dependency went missing | Fixed: `contract.native.incomplete` (`dependency-supplying-a-base-removed`, `inherited-member-removed`, `key-from-a-missing-dependency`, `mapped-base-from-a-missing-dependency`) |
+| An export's origin was confused with its public name | Fixed: `contract.native.origins` (`requested-name-changed`, `type-only-re-export`, `renamed-re-export-from-a-missing-module`) |
+| Recovery fixtures didn't assert their whole ID set | Fixed: every fixture lists every entity it draws (`ids`) |
+| The measurement didn't count contract and comparator differences, and called default and pattern-only targets absent | Fixed in the measurement script |
+| `typeRoots: ["./node_modules/@types"]`: removing an installed `@types` package reported its static's removal breaking | Fixed: explicit roots that include a `node_modules/@types` count (`rooted-ambient-types-go-missing`) |
+| `@types/demo__extensions` was looked for as `@demo/extensions`, so a real removal came out `unknown` | Fixed: compared by the directive TypeScript encodes (`member-removed-beside-a-scoped-ambient-types-package`, `scoped-ambient-types-installed`, `scoped-ambient-types-go-missing`) |
+
+**Copilot's review threads**: a `replace` that only replaced the first `*`
+(CodeQL), a mapped base whose keys didn't resolve, accessors with keys that
+didn't resolve, and the scoped `@types` spelling. All fixed, the last three with
+the fixtures above.
+
+**Ambient types the first fix left unmarked**: a module augmentation, an
+overload added to an existing member, a type inferred from a missing package,
+and the checked analysis. All fixed (`augmenting-module-goes-missing`,
+`overload-on-a-global-member-goes-missing`,
+`inferred-type-from-an-ambient-overload`, `declared-ambient-types-go-missing`
+read either way); see [Ambient types](#ambient-types).
+
+**Sweeps of our own.** Reading 60 hand-written cases both ways with everything
+installed gave the same verdict, except a declaration with a type error, which
+checked can't extract (see [What we lose](#what-we-lose)). Reading them with a
+dependency taken away found three false breaks, all fixed: a class behind a
+re-export, behind `export *`, and a base named through a namespace import
+(`dependency-behind-a-re-export-goes-missing`,
+`dependency-behind-a-star-export-goes-missing`,
+`base-through-a-namespace-import-goes-missing`). Measuring the SDK found a crash
+this round's work had introduced, on a namespace import (`typeof ns`) in either
+analysis, and an absolute path written for a module outside the repository; both
+fixed (`namespace-import-of-an-augmented-module`, and the typescript-support
+golden for a module named by an absolute path).
+
+**A reviewer on another model family**, asked to find wrong verdicts, in five
+rounds. Each finding has a fixture named after it:
+
+<!-- prettier-ignore -->
+| Round | Findings | Fixtures |
+|---|---|---|
+| 1 | The same annotation text over a changed type; a conditional over a name that didn't resolve; a default spelled out taken for a lost base; a callable annotation, a constructor and private member, a base through an import type or value, a base's argument, a literal key, `export =`, a re-exported interface's augmentation, local and import-type augmentations, inferred parameters, wildcard reporters, all going missing; a default through an alias, an import renamed under the same local name, a default export, a star becoming type-only, a JSDoc import type and another overload, all changing invisibly | `HUNT_COMPARISONS` (21) and `one-format-target-not-generated` |
+| 2 | Conditionals through an interface or a default; inference from an overload missing on both sides; a private base installed again; a computed default; an inherited key; annotations, a value base, a constructor's default and a function's overloads an augmentation reaches; a generated augmentation through a `paths` alias; the same spelling in two directories; declarations removed, JavaScript kept; `export =` of a named import; a return of an alias of `void`; a local barrel; members and overloads read from a changed import; spaces inside a literal; a resolved format target after an unresolved one; a star reached at runtime and as a type; a star becoming a named re-export | `SECOND_HUNT_COMPARISONS` (19) |
+| 3 | A generic alias computing from its argument; an installed dependency's member naming a type from one that isn't; a type computed from `keyof Error`, and a member `Error` may declare, with the augmentation missing on both sides; a computed callable's parameters; an overload a generated module adds to the package's own function; inherited constructors and signatures; a shorthand property; `export =` forwarding another namespace or another import; a named re-export through a changed star barrel; the same star spelling in another directory | `THIRD_HUNT_COMPARISONS` (11) |
+| 4 | An inferred return passing what didn't resolve to an overloaded function; a plugin imported for its `install` that augments another package; a computation through an alias of `Error`; nested indexed access through interfaces; a named barrel before a changed star barrel; a default export, a constant and a type reading through one; two barrels with the same star spelling; a missing module remapped by `paths` or by the manifest's `imports` | `FOURTH_HUNT_COMPARISONS` (9) |
+| 5 | A plugin re-exported by an installed package; a function an overloaded factory returns; a remap behind a `paths` fallback, a broader pattern or another condition; an augmentation that adds a whole export behind `export *`; `export =` through a forwarding module | `FIFTH_HUNT_COMPARISONS` (6) |
+
+What fixed them, beyond each case: a declaration's closure (see
+[the prototype](#the-prototype)), which looks through whatever a computation
+reads and into the bodies a type is inferred from, and whose marks and digest
+cover it, including where a module that isn't there would resolve; breaking
+findings on a marked declaration standing only for what its own syntax decides
+(a parameter required or removed, a modifier), and none where its type is
+computed or inferred; a member added or removed where its container reaches what
+a missing ambient declaration could add to being `unknown`; a declaration an
+augmentation adds recording so; and an export whose target didn't resolve being
+`unknown` when the same unread module could explain it.
+
+The reviewer's judgment after the fifth round: with everything installed, it
+found no wrong verdict in 58 comparable cases; what remains is concentrated
+where something is missing on both sides and the source changes in a way that
+interacts with it, each round's cases narrower than the last's (19, 17, 10, 8,
+then 4); and those are "substantially less frequent than the outright extraction
+failures syntax first addresses", though the synthetic hunts can't give a rate.
+The next evidence it suggests is the measurement below on real revision pairs.
+
+**Not blockers**, each for a reason:
+
+- **[#1790](https://github.com/githubnext/projections/issues/1790)'s
+  `stripInternal` cases** give the same verdict read either way (checked on each
+  repro), so they're the built-in's, not syntax first's; #1790 and
+  [#1822](https://github.com/githubnext/projections/pull/1822) track them.
+- **A dependency that's missing on both sides changes inside.** Neither side can
+  read it, checked can't extract at all, and every declaration that uses it is
+  marked on both sides, with the names in the limitations, so the gap is stated,
+  not silent. A change to the package's own source that reads it is seen
+  (`readFrom`).
+- **A namespace import an augmentation adds to** (`typeof web`): both analyses
+  write it by its module, so neither sees the augmentation; syntax first agrees
+  with checked (`namespace-import-of-an-augmented-module`).
+- **Ambient declarations nothing says are missing.** A `@types` package another
+  package's manifest declares and the package manager hoists, or a generated
+  `.d.ts` only an `include` glob picks up, can be absent with nothing asking for
+  it, so nothing is recorded and what it added reads as removed. The checked
+  analysis gives the same wrong verdict in the same checkout, so switching
+  analyses changes nothing here; declaring the package in the manifest, or
+  referencing the file, records it.
+- **Conservative `unknown`s.** Reformatting a marked declaration, or anything
+  else in its closure, is `unknown`, as the digest changes; a member removed
+  from a class that reaches `Error` while `@types/node` is missing on both sides
+  is `unknown`, as `@types/node` could declare it; and a module newly imported
+  that reaches an optional peer makes the missing sets differ. Each says why,
+  and installing what's missing gives the definite verdict.
+
 ## Ambient types
 
-An ambient types package adds to the globals rather than exporting names:
-`@types/node` adds `captureStackTrace`, `prepareStackTrace` and
+An ambient types package adds to what's already declared rather than exporting
+names: `@types/node` adds `captureStackTrace`, `prepareStackTrace` and
 `stackTraceLimit` to `ErrorConstructor`, so every class that extends `Error` has
-them as statics. When it isn't installed, they are simply absent, and no name
+them as statics. A module can do the same to a dependency's types
+(`declare module "express" { interface Request { session: … } }`). When the
+package or module isn't there, what it adds is simply absent, and no name
 anywhere fails to resolve, so nothing was marked: the state machine library's
 bare extraction had 88 entities, not 91, and a comparison with an extraction
 that had them called the three removed, breaking, which
-[0043](../../.decisions/0043-public-api-fidelity.md) rules out. Syntax first now
-marks it, as it marks a base that didn't resolve
-([`ambient.ts`](../../packages/extractors/typescript-support/src/typescript/ambient.ts),
-[`bases.ts`](../../packages/extractors/typescript-support/src/typescript/bases.ts)):
+[0043](../../.decisions/0043-public-api-fidelity.md) rules out. The same goes
+for an overload it adds to a member a global already has, and a type the checker
+infers from one. The checked analysis loses them the same way when a manifest's
+`@types` package isn't installed, which TypeScript doesn't report.
 
-- **What's missing.** For each program, the ambient types it asks for that
-  aren't there: its tsconfig's `types` that don't resolve (`TS2688`); without
-  `types` or `typeRoots`, the `@types` packages the manifests from its tsconfig
-  up to the repository's root declare that TypeScript doesn't find installed
-  (TypeScript would include each once installed, and reports nothing when one
-  isn't); and its files' `/// <reference types>` and `/// <reference lib>` that
-  don't resolve. Each is named as TypeScript asks for it: `types "node"`,
-  `lib "dom"`.
-- **What it reaches.** While something is missing, a class or interface whose
-  bases, through every type they name in turn, reach a global that another file
-  can add to (an interface, class, enum, namespace or variable declared in a
-  script, a library file or `declare global`, such as `Error` or `PromiseLike`)
-  is marked with each missing name where it names that global
-  (`contract.native.unresolved`), and records them as incomplete
-  (`contract.native.incomplete`). A global type alias (`Readonly`, `Record`) or
-  function can't be added to, so it is looked through, as any other alias is; a
-  declaration whose bases reach no global isn't marked. Nothing is marked when
-  nothing is missing.
-- **How it compares.** No rule changes: `api-compatibility` already calls a
-  member on one side only `unknown` when its container's other side is
-  incomplete, and a modified declaration marked on either side `unknown` unless
-  a finding is breaking.
+Both analyses now record it
+([`ambient.ts`](../../packages/extractors/typescript-support/src/typescript/ambient.ts),
+[`bases.ts`](../../packages/extractors/typescript-support/src/typescript/bases.ts),
+[the SDK's `ambient.ts`](../../packages/sdk/src/extractors/typescript-public-api/ambient.ts)):
+
+- **What's missing** (`metadata.missingAmbient`). For each program, what it asks
+  for that isn't there and could add to a global or a dependency's declarations,
+  named as TypeScript asks for it:
+  - its tsconfig's `types` that don't resolve (`types "node"`, `TS2688`);
+  - without `types`, the `@types` packages the manifests from its tsconfig up to
+    the repository's root declare that TypeScript doesn't find installed, by the
+    directive TypeScript would include each as (`@types/scope__name` is
+    `scope__name`), under the default type roots, or under explicit `typeRoots`
+    when one of them is a `node_modules/@types` a package manager installs it
+    in;
+  - its files' `/// <reference types>`, `/// <reference lib>` and
+    `/// <reference path>`, and its root files, that aren't there (`lib "dom"`,
+    `path "src/env.d.ts"`);
+  - the modules its files import that don't resolve, which may augment others
+    (`import("express-session")`), but not JavaScript without declarations,
+    which declares nothing ambient; one only dependencies import for its names
+    is an optional peer (`peer "sass"`), which declares its own types rather
+    than adding to others'.
+- **What could be added to** (`contract.native.ambient`). While something is
+  missing, a declaration records what it reaches that another file can add to:
+  for a class, interface or alias, every type its bases name, through every type
+  they name in turn, that is declared in the global scope (a script, a library
+  file, `declare global`), in a dependency, or in a `declare module "…"`, and
+  that declarations merge into (an interface, class, enum, namespace, or a
+  variable, whose type may be one), such as `Error`, `PromiseLike` or a
+  dependency's `Request`; a base computed by an expression
+  (`extends mixin(Base)`) as `<expression>`; and, for any export or member whose
+  type is inferred rather than written, `<inferred>`. A global type alias
+  (`Readonly`, `Record`) can't be added to, so it's looked through, as any other
+  alias is. Nothing is recorded while nothing is missing, so an extraction with
+  everything installed is unchanged, except on a declaration an augmentation
+  itself adds (`declare module "web" { function extra(): void }`), which records
+  its own name; and the fact says nothing on one side only (the Engine's
+  one-sided paths and the `api` renderer skip it).
+- **How it compares.** Where both sides miss the same, what's missing would add
+  the same to both, so a change is mostly the source's and is classified as
+  ever, with two exceptions: a member added to or removed from a container that
+  reaches what's missing (anything but an optional peer) could add to is
+  `unknown`, as that may declare it too ("Its container reaches what ambient
+  types or modules that aren't there (…) could add to, which may declare it
+  too"); and, syntax first, a declaration whose type is inferred, or computed
+  from what could be added to (`"extra" extends keyof Error ? 1 : 2`), is marked
+  with what's missing, as the checker's answer may not be the one it would give
+  with it. Where they differ, `api-compatibility` calls any change to a
+  declaration that records what it reaches, or whose container does on either
+  side, `unknown`: "It reaches what ambient types or modules missing on one side
+  only (…) could add to, so the rules can't tell its change from theirs", with a
+  notice naming what differs. This replaces the first version, which marked such
+  declarations `unresolved` and `incomplete`: that called a member really
+  removed `unknown` even when the same package was missing on both sides, and
+  missed module augmentations, overloads, inferred types and the checked
+  analysis.
 
 Proved with
-[`syntax-first-ambient.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-ambient.ts),
-a hand-written package whose `FixtureError extends Error`,
-`Failure extends Error`, and `Frozen extends Readonly<Options>` beside
-declarations that reach no global, with a hand-written `@types/node` that adds
-two statics to `ErrorConstructor`, each read from a checkout that lends nothing
-but `typescript`. Each of these failed before the change:
+[`syntax-first-ambient.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-ambient.ts):
+hand-written packages, ambient packages and augmenting modules, each read from a
+checkout that lends nothing but `typescript`. Each comparison failed before (the
+first five on Joe Feser's cases at `afae7bb7`, below):
 
 <!-- prettier-ignore -->
 | Case | Before | After |
 |---|---|---|
-| `types: ["node"]`, not installed (`listed-ambient-types-not-installed`) | 22 entities, none marked | 22 entities; `FixtureError` and `Failure` marked `types "node"` |
-| `@types/node` in `devDependencies`, not installed (`declared-ambient-types-not-installed`) | 22 entities, none marked (checked extracts the same, unmarked) | The same two marked |
-| Compared, installed to not, either way (`listed-` and `declared-ambient-types-go-missing`) | The two statics breaking, removed | `FixtureError`, `Failure` and the two statics `unknown` |
-| Compared, not installed on both sides, members removed (`members-removed-without-ambient-types`) | `FixtureError`'s `code` breaking | `code` `unknown` (the package could add it to `Error`); `Options`'s and `Frozen`'s `name` still breaking |
+| `types: ["node"]` stops being installed (`listed-ambient-types-go-missing`) | The two statics breaking (at `2641edddc`) | `unknown` |
+| A manifest's `@types/node` stops being installed, read either way (`declared-ambient-types-go-missing`) | Breaking; checked unmarked | `unknown` in both analyses |
+| `typeRoots: ["./node_modules/@types"]` (`rooted-ambient-types-go-missing`) | Breaking: explicit roots were skipped | `unknown` |
+| `typeRoots: ["./types"]`, the package declared but outside them (`ambient-types-outside-the-type-roots`) | | Nothing missing: TypeScript wouldn't include it |
+| A scoped `@types/fixture__errors`, installed on both sides, a member removed (`member-removed-beside-a-scoped-ambient-types-package`) | `unknown`: looked for as `@fixture/errors`, so taken for missing | Breaking |
+| The scoped package stops being installed (`scoped-ambient-types-go-missing`) | | `unknown` |
+| Missing on both sides, members removed (`members-removed-without-ambient-types`) | | `Options`'s and `Frozen`'s `name` breaking; `FixtureError`'s `code` `unknown`, as `@types/node` could declare it on `Error` |
+| A module augmenting a dependency's `Request` stops being installed (`augmenting-module-goes-missing`) | `session` breaking | `unknown` |
+| An overload on `PromiseLike`'s `then` goes missing (`overload-on-a-global-member-goes-missing`) | `then` changed | `unknown` |
+| A global function's overload a call infers from goes missing (`inferred-type-from-an-ambient-overload`) | `parse` changed | `unknown` |
 
-With the package installed, it draws 24 entities and marks none
-(`ambient-types-installed`).
+With everything installed nothing is recorded (`ambient-types-installed`,
+`scoped-ambient-types-installed`), and the fixtures that miss a module record it
+and nothing else.
 
-**Measured** with `--bare` on this repository's targets at the merge of `main`
-(`2641edddc`), and compared with the same revision read with the working tree's
-packages lent:
+**Measured** on this repository with the working tree's packages lent and with
+`typescript` alone (`--bare`), syntax first; checked fails on both bare:
 
-- The state machine library still draws 88 entities bare (91 through the
-  pattern), and now marks one: `ExplorationError`, with `types "node"` and
-  `types "react"` (both declared, neither installed). Compared with the lent
-  extraction's 91, its three statics are `unknown`, and so is the class; nothing
-  is breaking. All four revisions measure the same.
-- The SDK marks the six classes it exports that extend `Error` (two at earlier
-  revisions), and the comparison with the lent extraction calls every one of the
-  236 entities only the lent one has `unknown`, their 18 statics included; none
-  is removed. Before global aliases were looked through, it also marked 18
-  interfaces built from `Readonly<…>` and `Record<…>`, which can't be affected.
-- The renderer kit reaches no global, so nothing more is marked.
-- Lent, with everything installed, nothing is missing, and no revision or
-  fixture is marked for it.
+<!-- prettier-ignore -->
+| Target, HEAD | Lent | Bare | Missing, bare | Recording `ambient`, bare | Lent to bare, and back |
+|---|---|---|---|---|---|
+| The state machine library | 91 | 88 | 3 (`types "node"`, `types "react"`, `import("react")`) | 17 | 12 changes, all `unknown` |
+| `self-authoring-sdk` | 3,560 | 3,324 | 22 | 1,042 | 978 changes, all `unknown` |
 
-**Still not marked:**
-
-- A missing package that augments a module rather than the globals
-  (`declare module "express" { interface Request { … } }`), or a missing
-  dependency's own augmentation of another: nothing says which module it would
-  have added to.
-- Overloads a missing package adds to a member a global already has: the member
-  is drawn on both sides, with different signatures, and compared as declared.
-- An inferred type that depends on what a missing package declares
-  (`setTimeout`'s return type is `NodeJS.Timeout` with `@types/node` and
-  `number` with the DOM's alone), where the name still resolves.
-- The checked analysis: a manifest's missing `@types` isn't an error to it, so
-  it extracts without the statics and without a mark, as it always has.
-
-The marks are deliberately broad in one way: every missing package is named on
-every declaration that reaches a global, whether or not it adds to that global
-(`types "react"` on `ExplorationError`), since what a package that isn't there
-adds can't be read.
+The state machine library's three statics (`ExplorationError`'s
+`captureStackTrace`, `prepareStackTrace` and `stackTraceLimit`) are on one side
+only, and `ExplorationError` records `ambient: ["Error"]`, so the comparison
+calls them `unknown`, either way round, not removed. In the SDK, none of the 236
+entities only the lent extraction has, and none of the 978 changes, is reported
+removed, added or breaking.
 
 ## What we lose
 
@@ -806,14 +982,21 @@ adds can't be read.
 - **What an unresolved name stands for isn't seen.** When both sides mark `Hono`
   and write it the same way, a change inside `Hono` shows nowhere. That is the
   limitation #1667 already states for its case; the limitation names the types.
-- **What ambient types that aren't installed add** isn't drawn: without
+  A change to the package's own source that a marked declaration reads is seen
+  (`contract.native.readFrom`), and is `unknown`.
+- **Definite verdicts become `unknown`** wherever what's missing could explain
+  them, including a reformatted marked declaration. Every one says why; none of
+  [the known cases](#every-known-problem-case) gives a wrong verdict.
+- **What ambient types or modules that aren't there add** isn't drawn: without
   `@types/node`, Node's `Error.captureStackTrace` isn't a static of a class that
   extends `Error`, so the state machine library's bare extraction has 88
-  entities, not 91. The class is marked with what's missing (`types "node"`) and
-  records it as incomplete, so a comparison calls the three `unknown`, never
-  removed (see [Ambient types](#ambient-types), which lists what is still
-  unmarked: a module augmentation, overloads on an existing member, an inferred
-  type).
+  entities, not 91. The extraction records what's missing, and each declaration
+  what it reaches that those could add to, so a comparison with a revision
+  missing something else calls a change to it `unknown`, never removed, and a
+  member added or removed beside what's missing on both sides is `unknown` too
+  (see [Ambient types](#ambient-types)). The checked analysis loses them the
+  same way when a manifest's `@types` package isn't installed, and now records
+  it the same way.
 - **Members inherited from an unresolved base** aren't drawn; the class is
   marked, and records the bases (`contract.native.incomplete`), so a comparison
   calls a member on one side only `unknown` rather than removed or added (see
@@ -824,9 +1007,12 @@ adds can't be read.
   from unmarked to marked (a dependency stopped being installed) sees `unknown`
   on each marked declaration, by design. An export whose target didn't resolve
   is `unknown` whatever changed, and a member added or removed where its
-  container's other side has bases that didn't resolve is `unknown`; any other
-  added or removed declaration is classified as before (additive, breaking),
-  whatever its marks.
+  container's other side has bases that didn't resolve, or where its container
+  reaches what a missing ambient declaration could add to, is `unknown`; any
+  other added or removed declaration is classified as before (additive,
+  breaking), whatever its marks. On a marked declaration, only a break its own
+  syntax decides stands (a parameter required or removed, a modifier), and none
+  where its type is computed (`<computed>`).
 
 ## Migration
 
@@ -865,10 +1051,11 @@ adds can't be read.
 
 Seven measurements of eight repositories found no ID differences between the
 analyses, no `printed` differences, and every defect they found is fixed with a
-fixture. With dependencies installed, syntax first now takes at most checked's
-time everywhere measured (0.80× on vite, 0.93× to 0.98× on excalidraw); without
-them it extracts where checked fails. This is how it would ship, if adopted. It
-replaces the rollout sketched under Migration.
+fixture. With dependencies installed, syntax first took at most checked's time
+everywhere measured (0.80× on vite, 0.93× to 0.98× on excalidraw), before the
+closures that fix the known cases, which take it to 0.97× to 1.10× on this
+repository's SDK. Without dependencies, it extracts where checked fails. This is
+how it would ship, if adopted. It replaces the rollout sketched under Migration.
 
 **What changes in `typescript-public-api`.**
 
@@ -929,14 +1116,18 @@ no deprecation period before 1.0.
 
 ## Open questions
 
-- **Ambient types.** Marked, not failed (see [Ambient types](#ambient-types)):
-  every class or interface whose bases reach a global is marked while something
-  ambient is missing. Should the mark be narrower when a package's own
-  declarations are known elsewhere (a lockfile, a previous extraction), and
-  should a missing package that augments modules (`declare module "…"`) mark
-  every declaration that reaches an interface it could merge with? And should
-  the checked analysis, which extracts without the statics when a manifest's
-  `@types` isn't installed, mark it too?
+- **Ambient types.** Recorded in both analyses, and compared `unknown` where
+  they could explain a change (see [Ambient types](#ambient-types)). Could it be
+  narrower when a package's declarations are known elsewhere (a lockfile, a
+  previous extraction), so a member removed beside a missing `@types/node` is
+  breaking again when `@types/node` is known not to declare it?
+- **Are there more cases?** Five rounds of review on another model family each
+  found fewer, narrower ones (19, 17, 10, 8, then 4), every one now fixed.
+  Before the default changes, the measurement should run on real revision pairs
+  from public repositories: checked with everything installed as the reference,
+  and syntax first installed, bare on both sides and bare on one, counting wrong
+  definite verdicts apart from `unknown`s and failures. The fixtures stay the
+  place to add a case anyone finds.
 - **Should type errors in declarations still be visible?** A team may want an
   extraction to fail when the API doesn't type-check, as a check. Options: keep
   the checked analysis as an input, or record a declaration's own errors (not

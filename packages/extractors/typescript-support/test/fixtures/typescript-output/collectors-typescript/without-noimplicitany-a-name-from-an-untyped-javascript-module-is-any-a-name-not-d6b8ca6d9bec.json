@@ -120,6 +120,11 @@
                       "text": "any"
                     }
                   ]
+                },
+                "native": {
+                  "ambient": [
+                    "<inferred>"
+                  ]
                 }
               }
             },
@@ -189,7 +194,12 @@
                       ]
                     }
                   }
-                ]
+                ],
+                "native": {
+                  "ambient": [
+                    "String"
+                  ]
+                }
               }
             },
             "evidence": [
@@ -209,9 +219,13 @@
         "metadata": {
           "ecosystem": "typescript",
           "analysis": "TypeScript checker public exports; implementation bodies and private members excluded",
+          "missingAmbient": [
+            "import(\"untyped\")"
+          ],
           "limitations": [
             "Format conditions (`import`, `require`) are combined; conflicting surfaces require explicit subpath entrypoints. Other conditions reaching different sources are their own entries.",
-            "Declaration merging and structural types use checker-visible public shape."
+            "Declaration merging and structural types use checker-visible public shape.",
+            "Ambient types or modules the project asks for aren't there (`import(\"untyped\")`, in `metadata.missingAmbient`), and could add to globals or to dependencies' declarations. 2 declarations reach what they could add to, or have an inferred type, each recorded in `contract.native.ambient`: their members and types are as read without them, so a comparison with a revision missing different ones classifies a change to them `unknown`. Install the dependencies, or run the steps that generate sources, to read them."
           ]
         }
       },

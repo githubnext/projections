@@ -213,6 +213,9 @@ missing contracts or an unrecognized ecosystem.
 | A modified declaration uses types that didn't resolve on either side (`contract.native.unresolved`), and no finding is breaking | `unknown`; a breaking finding stands alone | `unresolved` |
 | A modified export whose target didn't resolve on either side (a `re-export` of `<unresolved>`) | `unknown`, whatever changed | `unresolved` |
 | A member is on one side only, and its container's other side has bases that didn't resolve (`contract.native.incomplete`) | `unknown`, not removed or added | `unresolved` |
+| The revisions miss different ambient types or modules (`metadata.missingAmbient`), and a changed declaration, or its container, reaches what they could add to (`contract.native.ambient`) | `unknown`, whatever changed | `ambient` |
+| A member is added or removed, and its container reaches what an ambient declaration missing on either side (not an optional peer, `peer "…"`) could add to | `unknown`, as that may declare it | `ambient` |
+| The revisions were read by different analyses (`metadata.analysisMode`), and a modified declaration has a finding that isn't compatible | `unknown` | `analysis` |
 
 `contract.printed` is the declaration as the ecosystem's own toolchain prints
 it, such as TypeScript's declaration emit
@@ -228,8 +231,12 @@ it reads a project syntax first
 ([proposal](../design/typescript-public-api-syntax-first.md)) rather than
 failing. The rules compare only what the extractor could read, so a finding that
 isn't breaking can't be trusted for such a declaration, and its change is
-`unknown`, never `compatible`. Unlike `printed`, the mark on one side only is a
-real difference: a type resolved on one side and not the other.
+`unknown`, never `compatible`. A breaking finding stands only where the
+declaration's own syntax decides it (a parameter now required or removed, a
+modifier), and none does where it is marked `<computed>`: its type is one the
+checker computes from what didn't resolve, so its shape isn't written. Unlike
+`printed`, the mark on one side only is a real difference: a type resolved on
+one side and not the other.
 
 Beside the mark, syntax first records what it leaves uncertain:
 `contract.native.incomplete`, the bases a class's or interface's members come
@@ -238,9 +245,13 @@ bases reach a global they may add to (`types "node"` for `extends Error`), so a
 member it lacks may still be inherited; and `contract.native.origins`, where an
 export that didn't resolve comes from (the name it asks a module for, the
 module, the files and whether it is type-only), so changing what it asks for is
-a change under the same public name. Neither is a change on one side only, as
-`printed` isn't: an extraction from before they were recorded says nothing about
-them.
+a change under the same public name; and `contract.native.readFrom`, a digest of
+the source a marked declaration's type is read from. None is a change on one
+side only, as `printed` isn't: an extraction from before they were recorded says
+nothing about them. Nor is `contract.native.ambient`, what a declaration reaches
+that an ambient types package or module that isn't there could add to, which the
+extractor writes, in either analysis, while `metadata.missingAmbient` lists
+something.
 
 ## Each ecosystem's rules
 

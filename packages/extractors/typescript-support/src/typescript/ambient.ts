@@ -1,105 +1,83 @@
-// Syntax first: ambient types a program lacks. A types package that isn't installed (`@types/node`, listed in a
-// tsconfig's `types`, referenced with `/// <reference types>`, or declared by a manifest whose `@types` TypeScript
-// would include) removes what it adds to the globals, such as `Error.captureStackTrace`, and leaves no name that
-// didn't resolve to mark. So a declaration whose bases reach a global is marked with what's missing instead, and
-// records it as incomplete, so a comparison can't call a member it lacks removed
+// Ambient declarations a program lacks. A types package that isn't installed (`@types/node`, listed in a tsconfig's
+// `types`, referenced with `/// <reference types>`, or declared by a manifest whose `@types` TypeScript would include),
+// or a module that doesn't resolve, which may augment others (`declare module "express" { … }`, `declare global`),
+// removes what it adds, such as `Error.captureStackTrace`, and leaves no name that didn't resolve to mark. So the
+// extraction records what's missing (`metadata.missingAmbient`), and each declaration it could have added to records
+// what it reaches that can be added to (`contract.native.ambient`): a comparison of two revisions missing different
+// things can't tell such a declaration's change from the environment's
 // (docs/design/typescript-public-api-syntax-first.md#ambient-types).
-import path from 'node:path'
 import ts from 'typescript'
-import {globalBases} from './bases.js'
-import {TYPES_SCOPE, typedPackage} from './public-specifier.js'
-import type {Unresolved} from './unresolved.js'
+import {openBases, openSymbol} from './open-bases.js'
+import {openName} from './open-references.js'
 
-/** The file TypeScript resolves a tsconfig's `types` from, in the tsconfig's directory. */
-const INFERRED_TYPES_FILE = '__inferred type names__.ts'
+/** What a declaration whose type is inferred records it reaches: its type may depend on any declaration's overloads. */
+export const INFERRED = '<inferred>'
 
-/** The manifest fields whose packages are installed beside it. */
-const DEPENDENCY_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'] as const
-
-/** How the repository's files are read: its root, whether a path is in it, and a file's text, if loaded. */
-export interface AmbientFiles {
-  root: string
-  within: (file: string) => boolean
-  lookup: (file: string) => string | undefined
+/** Whether an expression is a literal (`1`, `-1`, `'a'`, `true`, `null`), whose type nothing ambient changes. */
+function literal(node: ts.Expression): boolean {
+  if (ts.isPrefixUnaryExpression(node)) return literal(node.operand)
+  else if (ts.isAsExpression(node) && ts.isConstTypeReference(node.type)) return literal(node.expression)
+  else {
+    return (
+      ts.isLiteralExpression(node) ||
+      node.kind === ts.SyntaxKind.TrueKeyword ||
+      node.kind === ts.SyntaxKind.FalseKeyword ||
+      node.kind === ts.SyntaxKind.NullKeyword
+    )
+  }
 }
 
-/** A missing type reference directive, as marked: `types "node"`. */
-const typesMark = (name: string): string => `types ${JSON.stringify(name)}`
+/** Whether a function-like node declares its whole type: every parameter's and its return's. */
+const annotated = (node: ts.SignatureDeclaration): boolean =>
+  node.type !== undefined && node.parameters.every(item => item.type !== undefined)
 
-/** A missing library reference, as marked: `lib "dom"`. */
-const libMark = (name: string): string => `lib ${JSON.stringify(name)}`
-
-/** The type packages a manifest's text declares, by the directive each stands for (`@types/node` is `node`). */
-function manifestTypes(text: string): string[] {
-  let manifest: unknown
-  try {
-    manifest = JSON.parse(text)
-  } catch {
-    return []
-  }
-  if (typeof manifest !== 'object' || manifest === null) return []
-  const fields = new Map<string, unknown>(Object.entries(manifest))
-  return DEPENDENCY_FIELDS.flatMap(field => {
-    const dependencies = fields.get(field)
-    if (typeof dependencies !== 'object' || dependencies === null) return []
-    return Object.keys(dependencies)
-      .filter(name => name.startsWith(TYPES_SCOPE))
-      .map(typedPackage)
-  })
+/**
+ * Whether the type a declaration gives is inferred rather than written, so it may depend on overloads and members an
+ * ambient declaration adds (`setTimeout`'s return type with `@types/node` and without): a variable, property or
+ * parameter without an annotation, unless its initializer is a literal or a function that writes its own, a function or accessor
+ * without a return type, and a default export of an expression.
+ */
+export function inferredType(node: ts.Node): boolean {
+  if (ts.isBindingElement(node)) {
+    // A destructured name's type is what its declaration's initializer gives it, unless the declaration annotates it.
+    const declaration = ts.findAncestor(node, ts.isVariableDeclaration)
+    return declaration !== undefined && declaration.type === undefined && declaration.initializer !== undefined
+  } else if (ts.isVariableDeclaration(node) || ts.isPropertyDeclaration(node) || ts.isParameter(node)) {
+    const {initializer} = node
+    if (node.type !== undefined || initializer === undefined || literal(initializer)) return false
+    else if (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer)) return !annotated(initializer)
+    else return true
+  } else if (ts.isConstructorDeclaration(node)) {
+    return node.parameters.some(inferredType)
+  } else if (ts.isFunctionDeclaration(node) || ts.isMethodDeclaration(node) || ts.isGetAccessorDeclaration(node)) {
+    // A parameter's type is inferred from its default where it writes none.
+    return (node.type === undefined && node.body !== undefined) || node.parameters.some(inferredType)
+  } else if (ts.isExportAssignment(node)) return true
+  else return false
 }
 
 /**
- * The type packages the manifests from `directory` up to the repository's root declare: those TypeScript includes from
- * the `node_modules/@types` beside them, once installed, when a tsconfig lists no `types`.
+ * Whether something missing is the package's own (`import("./src/generated.js")`, a `paths` alias recorded by where it
+ * leads, `#gen`, `path "src/env.d.ts"`), which may add to its modules.
  */
-function declaredTypes(directory: string, files: AmbientFiles): string[] {
-  const found: string[] = []
-  for (let current = directory; files.within(current); current = path.dirname(current)) {
-    const text = files.lookup(path.join(current, 'package.json'))
-    if (text !== undefined) found.push(...manifestTypes(text))
-    if (current === files.root) break
-  }
-  return found
-}
+export const missingOwn = (missing: readonly string[]): boolean =>
+  missing.some(name => name.startsWith('import("./') || name.startsWith('import("#') || name.startsWith('path '))
 
 /**
- * The ambient types `program` asks for that aren't there, as marked (`types "node"`, `lib "dom"`), in text order: its
- * tsconfig's `types` that don't resolve, or, without `types` or `typeRoots`, the type packages its manifests declare
- * that TypeScript doesn't find installed, and the `/// <reference types>` and `/// <reference lib>` of its files that
- * don't resolve.
+ * What a declaration reaches that an ambient types package or module that isn't there could add to, in text order: its
+ * own name, where another file can add to it (a re-exported `Request`), and the names of what its bases reach that
+ * another file can add to (`Error`, `Request`; see `openBases`), for a class, interface or alias; {@link INFERRED} where
+ * its type is inferred. With `own`, something missing is the package's own, which can add to its own declarations too.
  */
-export function missingAmbientTypes(program: ts.Program, host: ts.ModuleResolutionHost, files: AmbientFiles): string[] {
-  const options = program.getCompilerOptions()
-  const directory = typeof options.configFilePath === 'string' ? path.dirname(options.configFilePath) : files.root
-  const resolves = (name: string, containing: string, mode?: ts.ResolutionMode): boolean =>
-    ts.resolveTypeReferenceDirective(name, containing, options, host, undefined, undefined, mode).resolvedTypeReferenceDirective !==
-    undefined
-  const missing = new Set<string>()
-  if (options.types) {
-    for (const name of options.types) if (!resolves(name, path.join(directory, INFERRED_TYPES_FILE))) missing.add(typesMark(name))
-  } else if (options.typeRoots === undefined) {
-    const installed = new Set(ts.getAutomaticTypeDirectiveNames(options, host))
-    for (const name of declaredTypes(directory, files)) if (!installed.has(name)) missing.add(typesMark(name))
-  }
-  const sources = program.getSourceFiles()
-  const loaded = new Set(sources.map(file => path.basename(file.fileName)))
-  for (const file of sources) {
-    for (const reference of file.typeReferenceDirectives) {
-      if (!resolves(reference.fileName, file.fileName, reference.resolutionMode)) missing.add(typesMark(reference.fileName))
-    }
-    for (const reference of file.libReferenceDirectives) {
-      const name = reference.fileName.toLowerCase()
-      if (!loaded.has(`lib.${name}.d.ts`)) missing.add(libMark(name))
-    }
-  }
-  return [...missing].toSorted()
-}
-
-/**
- * Syntax first, where `symbol`'s bases reach a global type (`extends Error`) while `missing` ambient types aren't there:
- * one mark for each, at each place, as any of them may have added members through it. None when nothing is missing.
- */
-export function ambientBases(checker: ts.TypeChecker, symbol: ts.Symbol, missing: readonly string[]): readonly Unresolved[] {
-  if (missing.length === 0) return []
-  else return globalBases(checker, symbol).flatMap(place => missing.map(name => ({...place, name})))
+export function ambientReach(
+  checker: ts.TypeChecker,
+  symbol: ts.Symbol | undefined,
+  declaration: ts.Node | undefined,
+  own = false,
+): string[] {
+  const shaped = symbol !== undefined && (symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface | ts.SymbolFlags.TypeAlias)) !== 0
+  const itself = shaped && openSymbol(checker, symbol, own) ? [openName(symbol)] : []
+  const bases = shaped ? openBases(checker, symbol, own).map(item => item.name) : []
+  const inferred = declaration !== undefined && inferredType(declaration) ? [INFERRED] : []
+  return [...new Set([...itself, ...bases, ...inferred])].toSorted()
 }

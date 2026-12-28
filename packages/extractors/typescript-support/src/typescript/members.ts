@@ -7,7 +7,7 @@ import {signatureDeclaration} from './text.js'
 import {unresolvedType} from './errors.js'
 import {annotation} from './written.js'
 import {memberWriting} from './mapped.js'
-import {unresolvedKeys, type UnresolvedKey} from './unresolved-keys.js'
+import {keyedSignatures, unresolvedKeys, type UnresolvedKey} from './unresolved-keys.js'
 import {unresolvedBases} from './bases.js'
 
 interface Member {
@@ -96,7 +96,7 @@ export class MemberNodes {
     }
     if (isAlias) return
     const keyed = this.render.syntaxFirst ? unresolvedKeys(this.checker, symbol) : []
-    for (const item of keyed) this.unresolvedKey(exportId, declaration, item, named)
+    for (const item of keyed.filter(key => !key.hidden)) this.unresolvedKey(exportId, declaration, item, named)
     const unknownShape = (): boolean => keyed.length > 0 || unresolvedBases(this.checker, symbol).length > 0
     for (const index of this.checker.getIndexInfosOfType(declared)) {
       // Syntax first, a base that didn't resolve gives every key an index (of no type, or of a mapped type's value), and
@@ -265,13 +265,12 @@ export class MemberNodes {
     this.render.within(member, () => {
       this.render.markAt(item.name, item.key)
       const {written} = item
-      const call =
-        ts.isMethodSignature(member) || ts.isMethodDeclaration(member) ? this.checker.getSignatureFromDeclaration(member) : undefined
+      const calls = keyedSignatures(this.checker, item)
       const value = written ? this.checker.getTypeFromTypeNode(written) : this.checker.getTypeAtLocation(member)
-      const data = call
+      const data = calls.length
         ? {
-            signature: `${prefix}${this.render.signature(call)}`,
-            contract: facts({...apiKind('method'), ...common, signatures: [this.render.signatureFact(call)]}),
+            signature: calls.map(call => `${prefix}${this.render.signature(call)}`).join('; '),
+            contract: facts({...apiKind('method'), ...common, signatures: calls.map(call => this.render.signatureFact(call))}),
           }
         : {
             signature: `${item.readonly ? 'readonly ' : ''}${prefix}: ${this.render.written(written, new Set()) ?? this.render.type(value)}`,

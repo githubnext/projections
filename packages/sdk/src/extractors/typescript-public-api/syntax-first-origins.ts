@@ -48,18 +48,23 @@ export function hops(ts: typeof TypeScript, checker: TypeScript.TypeChecker, sit
 
 /**
  * Syntax first, for an export whose target didn't resolve, the deepest re-export it goes through, recorded as
- * `unresolvedAt`; nothing for one that resolved, or when reading checked.
+ * `unresolvedAt`, and what that asks for (`unresolvedKey`); nothing for one that resolved, or when reading checked.
  */
 export function unresolvedSite(
   api: Api,
   checker: TypeScript.TypeChecker,
   resolved: TypeScript.Symbol | undefined,
   site: TypeScript.Declaration | undefined,
-): {unresolvedAt?: TypeScript.Declaration} {
+): {unresolvedAt?: TypeScript.Declaration; unresolvedKey?: string} {
   if (api.analysis.mode !== ANALYSIS.syntaxFirst || !site || (resolved?.declarations?.length ?? 0) > 0) return {}
-  const deepest = hops(api.analysis.compiler, checker, site).at(-1)
-  if (deepest) return {unresolvedAt: deepest}
-  else return {}
+  const ts = api.analysis.compiler
+  const deepest = hops(ts, checker, site).at(-1)
+  if (!deepest) return {}
+  // What it asks for, as one key: the module (a relative one by its path) and the name in it.
+  const module = moduleSpecifier(ts, deepest)
+  const file = deepest.getSourceFile().fileName
+  const where = module?.startsWith('.') ? path.resolve(path.dirname(file), module) : module
+  return {unresolvedAt: deepest, ...(where === undefined ? {} : {unresolvedKey: `${where}\0${requestedName(ts, deepest, '')}`})}
 }
 
 /** The module an import or export around `site` names (`'./generated'`), if any. */

@@ -4,7 +4,7 @@ import {code, escape, slash, sourceExtension} from './model.js'
 import {ambientTypes, defaults, scopeToEntries, type Configuration} from './scope.js'
 import type {Unresolved} from './unresolved.js'
 import {missingModules, type MissingModule} from './missing.js'
-import {missingAmbientTypes} from './ambient.js'
+import {missingAmbientTypes} from './missing-ambient.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 import {ExtractorError, type Diagnostic} from '../report.js'
@@ -170,7 +170,7 @@ export async function buildPrograms(
   const parsed = new Map<string, Map<string, ts.SourceFile>>()
   let programs: ts.Program[] = []
   let diagnostics: ts.Diagnostic[] = []
-  // Each program's compiler host, and, syntax first, the ambient types it lacks (see `missingAmbientTypes`).
+  // Each program's compiler host, and the ambient declarations it lacks (see `missingAmbientTypes`).
   const compilerHosts = new Map<ts.Program, ts.CompilerHost>()
   let missingAmbient = new Map<ts.Program, readonly string[]>()
   let settled = false
@@ -207,9 +207,9 @@ export async function buildPrograms(
     for (const program of programs) {
       diagnostics.push(...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics())
       if (check) diagnostics.push(...program.getSemanticDiagnostics())
-      // Syntax first, what's missing is marked where it reaches the API; it may read manifests not yet loaded.
+      // What's missing is recorded where it could reach the API; it may read manifests not yet loaded.
       const host = compilerHosts.get(program)
-      if (!check && host) {
+      if (host) {
         const ambientFiles = {root: files.root, within: (file: string) => files.within(file), lookup: hosts.lookup}
         missingAmbient.set(program, missingAmbientTypes(program, host, ambientFiles))
       }

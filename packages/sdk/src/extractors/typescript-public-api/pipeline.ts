@@ -1,7 +1,7 @@
-import path from 'node:path'
 import {
   AddsNothingAlone,
   analysisFailure,
+  UNRESOLVED_TEXT,
   code,
   describeExport,
   evidence,
@@ -11,14 +11,7 @@ import {
   MemberNodes,
   native,
   selectTypeScript,
-  slash,
-  ignoredTypes,
-  ignoredWarning,
-  toleratedErrors,
-  toleratedErrorsText,
-  toleratedWarning,
   apiEntries,
-  type Diagnostic,
   type Entity,
   type Extraction,
   type ExtractorContext,
@@ -29,9 +22,11 @@ import {inTurn} from '../turns.ts'
 import {ANALYSIS, analyzeNow, type Analysis, type AnalysisMode} from './analysis.ts'
 import {options, type Options} from './options.ts'
 import {Api, ENTITY, RESERVED, type ApiContext, type Export} from './api.ts'
-import {builtInLimitations, CHECKED_ANALYSIS, ECOSYSTEM, SCHEMA, written} from './outcome.ts'
-import {declareUnresolved, localized} from './syntax-first.ts'
-import {markExport} from './syntax-first-exports.ts'
+import {ECOSYSTEM, SCHEMA} from './outcome.ts'
+import {declareUnresolved} from './syntax-first.ts'
+import {markExport, noteInherited} from './syntax-first-exports.ts'
+import {judged} from './judged.ts'
+import {noteAmbient} from './ambient.ts'
 import {exportsOf, reporting} from './exports-of.ts'
 import {strippedInternal, strippedMember} from './internal.ts'
 import {withoutInternal} from './internal-facts.ts'
@@ -142,13 +137,17 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
     render.within(declaration, () => describeExport(item.checker, render, symbol, item.name, declaration, Boolean(item.typeOnly), sources)),
   )
   const surface = surfaces.get(item.id)
-  if (surface !== undefined && surface !== described.surface) {
+  // Syntax first, one way to it that didn't resolve (one format condition's generated target) doesn't conflict.
+  if (surface !== undefined && surface !== described.surface && !surface.endsWith(UNRESOLVED_TEXT)) {
     throw new Error(
       `Conflicting public exports for ${code(`${entry.pkg.name}:${entry.subpath}:${item.name}`)}; give entrypoints distinct subpath keys`,
     )
   }
   surfaces.set(item.id, described.surface)
-  if (api.has(item.id) || !item.reported) return
+  // Syntax first, a way to it that resolved is what the export is, though one that didn't was drawn first.
+  const unreadDrawn = api.has(item.id) && api.declaration(item.id) === undefined
+  if (unreadDrawn && item.reported) api.remove(item.id)
+  else if (api.has(item.id) || !item.reported) return
   const entity: Entity = {
     id: item.id,
     kind: described.isType ? ENTITY.type : ENTITY.export,
@@ -159,6 +158,7 @@ export function declare(api: Api, item: Export, surfaces: Map<string, string>): 
   }
   api.draw({exported: {...item, symbol, declaration}, description: described, entity})
   markExport(api, item.id, item.checker, symbol, unresolved)
+  noteAmbient(api, item.id, item.checker, symbol, declaration)
 }
 
 /** The members stage (`TYPESCRIPT_PUBLIC_API.MEMBERS`): the public members of each drawn class and interface. */
@@ -181,6 +181,9 @@ export function drawMembers(api: Api, parent: string): void {
     const nodes = new MemberNodes(api.analysis.project, exported.checker, render, (from, member, symbol) => {
       api.member(from, member, symbol)
       api.mark(member.id, take())
+      // A member's shape is its container's: only its own type, where inferred, records what it reaches.
+      noteAmbient(api, member.id, exported.checker, undefined, symbol?.declarations?.[0])
+      noteInherited(api, from, member, exported.symbol, symbol)
     })
     render.within(exported.declaration, () =>
       nodes.add(parent, exported.symbol, exported.declaration, description.declared, Boolean(exported.typeOnly)),
@@ -272,49 +275,6 @@ function failed(analysis: Analysis, error: unknown): unknown {
   if (!project.errors.length || !(error instanceof Error) || asThrown) return error
   const failure = analysisFailure(project, project.errors, scoped)
   return new ExtractorError(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
-}
-
-/**
- * The extraction of what the stages drew, judged against the programs' errors: one in a file that declares the API, a
- * type it names or an entry point, a configuration or global error, or an unresolved type in it, fails the extraction,
- * since its types may be wrong; any other error is recorded as a limitation, as it doesn't reach them. Syntax first,
- * judged by `localized` instead.
- */
-function judged(api: Api, context: ApiContext): Warned<Extraction> {
-  if (api.analysis.mode === ANALYSIS.syntaxFirst) return localized(api, context)
-  const {project, scoped} = api.analysis
-  const drawn = api.entities()
-  const relative = (file: string): string => slash(path.relative(project.root, native(file)))
-  // An entry point whose every export a stage left out declares none of the API.
-  const kept = new Set(api.exports.map(item => item.entry))
-  const declaring = new Set([
-    ...api.entries.filter(entry => kept.has(entry) || !api.listed.has(entry)).map(entry => relative(entry.file)),
-    ...drawn.flatMap(entity => (entity.evidence ?? []).map(item => item.source)),
-    ...[...api.named()].map(relative),
-  ])
-  // A configuration, options or global error can change every type, so it is the API's too.
-  const inApi = (diagnostic: (typeof project.errors)[number]): boolean =>
-    diagnostic.file === undefined || diagnostic.file.fileName.endsWith('.json') || declaring.has(relative(diagnostic.file.fileName))
-  const fatal = project.errors.filter(inApi)
-  const unresolved = api.unresolved()
-  if (unresolved.length || fatal.length) {
-    throw analysisFailure(project, [...fatal, ...project.errors.filter(error => !inApi(error))], scoped, unresolved, fatal)
-  }
-  const limitations = builtInLimitations(api)
-  const warnings: Diagnostic[] = []
-  // A type the compiler accepts unresolved, as an optional dependency's, is extracted by name, with what that misses.
-  const ignored = api.ignored()
-  if (ignored.length) {
-    limitations.push(ignoredTypes(project.root, ignored))
-    warnings.push(ignoredWarning(project.root, ignored))
-  }
-  if (project.errors.length) {
-    // The run's log has TypeScript's messages; what may be shared names only where each error is and its code.
-    process.stderr.write(`Warning: ${toleratedErrorsText(project.root, project.errors)}\n`)
-    limitations.push(toleratedErrors(project.root, project.errors))
-    warnings.push(toleratedWarning(project.root, project.errors))
-  }
-  return written(api, context, limitations, warnings, CHECKED_ANALYSIS)
 }
 
 /** Build a composition over one analysis: the extraction, with the errors it tolerates as warnings beside it. */

@@ -103,6 +103,19 @@ struct SchemaError: Error, CustomStringConvertible {
         )
     }
 
+    @Test func boundsAFailureReportByTheBytesTheRunnerReads() throws {
+        let failure = Extractor.fail(String(repeating: "x", count: 300))
+        let warnings = (0..<20).map { Diagnostic("warning \($0)") }
+        for (maxBytes, warned) in [(10_000, true), (400, false)] {
+            let report = try JSONValue.parse(Extractor.bounded(failure, warnings: warnings, to: maxBytes)).objectValue
+            #expect(report?.object("failure")?.string("summary") == failure.summary)
+            #expect((report?["warnings"] != nil) == warned)
+        }
+        let small = Extractor.bounded(failure, warnings: warnings, to: 200)
+        #expect(small.count <= 200)
+        #expect(String(decoding: small, as: UTF8.self).contains("the 200 the runner reads"))
+    }
+
     @Test func readsADiagnosticsPositionsFromOne() throws {
         #expect(try Diagnostic(json: ["message": "m", "line": 1, "column": 2]).column == 2)
         for position in ["line", "column"] {

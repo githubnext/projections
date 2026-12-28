@@ -1,0 +1,6 @@
+---
+section: behaviour-changes
+---
+
+- **`rails-schema` now needs Ruby 3.3 or newer on `PATH`, outside the repository** (#1971). It's now written in Ruby, on the Ruby extractor SDK, so a Rails team customizes it in the language its application is written in ([0092](.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)). The CLI runs its program with the machine's `ruby`, never one inside the repository, isolated from `RUBYOPT`, `RUBYLIB` and Bundler. It still reads `db/schema.rb` and `db/structure.sql` as text, never running them or the application, and needs no `--trust`; a definition with `inputs.snapshot` needs no Ruby. Without a Ruby 3.3 on `PATH`, extraction fails with a summary that says so. Its extractions are unchanged: the same items, IDs and data.
+- **The `projections-extractor-active-record` Rust crate is removed** (#1971). `rails-schema` now runs the `githubnext-projections-rails` Ruby library, so the Rust library its stages lived in is gone. A Rust custom extractor that depends on `projections-extractor-active-record` no longer builds against this release: move it to a small Ruby program on `githubnext-projections-rails`, whose stages, stage names and output are the same ([Extending](packages/extractors/sdk-ruby/rails/README.md#extending) shows the conventions example the Rust crate documented, in Ruby).

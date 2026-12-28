@@ -1,6 +1,6 @@
 // Paths in the examined revision: repository-relative paths that never leave the repository, and files read without
 // following a symlink, as the Rust SDK's `paths`, the Python SDK's `_paths` and the Go SDK's do.
-import {closeSync, constants, fstatSync, lstatSync, openSync, readlinkSync, readSync, realpathSync} from 'node:fs'
+import {closeSync, constants, fstatSync, lstatSync, openSync, readlinkSync, readSync, realpathSync, type Stats} from 'node:fs'
 import {join} from 'node:path'
 import {O_NOFOLLOW_ANY, READ_CHUNK_BYTES} from './constants.ts'
 
@@ -84,19 +84,6 @@ export function beneath(root: string, normalized: string, given: string): void {
   }
 }
 
-/** Each root's real path, resolved once: the root is opened as given, its own links followed, and nothing below it is. */
-const realRoots = new Map<string, string>()
-
-/** `root`'s real path. */
-function realRoot(root: string): string {
-  let real = realRoots.get(root)
-  if (real === undefined) {
-    real = realpathSync(root)
-    realRoots.set(root, real)
-  }
-  return real
-}
-
 /**
  * How `open` reads `path` on this platform without following a link below the root: on macOS the kernel refuses one at
  * any component (`O_NOFOLLOW_ANY`); elsewhere a link at the file itself (`O_NOFOLLOW`), and on Linux the descriptor's own
@@ -112,7 +99,10 @@ function openFlags(): number {
 /**
  * Checks that `descriptor` is the file at `path`, where it is now, as the kernel names it, so a parent directory swapped
  * for a link while it was opened is refused: on Linux through `/proc/self/fd`, failing closed when that can't be read.
- * macOS refused any link as it opened it, and Windows only lets a privileged user make one.
+ * macOS refused any link as it opened it. Node can't ask Windows where a handle is, so there the path is checked again
+ * after the read ({@link recheckedOnWindows}): a link or junction in the revision is refused, but one another process
+ * swaps in and out again while the file is opened isn't caught. A definition that declares `extractor.linkFree` for
+ * Windows is read from the runner's copy instead, where no link can be.
  */
 function openedWhere(descriptor: number, path: string, given: string): void {
   if (process.platform === 'darwin' || process.platform === 'win32') return
@@ -126,6 +116,17 @@ function openedWhere(descriptor: number, path: string, given: string): void {
 }
 
 /**
+ * On Windows, checks the path again once the file is read: every component still a directory and no link, and the path
+ * still the file read. It narrows the time a junction swapped in could go unseen ({@link openedWhere}); it can't close it.
+ */
+function recheckedOnWindows(root: string, normalized: string, given: string, path: string, opened: Stats): void {
+  if (process.platform !== 'win32') return
+  beneath(root, normalized, given)
+  const named = lstatSync(path)
+  if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+}
+
+/**
  * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. The path is checked
  * through directories alone, then opened without following a link below the root, even one swapped in after the check
  * ({@link openFlags}, {@link openedWhere}), and must still name the very file opened. A FIFO swapped in for the file is
@@ -133,7 +134,8 @@ function openedWhere(descriptor: number, path: string, given: string): void {
  */
 export function readBeneath(root: string, normalized: string, given: string, limit: number): Uint8Array {
   beneath(root, normalized, given)
-  const path = join(realRoot(root), ...normalized.split('/'))
+  // The root is opened as given, its own links followed when each read is made, and nothing below it is.
+  const path = join(realpathSync(root), ...normalized.split('/'))
   let descriptor: number
   try {
     descriptor = openSync(path, openFlags())
@@ -162,6 +164,7 @@ export function readBeneath(root: string, normalized: string, given: string, lim
       length += read
     }
     if (length > limit) throw new Error(`${path} exceeded ${limit} bytes while reading`)
+    recheckedOnWindows(root, normalized, given, path, opened)
     return Buffer.concat(chunks, length)
   } finally {
     closeSync(descriptor)

@@ -1813,17 +1813,6 @@ function beneath(root, normalized, given) {
     if (index + 1 < parts.length && !stat.isDirectory()) throw new Error(`Extractor input parent must be a directory: ${given}`)
   }
 }
-/** Each root's real path, resolved once: the root is opened as given, its own links followed, and nothing below it is. */
-const realRoots = /* @__PURE__ */ new Map()
-/** `root`'s real path. */
-function realRoot(root) {
-  let real = realRoots.get(root)
-  if (real === void 0) {
-    real = realpathSync(root)
-    realRoots.set(root, real)
-  }
-  return real
-}
 /**
  * How `open` reads `path` on this platform without following a link below the root: on macOS the kernel refuses one at
  * any component (`O_NOFOLLOW_ANY`); elsewhere a link at the file itself (`O_NOFOLLOW`), and on Linux the descriptor's own
@@ -1837,7 +1826,10 @@ function openFlags() {
 /**
  * Checks that `descriptor` is the file at `path`, where it is now, as the kernel names it, so a parent directory swapped
  * for a link while it was opened is refused: on Linux through `/proc/self/fd`, failing closed when that can't be read.
- * macOS refused any link as it opened it, and Windows only lets a privileged user make one.
+ * macOS refused any link as it opened it. Node can't ask Windows where a handle is, so there the path is checked again
+ * after the read ({@link recheckedOnWindows}): a link or junction in the revision is refused, but one another process
+ * swaps in and out again while the file is opened isn't caught. A definition that declares `extractor.linkFree` for
+ * Windows is read from the runner's copy instead, where no link can be.
  */
 function openedWhere(descriptor, path, given) {
   if (process.platform === 'darwin' || process.platform === 'win32') return
@@ -1850,6 +1842,16 @@ function openedWhere(descriptor, path, given) {
   if (where !== path) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
 }
 /**
+ * On Windows, checks the path again once the file is read: every component still a directory and no link, and the path
+ * still the file read. It narrows the time a junction swapped in could go unseen ({@link openedWhere}); it can't close it.
+ */
+function recheckedOnWindows(root, normalized, given, path, opened) {
+  if (process.platform !== 'win32') return
+  beneath(root, normalized, given)
+  const named = lstatSync(path)
+  if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+}
+/**
  * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. The path is checked
  * through directories alone, then opened without following a link below the root, even one swapped in after the check
  * ({@link openFlags}, {@link openedWhere}), and must still name the very file opened. A FIFO swapped in for the file is
@@ -1857,7 +1859,7 @@ function openedWhere(descriptor, path, given) {
  */
 function readBeneath(root, normalized, given, limit) {
   beneath(root, normalized, given)
-  const path = join(realRoot(root), ...normalized.split('/'))
+  const path = join(realpathSync(root), ...normalized.split('/'))
   let descriptor
   try {
     descriptor = openSync(path, openFlags())
@@ -1884,6 +1886,7 @@ function readBeneath(root, normalized, given, limit) {
       length += read
     }
     if (length > limit) throw new Error(`${path} exceeded ${limit} bytes while reading`)
+    recheckedOnWindows(root, normalized, given, path, opened)
     return Buffer.concat(chunks, length)
   } finally {
     closeSync(descriptor)
@@ -2278,14 +2281,25 @@ var Revision = class {
     const path = repositoryPath(project, relative)
     return !path || this.#listedDirectories().has(path)
   }
+  /**
+   * The runner's copy of the revision's files with no links in it (`repository.linkFree.root`), for a definition that
+   * declares `extractor.linkFree` for this operating system: read there by path, which no link can redirect.
+   */
+  #linkFree() {
+    const root = this.#repository().linkFree?.root
+    if (root === void 0) return void 0
+    if (!isAbsolute(root)) throw new TypeError(`The extractor request's repository.linkFree.root must be absolute, not ${root}`)
+    return root
+  }
   /** The bytes of `relative`, a file of the revision in the project `project`, at most `limit`: see `Request.readBytes`. */
   read(project, relative, limit) {
     const path = this.#inScope(project, relative)
-    if (!this.objects) beneath(this.#root(), path, relative)
+    const copy = this.objects ? void 0 : this.#linkFree()
+    if (!this.objects && !copy) beneath(this.#root(), path, relative)
     if (!this.#listedNames().has(path))
       throw new Error(`${path} is not a file of the examined revision (it doesn't exist, or Git ignores it)`)
     if (this.objects) return this.#gitObjects().read(path, limit)
-    return readBeneath(this.#root(), path, relative, limit)
+    return readBeneath(copy ?? this.#root(), path, relative, limit)
   }
 }
 // src/extractor/token-classes.ts
@@ -3875,8 +3889,12 @@ var Request = class {
    * never read through a symlink, and only when it is one of the revision's own files ({@link Request.files}, with the
    * build outputs the definition declares): within the declared scope, and among its files (a file Git ignores in a
    * checkout isn't one). A commit the runner gives as Git objects (`repository.mode` `git-objects`), with nothing on
-   * disk, is read from those objects, where a symbolic link is listed but never read and a submodule isn't a file. The
-   * error says why a path is refused, or why the file can't be read, such as holding more than `maxBytes`.
+   * disk, is read from those objects, where a symbolic link is listed but never read and a submodule isn't a file. When
+   * the definition declares `extractor.linkFree` for this operating system, the file is read from the runner's copy
+   * with no links in it (`repository.linkFree.root`), where a link the revision holds reads as absent. Without it, on
+   * Windows a link or junction in the revision is refused, but one another process swaps in while the file is opened
+   * isn't caught, as Node can't open a file relative to its folder there: declare `linkFree: ["windows"]` to rule it
+   * out. The error says why a path is refused, or why the file can't be read, such as holding more than `maxBytes`.
    */
   readBytes(relative, maxBytes = MAX_READ_BYTES) {
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 0)

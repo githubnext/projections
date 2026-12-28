@@ -42,4 +42,7 @@ revision's files there by path, which no link can redirect; run tools in
 `repository.root`. It's absent when the definition doesn't name the runner's
 operating system, and in `git-objects` mode, where nothing is on disk. The Java
 SDK's `Request.readBytes` and `Request.readText` read from it when it's present
-([the request](../contracts/extractors.md)).
+([the request](../contracts/extractors.md)), and so do the TypeScript SDK's
+`request.readBytes` and `request.readText`. On Windows the TypeScript SDK can't
+otherwise rule out a junction another process swaps in during a read, so a
+TypeScript extractor that reads files there declares `linkFree: ["windows"]`.

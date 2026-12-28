@@ -141,8 +141,12 @@ export class Request {
    * never read through a symlink, and only when it is one of the revision's own files ({@link Request.files}, with the
    * build outputs the definition declares): within the declared scope, and among its files (a file Git ignores in a
    * checkout isn't one). A commit the runner gives as Git objects (`repository.mode` `git-objects`), with nothing on
-   * disk, is read from those objects, where a symbolic link is listed but never read and a submodule isn't a file. The
-   * error says why a path is refused, or why the file can't be read, such as holding more than `maxBytes`.
+   * disk, is read from those objects, where a symbolic link is listed but never read and a submodule isn't a file. When
+   * the definition declares `extractor.linkFree` for this operating system, the file is read from the runner's copy
+   * with no links in it (`repository.linkFree.root`), where a link the revision holds reads as absent. Without it, on
+   * Windows a link or junction in the revision is refused, but one another process swaps in while the file is opened
+   * isn't caught, as Node can't open a file relative to its folder there: declare `linkFree: ["windows"]` to rule it
+   * out. The error says why a path is refused, or why the file can't be read, such as holding more than `maxBytes`.
    */
   readBytes(relative: string, maxBytes: number = MAX_READ_BYTES): Uint8Array {
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {

@@ -1845,7 +1845,15 @@ fn explore_points_a_django_or_python_project_at_its_distribution() {
             .unwrap_or_else(|| panic!("{extractor}: {listed}"));
         assert!(found["reason"].as_str().unwrap().contains(distribution), "{found}");
     }
+    let library = not_proposed.iter().find(|item| item["extractor"] == "python-public-api").unwrap();
+    assert_eq!(library["project"], "lib", "{library}");
     assert!(candidates.iter().all(|item| item["extractor"] != "django-schema"), "{candidates:?}");
+    // Nor is one adopted by name, which would write the template's placeholders in place of what explore found.
+    let error = fail(cli(root, &["adopt", "django-schema", "--bookmarks", "0", "--dry-run"]));
+    assert!(
+        error.contains("Not adopting a deprecated built-in") && error.contains("githubnext-projections-django"),
+        "{error}"
+    );
 }
 
 #[test]

@@ -29,6 +29,15 @@ Projections creates every cache directory with mode 700 whatever the umask.
 Anything that fails verification is replaced from the embedded copy rather than
 executed. Deleting the cache is always safe.
 
+The Swift built-ins build their programs from the helpers with your Swift into
+`swift-builds/<version>-<digest>-<toolchain>` beside `helpers`, one directory
+for each CLI build and Swift toolchain, reused until either changes.
+`projections cache prune` removes the builds of older CLI versions (and of other
+builds of the same version) and keeps a newer CLI's. It keeps every toolchain's
+build for the running CLI, because it can't tell a Swift you removed from one on
+another `PATH`. It leaves them alone while another Projections process builds or
+runs a Swift built-in.
+
 ## Extraction cache
 
 Extractions are stored in the same per-user cache directory under

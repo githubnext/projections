@@ -21,6 +21,10 @@ use std::collections::BTreeMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
+mod builds;
+
+pub use builds::{BUILDS, Pruned, prune};
+
 /// Where an installed distribution keeps the Swift extractor SDK's package, relative to its helper directory.
 pub const SDK_ASSET: &str = "helpers/swift-sdk/projections-swift";
 
@@ -38,9 +42,6 @@ pub const MINIMUM_SWIFT: (u64, u64) = (6, 4);
 
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
-
-/// The directory, beside the helper directories in the per-user cache, that holds the programs' build directories.
-const BUILDS: &str = "swift-builds";
 
 /// The build directory in a source checkout, below its `target`.
 const SOURCE_BUILDS: &str = "swift-built-ins";
@@ -63,7 +64,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let mut build = cx.environment(&[]);
     build.insert(SDK_VARIABLE.into(), sdk.to_string_lossy().into_owned());
     let (swift, version) = machine_swift(cx, program.id, &package, &build)?;
-    let builds = builds(cx, &version)?;
+    let (builds, _in_use) = builds(cx, &version)?;
     let swift_build = |extra: &[&str], purpose: &str| {
         cx.tool(swift.to_string_lossy())
             .args(["build", "-c", "release", "--product", program.id, "--package-path"])
@@ -186,11 +187,11 @@ fn version(said: &str) -> Option<(u64, u64)> {
 
 /// The build directory of the programs for the toolchain that said `version`, kept across runs: beside the helper
 /// directory in the per-user cache, named for the helpers and the toolchain, or, in a source checkout, below its
-/// `target`.
-fn builds(cx: &Context, version: &str) -> Result<PathBuf> {
+/// `target`. The lock it comes with keeps `projections cache prune` from removing it until the run ends.
+fn builds(cx: &Context, version: &str) -> Result<(PathBuf, builds::InUse)> {
     let mut hasher = DefaultHasher::new();
     version.hash(&mut hasher);
-    let toolchain = format!("{:016x}", hasher.finish());
+    let toolchain = format!("{:0width$x}", hasher.finish(), width = builds::TOOLCHAIN_DIGITS);
     let directory = match cx.helper_directory()? {
         Some(helpers) => {
             let identity = helpers
@@ -211,8 +212,9 @@ fn builds(cx: &Context, version: &str) -> Result<PathBuf> {
             .join(SOURCE_BUILDS)
             .join(toolchain),
     };
+    let in_use = builds::in_use(directory.parent().context("A build directory has a parent")?)?;
     std::fs::create_dir_all(&directory).with_context(|| format!("Cannot create {}", directory.display()))?;
-    Ok(directory)
+    Ok((directory, in_use))
 }
 
 /// Why `id`'s program failed to `stage` (build or run): the failure it reported, else that it failed, its error the

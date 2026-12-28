@@ -6,6 +6,8 @@ use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
 pub use projections_extractor_sdk::{Program, Trust};
+/// The Swift built-ins' build directories in the per-user cache, which `projections cache prune` trims.
+pub use projections_extractor_swift_runtime::{Pruned as SwiftBuildsPruned, prune as prune_swift_builds};
 
 mod inputs;
 mod phrases;

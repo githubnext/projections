@@ -1691,6 +1691,7 @@ dependencies = [
  "projections-extractor-sql-schema",
  "projections-extractor-swift-package-dependencies",
  "projections-extractor-swift-public-api",
+ "projections-extractor-swift-runtime",
  "projections-extractor-terraform-infrastructure",
  "projections-extractor-terraform-modules",
  "projections-extractor-tetragon-policies",
@@ -2643,6 +2644,7 @@ dependencies = [
  "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

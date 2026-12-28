@@ -628,3 +628,27 @@ test("a key's accessible name gives each table's whole name in a grouped schema,
     assert.equal(name(key), 'Relationship from billing.invoice_lines.tax_rate_id to catalog.tax_rates.id')
   }
 })
+
+test("a table that changes namespace never blinks out the keys it doesn't touch while the others close and open its gaps", async () => {
+  const moved = {
+    ...commerceBefore,
+    entities: commerceBefore.entities.map(entity =>
+      entity.id === 'table:billing.tax_rates' ? {...entity, data: {...entity.data, namespace: 'fulfillment'}} : entity,
+    ),
+  }
+  for (const [a, b] of [
+    [commerceBefore, moved],
+    [moved, commerceBefore],
+  ]) {
+    for (const available of [390, 1600]) {
+      const frameAt = await transitionOf(a, b, available)
+      const steady = frameAt(0)
+        .links.filter(link => ![link.dependent, link.principal].includes('table:billing.tax_rates'))
+        .map(link => link.key)
+      for (let index = 0; index <= 400; index++) {
+        const links = new Map(frameAt(index / 400).links.map(link => [link.key, link.opacity]))
+        for (const key of steady) assert.ok((links.get(key) ?? 0) >= 0.99, `${key} at ${available}px, ${index / 400}: ${links.get(key)}`)
+      }
+    }
+  }
+})

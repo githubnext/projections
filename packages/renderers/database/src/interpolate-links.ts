@@ -4,10 +4,10 @@ import {lerp, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
 import {sideX, turnRoom, type LinkShape} from './links.js'
 import {isBracket} from './brackets.js'
-import {cardsMoved} from './groups.js'
+import {cardsMoved, movesNamespace} from './groups.js'
 import {drawnRoute, linkMorph, morphAt, type LinkMorph} from './link-morph.js'
 import {linkMorphStaysClear} from './link-clearance.js'
-import type {SchemaPoint} from './schema.js'
+import type {SchemaLayout, SchemaPoint} from './schema.js'
 import {nearest, type Placed, type Stage, type Staged} from './interpolate.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {presenceStatus} from '@githubnext/projections-renderer-kit/policy'
@@ -38,7 +38,13 @@ function morphBetween(staged: Staged, key: string, from: number, to: number, sel
     const morph = a && b ? linkMorph(a, b) : undefined
     const link = staged.models[from]?.links.find(item => item.key === key)
     const ends = link ? [link.dependent, link.principal] : []
-    const clear = morph && linkMorphStaysClear(morph, [staged.layouts[from]!, staged.layouts[to]!], self, ends)
+    // A card that changes namespace doesn't slide between its boxes: it fades out before the others move and in after
+    // (`cardsMoved`), so a morph keeps clear of where it is drawn, not of a path it never takes.
+    const [before, after] = [staged.models[from], staged.models[to]]
+    const still = (layout: SchemaLayout) => ({
+      tables: new Map([...layout.tables].filter(([card]) => !movesNamespace(before, after, card))),
+    })
+    const clear = morph && linkMorphStaysClear(morph, [still(staged.layouts[from]!), still(staged.layouts[to]!)], self, ends)
     staged.morphs.set(id, clear ? morph : null)
   }
   return staged.morphs.get(id) ?? undefined

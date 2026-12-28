@@ -5,6 +5,9 @@ using System.Collections.Generic;
 
 namespace Lib;
 
+public ref struct StackValue { public int F; }
+public struct StackResource { public void Dispose() { } }
+
 // Tuple element names: (x, y) here, (a, b) in A.
 public static class TupleMethodParameter { public static void M((int x, int y) p) { } }
 public class TupleConstructorParameter { public TupleConstructorParameter((int x, int y) p) { } }
@@ -51,6 +54,30 @@ public class GenericNested<U>
     public class A { public class B { public class C { public static U M() => default; } } }
 }
 
+// Generic parameters renamed so that a name keeps its text but moves to another place: A to the second position, T
+// from the type's list to the method's. GenericSlotKeep renames A to T in place, as the control.
+public class GenericSlotMove<T, A> { public A Get(T p) => default; }
+public class GenericSlotMoveProperty<T, A> { public A Value { get; set; } }
+public class GenericScopeMove<V> { public T Read<T>() => default; }
+public class GenericSlotKeep<T, B> { public T Get(T p) => p; }
+
+// A generic parameter named like the global type Item (Global.cs): Item renamed to T while the member keeps returning
+// global::Item, and Item kept while the member returns it instead of global::Item. Both texts read `Item` throughout.
+public class GenericGlobalRename<T> { public Item Get() => new Item(); }
+public class GenericGlobalCapture<Item> { public Item Get() => default; }
+
+// Generic parameters renamed so that a supertype or a constraint keeps its text but names another place: `A` moves
+// from the first position to the second. GenericBaseKeep and GenericConstraintKeep rename A in place, as the controls.
+public interface IGenericMarker<T> { }
+public class GenericBaseMove<T, A> : List<A> { }
+public class GenericInterfaceMove<T, A> : IGenericMarker<A> { }
+public class GenericConstraintMove<T, A> where A : IEquatable<A> { }
+public static class GenericMethodConstraintMove { public static void M<T, A>() where A : IEquatable<A> { } }
+public class GenericBaseKeep<T> : List<T> { }
+public class GenericConstraintKeep<T> where T : IComparable<T> { }
+// A constraint that reads `notnull` throughout: a generic parameter named notnull here, the keyword in A.
+public class GenericKeywordConstraintMove<@notnull, T> where T : @notnull { }
+
 // dynamic and object, swapped from A.
 public static class DynamicReturn { public static object M() => "text"; }
 public static unsafe class DynamicPointerParameter { public static void M(delegate*<dynamic, void> p) { } }
@@ -63,3 +90,9 @@ public abstract unsafe class ConventionOrderAbstract { public abstract void M(de
 
 // Control: long here, int in A.
 public static class ControlReturn { public static long M() => 1; }
+
+// `scoped` parameters: removed from ScopedRemoved, added to the others, which A declares without it.
+public static class ScopedRemoved { public static Span<int> Make(ref int x) => default; }
+public static class ScopedAdded { public static Span<int> Make(scoped ref int x) => default; }
+public abstract class ScopedAddedAbstract { public abstract Span<int> Make(scoped ref int x); }
+public interface IScopedAdded { Span<int> Make(scoped ref int x); }

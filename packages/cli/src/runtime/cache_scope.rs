@@ -3,7 +3,10 @@
 
 use super::Runner;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, path::Path};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 impl Runner {
     /// Points `environment` at the caches the extraction of `definition` gets, names its extractor cache in `request`
@@ -55,5 +58,37 @@ impl Runner {
             location,
             projection: custom.then_some(projection),
         }
+    }
+
+    /// The `projections` Python module's directory, unpacked in this runner's
+    /// cache. A cache that can't hold it never fails an extraction: the module
+    /// is then missing, and an extractor that imports it says so.
+    pub(super) fn python_module(&self) -> Option<PathBuf> {
+        crate::python::directory_in(&self.cache_base().ok()?).ok()
+    }
+
+    /// The directory of `@githubnext/projections-sdk/extractor` for Node, unpacked
+    /// in this runner's cache; like [`Self::python_module`], never a failure.
+    pub(super) fn node_module(&self) -> Option<PathBuf> {
+        crate::node::directory_in(&self.cache_base().ok()?).ok()
+    }
+
+    /// The Java extractor SDK's jar ([`crate::java::jar_in`]), unpacked in this runner's cache, when a custom
+    /// extractor's `argv` takes it on its class path ([`crate::java::takes_class_path`]) and the launcher options its
+    /// `environment` passes name none, or the failure that says this CLI was built without it. Interim,
+    /// `.decisions/0091-sdks-bundled-until-their-registry-publishes.md`.
+    pub(super) fn java_sdk(
+        &self,
+        custom: bool,
+        argv: &[String],
+        environment: &BTreeMap<String, String>,
+    ) -> anyhow::Result<Option<PathBuf>> {
+        use anyhow::Context as _;
+        let options = environment.get(crate::java::OPTIONS_VARIABLE).map(String::as_str);
+        if !custom || !crate::java::takes_class_path(argv) || crate::java::options_name_class_path(options) {
+            return Ok(None);
+        }
+        let jar = crate::java::jar_in(self.cache_base().ok().as_deref())?.context(crate::java::MISSING)?;
+        Ok(Some(jar))
     }
 }

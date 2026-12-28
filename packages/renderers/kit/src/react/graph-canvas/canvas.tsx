@@ -2,17 +2,21 @@
 import {use, useEffect, useMemo, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusParts} from '../../emphasis.js'
+import {statusLine, statusParts, type StatusPart} from '../../emphasis.js'
 import {createGraphTransition} from '../../graph-transition/create.js'
 import type {GraphTransition} from '../../graph-transition.js'
 import {cardWidthRange, entityKindLine} from '../../card-text.js'
 import {graphCardWidth} from '../../card-width.js'
 import {hasIcon} from '../../card-icons.js'
 import {usePaintGate} from '../shell/frame.js'
+import {inKitWords, useKitMessages} from '../messages.js'
+import type {KitMessages} from '../../messages.js'
 import {diffCardText} from '../../diff-card/text.js'
 import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {relationshipFieldLines} from '../../graph-canvas/relationship-fields.js'
+import {entityFieldLines} from '../../graph-canvas/presented-lines.js'
+import {cardPresentation} from '../../graph-canvas/presented-facts.js'
 import {graphEntityLimit, type GraphCanvasProps} from './props.js'
 import {useStillActions} from './still-actions.js'
 import {bandMetrics, cssPrecision, defaultTextSize, focusedEntityLimit, expanderGap} from '../../constants.js'
@@ -34,6 +38,7 @@ import {
 } from './card-growth.js'
 import {useMassFolds} from './mass-folds.js'
 import {compactCards} from './compact-cards.js'
+import {boundaryHeadingWidths} from './boundary-headings.js'
 import {useNeighbourGroups} from './neighbour-groups.js'
 import {useIdenticalGroups} from './identical-groups.js'
 import {isMassFold} from '../../mass-fold.js'
@@ -43,6 +48,11 @@ import {isIdenticalGroup} from '../../change-groups/model.js'
 import {DefinedFieldPhrases, useKindLabel} from '../kind-nouns.js'
 import {statusNode, useSettledCallbacks} from './settled-callbacks.js'
 
+/** A status's parts as the footer draws them, one line in `messages` (`statusLine`), so a card is sized for that line. */
+function drawnLine(parts: readonly StatusPart[], messages: KitMessages): StatusPart[] {
+  const line = statusLine(parts, messages)
+  return line ? [line] : []
+}
 /**
  * The room a row's card keeps at the right of its kind line for its expander, when it has one (see `EntityCard`): on
  * top of what its text needs, even at the widest text width (`cardWidthRange`).
@@ -105,6 +115,7 @@ export function GraphCanvas(props: GraphCanvasProps) {
  */
 function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasProps}) {
   const {model, schedule, comparing, visibleIds} = props
+  const messages = useKitMessages()
   // Under the Changes scope the model is a view of the whole one, which a renderer's own `source` (its input model) is
   // in All: Changes and All are views of one document, so the drawing stays while the other is laid out, and moves to it.
   const source = props.scope?.all ?? props.source
@@ -128,11 +139,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   const phrase = use(DefinedFieldPhrases)
   const fields = useMemo(() => {
     if (!diff) return undefined
-    const lines = new Map<string, readonly FieldLine[]>()
-    for (const row of model.entities) {
-      const found = row.status === 'modified' ? changedFields?.(row) : undefined
-      if (found !== undefined && found.length > 0) lines.set(row.id, found)
-    }
+    const lines = entityFieldLines(model, changedFields)
     // The modified relationships into each card follow its own changes.
     if (changedRelationshipFields !== false) {
       for (const [id, found] of relationshipFieldLines(model, changedRelationshipFields, phrase)) {
@@ -167,6 +174,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     props.kindLine,
     props.kindLabel,
     props.detail,
+    props.detailField,
     props.metrics,
     props.prose,
     props.labelRuns,
@@ -186,6 +194,11 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // Compact cards keep their own one-line size in every layout, and leave the other cards' shared width alone.
   const compact = useMemo(() => compactCards(model, text.props, textScale), [model, text, textScale])
   const sized = useMemo(() => model.entities.filter(row => !compact.has(row.id)), [model, compact])
+  // A boundary is laid out at least as wide as its heading needs, so the heading stays inside its outline.
+  const headings = useMemo(
+    () => (compound === false ? undefined : boundaryHeadingWidths(model, text.props, textScale)),
+    [compound, model, text, textScale],
+  )
   const cards = useMemo(() => {
     if (!diff) return undefined
     const {kindLine, kindLabel, detail, method, describeStatus} = text.props
@@ -198,13 +211,17 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
         kind: kindLine?.(entity) ?? entityKindLine(entity.kind, kindLabel?.(entity.kind)),
         icon: hasIcon(row, icon),
         detail,
+        detailField: text.props.detailField,
         metrics: text.props.metrics,
+        // A presentation field's metric or detail reads as unchanged.
+        presentation: cardPresentation(text.props.model, row),
         // Each revision's label run by run, in the fonts the other comparison modes draw it in.
         labelRuns: runsOf,
         method,
         labelLines: text.props.labelLines,
         fields: fields?.get(row.id),
-        status: describeStatus?.(statusNode(row)) ?? statusParts(row),
+        // Measured in the words the footer draws.
+        status: drawnLine(inKitWords(describeStatus?.(statusNode(row)) ?? statusParts(row, messages), messages), messages),
         statusFit: text.props.statusFit,
         change: row,
         textScale,
@@ -215,7 +232,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     // The graph's cards share the width the widest needs, and their text wraps to it.
     const width = Math.max(cardWidthRange.min, badgeWidth, ...sized.map(row => card(row).width))
     return new Map(sized.map(row => [row.id, card(row, width)]))
-  }, [diff, sized, fields, textScale, badgeWidth, icon, text])
+  }, [diff, sized, fields, textScale, badgeWidth, icon, text, messages])
   // Hubs grow so the relationships into them keep apart (see `fanInWidths`); otherwise the cards keep one width and
   // line up in columns.
   const {subtitle} = props
@@ -223,7 +240,9 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     const own = [...compact].map(([id, card]) => [id, card.width] as const)
     if (cards) return new Map([...fanInWidths(model, new Map([...cards].map(([id, card]) => [id, card.width])), orientation), ...own])
     const {kindLine, kindLabel, detail, prose, labelRuns, method, describeStatus} = text.props
-    const status = describeStatus && ((row: EntityChange<Entity>) => describeStatus(statusNode(row)))
+    // Measured in the words the footer draws.
+    const status = (row: EntityChange<Entity>) =>
+      drawnLine(inKitWords(describeStatus?.(statusNode(row)) ?? statusParts(row, messages), messages), messages)
     const statusFit = text.props.statusFit
     const rowText = {
       kindLine,
@@ -246,10 +265,10 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       ...sized.map(row => graphCardWidth(row, rowText) + expanderRoom(text.props, row)),
     )
     return new Map([...fanInWidths(model, new Map(sized.map(row => [row.id, width] as const)), orientation), ...own])
-  }, [cards, compact, model, sized, comparing, textScale, badgeWidth, orientation, icon, labelLines, text])
+  }, [cards, compact, model, sized, comparing, textScale, badgeWidth, orientation, icon, labelLines, text, messages])
   // Cards grow for their badge rows, their label's wrapped lines and their subtitle's lines.
   const badgeRows = useMemo(
-    () => (badges ? badgeGrowth(model.entities, badges, widths, textScale) : undefined),
+    () => (badges ? badgeGrowth(model.entities, badges, widths, textScale, row => cardPresentation(model, row)) : undefined),
     [badges, model, widths, textScale],
   )
   const subtitleRows = useMemo(
@@ -284,8 +303,23 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   // Routes drawn in different colors (`relationshipColor`) never share a port or a trunk.
   const {relationshipColor} = props
   const inputs = useMemo(
-    () => [model, schedule, orientation, compound, include, junctions, diff, cards, compact, widths, grow, held, relationshipColor],
-    [model, schedule, orientation, compound, include, junctions, diff, cards, compact, widths, grow, held, relationshipColor],
+    () => [
+      model,
+      schedule,
+      orientation,
+      compound,
+      include,
+      junctions,
+      diff,
+      cards,
+      compact,
+      widths,
+      headings,
+      grow,
+      held,
+      relationshipColor,
+    ],
+    [model, schedule, orientation, compound, include, junctions, diff, cards, compact, widths, headings, grow, held, relationshipColor],
   )
   const [laid, setLaid] = useState<Laid>()
   useEffect(() => {
@@ -300,6 +334,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
       footer: comparing,
       ...(grow ? {grow} : {}),
       ...(compact.size ? {heights: new Map([...compact].map(([id, card]) => [id, card.height]))} : {}),
+      ...(headings ? {headings} : {}),
       ...(held ? {held} : {}),
       ...(diff ? {diffOnly: {heights}} : {}),
       ...(relationshipColor ? {drawn: relationshipColor} : {}),
@@ -328,6 +363,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
     cards,
     compact,
     widths,
+    headings,
     grow,
     comparing,
     held,
@@ -392,7 +428,7 @@ function Canvas({props, latest}: {props: GraphCanvasProps; latest: GraphCanvasPr
   ) : (
     <div className="graph-container">
       <div className="graph-loading" role="status" aria-busy="true">
-        <span>Laying out the graph…</span>
+        <span>{messages['graph.laying-out']}</span>
       </div>
     </div>
   )

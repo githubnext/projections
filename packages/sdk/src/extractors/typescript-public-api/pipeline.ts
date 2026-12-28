@@ -9,7 +9,7 @@ import {
   evidence,
   exportedSymbols,
   extraction,
-  ExtractorFailure,
+  ExtractorError,
   foundPackage,
   hasRuntimeSurface,
   id,
@@ -311,7 +311,7 @@ function failed(analysis: Analysis, error: unknown): unknown {
   const {project, scoped} = analysis
   if (!project.errors.length || !(error instanceof Error) || error instanceof StageFailure) return error
   const failure = analysisFailure(project, project.errors, scoped)
-  return new ExtractorFailure(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
+  return new ExtractorError(failure.summary, failure.first, `${error.message}\n${failure.message}`, {cause: error})
 }
 
 /**
@@ -374,8 +374,8 @@ function judged(api: Api, context: ApiContext): Warned<Extraction> {
   return warnings.length ? {...result, warnings} : result
 }
 
-/** Run a composition over one analysis: the extraction, with the errors it tolerates as warnings beside it. */
-export function run(analysis: Analysis, pipeline: Pipeline<Api>): Promise<Warned<Extraction>> {
+/** Build a composition over one analysis: the extraction, with the errors it tolerates as warnings beside it. */
+export function build(analysis: Analysis, pipeline: Pipeline<Api>): Promise<Warned<Extraction>> {
   return inTurn(async () => {
     selectTypeScript(analysis.compiler)
     return runNow(analysis, pipeline)

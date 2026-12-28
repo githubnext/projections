@@ -2,7 +2,7 @@
 // `@githubnext/projections-sdk/extractors/typescript-public-api` (packages/sdk/src/extractors/typescript-public-api)
 // composes into its stages and publishes. Internal: the SDK bundles it.
 export {selectTypeScript} from '../compiler.js'
-export {ExtractorFailure, failureOf} from '../report.js'
+export {ExtractorError, failureOf} from '../report.js'
 export type {Diagnostic, Warned} from '../report.js'
 export {extraction} from '../shared.js'
 export type {ExtractorContext} from '../shared.js'
@@ -25,7 +25,7 @@ export {child, code, evidence, id, inputs, native, slash, sort} from '../typescr
 export type {Package, Project} from '../typescript/model.js'
 export {entryModule, entrySource} from '../typescript/modules.js'
 export {patternMatches} from '../typescript/patterns.js'
-export {textOrder} from '../typescript/printing.js'
+export {privateNames, textOrder} from '../typescript/printing.js'
 export {
   analysisFailure,
   ignoredTypes,

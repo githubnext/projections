@@ -5,7 +5,7 @@
 // bundles this module too, so it imports nothing a self-contained helper can't hold.
 export {Context, Graph, Pipeline} from '../../extractor/pipeline.ts'
 export type {Edge, Node, Stage} from '../../extractor/pipeline.ts'
-export {child, ExtractorFailure, failureOf} from '@githubnext/projections-typescript-support/api'
+export {child, ExtractorError, failureOf} from '@githubnext/projections-typescript-support/api'
 export type {
   Diagnostic,
   Entity,
@@ -39,6 +39,7 @@ export {strippedExport} from './internal-exports.ts'
 export {withoutInternalEnumMembers} from './internal-enums.ts'
 export type {Tag} from './conventions.ts'
 export {
+  build,
   declarations,
   declare,
   defaults,
@@ -51,7 +52,6 @@ export {
   exportsStage,
   extract,
   members,
-  run,
   SCHEMA,
   stripInternal,
   TYPESCRIPT_PUBLIC_API,

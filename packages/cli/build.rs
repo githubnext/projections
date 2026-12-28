@@ -120,13 +120,39 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-go",
             "The Go SDK module, the Go built-ins' programs",
         ),
-        ("helpers/python", "../extractors/django-models/helper", "The Django helper"),
+        // Interim, until the Python extractors publish to PyPI (.decisions/0061-python-extractors-bundled-until-pypi.md).
         (
-            "helpers/python-public-api",
-            "../extractors/python-api/helper",
-            "The Python public API helper",
+            "helpers/python-sdk/projections",
+            "../cli/python/projections",
+            "The Python SDK's module, which the Python built-ins' programs import",
         ),
-        ("helpers/spring", "../extractors/spring-beans/helper", "The Spring helper source"),
+        (
+            "helpers/python-extractors/cmd",
+            "../extractors/sdk-python/cmd",
+            "The Python built-ins' programs",
+        ),
+        (
+            "helpers/python-extractors/django/projections_django",
+            "../extractors/sdk-python/django/projections_django",
+            "The Django built-ins' library (django-schema's, with its helper, and django-migrations')",
+        ),
+        (
+            "helpers/python-extractors/python/projections_python",
+            "../extractors/sdk-python/python/projections_python",
+            "The Python built-ins' library, with python-public-api's helper",
+        ),
+        (
+            "helpers/java-programs",
+            "../extractors/sdk-java/cmd/publish",
+            // Interim, until the Java extractors publish to Maven Central (.decisions/0063-java-extractors-bundled-until-maven-central.md).
+            "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
+        ),
+        (
+            "helpers/java-sdk",
+            "../extractors/sdk-java/extractor/publish",
+            // Interim, until the Java extractor SDK publishes to Maven Central (.decisions/0091-sdks-bundled-until-their-registry-publishes.md).
+            "The Java extractor SDK's jar, which a custom Java extractor runs with (node packages/extractors/sdk-java/scripts/publish.mjs, with a JDK 22 or newer)",
+        ),
         (
             "helpers/dotnet",
             "../extractors/dotnet-support/helper/publish",

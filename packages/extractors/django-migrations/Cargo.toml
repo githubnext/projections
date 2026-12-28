@@ -8,11 +8,11 @@ rust-version.workspace = true
 
 [dependencies]
 anyhow = "1"
-projections-extractor-django = { path = "../django" }
+projections-extractor-python-support = { path = "../python-support" }
 projections-extractor-sdk = { path = "../sdk" }
+regex = "1"
 serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [dev-dependencies]
-projections-engine = { path = "../../engine" }
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }
 tempfile = "3"

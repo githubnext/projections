@@ -22,6 +22,9 @@ module GitHubNext
         # What a failure's summary says of it: the SDK's words alone, a frozen copy, so text added to the message the
         # error was raised with never reaches a summary.
         @words = words.dup.freeze
+        # The message as raised, a frozen copy, so a summary still finds it where a wrapper quoted it once text was
+        # added to the message since.
+        @raised = message.dup.freeze
       end
     end
 

@@ -70,6 +70,25 @@ class ToolsTest < Minitest::Test
     refute_includes Projections.const_get(:FailureSummary).of(error), "s3cr3t-token"
   end
 
+  def test_a_tool_failures_output_stays_out_of_a_wrapper_that_quoted_it_before_its_message_grew
+    program, arguments = Fixtures.ruby('$stderr.print "s3cr3t-token"; exit 3')
+    error = assert_raises(Projections::ToolFailedError) { Fixtures.request(@root).run(program, arguments) }
+    wrapper = begin
+      begin
+        raise error
+      rescue Projections::ToolFailedError => failed
+        raise RuntimeError, "Cannot fetch: #{failed.message}"
+      end
+    rescue RuntimeError => wrapped
+      wrapped
+    end
+    error.message << " (retried)"
+
+    summary = Projections.const_get(:FailureSummary).of(wrapper, :messages)
+    refute_includes summary, "s3cr3t-token"
+    assert summary.start_with?("Cannot fetch"), summary
+  end
+
   def test_a_tool_whose_quiet_child_holds_stdin_fails_when_it_writes_too_much
     child = 'spawn(RbConfig.ruby, "-e", "sleep 20", out: File::NULL, err: File::NULL)'
     program, arguments = Fixtures.ruby("#{child}; loop { $stdout.write(\"x\" * 65_536) }")

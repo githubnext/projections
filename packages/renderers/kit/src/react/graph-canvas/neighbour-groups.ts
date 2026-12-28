@@ -6,7 +6,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {GraphAnchor, GraphCanvasProps} from './props.js'
 import {isNeighbourGroup} from '../../scope-neighbourhood.js'
 import type {ComparisonModel} from '../../model.js'
-import {formatKitMessage, kitWord} from '../../messages.js'
+import {formatKitMessage, kitWord, type KitMessages} from '../../messages.js'
 import {useKitMessages} from '../messages.js'
 
 /**
@@ -51,10 +51,7 @@ export function useNeighbourGroups(props: GraphCanvasProps): GraphCanvasProps {
       syntheticAction: (entity: Entity) => {
         if (!isNeighbourGroup(entity.id)) return syntheticAction?.(entity)
         const open = entity.data?.open === true
-        // An open group is named by its closed label, without the English list's lead (`fold.unchanged-kinds`).
-        const label = open
-          ? formatKitMessage('fold.hide', {label: kitWord(entity.label.replace(/^Unchanged: /u, ''))}, messages)
-          : formatKitMessage('fold.show', {label: kitWord(entity.label)}, messages)
+        const label = open ? hideLabel(entity, messages) : formatKitMessage('fold.show', {label: kitWord(entity.label)}, messages)
         return {label, expanded: open}
       },
       compact: (row: EntityChange<Entity>) => isNeighbourGroup(row.id) || (compact?.(row) ?? false),
@@ -82,4 +79,11 @@ export function useNeighbourGroups(props: GraphCanvasProps): GraphCanvasProps {
 /** Whether a model draws a row: one of its entities or relationships. */
 function draws(model: ComparisonModel, id: string): boolean {
   return model.entities.some(row => row.id === id) || model.relationships.some(row => row.id === id)
+}
+
+/** What an open group's control says: its card's `data.hide`, worded whole when it was made, else `Hide` and its label. */
+function hideLabel(entity: Entity, messages: KitMessages): string {
+  const hide = entity.data?.hide
+  if (typeof hide === 'string') return hide
+  else return formatKitMessage('fold.hide', {label: kitWord(entity.label)}, messages)
 }

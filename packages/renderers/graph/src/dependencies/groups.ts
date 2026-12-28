@@ -19,18 +19,15 @@ export function namedGroups(
   if (!scope || groups === undefined || groups.size === 0) return model
   const rows = new Map(scope.all.entities.map(row => [row.id, row]))
   const labels = new Map(
-    [...groups].map(([id, group]) => [
-      id,
-      foldLabel(
-        group.members.flatMap(member => rows.get(member) ?? []),
-        displayKind,
-        noun,
-      ),
-    ]),
+    [...groups].map(([id, group]) => {
+      const members = group.members.flatMap(member => rows.get(member) ?? [])
+      return [id, {label: foldLabel(members, displayKind, noun), hide: foldLabel(members, displayKind, noun, true)}] as const
+    }),
   )
+  // Its label, and what its control says while it is open (`data.hide`), in the graph's words.
   const named = <E extends Entity>(entity: E): E => {
-    const label = labels.get(entity.id)
-    return label === undefined ? entity : {...entity, label}
+    const words = labels.get(entity.id)
+    return words === undefined ? entity : {...entity, label: words.label, data: {...entity.data, hide: words.hide}}
   }
   // The card's rows, and the revisions its links are named from (`relationshipName`).
   const entities = model.entities.map(row => {

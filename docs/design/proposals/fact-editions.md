@@ -298,17 +298,20 @@ extraction as unknown instead would turn every comparison against an old base
 into `unknown`. The case ends as soon as that writer stamps its editions, and
 the SDKs stamp them for it.
 
-**Vocabularies for old extractions.** The ecosystem vocabulary is resolved once
-per comparison, for both sides and for both change detection and compatibility,
-the way `api-compatibility` resolves the ecosystem today: the comparison's
-`ecosystem` option, otherwise the sides' `metadata.ecosystem`, and none when the
-two sides declare different ones. The Engine resolves it, records it in the
-comparison and reads it back from there, so integrity and a saved comparison's
-replay use the same vocabulary. Both sides' native facts then follow it, so an
-untyped base's `refLike: false` and a typed head that leaves it out are equal. A
-side that doesn't declare the resolved vocabulary, stamped or not, reads for it
-as an extraction without editions does: edition 1, and a later fact known only
-where the item writes it.
+**Which vocabulary.** The ecosystem vocabulary is resolved once per comparison,
+for both sides and for both change detection and compatibility. The comparison's
+`ecosystem` option comes first, as it does in `api-compatibility` today.
+Otherwise each side names its ecosystem by the ecosystem vocabulary it lists in
+`vocabularies`, or, for a side that lists none, such as an old extraction, by
+its `metadata.ecosystem`. When the sides name the same one, it resolves; when
+they name different ones, none does, and when one names none, the other's
+resolves. The Engine resolves it, records it in the comparison and reads it back
+from there, so integrity and a saved comparison's replay use the same
+vocabulary. Both sides' native facts then follow it, so an untyped base's
+`refLike: false` and a typed head that leaves it out are equal. A side that
+doesn't declare the resolved vocabulary, stamped or not, reads for it as an
+extraction without editions does: edition 1, and a later fact known only where
+the item writes it.
 
 Native keys outside any resolved vocabulary, because none resolves or because a
 third-party extractor writes keys the vocabulary doesn't declare, stay open

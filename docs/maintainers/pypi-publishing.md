@@ -110,14 +110,15 @@ The publish job, in the `pypi` environment:
    registry.
 3. **Asks PyPI which files it has.** A file PyPI has with the release's bytes is
    left as it is, so rerunning is safe; one with other bytes stops the publish.
-4. **Mints a token with trusted publishing.** It checks PyPI expects the
-   audience `pypi`, then exchanges the job's OIDC token for a PyPI API token
-   that lasts 15 minutes, once for each distribution, each with an OIDC token of
-   its own: an exchange turns at most one pending trusted publisher into a
-   project's, and a token covers every project its publisher has, so the last
-   token covers all three, on the first release too, which creates them. No key
-   is stored.
-5. **Uploads each missing file**, the SDK first, with twine.
+4. **Mints a token with trusted publishing** for each project with a missing
+   file, before uploading it. It checks PyPI expects the audience `pypi`, then
+   exchanges an OIDC token of the job's for a PyPI API token that lasts 15
+   minutes; PyPI accepts each OIDC token once. An exchange creates the project
+   of the pending trusted publisher it matches, if there is one. No key is
+   stored.
+5. **Uploads each missing file**, the SDK first, with twine. At the first file
+   PyPI refuses, it stops and says so; what it uploaded stays, and running it
+   again skips it.
 
 Before any of this, once publishing is configured, the workflow checks the
 `pypi` environment as release-approval checks `release`: it must exist, require
@@ -140,26 +141,32 @@ These steps are the owner's, once.
    either setting differs: GitHub would create a missing environment
    unprotected, and a trusted publisher names no branch, so without the tag rule
    a branch that edits the workflow could publish.
-3. **Add a pending trusted publisher for each distribution.** On PyPI, under
-   **Your projects** → **Publishing** (or the organization's), add a GitHub
-   Actions publisher for each of `githubnext-projections`,
-   `githubnext-projections-django` and `githubnext-projections-python`, all
-   alike:
+3. **Add a pending trusted publisher for `githubnext-projections`.** On PyPI,
+   under **Your projects** → **Publishing** (or the organization's), add a
+   GitHub Actions publisher for the project `githubnext-projections`:
    - Owner: `githubnext`
    - Repository name: `projections`
    - Workflow name: `publish-pypi.yml` (the file name only, not `release.yml`)
    - Environment name: `pypi`
 
    A pending publisher creates its project on the first publish, so no project
-   needs to exist first, and no API token is ever made. Once a project exists,
-   its publisher is under the project's **Publishing** settings.
+   needs to exist first, and no API token is ever made. PyPI holds only one
+   pending publisher for a repository, workflow and environment at a time
+   ([pypi/warehouse#16920](https://github.com/pypi/warehouse/issues/16920)), so
+   the three projects are created one run at a time (step 5).
 
 4. **Turn the workflow on.** Set the repository variable `PYPI_PUBLISHING` to
    `trusted` (Settings → Secrets and variables → Actions → Variables). No key or
    secret is stored.
-5. **Publish the current release.** From the Actions tab, run **Publish PyPI
-   distributions** for the current release tag. Later releases publish on their
-   own.
+5. **Publish the current release, one project at a time.** From the Actions tab,
+   run **Publish PyPI distributions** for the current release tag. It creates
+   `githubnext-projections` and uploads its files, then stops at
+   `githubnext-projections-django`, which PyPI doesn't trust yet. Add a pending
+   publisher like step 3's for `githubnext-projections-django` and run it again,
+   then for `githubnext-projections-python` and run it once more; each run
+   leaves what is already on PyPI as it is. A created project's publisher is
+   then under its own **Publishing** settings, the same publisher for all three.
+   Later releases publish all three in one run, on their own.
 
 Once the distributions are on PyPI, the CLI's interim bridge to the Python
 extractors and its bundled SDK can go, and definitions can name the libraries

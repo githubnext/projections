@@ -263,11 +263,12 @@ jobs:
           audience=pypi
           served=$(curl -sS --retry 3 -A "$agent" https://pypi.org/_/oidc/audience | jq -r '.audience // empty') || served=
           [ "$served" = "$audience" ] || fail 'Unexpected audience' "PyPI expects the audience '$served', not $audience."
-          # One exchange for each distribution, each with an OIDC token of its own (PyPI accepts a token once): an
-          # exchange turns at most one pending trusted publisher into a project's, and every token covers each project
-          # the publisher has, so the last covers all three, also on the first release, which creates them.
-          token=
-          for _ in 1 2 3; do
+          # A token for each project in turn, each from an OIDC token of its own (PyPI accepts one once). An exchange
+          # creates the project of the pending trusted publisher it matches, if there is one, and the token covers every
+          # project the publisher has. PyPI holds one pending publisher per workflow and environment, so the first
+          # release creates the projects one run at a time (docs/maintainers/pypi-publishing.md).
+          mint() {
+            local oidc minted
             oidc=$(curl -sS --retry 3 -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
               "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$audience" | jq -r '.value // empty') || oidc=
             [ -n "$oidc" ] || fail 'No OIDC token' "GitHub issued no OIDC token for $audience."
@@ -277,10 +278,18 @@ jobs:
             [ -n "$token" ] \
               || fail 'No trusted publisher' "PyPI minted no token: $(jq -c '.errors // .' <<< "$minted" 2> /dev/null || true). Each project's trusted publisher must name this repository, publish-pypi.yml and the pypi environment (docs/maintainers/pypi-publishing.md)."
             echo "::add-mask::$token"
-          done
+          }
+          current=
           for upload in "${uploads[@]}"; do
+            name=$(basename "$upload")
+            project=${name%%-*}
+            project=${project//_/-}
+            if [ "$project" != "$current" ]; then
+              mint
+              current=$project
+            fi
             TWINE_USERNAME=__token__ TWINE_PASSWORD="$token" "$TWINE" -m twine upload --non-interactive \
               --disable-progress-bar --repository-url https://upload.pypi.org/legacy/ "$upload" \
-              || fail 'PyPI refused a distribution' "PyPI refused $(basename "$upload")."
-            echo "Published $(basename "$upload") to PyPI."
+              || fail 'PyPI refused a distribution' "PyPI refused $name. If $project isn't on PyPI yet, add its pending trusted publisher, which PyPI takes only once the previous project's has created it, then run this workflow again; what is on PyPI already is left as it is (docs/maintainers/pypi-publishing.md)."
+            echo "Published $name to PyPI."
           done

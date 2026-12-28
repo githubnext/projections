@@ -1173,18 +1173,18 @@ process.exit(Number(process.env.TWINE_STATUS || 0))
     fresh.calls.some(call => call.url === 'https://oidc.example/token?for=job&audience=pypi'),
     'its own audience',
   )
-  assert.equal(fresh.mints.length, 3, 'one exchange for each distribution, each with an OIDC token of its own')
+  assert.equal(fresh.mints.length, 3, 'a token for each project, each from an OIDC token of its own')
   assert.equal(new Set(fresh.mints).size, 3)
   assert.deepEqual(
     fresh.uploads.map(upload => upload.args.at(-1)),
     files.map(file => `dist/${file}`),
     'every file, the SDK first',
   )
-  for (const upload of fresh.uploads) {
+  for (const [at, upload] of fresh.uploads.entries()) {
     assert.deepEqual(upload.args.slice(0, 3), ['-m', 'twine', 'upload'])
     assert.equal(upload.args[upload.args.indexOf('--repository-url') + 1], 'https://upload.pypi.org/legacy/')
     assert.equal(upload.user, '__token__')
-    assert.equal(upload.token, `pypi-for-${fresh.mints.at(-1)}`, 'the last token, which covers every project')
+    assert.equal(upload.token, `pypi-for-${fresh.mints[Math.floor(at / 2)]}`, "its project's token, minted before its upload")
   }
 
   const everything = Object.fromEntries(
@@ -1207,6 +1207,7 @@ process.exit(Number(process.env.TWINE_STATUS || 0))
     files.slice(1).map(file => `dist/${file}`),
     "only what PyPI hasn't",
   )
+  assert.equal(partial.mints.length, 3, "a token for each project with a file PyPI hasn't")
 
   for (const [why, options] of [
     ['other bytes on PyPI', {env: {EXISTING: JSON.stringify({'githubnext-projections': [200, {[files[0]]: '0'.repeat(64)}]})}}],
@@ -1224,8 +1225,10 @@ process.exit(Number(process.env.TWINE_STATUS || 0))
     const failed = await run(why.replaceAll(' ', '-'), options)
     assert.equal(failed.code, 1, `${why}: ${failed.output}`)
     assert.match(failed.output, /Nothing (?:more )?was published/u, why)
-    if (why === 'refused') assert.equal(failed.uploads.length, 1, 'it stops at the first file PyPI refuses')
-    else assert.deepEqual(failed.uploads, [], why)
+    if (why === 'refused') {
+      assert.equal(failed.uploads.length, 1, 'it stops at the first file PyPI refuses')
+      assert.match(failed.output, /add its pending trusted publisher/u, 'saying how the first release creates the projects')
+    } else assert.deepEqual(failed.uploads, [], why)
   }
   const audience = await run('audience-checked', {env: {AUDIENCE: 'registry.example'}})
   assert.equal(

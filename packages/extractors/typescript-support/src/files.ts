@@ -33,9 +33,9 @@ function understoodFailure(error: unknown): (Error & Understood) | undefined {
 function exact(value: unknown): unknown {
   if (typeof value === 'bigint') return {exactNumber: value.toString()}
   else if (Array.isArray(value)) return value.map(exact)
-  else if (typeof value === 'object' && value !== null)
+  else if (typeof value === 'object' && value !== null) {
     return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, exact(item)]))
-  else return value
+  } else return value
 }
 
 /** Run `entry` over `request`, its warnings beside the extraction. */

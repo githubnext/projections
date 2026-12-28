@@ -42,6 +42,8 @@ keywords:
   - halo
   - knockout
   - knocked out
+  - semantic content
+  - style
   - shared boundary
   - junction
   - renderer design
@@ -60,19 +62,20 @@ links:
 
 ## Decision
 
-A renderer never draws one mark over another. A mark (an icon, a word or line of
-text, a dot, a ring or outline, a badge) that doesn't fit where it goes shrinks,
-moves or is left out; it is never drawn across something else. What a mark left
-out would have said stays in its item's accessible name and tooltip.
+A renderer never draws one mark over another. A mark is something drawn that
+carries semantic content: an icon, a word or line of text, a dot, a ring or
+outline, a badge. What is functionally a style isn't a mark, however it is
+implemented. A mark that doesn't fit where it goes shrinks, moves or is left
+out; it is never drawn across another mark. What a mark left out would have said
+stays in its item's accessible name and tooltip.
 
 ## Why
 
-The owner ruled that marks shouldn't overlap anything. A mark drawn over another
-hides part of both, so a reader can't tell what either says, and its color is
-judged against whatever it happens to cross rather than the surface it was
-designed for. Fitting each mark to the room it has, or dropping it, keeps
-everything drawn whole and legible, and keeps contrast a property of the
-renderer's design rather than of where an item lands.
+A mark drawn over another hides part of both, so a reader can't tell what either
+says, and its color is judged against whatever it happens to cross rather than
+the surface it was designed for. Fitting each mark to the room it has, or
+dropping it, keeps everything drawn whole and legible, and keeps contrast a
+property of the renderer's design rather than of where an item lands.
 
 ## Implications
 
@@ -93,10 +96,11 @@ renderer's design rather than of where an item lands.
 - A built-in measures where its marks fall in a browser test, at several widths,
   rather than trusting its layout arithmetic: a mark's drawn box, or its ink,
   against what it must stay clear of.
-- Text knocked out of a line it crosses with a halo (`HaloText`) still overlaps
-  that line: the halo hides the part of the line it covers. File packing's
-  folder names along their outlines, its folders' status at their foot, and the
-  kit's boundary headings over the relationships they cross are such overlaps.
+- A text knockout or halo (`HaloText`) is a style, not a mark: it carries no
+  content of its own, only keeps the text legible where it is drawn. Text drawn
+  with a knockout across a line doesn't break this rule. File packing's folder
+  names along their outlines, its folders' status at their ring's foot, and the
+  kit's boundary headings over the relationships they cross conform.
 - Change hues never stack (0025) still holds; this rule is about any two marks,
   whatever their colors.
 

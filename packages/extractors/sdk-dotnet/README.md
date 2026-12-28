@@ -167,28 +167,19 @@ To move a definition that names `efcore-schema`, say:
    return EfCoreSchema.Run();
    ```
 
-2. **Build it before extraction**, with a prepare step in
-   `.github/projections/environment.json`
-   ([environments](../../../docs/runner/environments.md)):
-
-   ```json
-   {"id": "projections-program", "run": ["dotnet", "build", "tools/Projections", "-c", "Release"], "key": ["tools/Projections/**"]}
-   ```
-
-   Extracting in place, as CI does, runs the program the working tree has built:
-   build it in a CI step before Projections, or run
-   `projections prepare --trust`.
-
-3. **Run it from the definition** in place of the name. Keep its `inputs`, and
-   name what the built-in gave it by default: its renderer (`database`,
-   `dependency-injection` or `api`), and for `dotnet-public-api` its
-   `"comparator": "api-compatibility"`:
+2. **Run it from the definition** in place of the name, from its source with
+   `dotnet run`. The program comes from the definition's revision, in a copy
+   that holds only committed files, so a `bin/` built beforehand isn't there.
+   Keep the definition's `inputs`, and name what the built-in gave it by
+   default: its renderer (`database`, `dependency-injection` or `api`), its
+   five-minute timeout (a custom extractor's default is 30 seconds), and for
+   `dotnet-public-api` its `"comparator": "api-compatibility"`:
 
    ```json
    {
      "id": "database",
      "extractor": {
-       "command": ["dotnet", "tools/Projections/bin/Release/net10.0/Projections.dll"],
+       "command": ["dotnet", "run", "--project", "tools/Projections", "-c", "Release"],
        "sources": ["tools/Projections"]
      },
      "renderer": "database",
@@ -196,14 +187,16 @@ To move a definition that names `efcore-schema`, say:
      "execution": {
        "environment": ["HOME", "USERPROFILE", "DOTNET_ROOT", "NUGET_PACKAGES"],
        "network": true,
-       "prepare": ["projections-program"]
+       "timeoutMs": 300000
      }
    }
    ```
 
-   It builds and starts your application, as the built-in did, so it runs only
-   with `--trust` and reaches the NuGet feeds and whatever the application's
-   startup names (`"network": true`).
+   The SDK writes the extraction to the file the request names, so what
+   `dotnet run` prints while it builds never reaches it. It builds and starts
+   your application, as the built-in did, so it runs only with `--trust` and
+   reaches the NuGet feeds and whatever the application's startup names
+   (`"network": true`).
 
 ## Building and testing
 

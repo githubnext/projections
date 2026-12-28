@@ -86,10 +86,11 @@ program (`projections-dotnet-helper/`), where `ReadModel` runs it from.
 Reference it from NuGet.org at the version of the CLI that runs your extractor
 (`<PackageReference Include="GitHubNext.Projections.Extractors.PublicApi" Version="0.15.0" />`).
 
-Built ahead of extraction by a prepare step, the program runs as a custom
-extractor with the repository's .NET 10
-(`"command": ["dotnet", "tools/Shop.Projections/bin/Release/net10.0/Shop.Projections.dll"]`),
-with the `inputs` and `execution.environment` `dotnet-public-api` takes.
+The program runs as a custom extractor from its source, with the repository's
+.NET 10
+(`"command": ["dotnet", "run", "--project", "tools/Shop.Projections", "-c", "Release"]`),
+with the `inputs`, `execution.environment` and five-minute `execution.timeoutMs`
+`dotnet-public-api` takes.
 [From a built-in name](../README.md#from-a-built-in-name) moves a definition
 that names `dotnet-public-api` to it.
 

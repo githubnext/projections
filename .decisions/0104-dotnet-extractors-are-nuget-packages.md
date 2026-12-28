@@ -67,12 +67,11 @@ run each extractor, and a Rust crate and embedded program for every C# one.
 
 ## Implications
 
-- A definition runs the team's program as its extractor command, built ahead of
-  extraction by a prepare step, with the inputs and environment the built-in
-  took
+- A definition runs the team's program from its source as its extractor command
+  (`dotnet run`), with the inputs and environment the built-in took
   ([from a built-in name](../packages/extractors/sdk-dotnet/README.md#from-a-built-in-name)).
-  It names the renderer, and for `dotnet-public-api` the comparator, that the
-  built-in gave it by default.
+  It names what the built-in gave it by default: the renderer, the timeout, and
+  for `dotnet-public-api` the comparator.
 - The packages version in lockstep with the CLI until extractors version apart
   from it, so a team references the version of the CLI that runs its program.
 - While the names are deprecated, explore lists a .NET project it finds as not

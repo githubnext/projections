@@ -77,12 +77,12 @@ program (`projections-dotnet-helper/`), where `ReadModel` runs it from.
 Reference it from NuGet.org at the version of the CLI that runs your extractor
 (`<PackageReference Include="GitHubNext.Projections.Extractors.EfCore" Version="0.15.0" />`).
 
-Built ahead of extraction by a prepare step, the program runs as a custom
-extractor with the repository's .NET 10
-(`"command": ["dotnet", "tools/Shop.Projections/bin/Release/net10.0/Shop.Projections.dll"]`),
-with the `inputs` and `execution.environment` `efcore-schema` takes.
-[From a built-in name](../README.md#from-a-built-in-name) moves a definition
-that names `efcore-schema` to it.
+The program runs as a custom extractor from its source, with the repository's
+.NET 10
+(`"command": ["dotnet", "run", "--project", "tools/Shop.Projections", "-c", "Release"]`),
+with the `inputs`, `execution.environment` and five-minute `execution.timeoutMs`
+`efcore-schema` takes. [From a built-in name](../README.md#from-a-built-in-name)
+moves a definition that names `efcore-schema` to it.
 
 The built-in's items stay as `Defaults` draw them, which
 `GitHubNext.Projections.Extractor.Testing`'s `Preservation.Compose` checks; the

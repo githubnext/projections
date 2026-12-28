@@ -115,8 +115,8 @@ that differs, such as a random password's checksum, reads
 
 A chart's dependencies come from its `charts/` directory. When the chart lists
 some that aren't there, as when its CI fetches them rather than committing them,
-`helm dependency build` puts them there first, as its lock pins them
-(`Chart.lock`, or `requirements.lock` for a v1 chart that lists them in
+`helm dependency build` puts them there first, as the chart's lock file pins
+them (`Chart.lock`, or `requirements.lock` for a v1 chart using
 `requirements.yaml`):
 
 - **From a chart repository**, it fetches them only with `--remote` (or
@@ -125,8 +125,9 @@ some that aren't there, as when its CI fetches them rather than committing them,
   (`"execution": {"network": true}`). By default, and with `--offline`, nothing
   is fetched, and the extraction fails, naming the dependencies and `--remote`.
   Helm fetches every dependency from a repository again whenever it builds, so a
-  chart that lists one needs `--remote` to build any it lacks. A chart without a
-  lock is never fetched for, since nothing pins the versions.
+  chart that lists one needs `--remote` to build any it lacks. A chart whose
+  lock file doesn't pin every dependency it lists is never fetched for, since
+  nothing pins the versions.
 - **From another directory of the repository** (`repository: file://…`), it
   builds them without the network, when the chart lists none from a repository.
 
@@ -136,12 +137,13 @@ and `projections explore` say which charts lack dependencies, and what would
 fetch them.
 
 In a temporary copy of a revision, the dependencies are built in place. In your
-working tree, they're built in place only when the chart's lock pins them and
-Git ignores every archive Helm writes or replaces in `charts/`, as a chart
-repository's CI leaves them (chart-testing builds them in place too); otherwise
-a copy of the chart is built and rendered, and your working tree is left as it
-was. Helm's own cache, settings and repositories aren't used for fetching
-either: Helm is told only the repositories the chart's dependencies name.
+working tree, they're built in place only when the chart's lock file pins them
+all and Git ignores every archive Helm writes or replaces in `charts/`, as a
+chart repository's CI leaves them (chart-testing builds them in place too);
+otherwise a copy of the chart is built and rendered, and your working tree is
+left as it was. Helm's own cache, settings and repositories aren't used for
+fetching either: Helm is told only the repositories the chart's dependencies
+name.
 
 ### Helm charts in explore
 

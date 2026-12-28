@@ -59,6 +59,18 @@ module GitHubNext
         # groups, backreferences, possessive quantifiers and Ruby's own escapes.
         UNREADABLE = /\(\?<?[=!]|\(\?>|\(\?\(|\\[1-9]|\\k<|[*+?}]\+|\\[hHGKXR]/
 
+        # How the Rust reader's regular expressions read `\w`, `\d`, `\s` and `\b`: by Unicode, where Ruby's read ASCII;
+        # its POSIX classes (`[[:alpha:]]`) read ASCII, where Ruby's read Unicode. A rule compiles with `(?a)`, so
+        # POSIX classes are ASCII, and each of these escapes as its Unicode form, so a word such as "cafés" inflects,
+        # and so is named, as it did.
+        UNICODE_WORD = "\\p{Alphabetic}\\p{M}\\p{Nd}\\p{Pc}\\p{Join_Control}"
+        UNICODE_ESCAPES = {
+          "w" => "[#{UNICODE_WORD}]", "W" => "[^#{UNICODE_WORD}]", "d" => "\\p{Nd}", "D" => "\\P{Nd}",
+          "s" => "\\p{White_Space}", "S" => "\\P{White_Space}"
+        }.freeze
+        # Outside a character class only, where `\b` is a word boundary rather than a backspace.
+        UNICODE_BOUNDARIES = {"b" => "(?u:\\b)", "B" => "(?u:\\B)"}.freeze
+
         # The application rules it couldn't read, as written.
         attr_reader :unread
 
@@ -119,7 +131,38 @@ module GitHubNext
         private
 
         def rule(pattern)
-          Regexp.new(pattern, Regexp::IGNORECASE)
+          compiled(unicode(pattern), Regexp::IGNORECASE)
+        end
+
+        # `source` compiled without the warning a Unicode word's overlapping properties give (a letter is alphabetic,
+        # and some marks are too), which would reach the run's log.
+        def compiled(source, options)
+          verbose = $VERBOSE
+          $VERBOSE = nil
+          Regexp.new(source, options)
+        ensure
+          $VERBOSE = verbose
+        end
+
+        # `source` as the Rust reader read it (UNICODE_ESCAPES), ASCII POSIX classes and all.
+        def unicode(source)
+          result = +"(?a)"
+          index = 0
+          depth = 0
+          while index < source.length
+            character = source[index]
+            if character == "\\" && index + 1 < source.length
+              escaped = source[index + 1]
+              result << (UNICODE_ESCAPES[escaped] || (depth.zero? && UNICODE_BOUNDARIES[escaped]) || "\\#{escaped}")
+              index += 2
+              next
+            end
+            depth += 1 if character == "["
+            depth -= 1 if character == "]" && depth.positive?
+            result << character
+            index += 1
+          end
+          result
         end
 
         # A replacement as its parts: text, and the numbers of the groups it holds (`\1`).
@@ -221,7 +264,7 @@ module GitHubNext
           return nil if source.match?(UNREADABLE)
 
           flags = pattern.text[((pattern.text.rindex("/") || -1) + 1)..].to_s
-          Regexp.new(anchored(source), flags.include?("i") ? Regexp::IGNORECASE : 0)
+          compiled(unicode(anchored(source)), flags.include?("i") ? Regexp::IGNORECASE : 0)
         rescue RegexpError
           nil
         end

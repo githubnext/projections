@@ -1,0 +1,1030 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/caf%C3%A9s",
+      "kind": "table",
+      "label": "cafés"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/caf%C3%A9s",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fcaf%25C3%25A9s/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/caf%C3%A9s",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fcaf%25C3%25A9s/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/caf%C3%A9s",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcaf%25C3%25A9s/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/%C3%A9clairs",
+      "kind": "table",
+      "label": "éclairs"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/%C3%A9clairs",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2F%25C3%25A9clairs/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/%C3%A9clairs",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2F%25C3%25A9clairs/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/%C3%A9clairs",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2F%25C3%25A9clairs/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/room%D9%A3s",
+      "kind": "table",
+      "label": "room٣s"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/room%D9%A3s",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Froom%25D9%25A3s/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/room%D9%A3s",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Froom%25D9%25A3s/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/room%D9%A3s",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Froom%25D9%25A3s/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/na%C3%AFves",
+      "kind": "table",
+      "label": "naïves"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/na%C3%AFves",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fna%25C3%25AFves/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/na%C3%AFves",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fna%25C3%25AFves/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/na%C3%AFves",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fna%25C3%25AFves/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/orders",
+      "kind": "table",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/orders",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/orders",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Forders/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/orders",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "coffee_shop_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "target": "table:/caf%C3%A9s",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22coffee_shop_id%22%5D/table%3A%2Fcaf%25C3%25A9s",
+      "kind": "constraint",
+      "label": "foreign-key (coffee_shop_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "éclair_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "target": "table:/%C3%A9clairs",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22%C3%A9clair_id%22%5D/table%3A%2F%25C3%25A9clairs",
+      "kind": "constraint",
+      "label": "foreign-key (éclair_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "numbered_room_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "target": "table:/room%D9%A3s",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22numbered_room_id%22%5D/table%3A%2Froom%25D9%25A3s",
+      "kind": "constraint",
+      "label": "foreign-key (numbered_room_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "naive_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "target": "table:/na%C3%AFves",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22naive_id%22%5D/table%3A%2Fna%25C3%25AFves",
+      "kind": "constraint",
+      "label": "foreign-key (naive_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/schema.rb, read by Projections",
+    "extensions": [],
+    "framework": "rails",
+    "inflections": "config/initializers/inflections.rb",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [
+      {
+        "format": "7.1",
+        "source": "db/schema.rb",
+        "version": "20240101000000"
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/schema.rb"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/caf%C3%A9s",
+      "id": "contains:table%3A%2Fcaf%25C3%25A9s/column%3Atable%253A%252Fcaf%2525C3%2525A9s%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcaf%25C3%25A9s/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/caf%C3%A9s",
+      "id": "contains:table%3A%2Fcaf%25C3%25A9s/column%3Atable%253A%252Fcaf%2525C3%2525A9s%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcaf%25C3%25A9s/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/caf%C3%A9s",
+      "id": "contains:table%3A%2Fcaf%25C3%25A9s/constraint%3Atable%253A%252Fcaf%2525C3%2525A9s%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcaf%25C3%25A9s/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcaf%25C3%25A9s/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcaf%2525C3%2525A9s%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fcaf%2525C3%2525A9s%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcaf%25C3%25A9s/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/%C3%A9clairs",
+      "id": "contains:table%3A%2F%25C3%25A9clairs/column%3Atable%253A%252F%2525C3%2525A9clairs%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2F%25C3%25A9clairs/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/%C3%A9clairs",
+      "id": "contains:table%3A%2F%25C3%25A9clairs/column%3Atable%253A%252F%2525C3%2525A9clairs%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2F%25C3%25A9clairs/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/%C3%A9clairs",
+      "id": "contains:table%3A%2F%25C3%25A9clairs/constraint%3Atable%253A%252F%2525C3%2525A9clairs%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2F%25C3%25A9clairs/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2F%25C3%25A9clairs/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252F%2525C3%2525A9clairs%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252F%2525C3%2525A9clairs%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2F%25C3%25A9clairs/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/room%D9%A3s",
+      "id": "contains:table%3A%2Froom%25D9%25A3s/column%3Atable%253A%252Froom%2525D9%2525A3s%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Froom%25D9%25A3s/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/room%D9%A3s",
+      "id": "contains:table%3A%2Froom%25D9%25A3s/column%3Atable%253A%252Froom%2525D9%2525A3s%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Froom%25D9%25A3s/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/room%D9%A3s",
+      "id": "contains:table%3A%2Froom%25D9%25A3s/constraint%3Atable%253A%252Froom%2525D9%2525A3s%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Froom%25D9%25A3s/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Froom%25D9%25A3s/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Froom%2525D9%2525A3s%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Froom%2525D9%2525A3s%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Froom%25D9%25A3s/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/na%C3%AFves",
+      "id": "contains:table%3A%2Fna%25C3%25AFves/column%3Atable%253A%252Fna%2525C3%2525AFves%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fna%25C3%25AFves/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/na%C3%AFves",
+      "id": "contains:table%3A%2Fna%25C3%25AFves/column%3Atable%253A%252Fna%2525C3%2525AFves%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fna%25C3%25AFves/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/na%C3%AFves",
+      "id": "contains:table%3A%2Fna%25C3%25AFves/constraint%3Atable%253A%252Fna%2525C3%2525AFves%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fna%25C3%25AFves/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fna%25C3%25AFves/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fna%2525C3%2525AFves%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fna%2525C3%2525AFves%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fna%25C3%25AFves/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522coffee_shop_id%2522%255D%2Ftable%253A%252Fcaf%2525C3%2525A9s/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22coffee_shop_id%22%5D/table%3A%2Fcaf%25C3%25A9s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22coffee_shop_id%22%5D/table%3A%2Fcaf%25C3%25A9s",
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522coffee_shop_id%2522%255D%2Ftable%253A%252Fcaf%2525C3%2525A9s/table%3A%2Fcaf%25C3%25A9s/",
+      "kind": "references",
+      "to": "table:/caf%C3%A9s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522%25C3%25A9clair_id%2522%255D%2Ftable%253A%252F%2525C3%2525A9clairs/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22%C3%A9clair_id%22%5D/table%3A%2F%25C3%25A9clairs"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22%C3%A9clair_id%22%5D/table%3A%2F%25C3%25A9clairs",
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522%25C3%25A9clair_id%2522%255D%2Ftable%253A%252F%2525C3%2525A9clairs/table%3A%2F%25C3%25A9clairs/",
+      "kind": "references",
+      "to": "table:/%C3%A9clairs"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522numbered_room_id%2522%255D%2Ftable%253A%252Froom%2525D9%2525A3s/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22numbered_room_id%22%5D/table%3A%2Froom%25D9%25A3s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22numbered_room_id%22%5D/table%3A%2Froom%25D9%25A3s",
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522numbered_room_id%2522%255D%2Ftable%253A%252Froom%2525D9%2525A3s/table%3A%2Froom%25D9%25A3s/",
+      "kind": "references",
+      "to": "table:/room%D9%A3s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522naive_id%2522%255D%2Ftable%253A%252Fna%2525C3%2525AFves/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22naive_id%22%5D/table%3A%2Fna%25C3%25AFves"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22naive_id%22%5D/table%3A%2Fna%25C3%25AFves",
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522naive_id%2522%255D%2Ftable%253A%252Fna%2525C3%2525AFves/table%3A%2Fna%25C3%25AFves/",
+      "kind": "references",
+      "to": "table:/na%C3%AFves"
+    }
+  ],
+  "schema": "database/v0"
+}

@@ -50,6 +50,7 @@
     {"name": "inflections", "repository": "repositories/inflections", "inputs": {}},
     {"name": "inflections-named", "repository": "repositories/inflections", "inputs": {"schema": "db/schema.rb", "inflections": "config/initializers/inflections.rb"}},
     {"name": "inflections-broken", "repository": "repositories/inflections-broken", "inputs": {}},
+    {"name": "inflections-unicode", "repository": "repositories/inflections-unicode", "inputs": {}},
     {"name": "duplicate", "repository": "repositories/duplicate", "inputs": {}},
     {"name": "snapshot-missing", "repository": "repositories/snapshot", "inputs": {"snapshot": "missing.json"}},
     {"name": "snapshot-invalid", "repository": "repositories/snapshot-invalid", "inputs": {"snapshot": "schema.json"}},

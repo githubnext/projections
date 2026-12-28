@@ -43,9 +43,9 @@ file it opened from one a link led to
 `swift-public-api`, written in Swift, reads from one on Windows, where
 Foundation has no open that refuses a link
 ([0090](../../.decisions/0090-swift-sdk-foundation-alone.md)). Elsewhere, and
-for a commit read from Git objects, nothing changes. The limits above hold:
-a copy over 50,000 files or the copy limit's bytes fails, saying to narrow it
-with `execution.scope`.
+for a commit read from Git objects, nothing changes. The limits above hold: a
+copy over 50,000 files or the copy limit's bytes fails, saying to narrow it with
+`execution.scope`.
 
 ## In the request
 

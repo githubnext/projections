@@ -25,7 +25,8 @@
                 {"type": "string", "const": "python"},
                 {"type": "string", "const": "go"},
                 {"type": "string", "const": "dotnet"},
-                {"type": "string", "const": "dotnet-programs"}
+                {"type": "string", "const": "dotnet-programs"},
+                {"type": "string", "const": "swift"}
               ]
             },
             "minItems": 1,

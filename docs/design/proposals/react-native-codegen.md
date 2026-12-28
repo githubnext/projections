@@ -1,13 +1,15 @@
 # Proposal: React Native's native modules and components, linked through codegen
 
-Status: **proposed, and deferred until someone offers to build it
+Status: **the reading approach is decided
+([0096](../../../.decisions/0096-foreign-source-read-with-pinned-parsers.md));
+building the extractor is deferred until someone offers to
 ([#871](https://github.com/githubnext/projections/issues/871)).** Nothing here
-is implemented. The owner wants the design settled first, so that a contributor
-who offers to build `react-native-modules` gets an answer to every detail. It
-recommends how one extractor, in TypeScript, reads the native side of a React
-Native project, and proposes
+is implemented. The design is settled first, so that a contributor who offers to
+build `react-native-modules` gets an answer to every detail. It recommends how
+one extractor, in TypeScript, reads the native side of a React Native project;
 [decision 0096](../../../.decisions/0096-foreign-source-read-with-pinned-parsers.md)
-for the general rule that answer implies.
+records the general rule that answer implies. The
+[open questions](#open-questions) remain open.
 
 ## The recommendation
 
@@ -44,8 +46,8 @@ what would make it worth revisiting.
   it reads is Objective-C, Swift, Kotlin, Java and C++. How it reads that source
   is its own concern ("how an extractor reads its source, and any helper it
   runs, are its own"). The recommendation adds no seam to core.
-- [0092](https://github.com/githubnext/projections/pull/1901) (proposed,
-  superseding
+- [0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)
+  (superseding
   [0067](../../../.decisions/0067-built-ins-move-to-their-ecosystem-runtime.md)):
   a built-in for a code ecosystem is written in that ecosystem's language and
   may require its runtime. It requires Node.js, which every React Native project
@@ -638,9 +640,9 @@ Plainly, why:
   a grammar upgrade that loses one fails a test, not a projection.
 
 [Decision 0096](../../../.decisions/0096-foreign-source-read-with-pinned-parsers.md)
-(proposed in this pull request) records the rule this implies for any extractor
-that reads another language's source: a parser it pins, not a core service and
-not text matching to find declarations.
+records the rule this implies for any extractor that reads another language's
+source: a parser it pins, not a core service and not text matching to find
+declarations.
 
 ### Why not a parsing service in core
 

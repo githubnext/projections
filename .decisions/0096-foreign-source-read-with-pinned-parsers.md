@@ -1,7 +1,7 @@
 ---
 id: '0096'
 title: An extractor reads another language's source with a parser it pins; core provides no parsing service
-status: proposed
+status: accepted
 date: 2026-12-27
 kind: decision
 supersedes: []

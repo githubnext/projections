@@ -80,17 +80,20 @@ struct AnchorGlob {
         }
     }
 
-    /// Adds `state` to `states`, with every state it goes on to without taking a character.
+    /// Adds `state` to `states`, with every state it goes on to without taking a character: from a worklist, not by
+    /// recursion, so a glob of many `**` in a row can't exhaust the stack.
     private func enter(_ states: inout Set<Int>, _ state: Int) {
-        guard states.insert(state).inserted, state < steps.count else { return }
-        switch steps[state] {
-        case .folders:
-            enter(&states, state + 1)
-            enter(&states, state + AnchorGlob.foldersSkip)
-        case .star, .any:
-            enter(&states, state + 1)
-        default:
-            break
+        var pending = [state]
+        while let state = pending.popLast() {
+            guard states.insert(state).inserted, state < steps.count else { continue }
+            switch steps[state] {
+            case .folders:
+                pending += [state + AnchorGlob.foldersSkip, state + 1]
+            case .star, .any:
+                pending.append(state + 1)
+            default:
+                break
+            }
         }
     }
 }

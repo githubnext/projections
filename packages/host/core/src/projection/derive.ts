@@ -215,8 +215,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const resolvedFilterOf = memo(resolveSummaryFilter)
   const summaryItemsOf = byValue<SummaryItem[] | undefined>()
   const drawnOf = memo(bothPanesDrawn)
-  const nounsOf = memo(definitionNouns)
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
+  const localizedOf = memo(definitionNouns)
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
   const pathsOf = memo(selectedPaths)
@@ -263,7 +263,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const rowFilters = {...filters, summaryFilter: resolvedFilterOf(filters.summaryFilter, verification, violatingRows)}
     const reporting = twoPaneMode(mode) ? [panes.after, panes.before] : [panes.main]
     const summaryItems = reporting.find(pane => pane.summary)?.summary
-    const summary = summaryOf(subject, nounsOf(summaryItemsOf(summaryItems), options.definitionCatalogs, locale()))
+    const summary = localizedOf(summaryOf(subject, summaryItemsOf(summaryItems)), options.definitionCatalogs, locale())
     // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
     // Each pane's own, together: a pane may draw context the other doesn't.
     const drawnContext = drawnOf(reporting[0]?.scopeContext, reporting[1]?.scopeContext)

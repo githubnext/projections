@@ -123,10 +123,11 @@ export function rendererSummary(init: InitPayload, nouns?: SummaryNouns, facts: 
   // Tolerates a payload without `projection`, as tests and older hosts may build one.
   const kinds = (init.projection as InitPayload['projection'] | undefined)?.kinds
   const worded = summaryItems(init, definitionNouns(nouns, kinds))
-  // To a host that reads them, each noun that is the definition's says so, unless that would crowd out the figures.
+  const stated = boundedFacts(facts, JSON.stringify(worded).length)
+  // To a host that reads them, each noun that is the definition's says so, unless the summary would no longer fit:
+  // the references go before any of the figures or the facts' filters do.
   const referenced = init.extendedNouns === true ? withNounReferences(worded, kinds) : worded
-  const counts = JSON.stringify(referenced).length > summaryBudget ? worded : referenced
-  const stated = boundedFacts(facts, JSON.stringify(counts).length)
+  const counts = JSON.stringify(referenced).length + JSON.stringify(stated).length > summaryBudget ? worded : referenced
   return {items: [...counts.slice(0, Math.max(0, rendererLimits.summaryItems - stated.length)), ...stated]}
 }
 

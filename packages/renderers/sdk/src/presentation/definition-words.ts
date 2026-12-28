@@ -3,6 +3,7 @@
 // takes the first locale of the chain that words it, else the projection's English.
 import type {CatalogNoun, FrameCatalog, FrameMessages} from '../protocol/frame-messages.js'
 import type {RendererEnvironment, RendererKind, RendererProjection} from '../protocol/frame.js'
+import {frameMessageLimits} from '../constants.js'
 import {entryFinder, isLocaleTag, localeChain, type FoundEntry} from './messages/catalogs.js'
 import type {NounData} from './messages/functions.js'
 
@@ -108,12 +109,22 @@ export function definitionNoun(environment: Pick<RendererEnvironment, 'locale' |
 }
 
 /**
- * What a frame of `locale` is sent of the definition's `catalogs` (`RendererEnvironment.messages`): the catalog of each
- * locale of its chain (`pt-BR`, `pt`, `en`), and none of any other; undefined when it has none of them.
+ * What a frame of `locale` is sent of the definition's `catalogs` (`RendererEnvironment.messages`): for each locale of
+ * its chain in order (`pt-BR`, `pt`, `en`), at most `frameMessageLimits.locales` of them, one catalog under its canonical
+ * tag, merged from every tag that names it (`pt-br` and `pt-BR`); none of any other locale. Undefined when it has none.
+ * A host finds the definition's words in the same catalogs (`definitionNoun`), so it says what the frame says.
  */
 export function frameMessages(catalogs: Readonly<Record<string, FrameCatalog>> | undefined, locale: string): FrameMessages | undefined {
-  const chain = new Set(localeChain(locale))
-  const kept = Object.entries(catalogs ?? {}).filter(([tag]) => isLocaleTag(tag) && chain.has(localeChain(tag)[0] ?? ''))
-  if (kept.length) return {definition: Object.fromEntries(kept)}
+  const byLocale = new Map<string, FrameCatalog>()
+  for (const [tag, catalog] of Object.entries(catalogs ?? {})) {
+    if (!isLocaleTag(tag)) continue
+    const [canonical = tag] = localeChain(tag)
+    byLocale.set(canonical, {...byLocale.get(canonical), ...catalog})
+  }
+  const kept = localeChain(locale).flatMap((tag): [string, FrameCatalog][] => {
+    const catalog = byLocale.get(tag)
+    return catalog ? [[tag, catalog]] : []
+  })
+  if (kept.length) return {definition: Object.fromEntries(kept.slice(0, frameMessageLimits.locales))}
   else return undefined
 }

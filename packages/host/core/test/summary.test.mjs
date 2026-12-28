@@ -375,12 +375,32 @@ test("a figure that names the definition's noun says its form for each count in 
   const catalogs = {
     pl: {'/presentation/kinds/workflow/noun': {forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'}}},
   }
-  const items = [{type: 'count', kind: 'workflow', count: 5, noun}]
-  const [polish] = definitionNouns(items, catalogs, 'pl-PL')
-  const say = count => figureText({noun: polish.noun, kinds: [{kind: 'workflow'}]}, count)
+  const workflows = {
+    mode: 'extraction',
+    extraction: {
+      protocolVersion: 0,
+      schema: 'graph/v0',
+      entities: [
+        {id: 'a', kind: 'workflow'},
+        {id: 'b', kind: 'job'},
+      ],
+      relationships: [],
+    },
+  }
+  // Two kinds the renderer words alike are one figure, whichever of them the viewer's language words.
+  const items = [
+    {type: 'count', kind: 'workflow', count: 1, noun},
+    {type: 'count', kind: 'job', count: 1, noun: {singular: 'workflow', plural: 'workflows'}},
+  ]
+  const figures = summaryFigures(workflows, items)
+  assert.equal(figures.length, 1)
+  const [polish] = definitionNouns(figures, catalogs, 'pl-PL')
+  const say = count => figureText(polish, count)
   assert.deepEqual([say(1), say(2), say(5)], ['1 przepływ', '2 przepływy', '5 przepływów'])
+  // The sentence for labels and the text view says what the bar draws.
+  assert.equal(figuresSentence([{...polish, count: 2}], false), '2 przepływy')
   // Without a catalog of the viewer's chain, and from a renderer before extended nouns, the renderer's English.
-  assert.equal(definitionNouns(items, catalogs, 'de')[0].noun, noun)
+  assert.equal(definitionNouns(figures, catalogs, 'de')[0].noun, figures[0].noun)
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234), '1,234 tables')
   const init = {projection: {id: 'p', title: 'P', renderer: 'graph'}, mode: 'extraction', extraction: {}}
   assert.equal(initMessage(init, undefined, 1).extendedNouns, true)

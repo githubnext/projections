@@ -250,4 +250,17 @@ test("to a host that reads extended nouns, a figure in the definition's noun nam
   // A host before extended nouns gets the summary it always did, whole.
   const legacy = rendererSummary(init, nouns)
   assert.deepEqual(legacy.items[0].noun, {singular: 'service', plural: 'services'})
+  // A kind whose pointer would be longer than the protocol takes keeps its words alone.
+  const long = '/'.repeat(rendererLimits.summaryKind)
+  const longKinds = {[long]: {noun: {singular: 'slash', plural: 'slashes'}}}
+  const slashes = extraction([{id: 'a', kind: long}])
+  const summary = rendererSummary({
+    ...base,
+    projection: {...base.projection, kinds: longKinds},
+    mode: 'extraction',
+    extraction: slashes,
+    extendedNouns: true,
+  })
+  assert.deepEqual(summary.items[0].noun, {singular: 'slash', plural: 'slashes'})
+  assert.ok(valid(summary))
 })

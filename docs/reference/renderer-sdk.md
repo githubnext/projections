@@ -930,8 +930,10 @@ in order, so a component can draw elements inside a message. An element isn't is
 frameMessages(catalogs: Readonly<Record<string, Readonly<Record<string, CatalogNoun | string>>>> | undefined, locale: string): FrameMessages | undefined
 ```
 
-What a frame of `locale` is sent of the definition's `catalogs` (`RendererEnvironment.messages`): the catalog of each
-locale of its chain (`pt-BR`, `pt`, `en`), and none of any other; undefined when it has none of them.
+What a frame of `locale` is sent of the definition's `catalogs` (`RendererEnvironment.messages`): for each locale of
+its chain in order (`pt-BR`, `pt`, `en`), at most `frameMessageLimits.locales` of them, one catalog under its canonical
+tag, merged from every tag that names it (`pt-br` and `pt-BR`); none of any other locale. Undefined when it has none.
+A host finds the definition's words in the same catalogs (`definitionNoun`), so it says what the frame says.
 
 ### `FrameOptions`
 
@@ -3398,6 +3400,17 @@ One owner's words in one locale, as a frame receives them. A key that starts wit
 definition's own text (`/title`, `/presentation/kinds/secret/noun`, `/presentation/kinds/dependency/fields/version/phrase`),
 worded as plain text or, for a noun, as a `CatalogNoun`. Any other key is a kit or renderer message ID the definition
 rewords for its own projection, worded in MessageFormat 2.
+
+### `frameMessageLimits`
+
+```ts
+frameMessageLimits: { entries: number; grammarName: number; grammarNames: number; key: number; locales: number; nounWord: 64; text: number }
+```
+
+A frame's words from catalogs (`RendererEnvironment.messages`), as a host may send them: the most locales of one
+owner (a frame's chain is two or three, with English), the most entries one catalog has, the longest key (a JSON
+Pointer into a definition, or a message ID) and text, one noun form's length (as a summary noun's), the longest name
+of a case, variant, gender or trait, and the most cases, variants or traits one noun has.
 
 ### `FrameMessages`
 

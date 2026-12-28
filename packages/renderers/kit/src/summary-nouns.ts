@@ -1,6 +1,6 @@
 // Looking up and combining a renderer's summary nouns, for the summary helpers (summary.ts).
 import {definitionPointer, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
-import type {RendererProjection, SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
+import {frameMessageLimits, type RendererProjection, type SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
 
 /** One kind's entry in `nouns`: its collection's key (`entities:index`) first, then the bare kind. */
 export function nounEntry(nouns: SummaryNouns, kind: string, collection: 'entities' | 'relationships') {
@@ -38,6 +38,8 @@ export function withNounReferences(items: SummaryItem[], kinds: RendererProjecti
     const defined = kinds[item.kind]?.noun
     if (defined?.singular !== item.noun.singular || defined.plural !== item.noun.plural) return item
     const definition = definitionPointer(['presentation', 'kinds', item.kind, 'noun'])
-    return {...item, noun: {...item.noun, definition}}
+    // A kind whose escaped pointer is longer than the protocol takes keeps its words alone.
+    if (definition.length > frameMessageLimits.key) return item
+    else return {...item, noun: {...item.noun, definition}}
   })
 }

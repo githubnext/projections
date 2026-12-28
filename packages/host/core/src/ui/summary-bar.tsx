@@ -416,7 +416,7 @@ function SummaryBarContent({
   const figures = p.summary
   const within = p.comparing ? (p.variation?.within ?? 0) : 0
   const regenerated = p.comparing ? (p.variation?.regenerated ?? 0) : 0
-  const sentence = figuresSentence(figures, p.comparing, undefined, p.presence)
+  const sentence = figuresSentence(figures, p.comparing, undefined, p.presence, words)
   const lead = presenceLabel(p.presence)
   const rules = verificationFitKey(p)
   const fitted = useSummaryFit(

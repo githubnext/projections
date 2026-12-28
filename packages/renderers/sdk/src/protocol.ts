@@ -87,7 +87,7 @@ export type {
   RendererDetails,
 } from './protocol/details.js'
 export {parseHostMessage} from './protocol/host-messages.js'
-export {parseFrameMessages} from './protocol/frame-messages.js'
+export {frameMessageLimits, parseFrameMessages} from './protocol/frame-messages.js'
 export type {CatalogNoun, FrameCatalog, FrameMessages, NounForms, NounVariant} from './protocol/frame-messages.js'
 export {isComparisonReview} from './protocol/init-fields.js'
 export type {

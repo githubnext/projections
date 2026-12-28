@@ -465,6 +465,17 @@ definition's own text (`/title`, `/presentation/kinds/secret/noun`, `/presentati
 worded as plain text or, for a noun, as a `CatalogNoun`. Any other key is a kit or renderer message ID the definition
 rewords for its own projection, worded in MessageFormat 2.
 
+### `frameMessageLimits`
+
+```ts
+frameMessageLimits: { entries: number; grammarName: number; grammarNames: number; key: number; locales: number; nounWord: 64; text: number }
+```
+
+A frame's words from catalogs (`RendererEnvironment.messages`), as a host may send them: the most locales of one
+owner (a frame's chain is two or three, with English), the most entries one catalog has, the longest key (a JSON
+Pointer into a definition, or a message ID) and text, one noun form's length (as a summary noun's), the longest name
+of a case, variant, gender or trait, and the most cases, variants or traits one noun has.
+
 ### `FrameMessages`
 
 ```ts

@@ -249,8 +249,9 @@ An extraction declares the edition its extractor writes for each schema and
 vocabulary it follows, and the facts it didn't record, for the whole run (a
 dropped stage,
 [0019](../../../.decisions/0019-extractors-are-stage-pipelines.md)) or for one
-entity (one declaration whose emit failed, one table whose namespace couldn't be
-resolved):
+item, an entity or a relationship (one declaration whose emit failed, one table
+whose namespace couldn't be resolved, one dependency whose `optional` couldn't
+be read):
 
 ```json
 {
@@ -454,18 +455,22 @@ through the same correspondence, to what the released extraction knows: each
 fact the released side doesn't know removed (by the knowledge rule, not by
 whether the released item happens to write it, so an omitted default stays), its
 `editions` lowered to the released ones, or left out for an unstamped release,
-and the released `unrecorded` copied. That compares like with like, but it would
-repeat a recovery bug, since it recovers the same way. So the check also
-compares the mixed verdicts with the full new → new reference, for every
-declaration whose unknown facts were all recovered, after setting aside what
-recovery alone adds: each `recovered` finding is dropped, and a declaration left
-with none, an `unrecordedOnly` change whose facts were all recovered as equal,
-counts as no change. A recovery that reads the wrong value then disagrees with
-the full reference. A recovery that gives up fails the pair check as it fails
-identity: an `unknown` (rule `unrecorded`) in the mixed comparison for a fact on
-a declaration of a form its recovery reads, on either side, fails, so a
-`readonly ref struct S` that only the before fixture holds is checked too. And
-the test runs controls whose expected verdicts are written down.
+and the released `unrecorded` copied. Each fact the released item does know
+keeps its value: where an unstamped release wrote a later fact, even as its
+default, and the new item omits it, the reduced item writes the default
+explicitly, so the fact stays known there as it is in the mixed comparison. That
+compares like with like, but it would repeat a recovery bug, since it recovers
+the same way. So the check also compares the mixed verdicts with the full new →
+new reference, for every declaration whose unknown facts were all recovered,
+after setting aside what recovery alone adds: each `recovered` finding is
+dropped, and a declaration left with none, an `unrecordedOnly` change whose
+facts were all recovered as equal, counts as no change. A recovery that reads
+the wrong value then disagrees with the full reference. A recovery that gives up
+fails the pair check as it fails identity: an `unknown` (rule `unrecorded`) in
+the mixed comparison for a fact on a declaration of a form its recovery reads,
+on either side, fails, so a `readonly ref struct S` that only the before fixture
+holds is checked too. And the test runs controls whose expected verdicts are
+written down.
 
 **Acceptance controls.** Each is a released base without editions against this
 checkout's head:
@@ -565,8 +570,9 @@ each ecosystem's rules.
 - `extraction/v0.json`: optional `editions` (an object from schema or vocabulary
   ID to a positive integer) and `unrecorded` (unique fact paths, each a list of
   segments under `data`) on the envelope, and an optional `unrecorded` on each
-  entity. All are part of the digest. Since the envelope and entities have
-  `additionalProperties: false`, readers must ship first.
+  entity and each relationship. All are part of the digest. Since the envelope,
+  entities and relationships have `additionalProperties: false`, readers must
+  ship first.
 - Domain schemas and vocabularies: `since` (a positive integer) on each fact's
   property and, when it has one, the standard `default`. A schema's current
   edition is the highest `since` among its facts, which the generator computes

@@ -57,6 +57,8 @@ impl Runner {
     /// `request.repository.root` names the examined revision's directory.
     pub(super) fn extract(&self, examined: &Revision, definition: &Value, program: &Revision) -> Result<Value> {
         self.require_trust(definition, super::TrustRequired::One)?;
+        // Before CI's or the cache's extraction can stand for the run.
+        extractors::warn_deprecated(definition);
         // A proposal `program` doesn't define itself is the working tree's: its environment, and so its prepare steps,
         // and everything it builds on (CI's extraction it may reuse) come from there.
         let working = self.proposal_program(program, definition)?;

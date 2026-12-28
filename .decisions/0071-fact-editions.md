@@ -32,6 +32,12 @@ keywords:
   - refLike
   - placed
   - printed
+  - scoped
+  - since
+  - signature fallback
+  - not recorded
+  - database/v0
+  - namespace
 paths:
   - packages/engine/src/volatility/**
   - packages/engine/src/comparison/**
@@ -47,16 +53,18 @@ links:
   - "https://github.com/githubnext/projections/pull/1821"
   - "https://github.com/githubnext/projections/pull/1828"
   - "https://github.com/githubnext/projections/pull/1830"
+  - "https://github.com/githubnext/projections/pull/1929"
 ---
 
 # A fact missing on one side is never ambiguous
 
 ## Decision
 
-Each optional fact in a domain schema or vocabulary declares, in the schema,
-either its default (absent means that value) or that it has none (absent means
-not recorded), and the edition that added it. Each extraction declares the
-editions its extractor writes and the facts this run didn't record. One rule in
+Each optional fact in a domain schema or vocabulary declares, on its schema
+property, the edition that added it (`since`) and, when it has one, its
+`default` (absent means that value); a fact without a `default` is absent when
+not recorded. Each extraction declares the editions its extractor writes
+(`editions`) and the facts this run didn't record (`unrecorded`). One rule in
 the Engine compares every fact:
 
 - known to both sides: compared, with absent read as its default;
@@ -66,7 +74,7 @@ the Engine compares every fact:
 - a fact without a default is never a change when only one side has a value.
 
 `api/v0` adopts it first, and its native facts move into one typed vocabulary
-per ecosystem.
+per ecosystem; `database/v0` follows.
 
 ## Why
 
@@ -74,21 +82,30 @@ A pull request's base is often extracted by an older release than its head
 ([0003](0003-ci-job-projects-own-commit.md)). Today an extraction can't say
 whether a missing fact is its default or one its extractor didn't know. So each
 new fact settles that by hand, in the Engine's `ONE_SIDED` allowlist, in the
-comparator rules and in prose. In one week three pull requests got it three
-different ways (#1821, #1828, #1830). Defaults alone would turn an old base into
-false breaks, an allowlist hides real changes, and extractor versions don't
-reach third-party or command extractors. See the
+comparator rules and in prose, and .NET's native facts got three different
+mechanisms: an allowlist entry (#1821), a rule that ignores a one-sided fact and
+per-fact readings of the signature (#1828, #1830, #1929). Defaults alone would
+turn an old base into false breaks, an allowlist hides real changes, and
+extractor versions don't reach third-party or command extractors. See the
 [proposal](../docs/design/proposals/fact-editions.md).
 
 ## Implications
 
 - Supersedes the "Only `printed`" implication of
-  [0043](0043-public-api-fidelity.md): `printed` becomes a no-default fact, like
-  any other that declares itself so, and `ONE_SIDED` goes away.
+  [0043](0043-public-api-fidelity.md): `printed` becomes a fact without a
+  `default`, like any other, and `ONE_SIDED` goes away.
+- `since` is a plain keyword on the property, with no `x-` prefix: JSON Schema
+  ignores keywords it doesn't know. Whether a fact has a default is whether
+  `default` is present; nothing else marks it.
 - Additive within `v0` ([0012](0012-additive-schemas.md)): optional envelope
   fields and schema annotations. Readers ship a release before any writer.
 - An extraction without editions reads as edition 1: the facts of the last
-  release before this lands.
+  release before this lands. It is never placed by its provenance release.
+  Signature fallbacks for facts older artifacts lack stay until those artifacts
+  age out.
+- The default comparator and the `api` renderer show an unrecorded fact as not
+  recorded on that side, an honest unknown, distinct from an ordinary
+  modification.
 - The SDKs write editions from a generated constant, and a stage that writes a
   fact registers it, so dropping the stage marks the fact unrecorded
   ([0019](0019-extractors-are-stage-pipelines.md),
@@ -102,7 +119,14 @@ reach third-party or command extractors. See the
   and a skipped path hides a change the base's extractor couldn't see.
 - Defaults without editions: an old extractor's missing non-default value reads
   as the default, so an unchanged API reports a break.
-- The producer's version with a per-fact `since`: raw extractor output and
-  command extractors carry no version, extractors are versioned per ecosystem
-  ([0018](0018-integrations-as-extractors.md)), and it can't express a dropped
-  stage.
+- The producer's version with a minimum extractor version per fact: raw
+  extractor output and command extractors carry no version, extractors are
+  versioned per ecosystem ([0018](0018-integrations-as-extractors.md)), and it
+  can't express a dropped stage.
+- The full list of recorded facts in each extraction: exact, but a list of paths
+  in every extraction that can drift from what the extractor writes, where
+  editions plus `unrecorded` say the same compactly because facts are only
+  appended ([0012](0012-additive-schemas.md)).
+- Placing an extraction without editions by its provenance release: raw output
+  and command extractors carry none, so it would be a second path that covers
+  only our built-ins.

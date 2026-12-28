@@ -132,10 +132,6 @@ export const groupLabelHalo = 3
 
 /** The bounds a graph canvas frames before it has laid anything out, in layout units. */
 export const unframedBounds = {width: 760, height: 420} as const
-/** When a scroll places the view, a changed card in it counts this many times an unchanged one. */
-export const changedCardWeight = 100
-/** A view that can't fit the area it places is given this fraction (a quarter) of its width as slack: the divisor. */
-export const placementSlackParts = 4
 /** Space between the frame and a fitted graph, CSS px, unless the host sets a `stage-inset` across. */
 export const graphPadding = 16
 /** Room for strokes, rings and arrowheads past the cards, content units. */

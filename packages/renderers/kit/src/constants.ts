@@ -223,7 +223,7 @@ export const keptEndShare = 2 / 3
 
 // content-start.ts
 
-/** Room left between a view's edge and a card it no longer cuts, content units. (`content-start.ts`, `react/graph-canvas/framing.ts`). */
+/** Room left between a view's edge and a card it no longer cuts, content units (`content-start.ts`). */
 export const cutCardMargin = 8
 
 // edge-arrows/boxes.ts

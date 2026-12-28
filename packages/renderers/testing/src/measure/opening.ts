@@ -1,7 +1,8 @@
-// How a zoomable canvas opens: fitted, or at the readable text floor.
+// Where a renderer opens: a zoomable canvas fitted, or at the readable text floor; everything else at its start.
 import type {OpeningCanvas, OpeningMeasurement} from '../types.js'
 import {visuallyHidden, effectiveOpacity, visible, describe} from './paint.js'
 import {openingListed, paintedAlpha, pxQuoteScale, roughPxQuoteScale} from '../constants.js'
+import {documentChanges, scrolledAway} from './opening-start.js'
 
 /**
  * The zoomable canvases the renderer draws (scroll containers marked `data-zoom`), as they are now: for each, whether
@@ -59,7 +60,14 @@ export function opening(root: Element = document.body, relationships: readonly s
         smallestText: smallestText(element),
       }
     })
-  return {viewport: {width: innerWidth, height: innerHeight}, canvases}
+  const scroller = document.scrollingElement ?? document.documentElement
+  return {
+    viewport: {width: innerWidth, height: innerHeight},
+    canvases,
+    scroll: {top: Math.round(scroller.scrollTop), left: Math.round(scroller.scrollLeft)},
+    scrolled: scrolledAway(root),
+    changes: documentChanges(root),
+  }
 }
 
 /**

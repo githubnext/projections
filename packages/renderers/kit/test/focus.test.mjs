@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {focusArea} from '../dist/graph-canvas/focus.js'
-import {createModel, focusContainers} from '../dist/index.js'
+import {createModel, focusContainers, focusedIds} from '../dist/index.js'
 import {drawsFocus} from '../dist/react/shell/focus.js'
 
 // A dependency path laid out left to right, root to the added package `new`, which depends on `leaf`: the Changes scope
@@ -33,7 +33,6 @@ test('--focus changes under a wide Changes scope frames the changes and one neig
   // Hugging the area, an image is as wide as the change and its neighbours, not the path from the root.
   assert.ok(area.box.x > node('d', path.indexOf('d')).x + 60, 'the path before the change is left out')
   assert.ok(area.box.x + area.box.width >= node('leaf', path.indexOf('leaf')).x + 60, 'the change and its dependency are framed')
-  assert.equal(area.drawn.length, path.length, 'every drawn card still bounds where the view may stop')
 })
 
 test('only scope context is a neighbour: a card the scope leaves out is not framed', () => {
@@ -41,12 +40,32 @@ test('only scope context is a neighbour: a card the scope leaves out is not fram
   assert.deepEqual(framed(area), ['new', 'parent'])
 })
 
-test('without a scope, and for other focus requests, framing is unchanged', () => {
+test('without a scope, and for other focus requests, framing is unchanged; a diff without a request frames nothing', () => {
   assert.deepEqual(framed(focusArea(transition, true, model, {on: 'changes'})), ['new', 'parent'], 'a changed relationship brings its ends')
-  assert.deepEqual(framed(focusArea(transition, true, model, undefined)), ['new', 'parent'])
+  // A diff, in the Changes scope or not, opens at its start: only a request frames anything.
+  assert.equal(focusArea(transition, true, model, undefined), undefined)
+  assert.equal(focusArea(transition, true, model, undefined, shown), undefined)
+  assert.equal(focusArea(transition, true, model, {fit: true}, shown), undefined)
   assert.equal(focusArea(transition, true, model, {on: 'all'}, shown), undefined)
   assert.equal(focusArea(transition, false, model, undefined, shown), undefined)
   assert.deepEqual(framed(focusArea(transition, true, model, {id: 'b'}, shown)), ['a', 'b', 'c'])
+})
+
+test('a list focuses only what a request names: nothing for a diff on its own', () => {
+  const rows = {
+    mode: 'comparison',
+    entities: [
+      {id: 'a', status: 'unchanged'},
+      {id: 'b', status: 'modified'},
+    ],
+    relationships: [{id: 'a>b', status: 'added'}],
+  }
+  assert.equal(focusedIds(rows, undefined), undefined)
+  assert.equal(focusedIds(rows, {fit: true}), undefined)
+  assert.equal(focusedIds(rows, {on: 'all'}), undefined)
+  assert.deepEqual([...focusedIds(rows, {on: 'changes'})], ['b', 'a>b'])
+  assert.deepEqual([...focusedIds(rows, {id: 'a'})], ['a'])
+  assert.equal(focusedIds({...rows, mode: 'extraction'}, {on: 'changes'}), undefined)
 })
 
 test("in the Changes scope, identity changes and changed containment links are framed though they don't change status", () => {

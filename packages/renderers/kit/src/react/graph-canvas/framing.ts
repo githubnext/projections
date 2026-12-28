@@ -3,17 +3,17 @@ import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import type {GraphTransition} from '../../graph-transition.js'
 import type {GraphLayout} from '../../layout.js'
-import {busiestWindow, contentStart, openingZoom, type ContentBox, type HeldScale, type ScrollStart} from '../../zoom.js'
+import {contentStart, type ContentBox, type HeldScale, type ScrollStart} from '../../zoom.js'
 import {useBorderWidths} from '../border.js'
 import {useFitScale} from '../fit.js'
 import {useCoveredPadding, useScrolledPadding} from '../covered-padding.js'
-import {useFrameSizing, useStageCover, useStageInset, useStageInsetBottom, useStageInsetTop} from '../shell/frame.js'
+import {useStageCover, useStageInset, useStageInsetBottom, useStageInsetTop} from '../shell/frame.js'
 import {useOpeningFloor, useStageZoom} from '../zoom.js'
 import type {LaidOutGraphProps} from './drawing.js'
 import type {FocusArea} from '../../graph-canvas/focus.js'
 import {noStrip, type StripRoom} from './graph-footer.js'
-import {contentStartMargin, cutCardMargin, pixelTolerance, layoutEpsilon} from '../../constants.js'
-import {changedCardWeight, graphPadding, placementSlackParts, strokeRoom, unframedBounds} from '../../constants/react.js'
+import {contentStartMargin, layoutEpsilon} from '../../constants.js'
+import {graphPadding, strokeRoom, unframedBounds} from '../../constants/react.js'
 
 /**
  * The space around a fitted graph, CSS px: `graphPadding`, or across the host's `stage-inset` (`styles/graph.css`
@@ -157,13 +157,10 @@ export function useFraming(transition: GraphTransition, diff: boolean) {
  * floor: then the view opens at the floor on the cards it draws (`drawn`) and scrolls: on their top row, centred across a
  * graph laid out top to bottom (whose layers spread out from the middle) where that row fits the view, else from its
  * leftmost card; on the top left corner of one laid out left to right, so its first layer is in view; never cutting a
- * card at its left or top edge (see `contentStart`). A focus (`area`, see
- * `focusArea`) opens on its area instead: fitted to it, at most at full size and, unless `request.fit`, no smaller
- * than the floor, where it opens on the area's reading start. Diff mode's own focus on its changes applies only when
- * everything doesn't fit at the floor: fitted to the changes when that keeps text at the floor, else at the floor on
- * the part of them that fills the view most, with the view's edges between cards rather than through them (see
- * `uncutStart`). `request.fit`
- * without an area fits everything whatever the floor. Zoom
+ * card at its left or top edge (see `contentStart`). That is where every view opens, a diff included, unless the host
+ * asks for a focus: a focus (`area`, see `focusArea`) opens on its area instead, fitted to it, at most at full size and,
+ * unless `request.fit`, no smaller than the floor, where it opens on the area's reading start. `request.fit` without
+ * an area fits everything whatever the floor. Zoom
  * enlarges it. All of it comes from the framing (every layout the transition passes through), so the scale only
  * changes with the frame, never while scrubbing. `hold` keeps a drawn scale across a new layout (see
  * `StageZoomOptions.hold`), held again as the fit changes while the view moves to it (`moving`). `strip` is the room the footer strip takes at the stage's foot (`StripRoom`, see
@@ -227,7 +224,6 @@ export function useGraphZoom(
         flush ? drawnPadding.x : 0,
       )(view)
   }, [framing, content, orientation, drawnPadding, flush])
-  const sized = useFrameSizing() === 'content'
   // The bands the host's overlays take at the view's ends, and the footer strip at its foot, which a focus is fitted and
   // centred clear of.
   const covered = Boolean(useStageCover()?.length)
@@ -246,13 +242,11 @@ export function useGraphZoom(
         content,
         fit: fit.scale,
         view: {width: fit.width, height: fit.height},
-        sized,
-        orientation,
         padding,
         drawn: drawnPadding,
         bands,
       }),
-    [area, request, floor, content, fit.scale, fit.width, fit.height, sized, orientation, padding, drawnPadding, bands],
+    [area, request, floor, content, fit.scale, fit.width, fit.height, padding, drawnPadding, bands],
   )
   // While the view moves to a new layout, the scale is held again as each new fit is measured (a notice the new layout
   // brings shrinks the stage, say), so the cards keep their size through the move; after it, a resize or zoom is free.
@@ -272,8 +266,6 @@ function focusOpening({
   content,
   fit,
   view,
-  sized,
-  orientation,
   padding,
   drawn,
   bands,
@@ -284,9 +276,6 @@ function focusOpening({
   content: ContentBox
   fit: number
   view: {width: number; height: number}
-  /** Whether the host sizes the frame to the content, which it measures at the floor. */
-  sized: boolean
-  orientation: 'vertical' | 'horizontal'
   /** The space around the fitted graph (`useGraphPadding`), which the room for the focus is measured in. */
   padding: GraphPadding
   /** The padding as drawn (`useScrolledPadding`), which the opening is placed in. */
@@ -295,9 +284,7 @@ function focusOpening({
   bands: {top: number; bottom: number}
 }): {zoom: number; start: ScrollStart; centred: boolean} | undefined {
   if (!fit) return undefined
-  if (!area) return request?.fit ? {zoom: 1, start: {x: 0, y: 0}, centred: false} : undefined
-  // Diff mode's own focus: only when everything doesn't fit at the floor.
-  if (!request && openingZoom(fit, floor) <= 1) return undefined
+  if (!area || !request) return request?.fit ? {zoom: 1, start: {x: 0, y: 0}, centred: false} : undefined
   const {box} = area
   // The scale at which a box fills the room the padding and the host's bands leave.
   const roomFor = (on: ContentBox) =>
@@ -306,13 +293,8 @@ function focusOpening({
       Math.max(0, view.height - Math.max(padding.top, bands.top) - Math.max(padding.y, bands.bottom)) / on.height,
     )
   const fitted = Math.min(1, roomFor(box))
-  // Asked for, the area is fitted (at most at full size, and not below the floor unless `fit`). Diff mode's own focus
-  // fits its changes too where that keeps text at the floor, else stays at the floor; in a content-sized frame, which
-  // takes the content's height at the floor, it stays there.
-  // A request to fit takes the fitted scale; otherwise it opens no smaller than the floor, or than fitted when it asks
-  // for a scale or the stage isn't sized yet.
-  const unfitted = request || !sized ? Math.max(fitted, floor) : floor
-  const scale = Math.max(fit, request?.fit ? fitted : unfitted)
+  // The area is fitted, at most at full size and, unless the request asks to fit (`fit`), not below the floor.
+  const scale = Math.max(fit, request.fit ? fitted : Math.max(fitted, floor))
   const fits = fitted >= scale * (1 - layoutEpsilon)
   const centredOn =
     (on: ContentBox): ScrollStart =>
@@ -321,123 +303,14 @@ function focusOpening({
       // Centred in the room the bands leave, not the whole view.
       top: (on.y + on.height / 2 - content.y) * viewScale + drawn.top - (height + bands.top - bands.bottom) / 2,
     })
-  const centred = centredOn(box)
-  // Asked for: centred where the area fits; else centred on the item it names, with as much of what it connects to as
-  // the view holds round it; else (the changes) their reading start, as the whole graph opens.
-  if (request) {
-    if (fits) return {zoom: scale / fit, start: centred, centred: true}
-    // The item itself (an entity's card, or a relationship's two ends) is opened whole, below the floor if it must be:
-    // it is what was asked for, and cropping draws nothing the view cuts.
-    if (area.item) {
-      const whole = Math.max(fit, Math.min(scale, roomFor(area.item)))
-      return {zoom: whole / fit, start: centredOn(area.item), centred: true}
-    }
-    return {zoom: scale / fit, start: contentStart(area.cards, content, drawn), centred: false}
+  // Centred where the area fits; else centred on the item it names, with as much of what it connects to as the view
+  // holds round it; else (the changes) their reading start, as the whole graph opens.
+  if (fits) return {zoom: scale / fit, start: centredOn(box), centred: true}
+  // The item itself (an entity's card, or a relationship's two ends) is opened whole, below the floor if it must be:
+  // it is what was asked for, and cropping draws nothing the view cuts.
+  if (area.item) {
+    const whole = Math.max(fit, Math.min(scale, roomFor(area.item)))
+    return {zoom: whole / fit, start: centredOn(area.item), centred: true}
   }
-  // Diff mode's own focus: centred on its changes where they fit; else on the part of the view's size that holds the
-  // most of them, the first such along the layers (the top of a graph laid out top to bottom).
-  // The window is the room the host's bands leave, so a change it holds isn't under one.
-  const reading: ScrollStart = viewport => {
-    const corner = busiestWindow(
-      area,
-      {width: viewport.width / viewport.scale, height: Math.max(0, viewport.height - bands.top - bands.bottom) / viewport.scale},
-      orientation,
-    )
-    return {
-      left: (corner.x - content.x) * viewport.scale + drawn.x,
-      top: (corner.y - content.y) * viewport.scale + drawn.top - bands.top,
-    }
-  }
-  // Either start already keeps clear of the host's bands, so the view isn't moved clear of its cover again.
-  return {zoom: scale / fit, start: uncutStart(fits ? centred : reading, area, content, fits, drawn, bands), centred: true}
-}
-
-/**
- * A start moved from `opening` so that no card in `area.drawn` straddles an edge of the view, where it can: on each axis,
- * the offset nearest the given one at which the cards the view reaches on the other axis are cut least, within the
- * scroll range. Where some must be cut (a layout too dense for the view), a changed card (`area.cards`) is cut last,
- * then one at the edge reading starts from (the left or top). Where the area fits (`fits`) it stays wholly in view;
- * otherwise it moves at most a quarter of the view.
- */
-function uncutStart(
-  opening: ScrollStart,
-  area: FocusArea,
-  content: ContentBox,
-  fits: boolean,
-  padding: GraphPadding,
-  bands: {top: number; bottom: number} = {top: 0, bottom: 0},
-): ScrollStart {
-  return view => {
-    const at = typeof opening === 'function' ? opening(view) : {left: 0, top: 0}
-    const {scale} = view
-    if (!scale) return at
-    // An axis's padding before the content and its padding before and after it together.
-    interface Axis {
-      position: 'x' | 'y'
-      size: 'width' | 'height'
-      extent: number
-      before: number
-      padding: number
-    }
-    const horizontal: Axis = {position: 'x', size: 'width', extent: view.width, before: padding.x, padding: 2 * padding.x},
-      vertical: Axis = {position: 'y', size: 'height', extent: view.height, before: padding.top, padding: padding.top + padding.y}
-    const origin = (axis: Axis) => content[axis.position] - axis.before / scale
-    // The view's span on an axis, in content units, from a scroll offset.
-    const span = (axis: Axis, offset: number) => [origin(axis) + offset / scale, origin(axis) + (offset + axis.extent) / scale] as const
-    const place = (axis: Axis, offset: number, other: Axis, otherOffset: number) => {
-      const [from, to] = span(axis, offset)
-      const width = to - from
-      const range = [origin(axis), origin(axis) + content[axis.size] + axis.padding / scale - width] as const
-      if (range[1] <= range[0]) return offset
-      const [low, high] = span(other, otherOffset)
-      const changed = new Set(area.cards.map(card => `${card.x},${card.y}`))
-      const cards = area.drawn
-        .filter(card => card[other.position] < high && card[other.position] + card[other.size] > low)
-        .map(
-          card =>
-            [
-              card[axis.position],
-              card[axis.position] + card[axis.size],
-              changed.has(`${card.x},${card.y}`) ? changedCardWeight : 1,
-            ] as const,
-        )
-      const slack = fits ? Math.max(0, (width - area.box[axis.size]) / 2) : width / placementSlackParts
-      const candidates = [
-        from,
-        ...cards.flatMap(([start, end]) => [
-          start - cutCardMargin,
-          end + cutCardMargin,
-          end + cutCardMargin - width,
-          start - cutCardMargin - width,
-        ]),
-      ]
-        .filter(value => Math.abs(value - from) <= slack + layoutEpsilon)
-        .map(value => Math.min(range[1], Math.max(range[0], value)))
-      const cut = (start: number, end: number, edge: number) => start < edge - pixelTolerance && edge + pixelTolerance < end
-      // A card cut at the view's leading edge costs twice its weight; one cut at its trailing edge, its weight.
-      const cutCost = (start: number, end: number, weight: number, value: number) => {
-        if (cut(start, end, value)) return 2 * weight
-        return cut(start, end, value + width) ? weight : 0
-      }
-      const cuts = (value: number) => cards.reduce((cost, [start, end, weight]) => cost + cutCost(start, end, weight, value), 0)
-      // A changed card the opening shows whole, clear of the host's bands, stays so: no edge is worth losing a change.
-      const [near, far] = axis.position === 'y' ? [bands.top / scale, bands.bottom / scale] : [0, 0]
-      const shows = (value: number, card: ContentBox) =>
-        card[axis.position] >= value + near - pixelTolerance &&
-        card[axis.position] + card[axis.size] <= value + width - far + pixelTolerance
-      const held = area.changed.filter(
-        card => card[other.position] < high && card[other.position] + card[other.size] > low && shows(from, card),
-      )
-      const keeping = candidates.filter(value => held.every(card => shows(value, card)))
-      const best = (keeping.length ? keeping : [from]).reduce((chosen, value) => {
-        const [a, b] = [cuts(value), cuts(chosen)]
-        return a < b || (a === b && Math.abs(value - from) < Math.abs(chosen - from)) ? value : chosen
-      })
-      return (best - origin(axis)) * scale
-    }
-    // Each axis counts the cards the view reaches on the other; the first is placed again once the second is.
-    const top = place(vertical, at.top, horizontal, at.left)
-    const left = place(horizontal, at.left, vertical, top)
-    return {left, top: place(vertical, at.top, horizontal, left)}
-  }
+  return {zoom: scale / fit, start: contentStart(area.cards, content, drawn), centred: false}
 }

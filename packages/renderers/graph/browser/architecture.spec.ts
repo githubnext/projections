@@ -755,7 +755,7 @@ test('in the diff a modified card lists its changed data fields and marks the ba
   await expect(renderer.frame.locator('[data-entity-id="unit:server"] .node-field-key')).toHaveCount(0)
 })
 
-test('a large architecture collapses unchanged boundaries, and its diff opens on the changes', async ({page}) => {
+test('a large architecture collapses unchanged boundaries, and its diff fits with every change in view', async ({page}) => {
   const [before, after] = [fixture('large-architecture-before'), fixture('large-architecture-after')]
   const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff', height: 650})
   const frame = renderer.frame

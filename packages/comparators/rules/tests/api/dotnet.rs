@@ -305,6 +305,11 @@ fn by_ref(name: &str) -> Value {
     with(int(name, false), json!({"passing": "ref"}))
 }
 
+/// A `string` parameter whose default is `literal`, as C# writes it.
+fn defaulted(name: &str, literal: &str) -> Value {
+    json!({"name": name, "type": {"text": "string"}, "optional": true, "variadic": false, "default": literal})
+}
+
 #[test]
 fn scoped_parameters_bind_callers_and_implementers() {
     let interface = |id| class(id, json!({"declaration": "interface", "term": "interface", "abstract": true}));
@@ -322,6 +327,26 @@ fn scoped_parameters_bind_callers_and_implementers() {
             class("T:S", json!({})),
             class("T:Base", json!({})),
             interface("T:IMaker"),
+            // An extension method's receiver, older extractions on both sides: removed, and kept beside a newer one.
+            spanning("Extend", "T:S", "this scoped ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning("Extended", "T:S", "this scoped ref int x", json!([by_ref("x")]), None, json!({})),
+            // Defaults whose text reads like `scoped` or a bracket.
+            spanning(
+                "Quoted",
+                "T:S",
+                r#"string v = "(scoped ""#,
+                json!([defaulted("v", r#""(scoped ""#)]),
+                None,
+                json!({}),
+            ),
+            spanning(
+                "Bracketed",
+                "T:S",
+                r#"string v = "[a, \"b", scoped ref int x"#,
+                json!([defaulted("v", r#""[a, \"b""#), by_ref("x")]),
+                None,
+                json!({}),
+            ),
             spanning(
                 "Make",
                 "T:S",
@@ -358,6 +383,31 @@ fn scoped_parameters_bind_callers_and_implementers() {
             class("T:S", json!({})),
             class("T:Base", json!({})),
             interface("T:IMaker"),
+            spanning("Extend", "T:S", "this ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning(
+                "Extended",
+                "T:S",
+                "this scoped ref int x",
+                json!([by_ref("x")]),
+                Some(json!(["x"])),
+                json!({}),
+            ),
+            spanning(
+                "Quoted",
+                "T:S",
+                r#"string v = "plain""#,
+                json!([defaulted("v", r#""plain""#)]),
+                None,
+                json!({}),
+            ),
+            spanning(
+                "Bracketed",
+                "T:S",
+                r#"string v = "[a, \"b", scoped ref int x"#,
+                json!([defaulted("v", r#""[a, \"b""#), by_ref("x")]),
+                Some(json!(["x"])),
+                json!({}),
+            ),
             spanning("Make", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
             spanning("Older", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
             spanning(
@@ -411,7 +461,7 @@ fn scoped_parameters_bind_callers_and_implementers() {
             ),
         ],
     );
-    for removed in ["M:S.Make", "M:S.Older"] {
+    for removed in ["M:S.Make", "M:S.Older", "M:S.Extend"] {
         let (level, rules, reason) = verdict(&comparison, removed);
         assert_eq!((level.as_str(), rules), ("breaking", vec!["scoped".to_owned()]), "{removed}");
         assert!(reason.starts_with("Parameter `x` is no longer `scoped`"), "{reason}");
@@ -427,9 +477,17 @@ fn scoped_parameters_bind_callers_and_implementers() {
         assert_eq!(kinds(&comparison, implemented), ["source"]);
     }
     // An older extraction beside a newer one, of the same declarations: nothing changed.
-    for kept in ["M:S.Kept", "M:S.Pair", "M:S.Generic<A, B>"] {
-        let (level, rules, _) = verdict(&comparison, kept);
-        assert_eq!((level.as_str(), rules), ("compatible", vec!["scoped".to_owned()]), "{kept}");
+    for kept in ["M:S.Kept", "M:S.Pair", "M:S.Generic<A, B>", "M:S.Extended", "M:S.Bracketed"] {
+        assert_eq!(
+            verdict(&comparison, kept),
+            (
+                "compatible".into(),
+                vec!["scoped".into()],
+                "Its `scoped` parameters didn't change; only one side records them".into()
+            ),
+            "{kept}"
+        );
     }
     assert!(comparison["metadata"]["compatibility"]["changes"]["M:S.Plain"].is_null());
+    assert_eq!(verdict(&comparison, "M:S.Quoted").1, ["parameter-default"]);
 }

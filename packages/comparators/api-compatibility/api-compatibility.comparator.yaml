@@ -1195,16 +1195,17 @@ functions:
   dotnetSignatureScoped:
     description: >-
       The positions of the parameters a member's signature writes `scoped`: each `scoped` that starts a parameter,
-      after its list's `(` or `[` or a comma, marked with a control character, counted by the commas before it in its
-      own list, at its own depth of brackets, not inside a type such as `Dictionary<int, string>` or a tuple, nor in an
-      earlier list such as a generic method's `<A, B>`. No type can be named `scoped`.
+      after its list's `(` or `[`, an extension method's `(this` or a comma, marked with a control character, counted
+      by the commas before it in its own list, at its own depth of brackets, not inside a type such as
+      `Dictionary<int, string>` or a tuple, nor in an earlier list such as a generic method's `<A, B>`. Default values'
+      text is left out first (`dotnetUnquoted`). No type can be named `scoped`.
     params: ['d']
     returns: list<int>
     variables:
       - name: text
         expression: |-
-          d.item.data.?signature.orValue('').replace('(scoped ', '(\u0001 ').replace('[scoped ', '[\u0001 ')
-            .replace(', scoped ', ', \u0001 ')
+          dotnetUnquoted(d.item.data.?signature.orValue('')).replace('(scoped ', '(\u0001 ')
+            .replace('(this scoped ', '(this \u0001 ').replace('[scoped ', '[\u0001 ').replace(', scoped ', ', \u0001 ')
       - name: tokens
         expression: |-
           variables.text.contains('\u0001') ? dotnetTokens(variables.text) : []
@@ -1217,6 +1218,22 @@ functions:
         .map(s, size(lists.enumerate(variables.tokens).filter(c, c[0] < s[0] && c[1] == ','
           && variables.depths[c[0]] == variables.depths[s[0]]
           && !variables.depths.slice(c[0], s[0]).exists(depth, depth < variables.depths[s[0]]))))
+  dotnetUnquoted:
+    description: >-
+      A signature without the text of its string and character literals (default values), so a default such as
+      `"(scoped "` reads as neither a modifier nor a bracket: escaped backslashes and quotes go first, then a `'"'`,
+      then what is between each pair of quotes.
+    params: [{name: text, type: string}]
+    returns: string
+    body: |-
+      dotnetOutside(dotnetOutside(text.replace('\\\\', '').replace('\\"', '').replace("\\'", '').replace("'\"'", "''"),
+        '"'), "'")
+  dotnetOutside:
+    description: '`text` without what is between each pair of `quote`s.'
+    params: [{name: text, type: string}, {name: quote, type: string}]
+    returns: string
+    body: |-
+      lists.enumerate(text.split(quote)).filter(e, e[0] % 2 == 0).map(e, e[1]).join(quote + quote)
   dotnetOverridable:
     description: >-
       Whether a consumer can override or implement member `d`: an interface's that isn't sealed in it, or a `virtual`,

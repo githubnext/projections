@@ -460,7 +460,7 @@ fn broken_and_duplicate_policies_in_selected_files_are_skipped_as_limitations() 
         limitation.lines().collect::<Vec<_>>(),
         [
             "Skipped 3 malformed or duplicate policies in the files `paths` selects; the first copy of a duplicate, by path, is kept:",
-            "`docs/deny-connection.yaml`: Invalid YAML (document 1): while parsing a block mapping, did not find expected key at line 16 column 18",
+            "`docs/deny-connection.yaml`: Invalid YAML (document 1): while parsing a block mapping, did not find expected key at line 16 column 6",
             "`examples/library.yaml` (line 11): Policy undefined-list references undefined list missing",
             "`examples/protect-shadow.yaml` (line 1): TracingPolicy protect-shadow is declared more than once (first in deploy/protect-shadow.yaml, again in examples/protect-shadow.yaml)",
         ]
@@ -656,6 +656,7 @@ fn helm_and_kustomize_render_with_the_users_tools_only_with_trust() {
             "guard",
             "./deploy/tetragon",
             "--skip-tests",
+            "--include-crds",
             "--namespace",
             "security",
             "--values",

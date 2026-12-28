@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createNativeEngine} from '@githubnext/projections-engine/native'
-import {comparisonModel, extractionModel} from '@githubnext/projections-renderer-kit'
+import {comparisonModel, extractionModel, refinedNouns} from '@githubnext/projections-renderer-kit'
 import {summaryCountText, summaryItems} from '@githubnext/projections-renderer-sdk/presentation'
 import {badgeIconNames} from '@githubnext/projections-renderer-sdk/protocol'
 import {dependencyFacts, dependencyNouns} from '../node_modules/.cache/test/dependencies/facts.js'
@@ -12,12 +12,20 @@ import {packageFields} from '../node_modules/.cache/test/dependencies/package-fi
 import {actionPart, attributeChanges, infrastructureStatus, presentsPlan} from '../node_modules/.cache/test/infrastructure/resources.js'
 import {infrastructureFacts, planFacts} from '../node_modules/.cache/test/infrastructure/facts.js'
 import {declaredNouns} from '../node_modules/.cache/test/declared-nouns.js'
+import {graphNounsOf} from '../node_modules/.cache/test/summary-nouns.js'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
 const compare = async (before, after) => comparisonModel(before, after, await engine.compare(before, after))
 /** Facts as the host's summary bar words them. */
 const words = facts => facts.map(fact => summaryCountText(fact.count, fact.noun))
+/** The summary bar's counts of one extraction on `renderer`, in its words: its static nouns, refined for the document. */
+const counted = (renderer, extraction) => {
+  const nouns = refinedNouns(declaredNouns, graphNounsOf({model: extractionModel(extraction), rendererName: renderer}))
+  return summaryItems({mode: 'extraction', extraction}, nouns).map(item => summaryCountText(item.count, item.noun, undefined, item.kind))
+}
+const named = (id, kind) => ({id, kind, label: id})
+const relate = (kind, from, to) => ({id: `${kind}:${from}>${to}`, kind, from, to})
 
 test("a project's own changes are lines on its card: the toolchain its lockfile pins, not where it is", () => {
   const scenario = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8')).scenarios.find(
@@ -185,7 +193,19 @@ test('what terraform modules declare is no plan: no plan facts, and changes to c
   assert.deepEqual(words(infrastructureFacts(plan)), words(planFacts(plan)))
   // An edited resource's changed arguments are its expressions, before and after.
   const eip = model.entities.find(row => row.id === 'aws_eip.nat')
-  assert.deepEqual(attributeChanges(eip), [{key: 'count', before: 'var.enable_nat_gateway ? 1 : 0', after: 'local.nat_gateway_count'}])
+  assert.deepEqual(attributeChanges(eip), [
+    {key: 'count', before: 'var.enable_nat_gateway ? 1 : 0', after: 'local.nat_gateway_count', dataField: 'values'},
+  ])
+})
+
+test("a CRD bound past JavaScript's range shows exactly, as its number, never its exactNumber key", async () => {
+  const model = await compare(fixture('crd-int64-before'), fixture('crd-int64-after'))
+  const crd = model.entities.find(row => row.id === 'apiextensions.k8s.io/CustomResourceDefinition:jobs.queue.example.com')
+  const schema = 'spec.versions[v1alpha1].schema.openAPIV3Schema.properties'
+  assert.deepEqual(attributeChanges(crd), [
+    {key: `${schema}.priority.maximum`, before: '1000', after: '9223372036854775807', dataField: 'values'},
+    {key: `${schema}.timeoutSeconds.maximum`, before: '3600', after: '86400', dataField: 'values'},
+  ])
 })
 
 test("a resource's own top-level data fields show when they change, never the plan's own", async () => {
@@ -204,7 +224,7 @@ test("a resource's own top-level data fields show when they change, never the pl
     after: resource({values: {size: 2}, version: '1.1', replaceReason: 'b', address: 'b.r'}, 'replace'),
   }
   assert.deepEqual(attributeChanges(row), [
-    {key: 'size', before: '1', after: '2'},
+    {key: 'size', before: '1', after: '2', dataField: 'values'},
     {key: 'version', before: '1.0', after: '1.1'},
   ])
   // A module version bump: terraform-modules copies values.version to data.version, unquoted; its change shows once.
@@ -215,7 +235,7 @@ test("a resource's own top-level data fields show when they change, never the pl
     data: {source: 'org/vpc/aws', version, values: {source: '"org/vpc/aws"', version: `"${version}"`}},
   })
   assert.deepEqual(attributeChanges({id: 'm', status: 'modified', before: module('5.0'), after: module('5.1')}), [
-    {key: 'version', before: '"5.0"', after: '"5.1"'},
+    {key: 'version', before: '"5.0"', after: '"5.1"', dataField: 'values'},
   ])
 })
 
@@ -234,10 +254,12 @@ test('a changed resource shows its attribute changes, what forces a replacement 
   const main = model.entities.find(row => row.id === 'module.database.aws_db_instance.main')
   const lines = attributeChanges(main)
   assert.equal(lines[0].key, 'storage_encrypted')
-  assert.deepEqual(lines[0], {key: 'storage_encrypted', before: 'false', after: 'true'})
+  assert.deepEqual(lines[0], {key: 'storage_encrypted', before: 'false', after: 'true', dataField: 'values'})
   assert.ok(lines.findIndex(line => line.after === '(known after apply)') > lines.findIndex(line => line.after !== '(known after apply)'))
   const replica = model.entities.find(row => row.id === 'module.database.aws_db_instance.replica')
-  assert.deepEqual(attributeChanges(replica), [{key: 'replicate_source_db', before: 'shop-prod', after: '(known after apply)'}])
+  assert.deepEqual(attributeChanges(replica), [
+    {key: 'replicate_source_db', before: 'shop-prod', after: '(known after apply)', dataField: 'values'},
+  ])
 })
 
 test('the bicep plan facts', async () => {
@@ -285,22 +307,75 @@ test("the Composer monorepo's summary bar counts projects, packages and dependen
   )
 })
 
-test("a DAG's summary bar counts its precedes relationships as dependencies, not as a verb", () => {
-  const job = id => ({id, kind: 'job', label: id})
-  const precedes = (from, to) => ({id: `${from}->${to}`, kind: 'precedes', from, to})
+test('only the DAG counts precedes relationships as dependencies, not as a verb: another graph counts them as written', () => {
   const extraction = {
     protocolVersion: 0,
     schema: 'dag/v0',
-    entities: [job('build'), job('test'), job('deploy')],
-    relationships: [precedes('build', 'test'), precedes('test', 'deploy')],
+    entities: [named('build', 'job'), named('test', 'job'), named('deploy', 'job')],
+    relationships: [relate('precedes', 'build', 'test'), relate('precedes', 'test', 'deploy')],
+  }
+  assert.deepEqual(counted('dag', extraction), ['3 jobs', '2 dependencies'])
+  assert.equal(counted('dag', {...extraction, relationships: [relate('precedes', 'build', 'test')]})[1], '1 dependency')
+  for (const renderer of ['graph', 'graph-horizontal', 'architecture']) {
+    assert.deepEqual(counted(renderer, {...extraction, schema: 'graph/v0'}), ['3 jobs', 'precedes (2)'], renderer)
+  }
+})
+
+test("only an Aspire app model's architecture counts waits-for as start-up dependencies", async () => {
+  const entities = [named('api', 'project'), named('cache', 'cache')]
+  const relationships = [relate('waits-for', 'api', 'cache')]
+  const aspire = {protocolVersion: 0, schema: 'architecture/v0', entities: [named('apphost', 'app-host'), ...entities], relationships}
+  assert.equal(counted('architecture', aspire).at(-1), '1 start-up dependency')
+  // Without an AppHost, it is another extraction's kind; on another graph, it is no app model's.
+  assert.equal(counted('architecture', {...aspire, entities}).at(-1), 'waits-for (1)')
+  for (const renderer of ['graph', 'dag']) assert.equal(counted(renderer, aspire).at(-1), 'waits-for (1)', renderer)
+  // An AppHost in either revision makes the comparison an app model, whichever way round it is compared.
+  const host = {...aspire, entities: [named('apphost', 'project'), ...entities]}
+  for (const [before, after] of [
+    [aspire, host],
+    [host, aspire],
+  ]) {
+    const model = await compare(before, after)
+    const nouns = refinedNouns(declaredNouns, graphNounsOf({model, rendererName: 'architecture'}))
+    const items = summaryItems({mode: 'comparison', before, after, comparison: await engine.compare(before, after)}, nouns)
+    assert.equal(items.find(found => found.kind === 'waits-for')?.noun?.plural, 'start-up dependencies')
+  }
+})
+
+test("resolved is counted as written outside the dependency graph, which leaves NuGet's target memberships out", () => {
+  const extraction = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [named('net8.0', 'target-framework'), named('serilog', 'external-package')],
+    relationships: [relate('resolved', 'net8.0', 'serilog')],
+  }
+  for (const renderer of ['graph', 'dag', 'architecture']) assert.equal(counted(renderer, extraction).at(-1), 'resolved (1)', renderer)
+  assert.ok(!counted('dependencies', extraction).some(text => text.includes('resolved') || text.includes('membership')))
+})
+
+test("a custom includes or replaces kind is counted as written: only the dependency graph says a dependency manager's words", async () => {
+  const template = id => ({id, kind: 'template', label: id})
+  const edge = (kind, from, to) => ({id: `${kind}:${from}>${to}`, kind, from, to})
+  const extraction = {
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    entities: [template('owners'), template('vets'), template('layout')],
+    relationships: [
+      edge('includes', 'owners', 'layout'),
+      edge('includes', 'vets', 'layout'),
+      edge('renders', 'owners', 'vets'),
+      edge('replaces', 'vets', 'owners'),
+    ],
   }
   const items = summaryItems({mode: 'extraction', extraction}, declaredNouns)
   assert.deepEqual(
-    items.map(item => summaryCountText(item.count, item.noun)),
-    ['3 jobs', '2 dependencies'],
+    items.map(item => summaryCountText(item.count, item.noun, undefined, item.kind)),
+    ['template (3)', 'includes (2)', 'renders (1)', 'replaces (1)'],
   )
-  const one = summaryItems({mode: 'extraction', extraction: {...extraction, relationships: [precedes('build', 'test')]}}, declaredNouns)
-  assert.equal(summaryCountText(one[1].count, one[1].noun), '1 dependency')
+  // A Swift product's targets and a Composer project's replacements keep their words on the dependency graph.
+  const nouns = dependencyNouns(await compare(fixture('composer-storefront-2024'), fixture('composer-storefront-2025')))
+  assert.deepEqual(nouns.includes, {singular: 'product target', plural: 'product targets'})
+  assert.deepEqual(nouns.replaces, {singular: 'replaced project', plural: 'replaced projects'})
 })
 
 test('the graph and DAG count the containment and memberships they draw as edges', () => {

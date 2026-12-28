@@ -16,7 +16,11 @@ import (
 
 func main() {
 	if len(os.Args) > 1 && os.Args[1] == "--extract" {
-		extractor.MainWith(summaries(), extract)
+		extractor.RunWith(summaries(), extract)
+		return
+	}
+	if len(os.Args) > 1 && os.Args[1] == "--result" {
+		publishing()
 		return
 	}
 	var given struct {
@@ -32,6 +36,7 @@ func main() {
 		"scope-globs":  protocol,
 		"round-trip":   roundTrip,
 		"failures":     failures,
+		"result":       result,
 		"composition":  composition,
 		"preservation": preservation,
 		"contract":     contract,

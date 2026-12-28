@@ -3,8 +3,10 @@
 // A ghost is the block's own elements, copied, under copies of what it sat in as the old view drew it (`display:
 // contents`, so the page's styles still reach it), among hidden stand-ins for its old siblings, clipped as it was, and
 // each of its own blocks placed where the old view had it, so it looks as it did.
+/* eslint-disable logical/inline-styles -- layout coordinates: each ghost is placed at the pixel position the old view measured. */
 import {departureFrames, type GlideBox} from '../scope-glide.js'
 import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
+import {becameHidden, visibleHolder} from './glide-blocks.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
 /** What a ghost needs of the old view (`GlideCapture`). */
@@ -40,7 +42,9 @@ function boxedHolder(captured: GhostCapture, element: Element): Element | undefi
  * holder left too is drawn with it.
  */
 export function departedBlocks(captured: GhostCapture, view?: {width: number; height: number}): Element[] {
-  const departed = [...captured.boxes.keys()].filter(element => !element.isConnected && boxedHolder(captured, element)?.isConnected)
+  const departed = [...captured.boxes.keys()].filter(
+    element => (!element.isConnected || becameHidden(element, captured.attributes)) && visibleHolder(boxedHolder(captured, element)),
+  )
   if (departed.length <= glideGhostLimit || !view) return departed.slice(0, glideGhostLimit)
   // Past the limit, those in view first: one out of view going at once is seen by no one.
   const seen = (element: Element) => {
@@ -237,6 +241,7 @@ function copyBlock(
   if (!holder) return undefined
   const ghost = element.cloneNode(true)
   if (!placeable(ghost)) return undefined
+  if (becameHidden(element, captured.attributes)) ghost.removeAttribute('hidden')
   strip(ghost)
   ghost.setAttribute('aria-hidden', 'true')
   ghost.setAttribute('inert', '')

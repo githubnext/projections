@@ -270,7 +270,10 @@ steps a revision doesn't declare); a custom extractor that declares
 - If any differs, the commit's workspace installs that commit's own packages
   before the extractor runs, with scripts disabled, from each governing
   lockfile's directory, and `request.repository.checkout` points to the
-  workspace:
+  workspace. Installing may download, so it needs `--remote` too: without it, or
+  offline when the package manager's cache doesn't hold them, the extraction
+  fails, naming `--remote` and `--hold-extractor`
+  ([network use](network.md#holding-the-extractor-fixed)):
 
 <!-- prettier-ignore -->
 | Lockfile | Install |
@@ -321,13 +324,17 @@ get it (for Yarn or pnpm, `corepack enable`, which provides the version
 `package.json`'s `packageManager` names), and `projections doctor` warns about
 it. Such an extraction isn't cached, so the next run tries the install again.
 
-Installing runs the package manager on the commit's lockfile and fetches what it
-names, so it happens only with `--trust`. Without it, an extraction whose
-lockfile differs borrows your installation and its limitation says to pass
-`--trust`. A commit installed this way uses its own TypeScript, which can print
-an unchanged declaration differently from your working tree's version. Declared
-prepare steps replace this install entirely: declare them when the project needs
-its install scripts, a build, or other setup.
+Installing runs the package manager on the commit's lockfile and may download
+what it names from your registry, so it happens only with `--trust` and
+`--remote` (or `"remote": true` in your user configuration; see
+[network use](network.md#--remote)); a trusted run reuses an install its
+workspace already holds without `--remote`. Without `--trust`, an extraction
+whose lockfile differs borrows your installation and its limitation says to pass
+`--trust` and `--remote`. `--hold-extractor` borrows it on purpose, installing
+nothing, and says so. A commit installed this way uses its own TypeScript, which
+can print an unchanged declaration differently from your working tree's version.
+Declared prepare steps replace this install entirely: declare them when the
+project needs its install scripts, a build, or other setup.
 
 ### A Python virtual environment
 
@@ -384,7 +391,12 @@ working directory), along with the `projections` Python module read-only at
 read-only at `/projections/node` (preloaded for a bare `node`). It updates the
 request root to match, drops Linux capabilities, disables networking, caps
 resources, uses a read-only container filesystem, and provides a bounded
-writable `/tmp`.
+writable `/tmp`. The one directory it may write on the host is `/result`, where
+the extractor publishes its result
+([publishing the result](../contracts/extractor-result.md)): the kernel bounds
+each file it writes (`--ulimit fsize`, never below what `/tmp` holds), and the
+runner stops the run once that directory holds anything but the result and its
+temporary file, or more than they may.
 
 Container provenance records the exact image digest as `pinned-toolchain` rather
 than `hermetic`. The container daemon itself remains trusted, and no socket,

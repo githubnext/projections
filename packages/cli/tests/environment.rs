@@ -1113,6 +1113,52 @@ fn a_lockfile_that_cant_pin_what_an_extractor_reads_is_never_its_failures_reason
 }
 
 #[test]
+fn a_failure_for_a_packages_missing_build_output_says_it_needs_a_build_not_an_install() {
+    // The trial's repro (strapi): the compiler can't find a tsconfig's types entry, which only a package of the
+    // repository's build output declares, in a commit whose lockfile differs from the working tree's.
+    let repository = Repository::new(INSTALL, false);
+    let path = repository.path();
+    fs::create_dir_all(path.join("packages/types/src")).unwrap();
+    fs::write(
+        path.join("packages/types/package.json"),
+        r#"{"name": "@acme/types", "exports": {"./globals": {"types": "./dist/globals.d.ts", "source": "./src/globals.ts"}}}"#,
+    )
+    .unwrap();
+    fs::write(path.join("packages/types/src/globals.ts"), "export {};").unwrap();
+    let failing = |id: &str, entry: &str| {
+        fs::write(
+            path.join(format!(".projections/{id}.json")),
+            serde_json::to_vec(&json!({"id": id, "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c",
+                format!("echo \"error TS2688: Cannot find type definition file for '{entry}'.\" >&2; exit 1")]}}))
+            .unwrap(),
+        )
+        .unwrap();
+    };
+    failing("unbuilt", "@acme/types/globals");
+    failing("uninstalled", "vitest/globals");
+    let first = commit(path);
+    fs::write(path.join("src.txt"), "second").unwrap();
+    commit(path);
+    fs::write(path.join("package-lock.json"), r#"{"v":2}"#).unwrap();
+    let runner = repository.runner(true).with_workspace(Some(Strategy::Worktree));
+    let error = format!("{:#}", runner.show("unbuilt", &first, None).unwrap_err());
+    assert!(
+        error.contains(
+            "packages/types/dist/globals.d.ts is build output of @acme/types, a package of this repository, and isn't built here: no install makes it, so declare a prepare step that builds packages/types in .github/projections/environment.json"
+        ),
+        "{error}"
+    );
+    assert!(!error.contains("lockfiles differ"), "{error}");
+    // One that isn't the repository's own is a dependency an install may bring.
+    let error = format!("{:#}", runner.show("uninstalled", &first, None).unwrap_err());
+    assert!(
+        error.contains("lockfiles differ from the working tree's (package-lock.json)"),
+        "{error}"
+    );
+    assert!(!error.contains("isn't built here"), "{error}");
+}
+
+#[test]
 fn a_run_borrowing_a_renderers_packages_is_keyed_by_the_working_trees_lockfiles() {
     // A Node command reading a custom renderer's directory, whose lockfile the commit has too: placement never installs
     // Projections' own packages, so the run borrows the working tree's, and its cached result is keyed by them.
@@ -1529,25 +1575,64 @@ fn a_node_install_needs_remote_use_and_one_already_made_needs_none() {
     commit(repository.path());
     let local = node_runner(&repository, home.path()).with_network(Policy::default());
 
-    // Without --remote, nothing installs: the commit borrows the working tree's packages and says what would install.
-    let document = local.show("probe", &old, None).unwrap();
+    // Without --remote, nothing installs, and the commit fails rather than borrow the working tree's packages, naming
+    // both remedies.
+    let error = local.show("probe", &old, None).unwrap_err();
+    let said = format!("{error:#}");
+    assert!(
+        error
+            .chain()
+            .any(|cause| cause.is::<projections_cli::runtime::InstallNeedsNetwork>()),
+        "{said}"
+    );
+    assert!(said.contains("only --remote allows") && said.contains("--hold-extractor"), "{said}");
+    // Holding the extractor fixed borrows them instead, and says so.
+    let document = local.clone().with_hold_extractor(true).show("probe", &old, None).unwrap();
     let execution = &document["provenance"]["execution"];
     assert_eq!(execution["fidelity"], "approximate", "{document}");
     assert!(execution["prepared"].as_array().is_none_or(Vec::is_empty), "{execution}");
-    assert!(limitations(&document).contains("Pass --remote to install"), "{document}");
-    // Offline says so instead.
-    let offline = node_runner(&repository, home.path()).with_network(Policy {
-        remote: true,
-        offline: true,
-    });
-    let document = offline.show("probe", &old, None).unwrap();
-    assert!(limitations(&document).contains("--offline turns off"), "{document}");
+    assert!(
+        limitations(&document).contains("the extractor was held fixed (--hold-extractor)"),
+        "{document}"
+    );
 
     // With it, the commit's own install runs; afterwards it is current, so a run without --remote reuses it.
     let document = node_runner(&repository, home.path()).show("probe", &old, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
     let document = local.show("probe", &old, None).unwrap();
     assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+}
+
+#[test]
+fn offline_a_node_install_comes_from_the_package_managers_cache_or_fails() {
+    if !npm() {
+        eprintln!("skipped: npm is not on PATH");
+        return;
+    }
+    let repository = Repository::new(INSTALL, false);
+    let home = tempfile::tempdir().unwrap();
+    // npm ci refuses a lockfile out of sync with its manifest, before reaching any registry.
+    node_project(&repository, "1.0.0", true);
+    let broken = commit(repository.path());
+    node_project(&repository, "2.0.0", false);
+    let old = commit(repository.path());
+    node_project(&repository, "3.0.0", false);
+    commit(repository.path());
+    let offline = node_runner(&repository, home.path()).with_network(Policy {
+        remote: true,
+        offline: true,
+    });
+
+    // Nothing to download: it installs offline.
+    let document = offline.show("probe", &old, None).unwrap();
+    assert_eq!(document["provenance"]["execution"]["fidelity"], "exact", "{document}");
+    assert!(limitations(&document).contains("npm ci --ignore-scripts --offline"), "{document}");
+    // An install that fails offline fails the commit, naming --offline, rather than borrow.
+    let said = format!("{:#}", offline.show("probe", &broken, None).unwrap_err());
+    assert!(
+        said.contains("installing its own Node packages offline") && said.contains("--offline") && said.contains("--hold-extractor"),
+        "{said}"
+    );
 }
 
 #[test]
@@ -1669,6 +1754,55 @@ fn a_failed_node_install_says_why_error_first_and_its_log_keeps_what_it_wrote() 
 }
 
 #[test]
+fn a_comparison_that_needs_an_install_fails_without_remote_and_installs_nothing() {
+    // Only a shell builtin records it: PATH holds the stand-ins alone.
+    let (repository, bin) = yarn_repository(Some(": > \"$HOME/yarn-ran\"\n"));
+    let home = tempfile::tempdir().unwrap();
+    let cache = tempfile::tempdir().unwrap();
+    let run = |args: &[&str]| {
+        let output = crate::support::projections()
+            .args(args)
+            .current_dir(repository.path())
+            .env("PATH", bin.path())
+            .env("HOME", home.path())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("PROJECTIONS_CACHE_DIR", cache.path())
+            .output()
+            .unwrap();
+        (output.status.success(), String::from_utf8_lossy(&output.stdout).into_owned())
+    };
+
+    let (succeeded, stdout) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--no-cache", "--json"]);
+    assert!(!succeeded, "{stdout}");
+    let report: Value = serde_json::from_str(&stdout).unwrap_or_else(|error| panic!("{error}: {stdout}"));
+    assert_eq!(report["error"]["code"], "INSTALL_NEEDS_NETWORK", "{report}");
+    let message = report["error"]["message"].as_str().unwrap();
+    assert!(
+        message.contains("lockfiles differ from the working tree's (yarn.lock)"),
+        "{message}"
+    );
+    assert!(message.contains("--remote") && message.contains("--hold-extractor"), "{message}");
+    assert!(!home.path().join("yarn-ran").exists(), "nothing installs");
+
+    // Holding the extractor fixed compares, labeled, and still installs nothing.
+    let held = ["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--hold-extractor", "--json"];
+    let (succeeded, stdout) = run(&held);
+    assert!(succeeded, "{stdout}");
+    assert!(stdout.contains("held fixed"), "{stdout}");
+    assert!(!home.path().join("yarn-ran").exists(), "nothing installs");
+
+    // With --remote, each commit installs its own, and its extraction is cached; held again, neither the cache nor the
+    // workspace's install stands in for the working tree's packages.
+    let (succeeded, stdout) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--remote", "--json"]);
+    assert!(succeeded, "{stdout}");
+    assert!(home.path().join("yarn-ran").exists(), "{stdout}");
+    assert!(!stdout.contains("held fixed"), "{stdout}");
+    let (succeeded, stdout) = run(&held);
+    assert!(succeeded, "{stdout}");
+    assert!(stdout.contains("held fixed"), "{stdout}");
+}
+
+#[test]
 fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
     let (repository, bin) = yarn_repository(None);
     let cache = tempfile::tempdir().unwrap();
@@ -1683,6 +1817,18 @@ fn a_package_manager_missing_from_path_is_named_once_with_how_to_get_it() {
     );
     assert!(stdout.contains("couldn't install their own Node packages"), "{stdout}");
     assert!(!stderr.contains("preparing node-install"), "{stderr}");
+
+    // Without --remote too: a missing package manager is said as such, and borrows, rather than ask for the network.
+    let (stdout, stderr) = run(&["compare", "HEAD~2..HEAD~1", "-p", "probe", "--trust", "--no-cache"]);
+    assert_eq!(
+        stdout.matches(missing).count() + stderr.matches(missing).count(),
+        1,
+        "{stdout}{stderr}"
+    );
+    assert!(
+        !stdout.contains("only --remote allows") && !stderr.contains("only --remote allows"),
+        "{stdout}{stderr}"
+    );
 
     let (stdout, stderr) = run(&["explore", "--sweep", "-p", "probe", "--trust", "--remote", "--last", "2"]);
     assert_eq!(

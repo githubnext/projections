@@ -62,6 +62,14 @@ Schemas live on their own dedicated host,
   looser constraints). Version 0 follows this same rule until 1.0.
 - **A breaking change gets a new major**, `<name>/v<major + 1>.json`, published
   alongside the previous one. Published major versions are never removed.
+- **A field to retire is deprecated, not dropped.** Its schema marks it
+  `deprecated`, and
+  [`packages/schemas/removed-in-v1.json`](../packages/schemas/removed-in-v1.json)
+  lists it with what replaces it. The next major version leaves it out, and code
+  for that version reads older documents through one upgrade step. Before 1.0 a
+  release may still change behavior and output, but never drop from a schema
+  what an older release wrote ([0012](../.decisions/0012-additive-schemas.md),
+  [0093](../.decisions/0093-schema-field-replaced-in-three-steps.md)).
 - **Every release publishes an immutable snapshot** of each schema at
   `<name>/v<major>/<release>.json` (for example,
   `https://schemas.projections.githubnext.com/graph/v0/0.2.0.json`), where
@@ -180,17 +188,18 @@ rules shared across all of them.
 - [Packages](contracts/packages.md) covers the published packages and what each
   entry exports.
 - [Extractions](contracts/extractions.md) specifies the extraction document,
-  volatile data, and canonical bytes.
+  volatile and presentation data, and canonical bytes.
 - [Extractor request and execution](contracts/extractors.md) defines what an
   extractor receives, how the runner executes it, and how built-in extractors
   work.
 - [The extractor's environment](contracts/extractor-environment.md) lists the
   variables an extractor process receives, by default and when granted.
+- [The failure's log](contracts/extractor-failure-log.md) says where, on your
+  own machine, the CLI keeps a failed extraction's whole error.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
 - [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
-  convention options built-ins share: data and, where a built-in offers them,
-  CEL hooks, with the CEL environment those hooks see.
+  convention options built-ins share, as data.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the
@@ -294,10 +303,19 @@ when it granted trust
 ## One implementation, native and browser
 
 Both the native and browser Engines implement the same request/response contract
-(engine ABI version 0), exposing eleven operations: `parse-json`, `decode`,
-`normalize`, `canonicalize`, `validate-comparison`, `validate-revision`, `vary`,
-`pair`, `review`, `presence`, and `attribute`.
+(engine ABI version 0), exposing twelve operations: `parse-json`, `decode`,
+`normalize`, `canonicalize`, `digest`, `validate-comparison`,
+`validate-revision`, `vary`, `pair`, `review`, `presence`, and `attribute`.
 
+- `digest` (`{extraction}`) returns `{extraction, digest}`: what `normalize`
+  returns and `canonicalize`'s `digest`, in one request and one normalization,
+  without the canonical bytes. `loadArtifact` checks each saved extraction's
+  digest with it (`engine.digest`). It's optional in `ProjectionEngine`, so an
+  engine from before it still implements the interface, and `loadArtifact` calls
+  `normalize` and then `canonicalize` when an engine lacks it, answers
+  `unsupported-operation`, or can't return its slightly longer response within a
+  byte limit (`response-size-limit`, or an `EngineTransportError` with code
+  `response-size`).
 - `review` (`{comparison}`, reading only each change's `status`,
   `correspondence`, and `varied` fields on an engine-validated comparison)
   summarizes what a comparison asks of a reviewer:
@@ -356,9 +374,10 @@ Both the native and browser Engines implement the same request/response contract
   reason such as "Regenerated because the model changed"), non-volatile fields
   (`/label`, `/data/<key>`), items present in only one run (using an empty
   `path`), and top-level changes without a collection or ID (`/schema`,
-  `/vocabularies`, or `/volatile`). Two runs are reproducible when `beyond` is
-  empty. JavaScript hosts call `engine.vary(before, after)`, and Rust callers
-  use `projections_engine::volatility::vary`.
+  `/vocabularies`, `/volatile`, or `/presentation`). Presentation fields are
+  compared like any data. Two runs are reproducible when `beyond` is empty.
+  JavaScript hosts call `engine.vary(before, after)`, and Rust callers use
+  `projections_engine::volatility::vary`.
 - `parse-json` performs strict JSON parsing for artifact envelopes, catching
   duplicate keys, invalid Unicode, and numeric errors before host parsing can
   lose them. It allows up to 64 nesting levels and 32 MiB.

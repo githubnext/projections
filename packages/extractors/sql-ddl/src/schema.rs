@@ -7,6 +7,13 @@ use serde_json::{Map, Value};
 use sqlparser::ast::{DataType, Expr};
 use std::collections::BTreeMap;
 
+// Reserved keys used only while applying statements. Finalized schemas and projections omit them.
+pub(crate) const STANDALONE_UNIQUE_INDEX: &str = "\0sql-ddl:standalone-unique-index";
+
+pub(crate) fn clear_replay_data(data: &mut Map<String, Value>) {
+    data.retain(|key, _| !key.starts_with("\0sql-ddl:"));
+}
+
 /// Where something was declared: the file and the line.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Origin {
@@ -90,6 +97,10 @@ pub struct Constraint {
 }
 
 impl Constraint {
+    pub(crate) fn standalone_index(&self) -> bool {
+        self.kind == "index" || self.data.contains_key(STANDALONE_UNIQUE_INDEX)
+    }
+
     /// Renames its column `from` to `to`, in its columns and its options by column ([`BY_COLUMN`]).
     pub fn rename_column(&mut self, from: &str, to: &str, case_insensitive: bool) {
         let renamed = |name: String| if same(&name, from, case_insensitive) { to.to_owned() } else { name };
@@ -199,6 +210,15 @@ pub struct Skipped {
     pub kind: String,
 }
 
+/// The kinds of statement that define a table's shape: one of them not read leaves a table missing or wrong, so it's
+/// listed, and reported, before statements of other kinds.
+pub const TABLE_KINDS: [&str; 2] = ["CREATE TABLE", "ALTER TABLE"];
+
+/// Whether a statement of `kind` defines a table's shape ([`TABLE_KINDS`]).
+pub fn defines_table(kind: &str) -> bool {
+    TABLE_KINDS.contains(&kind)
+}
+
 #[derive(Debug, Default)]
 pub struct Schema {
     pub tables: Vec<Table>,
@@ -206,7 +226,8 @@ pub struct Schema {
     pub enums: Vec<Named>,
     pub extensions: Vec<Named>,
     pub sequences: Vec<Named>,
-    /// Statements not applied, in the order they were read, up to [`MAX_LISTED_SKIPPED`].
+    /// Statements not applied, in the order they were read, up to [`MAX_LISTED_SKIPPED`]; past it, one that
+    /// [`defines_table`] takes the place of the last listed that doesn't.
     pub skipped: Vec<Skipped>,
     /// How many statements weren't applied, listed or not, and of each kind.
     pub skipped_count: usize,
@@ -247,11 +268,17 @@ impl Schema {
         self.record(skipped, MAX_LISTED_SKIPPED);
     }
 
-    /// Counts `skipped`, and lists it while fewer than `limit` are listed.
+    /// Counts `skipped`, and lists it while fewer than `limit` are listed; past `limit`, one that [`defines_table`]
+    /// takes the place of the last listed that doesn't, so a missing table is never crowded out by procedures.
     pub fn record(&mut self, skipped: Skipped, limit: usize) {
         self.skipped_count += 1;
         *self.skipped_kinds.entry(skipped.kind.clone()).or_default() += 1;
         if self.skipped.len() < limit {
+            self.skipped.push(skipped);
+        } else if defines_table(&skipped.kind)
+            && let Some(other) = self.skipped.iter().rposition(|listed| !defines_table(&listed.kind))
+        {
+            self.skipped.remove(other);
             self.skipped.push(skipped);
         }
     }
@@ -264,6 +291,7 @@ impl Schema {
         let (tables, case_insensitive) = (&self.tables, self.case_insensitive);
         let table = |name: &str| tables.iter().find(|t| same(&t.name, name, case_insensitive));
         for key in &mut self.foreign_keys {
+            clear_replay_data(&mut key.data);
             if let Some(from) = table(&key.from) {
                 key.from.clone_from(&from.name);
                 declared(from, &mut key.columns);
@@ -278,6 +306,12 @@ impl Schema {
             declared(target, &mut key.references);
         }
         for table in &mut self.tables {
+            clear_replay_data(&mut table.data);
+            // PostgreSQL needs creation order to bind foreign keys during replay. Consumers
+            // such as Rails expect the primary key first, with every other constraint in order.
+            if let Some(at) = table.constraints.iter().position(|c| c.kind == "primary-key") {
+                table.constraints[..=at].rotate_right(1);
+            }
             let Table {
                 columns,
                 constraints,
@@ -289,6 +323,7 @@ impl Schema {
                 column.map_or_else(|| name.to_owned(), |c| c.name.clone())
             };
             for constraint in constraints {
+                clear_replay_data(&mut constraint.data);
                 for name in &mut constraint.columns {
                     *name = spelled(name);
                 }
@@ -315,13 +350,18 @@ impl Schema {
         }
     }
 
-    /// The note that says how many statements weren't applied, of which kinds: `3 statements aren't read (1 ALTER
-    /// TABLE, 2 CREATE FUNCTION); metadata.skipped lists each.`
+    /// The note that says how many statements weren't applied, of which kinds, those that [`defines_table`] first:
+    /// `3 statements aren't read (1 ALTER TABLE, 2 CREATE FUNCTION); metadata.skipped lists each.`
     pub fn unread(&self) -> Option<String> {
         if self.skipped_count == 0 {
             return None;
         }
-        let kinds: Vec<String> = self.skipped_kinds.iter().map(|(kind, count)| format!("{count} {kind}")).collect();
+        let (tables, others): (Vec<_>, Vec<_>) = self.skipped_kinds.iter().partition(|(kind, _)| defines_table(kind));
+        let kinds: Vec<String> = tables
+            .into_iter()
+            .chain(others)
+            .map(|(kind, count)| format!("{count} {kind}"))
+            .collect();
         let count = self.skipped_count;
         let statements = if count == 1 { "statement isn't" } else { "statements aren't" };
         Some(format!(

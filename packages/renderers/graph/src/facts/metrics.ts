@@ -1,4 +1,5 @@
 import type {Entity} from '@githubnext/projections-schemas'
+import {isExactNumber} from '@githubnext/projections-renderer-sdk/presentation'
 import {isCardIconName, type CardMetric, type ComparisonModel} from '@githubnext/projections-renderer-kit'
 import {fieldPointer, numberValue, pointerField} from './fields.js'
 import {compactNumbers} from './numbers.js'
@@ -20,10 +21,17 @@ export function metricFields(options: unknown): MetricField[] {
   })
 }
 
-/** Suppress a metric's field change only when its values can actually be represented in the header. */
-export function shownMetrics(row: {before?: Entity | undefined; after?: Entity | undefined}, fields: readonly MetricField[]) {
+/**
+ * Suppress a metric's or the size's field change only when its values can actually be represented in the header: never
+ * an exact number, whose header value is only its nearest double, so its change line says it exactly.
+ */
+export function shownMetrics(
+  row: {before?: Entity | undefined; after?: Entity | undefined},
+  fields: readonly Pick<MetricField, 'field'>[],
+) {
+  const represented = (side: Entity, field: string) => numberValue(side, field) !== undefined && !isExactNumber(side.data?.[field])
   return fields
-    .filter(({field}) => [row.before, row.after].every(side => side?.data?.[field] === undefined || numberValue(side, field) !== undefined))
+    .filter(({field}) => [row.before, row.after].every(side => side?.data?.[field] === undefined || represented(side, field)))
     .map(({field}) => field)
 }
 
@@ -48,7 +56,9 @@ function formattedNumber(model: ComparisonModel, field: string, locale: string |
   return (entity: Entity) => {
     const value = numberValue(entity, field)
     if (value === undefined) return undefined
-    const format = changed.get(entity.id) ?? (changedValues.has(value) ? anyChanged : plain)
+    // Only synthetic cards can borrow precision by value. An unchanged entity keeps its own format.
+    const synthetic = !model.entityRow.before.has(entity.id) && !model.entityRow.after.has(entity.id)
+    const format = changed.get(entity.id) ?? (synthetic && changedValues.has(value) ? anyChanged : plain)
     return format(value)
   }
 }

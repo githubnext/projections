@@ -14,11 +14,11 @@ projections_extractor_nuget::extract(cx, projections_extractor_nuget::defaults)
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_nuget::main(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
+    projections_extractor_nuget::run(|options| defaults(options).before(STAGE_GRAPH, [shipped()]))
 }
 ```
 
@@ -42,6 +42,10 @@ serde_json = "1"
   those it skipped, with why. Both check what they're given as
   `inputs.assetsPaths`, `inputs.projects` and `inputs.dotnet` are checked, and
   are described in the [built-in's README](../nuget-dependencies/README.md).
+- `parse_assets(text)` reads an assets file's JSON as both do: as strictly as
+  any JSON input, except that a feed URL NuGet records twice under
+  `project.restore.sources` with the same value (a `nuget.config` that lists one
+  feed under two names) is read once. Any other duplicate key fails.
 - `options(definition)` reads the definition's inputs once into `Options`, whose
   `Assets` is either `Import(paths)` or `Restore { projects, dotnet }`.
   `requires_trust(inputs)` says whether they restore, so need `--trust`;
@@ -130,7 +134,7 @@ fn owners() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_nuget::main(|options| {
+    projections_extractor_nuget::run(|options| {
         defaults(options)
             .before(STAGE_GRAPH, [shipped()])
             .after(STAGE_GRAPH, [owners()])

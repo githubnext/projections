@@ -1,11 +1,12 @@
 import type {Plugin, UserConfig} from 'vite'
-import {hasOwnPostcssConfig, readText, recordDevServer, resolveDirectory} from '../build/dev-server.mjs'
+import {hasOwnPostcssConfig, readText, recordDevServer, resolveDirectory, sdkVersion} from '../build/dev-server.mjs'
 import {bundledFontFiles, bundleNotices} from '../build/notices.mjs'
 import {
   parseAccepts,
   parseComparisonModes,
   parseDeclaredNouns,
   rendererMetaContentSecurityPolicy,
+  sdkVersionMeta,
   type ComparisonMode,
   type DeclaredNouns,
   type RendererAccepts,
@@ -13,13 +14,7 @@ import {
   type RendererManifest,
 } from './protocol.js'
 import {nestedNames} from './protocol/manifest.js'
-import {
-  defaultRendererSource,
-  esbuildJsx,
-  readRendererSource,
-  rendererSourceOptions,
-  type RendererSourceBuildOptions,
-} from './source-build.js'
+import {esbuildJsx, rendererBuildOptions, type RendererSourceBuildOptions} from './source-build.js'
 import {lintRendererStyles} from './style-lint.js'
 import {defaultKit, devEntryUrl, rendererEntryId, rendererEntryPlugin} from './vite-entry.js'
 import {devEntryScript, devProbeScript} from './vite-dev-probe.js'
@@ -114,6 +109,12 @@ const preInitScript =
   "try{var m=new URLSearchParams(location.hash.slice(1)).get('color');" +
   "if(m==='light'||m==='dark')document.documentElement.dataset.colorMode=m}catch(e){}"
 
+/** The `<meta>` that records the SDK a renderer document was built or served with (`sdkVersionMeta`), if known. */
+function sdkMeta(): string {
+  const version = sdkVersion()
+  return version ? `<meta name="${sdkVersionMeta}" content="${escape(version)}">\n` : ''
+}
+
 /** Makes text safe inside an inline `<script>` or `<style>` element. */
 function inline(text: string, element: 'script' | 'style'): string {
   return text.replace(new RegExp(`</(${element})`, 'gi'), '<\\/$1')
@@ -176,7 +177,7 @@ export function rendererBundlePlugin(options: Omit<RendererBuildOptions, 'entry'
 <meta http-equiv="Content-Security-Policy" content="${escape(rendererMetaContentSecurityPolicy)}">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>${escape(options.title)}</title>
+${sdkMeta()}<title>${escape(options.title)}</title>
 <style>${preInitStyle}</style>
 <script>${preInitScript}</script>
 ${css ? `<style>\n${inline(css, 'style')}</style>\n` : ''}</head>
@@ -323,7 +324,7 @@ export function rendererDevServerPlugin(options: Omit<RendererBuildOptions, 'out
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>${escape(options.title)}</title>
+${sdkMeta()}<title>${escape(options.title)}</title>
 <style>${preInitStyle}</style>
 <script>${preInitScript}</script>
 <script>${devProbeScript}</script>
@@ -410,26 +411,29 @@ export function rendererStyleLintPlugin(): Plugin {
  * The capabilities are declared here once: `renderer.json` and, with `view`,
  * the generated entry both take them from these options.
  *
- * With `{source}`, or without `name`, it reads the manifest's fields from the
- * package's source `renderer.json` instead (see `RendererSource`), the file the
- * CLI reads too, and takes the rest of the build from these options:
- * `rendererConfig({view: 'src/view.tsx'})`. Its default output directory is the
- * source's `build.output`.
+ * A package with a source `renderer.json` (see `RendererSource`), the file the
+ * CLI reads too, or one named by `{source}`, keeps the manifest's fields there:
+ * `rendererConfig({view: 'src/view.tsx'})` reads them, and takes the rest of the
+ * build from these options. Its default output directory is the source's
+ * `build.output`. A manifest field given here as well joins the source's, field
+ * by field: a field only one of them gives is taken from it, and one both give
+ * must be the same, or the build fails naming it. A package without one, as the
+ * built-in renderers are, gives its whole manifest here, `name` and `title`
+ * included.
  *
  * ```ts
- * // vite.config.ts
+ * // vite.config.ts, beside the package's renderer.json
  * import {defineConfig} from 'vite'
  * import {rendererConfig} from '@githubnext/projections-sdk/vite'
- * export default defineConfig(
- *   rendererConfig({view: 'src/view.tsx', name: 'flags', title: 'Feature flags', comparisonModes: ['diff', 'side-by-side']}),
- * )
+ * export default defineConfig(rendererConfig({view: 'src/view.tsx', capabilities: {drawsRelationships: false}}))
  * ```
  */
 export function rendererConfig(options: RendererBuildOptions | RendererSourceBuildOptions = {}): UserConfig {
-  if (!('name' in options)) {
-    const {source: file = defaultRendererSource, ...build} = options
-    return rendererConfig(rendererSourceOptions(readRendererSource(file), file, build))
-  }
+  return bundleConfig(rendererBuildOptions(options))
+}
+
+/** The Vite configuration for a renderer bundle whose manifest `options` gives in full (see `rendererConfig`). */
+function bundleConfig(options: RendererBuildOptions): UserConfig {
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/u.test(options.name)) throw new Error('Renderer name must be a lowercase identifier')
   if (!options.view === !options.entry) {
     throw new Error(

@@ -1,0 +1,1 @@
+Two apps have one label: select one with inputs.apps or inputs.exclude. First: The apps in blog/core and shop/core are both labelled core

@@ -2,17 +2,46 @@
 //! anchored node's events for each alias as serde_yaml did.
 
 use super::scalar::{self, Scalar};
+use crate::numbers::INTEGER;
 use anyhow::{Result, anyhow, bail};
+use granit_parser::{Marker, Parser, ScalarStyle, StrInput, Tag};
 use serde_json::{Map, Number, Value};
 use std::collections::{HashMap, HashSet};
-use yaml_rust2::Event;
-use yaml_rust2::parser::{Parser, Tag};
-use yaml_rust2::scanner::{Marker, TScalarStyle};
 
 /// Deepest nesting of sequences and mappings, aliases included.
 pub(crate) const MAX_DEPTH: usize = 128;
 /// Alias jumps allowed per event of a document.
 const JUMPS_PER_EVENT: usize = 100;
+
+/// A parser event that makes up a node, as the reader keeps it.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Event {
+    /// A scalar's text (`~` for an omitted value, such as `key:`), whether it is plain, its anchor ID (0 for none)
+    /// and its resolved tag.
+    Scalar {
+        text: String,
+        plain: bool,
+        anchor: usize,
+        tag: Option<String>,
+    },
+    SequenceStart {
+        anchor: usize,
+        tag: Option<String>,
+    },
+    SequenceEnd,
+    MappingStart {
+        anchor: usize,
+        tag: Option<String>,
+    },
+    MappingEnd,
+    /// An alias of the node with this anchor ID.
+    Alias(usize),
+}
+
+/// A tag as written in full, its handle resolved (`tag:yaml.org,2002:int` for `!!int`, `!name` for a local tag).
+fn full_tag(tag: Option<&Tag>) -> Option<String> {
+    tag.map(|tag| format!("{}{}", tag.handle(), tag.suffix()))
+}
 
 #[derive(Default)]
 pub(crate) struct Document {
@@ -24,7 +53,7 @@ pub(crate) struct Document {
 /// The documents of a stream, each ending at its end marker. An empty stream
 /// has one empty document.
 pub(crate) struct Stream<'a> {
-    parser: Option<Parser<std::str::Chars<'a>>>,
+    parser: Option<Parser<'a, StrInput<'a>>>,
     yielded: bool,
 }
 
@@ -35,48 +64,82 @@ impl Iterator for Stream<'_> {
         let parser = self.parser.as_mut()?;
         let mut document = Document::default();
         loop {
-            let (event, marker) = match parser.next_token() {
-                Ok(next) => next,
-                Err(error) => {
+            let (event, span) = match parser.next_event() {
+                Some(Ok(next)) => next,
+                Some(Err(error)) => {
                     self.parser = None;
-                    let marker = error.marker();
-                    return Some(Err(anyhow!("{} at {}", error.info(), at(marker))));
+                    return Some(Err(anyhow!("{} at {}", error.info(), at(error.marker()))));
                 }
-            };
-            match event {
-                Event::StreamStart | Event::DocumentStart | Event::Nothing => {}
-                Event::StreamEnd => {
+                None => {
                     self.parser = None;
                     return (!std::mem::replace(&mut self.yielded, true)).then_some(Ok(document));
                 }
-                Event::DocumentEnd => {
+            };
+            let marker = span.start;
+            let event = match event {
+                granit_parser::Event::StreamEnd { .. } => {
+                    self.parser = None;
+                    return (!std::mem::replace(&mut self.yielded, true)).then_some(Ok(document));
+                }
+                granit_parser::Event::DocumentEnd { .. } => {
                     self.yielded = true;
                     return Some(Ok(document));
                 }
-                Event::Scalar(_, _, anchor, _) | Event::SequenceStart(anchor, _) | Event::MappingStart(anchor, _) => {
-                    if anchor != 0 {
-                        document.anchors.insert(anchor, document.events.len());
-                    }
-                    document.events.push((event, marker));
-                }
-                Event::Alias(_) | Event::SequenceEnd | Event::MappingEnd => document.events.push((event, marker)),
+                granit_parser::Event::Scalar {
+                    value,
+                    style,
+                    anchor_id,
+                    tag,
+                    ..
+                } => Event::Scalar {
+                    text: value.into_owned(),
+                    plain: matches!(style, ScalarStyle::Plain { .. }),
+                    anchor: anchor_id,
+                    tag: full_tag(tag.as_deref()),
+                },
+                granit_parser::Event::SequenceStart { anchor_id, tag, .. } => Event::SequenceStart {
+                    anchor: anchor_id,
+                    tag: full_tag(tag.as_deref()),
+                },
+                granit_parser::Event::MappingStart { anchor_id, tag, .. } => Event::MappingStart {
+                    anchor: anchor_id,
+                    tag: full_tag(tag.as_deref()),
+                },
+                granit_parser::Event::SequenceEnd { .. } => Event::SequenceEnd,
+                granit_parser::Event::MappingEnd { .. } => Event::MappingEnd,
+                granit_parser::Event::Alias { anchor_id, .. } => Event::Alias(anchor_id),
+                // Stream and document starts, and comments, anchors and unresolved aliases, which it isn't asked for.
+                _ => continue,
+            };
+            if let Event::Scalar { anchor, .. } | Event::SequenceStart { anchor, .. } | Event::MappingStart { anchor, .. } = &event
+                && *anchor != 0
+            {
+                document.anchors.insert(*anchor, document.events.len());
             }
+            document.events.push((event, marker));
         }
     }
 }
 
 impl Document {
     pub(crate) fn stream(source: &str) -> Stream<'_> {
-        // libyaml skipped a leading byte order mark; yaml-rust2 would read it as content.
+        // libyaml skipped a leading byte order mark.
         let source = source.strip_prefix('\u{feff}').unwrap_or(source);
+        let options = granit_parser::options! { emit_comments: false };
         Stream {
-            parser: Some(Parser::new_from_str(source)),
+            parser: Some(Parser::new_from_str_with_options(source, options)),
             yielded: false,
         }
     }
 
     /// The document's root node; an empty document is null.
     pub(super) fn root(&self) -> Result<Node> {
+        self.root_within(usize::MAX, usize::MAX)
+    }
+
+    /// [`Document::root`], failing once it has built more than `nodes` nodes, or scalars holding more than `bytes` bytes
+    /// of text, the copies aliases make included.
+    pub(super) fn root_within(&self, nodes: usize, bytes: usize) -> Result<Node> {
         if self.events.is_empty() {
             return Ok(Node::Scalar(Scalar::Null));
         }
@@ -84,6 +147,10 @@ impl Document {
             document: self,
             jumps: 0,
             depth: 0,
+            nodes: 0,
+            budget: nodes,
+            bytes: 0,
+            byte_budget: bytes,
         };
         builder.node(&mut 0)
     }
@@ -134,6 +201,9 @@ impl Node {
             Node::Scalar(Scalar::Bool(boolean)) => Value::Bool(boolean),
             Node::Scalar(Scalar::Int(int)) => int_json(int),
             Node::Scalar(Scalar::Float(float)) => Number::from_f64(float).map_or(Value::Null, Value::Number),
+            // As `numbers::parse` gives it: a string that starts with the mark gains a second one, which
+            // `numbers::string` and the extraction's writer remove, so it never reads as a marked number.
+            Node::Scalar(Scalar::String(text)) if text.starts_with(INTEGER) => Value::String(format!("{INTEGER}{text}")),
             Node::Scalar(Scalar::String(text)) => Value::String(text),
             Node::Sequence(items) => Value::Array(items.into_iter().map(Node::into_json).collect::<Result<_>>()?),
             Node::Mapping(entries) => {
@@ -183,6 +253,12 @@ struct Builder<'a> {
     document: &'a Document,
     jumps: usize,
     depth: usize,
+    /// Nodes built so far, and how many may be.
+    nodes: usize,
+    budget: usize,
+    /// Bytes of scalar text built so far, and how many may be.
+    bytes: usize,
+    byte_budget: usize,
 }
 
 impl<'a> Builder<'a> {
@@ -196,6 +272,12 @@ impl<'a> Builder<'a> {
     fn node(&mut self, position: &mut usize) -> Result<Node> {
         let (event, marker) = self.event(*position)?;
         *position += 1;
+        if !matches!(event, Event::Alias(_)) {
+            self.nodes += 1;
+            if self.nodes > self.budget {
+                bail!("node limit exceeded: the document has more than {} values", self.budget);
+            }
+        }
         match event {
             Event::Alias(anchor) => {
                 self.jumps += 1;
@@ -209,10 +291,17 @@ impl<'a> Builder<'a> {
                     .ok_or_else(|| anyhow!("unknown anchor at {}", at(marker)))?;
                 self.node(&mut target)
             }
-            Event::Scalar(text, style, _, tag) => {
-                let tag = global(tag.as_ref(), marker)?;
-                let scalar = scalar::resolve(text.clone(), *style == TScalarStyle::Plain, tag.as_deref())
-                    .map_err(|error| anyhow!("{error} at {}", at(marker)))?;
+            Event::Scalar { text, plain, tag, .. } => {
+                // Counted before the text is copied, so an alias of a long scalar fails rather than copy it.
+                self.bytes = self.bytes.saturating_add(text.len());
+                if self.bytes > self.byte_budget {
+                    bail!(
+                        "size limit exceeded: the document's values hold more than {} bytes",
+                        self.byte_budget
+                    );
+                }
+                let tag = global(tag.as_deref(), marker)?;
+                let scalar = scalar::resolve(text.clone(), *plain, tag.as_deref()).map_err(|error| anyhow!("{error} at {}", at(marker)))?;
                 if let Scalar::Float(float) = scalar
                     && !float.is_finite()
                 {
@@ -220,8 +309,8 @@ impl<'a> Builder<'a> {
                 }
                 Ok(Node::Scalar(scalar))
             }
-            Event::SequenceStart(_, tag) => {
-                global(tag.as_ref(), marker)?;
+            Event::SequenceStart { tag, .. } => {
+                global(tag.as_deref(), marker)?;
                 self.enter(marker)?;
                 let mut items = Vec::new();
                 while !matches!(self.event(*position)?.0, Event::SequenceEnd) {
@@ -231,8 +320,8 @@ impl<'a> Builder<'a> {
                 self.depth -= 1;
                 Ok(Node::Sequence(items))
             }
-            Event::MappingStart(_, tag) => {
-                global(tag.as_ref(), marker)?;
+            Event::MappingStart { tag, .. } => {
+                global(tag.as_deref(), marker)?;
                 self.enter(marker)?;
                 let mut entries = Vec::new();
                 let mut keys = HashSet::new();
@@ -263,11 +352,10 @@ impl<'a> Builder<'a> {
 }
 
 /// A node's resolved global tag; local tags (`!name`) have no meaning here.
-fn global(tag: Option<&Tag>, marker: &Marker) -> Result<Option<String>> {
+fn global(tag: Option<&str>, marker: &Marker) -> Result<Option<String>> {
     let Some(tag) = tag else { return Ok(None) };
-    let full = format!("{}{}", tag.handle, tag.suffix);
-    if full.starts_with('!') {
-        bail!("Local YAML tag {full} isn't supported at {}", at(marker));
+    if tag.starts_with('!') {
+        bail!("Local YAML tag {tag} isn't supported at {}", at(marker));
     }
-    Ok(Some(full))
+    Ok(Some(tag.to_owned()))
 }

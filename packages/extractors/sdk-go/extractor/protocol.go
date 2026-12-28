@@ -19,6 +19,10 @@ type Request struct {
 	// examined revision; never its extractions, which must not depend on what it holds. Absent for built-in extractors and
 	// under container isolation.
 	Cache *ExtractorCache `json:"cache,omitempty"`
+	// Result is where the extractor publishes its one document, the extraction or a failure report, instead of stdout,
+	// which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit
+	// it.
+	Result *ResultFile `json:"result,omitempty"`
 
 	requestState
 }
@@ -68,6 +72,10 @@ type Repository struct {
 	// within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in
 	// `git-objects` mode, where the Git tree is the list.
 	Files *FileList `json:"files,omitempty"`
+	// LinkFree is a copy of the revision's files with no links in it, for an extractor whose definition declares
+	// `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse
+	// links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+	LinkFree *LinkFreeCopy `json:"linkFree,omitempty"`
 }
 
 // FileList is the examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked
@@ -86,6 +94,16 @@ type GitObjects struct {
 	Directory string `json:"directory"`
 	// Tree is the examined tree's object ID.
 	Tree string `json:"tree"`
+}
+
+// LinkFreeCopy is a copy of the revision's files with no links in it, for an extractor whose definition declares
+// `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse
+// links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+type LinkFreeCopy struct {
+	// Root is a private directory holding a copy of the files the extractor may read (the listed files within `scope`, and
+	// `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every symlink,
+	// junction, other reparse point and special file is left out.
+	Root string `json:"root"`
 }
 
 // Revision is the examined revision: a commit, or the working tree.
@@ -124,6 +142,18 @@ type ExtractorCache struct {
 	// kept across runs and revisions and trimmed to a budget, or a private one removed when the run ends when there is
 	// none.
 	Directory string `json:"directory"`
+}
+
+// ResultFile is where the extractor publishes its one document, the extraction or a failure report, instead of stdout,
+// which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit
+// it.
+type ResultFile struct {
+	// File is the absolute path of the file to publish the result to, in a private directory the runner made for this run:
+	// write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts.
+	File string `json:"file"`
+	// MaxBytes is the most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a
+	// failure report with the shared `resultTooLarge` message instead and exit 1.
+	MaxBytes int `json:"maxBytes"`
 }
 
 // Entity is one thing an extraction describes.
@@ -241,4 +271,20 @@ type Tolerance struct {
 	Spread string `json:"spread,omitempty"`
 	// Factor scales the spread bound; defaults to 1. Requires `spread`.
 	Factor *float64 `json:"factor,omitempty"`
+}
+
+// Presentation is a `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation,
+// such as a declaration as its language writes it, which would be exhausting to model as structured data. The item's
+// structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+// presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+// shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+// display concerns; when unsure, model it as structured data.
+type Presentation struct {
+	// Collection is defaults to `entities`.
+	Collection string `json:"collection,omitempty"`
+	// Kinds is the kinds it applies to; absent for every kind.
+	Kinds []string `json:"kinds,omitempty"`
+	// Field is a top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is
+	// the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.
+	Field string `json:"field"`
 }

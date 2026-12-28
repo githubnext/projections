@@ -33,7 +33,7 @@ pub fn declares_entity(path: &str, source: &str) -> bool {
     // An explicit import, then a type of the file, take a simple name before a wildcard import does.
     let declares_its_own = tokens
         .windows(2)
-        .any(|pair| matches!(pair[0], "class" | "interface" | "record" | "object") && pair[1] == "Entity");
+        .any(|pair| matches!(pair[0], "class" | "interface" | "enum" | "record" | "object") && pair[1] == "Entity");
     let wildcard = imports
         .iter()
         .any(|import| import.wildcard && PERSISTENCE.contains(&import.path.as_str()));

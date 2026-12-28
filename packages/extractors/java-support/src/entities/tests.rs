@@ -59,6 +59,10 @@ fn only_persistence_annotations_declare_entities() {
             "package shop;\nimport jakarta.persistence.*;\n@interface Entity {}\n@Entity class Note { @Id Long id; }",
         ),
         (
+            "Note.java",
+            "import jakarta.persistence.*;\nenum Entity { A }\n@Entity class Note { @Id Long id; }",
+        ),
+        (
             "Note.kt",
             "import jakarta.persistence.*\n/* outer /* @Entity */ still */ class Note",
         ),

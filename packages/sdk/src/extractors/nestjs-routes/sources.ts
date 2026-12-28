@@ -94,13 +94,38 @@ export function discovered(path: string): boolean {
 export interface Listed {
   /** The project's files. */
   files: () => string[]
-  /** `relative`, a path in the project, as a repository-relative path. */
-  repositoryPath: (relative: string) => string
   /** The project, relative to the repository's root. */
   readonly project: string
   subjectExists: (path: string) => boolean
   subjectMatches: (pattern: string, files?: readonly string[]) => boolean
   missingInput: (input: string) => void
+  /** Whether `relative` is a file or folder of the revision, read lexically: it may leave the project, not the repository. */
+  exists: (relative: string) => boolean
+  /** Whether `relative`, read lexically, is a folder of the revision. */
+  isDir: (relative: string) => boolean
+  subjectFound: (anchor: string, exists: boolean) => void
+}
+
+/** Whether `selection` has a `.` or `..` segment, which only a lexical read resolves. */
+const lexical = (selection: string) => selection.split('/').some(segment => segment === '.' || segment === '..')
+
+/**
+ * Whether the revision has the file or folder `trimmed` names, recorded as an anchor of the subject. One with `.` or
+ * `..` segments is read lexically, as the Rust SDK's anchors read one: it may name a shared folder beside a nested
+ * project, but never a path out of the repository, which fails as an anchor out of the project does.
+ */
+function present(revision: Listed, trimmed: string): boolean {
+  if (!lexical(trimmed)) return revision.subjectExists(trimmed)
+  let exists: boolean
+  try {
+    exists = revision.exists(trimmed)
+  } catch (error) {
+    // Out of the repository: the anchor's own refusal says so.
+    if (error instanceof RangeError && error.message.startsWith('Path must stay within the repository')) revision.subjectExists(trimmed)
+    throw error
+  }
+  revision.subjectFound(trimmed, exists)
+  return exists
 }
 
 /** `pattern`, in the SDK's glob grammar: `*` within a segment, `**` across them, `**\/` any folders, `?` one character. */
@@ -119,17 +144,6 @@ export function globExpression(pattern: string): RegExp {
     else source += character.replace(/[\\^$.*+?()[\]{}|/]/gu, '\\$&')
   }
   return new RegExp(`${source}$`, 'u')
-}
-
-/** Whether `relative` is a directory of the revision: some file is inside it. */
-function isDirectory(revision: Listed, files: readonly string[], relative: string): boolean {
-  const path = revision.repositoryPath(relative)
-  if (!path) return true
-  const project = revision.project
-  if (path === project) return files.length > 0
-  const inside = project ? path.slice(project.length + 1) : path
-  if (project && !path.startsWith(`${project}/`)) return false
-  return files.some(file => file.startsWith(`${inside}/`))
 }
 
 /**
@@ -159,11 +173,11 @@ function selectedPath(revision: Listed, files: readonly string[], trimmed: strin
     return [matched(sourceFile), matched(unsupported)]
   }
   // A revision without the file or folder (one before it was added) has nothing there.
-  if (!revision.subjectExists(trimmed)) {
+  if (!present(revision, trimmed)) {
     revision.missingInput(trimmed)
     return [[], []]
   }
-  if (isDirectory(revision, files, trimmed)) {
+  if (revision.isDir(trimmed)) {
     const prefix = trimmed === '.' ? '' : `${trimmed}/`
     const within = files.filter(file => file.startsWith(prefix) && !testFile(file) && !ignored(file.slice(prefix.length)))
     return [within.filter(sourceFile), within.filter(unsupported)]

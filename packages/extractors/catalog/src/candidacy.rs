@@ -11,6 +11,11 @@ pub use projections_extractor_go_support::toolchain as go_toolchain;
 pub use projections_extractor_graphql_schema::declares_schema as declares_graphql_schema;
 /// Whether a YAML file declares a Kubernetes object, which `kubernetes-resources` needs one to.
 pub use projections_extractor_kubernetes_resources::declares_object as declares_kubernetes_object;
+/// What a Helm chart's `charts/` directory lacks of the dependencies it lists, which `kubernetes-resources` builds with
+/// `helm dependency build`, fetching them only with `--remote`.
+pub use projections_extractor_kubernetes_resources::{
+    ChartAdvice, ChartDependency, ChartNeeds, chart_advice, chart_advice_without_fetching, chart_needs,
+};
 /// Which MCP servers `mcp-server` can start without asking anyone: a project that depends on an MCP SDK or publishes a
 /// server manifest, and the stdio entry points that run its own code.
 pub use projections_extractor_mcp::detect as mcp_server;
@@ -30,21 +35,21 @@ pub use projections_extractor_php_support::laravel::applications as laravel_appl
 /// Whether a schema opts into Prisma 8, which `prisma-schema` reads from its committed contract.json and explore
 /// doesn't propose yet.
 pub use projections_extractor_prisma_schema::is_prisma_8;
+/// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
+pub use projections_extractor_python_api::interpreter as python_interpreter;
+/// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
+pub use projections_extractor_python_api::layout as python_public_api;
+/// The modules `python-public-api` reads of one package it finds: stubs in their sources' place, without the
+/// subpackages its build backend doesn't ship.
+pub use projections_extractor_python_api::modules::modules as python_public_api_modules;
+/// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
+pub use projections_extractor_python_api::requires as python_requires;
 /// Whether a project's root `setup.py` or `setup.cfg` lists dependencies or extras `python-dependencies` reads, or
 /// names ones it can't read statically. Explore proposes it for one that does.
 pub use projections_extractor_python_dependencies::setuptools_lists_dependencies as python_setuptools_dependencies;
 /// The `packages` a project's `setup.py` passes to `setup()`, read without running it. `python-public-api` doesn't read
 /// them, so explore doesn't propose it for them, but says they are there.
 pub use projections_extractor_python_packages::setuptools::{Packages as SetupPyPackages, packages as setup_py_packages};
-/// Which interpreter `python-public-api` runs, never one inside the repository, so a caller asks the same one.
-pub use projections_extractor_python_public_api::interpreter as python_interpreter;
-/// How `python-public-api` finds the packages a project publishes from its `pyproject.toml`.
-pub use projections_extractor_python_public_api::layout as python_public_api;
-/// The modules `python-public-api` reads of one package it finds: stubs in their sources' place, without the
-/// subpackages its build backend doesn't ship.
-pub use projections_extractor_python_public_api::modules::modules as python_public_api_modules;
-/// The Python a project requires, which `python-public-api`'s interpreter must be at least to parse it.
-pub use projections_extractor_python_public_api::requires as python_requires;
 /// Whether a file's text is a `projections.scenarios` document, which `renderer-scenarios` reads: another file named
 /// `scenarios.json` (a test suite's own) it leaves out, extracting nothing from it.
 pub use projections_extractor_renderer_scenarios::declares_document as declares_renderer_scenarios;

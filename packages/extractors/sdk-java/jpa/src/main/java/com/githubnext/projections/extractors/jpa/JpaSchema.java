@@ -26,11 +26,11 @@ import java.util.function.Function;
  * annotations to tables with the {@link Naming} strategy, and {@link #STAGE_ENTITIES} ({@link #entitiesStage}) draws
  * them. A team's conventions are stages of its own: its own physical naming strategy, as a
  * {@code PhysicalNamingStrategy} of its own applies it, is the schema stage made with a {@link Naming} of its own; a
- * change to the tables mapped is a stage after it. {@link #main} runs a composition as an extractor.
+ * change to the tables mapped is a stage after it. {@link #run} runs a composition as an extractor.
  *
  * <pre>{@code
  * public static void main(String[] args) {
- *     JpaSchema.main(options -> {
+ *     JpaSchema.run(options -> {
  *         // A `PhysicalNamingStrategy` that prefixes every table, on top of the naming `inputs.naming` selects.
  *         Naming naming = options.naming();
  *         Naming prefixed = naming.tables(logical -> "shop_" + naming.table(logical)).named("shop");
@@ -195,8 +195,8 @@ public final class JpaSchema {
      * The project's source files to scan among {@code files}, in order of code point: those the selections
      * {@code sources} ({@link JpaSchemaOptions#sources}) name, or discovery finds without them, less those the globs
      * {@code exclude} match. Both are checked first, as {@code inputs.sources} and {@code inputs.exclude} are. A
-     * selection
-     * the revision lacks is recorded as a missing anchor of the subject.
+     * selection the revision lacks is recorded as a missing anchor of the subject; the files stage also lists it as a
+     * missing input when the revision has another.
      *
      * @param request the request whose revision has the files
      * @param files the project's files, relative to it
@@ -305,11 +305,11 @@ public final class JpaSchema {
 
     /**
      * Runs {@code compose(options)} as an extractor process: reads the request on stdin and writes the extraction on
-     * stdout ({@link Extractor#main}). The built-in is {@code main(JpaSchema::defaults)}.
+     * stdout ({@link Extractor#run(Extractor.Extract)}). The built-in is {@code run(JpaSchema::defaults)}.
      *
      * @param compose the composition for the options
      */
-    public static void main(Function<JpaSchemaOptions, Pipeline<JpaDatabase>> compose) {
-        Extractor.main(request -> extract(request, compose));
+    public static void run(Function<JpaSchemaOptions, Pipeline<JpaDatabase>> compose) {
+        Extractor.run(request -> extract(request, compose));
     }
 }

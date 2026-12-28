@@ -91,13 +91,16 @@ impl Runner {
     ) -> Result<String> {
         // A pure extraction is a function of the files; an environmental one
         // also of the environment it ran in.
-        let environment = match determinism(definition) {
+        let mut environment = match determinism(definition) {
             projections_extractor_sdk::Determinism::Pure => None,
             _ => Some(json!([
                 self.fingerprint(definition)?,
                 self.dependencies(examined, program, definition, files_only)?
             ])),
         };
+        if let Some(allowed) = self.remote_network(definition) {
+            environment = Some(json!([environment, {"network": allowed}]));
+        }
         // A custom program from another revision may read files it doesn't declare.
         let program_tree = if program.repository == examined.repository || definition["extractor"].is_string() {
             None
@@ -117,6 +120,15 @@ impl Runner {
             project: crate::project::prefix(),
             executables,
         })
+    }
+
+    /// Whether `definition`'s extractor may use the network, for one whose need only `--remote` meets
+    /// ([`projections_extractor_sdk::Network::remote_only`]): what it reads then differs (a chart's locked dependencies
+    /// rather than the ones it vendors), so a run with it never reuses one without it, pure or not.
+    pub(super) fn remote_network(&self, definition: &Value) -> Option<bool> {
+        crate::extractors::network(definition)
+            .is_some_and(|need| need.remote_only)
+            .then(|| crate::network::declared::allowed(self, definition, self.isolation.is_some()))
     }
 
     /// What a toolchain extraction of `examined` would use as dependencies, for
@@ -143,7 +155,9 @@ impl Runner {
             let prepared: Vec<Value> = selected.iter().map(|step| json!([step.id, keys.get(&step.id)])).collect();
             return Ok(json!({"prepared": prepared}));
         }
+        // Held fixed, it borrows the working tree's packages rather than install its own.
         if self.trust
+            && !self.holds_extractor()
             && let Some(install) = self.node_install(examined, definition, &self.borrowed_lockfiles_for(examined, definition)?)
         {
             let keys = self.prepare_keys(examined, &install.environment)?;
@@ -274,7 +288,7 @@ impl Runner {
         let lent = super::lending::lend(&repository, copy.root(), &lending, None)?;
         let own = super::own_files::extractor_code(&definition);
         let linked = lent.linked_source(|path| super::scope::within(&held, path) || super::own_files::is_own(&own, path));
-        let placement = Placement {
+        let mut placement = Placement {
             mode: "materialized",
             root: Some(copy.root().to_path_buf()),
             cwd: repository.clone(),
@@ -302,7 +316,7 @@ impl Runner {
             scope: Some(held),
         };
         let argv = self.extractor_argv(&definition, &working, &placement)?;
-        let request = self.placed_request(&definition, &placement);
+        let request = self.placed_request(&definition, &mut placement)?;
         let extraction = self.run_request(&definition, &argv, request, &placement)?;
         let scoped = self.extraction_document(&copy, &working, &definition, digest, extraction, Origin::Ran(&placement))?;
         let variation = crate::determinism::variation(&full, &scoped)?;

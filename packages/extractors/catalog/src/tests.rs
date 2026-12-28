@@ -221,8 +221,16 @@ fn files_only_extractors_leave_repository_urls_inert() {
         }
         // python-public-api reads every source through the Context, then parses them with the host's Python, a helper
         // that ships with Projections and imports only the standard library, run isolated (`-I -S -B`) outside the
-        // repository with the sources on stdin. That one tool run is its exception, in the isolation check too.
-        if extractor.id == "python-public-api" {
+        // repository with the sources on stdin. django-migrations runs its program with the same Python, isolated, and the
+        // program reads the migrations as text through the SDK and runs nothing else. That one tool run is each one's
+        // exception, in the isolation check too.
+        if matches!(extractor.id, "python-public-api" | "django-migrations") {
+            continue;
+        }
+        // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
+        // is run with the machine's Go outside the repository, isolated from the user's Go settings, with no proxy. That
+        // one tool run is its exception; its native test runs it.
+        if extractor.id == "go-orm-schema" {
             continue;
         }
         let subject_root = scratch.path().join(extractor.id);
@@ -395,6 +403,10 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     let restore = network(&definition("nuget-dependencies", json!({}))).unwrap();
     assert!(matches!(restore.offline, projections_extractor_sdk::Offline::Unavailable(Some(_))));
     assert!(network(&definition("nuget-dependencies", json!({"assetsPaths": ["a.json"]}))).is_none());
+    // A chart's dependencies, fetched only with remote use, and rendered without them offline.
+    let chart = network(&definition("kubernetes-resources", json!({"helm": {"chart": "charts/app"}}))).unwrap();
+    assert!(chart.remote_only && chart.offline == projections_extractor_sdk::Offline::Supported);
+    assert!(network(&definition("kubernetes-resources", json!({"paths": ["deploy/*.yaml"]}))).is_none());
     // Nothing, for a built-in that reads files or runs only the project's own compiler, or a custom extractor.
     assert!(network(&definition("typescript-public-api", json!({}))).is_none());
     assert!(network(&definition("github-actions-jobs", json!({}))).is_none());
@@ -429,6 +441,7 @@ fn identity_versions_name_registered_extractors() {
     assert_eq!(identity_version("dotnet-public-api"), "3");
     assert_eq!(identity_version("dotnet-di"), "3");
     assert_eq!(identity_version("aspire-app-model"), "2");
+    assert_eq!(identity_version("swift-public-api"), "2");
     assert_eq!(identity_version("workspace-dependencies"), "2");
 }
 

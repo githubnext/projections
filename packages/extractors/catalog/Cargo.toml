@@ -14,6 +14,7 @@ projections-extractor-bundler-dependencies = { path = "../bundler-dependencies" 
 projections-extractor-cargo-dependencies = { path = "../cargo-dependencies" }
 projections-extractor-code-statistics = { path = "../code-statistics" }
 projections-extractor-conventions = { path = "../conventions" }
+projections-extractor-django = { path = "../django" }
 projections-extractor-django-migrations = { path = "../django-migrations" }
 projections-extractor-django-schema = { path = "../django-schema" }
 projections-extractor-dotnet-di = { path = "../dotnet-di" }
@@ -50,6 +51,7 @@ projections-extractor-prisma-schema = { path = "../prisma-schema" }
 projections-extractor-python-dependencies = { path = "../python-dependencies" }
 projections-extractor-python-packages = { path = "../python-packages" }
 projections-extractor-php-public-api = { path = "../php-public-api" }
+projections-extractor-python-api = { path = "../python-api" }
 projections-extractor-python-public-api = { path = "../python-public-api" }
 projections-extractor-rails-routes = { path = "../rails-routes" }
 projections-extractor-rails-schema = { path = "../rails-schema" }

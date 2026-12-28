@@ -22,6 +22,19 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.StagesPendingSchema,
   },
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
+  {name: 'upgrade-cases', title: 'Upgrade test cases', files: 'tools/scripts/upgrade/cases.yaml', schema: tooling.UpgradeCasesSchema},
+  {
+    name: 'upgrade-known',
+    title: 'Upgrade test known failures',
+    files: 'tools/scripts/upgrade/known.json',
+    schema: tooling.UpgradeKnownSchema,
+  },
+  {
+    name: 'upgrade-release',
+    title: 'Upgrade test release',
+    files: 'tools/scripts/upgrade/release.json',
+    schema: tooling.UpgradeReleaseSchema,
+  },
   {name: 'clippy', title: 'Clippy configuration', files: 'packages/cli/clippy.toml', schema: tooling.ClippySchema},
   {name: 'verus', title: 'Verus pins', files: 'packages/engine/verified/verus.toml', schema: tooling.VerusSchema},
   {name: 'coverage-gates', title: 'Rust coverage gates', files: '.cargo/coverage.json', schema: tooling.CoverageGatesSchema},
@@ -93,6 +106,12 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: fixtures.ConformanceSchema,
   },
   {
+    name: 'diagnostics-snapshot',
+    title: "The engine's diagnostics snapshot",
+    files: 'packages/engine/tests/fixtures/diagnostics.json',
+    schema: fixtures.DiagnosticsSnapshotSchema,
+  },
+  {
     name: 'sdk-protocol',
     title: 'Extractor SDK protocol cases',
     files: 'packages/schemas/fixtures/sdk/protocol.json',
@@ -132,7 +151,7 @@ export const repositorySchemas: RepositorySchema[] = [
   {
     name: 'sdk-cases',
     title: 'Extractor SDK conformance cases',
-    files: 'packages/schemas/fixtures/sdk/{composition,preservation,failures}.json',
+    files: 'packages/schemas/fixtures/sdk/{composition,preservation,failures,result}.json',
     schema: fixtures.SdkCasesSchema,
   },
   {

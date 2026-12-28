@@ -2,6 +2,7 @@ import type {Extraction, Relationship} from '@githubnext/projections-schemas'
 export {openingFloorPx} from './constants.js'
 export * from './generated.js'
 export * from './text-diff/index.js'
+export * from './exact-numbers.js'
 export * from './quantities.js'
 export * from './steps.js'
 export * from './schedule.js'
@@ -18,6 +19,7 @@ export * from './presentation/keys.js'
 export * from './presentation/review.js'
 export * from './presentation/no-changes.js'
 export * from './presentation/presence.js'
+export {presentationFields, type PresentationFields} from '@githubnext/projections-schemas'
 export * from './presentation/code-text.js'
 export * from './presentation/label-runs.js'
 export * from './presentation/view-change.js'
@@ -60,6 +62,26 @@ export const changedValueAttribute = 'data-projections-changed-value'
 export const changedValue = {[changedValueAttribute]: ''} as const
 /** Marks an element that shows the change of the items `ids` names, wherever it is drawn (see `changedValueAttribute`). */
 export const changedValueOf = (ids: readonly string[]) => ({[changedValueAttribute]: JSON.stringify(ids)}) as const
+
+/**
+ * Marks a change's status words (`~ Modified`) drawn apart from the elements of the items they state it for, such as a
+ * circle's status line in a label layer above every circle: a JSON array of their IDs. The built-in `changes-shown`
+ * check counts an item whose own element has no text (a bare mark) as drawn once a status naming it is visible, and so
+ * holds it to showing what changed: a renderer with room to say an item changed has room to say what.
+ */
+export const statusOfAttribute = 'data-projections-status-of'
+/** Marks status words drawn apart from the items `ids` names (see `statusOfAttribute`). */
+export const statusOf = (ids: readonly string[]) => ({[statusOfAttribute]: JSON.stringify(ids)}) as const
+
+/**
+ * Names the entity a part painted in a category's color belongs to when it is drawn apart from that entity's element,
+ * such as a circle's name in a label layer above every circle; the part also carries `data-projections-category`. A
+ * status line marked with it that lies on its entity's own element of that category (the circle's categorical fill)
+ * may take its label's ink rather than its change's hue; elsewhere, status words keep their change's hue.
+ */
+export const categoryOfAttribute = 'data-projections-category-of'
+/** Marks text painted in category `key`'s color for entity `id`, drawn apart from it (see `categoryOfAttribute`). */
+export const categoryOf = (id: string, key: string) => ({'data-projections-category': key, [categoryOfAttribute]: id}) as const
 
 /**
  * Marks a card's kind label (the small line above its name: `Service`, `aws_db_instance`) and the note after it

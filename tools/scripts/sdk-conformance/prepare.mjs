@@ -4,6 +4,7 @@ import {spawnSync} from 'node:child_process'
 import {chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {preparedResult} from './result-cases.mjs'
 
 /** `value` with every string that is `from`, or a path under it, moved under `to`. */
 function moved(value, from, to) {
@@ -27,6 +28,13 @@ function written(directory, names = []) {
     mkdirSync(join(directory, name, '..'), {recursive: true})
     writeFileSync(join(directory, name), '')
   }
+}
+
+/** The generation store's snapshot a case's `generations` entries make, as JSON Lines, written in its directory. */
+function snapshot(directory, entries) {
+  const file = join(directory, '.generations.jsonl')
+  writeFileSync(file, entries.map(entry => `${JSON.stringify(entry)}\n`).join(''))
+  return file
 }
 
 /** What `git` writes for `args` in `directory`, run without the user's configuration; throws when it fails. */
@@ -61,10 +69,11 @@ function preparedProtocol(testCase) {
   const {directory, cleanup} = temporary()
   written(directory, testCase.files)
   const named = testCase.stdin.repository.root
-  const stdin =
+  const request =
     named === undefined
       ? testCase.stdin
       : {...testCase.stdin, repository: {...moved(testCase.stdin.repository, named, directory), root: directory}}
+  const stdin = testCase.generations ? {...request, generations: {file: snapshot(directory, testCase.generations)}} : request
   const outcomes = Object.fromEntries(['expected', 'report'].filter(key => testCase[key] !== undefined).map(key => [key, testCase[key]]))
   const expected = named === undefined ? outcomes : moved(outcomes, named, directory)
   return {testCase: {...testCase, stdin, ...expected}, cleanup}
@@ -122,5 +131,9 @@ function preparedFailures(testCase) {
 export function prepared(family, testCase) {
   if ((family === 'protocol' || family === 'scope-globs') && testCase.stdin?.repository) return preparedProtocol(testCase)
   if (family === 'failures') return preparedFailures(testCase)
+  if (family === 'result') {
+    const {directory, cleanup} = temporary()
+    return {testCase: preparedResult(testCase, directory), cleanup}
+  }
   return {testCase}
 }

@@ -110,11 +110,14 @@ The extraction `result()` writes, without writing it.
 them keyed by ID. Every entity needs `kind` and `label`; every relationship
 `kind`, `from` and `to`. `schema` is the domain schema (default `graph/v0`).
 `fields` adds the extraction's optional `metadata`, `volatile`,
-`vocabularies`, `presence` and `missingInputs` (or `missing_inputs`).
+`presentation`, `vocabularies`, `presence` and `missingInputs` (or
+`missing_inputs`).
 When the extractor checked its subject (`request.subject_exists()`,
-`request.subject_matches()`), the anchors it lacks are added to
-`missingInputs`, and `presence` is filled in unless given: `absent` when
-none exists, which fails if there are items, else `present`.
+`request.subject_matches()`), `presence` is filled in unless given:
+`absent` when none of the anchors exists, which fails if there are items,
+else `present`. The anchors it lacks are added to `missingInputs` when
+none exists, or when `presence` is given as `absent`: once one exists,
+those checked beside it aren't missing.
 
 ### `ExtractorInputError`
 
@@ -188,6 +191,16 @@ stable across revisions), `kind`, `label` and optionally `data` (a JSON object o
 | `entity` | `def entity(self, node: Mapping[str, Any]) -> None` | Adds an entity in any namespace, reserved ones included: what the extractor's own stages use. An entity added again keeps the first. |
 | `relationships` | `def relationships(self) -> list[dict[str, Any]]` | Its relationships, in ID order. |
 | `reserved` | `reserved: tuple[str, ...]` | The namespaces only the extractor's own stages add items in: `draw` rejects them. |
+
+### `log`
+
+```python
+def log(*args)
+```
+
+Writes `args` to stderr, the run's log, as `print()` writes them, on a line of their own. The way to write
+diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be shown
+with the projection is `warn()`'s, which reports it in the extraction.
 
 ### `MAX_BASIS_PART_BYTES`
 
@@ -309,7 +322,7 @@ The extractor request: the protocol's JSON object, as a dict, with accessors.
 | `root` | `root` | The project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `run` | `def run(self, tool, arguments=(), *, purpose=None, cwd=None, stdin=None, environment=None, max_stdout=None, require_trust=True)` | Runs `tool` (a path, or a name found on `PATH`) with `arguments`, each passed as it is, never through a shell, and waits for it; returns a `ToolOutput`. |
 | `subject_exists` | `def subject_exists(self, path)` | Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `files()` or a folder holding some. |
-| `subject_matches` | `def subject_matches(self, pattern)` | `subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
+| `subject_matches` | `def subject_matches(self, pattern)` | `subject_exists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `subject_matches_any` | `def subject_matches_any(self, patterns)` | `subject_matches()` for alternative globs an extractor discovers its subject with when its inputs don't name it, such as `**/*.csproj` and `**/*.fsproj`: whether any matches one of the project's `files()`. Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can check, so it is left out, and it is an error only when every one is. |
 | `tool_environment` | `def tool_environment(self, names=None)` | The environment a tool runs with: the base one (a UTF-8 locale, UTC, and `PATH`, `SystemRoot`, the temporary directory and toolchain caches the runner gives the extractor, and on Windows its machine locations and user folder stand-ins) plus each of `names` (by default the definition's grants) this process has, all with this process's values. |
 | `trusted` | `trusted` | Whether the run is trusted (`--trust`). |
@@ -320,8 +333,11 @@ The extractor request: the protocol's JSON object, as a dict, with accessors.
 def result(entities=(), relationships=(), *, schema=None, **fields)
 ```
 
-Writes the extraction to stdout, with the warnings `warn()` reported beside it, and returns it. Call it once, with
-everything; see `extraction()`.
+Publishes the extraction, to the file the request names in `result` or else to stdout, with the warnings `warn()`
+reported beside it, and returns it as written. Call it once, with everything; see `extraction()`. It is the
+extraction's writer: in its items' `data` and its `metadata`, a number past JavaScript's safe-integer range (an
+`int`, or an integer-valued `float`) is an exact number, `{"exactNumber": "<text>"}`, and a real object that looks
+like one is escaped with `~` ("Exact numbers" in the extractions contract).
 
 ### `set_summaries`
 
@@ -470,6 +486,31 @@ Reports `warning` about the examined revision without failing: a message, or a d
 known, its `path` (relative to the project), `line`, `column` and `code`. `result()` writes it beside the extraction
 among its `warnings`, which Projections records with the saved extraction's limitations; it also goes to stderr. At
 most `MAX_WARNINGS` are kept.
+
+### `Written`
+
+```python
+class Written
+```
+
+A declaration's written form, built a fragment at a time, so `signature` and `fragments` (`data.written`) come
+from the same calls and always agree.
+
+| Member | Signature | Description |
+|---|---|---|
+| `__init__` | `def __init__(self)` |  |
+| `fragments` | `fragments` | The fragments so far, in order, as dicts: `data.written`. |
+| `push` | `def push(self, text, of=None, kind=None)` | Append `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind`; return the written form. Empty text appends nothing. |
+| `signature` | `signature` | The declaration's text: the fragments' texts joined, `data.signature`. |
+
+### `written_text`
+
+```python
+def written_text(fragments, of=None)
+```
+
+A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments
+that belong to it (whose `of` is that pointer or one inside it).
 
 ## Testing (`projections.testing`)
 

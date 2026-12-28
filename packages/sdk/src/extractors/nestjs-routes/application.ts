@@ -2,39 +2,15 @@
 // is an application's bootstrap file, and the `setGlobalPrefix` and `enableVersioning` calls in its directory give every
 // route of its controllers its global prefix and versioning, except the calls `notOnAnApplication` proves configure none.
 import {CONFIGURES} from './constants.ts'
-import {versionsOf, type Nest, type Versions} from './controllers.ts'
+import type {Nest} from './controllers.ts'
 import {method, receiver, type Call, type Scanned} from './scan.ts'
-import {asStr, type Expr, property, written} from './syntax.ts'
+import type {GlobalPrefix} from './application/prefix.ts'
+import type {Versioning} from './application/versioning.ts'
 
-/** A global prefix: the prefix, the routes it leaves out and the exclusions that couldn't be read, as written. */
-export interface GlobalPrefix {
-  readonly prefix: string
-  readonly exclude: readonly Exclusion[]
-  readonly unread: readonly string[]
-}
-
-/** A route the global prefix leaves out: its path, and its request method unless it is every method. */
-export interface Exclusion {
-  readonly path: string
-  readonly method: string | undefined
-}
-
-/** How an application versions its routes. */
-export interface Versioning {
-  /** `URI`, `HEADER`, `MEDIA_TYPE` or `CUSTOM`, as `VersioningType` names them. */
-  readonly kind: string
-  /** A URI version's prefix: `v` unless `prefix` sets another, empty for `prefix: false`. */
-  readonly prefix: string
-  /** The `defaultVersion` a controller without a version of its own has. */
-  readonly default: Versions | undefined
-  /** The header (`HEADER`) or media type key (`MEDIA_TYPE`) that carries a request's version. */
-  readonly carrier: string | undefined
-}
-
-/** Whether a route's version is a segment of its path. */
-export function inPath(versioning: Versioning): boolean {
-  return versioning.kind === 'URI'
-}
+export {excluded, exclusions, globalPrefix} from './application/prefix.ts'
+export type {Exclusion, GlobalPrefix} from './application/prefix.ts'
+export {inPath, versioning} from './application/versioning.ts'
+export type {Versioning} from './application/versioning.ts'
 
 /** Why some configuration can't be told, and what in the source says so, as written. */
 export interface Unread {
@@ -76,9 +52,9 @@ export interface Application {
   modules: Unread | undefined
 }
 
-/** An application at `root`, without configuration. */
-export function application(root: string): Application {
-  return {root, bootstraps: [], prefix: ABSENT, versioning: ABSENT, modules: undefined}
+/** An application at `directory`, without configuration. */
+export function application(directory: string): Application {
+  return {root: directory, bootstraps: [], prefix: ABSENT, versioning: ABSENT, modules: undefined}
 }
 
 /** Why `of`'s routes can't be told, when its global prefix, versioning or module paths can't. */
@@ -146,113 +122,4 @@ export function notOnAnApplication(file: Scanned, call: Call): boolean {
     CONFIGURES.includes(name) &&
     file.functions.some(declared => declared.name === name && declared.body.start <= call.at && call.at < declared.body.end)
   )
-}
-
-/** The last name of a member written as `VersioningType.URI` or `RequestMethod.GET`. */
-function memberName(text: string): string {
-  return text.slice(text.lastIndexOf('.') + 1)
-}
-
-/** The global prefix a `setGlobalPrefix` call sets, or why it can't be read. */
-export function globalPrefix(call: Call): {readonly read: GlobalPrefix} | {readonly unread: string} {
-  const prefix = call.arguments[0]
-  if (prefix?.kind !== 'str') return {unread: 'the global prefix is computed'}
-  const [exclude, unread] = exclusions(call)
-  return {read: {prefix: prefix.value, exclude, unread}}
-}
-
-/**
- * The routes a `setGlobalPrefix` call's options leave out, whatever its prefix (which `inputs.globalPrefix` may supply),
- * and those that can't be read, as written.
- */
-export function exclusions(call: Call): [Exclusion[], string[]] {
-  const exclude: Exclusion[] = []
-  const unread: string[] = []
-  const options = call.arguments[1]
-  if (options === undefined) return [exclude, unread]
-  const excluded = property(options, 'exclude')
-  if ('unknown' in excluded) unread.push(excluded.unknown)
-  else if (excluded.found?.kind === 'array') {
-    for (const item of excluded.found.items) {
-      const read = exclusion(item)
-      if (read) exclude.push(read)
-      else unread.push(written(item))
-    }
-  } else if (excluded.found !== undefined) unread.push(written(excluded.found))
-  return [exclude, unread]
-}
-
-/** An `exclude` entry: a path, or `{path, method: RequestMethod.X}`. */
-function exclusion(item: Expr): Exclusion | undefined {
-  if (item.kind === 'str') return {path: item.value, method: undefined}
-  const path = property(item, 'path')
-  const found = 'found' in path ? asStr(path.found) : undefined
-  if (found === undefined) return undefined
-  const requestMethod = property(item, 'method')
-  if ('unknown' in requestMethod) return undefined
-  const value = requestMethod.found
-  if (value === undefined) return {path: found, method: undefined}
-  else if (value.kind === 'other' && memberName(value.text) === 'ALL') return {path: found, method: undefined}
-  else if (value.kind === 'other' && value.text.includes('RequestMethod.')) return {path: found, method: memberName(value.text)}
-  else return undefined
-}
-
-/** The versioning types `VersioningType` names. */
-const VERSIONING_TYPES = ['URI', 'HEADER', 'MEDIA_TYPE', 'CUSTOM']
-
-/** The versioning an `enableVersioning` call turns on (URI versioning without options), or why it can't be read. */
-export function versioning(call: Call): {readonly read: Versioning} | {readonly unread: string} {
-  const options = call.arguments[0]
-  if (options === undefined) return {read: {kind: 'URI', prefix: 'v', default: undefined, carrier: undefined}}
-  const type = property(options, 'type')
-  const kind = 'found' in type && type.found?.kind === 'other' ? memberName(type.found.text) : undefined
-  if (kind === undefined || !VERSIONING_TYPES.includes(kind)) return {unread: 'the versioning type is computed'}
-  const prefixed = property(options, 'prefix')
-  let prefix: string
-  if ('unknown' in prefixed) return {unread: 'the version prefix is computed'}
-  else if (prefixed.found === undefined) prefix = 'v'
-  else if (prefixed.found.kind === 'bool' && !prefixed.found.value) prefix = ''
-  else if (prefixed.found.kind === 'str') prefix = prefixed.found.value
-  else return {unread: 'the version prefix is computed'}
-  const defaultVersion = property(options, 'defaultVersion')
-  if ('unknown' in defaultVersion) return {unread: 'the default version is computed'}
-  const versions = defaultVersion.found === undefined ? undefined : versionsOf(defaultVersion.found)
-  return {read: {kind, prefix, default: versions, carrier: carrier(options)}}
-}
-
-/** The header or media type key that carries a request's version, as written when it isn't a string. */
-function carrier(options: Expr): string | undefined {
-  const text = (expr: Expr) => asStr(expr) ?? written(expr)
-  const [header, key] = [property(options, 'header'), property(options, 'key')]
-  if ('found' in header && header.found !== undefined) return text(header.found)
-  else if ('found' in key && key.found !== undefined) return text(key.found)
-  else if ('unknown' in header) return header.unknown
-  else if ('unknown' in key) return key.unknown
-  else return undefined
-}
-
-/**
- * Whether `path` (a route's path without its global prefix and version) matches an exclusion's, as path-to-regexp
- * matches it: `:name` matches one segment, and a last `*`, `*name` or `(.*)` everything after.
- */
-export function excluded(exclude: readonly Exclusion[], path: string, requestMethod: string): boolean {
-  return exclude.some(exclusion => (exclusion.method === undefined || exclusion.method === requestMethod) && matches(exclusion.path, path))
-}
-
-const segments = (path: string) => path.split('/').filter(Boolean)
-
-function matches(pattern: string, path: string): boolean {
-  const patterns = segments(pattern)
-  const parts = segments(path)
-  for (const [index, segment] of patterns.entries()) {
-    const rest = index + 1 === patterns.length
-    if (rest && (segment.startsWith('*') || segment.endsWith('(.*)'))) {
-      const literal = segment.startsWith('*') ? '' : segment.replace(/(?:\(\.\*\))+$/u, '')
-      return parts.length >= index && (!literal || (parts[index] !== undefined && parts[index].startsWith(literal)))
-    }
-    const part = parts[index]
-    if (part === undefined) return false
-    if (!segment.startsWith(':') && segment !== part) return false
-  }
-  return patterns.length === parts.length
 }

@@ -52,7 +52,12 @@ export class Nest {
 }
 
 /** The enhancer lists a NestJS export binds. */
-const LISTS = {UseGuards: 'guards', UseInterceptors: 'interceptors', UsePipes: 'pipes', UseFilters: 'filters'} as const
+const LISTS: ReadonlyMap<string, 'guards' | 'interceptors' | 'pipes' | 'filters'> = new Map([
+  ['UseGuards', 'guards'],
+  ['UseInterceptors', 'interceptors'],
+  ['UsePipes', 'pipes'],
+  ['UseFilters', 'filters'],
+])
 
 /**
  * The guards, interceptors, pipes and exception filters `@UseGuards`, `@UseInterceptors`, `@UsePipes` and `@UseFilters`
@@ -67,7 +72,7 @@ export class Enhancers {
 
   /** Adds what `decorator`, NestJS's `exported` when it is one of its, binds; false when it binds no enhancer. */
   add(decorator: Decorator, exported: string | undefined): boolean {
-    const list = exported !== undefined && Object.hasOwn(LISTS, exported) ? LISTS[exported as keyof typeof LISTS] : undefined
+    const list = exported === undefined ? undefined : LISTS.get(exported)
     if (list === undefined) return false
     this[list].push(...(decorator.arguments ?? []).map(written))
     return true

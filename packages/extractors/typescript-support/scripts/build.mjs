@@ -31,7 +31,9 @@ const bundled = [
 ]
 // What the entries import by their public names, bundled from source as the SDK publishes them.
 const published = {
-  ...Object.fromEntries(libraries.map(id => [`@githubnext/projections-sdk/extractors/${id}`, path.join(sdk, `extractors/${id}/library.ts`)])),
+  ...Object.fromEntries(
+    libraries.map(id => [`@githubnext/projections-sdk/extractors/${id}`, path.join(sdk, `extractors/${id}/library.ts`)]),
+  ),
   '@githubnext/projections-sdk/extractor': path.join(sdk, 'extractor.ts'),
 }
 const outfile = path.join(root, 'dist/extractor.mjs')

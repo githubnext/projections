@@ -1,12 +1,15 @@
 // The `api/v0` extraction's entities: one `route` per route a handler serves, and one `unresolved` per declaration that
 // couldn't be read.
-import type {Extraction} from '@githubnext/projections-sdk/extractor'
+import type {BuiltExtraction} from '@githubnext/projections-sdk/extractor'
 import {MAX_EXACT_STATUS, MAX_LABEL_CHARS} from './constants.ts'
 import type {Enhancers, Redirect, Status} from './controllers.ts'
 import {params, type Route, type Unresolved} from './routes.ts'
 
-/** An entity of the extraction. */
-export type Entity = Extraction['entities'][number]
+/** An entity of the extraction, whose `data` may hold a `bigint` anywhere a number is. */
+export type Entity = BuiltExtraction['entities'][number]
+
+/** An entity's data. */
+type Data = NonNullable<Entity['data']>
 
 /** An item's ID: its kind, its application's directory when IDs need it, then its key. */
 function id(kind: string, application: string | undefined, key: string): string {
@@ -43,7 +46,7 @@ function enhanced(enhancers: Enhancers): string {
   ]
   return lists
     .filter(([, items]) => items.length)
-    .map(([label, items]) => ` ${label} [${items.join(', ')}]`)
+    .map(([name, items]) => ` ${name} [${items.join(', ')}]`)
     .join('')
 }
 
@@ -61,8 +64,8 @@ function unresolvedSignature(item: Unresolved): string {
 export function signature(route: Route): string {
   const {handler} = route
   let said = `${route.controller}.${handler.name}`
-  const add = (label: string, items: readonly string[]) => {
-    if (items.length) said += ` ${label} [${items.join(', ')}]`
+  const add = (name: string, items: readonly string[]) => {
+    if (items.length) said += ` ${name} [${items.join(', ')}]`
   }
   if (versionsBeside(route)) add('version', route.versions)
   add('host', route.hosts)
@@ -125,14 +128,14 @@ function routeEntity(route: Route, identity: string): Entity {
       returns: handler.returns ?? null,
       inheritedFrom: handler.inherited?.[0] ?? null,
       application: route.application,
-    } as unknown as NonNullable<Entity['data']>,
+    },
     evidence: evidence(handler.inherited?.[1] ?? route.file, handler.line),
   }
 }
 
 /** The entity of `item`, whose key is unique among the entities. */
 function unresolvedEntity(item: Unresolved, identity: string, text: string): Entity {
-  const data: Record<string, unknown> = {
+  const data: Record<string, Data[string]> = {
     signature: unresolvedSignature(item),
     text: item.text,
     reason: item.reason,
@@ -157,7 +160,7 @@ function unresolvedEntity(item: Unresolved, identity: string, text: string): Ent
     kind: 'unresolved',
     label: text,
     confidence: 'authoritative',
-    data: data as NonNullable<Entity['data']>,
+    data,
     evidence: evidence(item.file, item.line),
   }
 }

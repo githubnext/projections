@@ -51,12 +51,13 @@ function extend(routing: Routing, controller: Controller, declared: Class, index
       return
     }
     const found = index.get(name) ?? []
-    if (found.length !== 1) {
+    const [only] = found
+    if (found.length !== 1 || only === undefined) {
       const reason = found.length ? 'names several classes' : "isn't among the files read"
       warn(`${controller.class} extends ${name}, which ${reason}, so its inherited handlers aren't listed`)
       return
     }
-    const [file, ancestor] = found[0]!
+    const [file, ancestor] = only
     if (seen.includes(ancestor.name)) return
     seen.push(ancestor.name)
     const nest = Nest.of(file.scanned.imports, packages)

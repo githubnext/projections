@@ -43,7 +43,10 @@ export function unsupported(path: string): boolean {
 /** Whether `path` is TypeScript source: `.ts`, `.mts` or `.cts`, not a declaration file. */
 export function sourceFile(path: string): boolean {
   const name = fileName(path)
-  return ['.ts', '.mts', '.cts'].some(extension => name.endsWith(extension)) && !['.d.ts', '.d.mts', '.d.cts'].some(extension => name.endsWith(extension))
+  return (
+    ['.ts', '.mts', '.cts'].some(extension => name.endsWith(extension)) &&
+    !['.d.ts', '.d.mts', '.d.cts'].some(extension => name.endsWith(extension))
+  )
 }
 
 /** Why a `.ts` file that is a video segment isn't read, as `metadata.skipped` lists it. */
@@ -76,7 +79,10 @@ export function testFile(path: string): boolean {
 
 /** Whether `path` is under a folder `IGNORED` names. */
 export function ignored(path: string): boolean {
-  return path.split('/').slice(0, -1).some(folder => IGNORED.includes(folder))
+  return path
+    .split('/')
+    .slice(0, -1)
+    .some(folder => IGNORED.includes(folder))
 }
 
 /** Whether discovery reads `path`: TypeScript source outside tests and ignored folders. */
@@ -87,14 +93,14 @@ export function discovered(path: string): boolean {
 /** What the files stage reads the revision through: its files, and the anchors of the subject it checks. */
 export interface Listed {
   /** The project's files. */
-  files(): string[]
+  files: () => string[]
   /** `relative`, a path in the project, as a repository-relative path. */
-  repositoryPath(relative: string): string
+  repositoryPath: (relative: string) => string
   /** The project, relative to the repository's root. */
   readonly project: string
-  subjectExists(path: string): boolean
-  subjectMatches(pattern: string, files?: readonly string[]): boolean
-  missingInput(input: string): void
+  subjectExists: (path: string) => boolean
+  subjectMatches: (pattern: string, files?: readonly string[]) => boolean
+  missingInput: (input: string) => void
 }
 
 /** `pattern`, in the SDK's glob grammar: `*` within a segment, `**` across them, `**\/` any folders, `?` one character. */
@@ -185,7 +191,7 @@ export function select(revision: Listed, sources: readonly string[] | undefined)
     try {
       read = selected(revision, files, selection)
     } catch (error) {
-      throw failing('A source inputs.sources names can\'t be read: name a file, folder or glob within the project', undefined, error)
+      throw failing("A source inputs.sources names can't be read: name a file, folder or glob within the project", undefined, error)
     }
     chosen.push(...read[0])
     skipped.push(...read[1])

@@ -31,7 +31,10 @@ export function params(route: Route): string[] {
   return route.path
     .split('/')
     .filter(segment => segment.startsWith(':') || segment.startsWith('*'))
-    .map(segment => segment.slice(1).replace(/\?+$/u, '').split('(')[0]!)
+    .map(segment => {
+      const [name = ''] = segment.slice(1).replace(/\?+$/u, '').split('(', 1)
+      return name
+    })
     .filter(Boolean)
 }
 
@@ -79,7 +82,7 @@ const SLASHES = /^\/+|\/+$/gu
  */
 export function join(parts: readonly string[]): string {
   return `/${parts
-    .map(part => part.replace(SLASHES, ''))
+    .map(part => part.replaceAll(SLASHES, ''))
     .filter(Boolean)
     .join('/')}`
 }
@@ -138,8 +141,9 @@ export function routes(
       const reason = `${handler.shadowed} overrides it without a request method decorator`
       unresolved.push({...unread(handler, `${handler.shadowed}()`, reason), paths: [], enhancers: new Enhancers()})
     } else if (blocked) unresolved.push(unread(handler, blocked.text, blocked.reason))
-    else if ('computed' in controller.paths) unresolved.push(unread(handler, controller.paths.computed, "the controller's path is computed"))
-    else if ('computed' in handler.paths) unresolved.push(unread(handler, handler.paths.computed, 'the path is computed'))
+    else if ('computed' in controller.paths) {
+      unresolved.push(unread(handler, controller.paths.computed, "the controller's path is computed"))
+    } else if ('computed' in handler.paths) unresolved.push(unread(handler, handler.paths.computed, 'the path is computed'))
     else {
       const versions = served(controller, handler, in_)
       if ('computed' in versions) unresolved.push(unread(handler, versions.computed, 'the version is computed'))

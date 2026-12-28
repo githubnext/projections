@@ -18,6 +18,7 @@ import {
   type Unread,
 } from './application.ts'
 import {Enhancers, NEST_CORE, Nest} from './controllers.ts'
+import {itemAt} from './items.ts'
 import {modulePaths, registers} from './modules.ts'
 import {globalPrefix} from './options.ts'
 import type {Unresolved} from './routes.ts'
@@ -72,9 +73,9 @@ function agreed<T>(
     for (const located of calls) unread.push(unresolved(root, located, reason))
     return {unknown: {reason, text: calls.map(([, call]) => call.text).join('; ')}}
   }
-  const [value] = [...values.values()].slice(-1)
+  const value = [...values.values()].at(-1)
   if (failure) return {unknown: failure}
-  else if (values.size) return {known: value!}
+  else if (value !== undefined) return {known: value}
   else return ABSENT
 }
 
@@ -85,7 +86,7 @@ function agreed<T>(
 function bootstrapped(files: readonly SourceFile[], core: readonly Nest[]): Application[] {
   const applications: Application[] = []
   for (const [index, file] of files.entries()) {
-    if (!file.scanned.calls.some(call => bootstraps(call, core[index]!))) continue
+    if (!file.scanned.calls.some(call => bootstraps(call, itemAt(core, index)))) continue
     const root = applicationRoot(file.path)
     const existing = applications.find(each => each.root === root)
     if (existing) existing.bootstraps.push(file.path)
@@ -118,7 +119,8 @@ function prefixOf(
   const reason = 'an exclusion from the global prefix is computed'
   for (const exclusion of setting.known.unread) unread.push({...unresolved(root, first, reason), text: exclusion})
   const text = setting.known.unread[0]
-  return text === undefined ? setting : {unknown: {reason, text}}
+  if (text === undefined) return setting
+  else return {unknown: {reason, text}}
 }
 
 /**
@@ -133,12 +135,15 @@ export function configure(routing: Routing, prefix: string | undefined, packages
   const applications = bootstrapped(routing.files, core)
   // NestJS's own `this.config.setGlobalPrefix(prefix)`, inside its `setGlobalPrefix`, configures no application.
   const calls = routing.files.flatMap((file, index) =>
-    file.scanned.calls.filter(call => !notOnAnApplication(file.scanned, call)).map(call => ({located: [file, call] as const, core: core[index]!})),
+    file.scanned.calls
+      .filter(call => !notOnAnApplication(file.scanned, call))
+      .map(call => ({located: [file, call] as const, core: itemAt(core, index)})),
   )
   const owners = calls.map(({located: [file]}) => owner(applications, file.path))
   const unread: Unresolved[] = []
   for (const [index, configured] of applications.entries()) {
-    const mine = (name: string) => calls.filter(({located}, at) => method(located[1]) === name && owners[at] === index).map(({located}) => located)
+    const mine = (name: string) =>
+      calls.filter(({located}, at) => method(located[1]) === name && owners[at] === index).map(({located}) => located)
     configured.prefix = prefixOf(configured.root, mine('setGlobalPrefix'), overridden, unread)
     configured.versioning = agreed(configured.root, mine('enableVersioning'), readVersioning, 'versionings', unread)
   }
@@ -146,7 +151,7 @@ export function configure(routing: Routing, prefix: string | undefined, packages
     const [file, call] = located
     const found = owners[at]
     // A call outside every application's directory (a shared helper's) may configure any of them.
-    const affected = found === undefined ? applications : [applications[found]!]
+    const affected = found === undefined ? applications : [itemAt(applications, found)]
     const name = method(call)
     if ((name === 'setGlobalPrefix' || name === 'enableVersioning') && found === undefined) {
       unread.push(unresolved('', located, "it is outside every application's directory"))
@@ -159,8 +164,10 @@ export function configure(routing: Routing, prefix: string | undefined, packages
       const read = modulePaths(file.path, call)
       if ('paths' in read) routing.modulePaths.push(...read.paths)
       else {
-        unread.push(unresolved(found === undefined ? '' : applications[found]!.root, located, read.unread))
-        for (const each of affected) each.modules ??= {reason: `a RouterModule.register call can't be read: ${read.unread}`, text: call.text}
+        unread.push(unresolved(found === undefined ? '' : itemAt(applications, found).root, located, read.unread))
+        for (const each of affected) {
+          each.modules ??= {reason: `a RouterModule.register call can't be read: ${read.unread}`, text: call.text}
+        }
       }
     }
   }

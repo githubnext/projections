@@ -38,6 +38,7 @@ export function chain(error: unknown): string {
     seen.add(cause)
     messages.push(cause.message)
   }
+  // eslint-disable-next-line @typescript-eslint/no-base-to-string -- a thrown value that isn't an Error is said as JavaScript says it, as the Rust built-in's chain did
   if (cause !== undefined && !(cause instanceof Error)) messages.push(String(cause))
   return messages.join(': ')
 }

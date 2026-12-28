@@ -1,37 +1,15 @@
 // What a name means in a module: a `const`, an enum's member, or what an import binds, followed to the module that
 // exports it through its export lists and re-exports.
 import {MAX_REFERENCES} from '../constants.ts'
-import type {Scanned} from '../scan.ts'
+import {itemAt} from '../items.ts'
 import type {Values} from '../values.ts'
+import {lookup, member, seenKey, type Seen} from './lookups.ts'
 
-/** The lookups a value's reading is in the middle of or has made, each a module and what it looks up there. */
-export type Seen = Set<string>
-
-/** What a lookup of `names` in a module looks up, inside the enum `within` when it is in a member's initializer. */
-export function lookup(names: readonly string[], within: string | undefined): string {
-  const joined = names.join('.')
-  return within === undefined ? joined : `${within} ${joined}`
-}
-
-/** A lookup's key in `Seen`: its module and what it looks up there. */
-export const seenKey = (file: string, looked: string) => `${file}\0${looked}`
+export {lookup, seenKey} from './lookups.ts'
+export type {Seen} from './lookups.ts'
 
 /** `first` before `rest`. */
 const prepended = (first: string, rest: readonly string[]) => [first, ...rest]
-
-/**
- * The initializer of the member `name` of the enum `declared` in `module` (merged declarations included), when it has
- * that member: `{value: undefined}` for one without an initializer.
- */
-function member(module: Scanned, declared: string, name: string): {readonly value: string | undefined} | undefined {
-  for (const candidate of module.enums) {
-    if (candidate.name !== declared) continue
-    const found = candidate.members.find(([each]) => each === name)
-    if (found) return {value: found[1]}
-  }
-  return undefined
-}
-
 /**
  * The value `names` has in `file`'s own scope: a sibling member of the enum `within`, a `const`, an enum's member, or
  * what an import binds.
@@ -56,8 +34,9 @@ export function local(
   // An enum before a namespace it merges with (`enum Paths` and `namespace Paths`), whose own exports aren't read.
   if (module.enums.some(declared => declared.name === first)) {
     if (rest.length !== 1) return undefined
-    const value = member(module, first, rest[0]!)?.value
-    return value === undefined ? undefined : values.evaluate(file, value, first, depth + 1, seen)
+    const value = member(module, first, itemAt(rest, 0))?.value
+    if (value === undefined) return undefined
+    else return values.evaluate(file, value, first, depth + 1, seen)
   }
   const constant = module.constants.find(declared => declared.name === first)
   if (constant) {

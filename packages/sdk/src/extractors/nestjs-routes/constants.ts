@@ -126,3 +126,18 @@ export const MAX_EXACT_STATUS = Number.MAX_SAFE_INTEGER
 
 /** The largest 64-bit unsigned integer, the largest status code read as a number. */
 export const MAX_STATUS_CODE = 2n ** 64n - 1n
+
+/** A position whose regular expression body doesn't close on its line, as the tokenizer records it. */
+export const REGEX_UNCLOSED = -2
+
+/** How many tokens an aliased name in an import or export list takes: `name as alias`, or `* as name`. */
+export const ALIASED_NAME_TOKENS = 3
+
+/** How many tokens `export * as name` takes before its `from`. */
+export const EXPORT_STAR_AS_TOKENS = 4
+
+/** How many tokens a `from '…'` clause takes. */
+export const FROM_CLAUSE_TOKENS = 2
+
+/** How many tokens a last `as` type assertion takes: `as` and the type's name (`as const`). */
+export const ASSERTION_TOKENS = 2

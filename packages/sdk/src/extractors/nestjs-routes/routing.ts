@@ -1,7 +1,7 @@
 // What nestjs-routes' stages share: the revision they read, its files, the controllers, modules and applications they
 // declare, and the routes, unresolved declarations, entities and metadata drawn from them.
 import type {Diagnostic, Json} from '@githubnext/projections-sdk/extractor'
-import type {Application, Unread} from './application.ts'
+import type {Application} from './application.ts'
 import type {Entity} from './build.ts'
 import type {Controller} from './controllers.ts'
 import type {Module, ModulePath} from './modules.ts'
@@ -23,11 +23,11 @@ export interface SourceFile {
  */
 export interface Revision extends Listed {
   /** The bytes of a file of the project, at most `maxBytes`; throws when it can't be read. */
-  readBytes(path: string, maxBytes?: number): Uint8Array
+  readBytes: (path: string, maxBytes?: number) => Uint8Array
   /** A UTF-8 file of the project; throws when it can't be read. */
-  readText(path: string): string
+  readText: (path: string) => string
   /** `subjectMatches()` for alternative globs, among `files`. */
-  subjectMatchesAny(patterns: readonly string[], files?: readonly string[]): boolean
+  subjectMatchesAny: (patterns: readonly string[], files?: readonly string[]) => boolean
 }
 
 /** The analysis nestjs-routes' stages share, `context.analysis` in each. */
@@ -78,5 +78,3 @@ export function routing(revision: Revision, warn: (warning: Diagnostic) => void)
     metadata: {},
   }
 }
-
-export type {Unread}

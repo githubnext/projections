@@ -77,7 +77,7 @@ const SLASHES = /^\/+|\/+$/gu
 /** `parent` and `path` joined, each without its slashes at either end, empty ones left out. */
 function join(parent: string, path: string): string {
   return [parent, path]
-    .map(part => part.replace(SLASHES, ''))
+    .map(part => part.replaceAll(SLASHES, ''))
     .filter(Boolean)
     .join('/')
 }

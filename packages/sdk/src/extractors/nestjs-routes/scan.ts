@@ -3,16 +3,19 @@
 // `RouterModule.register`), the functions it declares, which tell an implementation of a method from a use of it, and the
 // `const` declarations, enums and exports at its top level that a path may be built from. The facts are as written;
 // deciding what they mean to NestJS is the controllers' and applications' modules'.
+import {itemAt} from './items.ts'
 import {isWord, is, tokenize, type Token} from './lexer.ts'
 import {declarations} from './scan/declarations.ts'
 import {decorator, member} from './scan/decorators.ts'
 import {functions} from './scan/functions.ts'
-import {calls, imports} from './scan/imports.ts'
+import {calls} from './scan/calls.ts'
+import {imports} from './scan/imports.ts'
 import {classAt} from './scan/members.ts'
 import type {Class, Decorator, Scanned} from './scan/types.ts'
 import {closing} from './syntax.ts'
 
-export {CALLS, calls, imports} from './scan/imports.ts'
+export {CALLS, calls} from './scan/calls.ts'
+export {imports} from './scan/imports.ts'
 export {decorator} from './scan/decorators.ts'
 export {functions} from './scan/functions.ts'
 export {base, identifier, method, nothingScanned, parameterWritten, receiver, trimmed} from './scan/types.ts'
@@ -70,7 +73,7 @@ function classes(tokens: readonly Token[]): Class[] {
   let pending: Decorator[] = []
   let at = 0
   while (at < tokens.length) {
-    const token = tokens[at]!
+    const token = itemAt(tokens, at)
     const read = is(token, '@') ? decorator(tokens, at) : undefined
     if (read) {
       pending.push(read[0])

@@ -1,3 +1,4 @@
+import {collectFiles} from './files.js'
 import type {Warned} from './report.js'
 import type {Extraction, ExtractorRequest} from './types.js'
 import type {ExtractorContext} from './shared.js'
@@ -36,7 +37,7 @@ export async function collectBuiltin(context: HelperContext): Promise<Warned<Ext
       return (await import('../../nestjs-di/src/nestjs.js')).collectNest(withToolchain(context))
     case 'nestjs-routes':
       // The built-in's own entry, beside its Rust crate: it reads files alone, so it needs no checkout.
-      return (await import('../../nestjs-routes/src/routes.js')).collectRoutes(context.request)
+      return collectFiles((await import('../../nestjs-routes/src/routes.js')).collectRoutes, context.request)
     default:
       throw new Error(`The Node extractor helper does not implement ${extractor}`)
   }

@@ -85,5 +85,5 @@ export function checkSources(sources: readonly string[]): void {
  */
 export function globalPrefix(prefix: string | undefined): string | null | undefined {
   if (prefix === undefined) return undefined
-  else return prefix.replace(/^\/+|\/+$/gu, '') ? prefix : null
+  else return prefix.replaceAll(/^\/+|\/+$/gu, '') ? prefix : null
 }

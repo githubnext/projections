@@ -3,7 +3,7 @@
 // other decorators on the class and the method. Arguments are read only when they are literals; anything else is kept
 // as written, for the routes stage to list as unresolved where it decides a path.
 import {handler, type Handler} from './controllers/handlers.ts'
-import {Enhancers, Nest} from './controllers/nest.ts'
+import {Enhancers, type Nest} from './controllers/nest.ts'
 import type {Class, Decorator} from './scan.ts'
 import {pathsOf, versionsOf, type Paths, type Versions} from './controllers/paths.ts'
 import {asStr, type Expr, property, written} from './syntax.ts'

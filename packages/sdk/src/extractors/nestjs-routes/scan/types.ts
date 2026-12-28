@@ -76,7 +76,8 @@ export function base(of: Class): string | undefined {
   if (extended === undefined) return undefined
   const end = extended.indexOf('<')
   const name = trimmed(end < 0 ? extended : extended.slice(0, end))
-  return identifier(name) ? name : undefined
+  if (identifier(name)) return name
+  else return undefined
 }
 
 /** One name an `import` declaration binds. */

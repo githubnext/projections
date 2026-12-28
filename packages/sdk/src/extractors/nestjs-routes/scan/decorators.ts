@@ -2,6 +2,7 @@
 import {is, type Token} from '../lexer.ts'
 import {argumentsOf, closing, type Expr, writtenTokens} from '../syntax.ts'
 import type {Decorator} from './types.ts'
+import {itemAt} from '../items.ts'
 
 /** The decorator at `at` (an `@`) and the index after it, or `undefined` when no name follows the `@`. */
 export function decorator(tokens: readonly Token[], at: number): [Decorator, number] | undefined {
@@ -21,7 +22,7 @@ export function decorator(tokens: readonly Token[], at: number): [Decorator, num
     args = argumentsOf(tokens.slice(end + 1, close))
     end = close + 1
   }
-  return [{name, arguments: args, text: writtenTokens(tokens.slice(at, end)), line: tokens[at]!.line}, end]
+  return [{name, arguments: args, text: writtenTokens(tokens.slice(at, end)), line: itemAt(tokens, at).line}, end]
 }
 
 /** The arguments of a call whose parentheses open at `open`, and the index after them. */

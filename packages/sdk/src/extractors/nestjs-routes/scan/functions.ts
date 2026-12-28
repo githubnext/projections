@@ -4,9 +4,11 @@
 import {HEADS} from '../constants.ts'
 import {is, isWord, type Token} from '../lexer.ts'
 import {closing} from '../syntax.ts'
-import {breaksAfter} from './ends.ts'
-import {assigned, returnTypeEnd, typeListStart} from './headers.ts'
+import {assigned} from './assigned.ts'
+import {breaksAfter} from './breaks.ts'
+import {returnTypeEnd, typeListStart} from './headers.ts'
 import type {FunctionDeclaration} from './types.ts'
+import {itemAt} from '../items.ts'
 
 /** The functions `tokens` declare by name. */
 export function functions(tokens: readonly Token[]): FunctionDeclaration[] {
@@ -53,7 +55,7 @@ function body(tokens: readonly Token[], from: number): {start: number; end: numb
   if (is(tokens[start], '{')) return block(start)
   let at = start
   for (let current = tokens[at]; current; current = tokens[at]) {
-    if (at > start && breaksAfter(tokens[at - 1]!, current)) break
+    if (at > start && breaksAfter(itemAt(tokens, at - 1), current)) break
     const close = closing(tokens, at)
     if (close !== undefined) {
       at = close + 1
@@ -74,7 +76,7 @@ function body(tokens: readonly Token[], from: number): {start: number; end: numb
 function declared(tokens: readonly Token[], start: number, arrow: boolean): string | undefined {
   let at = start - 1
   if (at < 0) return undefined
-  const before = tokens[at]!
+  const before = itemAt(tokens, at)
   const named = !arrow && before.kind === 'ident' && !HEADS.includes(before.text) && !isWord(before, 'async')
   const own = named ? before.text : undefined
   const expression = (index: number) => index > 0 && isWord(tokens[index - 1], 'function')
@@ -95,5 +97,6 @@ function declared(tokens: readonly Token[], start: number, arrow: boolean): stri
   }
   const name = at > 0 ? tokens[at - 1] : undefined
   const property = is(tokens[at], ':') && name?.kind === 'ident'
-  return property ? name.text : own
+  if (property) return name.text
+  else return own
 }

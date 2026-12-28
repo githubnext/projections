@@ -2,7 +2,7 @@
 // string, and a template literal made only of those, followed through the repository's own modules (relative imports,
 // and its tsconfig's `paths` and `baseUrl`) at most `MAX_REFERENCES` references deep. Anything else (a call, a
 // concatenation, an object's property, a numeric enum member, a package's export) stays computed.
-import {MAX_REFERENCES, MAX_VALUE_CHARS} from './constants.ts'
+import {ASSERTION_TOKENS, MAX_REFERENCES, MAX_VALUE_CHARS} from './constants.ts'
 import {isWord, is, template, tokenize, type Token} from './lexer.ts'
 import {scan, type Scanned} from './scan.ts'
 import {expression, written} from './syntax.ts'
@@ -12,15 +12,15 @@ import {local, lookup, seenKey, type Seen} from './values/scope.ts'
 /** What the values reader reads: the revision's files, and its text. */
 export interface Readable {
   /** The project's files. */
-  files(): string[]
+  files: () => string[]
   /** A UTF-8 file of the project, which throws when it can't be read. */
-  readText(path: string): string
+  readText: (path: string) => string
 }
 
 /** `tokens` without a last `as` type assertion: `'api' as const`. */
 function withoutAssertion(tokens: readonly Token[]): readonly Token[] {
-  const [word, kind] = tokens.slice(-2)
-  return tokens.length > 2 && isWord(word, 'as') && kind?.kind === 'ident' ? tokens.slice(0, -2) : tokens
+  const [word, kind] = tokens.slice(-ASSERTION_TOKENS)
+  return tokens.length > ASSERTION_TOKENS && isWord(word, 'as') && kind?.kind === 'ident' ? tokens.slice(0, -ASSERTION_TOKENS) : tokens
 }
 
 /** The names of a name or member (`ApiPath.Rest`), or `undefined` for any other expression. */
@@ -117,19 +117,21 @@ export class Values implements Resolver {
     const tokens = tokensOf(text)
     if (!tokens) return undefined
     const operand = withoutAssertion(tokens)
-    const [one] = operand
-    if (operand.length === 1 && one!.kind === 'str') return one!.value
-    else if (operand.length === 1 && one!.kind === 'template' && one!.value !== undefined) return one!.value
-    else if (operand.length === 1 && one!.kind === 'template') return this.#template(file, one!.text, within, depth, seen)
+    const one = operand.length === 1 ? operand[0] : undefined
+    if (one?.kind === 'str') return one.value
+    else if (one?.kind === 'template' && one.value !== undefined) return one.value
+    else if (one?.kind === 'template') return this.#template(file, one.text, within, depth, seen)
     const named = names(operand)
-    return named === undefined ? undefined : this.#named(file, named, within, depth, seen)
+    if (named === undefined) return undefined
+    else return this.#named(file, named, within, depth, seen)
   }
 
   /** The string the template literal `text` is in `file`, when each of its substitutions is built from static values. */
   #template(file: string, text: string, within: string | undefined, depth: number, seen: Seen): string | undefined {
     const parts = template(text)
-    if (!parts?.texts.length) return undefined
-    let value = parts.texts[0]!
+    const first = parts?.texts[0]
+    if (parts === undefined || first === undefined) return undefined
+    let value = first
     for (const [index, substitution] of parts.substitutions.entries()) {
       const after = parts.texts[index + 1]
       if (after === undefined) break

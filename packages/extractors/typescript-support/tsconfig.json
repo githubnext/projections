@@ -20,5 +20,11 @@
       "@githubnext/projections-typescript-support/nestjs": ["./src/nestjs/index.ts"]
     }
   },
-  "include": ["src/**/*.ts", "../effect-di/src/*.ts", "../nestjs-di/src/*.ts", "../nestjs-routes/src/*.ts", "../typescript-public-api/src/*.ts"]
+  "include": [
+    "src/**/*.ts",
+    "../effect-di/src/*.ts",
+    "../nestjs-di/src/*.ts",
+    "../nestjs-routes/src/*.ts",
+    "../typescript-public-api/src/*.ts"
+  ]
 }

@@ -31,7 +31,7 @@ export const METHODS: readonly (readonly [string, string])[] = [
 export type Status = {readonly code: bigint} | {readonly written: string}
 
 /** What a number as written reads as, when it is a whole number a status code can be: digits, after an optional `+`. */
-const WHOLE = /^\+?[0-9]+$/u
+const WHOLE = /^\+?\d+$/u
 
 function statusOf(argument: Expr): Status {
   if (argument.kind === 'number' && WHOLE.test(argument.text) && BigInt(argument.text) <= MAX_STATUS_CODE) {
@@ -111,14 +111,16 @@ const DECLARING = new Set(['Version', 'HttpCode', 'Redirect', 'Header', 'Render'
 export function handler(method: Method, nest: Nest): Handler | undefined {
   if (method.isStatic) return undefined
   const index = method.decorators.findIndex(decorator => route(nest.export(decorator.name)) !== undefined)
-  if (index < 0) return undefined
-  const [decorator, request] = route(nest.export(method.decorators[index]!.name))!
+  const routing = method.decorators[index]
+  const routed = routing === undefined ? undefined : route(nest.export(routing.name))
+  if (routing === undefined || routed === undefined) return undefined
+  const [decorator, request] = routed
   const found: Handler = {
     name: method.name,
     line: method.line,
     method: request,
     decorator,
-    paths: pathsOf(method.decorators[index]!.arguments?.[0]),
+    paths: pathsOf(routing.arguments?.[0]),
     versions: undefined,
     status: undefined,
     redirect: undefined,

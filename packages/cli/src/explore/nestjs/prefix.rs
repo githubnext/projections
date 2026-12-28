@@ -1,4 +1,5 @@
-//! A cheap check for a computed global prefix, which `projections explore` makes without Node: a `setGlobalPrefix(`
+//! A cheap check for a computed global prefix, which `projections explore` makes without Node (`nestjs-routes` reads
+//! routes with its TypeScript library, in Node): a `setGlobalPrefix(`
 //! member call, outside comments and string and template literals, whose first argument isn't a string literal (or a
 //! template literal without substitutions) on its own. It reads the text, not the program, so it can't tell which
 //! object the call is on: NestJS's own `setGlobalPrefix(prefix) { this.config.setGlobalPrefix(prefix) }`, which
@@ -18,7 +19,7 @@ enum In {
 }
 
 /// Whether `source` holds a `setGlobalPrefix(` member call, in code, whose first argument isn't a lone literal.
-pub fn computed_global_prefix(source: &str) -> bool {
+pub(super) fn computed_global_prefix(source: &str) -> bool {
     let chars: Vec<char> = source.chars().collect();
     let mut state = In::Code;
     let mut at = 0;
@@ -102,8 +103,14 @@ mod tests {
             ("app.setGlobalPrefix('api', {exclude: ['/']})", false),
             ("app.setGlobalPrefix( `api` )", false),
             ("app.setGlobalPrefix(\"api\\\"s\")", false),
-            ("// app.setGlobalPrefix(config.value)\nconst text = 'app.setGlobalPrefix(value)'", false),
-            ("/* app.setGlobalPrefix(value) */ const text = `app.setGlobalPrefix(${value})`", false),
+            (
+                "// app.setGlobalPrefix(config.value)\nconst text = 'app.setGlobalPrefix(value)'",
+                false,
+            ),
+            (
+                "/* app.setGlobalPrefix(value) */ const text = `app.setGlobalPrefix(${value})`",
+                false,
+            ),
             ("app.setGlobalPrefixes(prefix); setGlobalPrefix(prefix)", false),
         ] {
             assert_eq!(computed_global_prefix(source), computed, "{source}");

@@ -3,6 +3,7 @@
 import type {Json} from '@githubnext/projections-sdk/extractor'
 import {application, owner, type Application, type Setting, type Unread, type Versioning} from './application.ts'
 import {Enhancers, versionName, type Controller, type Versions} from './controllers.ts'
+import {itemAt} from './items.ts'
 import {routes} from './routes.ts'
 import type {Routing} from './routing.ts'
 
@@ -13,7 +14,7 @@ import type {Routing} from './routing.ts'
  */
 export function modulePathsOf(routing: Routing, controller: Controller): {readonly paths: string[]} | {readonly unknown: Unread} {
   const found = owner(routing.applications, controller.file)
-  const unknown = found === undefined ? undefined : routing.applications[found]!.modules
+  const unknown = found === undefined ? undefined : itemAt(routing.applications, found).modules
   if (unknown) return {unknown}
   const routed = (name: string) => routing.modulePaths.findLast(path => path.module === name)
   const paths: string[] = []
@@ -30,7 +31,7 @@ export function modulePathsOf(routing: Routing, controller: Controller): {readon
   return {
     unknown: {
       reason: `${unread.class} lists controllers that can't be read, and RouterModule gives it a path`,
-      text: unread.unread[0]!,
+      text: itemAt(unread.unread, 0),
     },
   }
 }
@@ -48,8 +49,7 @@ export function resolve(routing: Routing): void {
       ...application(''),
       prefix: {
         unknown: {
-          reason:
-            "it is outside every application's directory, so which application's global prefix and versioning apply can't be told",
+          reason: "it is outside every application's directory, so which application's global prefix and versioning apply can't be told",
           text: controller.file,
         },
       },
@@ -70,7 +70,7 @@ export function resolve(routing: Routing): void {
   for (const module of routing.modules) {
     if (!routing.modulePaths.some(path => path.module === module.class)) continue
     const found = owner(routing.applications, module.file)
-    const root = found === undefined ? '' : routing.applications[found]!.root
+    const root = found === undefined ? '' : itemAt(routing.applications, found).root
     for (const text of module.unread) {
       routing.unresolved.push({
         application: root,

@@ -10,7 +10,7 @@ export function pathsOf(argument: Expr | undefined): Paths {
   else if (argument.kind === 'str') return {listed: [argument.value]}
   else if (argument.kind === 'array' && !argument.items.length) return {listed: ['']}
   else if (argument.kind === 'array' && argument.items.every(item => item.kind === 'str')) {
-    return {listed: argument.items.map(item => asStr(item)!)}
+    return {listed: argument.items.map(item => asStr(item) ?? '')}
   } else return {computed: written(argument)}
 }
 

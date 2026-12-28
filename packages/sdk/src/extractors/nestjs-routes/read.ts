@@ -66,7 +66,10 @@ export function scanFiles(routing: Routing): void {
     try {
       file.scanned = scan(file.source)
     } catch (error) {
-      routing.warn({message: `skipped, as it can't be tokenized: ${error instanceof Error ? error.message : String(error)}`, path: file.path})
+      routing.warn({
+        message: `skipped, as it can't be tokenized: ${error instanceof Error ? error.message : String(error)}`,
+        path: file.path,
+      })
     }
     for (const problem of file.scanned.problems) routing.warn({message: problem.message, path: file.path, line: problem.line})
   }
@@ -97,8 +100,11 @@ export function readValues(routing: Routing): void {
   const values = new Values(routing.revision, routing.files)
   // A class inside a function may see a parameter or local that shadows the module's name, so its paths stay computed.
   const moduleScope = (file: string, name: string) => {
-    const declared = routing.files.filter(source => source.path === file).flatMap(source => source.scanned.classes.filter(found => found.name === name))
-    return declared.length === 1 && declared[0]!.moduleScope
+    const declared = routing.files
+      .filter(source => source.path === file)
+      .flatMap(source => source.scanned.classes.filter(found => found.name === name))
+    const [only] = declared
+    return declared.length === 1 && only?.moduleScope === true
   }
   for (const controller of routing.controllers) {
     if ('computed' in controller.paths && moduleScope(controller.file, controller.class)) {

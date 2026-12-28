@@ -210,14 +210,18 @@ final class RepositoryPaths
     {
         $segments = self::segments($relative);
         $path = $copy;
+        // On Windows a junction reads as a directory: each component must also resolve beneath the one before it.
+        $final = self::windows() ? @readlink($copy) : false;
         foreach ($segments as $index => $segment) {
             $path .= DIRECTORY_SEPARATOR . $segment;
             $entry = @lstat($path);
+            $parent = $final;
+            $final = self::windows() ? @readlink($path) : false;
             if ($entry === false) {
                 throw new \RuntimeException(
                     "Not a regular file: {$relative} isn't in the runner's copy of the revision's files, which leaves out links and special files",
                 );
-            } elseif (self::isLink($path, $entry)) {
+            } elseif (self::isLink($path, $entry) || (self::windows() && !self::finalBeneath($final, $parent, $segment))) {
                 throw new ExtractorInputException("Extractor input may not traverse symlinks: {$relative}", $given);
             } elseif ($index < count($segments) - 1 && ($entry['mode'] & 0o170000) !== 0o040000) {
                 throw new ExtractorInputException("Extractor input parent must be a directory: {$relative}", $given);

@@ -51,10 +51,14 @@ gh pr list --draft --label "blocked: registry publishing"
 
 ## PyPI
 
-1. **Configure.** Set up trusted publishing for
-   `.github/workflows/publish-pypi.yml` as its guide says: the PyPI project
-   names, the protected `pypi` environment, the trusted publisher and the
-   repository variables that turn the workflow on.
+PyPI publishing needs the workflow that publishes the Python distributions,
+`.github/workflows/publish-pypi.yml`, and its setup guide in this directory.
+They land in their own pull request; until then, PyPI can't be turned on, and
+the Python draft stays blocked.
+
+1. **Configure.** Set up trusted publishing for `publish-pypi.yml` as its guide
+   says: the PyPI project names, the protected `pypi` environment, the trusted
+   publisher and the repository variables that turn the workflow on.
 2. **Publish a release.** Run the PyPI publishing workflow from the Actions tab
    for the current release tag, and check that its run is green.
 3. **Verify.** Each distribution lists the release's version on PyPI:
@@ -82,7 +86,8 @@ gh pr list --draft --label "blocked: registry publishing"
 
 ## After the flip
 
-Each flip keeps the moved built-ins' names for one minor release, deprecated,
-and records them in a removal ledger. `npm run tools -- version` refuses the
-next minor until the names and their bridge are deleted, so the release after a
-flip needs that deletion first.
+Each flip pull request keeps the moved built-ins' names for one minor release,
+deprecated, and adds them to a removal ledger that `npm run tools -- version`
+checks: it refuses the next minor until the names and their bridge are deleted.
+Check that the flip you merge carries that ledger and its check, so the release
+after it needs the deletion first.

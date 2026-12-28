@@ -7,7 +7,7 @@
 import type {GlideBox} from '../scope-glide.js'
 import {departurePath, type GlidePath} from '../glide-cover.js'
 import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
-import {becameHidden, restoreAttributes, visibleHolder} from './glide-blocks.js'
+import {becameHidden, boxToPlace, restoreAttributes, visibleHolder} from './glide-blocks.js'
 import {ghostClips} from './glide-covers.js'
 import {leaving} from './glide-rewrap.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
@@ -284,7 +284,7 @@ function ownTransform(element: Element): DOMMatrix {
 
 /**
  * Places the copies of `element`'s own blocks in its ghost (`ghost`, already drawn where it was) where the old view had
- * them, so a row of a grid or a table keeps its cells' places: each box, measured on screen through the ghost's own
+ * them, so a row of a grid or a table keeps its cells' places, leaving runs of text to flow as they did: each box, measured on screen through the ghost's own
  * transform, read back into the ghost's own px inside its border. Returns them, each with its box and how much larger
  * than their own px they are drawn.
  */
@@ -299,7 +299,7 @@ function placeChildren(ghost: HTMLElement | SVGElement, element: Element, captur
   const unit = {x: ground.scale.x * Math.hypot(drawn.a, drawn.b), y: ground.scale.y * Math.hypot(drawn.c, drawn.d)}
   const copies = [...ghost.children]
   return [...element.children].flatMap((original, index): Placed[] => {
-    const box = captured.boxes.get(original)
+    const box = boxToPlace(original, captured.boxes)
     const child = copies[index]
     if (!box || !placeable(child)) return []
     const [start, end] = [local(box.x, box.y), local(box.x + box.width, box.y + box.height)]

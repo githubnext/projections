@@ -4,6 +4,7 @@
 import {ownViewChangeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 import {glideElementLimit} from '../constants/glide-blocks.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
+import type {GlideBox} from '../scope-glide.js'
 
 /** An element and the nearest of the page's blocks it sits in. */
 export interface Block {
@@ -158,4 +159,13 @@ export function restoreAttributes(
     const copied = copies[index]
     if (copied) restoreAttributes(child, copied, attributes)
   }
+}
+
+/**
+ * Where the old view drew `element` (`boxes`), for a ghost to place its copy there; none for a run of text
+ * (`display: inline`), which is no box: placed, its lines would become one block, so it flows as it did.
+ */
+export function boxToPlace(element: Element, boxes: ReadonlyMap<Element, GlideBox>): GlideBox | undefined {
+  if (getComputedStyle(element).display === 'inline') return undefined
+  return boxes.get(element)
 }

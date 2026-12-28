@@ -614,7 +614,7 @@ public struct Extraction: Codable, Hashable, Sendable {
     /// it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these
     /// claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor
     /// wrote. Extractors don't write it. Not part of the digest, like `previousIds`.
-    public var correspondence: [String: [String]]?
+    public var correspondence: JSONObject?
 
     /// Fields this release doesn't know, kept so that what is read is written back unchanged.
     public var unknownFields = JSONObject()
@@ -631,7 +631,7 @@ public struct Extraction: Codable, Hashable, Sendable {
         missingInputs: [String]? = nil,
         presence: Presence? = nil,
         metadata: JSONObject? = nil,
-        correspondence: [String: [String]]? = nil
+        correspondence: JSONObject? = nil
     ) {
         self.protocolVersion = protocolVersion
         self.schema = schema
@@ -658,7 +658,7 @@ public struct Extraction: Codable, Hashable, Sendable {
         self.missingInputs = try container.decodeIfPresent([String].self, forKey: "missingInputs")
         self.presence = try container.decodeIfPresent(Presence.self, forKey: "presence")
         self.metadata = try container.decodeIfPresent(JSONObject.self, forKey: "metadata")
-        self.correspondence = try container.decodeIfPresent([String: [String]].self, forKey: "correspondence")
+        self.correspondence = try container.decodeIfPresent(JSONObject.self, forKey: "correspondence")
         for key in container.allKeys where !Self.fieldNames.contains(key.stringValue) {
             unknownFields[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
         }

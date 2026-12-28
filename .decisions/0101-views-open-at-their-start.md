@@ -1,5 +1,5 @@
 ---
-id: '0099'
+id: '0101'
 title: A view opens at its start; only an explicit focus moves it
 status: accepted
 date: 2026-12-28

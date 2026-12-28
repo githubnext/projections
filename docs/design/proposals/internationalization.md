@@ -263,9 +263,13 @@ A selector on a gender, case, variant or trait the noun doesn't have takes the
 message's catch-all (`*`) variant. A renderer's bundle keeps its own English and
 its own catalogs, so a renderer with an older host, or a host that sends
 nothing, still shows its words. `MountOptions.messages` grows to take catalogs
-per locale as well as one English set. The entries a definition or repository
-writes for one renderer are few, so they fit well within the protocol's 64 KiB
-limit per message.
+per locale as well as one English set. The protocol's 64 KiB limit applies to
+what a renderer sends the host, not to `init` or `environment`, so catalog
+delivery has a budget of its own. It sends only the frame's locale chain (two or
+three locales), and each catalog a definition or repository writes has a size
+limit, kept in the renderer SDK's constants, that the CLI checks when it reads
+the catalog. A catalog over it is a validation error at that point, so delivery
+never has to cut entries, and the English always remains.
 
 The [completeness check](#6-a-completeness-check-per-language) reads a
 renderer's catalogs from its source, where they are files, not from its bundle.
@@ -296,11 +300,11 @@ protocol's existing rules for adding an `init` field. It stays bounded. A
 definition's noun travels as a reference to the entry the host already holds,
 never as data. Only a renderer's own nouns travel inline, and only for the
 locales in the frame's chain, within a per-noun size limit in the renderer SDK's
-constants. A summary that would still exceed the protocol's 64 KiB limit drops
-its extended nouns first, keeping each one's `{singular, plural}`, so its
-figures always arrive. A cross-version check is part of this slice: a new
-renderer under an older host keeps its whole summary, and an older renderer
-under a new host draws as it did.
+constants. A summary is a renderer's message to the host, so the protocol's 64
+KiB limit holds it: one that would still exceed it drops its extended nouns
+first, keeping each one's `{singular, plural}`, so its figures always arrive. A
+cross-version check is part of this slice: a new renderer under an older host
+keeps its whole summary, and an older renderer under a new host draws as it did.
 
 **Checks.** The resolver's fallback and precedence are unit tests in the
 renderer SDK, and the kit's and host core's use of it is tested in each,

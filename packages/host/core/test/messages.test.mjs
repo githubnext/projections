@@ -17,6 +17,9 @@ test("the host's messages with a count say today's English", () => {
   assert.equal(formatHostMessage('notices.moved', {count: 1}), 'The notice moved to About this projection.')
   assert.equal(formatHostMessage('notices.moved', {count: 2}), 'The 2 notices moved to About this projection.')
   // Another wording keeps its own plurals.
-  const words = {...hostMessages, 'notices.dismiss': '.input {$count :integer}\n.match $count\none {{Avis fermé}}\n* {{{$count} avis fermés}}'}
+  const words = {
+    ...hostMessages,
+    'notices.dismiss': '.input {$count :integer}\n.match $count\none {{Avis fermé}}\n* {{{$count} avis fermés}}',
+  }
   assert.equal(formatHostMessage('notices.dismiss', {count: 2}, words), '2 avis fermés')
 })

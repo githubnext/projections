@@ -1,7 +1,7 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0038](../../.decisions/0038-starlark-for-bundled-built-ins.md)),
+> ([decision 0100](../../.decisions/0100-how-a-built-in-is-customized.md)),
 > offered only by `openapi-spec` for now. What a script can call may change in
 > any release; the changelog says when it does.
 

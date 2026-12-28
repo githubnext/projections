@@ -1,5 +1,5 @@
 //! Starlark scripts that compose a built-in extractor's pipeline, evaluated in the CLI: **experimental**, and offered
-//! first by `openapi-spec` (decision 0038). A script is a local extractor in a language the CLI runs itself, so a team
+//! first by `openapi-spec` (decision 0100). A script is a local extractor in a language the CLI runs itself, so a team
 //! customizes a bundled built-in with no toolchain, build or process of its own:
 //!
 //! ```python

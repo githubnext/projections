@@ -1,9 +1,9 @@
 # Proposal: an embedded transform language for built-in extractors
 
 Status: **decision 1 taken, the rest proposed; `openapi-spec` offers scripts,
-experimentally.** The bundled Rust built-ins offer Starlark, `openapi-spec`
-first, marked experimental
-([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)); the
+experimentally.** Built-ins for formats with no language of their own offer
+Starlark, `openapi-spec` first, marked experimental
+([0100](../../../.decisions/0100-how-a-built-in-is-customized.md)); the
 stage-factory fix it waited on has landed, and
 [customize a built-in with a Starlark script](../../guides/starlark-scripts.md)
 documents what's implemented, on the recommended defaults of decisions 5 to 7
@@ -1070,8 +1070,8 @@ taken; 2 to 8 are open.
    in Rust. **Taken** (2026-12-19): provide it. The bundled Rust built-ins offer
    Starlark, `openapi-spec` first, marked experimental, and only after the
    stage-factory fix lands for the `openapi` and `kubernetes` crates
-   ([0038](../../../.decisions/0038-starlark-for-bundled-built-ins.md)). CEL
-   keeps a single predicate or value; anything that needs a stage is code
+   ([0100](../../../.decisions/0100-how-a-built-in-is-customized.md)). CEL keeps
+   a single predicate or value; anything that needs a stage is code
    ([0039](../../../.decisions/0039-cel-and-starlark-boundary.md)).
 
 Open:

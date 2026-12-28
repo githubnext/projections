@@ -1,4 +1,4 @@
-//! Starlark scripts that compose the built-in (experimental, decision 0038): the worked example in
+//! Starlark scripts that compose the built-in (experimental, decision 0100): the worked example in
 //! `examples/extractors/openapi-house-rules`, the conformance test (a script's conventions give exactly the extraction
 //! the same conventions in Rust do), and where a script's failures point.
 

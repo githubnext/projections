@@ -604,7 +604,7 @@ pub fn collect(id: &str, cx: &Context) -> Result<Value> {
     (extractor.collect)(cx).with_context(|| format!("Extractor {id}"))
 }
 
-/// A built-in extractor that offers Starlark scripts (experimental, decision 0038): the module a script loads, and how
+/// A built-in extractor that offers Starlark scripts (experimental, decision 0100): the module a script loads, and how
 /// it runs one.
 struct Scripted {
     id: &'static str,

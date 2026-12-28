@@ -17,11 +17,11 @@ one Engine with two behaviors, against
 
 Upstream's `main` no longer turns it on, but no release has that yet:
 
-- [c5178abd2](https://github.com/facebook/starlark-rust/commit/c5178abd274d12aad43e3bf21fc957de066ccb35)
+- [c5178abd2](https://github.com/meta/starlark-rust/commit/c5178abd274d12aad43e3bf21fc957de066ccb35)
   dropped the feature from the manifest.
-- [#252](https://github.com/facebook/starlark-rust/pull/252) and
-  [#253](https://github.com/facebook/starlark-rust/pull/253) keep `json.decode`
-  and `json.encode` exact for integers beyond 64 bits without it.
+- [#252](https://github.com/meta/starlark-rust/pull/252) and
+  [#253](https://github.com/meta/starlark-rust/pull/253) keep `json.decode` and
+  `json.encode` exact for integers beyond 64 bits without it.
 
 ## What differs from the release
 
@@ -38,7 +38,9 @@ Upstream's `main` no longer turns it on, but no release has that yet:
 ## When it goes
 
 Delete this directory and the `[patch.crates-io]` entry once a starlark release
-leaves `arbitrary_precision` off, and move `projections-extractor-starlark` and
+leaves `arbitrary_precision` off, which
+[meta/starlark-rust#295](https://github.com/meta/starlark-rust/issues/295) asks
+for, and move `projections-extractor-starlark` and
 `projections-extractor-openapi` to that release.
 
 To check the patched crate:

@@ -1,7 +1,7 @@
 // A summary figure's noun in the viewer's language: a renderer names the definition's noun a count is in
 // (`SummaryCountNoun.definition`), and the host words it from the definition's catalogs (decision 0099).
-import {definitionNoun, frameMessages} from '@githubnext/projections-renderer-sdk/presentation'
-import type {FrameCatalog} from '@githubnext/projections-renderer-sdk/protocol'
+import {definitionNoun, frameMessages, type NounData} from '@githubnext/projections-renderer-sdk/presentation'
+import type {FrameCatalog, RendererEnvironment} from '@githubnext/projections-renderer-sdk/protocol'
 import type {SummaryFigure} from './summary.js'
 
 /**
@@ -19,12 +19,31 @@ export function definitionNouns(
   // The catalogs a frame of the locale is sent, so the bar says what the frame says.
   const messages = frameMessages(catalogs, locale)
   if (!messages) return figures
-  const environment = {locale, messages}
+  // Each locale of the chain on its own, in the chain's order, so a noun is found in the first locale that words it.
+  const locales = Object.entries(messages.definition ?? {}).map(([tag, catalog]) => ({
+    locale: tag,
+    messages: {definition: {[tag]: catalog}},
+  }))
   return figures.map(figure => {
-    // The first of its kinds' pointers that a catalog of the chain words, whichever kind the figure started with.
+    // The first locale of the chain that words any of its kinds' nouns, and in it the first kind, whichever kind the
+    // figure started with.
     const pointers = figure.kinds.flatMap(kind => (kind.definition === undefined ? [] : [kind.definition]))
-    const noun = pointers.map(pointer => definitionNoun(environment, pointer)).find(found => found !== undefined)
+    const noun = firstWorded(locales, pointers)
     if (noun) return {...figure, noun}
     else return figure
   })
+}
+
+/** The noun of the first of `locales` that words any of `pointers`, and in it the first of them; undefined if none does. */
+function firstWorded(
+  locales: readonly Pick<RendererEnvironment, 'locale' | 'messages'>[],
+  pointers: readonly string[],
+): NounData | undefined {
+  for (const one of locales) {
+    for (const pointer of pointers) {
+      const noun = definitionNoun(one, pointer)
+      if (noun) return noun
+    }
+  }
+  return undefined
 }

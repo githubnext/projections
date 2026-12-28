@@ -129,6 +129,9 @@ test("a frame is sent the definition's catalogs of its chain, and a noun is foun
   const catalogs = {'pl-PL': {'/title': 'x'}, pl: {'/presentation/noun': workflow}, de: {'/title': 'y'}, 'not a tag!': {}}
   assert.deepEqual(frameMessages(catalogs, 'pl-PL'), {definition: {'pl-PL': {'/title': 'x'}, pl: {'/presentation/noun': workflow}}})
   assert.equal(frameMessages(catalogs, 'ja'), undefined)
+  // Catalogs with nothing usable don't take a locale's place.
+  const empty = {'de-Latn-DE-1901': {}, 'de-Latn-DE': {}, 'de-Latn': {}, de: {}, en: {'/title': 'e'}}
+  assert.deepEqual(frameMessages(empty, 'de-Latn-DE-1901'), {definition: {en: {'/title': 'e'}}})
   // Tags that name one locale are one catalog, and the chain's order is the frame's.
   assert.deepEqual(frameMessages({en: {'/title': 'e'}, 'PL-pl': {'/title': 'a'}, 'pl-PL': {'/x': 'b'}}, 'pl-PL'), {
     definition: {'pl-PL': {'/title': 'a', '/x': 'b'}, en: {'/title': 'e'}},

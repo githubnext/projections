@@ -931,8 +931,8 @@ frameMessages(catalogs: Readonly<Record<string, Readonly<Record<string, CatalogN
 ```
 
 What a frame of `locale` is sent of the definition's `catalogs` (`RendererEnvironment.messages`): for each locale of
-its chain in order (`pt-BR`, `pt`, `en`), at most `frameMessageLimits.locales` of them, one catalog under its canonical
-tag, merged from every tag that names it (`pt-br` and `pt-BR`); none of any other locale. Undefined when it has none.
+its chain in order (`pt-BR`, `pt`, `en`), the first `frameMessageLimits.locales` that have usable entries, one catalog
+under its canonical tag, merged from every tag that names it (`pt-br` and `pt-BR`); none of any other locale. Undefined when it has none.
 A host finds the definition's words in the same catalogs (`definitionNoun`), so it says what the frame says.
 
 ### `FrameOptions`

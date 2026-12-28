@@ -435,5 +435,16 @@ test("a merged figure finds any of its kinds' definition nouns, and a named loca
   ]
   const [polish] = definitionNouns(summaryFigures(workflows, items), catalogs, 'pl')
   assert.equal(figureText(polish, 2), '2 przepływy')
+  // The viewer's locale before the kinds' order: a Polish noun of the second kind beats an English one of the first.
+  const both = {...catalogs, en: {'/presentation/kinds/job/noun': {forms: {one: 'task', other: 'tasks'}}}}
+  const jobs = [{...items[0], noun: {...items[0].noun, definition: '/presentation/kinds/job/noun'}}, items[1]]
+  assert.equal(figureText(definitionNouns(summaryFigures(workflows, jobs), both, 'pl')[0], 5), '5 przepływów')
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234, 'de-DE'), '1.234 tables')
+  // Wording of the host's own, English included, keeps its plurals under a named locale.
+  const {resolveHostMessages} = await import('../dist/index.js')
+  const own = resolveHostMessages({
+    'summary.count':
+      '.input {$count :integer}\n.match $count\none {{just one {$noun :kit:noun}}}\n* {{{$count} {$noun :kit:noun count=$count}}}',
+  })
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1, 'ja', own), 'just one table')
 })

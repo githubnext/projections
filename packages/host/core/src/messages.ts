@@ -464,8 +464,9 @@ export function formatHostMessage<Id extends HostMessageWithArguments>(
 }
 
 /**
- * `formatHostMessage` in `locale` where the message is the host's English (no catalog worded it), so a caller that
- * names a locale gets its digits; a message a catalog worded is formatted in the locale it was found in.
+ * `formatHostMessage` in `locale` where the message is the host's own built-in English, so a caller that names a
+ * locale gets its digits; wording from a catalog or an override, English included, is formatted in the locale it was
+ * found in, so its plurals stay its own.
  */
 export function formatHostMessageIn<Id extends HostMessageWithArguments>(
   locale: string | undefined,
@@ -473,8 +474,8 @@ export function formatHostMessageIn<Id extends HostMessageWithArguments>(
   args: HostMessageArguments[Id],
   messages: HostMessages = hostMessages,
 ): string {
-  const found = localeOf(messages, id)
-  const formattedIn = locale !== undefined && found === hostMessagesLocale ? locale : found
+  const builtIn = messages[id] === hostMessages[id] && localeOf(messages, id) === hostMessagesLocale
+  const formattedIn = locale !== undefined && builtIn ? locale : localeOf(messages, id)
   return formatMessage(messages[id], formattedIn, args)
 }
 

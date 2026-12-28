@@ -87,9 +87,16 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     if let Some(only) = only {
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }
+    // A commit read from Git objects has no directory on disk: the helper, which reads it through the request, runs in the
+    // run's temporary directory instead of the project's.
+    let directory = cx
+        .directory()
+        .filter(|directory| directory.is_dir())
+        .map_or_else(std::env::temp_dir, Path::to_path_buf);
     let output = cx
         .tool("node")
         .args(argv)
+        .dir(directory)
         .stdin(request)
         .skip_trust_check()
         .run_reporting()

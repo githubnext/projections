@@ -137,12 +137,14 @@ and `projections explore` say which charts lack dependencies, and what would
 fetch them.
 
 In a temporary copy of a revision, the dependencies are built in place. In your
-working tree, they're built in place only when the chart's lock file pins them
-all and Git ignores every archive Helm writes or replaces in `charts/`, as a
-chart repository's CI leaves them (chart-testing builds them in place too);
-otherwise a copy of the chart is built and rendered, and your working tree is
-left as it was. Helm's own cache, settings and repositories aren't used for
-fetching either: Helm is told only the repositories the chart's dependencies
+working tree, they're built in place only when each comes from an OCI registry
+(`oci://`) or another directory (`file://`), the chart's lock file pins them
+all, and Git ignores every archive Helm writes and every entry already in
+`charts/`, as a chart repository's CI leaves them (chart-testing builds them in
+place too). Otherwise, as always for a dependency from a chart repository's
+index (`https://`), a copy of the chart is built and rendered, and your working
+tree is left as it was. Helm's own cache, settings and repositories aren't used
+for fetching either: Helm is told only the repositories the chart's dependencies
 name.
 
 ### Helm charts in explore

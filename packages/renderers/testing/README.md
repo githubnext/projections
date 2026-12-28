@@ -114,7 +114,8 @@ Build the bundle before the tests. The checks:
 - `status-text`: While a change is emphasized (in the diff, after its step, or
   in a pane that shows it: Before its removals and changes, After its additions
   and changes), its entity states its status as text (Added, Removed, Modified,
-  Renamed or Moved), visibly or for assistive technology.
+  Renamed or Moved, or in a renderer's own words in a status part it marks
+  `data-change-status`, as the kit's do), visibly or for assistive technology.
 - `pane-marks`: In each held pane of side by side or swipe, with highlighting,
   the pane marks only its side's changes (nothing in Before marked added,
   nothing in After removed), and a changed card's edge (anything taller than a
@@ -342,7 +343,7 @@ Build the bundle before the tests. The checks:
   `ChangePills`, `MatrixGrid` and graph cards add), nor a `<del>` or `<ins>`. A
   part drawn outside the item, such as a line on a card about a relationship
   into it, names the items it shows with `changedValueOf(ids)`. Items not drawn,
-  bare marks with no text and aggregates such as a fold are passed by.
+  aggregates and bare marks are passed by, unless drawn apart (`statusOf(ids)`).
 - `change-values`: In diff mode, no changed value is serialized JSON or a list
   or object over 80 characters: write values with the kit's `formatValue`.
 

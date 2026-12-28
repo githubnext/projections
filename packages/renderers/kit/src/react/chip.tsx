@@ -3,7 +3,8 @@
 import {Children, use, type ReactNode} from 'react'
 import {declaredFont, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {memberMark} from './changed-value.js'
-import {classifyChange, describeChange, paneChange, paneShows, statusLabels, type ChangeClassification} from '../emphasis.js'
+import {classifyChange, describeChange, paneChange, paneShows, statusMessageIds, type ChangeClassification} from '../emphasis.js'
+import {useKitMessages} from './messages.js'
 import type {StatusChange} from '../svg-status.js'
 import {toneAttributes, type Tone} from '../tone.js'
 import {StatusTab} from './status-tab.js'
@@ -14,6 +15,7 @@ import {signGrowth} from './step-sign.js'
 import {surfaceMark} from '../surfaces.js'
 import {breakable} from './breakable.js'
 import {ChangeSign, signIcons} from './change-sign.js'
+import {shownValue, type ValueNode} from './shown-value.js'
 
 /**
  * A chip's label as drawn: a plain string is data text (an identifier, a name, a version) that wraps only between its
@@ -27,8 +29,8 @@ function chipLabel(label: ReactNode): ReactNode {
 
 /** Props of `Chip`. */
 export interface ChipProps {
-  /** What the chip names. */
-  label: ReactNode
+  /** What the chip names; an exact number is drawn as its exact text (`shownValue`). */
+  label: ValueNode
   /** `code` (the default) sets the label in the monospace font as an identifier; `text` keeps the UI font. */
   font?: 'code' | 'text' | undefined
   /** The chip's own change. Unchanged (the default) draws it plain. */
@@ -129,8 +131,11 @@ export function Chip({
   const slack = useGrowSlack(growth !== undefined)
   // What assistive technology hears: the status tab's words when there is one (it is hidden from it), else the change.
   // A shown status says its change; else a changed chip says its own.
-  const statusSays = shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus) : undefined
-  const said = statusSays ?? (changed ? statusLabels[change] : undefined)
+  const messages = useKitMessages()
+  const statusSays = shownStatus && classifyChange(shownStatus) !== 'unchanged' ? describeChange(shownStatus, messages) : undefined
+  const said = statusSays ?? (changed ? messages[statusMessageIds[change]] : undefined)
+  // The change it says, which marks its words as status (`data-change-status`) in any language.
+  const saidChange = statusSays && shownStatus ? classifyChange(shownStatus) : change
   const painted = changed && paint
   const classes = ['pk-chip', id !== undefined && !unit && 'pk-part', selected && 'selected', className].filter(Boolean).join(' ')
   // The chip's own emphasis, else the item's around it.
@@ -169,14 +174,18 @@ export function Chip({
           <span className="pk-chip-dot" data-projections-category={category ?? dot} style={{background: dot}} aria-hidden="true" />
         )}
         {signed && <ChangeSign change={change} className="pk-chip-sign" joined={false} />}
-        {said && <span className="sr-only">{said}: </span>}
+        {said && (
+          <span className="sr-only" data-change-status={saidChange}>
+            {`${said}: `}
+          </span>
+        )}
         <span
           className="pk-chip-label pk-label"
           {...(font === 'code' ? identifierAttributes : {})}
           {...declaredFont(declared)}
           {...toneAttributes(tone)}
         >
-          {chipLabel(label)}
+          {chipLabel(shownValue(label))}
         </span>
         {Children.toArray(children).some(child => child !== '') && <span className="pk-chip-trailing pk-label">{children}</span>}
         {description && <span className="sr-only">, {description}</span>}

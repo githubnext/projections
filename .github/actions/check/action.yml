@@ -91,16 +91,37 @@ runs:
       uses: actions/setup-dotnet@v6.0.0
       with:
         global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
-    # The Java SDK's checks (checks: the java gate) and tests and conformance driver (node) build with JDK 25, the newest
-    # long-term release: every class for --release 17, its floor, and the jar's Java 22 classes (.decisions/0060). The
-    # java gate also runs the packed jar on Java 17, and `tools test` the tests (tools/cli/src/lib/java.ts's floorJdk).
-    - if: contains(inputs.part, 'checks') || contains(inputs.part, 'node')
-      uses: actions/setup-java@v6.2.0
+    # The Java SDK's checks (checks: the java gate), tests and conformance driver (node), and spring-di's program, which
+    # the Rust suites build and run, build with JDK 25, the newest long-term release: every class for --release 17, its
+    # floor, and the jar's Java 22 classes (.decisions/0060). The java gate also runs the packed jar on Java 17, and
+    # `tools test` the tests: each finds it by setup-java's x64 or Arm name (floorJdk in
+    # packages/extractors/sdk-java/scripts/check-maven.mjs and in tools/cli/src/lib/java.ts).
+    - uses: actions/setup-java@v6.2.0
       with:
         distribution: temurin
         java-version: |
           17
           25
+    # The Elixir SDK's checks (checks: the elixir gate) and tests and conformance driver (node) on its floor, Elixir 1.16
+    # on OTP 25 (.decisions/0087). hex.pm builds OTP 25 for Ubuntu 24.04 and not later, and its build runs on later
+    # Ubuntus, so Linux asks for that one (setup-beam picks builds by ImageOS).
+    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node')) && runner.os == 'Linux'
+      uses: erlef/setup-beam@v1.24.1
+      env: {ImageOS: ubuntu24}
+      with: {otp-version: '25', elixir-version: '1.16'}
+    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node')) && runner.os != 'Linux'
+      uses: erlef/setup-beam@v1.24.1
+      with: {otp-version: '25', elixir-version: '1.16'}
+    # The PHP SDK's checks (checks: the php gate) and its tests and conformance driver (node) need PHP. Ubuntu's and
+    # Windows' images have it, 8.3 (the SDK's floor) and newer; macOS's doesn't, so Homebrew installs its PHP there.
+    - if: runner.os == 'macOS' && (contains(inputs.part, 'checks') || contains(inputs.part, 'node'))
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      run: |
+        brew install php
+        echo "$(brew --prefix php)/bin" >> "$GITHUB_PATH"
     - if: inputs.native == 'true' || contains(inputs.part, 'upgrade')
       uses: actions/setup-python@v7.0.0
       with:
@@ -164,6 +185,12 @@ runs:
           echo "$(download "https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/$maven-bin.tar.gz.sha512" | cut -d' ' -f1)  $RUNNER_TEMP/$maven.tar.gz" | sha512sum -c -
           tar -xzf "$RUNNER_TEMP/$maven.tar.gz" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/$maven/bin:$PATH"
+          # sql-schema's real-database suite (packages/extractors/sql-schema/tests/databases) also runs the oldest
+          # PostgreSQL it pins and the newest, throwaway containers started now so they're up by the time the suites run.
+          for version in 16 19; do
+            docker run --detach --rm --name "projections-postgres-$version" --publish "127.0.0.1:554$version:5432" \
+              --env POSTGRES_HOST_AUTH_METHOD=trust "postgres:$version"
+          done
         fi
         part() { [[ " $PART " == *" $1 "* ]]; }
         npm ci
@@ -189,6 +216,9 @@ runs:
           (cd packages/cli && node --test test/*.test.mjs)
           npm run test:go
           npm run test:java
+          npm run test:elixir
+          # The PHP SDK's tests: on Ubuntu 24.04's PHP 8.3, the SDK's floor, and on macOS Homebrew's.
+          npm run test:php
           # Every extractor SDK against the shared conformance cases (.sdks/, docs/contracts/extractors.md#conformance).
           npm run test:sdk-conformance
           # Every built-in extractor's end-to-end cases (packages/extractors/<id>/tests/cases), through the CLI the build
@@ -204,6 +234,20 @@ runs:
           # rust-public-api never installs a toolchain, so the suites install the nightly they test it with.
           export PROJECTIONS_RUST_NIGHTLY="$(node tools/scripts/reference-docs.mjs --nightly)"
           rustup toolchain install "$PROJECTIONS_RUST_NIGHTLY" --profile minimal
+          # sql-schema's real-database suite runs, rather than skips: the runner's SQLite and PostgreSQL (a server the
+          # test starts from its programs, whatever version the image has), and PostgreSQL 16 and 19 in the containers
+          # started above.
+          PROJECTIONS_SQL_POSTGRES_BIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)"
+          "$PROJECTIONS_SQL_POSTGRES_BIN/initdb" --version
+          export PROJECTIONS_SQL_DATABASES=1 PROJECTIONS_SQL_POSTGRES_BIN
+          export PROJECTIONS_SQL_POSTGRES_URL="postgresql://postgres@127.0.0.1:55416/postgres postgresql://postgres@127.0.0.1:55419/postgres"
+          for port in 55416 55419; do
+            for _ in $(seq 60); do
+              "$PROJECTIONS_SQL_POSTGRES_BIN/pg_isready" --quiet --host 127.0.0.1 --port "$port" && break
+              sleep 1
+            done
+            "$PROJECTIONS_SQL_POSTGRES_BIN/pg_isready" --host 127.0.0.1 --port "$port"
+          done
         fi
         if part upgrade; then
           # The runner's own tests first, then the runner. --strict: a case this runner can't run (a missing toolchain)

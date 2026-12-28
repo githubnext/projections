@@ -7,6 +7,10 @@ import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {finishedJob, pullRequestTools, startBackend} from './process.mjs'
 import {helperFiles, programFiles} from '../../extractors/dotnet-support/scripts/publish.mjs'
+import {programs as javaBuiltIns, sdkJar as javaSdkJar} from '../../extractors/sdk-java/scripts/publish.mjs'
+
+/** The files of the Java built-ins' programs the executable embeds. */
+const javaProgramFiles = javaBuiltIns.map(program => program.jar).toSorted()
 
 const source = fileURLToPath(new URL('../../../', import.meta.url))
 const windows = process.platform === 'win32'
@@ -279,6 +283,21 @@ try {
     .find(existsSync)
   const dotnetPackaged = dotnetHelper !== undefined
   if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(dotnetPackaged, 'The executable must embed the .NET helper')
+  // The Java built-ins' programs (spring-di's): first-party code only, run with the repository's own JDK.
+  const javaPrograms = (await readdir(helperSets))
+    .filter(name => !name.startsWith('.'))
+    .map(name => path.join(helperSets, name, 'helpers/java-programs'))
+    .find(existsSync)
+  if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(javaPrograms, "The executable must embed the Java built-ins' programs")
+  if (javaPrograms) assert.deepEqual((await readdir(javaPrograms)).toSorted(), javaProgramFiles)
+  // The Java extractor SDK's jar, which the runner puts on a custom Java extractor's class path (interim,
+  // .decisions/0091-sdks-bundled-until-their-registry-publishes.md).
+  const javaSdk = (await readdir(helperSets))
+    .filter(name => !name.startsWith('.'))
+    .map(name => path.join(helperSets, name, 'helpers/java-sdk'))
+    .find(existsSync)
+  if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') assert.ok(javaSdk, "The executable must embed the Java extractor SDK's jar")
+  if (javaSdk) assert.deepEqual(await readdir(javaSdk), [javaSdkJar])
   // On Windows too: extractors get the machine's locations that dotnet and NuGet read (ProgramFiles, ProgramData and
   // the like) and empty APPDATA and LOCALAPPDATA stand-ins (.decisions/0032-extractors-get-the-machine.md).
   const dotnetRuns = dotnetPackaged

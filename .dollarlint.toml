@@ -99,10 +99,6 @@ exclude = [
   # documents of the .NET extractors' private format, whose schemas live in the .NET SDK (docs/contracts/facts.md), and
   # dotnet-di's, dotnet-public-api's and efcore-schema's output tests pin them byte for byte.
   "packages/extractors/sdk-dotnet/test/*/fixtures/*.facts.json",
-  # The bean model spring-di's helper writes for its fixture application, beside its extraction goldens: the
-  # spring-beans library's `Model` has no published schema, and spring-di's output test reads it into `Model` and
-  # checks that the default stages draw it as gradle.json byte for byte.
-  "packages/extractors/spring-di/tests/fixtures/goldens/gradle.model.json",
   # The .NET consumer harness's record of what each consumer observes and the classification it backs: a test-only
   # format with no published schema, which packages/cli/tests/native_tools/dotnet.rs reads and checks in full against
   # the consumers' outcomes and the comparator's classifications.
@@ -154,8 +150,9 @@ path = "packages/schemas/schemas/"
 # other tool configs), shadcn (the vendored registry items in packages/host/core/src/ui/components/upstream),
 # cargo-nextest (.config/nextest.toml, whose schema SchemaStore's catalog points at nexte.st), json-schema.org (the
 # 2020-12 meta-schema our own schemas declare) and spec.openapis.org (the OpenAPI 3 schema SchemaStore's catalog points
-# at for openapi-spec's fixture documents).
-allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org", "spec.openapis.org"]
+# at for openapi-spec's fixture documents) and getcomposer.org (Composer's, which SchemaStore's catalog points the PHP
+# SDK's composer.json at).
+allowedDomains = ["*.schemastore.org", "ui.shadcn.com", "nexte.st", "json-schema.org", "spec.openapis.org", "getcomposer.org"]
 
 # Extractions: renderer fixtures and scenarios, comparator fixtures, and extractor goldens.
 [[schemas.associations]]
@@ -483,6 +480,10 @@ file = "packages/schemas/fixtures/conformance.json"
 schema = "./packages/schemas/internal/conformance.json"
 
 [[schemas.associations]]
+file = "packages/engine/tests/fixtures/diagnostics.json"
+schema = "./packages/schemas/internal/diagnostics-snapshot.json"
+
+[[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/protocol.json"
 schema = "./packages/schemas/internal/sdk-protocol.json"
 
@@ -525,6 +526,10 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/failures.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/result.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]

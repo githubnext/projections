@@ -193,10 +193,14 @@ To move a definition that names `efcore-schema`, say:
    ```
 
    The SDK writes the extraction to the file the request names, so what
-   `dotnet run` prints while it builds never reaches it. It builds and starts
-   your application, as the built-in did, so it runs only with `--trust` and
-   reaches the NuGet feeds and whatever the application's startup names
-   (`"network": true`).
+   `dotnet run` prints while it builds never reaches it. `dotnet` picks its SDK
+   by the `global.json` in or above the definition's project, and the program
+   targets .NET 10, so that SDK must be 10 or later: a `global.json` that pins
+   an older one needs to let it roll forward (`"rollForward": "latestMajor"`),
+   which your application's build then uses too. The built-in name needed only
+   the .NET 10 runtime beside your SDK. It builds and starts your application,
+   as the built-in did, so it runs only with `--trust` and reaches the NuGet
+   feeds and whatever the application's startup names (`"network": true`).
 
 ## Building and testing
 

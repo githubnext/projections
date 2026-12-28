@@ -364,6 +364,42 @@ test('exists and isDir read a path lexically, as the Rust SDK does: out of the p
   assert.equal(scoped.isDir('../libs'), false)
 })
 
+test(
+  'exists, isDir and reads never follow a link that leaves the checkout, at any folder on the way',
+  {skip: process.platform === 'win32' && 'making a link needs privilege'},
+  () => {
+    const outside = temporary()
+    mkdirSync(join(outside, 'libs'))
+    writeFileSync(join(outside, 'libs/shared.ts'), 'outside')
+    const root = temporary()
+    mkdirSync(join(root, 'api/src'), {recursive: true})
+    writeFileSync(join(root, 'api/src/a.ts'), 'a')
+    // A folder of the repository, and one beside the nested project, that are links out of the checkout.
+    symlinkSync(outside, join(root, 'escape'))
+    symlinkSync(join(outside, 'libs'), join(root, 'libs'))
+    git(root, ['init', '-q'])
+    git(root, ['add', '-A'])
+    const tree = git(root, ['write-tree'])
+    const project = {project: 'api'}
+    const onDiskNested = new Request({
+      protocolVersion: 0,
+      projection: {id: 'routes', definition: {id: 'routes', extractor: 'routes', renderer: 'api'}},
+      repository: {mode: 'materialized', root, ...project, revision: {kind: 'commit', ref: 'HEAD', commit: 'c', dirty: false}},
+      capabilities: {trusted: false, network: false},
+    })
+    for (const nested of [onDiskNested, objects(join(root, '.git'), tree, project)]) {
+      for (const path of ['../escape/libs/shared.ts', '../libs/shared.ts', '../escape/libs', './../libs/./shared.ts']) {
+        assert.throws(() => nested.exists(path), /may not traverse symlinks/u, path)
+        assert.throws(() => nested.isDir(path), /may not traverse symlinks/u, path)
+        assert.throws(() => nested.readText(path), /symlink|not a file of the examined revision/u, path)
+      }
+      // The link itself is one of the revision's files, never followed: it holds no folder.
+      assert.equal(nested.exists('../libs'), true)
+      assert.equal(nested.isDir('../libs'), false)
+    }
+  },
+)
+
 test('subjectFound records an anchor the extractor checked itself, as subjectExists records one', () => {
   const tree = committed({'api/src/a.ts': 'a'})
   const request = objects(tree.directory, tree.tree, {project: 'api'})

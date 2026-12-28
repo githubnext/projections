@@ -139,18 +139,42 @@ export class Revision {
     return this.#directories
   }
 
+  /** Whether `prefix` (repository-relative) is a link in the revision, never followed: in its tree, or on disk. */
+  #isLink(prefix: string): boolean {
+    if (this.objects) return this.#gitObjects().isLink(prefix)
+    try {
+      return lstatSync(join(this.#root(), ...prefix.split('/'))).isSymbolicLink()
+    } catch {
+      // Nothing there: no link on the way.
+      return false
+    }
+  }
+
+  /**
+   * Refuses `path` (repository-relative) when a folder on its way is a symbolic link or junction, as the Rust SDK
+   * refuses one: a link is never followed. A link at `path` itself is one of the revision's files, and isn't followed.
+   */
+  #noLinkOnTheWay(path: string, relative: string): void {
+    for (let slash = path.indexOf('/'); slash >= 0; slash = path.indexOf('/', slash + 1)) {
+      if (this.#isLink(path.slice(0, slash))) throw new Error(`Extractor input may not traverse symlinks: ${relative}`)
+    }
+  }
+
   /** Whether `relative`, a path in the project `project`, is a file or folder of the revision: see `Request.exists`. */
   exists(project: string, relative: string): boolean {
     const path = repositoryPath(project, relative)
     if (!path || path === project) return true
     this.#inScope(project, relative)
+    this.#noLinkOnTheWay(path, relative)
     return this.#listedNames().has(path) || this.#listedDirectories().has(path)
   }
 
   /** Whether `relative`, a path in the project `project`, is a folder of the revision: see `Request.isDir`. */
   isDir(project: string, relative: string): boolean {
     const path = repositoryPath(project, relative)
-    return !path || this.#listedDirectories().has(path)
+    if (!path) return true
+    this.#noLinkOnTheWay(path, relative)
+    return this.#listedDirectories().has(path)
   }
 
   /**

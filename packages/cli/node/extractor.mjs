@@ -2134,6 +2134,10 @@ var GitObjects = class {
   files() {
     return [...this.#entries.keys()].toSorted((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
   }
+  /** Whether `relative` (repository-relative) is a symbolic link in the tree. */
+  isLink(relative) {
+    return this.#entries.get(relative)?.mode === SYMLINK
+  }
   /** The bytes of the regular file `relative` (repository-relative), at most `limit`; a symbolic link is refused. */
   read(relative, limit) {
     const entry = this.#entries.get(relative)
@@ -2269,17 +2273,37 @@ var Revision = class {
     }
     return this.#directories
   }
+  /** Whether `prefix` (repository-relative) is a link in the revision, never followed: in its tree, or on disk. */
+  #isLink(prefix) {
+    if (this.objects) return this.#gitObjects().isLink(prefix)
+    try {
+      return lstatSync(join(this.#root(), ...prefix.split('/'))).isSymbolicLink()
+    } catch {
+      return false
+    }
+  }
+  /**
+   * Refuses `path` (repository-relative) when a folder on its way is a symbolic link or junction, as the Rust SDK
+   * refuses one: a link is never followed. A link at `path` itself is one of the revision's files, and isn't followed.
+   */
+  #noLinkOnTheWay(path, relative) {
+    for (let slash = path.indexOf('/'); slash >= 0; slash = path.indexOf('/', slash + 1))
+      if (this.#isLink(path.slice(0, slash))) throw new Error(`Extractor input may not traverse symlinks: ${relative}`)
+  }
   /** Whether `relative`, a path in the project `project`, is a file or folder of the revision: see `Request.exists`. */
   exists(project, relative) {
     const path = repositoryPath(project, relative)
     if (!path || path === project) return true
     this.#inScope(project, relative)
+    this.#noLinkOnTheWay(path, relative)
     return this.#listedNames().has(path) || this.#listedDirectories().has(path)
   }
   /** Whether `relative`, a path in the project `project`, is a folder of the revision: see `Request.isDir`. */
   isDir(project, relative) {
     const path = repositoryPath(project, relative)
-    return !path || this.#listedDirectories().has(path)
+    if (!path) return true
+    this.#noLinkOnTheWay(path, relative)
+    return this.#listedDirectories().has(path)
   }
   /**
    * The runner's copy of the revision's files with no links in it (`repository.linkFree.root`), for a definition that
@@ -3938,9 +3962,15 @@ var Request = class {
   }
   /**
    * Whether `relative`, a path in the project, is a file of the revision or a folder holding some, as the Rust SDK's
-   * `Context::exists` tells: read lexically (`.` and `..` segments resolved, so it may leave the project but never the
-   * repository), from the revision's own files (`files()` across the repository, with the declared build outputs), and
-   * only within the declared scope, where a path outside it is an error, not absence. The project itself always exists.
+   * `Context::exists` tells. What it allows:
+   * - The path is read lexically: `.` and `..` segments resolve, so it may leave the project, but never the repository;
+   *   a path out of the repository is an error.
+   * - Links are never followed: a symbolic link or junction at the path itself is one of the revision's files, and one
+   *   at any folder on the way is refused, with an error.
+   * - It answers from the revision's own files (`files()` across the repository, with the declared build outputs), and
+   *   only within the declared scope, where a path outside it is an error, not absence. The project itself always
+   *   exists.
+   *
    * It records no anchor: {@link Request.subjectFound} does, for a check an extractor makes itself.
    */
   exists(relative) {
@@ -3948,7 +3978,9 @@ var Request = class {
   }
   /**
    * Whether `relative`, a path in the project, is a folder holding some of the revision's own files within the declared
-   * scope, read lexically as {@link Request.exists} reads it, as the Rust SDK's `Context::is_dir` tells.
+   * scope, as the Rust SDK's `Context::is_dir` tells. It allows what {@link Request.exists} allows: the path may leave
+   * the project but never the repository, and links are never followed (a link at the path itself is no folder, and one
+   * at any folder on the way is refused).
    */
   isDir(relative) {
     return this.#revision.isDir(this.project, relative)
@@ -3957,7 +3989,8 @@ var Request = class {
    * Records `anchor`, an anchor of the subject the extractor checked itself (with rules `subjectExists()` and
    * `subjectMatches()` don't have, such as a path read lexically with {@link Request.exists}), as they record theirs:
    * toward the extraction's `presence`, and as a missing input when it doesn't `exist` and no anchor does. It is the
-   * Rust SDK's `Context::subject_found`. Check that `anchor` is one the extractor may read first, as they do.
+   * Rust SDK's `Context::subject_found`. Check that `anchor` is one the extractor may read first, as they do: with
+   * {@link Request.exists}, it may leave the project but never the repository, and no link on its way is followed.
    */
   subjectFound(anchor, exists) {
     recordAnchor(trimmed(anchor), exists)

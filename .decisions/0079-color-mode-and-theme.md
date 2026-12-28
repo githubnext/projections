@@ -1,8 +1,8 @@
 ---
 id: '0079'
 title: 'A color mode is light or dark, a theme is what Projections looks like in each, and a theme seed describes one'
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-27
 kind: decision
 supersedes: []
 superseded_by: []
@@ -110,21 +110,20 @@ has one name, which every flag, URL parameter, protocol field, API and doc uses:
 palette or command palette. Image framing (`--frame`, `--matte`), sizes, reduced
 motion and locale aren't part of a theme.
 
-Status: proposed. See the
-[proposal](../docs/design/proposals/color-mode-and-theme.md) for the inventory,
-the decision tests, the surface and the breaking changes.
+The [design document](../docs/design/proposals/color-mode-and-theme.md) has the
+inventory, the decision tests, the surface and the breaking changes.
 
 ## Why
 
-`--theme` means two things. On `show` and `compare` it takes color modes
-(`light,dark`), and on `view` it takes a theme seed. #1693 would make one flag
-take either. GitHub's appearance is called a "look" in the CLI
-(`snapshot::Look`) and the snapshot URL (`look=github`), but `theme` in exported
-pages (`ExportFile.theme`), although it is a theme seed plus GitHub's corner
-radii (`githubThemeSeed`). The Inspector's "Theme: Dark" command picks a color
-mode. If one name covers two concepts, a reader can't tell from a flag which one
-it sets. If one concept has two names, a reader can't tell that two flags set
-the same thing.
+Projections added the word "theme" before it had its theme-like concepts in
+view. `--theme` took color modes (`light,dark`) on `show` and `compare`, and a
+theme seed on `view`. GitHub's appearance was a "look" in the CLI
+(`snapshot::Look`) and the snapshot URL (`look=github`), but a `theme` in
+exported pages (`ExportFile.theme`), although it is a theme seed plus GitHub's
+corner radii (`githubThemeSeed`). The Inspector's "Theme: Dark" command picked a
+color mode. If one name covers two concepts, a reader can't tell from a flag
+which one it sets. If one concept has two names, a reader can't tell that two
+flags set the same thing.
 
 ## Implications
 
@@ -155,9 +154,9 @@ the same thing.
 
 ## Rejected alternatives
 
-- One `--theme` that takes either color modes or a seed (#1693 as written): a
-  reader can't tell from `--theme light` which concept it sets, and images can't
-  take a theme and a color mode together.
+- One `--theme` that takes either color modes or a seed: a reader can't tell
+  from `--theme light` which concept it sets, and images can't take a theme and
+  a color mode together.
 - "Look" for whole appearances and "theme" for color modes: "theme" means a
   whole appearance in VS Code, the Copilot app and every embedder's design
   system, and `view --theme` already ships with that meaning.

@@ -1,10 +1,11 @@
 # Proposal: color modes, themes and theme seeds
 
-Status: **proposal**, with decision
-[0079](../../../.decisions/0079-color-mode-and-theme.md) proposed. Nothing here
-is implemented yet. It holds
+Status: **Adopted 2026-12-27
+([0079](../../../.decisions/0079-color-mode-and-theme.md)), not yet
+implemented.** The names and the surface below are decided. The
+[open questions](#open-questions) don't change any name and remain open.
 [#1693](https://github.com/githubnext/projections/pull/1693)
-(`show|compare --html --theme SEED`) until the names are settled.
+(`show|compare --html --theme SEED`) takes these names before it lands.
 
 Projections added the word "theme" before it had all of its theme-like concepts
 in view. Today `--theme` takes color modes on `show` and `compare` and a theme

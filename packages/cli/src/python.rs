@@ -64,6 +64,10 @@ const FILES: &[crate::cache::Entry] = &[
         "bundled/projections/_failed_tools.py",
         include_bytes!("../python/projections/_failed_tools.py"),
     ),
+    (
+        "bundled/projections/_exact_numbers.py",
+        include_bytes!("../python/projections/_exact_numbers.py"),
+    ),
     ("bundled/projections/_files.py", include_bytes!("../python/projections/_files.py")),
     (
         "bundled/projections/_messages.py",
@@ -73,10 +77,22 @@ const FILES: &[crate::cache::Entry] = &[
         "bundled/projections/_own_words.py",
         include_bytes!("../python/projections/_own_words.py"),
     ),
+    (
+        "bundled/projections/_publish.py",
+        include_bytes!("../python/projections/_publish.py"),
+    ),
     ("bundled/projections/_report.py", include_bytes!("../python/projections/_report.py")),
+    (
+        "bundled/projections/_written_form.py",
+        include_bytes!("../python/projections/_written_form.py"),
+    ),
     (
         "bundled/projections/_scope_glob.py",
         include_bytes!("../python/projections/_scope_glob.py"),
+    ),
+    (
+        "bundled/projections/_streams.py",
+        include_bytes!("../python/projections/_streams.py"),
     ),
     (
         "bundled/projections/_subject.py",
@@ -99,6 +115,10 @@ const FILES: &[crate::cache::Entry] = &[
     ),
     ("bundled/projections/testing.py", include_bytes!("../python/projections/testing.py")),
     ("bundled/projections/_paths.py", include_bytes!("../python/projections/_paths.py")),
+    (
+        "bundled/projections/_objects.py",
+        include_bytes!("../python/projections/_objects.py"),
+    ),
 ];
 
 /// The directory holding the `projections` module, unpacked and verified under the cache base `base`.

@@ -23,7 +23,8 @@ host, guards, interceptors, pipes, filters and response decorators it has.
   every `.ts`, `.mts` and `.cts` file outside `node_modules/`, build output
   (`dist/`, `build/`, `out/`), tests (`test/`, `__tests__/`, `*.spec.ts`,
   `*.e2e-spec.ts`), fixtures and examples. A revision without a controller is
-  absent.
+  absent. A `.ts` file that isn't UTF-8 text (a video segment, `seg_000.ts`)
+  isn't read, and `metadata.skipped` lists it with why.
 - `inputs.globalPrefix`: the global prefix every route has (`"api"`), in place
   of what the applications' `setGlobalPrefix` calls set; `""` for none. Set it
   when the prefix comes from configuration the source doesn't show. The
@@ -44,8 +45,10 @@ database or configuration a CI job doesn't have, which history comparisons can't
 afford. So, like `rails-routes`, `phoenix-routes` and `laravel-routes`, this
 built-in reads the controllers' source itself, with a small TypeScript scanner:
 no Node, no TypeScript compiler, no `node_modules` and no `--trust`. It
-evaluates nothing: an argument that isn't a literal is listed as unresolved
-rather than guessed. The
+evaluates nothing: a controller's or handler's path built from static values
+(string enum members, `const` strings and template literals of them, followed
+through the repository's own modules) is read, and any other argument that isn't
+a literal is listed as unresolved rather than guessed. The
 [docs page](../../../docs/builtins/extractors/nestjs-routes.md#limitations)
 lists what that misses.
 
@@ -89,7 +92,10 @@ drift in a pull request that changes one without the other.
   `setGlobalPrefix(prefix, {exclude})` and
   `enableVersioning({type, prefix, defaultVersion})` calls, in its directory,
   give its controllers' routes their prefix and versions, whichever file makes
-  them (a `configure(app)` helper needn't import NestJS). `NestFactory` and
+  them (a `configure(app)` helper needn't import NestJS), except a call that
+  forwards the method from its own implementation (NestJS's own
+  `setGlobalPrefix(prefix)`, which calls `this.config.setGlobalPrefix(prefix)`):
+  inside a method of the same name, on `this` or `super`. `NestFactory` and
   `RouterModule` are resolved through each file's imports, so
   `import {NestFactory as Factory}` and `core.RouterModule.register` read too.
 - `RouterModule.register([...])` gives each module it names a path (its
@@ -143,8 +149,12 @@ parameters.
   without a decorator, identified by file and handler
   (`unresolved:src/orders/orders.controller.ts:OrdersController.featured`), or a
   configuration call, identified by file and text. Data: `signature` (the reason
-  and the text), `text`, `reason`, `controller`, `handler`, `verbs` and
-  `application`.
+  and the text, then a handler's method, paths and enhancers), `text`, `reason`,
+  `controller`, `handler`, `verbs` and `application`. A handler, unless an
+  override is why, also has `paths` (the controller's and handler's paths
+  joined, each computed one as written in `${…}`: `/${ROUTES.featured}/:id`),
+  `guards`, `interceptors`, `pipes`, `filters` and `decorators`, as a route
+  does.
 
 Each item's evidence names its file and line. Metadata records each application
 (its directory, bootstrap files, global prefix with its exclusions, versioning,
@@ -160,7 +170,7 @@ with `applyDecorators(Controller(path), UseGuards(ApiKeyGuard))`, isn't NestJS's
 after `controllers` that reads those classes with the library's
 `Controller::with`, which reads a decorator's arguments as `@Controller`'s. The
 extension is a custom extractor: a small Rust program that runs the library's
-`main` with the default composition and your stage. It draws every route the
+`run` with the default composition and your stage. It draws every route the
 built-in draws, under the same IDs, plus your controllers' routes:
 
 ```rust
@@ -181,7 +191,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_nestjs_routing::main(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
+    projections_extractor_nestjs_routing::run(|options| defaults(options).after(STAGE_CONTROLLERS, [api_controllers]))
 }
 ```
 

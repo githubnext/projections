@@ -3,12 +3,25 @@
 import {createHash} from 'node:crypto'
 import {readFile} from 'node:fs/promises'
 import {AsyncLocalStorage} from 'node:async_hooks'
-import {inspect} from 'node:util'
+import {format, inspect} from 'node:util'
+import {
+  closeSync,
+  fchmodSync,
+  fstatSync,
+  lstatSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  readSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeSync,
+} from 'node:fs'
 import {isNativeError} from 'node:util/types'
 import {constants, tmpdir} from 'node:os'
-import {closeSync, fstatSync, lstatSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, rmSync, writeSync} from 'node:fs'
+import {isAbsolute, join, sep} from 'node:path'
 import {execFileSync, spawnSync} from 'node:child_process'
-import {join, sep} from 'node:path'
 import {isatty} from 'node:tty'
 // src/extractor/constants/contract.generated.ts
 /** The extractor protocol's version, of requests and extractions. */
@@ -68,6 +81,9 @@ const messages$1 = {
   extractionUnknownField: 'An extraction has no field {field}; besides its entities and relationships it may have {fields}',
   /** Said when the extraction was written a second time. */
   resultWrittenTwice: "{function} already wrote this extractor's extraction; call it once, with everything",
+  /** Said when the extraction is larger than the request's `result.maxBytes`. */
+  resultTooLarge:
+    'The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less',
   /** Said when a subject anchor is empty or not a path. */
   anchorInvalid: 'An anchor of the subject is a nonempty project-relative path or glob, not {anchor}',
   /** Said when a subject anchor leaves the project. */
@@ -130,6 +146,171 @@ function described(value) {
   if (typeof value !== 'object') return article(typeof value)
   const made = value.constructor
   return made === Object || !made ? 'an object' : article(made.name)
+}
+// src/extractor/exact-numbers.ts
+/** The reserved name of an exact number. */
+const exactNumber = 'exactNumber'
+const isFields = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+/** The tags of a boxed number, string or boolean, which `JSON.stringify` writes as its primitive. */
+const boxed = /* @__PURE__ */ new Set(['[object Number]', '[object String]', '[object Boolean]'])
+/** A boxed primitive's value, as `JSON.stringify` writes it; any other value as it is. */
+function unboxed(value) {
+  if (typeof value === 'object' && value !== null && boxed.has(Object.prototype.toString.call(value))) return value.valueOf()
+  else return value
+}
+/**
+ * What `JSON.stringify` writes for `value` at `key`, as it reads it once: what its `toJSON(key)` returns (a `Date`'s or
+ * a `URL`'s string), unboxed, or the value itself unboxed. A held number is itself, which the writer writes.
+ */
+function serialized(value, key) {
+  if (typeof value !== 'object' || value === null || value instanceof HeldNumber) return value
+  const toJSON = Reflect.get(value, 'toJSON')
+  if (typeof toJSON === 'function') return unboxed(Reflect.apply(toJSON, value, [key]))
+  else return unboxed(value)
+}
+/** Whether `JSON.stringify` leaves an object's field out: an undefined, a function or a symbol. */
+const omitted = value => value === void 0 || typeof value === 'function' || typeof value === 'symbol'
+/**
+ * A double's text an exact number held that no `number` holds (`1e+400`, or more digits than a double has), as a
+ * reader gives it: it reads as the nearest `number`, and the writer writes its text back unchanged.
+ */
+var HeldNumber = class {
+  text
+  constructor(text) {
+    this.text = text
+  }
+  valueOf() {
+    return Number(this.text)
+  }
+  toString() {
+    return this.text
+  }
+  toJSON() {
+    return Number(this.text)
+  }
+}
+/** An exact number of `text`. */
+const exact = text => ({[exactNumber]: text})
+/**
+ * The canonical text of a number the Engine can't hold, undefined for one it can: a `bigint` outside ±(2^53 − 1) as
+ * its digits, and an integer-valued `number` of that magnitude, a double, in exponent form as `toExponential()` writes
+ * it (`1e+308`, `9.223372036854776e+18`), so it never shares a text with an integer.
+ */
+function exactText(value) {
+  const safe = BigInt(Number.MAX_SAFE_INTEGER)
+  if (typeof value === 'bigint') {
+    if (value > safe || value < -safe) return String(value)
+    return
+  } else if (Number.isInteger(value) && !Number.isSafeInteger(value)) return value.toExponential()
+  else return
+}
+/** A one-key object's key and value, when its key is `exactNumber` after zero or more `~`. */
+function colliding(value) {
+  const entries = Object.entries(value)
+  const [entry] = entries
+  if (entries.length === 1 && entry?.[0].replace(/^~*/u, '') === 'exactNumber') return entry
+  else return void 0
+}
+/** An object's fields as `JSON.stringify` reads them: each serialized once (`serialized`), and those it leaves out gone. */
+function kept(value) {
+  return Object.fromEntries(
+    Object.entries(value)
+      .map(([key, item]) => [key, serialized(item, key)])
+      .filter(([, item]) => !omitted(item)),
+  )
+}
+/**
+ * Each value of the `data` or `metadata` at `key`, serialized as `JSON.stringify` reads it, never the object itself:
+ * an item's `data` and the `metadata` aren't forms.
+ */
+function writtenFields(fields, key) {
+  const effective = serialized(fields, key)
+  if (!isFields(effective)) return effective
+  const path = /* @__PURE__ */ new Set([effective])
+  return Object.fromEntries(Object.entries(kept(effective)).map(([name, item]) => [name, writtenValue(item, path)]))
+}
+/**
+ * A value `JSON.stringify` has already read (`serialized`) as the writer writes it: its numbers written, and among each
+ * object's fields, read the same way before an escape is decided, its reserved forms escaped. `path` holds the objects
+ * and arrays the walk is in: one that holds itself is left as it is, for `JSON.stringify` to reject as it did before.
+ */
+function writtenValue(value, path) {
+  if (value instanceof HeldNumber) return exact(value.text)
+  if (typeof value === 'number' || typeof value === 'bigint') {
+    const text = exactText(value)
+    if (text === void 0) return typeof value === 'bigint' ? Number(value) : value
+    else return exact(text)
+  }
+  if (typeof value !== 'object' || value === null || path.has(value)) return value
+  const within = /* @__PURE__ */ new Set([...path, value])
+  if (Array.isArray(value)) return value.map((item, index) => writtenValue(serialized(item, String(index)), within))
+  const fields = kept(value)
+  const escaped = colliding(fields)
+  if (escaped === void 0) return Object.fromEntries(Object.entries(fields).map(([key, item]) => [key, writtenValue(item, within)]))
+  else return {[`~${escaped[0]}`]: writtenValue(escaped[1], within)}
+}
+/**
+ * `document` as the Engine holds it: in its items' `data` and its `metadata`, each one-key object whose key is
+ * `exactNumber` after any `~` escaped with one more `~`, whatever its value, then each number past JavaScript's
+ * safe-integer range (an integer-valued `number`, or a `bigint`) as an exact number, `{"exactNumber": "<text>"}`, and
+ * each `bigint` within it as a `number`. A new document: `document` is unchanged.
+ */
+function written(document) {
+  const item = given =>
+    isFields(given.data)
+      ? {
+          ...given,
+          data: writtenFields(given.data, 'data'),
+        }
+      : given
+  const output = {
+    ...document,
+    entities: document.entities.map(item),
+    relationships: document.relationships.map(item),
+  }
+  if (isFields(document.metadata)) output.metadata = writtenFields(document.metadata, 'metadata')
+  return output
+}
+// src/extractor/exact-numbers-read.ts
+/** An integer's text as an exact number writes it. */
+const integerText = /^-?(?:0|[1-9]\d*)$/u
+/** A double's text as an exact number writes it. */
+const exponentText = /^-?[1-9](?:\.\d*[1-9])?e[+-](?:0|[1-9]\d*)$/u
+/**
+ * The number an exact number holds, as an exact reader gives one: an integer's digits as a `bigint`, a double a
+ * `number`, or a `HeldNumber` when no `number` writes its text. Undefined for any other object, one whose text isn't
+ * canonical (`"n/a"`, `"007"`, `"1E+20"`) included: that is an ordinary object.
+ */
+function exactValue(value) {
+  const entries = Object.entries(value)
+  const [entry] = entries
+  if (entries.length !== 1 || entry?.[0] !== 'exactNumber' || typeof entry[1] !== 'string') return void 0
+  else if (integerText.test(entry[1])) return BigInt(entry[1])
+  else if (!exponentText.test(entry[1])) return void 0
+  else if (Number.isFinite(Number(entry[1])) && Number(entry[1]).toExponential() === entry[1]) return Number(entry[1])
+  else return new HeldNumber(entry[1])
+}
+function decodedValue(value) {
+  if (Array.isArray(value)) return value.map(decodedValue)
+  if (!isFields(value)) return value
+  const number = exactValue(value)
+  if (number !== void 0) return number
+  const entries = Object.entries(value)
+  const only = entries.length === 1
+  return Object.fromEntries(
+    entries.map(([key, item]) => [
+      only && key.startsWith('~') && key.replace(/^~*/u, '') === 'exactNumber' ? key.slice(1) : key,
+      decodedValue(item),
+    ]),
+  )
+}
+/**
+ * `value` as an extractor holds it, read back from what a writer wrote (a generated value the generation store
+ * replays): each exact number as the number it is, an integer as a `bigint` and a double as a `number`, and each
+ * escaped key with one `~` less. `result()` writes it back as it was.
+ */
+function decoded$1(value) {
+  return decodedValue(value)
 }
 // src/extractor/scope-glob-token.ts
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
@@ -417,6 +598,11 @@ function automaton(tokens) {
 // src/extractor/scope-glob.ts
 /** The characters that make a scope's path a glob rather than a file or directory, as the runner reads them. */
 const GLOB_CHARACTERS = /[*?[{]/u
+/**
+ * The endings of a glob that hold every path inside the directory the rest of it names, so a subject anchor may name
+ * that directory: `notes/**`, `packages/*` and `src/**\/*` each hold anything inside theirs.
+ */
+const COVERING_ENDINGS = ['/**/*', '/**', '/*']
 /** `glob` as a matcher of a path, or `undefined` when the runner's matcher doesn't compile it. */
 function matcher(glob) {
   let tokens
@@ -434,15 +620,24 @@ function inside(entry, path) {
   return entry === '' || path === entry || path.startsWith(`${entry}/`)
 }
 /**
+ * Whether the glob `entry` holds everything inside the directory `path`: it ends in one of `COVERING_ENDINGS` and the
+ * rest of it, as a glob (a path without a wildcard matches only itself), matches `path` (`notes/**` covers `notes`, but
+ * not `notesx`).
+ */
+function covers(entry, path) {
+  return COVERING_ENDINGS.some(ending => entry.endsWith(ending) && matcher(entry.slice(0, -ending.length))?.(path) === true)
+}
+/**
  * Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside, one
- * of its files or directories, or it or a directory holding it matches one of its globs.
+ * of its files or directories, or it or a directory holding it matches one of its globs, or it is a directory one of
+ * its globs covers, whose files the revision's listing then holds every one of.
  */
 function withinDeclared(scope, path) {
   return scope.some(entry => {
     if (inside(entry, path)) return true
     const matches = GLOB_CHARACTERS.test(entry) ? matcher(entry) : void 0
     if (!matches) return false
-    if (matches(path)) return true
+    if (matches(path) || covers(entry, path)) return true
     for (let at = path.indexOf('/'); at >= 0; at = path.indexOf('/', at + 1)) if (matches(path.slice(0, at))) return true
     return false
   })
@@ -527,14 +722,16 @@ function globExpression(pattern) {
   return new RegExp(`${source}$`, 'u')
 }
 /**
- * `document` with what the extractor found of its subject: the anchors it lacks added to `missingInputs` (their union
- * with those it gives, in byte order), and, when it checked any and `document` doesn't report `presence` itself,
- * `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as
- * given, for the runner to report. Fails when none exists but `document` has items: an absent subject has none.
+ * `document` with what the extractor found of its subject: when none of the anchors it checked exists, or `document`
+ * reports `presence: absent` itself, the anchors it lacks added to `missingInputs` (their union with those it gives, in
+ * byte order); once one exists, those checked beside it aren't missing. When it checked any and `document` doesn't
+ * report `presence` itself, `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an
+ * array of strings is left as given, for the runner to report. Fails when none exists but `document` has items: an
+ * absent subject has none.
  */
 function withSubject(document) {
   const subject = currentSubject()
-  if (subject.missing.size) {
+  if (subject.missing.size && (!subject.found || document.presence === 'absent')) {
     const given = document.missingInputs
     if (given === void 0 || isStrings(given))
       document.missingInputs = [.../* @__PURE__ */ new Set([...(given ?? []), ...subject.missing])].toSorted(byBytes)
@@ -547,7 +744,38 @@ function withSubject(document) {
   }
   return document
 }
+// src/extractor/stdout.ts
+/** Whether `error` says the pipe is full for now and the write should be tried again. */
+const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
+/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
+const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+/**
+ * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
+ * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ */
+function writeAll(fd, text) {
+  const bytes = Buffer.from(text, 'utf8')
+  let offset = 0
+  let wait = 1
+  while (offset < bytes.length)
+    try {
+      offset += writeSync(fd, bytes, offset)
+      wait = 1
+    } catch (error) {
+      if (!busy(error)) throw error
+      Atomics.wait(pause, 0, 0, wait)
+      wait = Math.min(wait * 2, 64)
+    }
+}
 // src/extractor/log.ts
+/**
+ * Writes `args` to stderr, the run's log, formatted as `console.log` formats them, on a line of their own. The way to
+ * write diagnostics: stdout isn't the extraction's any more, but stderr is always the log. A warning that should be
+ * shown with the projection is `warn()`'s, which reports it in the extraction.
+ */
+function log(...args) {
+  writeAll(2, `${format(...args)}\n`)
+}
 /**
  * A thrown value as the log shows it, or nothing when showing it throws: whole, every cause however deep and every
  * string however long, so a URL isn't cut before the `@host` the runner's redaction needs to find its password.
@@ -1016,28 +1244,60 @@ function failureSummary(error, chosen = shared.summaries) {
   const failed = stages.pop() ?? say('extractorFailed')
   return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
 }
-// src/extractor/stdout.ts
-/** Whether `error` says the pipe is full for now and the write should be tried again. */
-const busy = error => error instanceof Error && 'code' in error && error.code === 'EAGAIN'
-/** What a write to a full pipe waits on, which nothing wakes: `Atomics.wait` sleeps without spinning. */
-const pause = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+// src/extractor/publish.ts
+/** Where the runner asked for the document: its request's `result`, when it is one the SDK can publish to. */
+function publishTo(result) {
+  if (typeof result !== 'object' || result === null) return
+  const {file, maxBytes} = result
+  if (typeof file !== 'string' || !isAbsolute(file)) return
+  if (typeof maxBytes !== 'number' || !Number.isSafeInteger(maxBytes) || maxBytes < 1) return
+  shared.result = {
+    file,
+    maxBytes,
+  }
+}
+/** How large `text` is, and the most the runner reads, when it asked for the document in a file and it is larger. */
+function overBound(text) {
+  const maxBytes = shared.result?.maxBytes
+  const bytes = Buffer.byteLength(text, 'utf8')
+  return maxBytes !== void 0 && bytes > maxBytes
+    ? {
+        bytes,
+        maxBytes,
+      }
+    : void 0
+}
 /**
- * Writes all of `text` to the file descriptor `fd` before it returns, waiting out a pipe that is full for now: a
- * little longer each time it is still full, up to a bound, rather than spinning while its reader catches up.
+ * Publishes `text`, the extractor's one document: whole, before it returns, as the process may exit next. In a file,
+ * it is written to `<file>.tmp`, which must not exist, closed, then renamed to the file the runner reads; when it can't
+ * be (Node's permission model may deny writing there), it goes to stdout, as from an extractor that publishes none.
  */
-function writeAll(fd, text) {
-  const bytes = Buffer.from(text, 'utf8')
-  let offset = 0
-  let wait = 1
-  while (offset < bytes.length)
-    try {
-      offset += writeSync(fd, bytes, offset)
-      wait = 1
-    } catch (error) {
-      if (!busy(error)) throw error
-      Atomics.wait(pause, 0, 0, wait)
-      wait = Math.min(wait * 2, 64)
-    }
+function publish(text) {
+  const target = shared.result
+  if (target === void 0 || !publishedTo(target.file, text)) writeAll(1, text)
+}
+/** Whether `text` was published to `file`; nothing is left beside it when it wasn't. */
+function publishedTo(file, text) {
+  const temporary = `${file}.tmp`
+  let fd
+  try {
+    fd = openSync(temporary, 'wx', 420)
+  } catch {
+    return false
+  }
+  let open = true
+  try {
+    fchmodSync(fd, 420)
+    writeAll(fd, text)
+    open = false
+    closeSync(fd)
+    renameSync(temporary, file)
+    return true
+  } catch {
+    if (open) closeSync(fd)
+    rmSync(temporary, {force: true})
+    return false
+  }
 }
 // src/extractor/report.ts
 const reported = []
@@ -1142,7 +1402,7 @@ function fail(summary, first) {
     ...(reported.length ? {warnings: reported} : {}),
   }
   if (shared.stdout === void 0) {
-    writeAll(1, reportJson(report))
+    publishReport(reportJson(report))
     shared.stdout = 'failure'
   }
   const stop = /[.!?:]$/u.test(summary) ? '' : '.'
@@ -1156,6 +1416,26 @@ function fail(summary, first) {
  */
 function reportJson(report) {
   return JSON.stringify(report, (_key, value) => (typeof value === 'string' ? value.replace(LONE_SURROGATE, '�') : value))
+}
+/**
+ * Publishes `text`, the extraction: one larger than the runner reads ends the extractor instead, with the failure
+ * saying so in the shared words.
+ */
+function publishExtraction(text) {
+  const over = overBound(text)
+  if (over) fail(say('resultTooLarge', over))
+  publish(text)
+}
+/**
+ * Publishes `report`, a failure report, as far as it can: one that can't be published (its file unwritable, say) is
+ * said on stderr, and the failure still ends the extractor with status 1 and its own error on stderr.
+ */
+function publishReport(report) {
+  try {
+    publish(report)
+  } catch (unpublished) {
+    writeAll(2, `error: the failure report could not be published: ${shown(unpublished)}\n`)
+  }
 }
 /** Whether stdout holds its one document: the extraction, or a failure report. */
 const stdoutTaken = () => shared.stdout !== void 0
@@ -1177,8 +1457,7 @@ function exitNow() {
 function reportUncaught(error) {
   const summary = failureSummary(error)
   if (shared.stdout === void 0) {
-    writeAll(
-      1,
+    publishReport(
       reportJson({
         protocolVersion: 0,
         failure: {summary},
@@ -1225,7 +1504,7 @@ function reportFailures() {
   process.on('unhandledRejection', end)
 }
 // src/extractor/result.ts
-const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'vocabularies', 'volatile'])
+const optionalFields = /* @__PURE__ */ new Set(['metadata', 'missingInputs', 'presence', 'presentation', 'vocabularies', 'volatile'])
 const requiredFields = {
   entities: ['kind', 'label'],
   relationships: ['kind', 'from', 'to'],
@@ -1350,8 +1629,9 @@ function itemNamed(item) {
  * in, and entities and relationships, given as lists or keyed by ID, in order of ID. Checks each item's basic shape
  * (an ID, unique across both; an entity's `kind` and `label`; a relationship's `kind`, `from` and `to`); the runner
  * checks the rest. When the extractor checked its subject (`request.subjectExists()`, `request.subjectMatches()`),
- * the anchors it lacks are added to `missingInputs`, and `presence` is filled in unless given: `absent` when none
- * exists, which fails if there are items, else `present`.
+ * `presence` is filled in unless given: `absent` when none of the anchors exists, which fails if there are items, else
+ * `present`. The anchors it lacks are added to `missingInputs` when none exists, or when `presence` is given as
+ * `absent`: once one exists, those checked beside it aren't missing.
  */
 function extraction(fields = {}) {
   const {protocolVersion = 0, schema = DEFAULT_SCHEMA, entities = [], relationships = [], ...optional} = fields
@@ -1386,16 +1666,19 @@ function extraction(fields = {}) {
   }
   return withSubject(document)
 }
-let written = false
+let resultWritten = false
 /**
- * Writes the extraction to stdout and returns it: `extraction(fields)`, as JSON (so an extraction `extraction()` built
- * is written as it is), with the warnings `warn()` reported
- * beside it. Call it once, with everything. A value
- * JSON can't hold (a non-finite number, a bigint) is an error naming its item, rather than a silent `null`.
+ * Publishes the extraction, to the file the request names in `result` or else to stdout, and returns it as written:
+ * `extraction(fields)`, as JSON (so an extraction `extraction()` built is written as it is), with the warnings `warn()`
+ * reported beside it. Call it once, with everything. It is the extraction's writer: in its items' `data` and its
+ * `metadata`, a number past JavaScript's safe-integer range (an integer-valued `number` or a `bigint`) is an exact
+ * number, `{"exactNumber": "<text>"}`, a `bigint` within it a number, and a real object that looks like an exact number
+ * is escaped with `~` ("Exact numbers" in the extractions contract). A value JSON can't hold (a non-finite number, a
+ * bigint anywhere else) is an error naming its item, rather than a silent `null`.
  */
 function result(fields = {}) {
-  if (written || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
-  const document = extraction(fields)
+  if (resultWritten || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
+  const document = written(extraction(fields))
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
   const warned = warnings()
   const output = warned.length
@@ -1415,8 +1698,8 @@ function result(fields = {}) {
     return value
   })
   if (stdoutTaken()) return document
-  writeAll(1, text)
-  written = true
+  publishExtraction(text)
+  resultWritten = true
   wroteExtraction()
   return document
 }
@@ -2741,6 +3024,7 @@ const BASE_VARIABLES = [
   'GONOPROXY',
   'npm_config_offline',
   'YARN_ENABLE_OFFLINE_MODE',
+  'COREPACK_ENABLE_NETWORK',
   'PIP_NO_INDEX',
   'UV_OFFLINE',
   'COMPOSER_DISABLE_NETWORK',
@@ -3029,9 +3313,10 @@ var Request = class {
   }
   /**
    * Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file),
-   * is one of the project's `files()` or a folder holding some. One that isn't is recorded as a missing input, and
-   * `result()` reports the subject's `presence`: `absent` when no anchor checked exists (the extraction must then have
-   * no items), else `present`. Don't check inputs whose absence leaves the subject in place this way.
+   * is one of the project's `files()` or a folder holding some. `result()` reports the subject's `presence`: `absent`
+   * when no anchor checked exists (the extraction must then have no items, and names those anchors in
+   * `missingInputs`), else `present`, when anchors checked beside one that exists, such as a fallback location, aren't
+   * missing. Don't check inputs whose absence leaves the subject in place this way.
    */
   subjectExists(path) {
     const name = anchorName(path)
@@ -3043,9 +3328,9 @@ var Request = class {
   }
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is recorded as a missing input. Like a
-   * path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched
-   * within the scope.
+   * character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists.
+   * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is
+   * matched within the scope.
    */
   subjectMatches(pattern) {
     const name = anchorName(pattern, {glob: true})
@@ -3176,6 +3461,7 @@ function readRequest(fd = 0) {
             protocolVersion: 0,
           }),
     )
+  publishTo(value.result)
   return new Request(value)
 }
 /** The extractor request on stdin, read the first time it is used: `request.root`, `request.inputs`, … */
@@ -3494,6 +3780,46 @@ var Pipeline = class Pipeline {
     context.finish()
   }
 }
+// src/extractor/written.ts
+/**
+ * A declaration's written form, built a fragment at a time, so `signature` and `fragments` (`data.written`) come from
+ * the same calls and always agree.
+ */
+var Written = class {
+  #fragments = []
+  /**
+   * Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind`. Empty text appends
+   * nothing.
+   */
+  push(text, {of, kind} = {}) {
+    if (!text) return this
+    this.#fragments.push({
+      text,
+      ...(of === void 0 ? {} : {of}),
+      ...(kind === void 0 ? {} : {kind}),
+    })
+    return this
+  }
+  /** The declaration's text: the fragments' texts joined, `data.signature`. */
+  get signature() {
+    return writtenText(this.#fragments)
+  }
+  /** The fragments so far, in order: `data.written`. */
+  get fragments() {
+    return this.#fragments.map(fragment => ({...fragment}))
+  }
+}
+/** Whether a fragment belonging to `of` belongs to the structure `structure`: its pointer, or one inside it. */
+function belongsTo(of, structure) {
+  return of !== void 0 && (of === structure || of.startsWith(`${structure}/`))
+}
+/**
+ * A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments that
+ * belong to it (whose `of` is that pointer or one inside it).
+ */
+function writtenText(fragments, of) {
+  return (of === void 0 ? fragments : fragments.filter(fragment => belongsTo(fragment.of, of))).map(fragment => fragment.text).join('')
+}
 // src/extractor.ts
 const partName = /^[A-Za-z][\w-]{0,63}$/u
 /**
@@ -3569,7 +3895,7 @@ async function generations(request) {
       try {
         const entry = JSON.parse(line)
         if (typeof entry.path === 'string' && typeof entry.basis === 'string' && 'value' in entry)
-          values.set(key(entry.path, entry.basis), entry.value)
+          values.set(key(entry.path, entry.basis), decoded$1(entry.value))
       } catch {}
     }
   }
@@ -3598,6 +3924,7 @@ export {
   ToolFailedError,
   ToolNotStartedError,
   ToolOutputTooLargeError,
+  Written,
   basis,
   basisDigest,
   canonicalJson,
@@ -3605,6 +3932,7 @@ export {
   extraction,
   fail,
   generations,
+  log,
   readRequest,
   relationshipId,
   request,
@@ -3613,4 +3941,5 @@ export {
   sha256,
   stageNames,
   warn,
+  writtenText,
 }

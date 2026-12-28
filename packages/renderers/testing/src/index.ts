@@ -2,15 +2,18 @@
 export {
   adviceChecks,
   allChecks,
+  behaviorChecks,
   checkDescriptions,
+  checkGroups,
   checkTitles,
   declaredModes,
+  lookChecks,
   ownCraftChecks,
   ProbeUnanswered,
   runChecks,
   selectedChecks,
 } from './checks.js'
-export type {CheckDriver, CheckOptions} from './checks.js'
+export type {CheckDriver, CheckGroup, CheckOptions, GroupCheck} from './checks.js'
 export {
   affordanceFailures,
   cardInsets,

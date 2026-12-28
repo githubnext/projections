@@ -75,6 +75,8 @@ import {
   motionQuiet,
   stillControls,
   watchClickListeners,
+  offSystemSubtrees,
+  rendererSdk,
 } from './measure.js'
 import type {EntityLabels, ProbeCall, ProbeLayoutAnswer, ProbeLayoutRequest, SharedLayouts} from './types.js'
 import {alertLength} from './constants.js'
@@ -157,6 +159,8 @@ const calls: Record<ProbeCall, (args: unknown) => unknown> = {
   motionStill: () => motionStill(),
   motionLanded: () => motionLanded(),
   motionQuiet: () => motionQuiet(),
+  offSystem: () => offSystemSubtrees(),
+  sdk: () => rendererSdk(),
 }
 
 /**

@@ -48,7 +48,9 @@ export const generators: Generator[] = [
       'packages/extractors/catalog/**',
       'packages/extractors/sdk/src/**',
       'packages/extractors/sdk-go/extractor/**',
+      'packages/extractors/sdk-elixir/lib/**',
       'packages/cli/python/projections/**',
+      'packages/extractors/sdk-php/src/**',
       'docs/setup/**',
       'tools/scripts/reference-docs.mjs',
       'tools/scripts/reference-docs/**',
@@ -116,7 +118,7 @@ export const generators: Generator[] = [
   {
     name: 'sdkgen',
     description:
-      "What every extractor SDK shares, from one source: the SDK contract's constants and shared messages and the token estimator's weight tables as modules of the TypeScript, Python, Go, Rust and .NET SDKs, the protocol's and domain schemas' types (Go's protocol structs, the Rust SDK's schema module, the Python module's TypedDicts, C# classes), and the concept table in the extractor contract",
+      "What every extractor SDK shares, from one source: the SDK contract's constants, shared messages and token weight tables, the protocol's and domain schemas' types in each SDK, and the concept table in the extractor contract",
     outputs: [
       'packages/sdk/src/extractor/constants/contract.generated.ts',
       'packages/sdk/src/extractor/constants/token-weights.generated.ts',
@@ -141,6 +143,23 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/EfCoreFacts.cs',
       'packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/Facts/ApiFacts.cs',
       'packages/extractors/dotnet-support/helper/FactKinds.cs',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Contract.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/Messages.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/TokenWeights.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/json/JsonMessages.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/schema/*.java',
+      'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/*.java',
+      'packages/extractors/sdk-elixir/lib/projections/contract.ex',
+      'packages/extractors/sdk-elixir/lib/projections/messages.ex',
+      'packages/extractors/sdk-elixir/lib/projections/token_weights.ex',
+      'packages/extractors/sdk-elixir/lib/projections/schema/*.ex',
+      'packages/extractors/sdk-elixir/lib/projections/domains/*.ex',
+      'packages/extractors/sdk-php/src/Contract.php',
+      'packages/extractors/sdk-php/src/Messages.php',
+      'packages/extractors/sdk-php/src/TokenWeights.php',
+      'packages/extractors/sdk-php/src/Schema/*.php',
+      'packages/extractors/sdk-php/src/Domains/*.php',
+      'packages/extractors/sdk-php/src/Domains/*/*.php',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator
@@ -220,6 +239,17 @@ export const generators: Generator[] = [
     fix: true,
   },
   {
+    name: 'check-groups',
+    description:
+      "The lists of look and behavior checks in packages/renderers/testing/off-system.md, between its check-groups markers, from the checks' groups (packages/renderers/testing/src/checks/groups.ts); the rest is written by hand",
+    outputs: ['packages/renderers/testing/off-system.md'],
+    inputs: ['packages/renderers/testing/src/checks/groups.ts', 'packages/renderers/testing/scripts/check-groups.mjs', '.oxfmtrc.json'],
+    generate: [node('packages/renderers/testing/scripts/check-groups.mjs')],
+    check: {mode: 'script', commands: [node('packages/renderers/testing/scripts/check-groups.mjs', '--check')]},
+    needs: [],
+    fix: true,
+  },
+  {
     name: 'codicon-tokens',
     description: 'packages/host/vscode-ui/src/icons.generated.ts: the renderer icon tokens as codicons',
     outputs: ['packages/host/vscode-ui/src/icons.generated.ts'],
@@ -280,6 +310,25 @@ export const generators: Generator[] = [
     check: {
       mode: 'script',
       commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-comparator-rules', '--test', 'verifications']}],
+    },
+    needs: ['rust'],
+    fix: true,
+  },
+  {
+    name: 'python-identifiers',
+    description:
+      "The Python library's table of an import name's letters and digits (projections_python/api/_identifiers.py), from the pinned Rust toolchain's char::is_alphabetic and char::is_alphanumeric",
+    outputs: ['packages/extractors/sdk-python/python/projections_python/api/_identifiers.py'],
+    inputs: ['rust-toolchain.toml', 'packages/extractors/python-api/tests/identifiers.rs'],
+    generate: [
+      {
+        argv: ['cargo', 'test', '--locked', '-p', 'projections-extractor-python-api', '--test', 'identifiers'],
+        env: {UPDATE_IDENTIFIERS: '1'},
+      },
+    ],
+    check: {
+      mode: 'script',
+      commands: [{argv: ['cargo', 'test', '--locked', '-p', 'projections-extractor-python-api', '--test', 'identifiers']}],
     },
     needs: ['rust'],
     fix: true,

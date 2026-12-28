@@ -13,11 +13,28 @@ import {
   unreleasedVersion,
   type VersionProblem,
 } from './release.ts'
+import {pendingRemovals} from './pending-removals.ts'
 import {readText} from './repo.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from './guards.ts'
 
 /** package-lock.json's `packages`, each an entry whose version and dependencies are checked against its manifest. */
 export const isLockfile = shape({packages: optional(recordOf(isRecord))})
+
+/** A manifest whose own version isn't `version`, as a problem at that version (or the file when it has none). */
+function ownVersionProblems(
+  manifest: {file: string; text: string; version: {value: string; index: number} | undefined},
+  version: string,
+  message: (found: string) => string,
+): VersionProblem[] {
+  if (manifest.version?.value === version) return []
+  return [
+    {
+      file: manifest.file,
+      ...(manifest.version ? {line: lineOf(manifest.text, manifest.version.index)} : {}),
+      message: message(manifest.version?.value ?? 'unversioned'),
+    },
+  ]
+}
 
 /**
  * Everything that disagrees with one release version: the Cargo workspace's, or the tag's when `tag` is given.
@@ -25,13 +42,14 @@ export const isLockfile = shape({packages: optional(recordOf(isRecord))})
  */
 export function versionProblems(root: string, tag?: string): VersionProblem[] {
   const problems: VersionProblem[] = []
-  const {version, crates, workspaces, python} = readRelease(root)
+  const {version, crates, workspaces, python, dotnet, maven, composer, mix} = readRelease(root)
   const cargo = readText(root, 'Cargo.toml') ?? ''
   if (!version) {
     problems.push({file: 'Cargo.toml', message: 'Cargo.toml has no [workspace.package] version, the release version'})
     return problems
   }
   if (!isVersion(version)) problems.push({file: 'Cargo.toml', message: `The release version ${version} is not MAJOR.MINOR.PATCH`})
+  problems.push(...pendingRemovals(root, version))
   if (tag !== undefined) {
     const tagged = tagVersion(tag)
     const index = cargo.indexOf(`"${version}"`)
@@ -82,11 +100,44 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
   }
 
   for (const pythonPackage of python) {
-    if (pythonPackage.version?.value !== version) {
+    problems.push(
+      ...ownVersionProblems(
+        pythonPackage,
+        version,
+        found => `The Python package is ${found}, not the release version ${version}: set [project] version`,
+      ),
+    )
+  }
+  for (const props of dotnet) {
+    problems.push(
+      ...ownVersionProblems(props, version, found => `The .NET packages are ${found}, not the release version ${version}: set <Version>`),
+    )
+  }
+
+  // Packages whose manifest holds its own version: what each is, and the field that holds it.
+  const ownVersions = [
+    ...composer.map(manifest => ({manifest, what: 'The Composer package', field: '"version"'})),
+    ...mix.map(manifest => ({manifest, what: 'The Hex package', field: '@version'})),
+  ]
+  for (const {manifest, what, field} of ownVersions) {
+    problems.push(
+      ...ownVersionProblems(manifest, version, found => `${what} is ${found}, not the release version ${version}: set ${field}`),
+    )
+  }
+
+  for (const artifact of maven) {
+    problems.push(
+      ...ownVersionProblems(
+        artifact,
+        version,
+        found => `The Maven artifact is ${found}, not the release version ${version}: set its <version>`,
+      ),
+    )
+    for (const dependency of artifact.dependencies.filter(found => found.value !== version)) {
       problems.push({
-        file: pythonPackage.file,
-        ...(pythonPackage.version ? {line: lineOf(pythonPackage.text, pythonPackage.version.index)} : {}),
-        message: `The Python package is ${pythonPackage.version?.value ?? 'unversioned'}, not the release version ${version}: set [project] version`,
+        file: artifact.file,
+        line: lineOf(artifact.text, dependency.index),
+        message: `The Maven artifact depends on ${dependency.artifactId} ${dependency.value}, which releases with it at ${version}`,
       })
     }
   }

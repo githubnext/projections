@@ -64,6 +64,50 @@ fn fail(output: Output) -> String {
     String::from_utf8(output.stderr).unwrap()
 }
 
+/// What a command that fails printed: its standard output, then its standard error.
+fn fail_printing(output: Output) -> String {
+    assert!(!output.status.success());
+    String::from_utf8(output.stdout).unwrap() + &String::from_utf8(output.stderr).unwrap()
+}
+
+#[test]
+fn explore_reports_ambiguous_workspace_package_manager_as_configuration() {
+    let repo = repository(Some("package.json"));
+    let root = repo.path();
+    fs::write(root.join("package-lock.json"), "{}").unwrap();
+    fs::write(root.join("bun.lock"), "{}").unwrap();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    let needs = || {
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["extractor"] == "workspace-dependencies")
+            .unwrap_or_else(|| panic!("{listed}"))["needs"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default()
+    };
+    let found = needs();
+    assert!(
+        found.iter().any(|need| {
+            let message = need["message"].as_str().unwrap();
+            need["kind"] == "configuration"
+                && need["blocking"] == true
+                && message.contains("inputs.packageManager")
+                && message.contains("package-lock.json")
+                && message.contains("bun.lock")
+        }),
+        "{found:?}"
+    );
+    fs::write(root.join("package.json"), r#"{"packageManager":"npm@10.0.0"}"#).unwrap();
+    assert!(needs().is_empty());
+    fs::write(root.join("package.json"), "{}").unwrap();
+    fs::remove_file(root.join("bun.lock")).unwrap();
+    assert!(needs().is_empty());
+}
+
 #[test]
 fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdirectory() {
     let repo = repository(Some("package.json"));
@@ -116,6 +160,44 @@ fn init_scaffolds_an_extractor_with_a_built_in_renderer_that_runs_from_a_subdire
     assert_eq!(
         saved["extraction"]["entities"][0]["data"]["extensions"],
         serde_json::json!([".yaml"])
+    );
+}
+
+#[test]
+fn an_extractor_that_runs_tools_only_with_some_inputs_reads_as_needing_trust_only_then() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("services/payments/deployment.yaml"),
+        "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: payments\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    // kubernetes-resources runs Helm only when its definition names a chart: explore proposes it untrusted.
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap();
+    let kubernetes = candidates.iter().find(|item| item["extractor"] == "kubernetes-resources").unwrap();
+    assert_eq!(kubernetes["requiresTrust"], false);
+    // The view says so in the reference docs' words, and that the definition it prints doesn't need --trust.
+    let view = succeed(cli(root, &["extractor", "view", "kubernetes-resources"]));
+    assert!(
+        view.contains("\nNeeds --trust: when it runs ecosystem tools or repository code (the definition below doesn't)\n"),
+        "{view}"
+    );
+    // One whose definition always runs a command says that it does.
+    let view = succeed(cli(root, &["extractor", "view", "command-output"]));
+    assert!(
+        view.contains("\nNeeds --trust: when it runs ecosystem tools or repository code (the definition below does)\n"),
+        "{view}"
+    );
+    let view = succeed(cli(root, &["extractor", "view", "repository-map"]));
+    assert!(view.contains("\nNeeds --trust: no\n"), "{view}");
+    let list = succeed(cli(root, &["extractor", "list"]));
+    let line = list.lines().find(|line| line.starts_with("kubernetes-resources ")).unwrap();
+    assert!(
+        line.ends_with(" (needs --trust when it runs ecosystem tools or repository code)"),
+        "{line}"
     );
 }
 
@@ -765,10 +847,14 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
     .unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
-    // Only SDK 11 is installed.
+    // Only SDK 11 is installed, with its runtime, which runs the built-in's program.
     let tools = tempfile::tempdir().unwrap();
     let dotnet = tools.path().join("dotnet");
-    fs::write(&dotnet, "#!/bin/sh\necho '11.0.100 [/opt/dotnet/sdk]'\n").unwrap();
+    fs::write(
+        &dotnet,
+        "#!/bin/sh\ncase \"$1\" in\n--list-runtimes) echo 'Microsoft.NETCore.App 11.0.0 [/opt/dotnet/shared]';;\n*) echo '11.0.100 [/opt/dotnet/sdk]';;\nesac\n",
+    )
+    .unwrap();
     fs::set_permissions(&dotnet, fs::Permissions::from_mode(0o755)).unwrap();
     let path =
         std::env::join_paths(std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())))
@@ -1082,6 +1168,15 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
     fs::create_dir_all(root.join("services/billing")).unwrap();
     fs::write(root.join("services/billing/api.yaml"), "openapi: 3.1.0\npaths: {}\n").unwrap();
     fs::write(root.join("tests/fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
+    // Fixture and test data directories in any case: Kotlin's golden `testData`, a capitalized `Fixtures`.
+    fs::create_dir_all(root.join("compiler-plugin/testData/openapi")).unwrap();
+    fs::write(
+        root.join("compiler-plugin/testData/openapi/basic.expected.json"),
+        "{\"openapi\": \"3.1.0\", \"paths\": {}}",
+    )
+    .unwrap();
+    fs::create_dir_all(root.join("Fixtures")).unwrap();
+    fs::write(root.join("Fixtures/swagger.json"), "{\"swagger\": \"2.0\"}").unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let before = fs::read_dir(root).unwrap().count();
@@ -1134,6 +1229,52 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
         .unwrap()
         .clone();
     assert_eq!(prisma["adopted"], "data");
+}
+
+#[test]
+fn explore_excludes_prisma_8_contracts_from_proposals() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("db")).unwrap();
+    fs::write(root.join("db/contract.prisma"), "// use prisma-8\ncapabilities { +postgres18 }\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Prisma 8"]);
+
+    let list = || -> Value { serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap() };
+    let only_new = list();
+    assert!(
+        only_new["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|item| item["extractor"] != "prisma-schema"),
+        "{only_new}"
+    );
+    let omitted = only_new["notProposed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["extractor"] == "prisma-schema")
+        .unwrap();
+    assert!(omitted["reason"].as_str().unwrap().contains("which explore doesn't propose yet"));
+
+    fs::write(
+        root.join("db/schema.prisma"),
+        "datasource db {\n  provider = \"postgresql\"\n}\nmodel User {\n  id Int @id\n}\n",
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Classic schema"]);
+    let mixed = list();
+    let candidate = mixed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["extractor"] == "prisma-schema")
+        .unwrap();
+    assert_eq!(candidate["definition"]["inputs"]["schema"], "db/schema.prisma");
+    assert_eq!(candidate["basis"]["examples"], json!(["db/schema.prisma"]));
+    assert_eq!(candidate["basis"]["count"], 1);
 }
 
 #[test]
@@ -2095,6 +2236,76 @@ fn explore_sweeps_recent_merges_with_each_projection() {
     assert_eq!(swept["cells"][0]["status"], "changed");
 }
 
+#[test]
+fn explore_sweep_counts_only_the_changes_its_projections_sampled_not_those_of_one_it_skipped() {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let schema = "model User {\n  id Int @id\n}\n";
+    fs::write(root.join("prisma/schema.prisma"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join("prisma/schema.prisma"),
+        format!("{schema}model Post {{\n  id Int @id\n}}\n"),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add posts (#7)"]);
+    for (file, title) in [("README.md", "Write docs (#8)"), ("GUIDE.md", "Write a guide (#9)")] {
+        fs::write(root.join(file), "# Docs\n").unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", title]);
+    }
+    fs::write(root.join("versions.txt"), "b 2.1.0\n").unwrap();
+    git(root, &["add", "-A"]);
+    let renovate = "--author=renovate[bot] <29139614+renovate[bot]@users.noreply.github.com>";
+    git(root, &["commit", "--quiet", "-m", "Bump b to 2.1.0 (#10)", renovate]);
+    // A projection that may read any file samples every change, but without --trust it is skipped.
+    succeed(cli(root, &["init", "tool", "--language", "node"]));
+
+    let swept: Value = serde_json::from_str(&succeed(cli(
+        root,
+        &["explore", "--sweep", "--json", "-p", "tool", "-p", "prisma-schema"],
+    )))
+    .unwrap();
+    let rows = swept["projections"].as_array().unwrap();
+    let tool = rows.iter().find(|row| row["projection"] == "tool").unwrap();
+    assert_eq!(tool["status"], "trust", "{tool}");
+    assert!(tool.get("sampled").is_none() && tool.get("touching").is_none(), "{tool}");
+    // prisma-schema sampled #7, which touched its schema, and one of the people's changes outside its hints: those are
+    // the changes swept, every one with its cell, and none of them a bot's.
+    let changes: std::collections::BTreeSet<&str> = swept["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| change["after"].as_str().unwrap())
+        .collect();
+    let cells: std::collections::BTreeSet<&str> = swept["cells"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|cell| cell["after"].as_str().unwrap())
+        .collect();
+    assert_eq!(changes.len(), 2, "{swept}");
+    assert_eq!(changes, cells, "{swept}");
+    assert_eq!(swept["botChanges"], 0, "{swept}");
+    let text = succeed(cli(
+        root,
+        &["explore", "--sweep", "--last", "4", "-p", "tool", "-p", "prisma-schema"],
+    ));
+    assert!(text.contains("Swept 2 recent changes:\n"), "{text}");
+    assert!(!text.contains("bot updates"), "{text}");
+
+    // A sweep that ran no projection records no range, so adopt still reads the one before it.
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "tool"]));
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let notes = adopted["notes"].to_string();
+    assert!(
+        notes.contains("Bookmarks are from the 2 changes the latest sweep swept (--last 4)"),
+        "{notes}"
+    );
+}
+
 /// Two merges into a prisma schema's repository: #7 changes the schema, #8 only the docs.
 fn swept_repository() -> tempfile::TempDir {
     let repo = repository(None);
@@ -2876,7 +3087,9 @@ printf '%s' '{"protocolVersion":0,"schema":"graph/v0","presence":"absent","missi
 /// A spring-di sweep of a Spring Boot application whose context can't reach its database (#676): every extraction
 /// fails with the helper's diagnosis, not with what the application logged before it, cut to its end, or the compiler
 /// warnings and notes the build wrote, which come after it (a synthetic JDK and Gradle wrapper write what the real
-/// ones do).
+/// ones do). The synthetic JDK's `java` runs spring-di's program with the real JDK's `java` (the program is built here
+/// first, with `packages/extractors/sdk-java/scripts/publish.mjs`, which needs a JDK 17 or newer), and answers as the
+/// helper does otherwise.
 #[test]
 #[cfg(unix)]
 fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() {
@@ -2886,18 +3099,37 @@ fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() 
         fs::write(path, script).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     };
+    let published = Command::new(std::env::var("PROJECTIONS_NODE").unwrap_or_else(|_| "node".into()))
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/sdk-java/scripts/publish.mjs"))
+        .args(["--only", "programs"])
+        .status()
+        .unwrap();
+    assert!(
+        published.success(),
+        "spring-di's program can't be built: it needs a JDK 17 or newer"
+    );
+    let java = std::env::var_os("JAVA_HOME")
+        .map(|home| Path::new(&home).join("bin/java"))
+        .filter(|java| java.is_file())
+        .or_else(|| {
+            std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default())
+                .map(|directory| directory.join("java"))
+                .find(|java| java.is_file())
+        })
+        .expect("a JDK's java");
     let diagnosis = "com.example.App's application context can't start without a service it connects to while starting (java.net.ConnectException: Connection refused). spring-di starts the application without its services: no Docker Compose, migrations or SQL scripts. Activate a profile that uses an embedded database or other in-process alternatives (inputs.profiles), or set inputs.properties to reach a running service.";
     let jdk = tempfile::tempdir().unwrap();
     executable(&jdk.path().join("bin/javac"), "#!/bin/sh\nexit 0\n");
     executable(
         &jdk.path().join("bin/java"),
         &format!(
-            "#!/bin/sh\ncat >&2 <<'EOF'\n\
+            "#!/bin/sh\ncase \" $* \" in *' -jar '*) exec '{}' \"$@\" ;; esac\ncat >&2 <<'EOF'\n\
              2026-12-08T10:00:00.000Z ERROR 1 --- [main] o.s.boot.SpringApplication : Application run failed\n\
              org.springframework.beans.factory.BeanCreationException: Error creating bean with name 'client'\nEOF\n\
              i=0; while [ $i -lt 100 ]; do printf '\\tat com.example.Client.connect(Client.java:%s)\\n' $i >&2; i=$((i+1)); done\n\
              cat >&2 <<'EOF'\nCaused by: java.net.ConnectException: Connection refused\n\n\
-             Projections.Spring failure:\n{diagnosis}\nEOF\nexit 1\n"
+             Projections.Spring failure:\n{diagnosis}\nEOF\nexit 1\n",
+            java.display()
         ),
     );
     let repo = repository(None);
@@ -4789,6 +5021,29 @@ fn a_python_pre_release_bump_is_only_a_version() {
     assert_eq!(swept["projections"][0]["changed"], 0, "{swept}");
 }
 
+/// A setuptools project without a pyproject.toml, a lockfile or requirements files gets python-dependencies proposed
+/// when its setup.py lists dependencies, and not when it lists none.
+#[test]
+fn explore_proposes_python_dependencies_for_a_setuptools_project_that_lists_dependencies() {
+    let proposed = |setup: &str| -> bool {
+        let repo = repository(None);
+        let root = repo.path();
+        fs::write(root.join("setup.py"), setup).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", "Start"]);
+        let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["id"] == "python-dependencies")
+    };
+    assert!(proposed(
+        "from setuptools import setup\nsetup(name='demo', install_requires=['invoke>=2.0', 'paramiko>=2.4'])\n"
+    ));
+    assert!(!proposed("from setuptools import setup\nsetup(name='demo')\n"));
+}
+
 /// A definitions directory holding only the environment file (as explore's build needs ask for) defines no
 /// projection: no candidate reads as adopted by the built-in defaults, and the sweep tries every one.
 #[test]
@@ -4941,7 +5196,7 @@ fn adopt_skips_the_rest_of_a_candidate_that_fails_the_same_way_three_times_runni
         .to_owned();
 
     for _ in 0..2 {
-        let adopted = fail(cli(root, &["adopt", &id, "--dry-run"]));
+        let adopted = fail_printing(cli(root, &["adopt", &id, "--dry-run"]));
         assert!(
             adopted.contains(&format!(
                 "{id} failed the same way on 3 consecutive revisions, so the sweep skipped its other "
@@ -5009,7 +5264,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
 
     // Adopting it tries it, as -p does; every extraction fails, so it isn't adopted, and adopt says whose extractions
     // those were (its own: the sweep made none) and what explore reported it needs.
-    let adopted = fail(cli(root, &["adopt", id, "--dry-run"]));
+    let adopted = fail_printing(cli(root, &["adopt", id, "--dry-run"]));
     assert!(
         !adopted.contains("swept again")
             && adopted.contains(&format!("{id} isn't adopted: every extraction of it adopt just made failed"))
@@ -5018,7 +5273,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{adopted}"
     );
     // Adopting again without bookmarks sweeps nothing: it says those extractions were when it was last swept.
-    let again = fail(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0"]));
+    let again = fail_printing(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0"]));
     assert!(
         again.contains(&format!("{id} isn't adopted: every extraction of it failed when it was last swept"))
             && again.contains("explore reported it needs"),
@@ -5043,6 +5298,257 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{row}"
     );
     assert_eq!(row["needs"][0]["kind"], "install", "{row}");
+}
+
+/// A Go module whose `go.mod` requires a newer Go than the one installed: the Go built-ins run it with
+/// `GOTOOLCHAIN=local`, so every extraction would fail. Explore reports it as an install need naming the version and both
+/// fixes, read from `go.mod` and the `go` asked only for its version, and the sweep leaves the candidate out.
+#[cfg(unix)]
+#[test]
+fn explore_reports_a_go_older_than_the_module_requires_as_an_install_need() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(root.join("go.mod"), "module example.com/lib\n\ngo 1.27.5\n").unwrap();
+    fs::write(root.join("lib.go"), "package lib\n\nfunc One() int { return 1 }\n").unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    fs::write(
+        root.join("lib.go"),
+        "package lib\n\nfunc One() int { return 1 }\n\nfunc Two() int { return 2 }\n",
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Add Two (#2)"]);
+    // Go 1.27.4 is installed: it says so when asked, with GOTOOLCHAIN=local, and records anything else it's asked.
+    let tools = tempfile::tempdir().unwrap();
+    let go = tools.path().join("go");
+    let asked = tools.path().join("asked");
+    fs::write(
+        &go,
+        format!(
+            "#!/bin/sh\nif [ \"$1 $2\" = 'env GOVERSION' ] && [ \"$GOTOOLCHAIN\" = local ]; then echo go1.27.4; else echo \"$@\" >> '{}'; exit 1; fi\n",
+            asked.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&go, fs::Permissions::from_mode(0o755)).unwrap();
+    let path =
+        std::env::join_paths(std::iter::once(tools.path().to_owned()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())))
+            .unwrap();
+    let run = |args: &[&str]| -> Value {
+        let output = cli_with(root, args, &path);
+        serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{}", String::from_utf8_lossy(&output.stderr)))
+    };
+
+    let listed = run(&["explore", "--list", "--json"]);
+    let api = listed["candidates"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|candidate| candidate["extractor"] == "go-public-api")
+        .unwrap_or_else(|| panic!("{listed}"));
+    let id = api["id"].as_str().unwrap();
+    let install = api["needs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|need| need["kind"] == "install")
+        .unwrap_or_else(|| panic!("{api}"));
+    let message = install["message"].as_str().unwrap();
+    assert!(
+        message.starts_with(&format!("go.mod requires Go 1.27.5, but {} is Go 1.27.4", go.display())),
+        "{message}"
+    );
+    assert!(message.contains("install Go 1.27.5 and put it first on PATH"), "{message}");
+    assert!(
+        message.contains("set GOTOOLCHAIN=auto and grant it through execution.environment"),
+        "{message}"
+    );
+
+    let swept = run(&["explore", "--sweep", "--json"]);
+    let row = swept["projections"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["projection"] == id)
+        .unwrap_or_else(|| panic!("{swept}"));
+    assert_eq!(row["status"], "blocked", "{row}");
+    let error = row["error"].as_str().unwrap();
+    assert!(error.contains("requires Go 1.27.5") && !error.contains("go.sum"), "{row}");
+    assert!(
+        !swept["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
+        "{swept}"
+    );
+    assert!(!asked.exists(), "go was asked more than its version");
+}
+
+fn cli_with(cwd: &Path, args: &[&str], path: &std::ffi::OsStr) -> Output {
+    crate::support::projections()
+        .args(args)
+        .current_dir(cwd)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("PATH", path)
+        .output()
+        .unwrap()
+}
+
+/// A repository whose `schema.sql` files leave sql-schema a need explore marks blocking, whose TypeScript package can't
+/// extract without the TypeScript it never installed, and whose Prisma schema adopts.
+fn repository_with_unadoptable_candidates() -> (tempfile::TempDir, String, String) {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::write(
+        root.join("package.json"),
+        r#"{"name": "lib", "version": "1.0.0", "types": "src/index.ts", "devDependencies": {"typescript": "^5.6.0"}}"#,
+    )
+    .unwrap();
+    fs::write(root.join("tsconfig.json"), r#"{"include": ["src"]}"#).unwrap();
+    for database in ["h2", "postgres"] {
+        fs::create_dir_all(root.join(format!("db/{database}"))).unwrap();
+        fs::write(
+            root.join(format!("db/{database}/schema.sql")),
+            "CREATE TABLE owners (id INT PRIMARY KEY);\n",
+        )
+        .unwrap();
+    }
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::create_dir_all(root.join("prisma")).unwrap();
+    let mut models = String::new();
+    let mut source = String::new();
+    for number in 0..4 {
+        models.push_str(&format!("model Model{number} {{\n  id Int @id\n}}\n"));
+        source.push_str(&format!("export const value{number} = {number};\n"));
+        fs::write(root.join("prisma/schema.prisma"), &models).unwrap();
+        fs::write(root.join("src/index.ts"), &source).unwrap();
+        git(root, &["add", "-A"]);
+        git(root, &["commit", "--quiet", "-m", &format!("Add model {number} (#{})", number + 1)]);
+    }
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let id = |extractor: &str| {
+        listed["candidates"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|candidate| candidate["extractor"] == extractor)
+            .unwrap_or_else(|| panic!("{listed}"))
+    };
+    let sql = id("sql-schema");
+    assert!(
+        sql["needs"].as_array().unwrap().iter().any(|need| need["blocking"] == true),
+        "{sql}"
+    );
+    let sql = sql["id"].as_str().unwrap().to_owned();
+    let api = id("typescript-public-api")["id"].as_str().unwrap().to_owned();
+    (repo, sql, api)
+}
+
+/// A candidate with a need explore marks blocking is left out as one whose every extraction failed is: adopt adopts the
+/// others, says which it left out and why, and exits with status 1.
+#[test]
+fn adopt_skips_a_candidate_with_an_unmet_need_and_adopts_the_others() {
+    let (repo, sql, _) = repository_with_unadoptable_candidates();
+    let root = repo.path();
+    let output = cli(root, &["adopt", "prisma-schema", &sql, "--dry-run"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    let text = fail_printing(output);
+    assert!(
+        text.contains("Would create .github/projections/prisma-schema/projection.json"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "note: {sql} isn't adopted: as explore proposes it, it can't extract, because the repository has several schema.sql files (db/h2/schema.sql, db/postgres/schema.sql)"
+        )),
+        "{text}"
+    );
+    assert!(!text.contains(&format!("Would create .github/projections/{sql}/")), "{text}");
+    assert!(
+        stderr.contains(&format!(
+            "Not adopted: {sql}, which can't be adopted as proposed; the others would be"
+        )),
+        "{stderr}"
+    );
+    assert!(text.contains("Nothing was written."), "{text}");
+}
+
+/// A candidate whose every extraction failed is left out too, and adopt exits with status 1 for it, not 0.
+#[test]
+fn adopt_skips_a_candidate_whose_every_extraction_failed_and_exits_with_status_1() {
+    let (repo, _, api) = repository_with_unadoptable_candidates();
+    let root = repo.path();
+    let text = fail_printing(cli(root, &["adopt", "prisma-schema", &api, "--dry-run"]));
+    assert!(
+        text.contains("Would create .github/projections/prisma-schema/projection.json"),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!("note: {api} isn't adopted: every extraction of it adopt just made failed")),
+        "{text}"
+    );
+    assert!(
+        text.contains(&format!(
+            "Not adopted: {api}, which can't be adopted as proposed; the others would be"
+        )),
+        "{text}"
+    );
+}
+
+/// Both together, the --json document lists what it adopted and what it left out, and why; and with nothing left to
+/// adopt, it's still the one document, with nothing written.
+#[test]
+fn adopts_json_reports_what_it_adopted_and_what_it_left_out() {
+    let (repo, sql, api) = repository_with_unadoptable_candidates();
+    let root = repo.path();
+    let output = cli(root, &["adopt", &sql, "prisma-schema", &api, "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    let adopted: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{stderr}"));
+    assert_eq!(adopted["format"], "projections.adopt", "{adopted}");
+    assert_eq!(adopted["adopted"], json!(["prisma-schema"]), "{adopted}");
+    assert_eq!(adopted["written"], true, "{adopted}");
+    let left_out = adopted["notAdopted"].as_array().unwrap_or_else(|| panic!("{adopted}"));
+    let reasons: Vec<(&str, &str)> = left_out
+        .iter()
+        .map(|left_out| (left_out["projection"].as_str().unwrap(), left_out["reason"].as_str().unwrap()))
+        .collect();
+    assert_eq!(reasons, [(sql.as_str(), "needs"), (api.as_str(), "blocked")], "{adopted}");
+    assert!(
+        left_out[0]["message"]
+            .as_str()
+            .unwrap()
+            .contains("set inputs.schema to the one to read"),
+        "{adopted}"
+    );
+    assert!(
+        left_out[1]["message"]
+            .as_str()
+            .unwrap()
+            .contains("every extraction of it adopt just made failed"),
+        "{adopted}"
+    );
+    assert!(!adopted["notes"].to_string().contains("isn't adopted"), "{adopted}");
+    assert!(
+        stderr.contains(&format!(
+            "Not adopted: {sql}, {api}, which can't be adopted as proposed; the others were"
+        )),
+        "{stderr}"
+    );
+    assert!(root.join(".github/projections/prisma-schema/projection.json").is_file());
+    assert!(!root.join(format!(".github/projections/{sql}")).exists());
+    assert!(!root.join(format!(".github/projections/{api}")).exists());
+
+    let output = cli(root, &["adopt", &sql, "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert_eq!(output.status.code(), Some(1), "{stderr}");
+    let nothing: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{stderr}"));
+    assert_eq!(nothing["adopted"], json!([]), "{nothing}");
+    assert_eq!(nothing["files"], json!([]), "{nothing}");
+    assert_eq!(nothing["written"], false, "{nothing}");
+    assert_eq!(nothing["notAdopted"][0]["projection"], sql.as_str(), "{nothing}");
+    assert!(
+        stderr.contains(&format!("Nothing was adopted: {sql} can't be adopted as proposed")),
+        "{stderr}"
+    );
 }
 
 #[test]
@@ -5071,4 +5577,102 @@ fn tokens_estimates_a_file_with_the_newest_estimator_and_says_which() {
     let elsewhere = tempfile::tempdir().unwrap();
     let from_elsewhere = succeed(cli(elsewhere.path(), &["-C", root.path().to_str().unwrap(), "tokens", "prompt.md"]));
     assert_eq!(from_elsewhere, line);
+}
+
+/// Publishes the Java extractor SDK's jar into this checkout, where a source build of the CLI runs with it; `false`
+/// without Node or a JDK 22 or newer, which packing it needs (the jar keeps classes for Java 22), as `publish.mjs` finds
+/// one.
+fn java_sdk_published() -> bool {
+    if Command::new("node").arg("--version").output().is_err() {
+        eprintln!("skipping the Java starter's run: publishing the SDK needs Node");
+        return false;
+    }
+    let published = Command::new("node")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/sdk-java/scripts/publish.mjs"))
+        .args(["--only", "sdk"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&published.stderr);
+    if !published.status.success() && stderr.contains("requires a JDK 22 or newer") {
+        eprintln!("skipping the Java starter's run: {stderr}");
+        return false;
+    }
+    assert!(published.status.success(), "publishing the SDK failed: {stderr}");
+    true
+}
+
+/// The `bin` directory of the JDK 17 setup-java installed beside a newer default (`JAVA_HOME_17_X64` or
+/// `JAVA_HOME_17_ARM64`), so the starter runs on the SDK's floor wherever CI has one.
+fn java_17_bin() -> Option<std::path::PathBuf> {
+    ["JAVA_HOME_17_X64", "JAVA_HOME_17_ARM64"]
+        .into_iter()
+        .find_map(std::env::var_os)
+        .map(|home| Path::new(&home).join("bin"))
+}
+
+#[test]
+fn the_java_starter_runs_as_scaffolded() {
+    let repo = repository(Some("pom.xml"));
+    let root = repo.path();
+    git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
+    // pom.xml selects Java. The starter is one file: the CLI puts the SDK on its class path, so nothing of it is
+    // copied into the repository.
+    succeed(
+        crate::support::projections()
+            .args(["init", "layout", "--no-skill"])
+            .current_dir(root)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap(),
+    );
+    let definition = read(root, ".github/projections/layout/projection.json");
+    assert_eq!(
+        definition["extractor"]["command"],
+        json!([
+            "java",
+            "--enable-native-access=ALL-UNNAMED",
+            ".github/projections/layout/Extract.java"
+        ])
+    );
+    assert_eq!(
+        definition["extractor"]["sources"],
+        json!([".github/projections/layout/Extract.java"])
+    );
+    let mut written: Vec<String> = fs::read_dir(root.join(".github/projections/layout"))
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    written.sort();
+    assert_eq!(written, ["Extract.java", "projection.json"]);
+    let starter = fs::read_to_string(root.join(".github/projections/layout/Extract.java")).unwrap();
+    assert!(starter.contains("Extractor.run(") && !starter.contains("{{"), "{starter}");
+    if !Command::new("java")
+        .arg("-version")
+        .output()
+        .is_ok_and(|output| output.status.success())
+    {
+        eprintln!("skipping the Java starter's run: no java on PATH runs");
+        return;
+    }
+    if !java_sdk_published() {
+        return;
+    }
+    let mut show = crate::support::projections();
+    show.args(["show", "-p", "layout", "--trust", "--json"])
+        .current_dir(root)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null");
+    if let Some(bin) = java_17_bin() {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        show.env(
+            "PATH",
+            std::env::join_paths(std::iter::once(bin).chain(std::env::split_paths(&path))).unwrap(),
+        );
+    }
+    let saved: Value = serde_json::from_str(&succeed(show.output().unwrap())).unwrap();
+    assert_eq!(saved["extraction"]["entities"][0]["id"], "directory:services", "{saved}");
+    assert_eq!(
+        saved["extraction"]["entities"][0]["data"]["extensions"],
+        json!([".yaml"]),
+        "{saved}"
+    );
 }

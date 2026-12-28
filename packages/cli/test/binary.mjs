@@ -6,8 +6,9 @@
 //   node packages/cli/test/binary.mjs [--binary PATH] [--gh-extension]
 //
 // Optional ecosystem helpers are proved when their tools are on PATH: `dotnet` (.NET 8+
-// SDK), `go`, `python` and `node` with this checkout's `typescript`. Name tools that must
-// be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,python,typescript);
+// SDK and the .NET 10 runtime, for a binary that ships the .NET built-ins' programs), `go`,
+// `java` (a JDK 17+), `python` and `node` with this checkout's `typescript`. Name tools that
+// must be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,java,python,typescript);
 // PROJECTIONS_REQUIRE_HELPERS=1 requires the .NET proof as before.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -26,7 +27,24 @@ const {values} = parseArgs({options: {binary: {type: 'string'}, 'gh-extension': 
 const built = path.resolve(values.binary ?? path.join(source, 'packages/cli/dist', `projections${exe}`))
 const required = new Set((process.env.PROJECTIONS_PROOF_REQUIRE ?? '').split(',').filter(Boolean))
 if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') required.add('dotnet')
-for (const name of required) if (!['dotnet', 'go', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
+for (const name of required) {
+  if (!['dotnet', 'go', 'java', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
+}
+
+/** The oldest JDK spring-di's program runs on: the Java SDK's floor. */
+const JAVA_FLOOR = 17
+
+/**
+ * The feature release of the `java` in `directory` (`17` for `17.0.2`, `8` for `1.8.0`), or null when it doesn't run,
+ * as macOS's `/usr/bin/java` stub doesn't without a JDK.
+ */
+function javaFeature(directory) {
+  const result = spawnSync(path.join(directory, `java${exe}`), ['-version'], {encoding: 'utf8'})
+  const version = /version "(\d+)(?:\.(\d+))?/u.exec(result.stderr ?? '')
+  if (result.status !== 0 || !version) return null
+  else if (version[1] === '1') return Number(version[2])
+  else return Number(version[1])
+}
 
 /** The first executable named `name` on the caller's PATH. */
 function find(name) {
@@ -207,7 +225,9 @@ try {
   }
   const cached = async () => {
     const helpers = path.join(expectedCache, 'helpers')
-    const entries = (await readdir(helpers)).filter(name => !name.startsWith('.'))
+    // The full helper set holds a `helpers` directory; the SDKs a custom extractor runs with (the Java SDK's jar for the
+    // Java starter) unpack into sets of their own beside it.
+    const entries = (await readdir(helpers)).filter(name => !name.startsWith('.') && existsSync(path.join(helpers, name, 'helpers')))
     assert.equal(entries.length, 1, `Expected one unpacked helper set in ${helpers}: ${entries}`)
     return path.join(helpers, entries[0], 'helpers')
   }
@@ -286,8 +306,38 @@ try {
     commit('Django')
     const result = run(['show', '-p', 'django', '--trust', '--json'], {status: 1})
     assert.match(result.stderr, /[Dd]jango/u)
-    assert.ok(existsSync(path.join(await cached(), 'python/django_schema.py')))
+    assert.ok(existsSync(path.join(await cached(), 'python-extractors/django/projections_django/schema/helper/django_schema.py')))
     proved.python = true
+  }
+
+  // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build; and
+  // the Java starter, run with the embedded Java extractor SDK.
+  const javaDirectory = await toolDirectory('java')
+  const javaRelease = javaDirectory && javaFeature(javaDirectory)
+  if (!javaDirectory) skip('java', 'java is not on PATH')
+  else if (!javaRelease) skip('java', `${path.join(javaDirectory, 'java')} doesn't run`)
+  else if (javaRelease < JAVA_FLOOR) skip('java', `java is ${javaRelease}, and spring-di needs a JDK ${JAVA_FLOOR} or newer`)
+  else {
+    await mkdir(path.join(repo, 'spring'), {recursive: true})
+    await writeFile(path.join(repo, 'spring/README.md'), '# Not a build\n')
+    await mkdir(path.join(repo, '.github/projections/spring'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/spring/projection.json'),
+      JSON.stringify({id: 'spring', renderer: 'dependency-injection', extractor: 'spring-di', inputs: {project: 'spring'}}),
+    )
+    commit('Spring')
+    const result = run(['show', '-p', 'spring', '--trust', '--json'], {status: 1, extra: [javaDirectory]})
+    assert.match(result.stderr, /No Gradle or Maven build was found in the project directory/u)
+    assert.ok(existsSync(path.join(await cached(), 'java-programs/projections-spring-di.jar')))
+    // The Java starter: Java's source launcher runs Extract.java with the embedded SDK's jar on its class path.
+    run(['init', 'java-starter', '--language', 'java', '--no-skill'], {extra: [javaDirectory]})
+    commit('Java starter')
+    const starter = json(['show', '-p', 'java-starter', '--trust', '--json'], {extra: [javaDirectory]})
+    assert.ok(
+      starter.extraction.entities.some(entity => entity.id === 'directory:spring'),
+      JSON.stringify(starter.extraction.entities),
+    )
+    proved.java = true
   }
 
   // TypeScript: the embedded helper bundle run with the repository's own Node and compiler.
@@ -309,10 +359,14 @@ try {
     proved.typescript = true
   }
 
-  // .NET: the slim first-party helper on the repository's own SDK.
+  // .NET: dotnet-public-api's prebuilt C# program on the .NET 10 runtime or later, with the slim first-party helper on
+  // the repository's own SDK beside it.
   const dotnetDirectory = await toolDirectory('dotnet')
   const sdk = dotnetDirectory && spawnSync('dotnet', ['--version'], {encoding: 'utf8'}).stdout?.trim()
+  const runtimes = (dotnetDirectory && spawnSync('dotnet', ['--list-runtimes'], {encoding: 'utf8'}).stdout) || ''
+  const programRuntime = [...runtimes.matchAll(/^Microsoft\.NETCore\.App (\d+)\./gmu)].some(([, major]) => Number(major) >= 10)
   if (!sdk || !(Number.parseInt(sdk, 10) >= 8)) skip('dotnet', 'no .NET 8+ SDK on PATH')
+  else if (!programRuntime) skip('dotnet', "no .NET 10 runtime for the .NET built-ins' programs")
   else {
     await mkdir(path.join(repo, 'dotnet'))
     await writeFile(
@@ -368,7 +422,10 @@ try {
       maxBuffer: 64 * 1024 * 1024,
       env: dotnetEnvironment,
     })
-    if (result.status !== 0) {
+    // A binary built without the .NET 10 SDK leaves the programs out, and says so.
+    const programsShipped = !result.stderr.includes("built without the prebuilt .NET built-ins' programs")
+    if (!programsShipped) skip('dotnet', "this binary was built without the .NET built-ins' programs")
+    else if (result.status !== 0) {
       // The extractor's raw tool output, which the Inspector's jobs report.
       const jobBackend = await startBackend(binary, ['-C', repo, '--trust'], {cwd: repo, env: dotnetEnvironment})
       let outputs
@@ -380,19 +437,20 @@ try {
         await jobBackend.close()
       }
       assert.fail(`${result.stderr}\n--- extractor outputs ---\n${outputs.slice(0, 16000)}`)
+    } else {
+      const api = JSON.parse(result.stdout).extraction
+      const signatures = api.entities.map(entity => entity.data.signature).join('\n')
+      assert.match(signatures, /Binary\.Greeter\.Greet\(System\.String\? name = null\)/u)
+      assert.doesNotMatch(signatures, /Hidden/u)
+      const helper = path.join(await cached(), 'dotnet')
+      assert.deepEqual((await readdir(helper)).toSorted(), [
+        'Projections.Dotnet.PublicApi.dll',
+        'Projections.Dotnet.deps.json',
+        'Projections.Dotnet.dll',
+        'Projections.Dotnet.runtimeconfig.json',
+      ])
+      proved.dotnet = true
     }
-    const api = JSON.parse(result.stdout).extraction
-    const signatures = api.entities.map(entity => entity.data.signature).join('\n')
-    assert.match(signatures, /Binary\.Greeter\.Greet\(System\.String\? name = null\)/u)
-    assert.doesNotMatch(signatures, /Hidden/u)
-    const helper = path.join(await cached(), 'dotnet')
-    assert.deepEqual((await readdir(helper)).toSorted(), [
-      'Projections.Dotnet.PublicApi.dll',
-      'Projections.Dotnet.deps.json',
-      'Projections.Dotnet.dll',
-      'Projections.Dotnet.runtimeconfig.json',
-    ])
-    proved.dotnet = true
   }
 
   if (values['gh-extension']) {

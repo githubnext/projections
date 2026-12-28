@@ -65,6 +65,9 @@ struct Cli {
     /// Refuse every network access Projections would start: CI's extractions, pull requests, a commit's package installs and a partial clone's fetches; PROJECTIONS_OFFLINE=1 does the same
     #[arg(long, global = true)]
     offline: bool,
+    /// Run a commit whose lockfiles differ from the working tree's over the working tree's installed packages, and so with the extractor they hold, rather than fail when its own can't be installed; labeled in the extraction; PROJECTIONS_HOLD_EXTRACTOR=1 does the same
+    #[arg(long, global = true)]
+    hold_extractor: bool,
     #[command(subcommand)]
     command: Commands,
 }
@@ -165,6 +168,10 @@ enum Commands {
     /// to import `@githubnext/projections-sdk/extractor`, to run one by hand
     #[command(name = "__node-require", hide = true)]
     NodeRequire,
+    /// Print the Java extractor SDK's jar, which the runner puts on the class path
+    /// of custom extractors run with `java`, to run one by hand
+    #[command(name = "__java-class-path", hide = true)]
+    JavaClassPath,
     /// Print the command line as JSON, for the generated CLI reference
     /// (tools/scripts/reference-docs.mjs)
     #[command(name = "__reference", hide = true)]
@@ -251,6 +258,7 @@ fn main() -> std::process::ExitCode {
         );
     }
     projections_cli::network::set_offline(cli.offline);
+    projections_cli::runtime::hold::set(cli.hold_extractor);
     let json = wants_json(&cli.command);
     // A relative --root is in the -C directory, as every other path is.
     let root = cli.root.as_ref().map(|root| cli.directory.join(root));
@@ -358,6 +366,11 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         Commands::NodeRequire => {
             let directory = projections_cli::node::directory_in(&projections_cli::cache::base()?)?;
             writeln!(io::stdout().lock(), "{}", directory.join(projections_cli::node::PRELOAD).display())?;
+            Ok(())
+        }
+        Commands::JavaClassPath => {
+            let jar = projections_cli::java::jar_in(None)?.context(projections_cli::java::MISSING)?;
+            writeln!(io::stdout().lock(), "{}", jar.display())?;
             Ok(())
         }
         Commands::Reference => {

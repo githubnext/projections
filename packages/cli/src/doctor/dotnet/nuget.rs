@@ -21,8 +21,18 @@ const FIRST_RUN: [(&str, &str); 3] = [
     ("DOTNET_SKIP_WORKLOAD_INTEGRITY_CHECK", "true"),
 ];
 
-/// How long NuGet may take to list its folders before doctor stops asking.
+/// How long NuGet may take to list its folders before doctor stops asking. Doctor asks twice: `dotnet`'s first run on a
+/// machine reads the SDK from a cold disk, which on a busy CI runner has taken from 2 s to more than 30 s, and the run
+/// after it answers in a fraction of a second.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(30);
+
+/// What the probe found: NuGet works, fails with what it said, or didn't answer within [`PROBE_TIMEOUT`].
+#[derive(Clone, Debug, PartialEq)]
+enum Probed {
+    Works,
+    Fails(String),
+    Unanswered,
+}
 
 /// The most of each of the probe's output streams doctor keeps: what it says first is why it failed.
 const PROBE_OUTPUT: u64 = 64 * 1024;
@@ -30,10 +40,10 @@ const PROBE_OUTPUT: u64 = 64 * 1024;
 /// How often doctor checks whether the probe has finished.
 const PROBE_POLL: Duration = Duration::from_millis(10);
 
-/// Why NuGet fails in the environment the .NET built-in `definition` runs `dotnet` with, or `None` when it works, when
-/// the extractor restores nothing, or when doctor can't tell (it would run the checkout's own `dotnet`, or the probe
-/// doesn't finish).
-pub(crate) fn need(root: &Path, definition: &Value) -> Option<String> {
+/// Doctor's status and message for NuGet in the environment the .NET built-in `definition` runs `dotnet` with: a
+/// failure saying why it fails, or a warning when `dotnet` didn't answer either time doctor asked. `None` when it
+/// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
+pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
     let id = definition["extractor"].as_str()?;
     if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
         return None;
@@ -55,21 +65,38 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<String> {
             return None;
         }
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
-        probe(
+        answered(
             &dotnet,
             scratch.path(),
             &extraction_environment(base, scratch.path(), cfg!(windows)),
+            PROBE_TIMEOUT,
         )
-    })?
-    .err()?;
+    })?;
+    let said = match said {
+        Probed::Works => return None,
+        Probed::Unanswered => {
+            return Some((
+                "warn",
+                format!(
+                    "{} didn't list NuGet's folders within {} s, twice, so doctor couldn't check that NuGet works in the environment .NET extraction gives it: run doctor again",
+                    dotnet.display(),
+                    PROBE_TIMEOUT.as_secs()
+                ),
+            ));
+        }
+        Probed::Fails(said) => said,
+    };
     let first = said
         .lines()
         .map(str::trim)
         .find(|line| !line.is_empty())
         .unwrap_or("it exited with an error");
-    Some(format!(
-        "{} can't run NuGet in the environment .NET extraction gives it, so every restore fails: {first}",
-        dotnet.display()
+    Some((
+        "fail",
+        format!(
+            "{} can't run NuGet in the environment .NET extraction gives it, so every restore fails: {first}",
+            dotnet.display()
+        ),
     ))
 }
 
@@ -106,12 +133,8 @@ fn outside(directory: &Path, checkout: &Path) -> Option<bool> {
 
 /// What `run` found for `dotnet` with the variables in `granted`, remembered for the life of the process: doctor asks
 /// once per `dotnet` and grant, however many projections share them.
-fn remembered(
-    dotnet: &Path,
-    mut granted: Vec<String>,
-    run: impl FnOnce(&[String]) -> Option<Result<(), String>>,
-) -> Option<Result<(), String>> {
-    type Found = Mutex<HashMap<(PathBuf, Vec<String>), Option<Result<(), String>>>>;
+fn remembered(dotnet: &Path, mut granted: Vec<String>, run: impl FnOnce(&[String]) -> Option<Probed>) -> Option<Probed> {
+    type Found = Mutex<HashMap<(PathBuf, Vec<String>), Option<Probed>>>;
     static FOUND: OnceLock<Found> = OnceLock::new();
     granted.sort();
     let key = (dotnet.to_owned(), granted);
@@ -151,10 +174,18 @@ fn extraction_environment(mut environment: BTreeMap<String, String>, scratch: &P
     environment
 }
 
+/// [`probe`], and once more when `dotnet` didn't answer: the first run has read the SDK from disk.
+fn answered(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>, timeout: Duration) -> Option<Probed> {
+    match probe(dotnet, directory, environment, timeout)? {
+        Probed::Unanswered => probe(dotnet, directory, environment, timeout),
+        probed => Some(probed),
+    }
+}
+
 /// Runs `dotnet nuget locals global-packages --list` in `directory`, away from any checkout so no `global.json` or
-/// `nuget.config` of its own is in the way: `Ok` when it succeeds, `Err` with what it said when it fails, `None` when it
-/// couldn't start or didn't finish in time.
-fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>) -> Option<Result<(), String>> {
+/// `nuget.config` of its own is in the way, for at most `timeout`: unanswered when it, or its output, didn't end within
+/// `timeout`, and `None` when it couldn't start.
+fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>, timeout: Duration) -> Option<Probed> {
     let mut child = Command::new(dotnet)
         .args(["nuget", "locals", "global-packages", "--list"])
         .current_dir(directory)
@@ -169,33 +200,38 @@ fn probe(dotnet: &Path, directory: &Path, environment: &BTreeMap<String, String>
     let stderr = drain(child.stderr.take()?);
     let stdout = drain(child.stdout.take()?);
     let start = Instant::now();
-    let deadline = start + PROBE_TIMEOUT;
+    let deadline = start + timeout;
     let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if start.elapsed() < PROBE_TIMEOUT => std::thread::sleep(PROBE_POLL),
-            _ => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return None;
-            }
+        let waited = child.try_wait();
+        if let Ok(Some(status)) = waited {
+            break status;
         }
+        if waited.is_ok() && start.elapsed() < timeout {
+            std::thread::sleep(PROBE_POLL);
+            continue;
+        }
+        let _ = child.kill();
+        let _ = child.wait();
+        return waited.is_ok().then_some(Probed::Unanswered);
     };
-    // Within the same deadline: a process `dotnet` started may still hold its output open after it exits.
-    let remaining = |now: Instant| deadline.saturating_duration_since(now);
-    let said = [
-        stderr.recv_timeout(remaining(Instant::now())).ok()?,
-        stdout.recv_timeout(remaining(Instant::now())).ok()?,
-    ]
-    .concat();
-    if status.success() {
-        return Some(Ok(()));
+    // Within the same deadline: a process `dotnet` started may still hold its output open after it exits, which is as
+    // unanswered as a `dotnet` that hasn't exited.
+    let mut said = String::new();
+    for output in [stderr, stdout] {
+        match output.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+            Ok(text) => said.push_str(&text),
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => return Some(Probed::Unanswered),
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => return None,
+        }
     }
-    Some(Err(said))
+    if status.success() {
+        return Some(Probed::Works);
+    }
+    Some(Probed::Fails(said))
 }
 
 /// Reads `pipe` to its end on a thread of its own, keeping its first [`PROBE_OUTPUT`] bytes, and sends them once it
-/// ends. A pipe a lingering process holds open never ends: its reader is left behind, and the probe tells nothing.
+/// ends. A pipe a lingering process holds open never ends: its reader is left behind, and the probe counts it unanswered.
 fn drain(mut pipe: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<String> {
     let (send, receive) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
@@ -249,17 +285,41 @@ mod tests {
     /// on Windows only with the machine's locations and the user folders' stand-ins.
     #[test]
     fn nuget_works_in_the_extraction_environment() {
-        // With no network (CI's offline job, docs/runner/network.md#checking-it-in-ci), `dotnet` doesn't answer a first
-        // run's probe within its timeout.
-        if std::env::var_os("PROJECTIONS_TEST_WITHOUT_NETWORK").is_some() {
-            return;
-        }
         let Some(dotnet) = crate::runtime::which("dotnet") else { return };
         let scratch = tempfile::tempdir().unwrap();
         let base = crate::runtime::Runner::new(scratch.path().to_owned(), false)
             .environment(&[])
             .unwrap();
         let environment = extraction_environment(base, scratch.path(), cfg!(windows));
-        assert_eq!(probe(&dotnet, scratch.path(), &environment), Some(Ok(())));
+        assert_eq!(answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT), Some(Probed::Works));
+    }
+
+    /// A `dotnet` that answers only after its first run, as one whose first run reads the SDK from a cold disk does, is
+    /// asked again; one that never answers is unanswered both times.
+    #[cfg(unix)]
+    #[test]
+    fn a_probe_that_doesnt_answer_is_asked_once_more() {
+        use std::os::unix::fs::PermissionsExt;
+        let scratch = tempfile::tempdir().unwrap();
+        let fake = |name: &str, script: &str| {
+            let path = scratch.path().join(name);
+            std::fs::write(&path, format!("#!/bin/sh\n{script}\n")).unwrap();
+            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            path
+        };
+        let warmed = scratch.path().join("warmed");
+        let cold = fake(
+            "cold",
+            &format!("[ -e '{0}' ] && exit 0; : > '{0}'; exec sleep 5", warmed.display()),
+        );
+        let stuck = fake("stuck", "exec sleep 5");
+        // It exits, but what it started keeps its output open.
+        let lingering = fake("lingering", "sleep 5 & exit 0");
+        let environment = BTreeMap::from([("PATH".to_owned(), "/bin:/usr/bin".to_owned())]);
+        let timeout = Duration::from_millis(500);
+        assert_eq!(probe(&stuck, scratch.path(), &environment, timeout), Some(Probed::Unanswered));
+        assert_eq!(probe(&lingering, scratch.path(), &environment, timeout), Some(Probed::Unanswered));
+        assert_eq!(answered(&cold, scratch.path(), &environment, timeout), Some(Probed::Works));
+        assert_eq!(answered(&stuck, scratch.path(), &environment, timeout), Some(Probed::Unanswered));
     }
 }

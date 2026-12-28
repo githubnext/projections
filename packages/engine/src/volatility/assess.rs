@@ -1,8 +1,9 @@
 use super::declaration::Declaration;
 use super::generated::judge_generated;
 use super::paths::{Concrete, expand, render};
+use super::presentation;
 use super::tolerance::{Effective, Rule, judge, merge};
-use crate::model::{Confidence, Extraction, Fields, ItemRef, lookup};
+use crate::model::{Confidence, Datum, Extraction, Fields, ItemRef, lookup};
 use crate::{pointer, utf16_cmp};
 use projections_engine_verified::content::{self, Skip};
 use std::collections::{BTreeMap, HashMap};
@@ -41,20 +42,56 @@ impl Assessment {
     }
 }
 
-/// Both extractions' declarations, applied together to matched pairs.
+/// Both extractions' declarations, applied together to matched pairs: their
+/// volatile values and, in comparisons, their presentation fields.
 #[derive(Debug, Clone, Default)]
 pub struct Declarations {
     before: Vec<Declaration>,
     after: Vec<Declaration>,
+    /// The presentation fields a comparison skips; none in a rerun check,
+    /// whose runs must agree on them too.
+    presentation: Option<presentation::Fields>,
 }
 
 impl Declarations {
-    /// The declarations of two extractions.
+    /// The declarations of two extractions, for comparing them.
     pub fn of(before: &Extraction, after: &Extraction) -> Declarations {
+        Declarations {
+            presentation: Some(presentation::Fields::of(before, after)),
+            ..Declarations::rerun(before, after)
+        }
+    }
+
+    /// The declarations of two runs at one revision, for a rerun check:
+    /// presentation fields compare like any data.
+    pub(crate) fn rerun(before: &Extraction, after: &Extraction) -> Declarations {
         Declarations {
             before: before.volatile().to_vec(),
             after: after.volatile().to_vec(),
+            presentation: None,
         }
+    }
+
+    /// The paths content comparison skips whatever they hold: `ONE_SIDED`
+    /// paths only one side has, and presentation fields.
+    fn skipped(&self, before: &ItemRef, after: &ItemRef) -> Skip {
+        let mut skip = one_sided(before, after);
+        if let Some(presentation) = &self.presentation {
+            presentation.skip(&mut skip, before, after);
+        }
+        skip
+    }
+
+    /// Whether two items' semantic content, without their IDs, is canonically
+    /// equal outside the paths it skips; a before-side relationship's
+    /// endpoints are first rewritten through `endpoints`, so a renamed
+    /// endpoint alone is not a content change.
+    pub fn same_content(&self, before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMap<String, String>>) -> bool {
+        let skip = self.skipped(before, after);
+        if skip.below.is_empty() {
+            return Content::of(before, endpoints) == Content::of(after, None);
+        }
+        residual_paths(&Content::of(before, endpoints), &Content::of(after, None), &skip).is_empty()
     }
 
     /// Every concrete volatile path whose value differs between a matched
@@ -70,7 +107,7 @@ impl Declarations {
     /// only through its value, never as data of its own).
     fn judged(&self, before: ItemRef, after: ItemRef) -> (Vec<Varied>, Skip) {
         let paths = self.rules(&before, &after);
-        let mut skip = one_sided(&before, &after);
+        let mut skip = self.skipped(&before, &after);
         let mut owned: Vec<String> = Vec::new();
         for (_, rule) in paths.values() {
             if let Rule::Generated(bases) = rule {
@@ -121,7 +158,7 @@ impl Declarations {
 
     /// A matched pair's volatile differences and what differs outside them.
     /// A before-side relationship's endpoints are compared through
-    /// `endpoints`, as [`same_content`] does.
+    /// `endpoints`, as [`Declarations::same_content`] does.
     pub fn assess(&self, before: ItemRef, after: ItemRef, endpoints: Option<&HashMap<String, String>>) -> Assessment {
         let (varied, skip) = self.judged(before, after);
         let residual = residual_paths(&Content::of(&before, endpoints), &Content::of(&after, None), &skip);
@@ -200,33 +237,90 @@ impl<'a> Content<'a> {
     }
 }
 
-/// Whether two items' semantic content, without their IDs, is canonically
-/// equal; a before-side relationship's endpoints are first rewritten through
-/// `endpoints`, so a renamed endpoint alone is not a content change.
-pub fn same_content(before: &ItemRef, after: &ItemRef, endpoints: Option<&HashMap<String, String>>) -> bool {
-    let skip = one_sided(before, after);
-    if skip.below.is_empty() {
-        return Content::of(before, endpoints) == Content::of(after, None);
-    }
-    residual_paths(&Content::of(before, endpoints), &Content::of(after, None), &skip).is_empty()
-}
+/// Data paths that never make a change when only one side has them, because an
+/// older extraction, or an extractor that leaves their stage out, doesn't write
+/// them: `api/v0`'s `contract.printed` (decision 0043), .NET's
+/// `contract.native.placed`, the place of each generic parameter a
+/// declaration's types name, with its `supertypes` and `constraints`, which
+/// an older extraction's `placed` lacks, and TypeScript's `contract.native.privateMembers` and
+/// `staticPrivateMembers`, the private members a nominal class's declaration
+/// file lists. When both sides have one, it compares like any other fact.
+const ONE_SIDED: &[&[&str]] = &[
+    &["contract", "printed"],
+    &["contract", "native", "placed"],
+    &["contract", "native", "placed", "supertypes"],
+    &["contract", "native", "placed", "constraints"],
+    &["contract", "native", "privateMembers"],
+    &["contract", "native", "staticPrivateMembers"],
+];
 
-/// Data paths that never make a change when only one side has them: `api/v0`'s
-/// `contract.printed`, which an older extraction, or an extractor that leaves its
-/// stage out, doesn't write (decision 0043). When both sides have one, it
-/// compares like any other fact.
-const ONE_SIDED: &[&[&str]] = &[&["contract", "printed"]];
+/// Lists of declarations nested in an item's data, whose `data` can hold the
+/// [`ONE_SIDED`] paths too: a .NET record's compiler-generated members
+/// (`contract.native.generated`), each as a declaration would be.
+const NESTED: &[&[&str]] = &[&["contract", "native", "generated"]];
 
-/// The [`ONE_SIDED`] paths only one of a pair has, to skip.
+/// The [`ONE_SIDED`] paths only one of a pair has, to skip: in the item's data,
+/// and in the `data` of each [`NESTED`] declaration that has the same `id` at
+/// the same position on both sides (one that doesn't is a change anyway).
 fn one_sided(before: &ItemRef, after: &ItemRef) -> Skip {
     let mut skip = Skip::new();
-    for path in ONE_SIDED {
-        let keys: Vec<String> = path.iter().map(|key| (*key).to_owned()).collect();
-        if lookup(before.data, &keys).is_some() != lookup(after.data, &keys).is_some() {
-            skip.insert(&keys);
+    one_sided_in(before.data, after.data, &[], &mut skip);
+    for list in NESTED {
+        let keys = owned(list);
+        let (Some(Datum::Array(olds)), Some(Datum::Array(news))) = (lookup(before.data, &keys), lookup(after.data, &keys)) else {
+            continue;
+        };
+        for (index, (old, new)) in olds.iter().zip(news).enumerate() {
+            if let (Some(old_data), Some(new_data)) = (data_of(old), data_of(new))
+                && old.child("id").is_some()
+                && old.child("id") == new.child("id")
+            {
+                let prefix = [keys.clone(), vec![index.to_string(), "data".to_owned()]].concat();
+                one_sided_in(old_data, new_data, &prefix, &mut skip);
+            }
         }
     }
     skip
+}
+
+/// Adds to `skip`, under `prefix`, the [`ONE_SIDED`] paths only one of
+/// `before` and `after` has.
+fn one_sided_in(before: &Fields, after: &Fields, prefix: &[String], skip: &mut Skip) {
+    for path in ONE_SIDED {
+        let keys = owned(path);
+        let (present, absent) = match (lookup(before, &keys).is_some(), lookup(after, &keys).is_some()) {
+            (true, false) => (before, after),
+            (false, true) => (after, before),
+            _ => continue,
+        };
+        skip.insert(&[prefix, &keys[..alone(present, absent, &keys)]].concat());
+    }
+}
+
+/// A nested declaration's `data`, when it is an object.
+fn data_of(declaration: &Datum) -> Option<&Fields> {
+    declaration.child("data").and_then(Datum::as_object)
+}
+
+fn owned(path: &[&str]) -> Vec<String> {
+    path.iter().map(|key| (*key).to_owned()).collect()
+}
+
+/// How much of a one-sided path to skip: all of it, or the shortest prefix that,
+/// on the side with the path, holds nothing else and, on the other, is missing,
+/// as a `native` holding only `placed` is beside no `native` at all.
+fn alone(present: &Fields, absent: &Fields, keys: &[String]) -> usize {
+    (1..keys.len())
+        .rev()
+        .take_while(|&depth| holds_only(present, absent, &keys[..depth]))
+        .last()
+        .unwrap_or(keys.len())
+}
+
+/// Whether the object at `parent` holds a single key on the side that has it,
+/// and is missing on the other.
+fn holds_only(present: &Fields, absent: &Fields, parent: &[String]) -> bool {
+    matches!(lookup(present, parent), Some(Datum::Object(fields)) if fields.len() == 1) && lookup(absent, parent).is_none()
 }
 
 /// The content paths (a top-level field, or `/data/<key>`) whose values

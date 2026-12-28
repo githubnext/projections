@@ -17,6 +17,8 @@ import {craftChecks} from './craft.js'
 import {surfaceChecks} from './surfaces.js'
 import {textChecks} from './text.js'
 import {sharingPresentations} from './presentations.js'
+import {checkGroups} from './groups.js'
+import {listingOffSystem, withOffSystem} from './off-system.js'
 
 /** The comparison modes a renderer declared, in preference order (the SDK's default when it declares none). */
 export function declaredModes(state: Pick<StageState, 'capabilities'>): readonly ComparisonMode[] {
@@ -89,8 +91,10 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     options.onStart?.(id)
     const started = Date.now()
     let result: CheckResult
+    // A look check passes subtrees marked off the design system by, and lists them (`withOffSystem`).
+    const listing = checkGroups[id] === 'look' ? listingOffSystem(driver) : undefined
     try {
-      const findings = await run[id](driver, subject, settings)
+      const findings = await run[id](listing?.driver ?? driver, subject, settings)
       const failures = Array.isArray(findings) ? findings : findings.details
       // An advisory check advises, but on what it finds binding (`Binding`).
       const found = adviceChecks.includes(id) && Array.isArray(findings) ? 'advice' : 'fail'
@@ -98,6 +102,7 @@ export async function runChecks(stage: CheckDriver, subject: StageSubject, optio
     } catch (error) {
       result = {id, title: checkTitles[id], ...thrownOutcome(error), durationMs: 0}
     }
+    if (listing) result = withOffSystem(result, listing.listed())
     result.durationMs = Date.now() - started
     results.push(result)
     options.onResult?.(result)

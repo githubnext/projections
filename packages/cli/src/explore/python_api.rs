@@ -3,19 +3,25 @@
 //! extractor's own rules find ([`layout::locate`]: the build backend's configuration, else the package named after the
 //! project in `src/` or beside it). An application's `pyproject.toml` (a Django site, a service, a script) declares a
 //! project but publishes no importable package, so its public API would always be empty: it isn't proposed, and is
-//! listed as not proposed with the reason. A `pyproject.toml` that only configures tools (`[tool.ruff]`) describes
-//! no project and is passed over.
+//! listed as not proposed with the reason. So is a setuptools project whose packages only its `setup.py` lists
+//! (`packages=find_packages()`), which the extractor doesn't read: its reason says so. A `pyproject.toml` that only
+//! configures tools (`[tool.ruff]`) describes no project and is passed over.
 //!
 //! The root project's proposal is the extractor's own (`python-public-api`, reading the root); each library below the
-//! root gets one with `inputs.root`, at most [`MOST`] by path, the rest listed as not proposed. Each proposal says why
-//! it is a library in `basis.reason`.
+//! root gets one with `inputs.root`, at most
+//! [`LIBRARIES_PROPOSED_AT_MOST`](super::constants::LIBRARIES_PROPOSED_AT_MOST), those most likely published first
+//! ([`rank`]), the rest listed as not proposed with where they ranked. Each proposal says why it is a library in
+//! `basis.reason`.
 
-use projections_extractor_catalog::candidacy::python_public_api as layout;
+use projections_extractor_catalog::candidacy::{
+    SetupPyPackages, python_public_api as layout, python_public_api_modules, setup_py_packages,
+};
 use serde_json::{Value, json};
 use std::path::Path;
 
+use super::constants::MAX_SETUP;
 use super::policies::{Outcome, Policy};
-use super::{candidate, slug};
+use super::{candidate, rank, slug};
 
 pub(super) const EXTRACTOR: &str = "python-public-api";
 
@@ -25,16 +31,13 @@ pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).propose(|sc
     Outcome::or_template(found, matched)
 })];
 
-/// Libraries below the root proposed at most; a repository of many (a monorepo of plugins) lists the rest as not
-/// proposed, so a sweep doesn't try them all.
-const MOST: usize = 8;
-
 /// What explore makes of one `pyproject.toml`.
 enum Project {
     /// A library: it publishes these packages.
     Library(Vec<layout::Package>),
-    /// It declares a distribution but publishes no package to import.
-    Application,
+    /// It declares a distribution but publishes no package to import that these rules find. `setuptools`: whether
+    /// setuptools builds it, running its `setup.py`, which may list some.
+    Application { setuptools: bool },
     /// It only configures tools, or can't be read.
     ToolConfiguration,
 }
@@ -48,7 +51,9 @@ fn classify(text: Option<&str>, directory: &str, files: &[String]) -> Project {
         return Project::ToolConfiguration;
     }
     match layout::locate(Some(&manifest), &[], directory, files) {
-        packages if packages.is_empty() => Project::Application,
+        packages if packages.is_empty() => Project::Application {
+            setuptools: layout::built_by_setuptools(&manifest),
+        },
         packages => Project::Library(packages),
     }
 }
@@ -74,29 +79,80 @@ pub(super) fn candidates(
     // The root first, then by path.
     manifests.sort_by_key(|(_, file)| (file.contains('/'), file.to_string()));
     let mut found = Vec::new();
-    let mut nested = 0;
+    let mut nested: Vec<Found> = Vec::new();
     for (pattern, file) in manifests {
         let directory = file.strip_suffix("pyproject.toml").unwrap_or_default().trim_end_matches('/');
         let text = std::fs::read_to_string(project.join(file)).ok();
         let packages = match classify(text.as_deref(), directory, files) {
             Project::ToolConfiguration => continue,
-            Project::Application => {
-                found.push(not_proposed(&id_for(directory), directory, &application_reason(file)));
+            Project::Application { setuptools } => {
+                let script = layout::setup_script(directory);
+                let listed = (setuptools && files.binary_search(&script).is_ok())
+                    .then(|| super::files::whole(&project, &script, MAX_SETUP))
+                    .flatten()
+                    .and_then(|text| setup_py_packages(&text));
+                let reason = match listed {
+                    Some((line, packages)) => setup_py_reason(file, &script, line, &packages),
+                    None => application_reason(file),
+                };
+                found.push(not_proposed(&id_for(directory), directory, &reason));
                 continue;
             }
             Project::Library(packages) => packages,
         };
-        let id = id_for(directory);
-        if !directory.is_empty() {
-            nested += 1;
-            if nested > MOST {
-                let reason = format!(
-                    "a library past the {MOST} below the root explore proposes: write its definition by hand, with inputs.root {directory:?}"
-                );
-                found.push(not_proposed(&id, directory, &reason));
-                continue;
-            }
+        let library = Found {
+            pattern,
+            file,
+            directory,
+            name: name(text.as_deref()),
+            packages,
+        };
+        if directory.is_empty() {
+            found.push(library.propose(descriptor, authored));
+        } else {
+            nested.push(library);
         }
+    }
+    let ranked: Vec<rank::Project> = nested
+        .iter()
+        .map(|library| rank::Project {
+            directory: library.directory,
+            name: library.name.clone(),
+            size: rank::Size::SourceFiles(source_files(&library.packages, files)),
+            input: library.directory,
+        })
+        .collect();
+    for (index, past_the_cap) in rank::capped(&ranked, &rank::LIBRARIES) {
+        let library = &nested[index];
+        match past_the_cap {
+            None => found.push(library.propose(descriptor, authored)),
+            Some(reason) => found.push(not_proposed(&id_for(library.directory), library.directory, &reason)),
+        }
+    }
+    Some(found)
+}
+
+/// A library `candidates` found: the pattern that matched its `pyproject.toml`, the file, its directory, the
+/// distribution name it declares and the packages it publishes.
+struct Found<'a> {
+    pattern: &'a str,
+    file: &'a String,
+    directory: &'a str,
+    name: Option<String>,
+    packages: Vec<layout::Package>,
+}
+
+impl Found<'_> {
+    /// Its proposal, adopted by the authored definition with its ID or reading its directory.
+    fn propose(&self, descriptor: &Value, authored: &[&Value]) -> Value {
+        let Self {
+            pattern,
+            file,
+            directory,
+            packages,
+            ..
+        } = self;
+        let id = id_for(directory);
         let mut definition = descriptor["template"].clone();
         definition["id"] = json!(id);
         if !directory.is_empty() {
@@ -107,16 +163,28 @@ pub(super) fn candidates(
             .iter()
             .find(|item| {
                 item["id"] == id.as_str()
-                    || (item["extractor"] == EXTRACTOR && item["inputs"]["root"].as_str().unwrap_or_default() == directory)
+                    || (item["extractor"] == EXTRACTOR && item["inputs"]["root"].as_str().unwrap_or_default() == *directory)
             })
             .and_then(|item| item["id"].as_str());
         let basis = json!({
             "pattern": pattern, "count": 1, "examples": [file], "file": file, "project": directory,
-            "reason": library_reason(file, &packages),
+            "reason": library_reason(file, packages),
         });
-        found.push(candidate(descriptor, &id, basis, adopted, definition));
+        candidate(descriptor, &id, basis, adopted, definition)
     }
-    Some(found)
+}
+
+/// The distribution name a `pyproject.toml`'s `text` declares (`[project] name`), if any.
+fn name(text: Option<&str>) -> Option<String> {
+    let manifest = layout::manifest(text?).ok()?;
+    let name = manifest["project"]["name"].as_str()?.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
+/// The modules among `files` (sorted) that `packages` publish, as the extractor reads them: a stub in its source's
+/// place, and none in a subpackage the build backend doesn't ship.
+fn source_files(packages: &[layout::Package], files: &[String]) -> usize {
+    packages.iter().map(|package| python_public_api_modules(package, files).len()).sum()
 }
 
 fn id_for(directory: &str) -> String {
@@ -148,6 +216,18 @@ fn application_reason(file: &str) -> String {
     )
 }
 
+/// Why a setuptools project whose packages only its `setup.py` (`script`) lists, from `line`, isn't proposed.
+fn setup_py_reason(file: &str, script: &str, line: usize, packages: &SetupPyPackages) -> String {
+    let passed = match packages {
+        SetupPyPackages::Found(function) => format!("packages={function}(…)"),
+        SetupPyPackages::Listed(_) => "packages=[…]".to_owned(),
+        SetupPyPackages::Computed => "packages it computes".to_owned(),
+    };
+    format!(
+        "a setuptools project whose packages only setup.py lists: {file} lists none, and {script}:{line} passes setup() {passed}, which explore doesn't read yet; name its packages in inputs.packages to read them"
+    )
+}
+
 /// A project found but not proposed, marked for explore to list apart ([`super::not_proposed::MARK`]).
 fn not_proposed(id: &str, directory: &str, reason: &str) -> Value {
     json!({super::not_proposed::MARK: true, "projection": id, "extractor": EXTRACTOR, "project": directory, "reason": reason})
@@ -155,6 +235,7 @@ fn not_proposed(id: &str, directory: &str, reason: &str) -> Value {
 
 #[cfg(test)]
 mod tests {
+    use super::super::constants::LIBRARIES_PROPOSED_AT_MOST;
     use super::*;
 
     fn descriptor() -> Value {
@@ -216,6 +297,42 @@ mod tests {
     }
 
     #[test]
+    fn a_setuptools_project_whose_setup_py_finds_its_packages_says_so_and_stays_unproposed() {
+        // apache/superset: setuptools builds it, its [project] name isn't a package, and setup.py finds `superset`.
+        let backend = "[build-system]\nrequires = [\"setuptools\"]\nbuild-backend = \"setuptools.build_meta\"\n";
+        let manifest = format!("{backend}[project]\nname = \"apache_superset\"\ndynamic = [\"version\"]\n");
+        let setup =
+            "from setuptools import find_packages, setup\n\nsetup(\n    name=\"apache_superset\",\n    packages=find_packages(),\n)\n";
+        let hatch = "[build-system]\nbuild-backend = \"hatchling.build\"\n[project]\nname = \"stale\"\n";
+        let found = explored(
+            &[
+                ("pyproject.toml", &manifest),
+                ("setup.py", setup),
+                ("superset/__init__.py", ""),
+                ("tools/stale/pyproject.toml", hatch),
+                ("tools/stale/setup.py", setup),
+                ("tools/stale/superset/__init__.py", ""),
+            ],
+            &[],
+        );
+        let reasons: Vec<(&Value, &str)> = found
+            .iter()
+            .map(|c| (&c[super::super::not_proposed::MARK], c["reason"].as_str().unwrap_or_default()))
+            .collect();
+        assert_eq!(
+            reasons,
+            [
+                (
+                    &json!(true),
+                    "a setuptools project whose packages only setup.py lists: pyproject.toml lists none, and setup.py:5 passes setup() packages=find_packages(…), which explore doesn't read yet; name its packages in inputs.packages to read them"
+                ),
+                // Hatch builds it, so its setup.py lists nothing.
+                (&json!(true), application_reason("tools/stale/pyproject.toml").as_str()),
+            ]
+        );
+    }
+
+    #[test]
     fn libraries_below_the_root_are_proposed_with_their_root_and_adopted_by_it() {
         let adopted = json!({"id": "sdk-api", "extractor": EXTRACTOR, "inputs": {"root": "sdk/python"}});
         let found = explored(
@@ -253,7 +370,7 @@ mod tests {
     #[test]
     fn libraries_past_the_cap_are_listed_as_not_proposed() {
         let mut files = Vec::new();
-        let names: Vec<String> = (0..=MOST).map(|index| format!("plugin{index}")).collect();
+        let names: Vec<String> = (0..=LIBRARIES_PROPOSED_AT_MOST).map(|index| format!("plugin{index}")).collect();
         let manifests: Vec<(String, String)> = names
             .iter()
             .map(|name| (format!("plugins/{name}/pyproject.toml"), format!("[project]\nname = \"{name}\"\n")))
@@ -267,7 +384,86 @@ mod tests {
         }
         let found = explored(&files, &[]);
         let proposed = found.iter().filter(|c| c[super::super::not_proposed::MARK] != true).count();
-        assert_eq!(proposed, MOST);
+        assert_eq!(proposed, LIBRARIES_PROPOSED_AT_MOST);
         assert!(found.last().unwrap()["reason"].as_str().unwrap().contains("inputs.root"));
+    }
+
+    #[test]
+    fn the_published_library_is_proposed_before_docs_snippets_and_test_fixtures() {
+        // Test fixtures and a docs site's frozen snippet projects sort before the published SDK, and fill the cap.
+        let mut directories = vec!["core/viztest/python".to_owned(), "core/viztest/sdks/python".to_owned()];
+        directories.extend((0..6).map(|index| format!("docs/versioned_docs/version-0.{index}/snippets/app")));
+        directories.push("sdk/python".to_owned());
+        let mut owned: Vec<(String, String)> = Vec::new();
+        for (index, directory) in directories.iter().enumerate() {
+            let name = format!("package{index}");
+            owned.push((format!("{directory}/pyproject.toml"), format!("[project]\nname = \"{name}\"\n")));
+            owned.push((format!("{directory}/src/{name}/__init__.py"), String::new()));
+        }
+        owned.push(("sdk/python/src/package8/client.py".to_owned(), String::new()));
+        owned.push((
+            "apps/site/pyproject.toml".to_owned(),
+            "[build-system]\nbuild-backend = \"setuptools.build_meta\"\n[project]\nname = \"site\"\n".to_owned(),
+        ));
+        owned.push((
+            "apps/site/setup.py".to_owned(),
+            "from setuptools import find_packages, setup\nsetup(packages=find_packages())\n".to_owned(),
+        ));
+        let files: Vec<(&str, &str)> = owned.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();
+        let found = explored(&files, &[]);
+        let proposed: Vec<&str> = found
+            .iter()
+            .filter(|c| c[super::super::not_proposed::MARK] != true)
+            .map(|c| c["definition"]["inputs"]["root"].as_str().unwrap())
+            .collect();
+        assert_eq!(proposed[0], "sdk/python", "{found:?}");
+        assert_eq!(proposed.len(), LIBRARIES_PROPOSED_AT_MOST);
+        let left: Vec<&Value> = found.iter().filter(|c| c[super::super::not_proposed::MARK] == true).collect();
+        assert_eq!(left.len(), 2, "{left:?}");
+        let application = left.iter().find(|item| item["project"] == "apps/site").unwrap();
+        assert!(
+            application["reason"].as_str().unwrap().contains("packages=find_packages(…)"),
+            "{application:?}"
+        );
+        let capped = left
+            .iter()
+            .find(|item| item["project"] == "docs/versioned_docs/version-0.5/snippets/app")
+            .unwrap();
+        assert!(
+            capped["reason"]
+                .as_str()
+                .unwrap()
+                .starts_with("a library past the 8 below the root explore proposes, ranked 9 of 9 (under docs/, named \"package7\", 5 directories deep, 1 source file)"),
+            "{left:?}"
+        );
+    }
+    #[test]
+    fn a_library_is_as_large_as_the_modules_the_extractor_reads() {
+        // Equally deep and named: seven of three modules, one of a single module, and one of two stubs.
+        let mut owned: Vec<(String, String)> = Vec::new();
+        for index in 0..7 {
+            let name = format!("plugin{index}");
+            owned.push((format!("plugins/{name}/pyproject.toml"), format!("[project]\nname = \"{name}\"\n")));
+            for module in ["__init__", "a", "b"] {
+                owned.push((format!("plugins/{name}/{name}/{module}.py"), String::new()));
+            }
+        }
+        owned.push((
+            "plugins/small/pyproject.toml".to_owned(),
+            "[project]\nname = \"small\"\n".to_owned(),
+        ));
+        owned.push(("plugins/small/small.py".to_owned(), String::new()));
+        owned.push((
+            "plugins/stubs/pyproject.toml".to_owned(),
+            "[project]\nname = \"stubs\"\n".to_owned(),
+        ));
+        owned.push(("plugins/stubs/stubs/__init__.pyi".to_owned(), String::new()));
+        owned.push(("plugins/stubs/stubs/client.pyi".to_owned(), String::new()));
+        let files: Vec<(&str, &str)> = owned.iter().map(|(path, text)| (path.as_str(), text.as_str())).collect();
+        let found = explored(&files, &[]);
+        let left: Vec<&Value> = found.iter().filter(|c| c[super::super::not_proposed::MARK] == true).collect();
+        assert_eq!(left.len(), 1, "{left:?}");
+        assert_eq!(left[0]["project"], "plugins/small");
+        assert!(left[0]["reason"].as_str().unwrap().contains("1 source file)"), "{left:?}");
     }
 }

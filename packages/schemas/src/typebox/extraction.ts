@@ -7,7 +7,9 @@ import {
   maxPathLength,
   maxPointerLength,
   maxRelationships,
+  maxPresentationDeclarations,
   maxVolatileDeclarations,
+  type ExactNumber,
   type Json,
   vocabularyNames,
 } from '../constants.js'
@@ -15,6 +17,9 @@ import {annotated, Closed, define, Dictionary, NonBlank} from './support.js'
 
 const document = 'extraction'
 const safe = Number.MAX_SAFE_INTEGER
+// An `ExactNumber`'s canonical text: an integer's exact digits, or a double in exponent form as ECMAScript's
+// `toExponential()` writes it, so an integer and a double never share one.
+const exactNumberPattern = '^-?(0|[1-9][0-9]*)$|^-?[1-9](\\.[0-9]*[1-9])?e[+-](0|[1-9][0-9]*)$'
 
 /** A string that isn't empty or only whitespace, as IDs and kinds must be; the extraction schema's `$defs/text`. */
 export const Text = define(document, 'text', NonBlank())
@@ -23,7 +28,26 @@ export const Text = define(document, 'text', NonBlank())
  * safe-integer; the engine rejects the rest.
  */
 export const SafeNumber = define(document, 'number', Type.Number({minimum: -safe, maximum: safe}))
-/** Any JSON value whose numbers are `SafeNumber`s, typed as `Json`; the extraction schema's `$defs/json`. */
+/**
+ * A number past `SafeNumber`'s range, written exactly as its canonical text (see `ExactNumber`); the extraction schema's
+ * `$defs/exactNumber`. The object is also valid as any other `JsonValue` object, so naming it accepts nothing new.
+ */
+export const ExactNumberSchema = define(
+  document,
+  'exactNumber',
+  Type.Unsafe<ExactNumber>({
+    description:
+      'A number past ±(2^53 − 1), or an integer-valued double of that magnitude, written exactly: an integer as its ' +
+      "exact decimal digits, a double in exponent form as ECMAScript's `toExponential()` writes it (`1e+308`, " +
+      '`9.223372036854776e+18`). SDK output writers produce it; a real one-key object whose key is `~*exactNumber` is ' +
+      'escaped with one more `~`. See "Reserved forms" in the extractions contract.',
+    type: 'object',
+    required: ['exactNumber'],
+    additionalProperties: false,
+    properties: {exactNumber: {type: 'string', pattern: exactNumberPattern}},
+  }),
+)
+/** Any JSON value whose numbers are `SafeNumber`s or `ExactNumber`s, typed as `Json`; the extraction schema's `$defs/json`. */
 export const JsonValue = define(
   document,
   'json',
@@ -33,6 +57,7 @@ export const JsonValue = define(
       {type: 'boolean'},
       {type: 'string'},
       {$ref: '#/$defs/number'},
+      {$ref: '#/$defs/exactNumber'},
       {type: 'array', items: {$ref: '#/$defs/json'}},
       {type: 'object', additionalProperties: {$ref: '#/$defs/json'}},
     ],
@@ -247,8 +272,37 @@ export const VolatileSchema = define(
 )
 
 /**
+ * The JSON Schema of a `Presentation` declaration, the extraction schema's `$defs/presentation`: a whole top-level
+ * `data` field the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured
+ * fields a comparison judges, optionally for some kinds of one collection (decision 0074).
+ */
+export const PresentationSchema = define(
+  document,
+  'presentation',
+  Closed(
+    {
+      collection: Type.Optional(Type.Enum(['entities', 'relationships'], {description: 'Defaults to `entities`.'})),
+      kinds: Type.Optional(
+        Type.Array(Text, {minItems: 1, uniqueItems: true, description: 'The kinds it applies to; absent for every kind.'}),
+      ),
+      field: annotated(Text, {
+        description:
+          "A top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread.",
+      }),
+    },
+    {
+      description:
+        "A `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation, such as a declaration as its language writes it, which would be exhausting to model as structured data. " +
+        "The item's structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is presentation for both versions, each marked by the schema or declared by its own extraction. " +
+        'Its value is still shown, validated, part of the digest and checked by reruns. ' +
+        'Put facts in structured fields and keep presentation for display concerns; when unsure, model it as structured data.',
+    },
+  ),
+)
+
+/**
  * The JSON Schema of an `Extraction`, the root of the published `extraction/v0.json`: at most 250,000 entities, 500,000
- * relationships and 256 `volatile` declarations. Structure only; the engine also checks the domain schema's and
+ * relationships, 256 `volatile` declarations and 256 `presentation` declarations. Structure only; the engine also checks the domain schema's and
  * vocabularies' rules, endpoints and identity.
  */
 export const ExtractionSchema = define(
@@ -281,6 +335,13 @@ export const ExtractionSchema = define(
             'Data that may vary between runs at the same revision, such as durations or measurements, and how much. Part of the digest.',
         }),
       ),
+      presentation: Type.Optional(
+        Type.Array(PresentationSchema, {
+          maxItems: maxPresentationDeclarations,
+          description:
+            "Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest.",
+        }),
+      ),
       missingInputs: Type.Optional(
         Type.Array(NonBlank({maxLength: maxPathLength}), {
           maxItems: maxMissingInputs,
@@ -299,6 +360,14 @@ export const ExtractionSchema = define(
         }),
       ),
       metadata: Type.Optional(annotated(Data, {description: 'Data about the extraction as a whole.'})),
+      correspondence: Type.Optional(
+        Dictionary(Type.Array(Text, {minItems: 1, uniqueItems: true}), {
+          propertyNames: {minLength: 1},
+          description:
+            "The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. " +
+            "Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`.",
+        }),
+      ),
     },
     {
       description: 'One aspect of the code at one revision, as produced by an extractor on stdout.',

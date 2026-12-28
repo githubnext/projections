@@ -237,6 +237,8 @@ export type ProbeCall =
   | 'motionStill'
   | 'motionLanded'
   | 'motionQuiet'
+  | 'offSystem'
+  | 'sdk'
 
 export type {MotionFrame} from './motion-frame.js'
 
@@ -331,6 +333,11 @@ export interface EntityText {
    * its frame by a long cell.
    */
   outOfView?: string[]
+  /**
+   * The text of each status part the entity marks as its own (`data-change-status`), visible or for assistive
+   * technology: its status in the renderer's words, whatever language they are in.
+   */
+  marked?: string[]
 }
 
 /** Where the renderer's content starts: the top of its first entity, canvas or marked content region, and which element it is. */
@@ -429,8 +436,16 @@ export interface StyledElement {
 export interface StyleMeasurement {
   tokens: StyleTokens
   elements: StyledElement[]
-  /** Subtrees exempted with `data-projections-off-system`: the element and the reason given. */
-  exemptions: string[]
+}
+
+/**
+ * A subtree marked `data-projections-off-system="<reason>"` (probe call `offSystem`): the look checks pass it by and
+ * list it with its reason.
+ */
+export interface OffSystemSubtree {
+  element: string
+  /** The marker's value; empty when it gives none. */
+  reason: string
 }
 
 /** A hue family of the theme: a change color, or the accent. */
@@ -458,6 +473,11 @@ export interface PaneMark {
   edge: ChangeFamily[]
   /** The change hues of the surfaces behind its status words: its band, and its own tint. */
   band: ChangeFamily[]
+  /**
+   * Whether its shown words sit on a band of its own: a surface across it, other than its own, such as a card's footer
+   * band. A row whose status is in a Change column has none.
+   */
+  banded: boolean
 }
 
 /** One hued paint of an element (probe call `accents`): the element, its family, the property and its entity, if any. */

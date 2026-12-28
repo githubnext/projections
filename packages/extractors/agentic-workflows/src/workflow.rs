@@ -7,18 +7,36 @@ use crate::document::{Document, split};
 use crate::fields;
 use crate::hash::Read;
 use crate::imports::{Classes, Import, Skill, imports, skills};
-use crate::lock::{Lock, finding, lock};
+use crate::lock::{Lock, finding_with, lock};
 use crate::outputs::{SafeOutputs, outputs};
 use crate::settings::{Budget, Engine, concurrency, custom, engine, limits, secrets};
 use crate::triggers::{Activation, Trigger, activation, triggers};
 use projections_extractor_sdk::parse_yaml;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A workflow file's name without `.md`, its label.
 pub fn stem(path: &str) -> &str {
     let name = path.rsplit('/').next().unwrap_or(path);
     name.strip_suffix(".md").unwrap_or(name)
+}
+
+/// Whether workflow discovery reads the file at `path`: a markdown file other than a README.
+pub fn selectable(path: &str) -> bool {
+    path.ends_with(".md") && !stem(path).eq_ignore_ascii_case("readme")
+}
+
+/// Whether the file at `path` with `content` is read as a workflow of its own ([`Workflow::read`] gives one): a
+/// [`selectable`] file whose front matter has `on`, or can't be read (so the workflow shows why). A README, a file
+/// without front matter and a shared component aren't.
+pub fn is_workflow(path: &str, content: &str) -> bool {
+    if !selectable(path) {
+        return false;
+    }
+    match split(content) {
+        Ok(document) => !matches!(classify(&document), Kind::Other),
+        Err(_) => true,
+    }
 }
 
 /// What a markdown file under the workflow globs is.
@@ -90,7 +108,7 @@ pub struct Workflow {
     pub unrecognized: Vec<String>,
     /// `{field, value, via?}`: each unknown field's value.
     pub unrecognized_values: Vec<Value>,
-    /// Its findings ([`crate::finding`]), after its lock's: unknown and renamed fields, or why it can't be read; a stage
+    /// Its findings ([`crate::finding`], [`crate::finding_with`]), after its lock's: unknown and renamed fields, or why it can't be read; a stage
     /// of a team's own adds to them.
     pub findings: Vec<Value>,
     /// Its group ([`crate::read_groups`]), when it has one.
@@ -137,7 +155,7 @@ impl Workflow {
             "Its front matter can't be read, so gh-aw can't compile it: {}",
             reason.replace('`', "'")
         );
-        workflow.findings.push(finding("invalid", message));
+        workflow.findings.push(finding_with("invalid", json!({"reason": reason}), message));
         workflow.invalid = Some(reason.to_owned());
         workflow
     }
@@ -239,5 +257,27 @@ impl Workflow {
         names.sort();
         names.dedup();
         names
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_workflow;
+
+    #[test]
+    fn a_workflow_is_markdown_other_than_a_readme_whose_front_matter_has_on_or_cannot_be_read() {
+        let triggered = "---\non: issues\n---\nTriage the issue.\n";
+        assert!(is_workflow(".github/workflows/triage.md", triggered));
+        assert!(!is_workflow(".github/workflows/README.md", triggered));
+        assert!(!is_workflow(".github/workflows/readme.md", triggered));
+        assert!(!is_workflow(".github/workflows/triage.yml", triggered));
+        assert!(!is_workflow(".github/workflows/notes.md", "# Notes\n"));
+        assert!(!is_workflow(
+            ".github/workflows/shared.md",
+            "---\ntools:\n  github:\n---\nShared.\n"
+        ));
+        // gh-aw can't compile these, and the extractor shows each with why.
+        assert!(is_workflow(".github/workflows/broken.md", "---\non: [\n---\n"));
+        assert!(is_workflow(".github/workflows/unclosed.md", "---\non: issues\n"));
     }
 }

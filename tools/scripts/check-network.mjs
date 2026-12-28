@@ -19,7 +19,7 @@ export const markedRule = 'network/marked-tests'
  * (docs/runner/network.md#checking-it-in-ci). Recorded debt only steps down (.decisions/0011-debt-only-steps-down.md):
  * marking another test raises this in the same change, which review sees, and a test that no longer needs it lowers it.
  */
-export const networkTests = 1
+export const networkTests = 0
 
 /**
  * The markers a Rust test that needs the network carries: `#[ignore = "network"]` when it runs only on request, or a

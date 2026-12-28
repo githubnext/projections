@@ -1,30 +1,14 @@
-import {
-  Component,
-  Fragment,
-  use,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ErrorInfo,
-  type HTMLAttributes,
-  type ReactNode,
-} from 'react'
+import {Fragment, use, useEffect, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode} from 'react'
 import {BreakableText} from './breakable.js'
 import {type ChangeStatus, proseSpans} from '@githubnext/projections-schemas'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {
-  changedValue,
-  identifier,
-  keyed,
-  variedBeyond,
-  variedBeyondLabel,
-  type EntityChange,
-} from '@githubnext/projections-renderer-sdk/presentation'
+import {changedValue, identifier, keyed, variedBeyond, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {arrowHead, arrowHeadLength, arrowHeadStyle} from '../arrowhead.js'
 import {LegendContext} from './legend-context.js'
 import {surfaceMark} from '../surfaces.js'
-import {shownStatusParts, statusLabels, statusParts, type StatusPart} from '../emphasis.js'
+import {statusLine, statusMessageIds, statusParts, type StatusPart} from '../emphasis.js'
+import {inKitWords, useKitMessage, useKitMessages} from './messages.js'
+import {StatusText, VariedMarker} from './status-text.js'
 import {Icon, SvgIcon} from './icons.js'
 import {statusIconTop, svgIcon, svgIconGap, svgPartGap, svgWordAdvance, type StatusChange} from '../svg-status.js'
 import {FittedStatus} from './fitted-status.js'
@@ -49,17 +33,18 @@ export function Badge({
   varied?: EntityChange<unknown>['varied'] | undefined
   emphasis?: number
 }) {
+  const messages = useKitMessages()
   if (emphasis <= 0) return null
   return (
     <>
       {renamed && (
-        <span className="badge renamed" style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
-          <span className="pk-label">{statusLabels.renamed}</span>
+        <span className="badge renamed" data-change-status="renamed" style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
+          <span className="pk-label">{messages[statusMessageIds.renamed]}</span>
         </span>
       )}
       {(!renamed || status !== 'unchanged') && (
-        <span className={`badge ${status}`} style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
-          <span className="pk-label">{statusLabels[status]}</span>
+        <span className={`badge ${status}`} data-change-status={status} style={{opacity: emphasis}} aria-hidden={!isAnnounced(emphasis)}>
+          <span className="pk-label">{messages[statusMessageIds[status]]}</span>
         </span>
       )}
       {variedBeyond({status, varied}) && <VariedMarker emphasis={emphasis} />}
@@ -68,92 +53,32 @@ export function Badge({
 }
 
 /**
- * The volatile marker: a `modified` change with a volatile value beyond its
- * tolerance (the SDK's `variedBeyond`) shows the `varied` icon beside its
- * status. It is neutral, in the text color rather than a change color,
- * and named for assistive technology ("Volatile field changed beyond
- * tolerance"). It fades with the status it accompanies. Draws nothing for any
- * other change, so an item that varied only within tolerance stays unchanged.
- */
-export function VariedMarker({emphasis = 1, change}: {emphasis?: number; change?: StatusChange}) {
-  if (!isDrawn(emphasis) || (change && !variedBeyond(change))) return null
-  return (
-    <span
-      className="pk-varied"
-      data-varied="beyond"
-      role="img"
-      aria-label={variedBeyondLabel}
-      title={variedBeyondLabel}
-      style={{opacity: Math.min(1, emphasis)}}
-      aria-hidden={!isAnnounced(emphasis) || undefined}
-    >
-      <Icon name="varied" />
-    </span>
-  )
-}
-
-/**
- * A change's status as an icon and a word per part (Added, Renamed and
- * Modified, …), tinted with the change color, so status never rests on color
- * alone. Fades with `emphasis` and is empty at 0 (laid out unseen with `reserve`). `boxed` gives each word its
- * own box (`.pk-status-word`), which a footer strip ends in an ellipsis where its parts don't fit, the whole status
- * its tooltip.
- */
-function StatusText({
-  change,
-  emphasis,
-  boxed = false,
-  reserve = false,
-}: {
-  change: StatusChange
-  emphasis: number
-  boxed?: boolean
-  reserve?: boolean
-}) {
-  const {parts, drawn} = shownStatusParts(change, emphasis, reserve)
-  if (!parts.length) return null
-  return (
-    <span
-      className="pk-status-text"
-      // Reserved while not drawn: laid out unseen, so a status that wraps keeps its height as it fades.
-      style={drawn ? {opacity: Math.min(1, emphasis)} : {visibility: 'hidden'}}
-      aria-hidden={!drawn || !isAnnounced(emphasis)}
-      // A footer's words may end in an ellipsis (status.css): its whole status is its tooltip.
-      {...(boxed && drawn ? {title: parts.map(part => part.label).join(', ')} : {})}
-    >
-      {parts.map(part => (
-        <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status}>
-          <Icon name={part.icon} />
-          <span className={boxed ? 'pk-status-word pk-label' : 'pk-label'}>{part.label}</span>
-        </span>
-      ))}
-      {variedBeyond(change) && <VariedMarker />}
-    </span>
-  )
-}
-
-/**
  * A change-status strip at the bottom of an item (a card, chip, tile or row).
  * Its height is always reserved, for unchanged items too and at every
  * progress, so status appearing or fading never moves anything. It shows the
  * status (see `StatusText`) while the change is emphasized: empty at both
- * endpoints and with highlighting off. `children` follow the status in the strip, such as a domain's own verdict on
- * the change; give them the same fade.
+ * endpoints and with highlighting off. `status` words the change in its domain's own words (see `StatusPart`), such as
+ * a decision record's `Superseded`, in the hue of the change it stands for; the generic words otherwise. Either way it
+ * is one icon and one string.
+ * `children` follow the status in the strip, such as a domain's own verdict on the change; give them the same fade.
  */
 export function ChangeFooter({
   change,
   emphasis,
+  status,
   className,
   children,
 }: {
   change: StatusChange
   emphasis: number
+  /** The domain's own wording of this change, one icon and one string (see `StatusPart`); the generic wording otherwise. */
+  status?: StatusPart | undefined
   className?: string
   children?: ReactNode
 }) {
   return (
     <div className={`pk-change-footer${className ? ` ${className}` : ''}`} data-change-footer="" {...surfaceMark('band')}>
-      <StatusText change={change} emphasis={emphasis} boxed />
+      <StatusText change={change} emphasis={emphasis} worded={status && [status]} boxed />
       {children}
     </div>
   )
@@ -189,17 +114,22 @@ export function ChangeGlyph({
   description?: string | undefined
   className?: string
 }) {
-  const parts = isDrawn(emphasis) ? statusParts(change) : []
-  const words = parts.length ? (description ?? parts.map(part => part.label).join(', ')) : undefined
+  const messages = useKitMessages()
+  const line = isDrawn(emphasis) ? statusLine(statusParts(change, messages), messages) : undefined
+  const words = line ? (description ?? line.label) : undefined
   return (
     <span className={`pk-change-glyph${className ? ` ${className}` : ''}`} data-change-footer="" title={words} {...surfaceMark('status')}>
-      {words && (
-        <span className="pk-status-text" style={{opacity: Math.min(1, emphasis)}} aria-hidden={!isAnnounced(emphasis)}>
-          {parts.slice(-1).map(part => (
-            <span key={part.status} className={`pk-status-part ${part.status}`} data-change-status={part.status} aria-hidden="true">
-              <Icon name={part.icon} />
-            </span>
-          ))}
+      {line && words && (
+        <span
+          className="pk-status-text"
+          // Marked where its words are, for assistive technology, beside its icon.
+          data-change-status={line.status}
+          style={{opacity: Math.min(1, emphasis)}}
+          aria-hidden={!isAnnounced(emphasis)}
+        >
+          <span className={`pk-status-part ${line.status}`} aria-hidden="true">
+            <Icon name={line.icon} />
+          </span>
           <span className="sr-only">{words}</span>
         </span>
       )}
@@ -288,7 +218,13 @@ export function SvgChangeStatus({
    */
   lines?: number | undefined
 }) {
-  const parts = isDrawn(emphasis) ? (worded ?? statusParts(change)) : []
+  const messages = useKitMessages()
+  const varied = useKitMessage('status.varied-beyond-tolerance')
+  // One icon and one string, however many parts the change is worded in (`statusLine`): the domain's own wording, with
+  // the words the kit gave it in the renderer's, else the kit's words.
+  const domain = worded && inKitWords(worded, messages)
+  const shown = isDrawn(emphasis) ? statusLine(domain ?? statusParts(change, messages), messages) : undefined
+  const parts = shown ? [shown] : []
   const word = useRef<SVGTextElement | null>(null)
   // The font the words are drawn in, read once painted (and kept for the next status); until then words are
   // estimated at the label metrics' average advance.
@@ -369,8 +305,8 @@ export function SvgChangeStatus({
         )
       })}
       {marker && (
-        <g className="pk-varied" data-varied="beyond" role="img" aria-label={variedBeyondLabel}>
-          <title>{variedBeyondLabel}</title>
+        <g className="pk-varied" data-varied="beyond" role="img" aria-label={varied}>
+          <title>{varied}</title>
           <SvgIcon name="varied" x={start + total - svgIcon} y={statusIconTop(y)} size={svgIcon} />
         </g>
       )}
@@ -446,12 +382,13 @@ export function NameLine({children, badges, className}: {children: ReactNode; ba
  * A domain renderer's empty state, announced as a status: `title` as its heading (`No visible entities` by default)
  * and `children` explaining why, for example that a search matched nothing.
  */
-export function EmptyDomain({title = 'No visible entities', children}: {title?: string; children: ReactNode}) {
+export function EmptyDomain({title, children}: {title?: string; children: ReactNode}) {
   // It says so in place of a picture: it draws nothing.
   useDrawnPart(nothingDrawn)
+  const untitled = useKitMessage('empty.no-visible-entities')
   return (
     <div className="empty-state" role="status">
-      <h3>{title}</h3>
+      <h3>{title ?? untitled}</h3>
       <p>{children}</p>
     </div>
   )
@@ -488,13 +425,19 @@ export function StatusNotice({children, className}: {children: ReactNode; classN
  * Distinct entity kinds, as a legend the host draws once beside every pane.
  * Outside a kit renderer it draws them as compact chips.
  */
-export function KindLegend({kinds, label = 'Entity kinds'}: {kinds: readonly string[]; label?: string}) {
+export function KindLegend({kinds, label: named}: {kinds: readonly string[]; label?: string}) {
   const report = use(LegendContext)
+  const unnamed = useKitMessage('legend.entity-kinds')
+  const label = named ?? unnamed
   const key = JSON.stringify([label, kinds])
   useEffect(() => {
     if (!report) return undefined
     const [title, items] = JSON.parse(key) as [string, string[]]
-    report({title, items: items.slice(0, rendererLimits.legendItems).map(kind => ({label: kind.slice(0, rendererLimits.legendLabel)}))})
+    // The protocol takes a title of 1 to `legendLabel` characters: a renderer's empty word for it leaves it out.
+    report({
+      ...(title ? {title: title.slice(0, rendererLimits.legendLabel)} : {}),
+      items: items.slice(0, rendererLimits.legendItems).map(kind => ({label: kind.slice(0, rendererLimits.legendLabel)})),
+    })
     return () => report({items: []})
   }, [report, key])
   if (report || !kinds.length) return null
@@ -538,39 +481,5 @@ export function EdgeArrowMarker({id, color, highlight = false}: {id: string; col
   )
 }
 
-interface BoundaryProps {
-  children: ReactNode
-  /** Clears a caught failure when it changes, for example when the host sends a new document. */
-  resetKey: unknown
-  onError?: ((message: string) => void) | undefined
-}
-
-/** Contains a presentation failure and reports it; the host's table and text views stay available. */
-export class RendererBoundary extends Component<BoundaryProps, {error: string | null; resetKey: unknown}> {
-  /** The caught failure's message, or `null` while the children render; the `resetKey` it was caught under. */
-  override state = {error: null as string | null, resetKey: this.props.resetKey}
-  /** Keeps a thrown error's message (or its string form, for a non-`Error`) to show in place of the children. */
-  static getDerivedStateFromError(error: unknown) {
-    return {error: error instanceof Error ? error.message : String(error)}
-  }
-  /** Clears a caught failure when `resetKey` changes, so the children render again. */
-  static getDerivedStateFromProps(props: BoundaryProps, state: {error: string | null; resetKey: unknown}) {
-    return props.resetKey === state.resetKey ? null : {error: null, resetKey: props.resetKey}
-  }
-  /** Reports the failure's message through `onError`, if given. */
-  override componentDidCatch(error: Error, _info: ErrorInfo) {
-    this.props.onError?.(error.message || String(error))
-  }
-  /** The children, or after a failure an alert with its message that points to the host's table and text views. */
-  override render() {
-    return this.state.error ? (
-      <div className="error-state" role="alert">
-        <h3>This presentation could not be rendered</h3>
-        <p>{this.state.error}</p>
-        <p>The host's table and text views remain available.</p>
-      </div>
-    ) : (
-      this.props.children
-    )
-  }
-}
+export {RendererBoundary} from './renderer-boundary.js'
+export {VariedMarker} from './status-text.js'

@@ -8,7 +8,9 @@ use crate::{browser, extractors, runtime::Runner, workspace};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
+mod charts;
 pub(crate) mod dotnet;
+pub(crate) mod go;
 pub(crate) mod lockfiles;
 mod lookup;
 mod needs;
@@ -59,7 +61,7 @@ fn projection(
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
     items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
-    items.extend(dotnet::nuget_need(root, definition).map(|message| item("fail", "NuGet", message)));
+    items.extend(dotnet::nuget_need(root, definition).map(|(status, message)| item(status, "NuGet", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
     items.extend(lockfiles::unsupported(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
@@ -67,6 +69,7 @@ fn projection(
             .into_iter()
             .map(|message| item("fail", "Extractor tools", message)),
     );
+    items.extend(charts::missing(&project, definition).map(|message| item("fail", "Chart dependencies", message)));
     items.extend(network(definition));
     items.extend(renderer::items(root, definition));
     if let Some(builtin) = crate::artifact::definition_builtin(definition) {

@@ -4,7 +4,7 @@
 //! unresolved rather than given the default.
 
 use crate::application::{self, Application, GlobalPrefix, Setting, Unread, bootstraps, owner};
-use crate::controllers::{NEST_CORE, Nest};
+use crate::controllers::{Enhancers, NEST_CORE, Nest};
 use crate::modules::{module_paths, registers};
 use crate::routes::Unresolved;
 use crate::scan::Call;
@@ -24,6 +24,8 @@ fn unresolved(application: &str, (file, call): Located<'_>, reason: &str) -> Unr
         controller: None,
         handler: None,
         method: None,
+        paths: Vec::new(),
+        enhancers: Enhancers::default(),
     }
 }
 
@@ -148,7 +150,11 @@ impl Routing<'_> {
             .files
             .iter()
             .zip(&core)
-            .flat_map(|(file, core)| file.scanned.calls.iter().map(move |call| ((file, call), core)))
+            .flat_map(|(file, core)| {
+                // NestJS's own `this.config.setGlobalPrefix(prefix)`, inside its `setGlobalPrefix`, configures no application.
+                let configuring = |call: &&Call| !application::not_on_an_application(&file.scanned, call);
+                file.scanned.calls.iter().filter(configuring).map(move |call| ((file, call), core))
+            })
             .collect();
         let owners: Vec<Option<usize>> = calls.iter().map(|((file, _), _)| owner(&applications, &file.path)).collect();
         let mut unread = Vec::new();

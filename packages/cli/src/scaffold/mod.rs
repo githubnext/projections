@@ -2,7 +2,7 @@
 //! agent skill. Each part is optional and separate:
 //!
 //! - an extractor: a starter program in the project's own toolchain (Node,
-//!   Python, Go or Swift, never assumed), a built-in extractor or an existing command;
+//!   Python, Java, Go or Swift, never assumed), a built-in extractor or an existing command;
 //! - a renderer: a built-in one (`graph` by default) or a custom renderer, an
 //!   ordinary TypeScript, Vite and React package using the renderer SDK and kit;
 //! - a comparator, rarely needed: a starter comparator file and the tests beside it.
@@ -13,8 +13,7 @@ use crate::artifact;
 use anyhow::{Context, Result, bail, ensure};
 use serde_json::{Value, json};
 use std::{
-    fs::{self, OpenOptions},
-    io::{self, Write},
+    fs,
     path::{Path, PathBuf},
 };
 
@@ -27,6 +26,8 @@ pub use package::{
 #[cfg(test)]
 use package::{checkout_for, local_tarball};
 use parts::Draft;
+use write::creatable;
+pub(crate) use write::create;
 
 pub use matching_sdk::{Install, LocalSdk, MatchingSdk, SHIPPED_PACKAGES, matching_sdk, this_matching_sdk};
 
@@ -34,10 +35,12 @@ mod matching_sdk;
 mod package;
 mod parts;
 mod sources;
+mod write;
 
 const EXTRACT_NODE: &str = include_str!("../../templates/extract.mjs");
 const EXTRACT_PYTHON: &str = include_str!("../../templates/extract.py");
 const EXTRACT_GO: &str = include_str!("../../templates/extract.go");
+const EXTRACT_JAVA: &str = include_str!("../../templates/Extract.java");
 const EXTRACT_SWIFT: &str = include_str!("../../templates/extract.swift");
 const COMPARATOR: &str = include_str!("../../templates/starter.comparator.yaml");
 const COMPARATOR_TESTS: &str = include_str!("../../templates/starter.comparator.test.yaml");
@@ -68,6 +71,8 @@ const COMPILED_STARTER_TIMEOUT_MS: u64 = 120_000;
 pub enum Language {
     Node,
     Python,
+    /// A Java program run by Java's source launcher, with the Java extractor SDK the runner puts on its class path.
+    Java,
     Go,
     /// A Swift script, which speaks the extractor protocol itself: Swift has no extractor SDK yet.
     Swift,
@@ -78,6 +83,7 @@ impl Language {
         match self {
             Self::Node => "extract.mjs",
             Self::Python => "extract.py",
+            Self::Java => "Extract.java",
             Self::Go => "extract.go",
             Self::Swift => "extract.swift",
         }
@@ -86,6 +92,8 @@ impl Language {
         match self {
             Self::Node => json!(["node", program]),
             Self::Python => json!(["python3", program]),
+            // The JDK warns once that the SDK's Java 22 classes call the operating system: the flag says it may.
+            Self::Java => json!(["java", "--enable-native-access=ALL-UNNAMED", program]),
             Self::Go => json!(["go", "run", program]),
             Self::Swift => json!(["swift", program]),
         }
@@ -99,7 +107,7 @@ impl Language {
     /// which Windows needs).
     fn execution(self) -> Option<Value> {
         match self {
-            Self::Node | Self::Python => None,
+            Self::Node | Self::Python | Self::Java => None,
             Self::Go => Some(json!({
                 "environment": ["HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "XDG_CACHE_HOME", "XDG_CONFIG_HOME", "GOPATH", "GOCACHE", "GOMODCACHE"],
                 "timeoutMs": COMPILED_STARTER_TIMEOUT_MS,
@@ -114,6 +122,7 @@ impl Language {
         match self {
             Self::Node => EXTRACT_NODE,
             Self::Python => EXTRACT_PYTHON,
+            Self::Java => EXTRACT_JAVA,
             Self::Go => EXTRACT_GO,
             Self::Swift => EXTRACT_SWIFT,
         }
@@ -176,6 +185,8 @@ pub fn detect_language(root: &Path) -> Option<Language> {
         .any(|name| exists(name))
     {
         Some(Language::Python)
+    } else if ["pom.xml", "build.gradle", "build.gradle.kts"].iter().any(|name| exists(name)) {
+        Some(Language::Java)
     } else if exists("go.mod") {
         Some(Language::Go)
     } else if exists("Package.swift") {
@@ -233,37 +244,15 @@ fn fill(template: &str, values: &[(&str, &str)]) -> String {
     })
 }
 
-/// Creates `relative` under `root` (and its parents), refusing symlinked
-/// directories and existing files.
-pub(crate) fn create(root: &Path, relative: &str, contents: impl AsRef<[u8]>) -> Result<()> {
-    let mut path = root.to_path_buf();
-    let parts: Vec<_> = relative.split('/').collect();
-    for part in &parts[..parts.len() - 1] {
-        path.push(part);
-        match fs::create_dir(&path) {
-            Ok(()) => (),
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
-            Err(error) => return Err(error).with_context(|| format!("Cannot create {relative}")),
-        }
-        let metadata = fs::symlink_metadata(&path)?;
-        ensure!(
-            metadata.is_dir() && !metadata.is_symlink(),
-            "{} must be a directory, not a symlink",
-            path.display()
-        );
-    }
-    path.push(parts[parts.len() - 1]);
-    OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .with_context(|| format!("Cannot create {relative}"))?
-        .write_all(contents.as_ref())?;
-    Ok(())
-}
-
 fn exists(root: &Path, relative: &str) -> bool {
     fs::symlink_metadata(root.join(relative)).is_ok()
+}
+
+/// Whether one of two relative paths is inside the other, so both can't be files. Letter case aside, since Windows and
+/// macOS take `.GITHUB` and `.github` for one folder: a path elsewhere only in case is in the way there too.
+fn nested(one: &str, other: &str) -> bool {
+    let (one, other) = (one.to_lowercase(), other.to_lowercase());
+    one.starts_with(&format!("{other}/")) || other.starts_with(&format!("{one}/"))
 }
 
 /// Writes or updates the agent skill. Agents load it by its description.
@@ -318,8 +307,10 @@ fn read_definition(path: &Path) -> Result<Value> {
 
 /// Scaffolds what `options` asks for, creating a projection or adding parts to an
 /// existing one. Files are never overwritten: if any file a part needs exists,
-/// nothing is written. An existing definition only gets the fields of the parts
-/// added. The skill is updated if Projections wrote it, else kept.
+/// nothing is written. Every argument, `--skills-dir` included, is checked before
+/// anything is written, so an error leaves the working tree as it was. An
+/// existing definition only gets the fields of the parts added. The skill is
+/// updated if Projections wrote it, else kept.
 pub fn init(options: Options) -> Result<Report> {
     // A built-in renderer must be one this executable ships, when it embeds them.
     if let Some(Renderer::Builtin(builtin)) = &options.renderer {
@@ -335,6 +326,11 @@ pub fn init(options: Options) -> Result<Report> {
         crate::project::directories().contains(&options.definition_directory),
         "--definition-directory must be .github/projections or .projections"
     );
+    let skill_file = if options.skills.skip {
+        None
+    } else {
+        Some(crate::skill::install::check(root, &options.skills)?)
+    };
     let mut report = Report::default();
     let Some(id) = options.id.as_deref() else {
         skill(root, &options.skills, &mut report)?;
@@ -416,15 +412,35 @@ pub fn init(options: Options) -> Result<Report> {
             conflicts.join(", ")
         );
     }
-    for (path, contents) in &files {
-        create(root, path, contents)?;
-        report.created.push(path.clone());
+    if let Some(skill_file) = &skill_file {
+        let mut planned = files
+            .iter()
+            .map(|(path, _)| path)
+            .chain(copies.iter().map(|(path, _)| path))
+            .chain((!existing).then_some(&definition_path));
+        if let Some(path) = planned.find(|path| nested(skill_file, path)) {
+            bail!(
+                "The skill would go at {skill_file}, in the way of {path}, which init writes, so nothing was written. Choose another --skills-dir"
+            );
+        }
     }
-    for (path, source) in &copies {
-        let contents = fs::read(source).with_context(|| format!("Cannot read {}", source.display()))?;
-        create(root, path, &contents)?;
-        report.created.push(path.clone());
+    // Every folder on the way to a file init writes is one `create` can make or go into.
+    let planned = files
+        .iter()
+        .map(|(path, _)| path)
+        .chain(copies.iter().map(|(path, _)| path))
+        .chain((!existing).then_some(&definition_path));
+    for path in planned {
+        creatable(root, path)?;
     }
+    // Everything that can fail is read or rendered before the first write.
+    let copies = copies
+        .into_iter()
+        .map(|(path, source)| {
+            let contents = fs::read(&source).with_context(|| format!("Cannot read {}", source.display()))?;
+            Ok((path, contents))
+        })
+        .collect::<Result<Vec<_>>>()?;
     // An existing definition keeps its indentation and field order.
     let current = if existing {
         fs::read_to_string(root.join(&definition_path)).ok()
@@ -432,6 +448,14 @@ pub fn init(options: Options) -> Result<Report> {
         None
     };
     let serialized = crate::json_text::render(&definition, current.as_deref(), &crate::json_text::DEFINITION_ORDER)?;
+    for (path, contents) in &files {
+        create(root, path, contents)?;
+        report.created.push(path.clone());
+    }
+    for (path, contents) in &copies {
+        create(root, path, contents)?;
+        report.created.push(path.clone());
+    }
     if existing {
         fs::write(root.join(&definition_path), serialized)?;
         report.updated.push(definition_path);

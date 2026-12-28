@@ -1,14 +1,14 @@
 //! Which servers a repository can be projected for without asking anyone: what `projections explore` proposes. A
 //! project is an MCP server when it depends on an MCP SDK or publishes a server manifest (`server.json`), and it is
 //! proposed only where a stdio entry point that runs the repository's own code can be identified: a server its MCP
-//! client configuration starts from the repository, a Node package's committed `bin`, or a Python package's script run
-//! with uv.
+//! client configuration starts from the repository, the committed `bin` of a Node package whose own sources start a
+//! stdio server, or a Python package's script run with uv.
 
 mod commands;
 mod packages;
 
 use crate::launch::{CONFIGURATION_FILES, parse_jsonc, servers, stdio_entry};
-use commands::{names_a_path, runs_a_project, runs_code, working_directory};
+use commands::{names_a_path, node_scripts, runs_a_project, runs_code, working_directory};
 use packages::{node_bin, python_script};
 use regex::Regex;
 use serde_json::{Value, json};
@@ -32,6 +32,16 @@ pub struct EntryPoint {
     pub inputs: Value,
     /// The file it was identified from, project-relative.
     pub file: String,
+    /// The project-relative scripts it runs with `node`, when it runs any: a Node package's `bin`, or the modules a
+    /// configuration's `node` command preloads, then its entry script. What they import must be there at every
+    /// revision.
+    pub scripts: Vec<String>,
+    /// Whether its `node` command preloads a TypeScript loader (`--import tsx`), which resolves an import of a source's
+    /// output (`./x.js`) to the source (`x.ts`).
+    pub remaps: bool,
+    /// The `exports` conditions its `node` command adds (`--conditions=development`, `-C development`), which Node
+    /// resolves a package's `exports` with beside its own.
+    pub conditions: Vec<String>,
 }
 
 /// The TypeScript packages that make a Node package an MCP server.
@@ -139,8 +149,9 @@ pub fn signals(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<S
 }
 
 /// The stdio servers among `files` that run the repository's own code: those the project's MCP client configurations
-/// start from it, else each Node package's committed `bin` and each uv-managed Python package's script, of a package
-/// that depends on an MCP SDK. Nothing when the project has no [`signals`].
+/// start from it, else each Node package's committed `bin` (where the package's own sources start a stdio server) and
+/// each uv-managed Python package's script, of a package that depends on an MCP SDK. Nothing when the project has no
+/// [`signals`].
 pub fn entry_points(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<EntryPoint> {
     if signals(files, read).is_empty() {
         return vec![];
@@ -188,6 +199,9 @@ fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<En
                     name: name.clone(),
                     inputs: json!({"configuration": {"file": file, "server": name}}),
                     file: file.to_owned(),
+                    scripts: node_scripts(entry.command, &entry.arguments, &directory, files, read),
+                    remaps: commands::typescript_loader(entry.command, &entry.arguments),
+                    conditions: commands::node_conditions(entry.command, &entry.arguments),
                 });
             }
         }
@@ -199,6 +213,9 @@ fn configured(files: &[String], read: &dyn Fn(&str) -> Option<String>) -> Vec<En
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
+
+    /// A source that starts a stdio server with the TypeScript SDK.
+    const STDIO: &str = "import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';\n";
 
     fn project(files: &[(&str, &str)]) -> (Vec<String>, BTreeMap<String, String>) {
         let texts: BTreeMap<String, String> = files.iter().map(|(file, text)| ((*file).to_owned(), (*text).to_owned())).collect();
@@ -246,6 +263,9 @@ mod tests {
             name: name.into(),
             inputs: json!({"configuration": {"file": ".vscode/mcp.json", "server": name}}),
             file: ".vscode/mcp.json".into(),
+            scripts: vec![],
+            remaps: false,
+            conditions: vec![],
         };
         assert_eq!(found, [entry("built"), entry("notes")]);
     }
@@ -263,6 +283,74 @@ mod tests {
             .len()
         };
         assert_eq!(configured("${workspaceFolder}/servers/notes"), 1);
+        // The scripts `node` runs, which explore follows for what they import: a preload, then the entry script, never
+        // an option's value or the arguments after it.
+        let (listed, texts) = project(&[
+            ("package.json", manifest),
+            ("servers/notes/server.mjs", ""),
+            ("servers/notes/setup.cjs", ""),
+            ("servers/notes/preload.js", ""),
+            ("servers/notes/notes.txt", ""),
+            ("servers/notes/other.mjs", ""),
+            (
+                ".vscode/mcp.json",
+                r#"{"servers": {"notes": {"command": "node", "args": ["--require", "./setup.cjs", "--conditions", "other.mjs", "--enable-source-maps", "server.mjs", "other.mjs"], "cwd": "servers/notes"}}}"#,
+            ),
+        ]);
+        let scripted = entry_points(&listed, &|file| texts.get(file).cloned());
+        assert_eq!(scripted[0].scripts, ["servers/notes/setup.cjs", "servers/notes/server.mjs"]);
+        let scripts = |arguments: &[&str]| commands::node_scripts("node", arguments, "servers/notes/", &listed, &|_| None);
+        assert_eq!(
+            scripts(&["--import=./setup.cjs", "--", "server.mjs"]),
+            ["servers/notes/setup.cjs", "servers/notes/server.mjs"]
+        );
+        assert!(scripts(&["-e", "1", "server.mjs"]).is_empty());
+        // `--require` resolves as CommonJS does; an option's value is skipped however it is spelled.
+        assert_eq!(
+            scripts(&["--require", "./preload", "--diagnostic-dir", "notes.txt", "server.mjs"]),
+            ["servers/notes/preload.js", "servers/notes/server.mjs"]
+        );
+        assert_eq!(scripts(&["-r", "dotenv/config", "server.mjs"]), ["servers/notes/server.mjs"]);
+        // A preload above where it runs is matched as the path it names, and one that leaves the project isn't one.
+        let mut wider = listed.clone();
+        wider.extend(
+            [
+                "servers/setup.js",
+                "servers/notes/hook/package.json",
+                "servers/notes/hook/start.cjs",
+            ]
+            .map(str::to_owned),
+        );
+        let above = commands::node_scripts("node", &["--require", "../setup", "server.mjs"], "servers/notes/", &wider, &|_| {
+            None
+        });
+        assert_eq!(above, ["servers/setup.js", "servers/notes/server.mjs"]);
+        let outside = commands::node_scripts("node", &["-r", "../../../setup", "server.mjs"], "servers/notes/", &wider, &|_| None);
+        assert_eq!(outside, ["servers/notes/server.mjs"]);
+        // An ES module's preload is a URL, its query and fragment aside.
+        let queried = commands::node_scripts(
+            "node",
+            &["--import", "./setup.cjs?v=1", "server.mjs"],
+            "servers/notes/",
+            &wider,
+            &|_| None,
+        );
+        assert_eq!(queried, ["servers/notes/setup.cjs", "servers/notes/server.mjs"]);
+        // An entry script or preload above where it runs is the file it names.
+        let parent = commands::node_scripts(
+            "node",
+            &["--import", "../setup.js", "../setup.js"],
+            "servers/notes/",
+            &wider,
+            &|_| None,
+        );
+        assert_eq!(parent, ["servers/setup.js", "servers/setup.js"]);
+        // A directory preload loads the `main` its committed manifest names.
+        let main = |file: &str| (file == "servers/notes/hook/package.json").then(|| r#"{"main": "start.cjs"}"#.to_owned());
+        let hooked = commands::node_scripts("node", &["--require", "./hook", "server.mjs"], "servers/notes/", &wider, &main);
+        assert_eq!(hooked, ["servers/notes/hook/start.cjs", "servers/notes/server.mjs"]);
+        assert!(scripts(&["notes.txt"]).is_empty());
+        assert!(commands::node_scripts("deno", &["server.mjs"], "servers/notes/", &listed, &|_| None).is_empty());
         assert_eq!(configured("servers/notes"), 1);
         assert_eq!(configured("servers"), 0);
         assert_eq!(configured("${userHome}/notes"), 0);
@@ -279,7 +367,7 @@ mod tests {
                 r#"{"name": "@acme/notes", "dependencies": {"@modelcontextprotocol/sdk": "^1"},
                 "bin": {"notes-cli": "./cli.js", "notes": "./server.js"}}"#,
             ),
-            ("servers/notes/server.js", ""),
+            ("servers/notes/server.js", STDIO),
             ("servers/notes/cli.js", ""),
             ("web/package.json", r#"{"dependencies": {"react": "^19"}, "bin": "x.js"}"#),
             ("web/x.js", ""),
@@ -289,6 +377,7 @@ mod tests {
             node[0].inputs,
             json!({"command": ["node", "server.js"], "directory": "servers/notes"})
         );
+        assert_eq!(node[0].scripts, ["servers/notes/server.js"]);
         let python = found(&[
             (
                 "pyproject.toml",
@@ -297,6 +386,98 @@ mod tests {
             ("uv.lock", ""),
         ]);
         assert_eq!(python[0].inputs, json!({"command": ["uv", "run", "notes-server"]}));
+    }
+
+    #[test]
+    fn a_bin_is_proposed_only_where_its_own_package_starts_a_stdio_server() {
+        let sdk = r#"{"dependencies": {"@modelcontextprotocol/sdk": "^1"}, "bin": "./bin/app"}"#;
+        let bins = |files: &[(&str, &str)]| -> Vec<String> {
+            found(files)
+                .into_iter()
+                .map(|entry| entry.inputs["directory"].as_str().unwrap_or_default().to_owned())
+                .collect()
+        };
+        // An application that serves MCP over HTTP, and a package that only connects to servers (its tests start a
+        // stdio one), as in n8n: neither bin is a stdio server.
+        let http = "import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\n\
+            import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';\n";
+        let client = "import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';\n";
+        let application = [
+            ("packages/cli/package.json", sdk),
+            ("packages/cli/bin/app", "require('../dist/index');\n"),
+            ("packages/cli/src/mcp/mcp.controller.ts", http),
+            ("packages/cli/src/__tests__/fixtures/server.mjs", STDIO),
+            ("packages/cli/src/stdio.test.ts", STDIO),
+            ("packages/cli/plugins/stdio/package.json", r#"{"name": "plugin"}"#),
+            ("packages/cli/plugins/stdio/index.ts", STDIO),
+            ("packages/agents/package.json", sdk),
+            ("packages/agents/bin/app", ""),
+            ("packages/agents/src/client.ts", client),
+            ("packages/agents/test/fixtures/server.mjs", STDIO),
+            ("packages/agents/test.js", STDIO),
+            // FastMCP and mcp-framework servers given an HTTP transport.
+            ("packages/stream/package.json", sdk),
+            ("packages/stream/bin/app", ""),
+            (
+                "packages/stream/src/index.ts",
+                "import { FastMCP } from \"fastmcp\";\nserver.start({ transportType: \"httpStream\", httpStream: { port: 8080 } });\n",
+            ),
+            ("packages/sse/package.json", sdk),
+            ("packages/sse/bin/app", ""),
+            (
+                "packages/sse/src/index.ts",
+                "import { FastMCP } from 'fastmcp';\nserver.start({ transportType: 'sse' });\n",
+            ),
+            ("packages/http/package.json", sdk),
+            ("packages/http/bin/app", ""),
+            (
+                "packages/http/src/index.ts",
+                "import { MCPServer } from \"mcp-framework\";\nnew MCPServer({ transport: { type: \"http-stream\" } }).start();\n",
+            ),
+        ];
+        assert!(bins(&application).is_empty());
+        // A package whose own sources, or whose bin, start one is proposed.
+        let mut servers = application.to_vec();
+        servers.extend([
+            ("packages/browser/package.json", sdk),
+            ("packages/browser/bin/app", ""),
+            ("packages/browser/src/server.ts", STDIO),
+            ("packages/notes/package.json", sdk),
+            ("packages/notes/bin/app", STDIO),
+            ("packages/fast/package.json", sdk),
+            ("packages/fast/bin/app", ""),
+            ("packages/fast/src/index.ts", "server.start({ transportType: \"stdio\" });\n"),
+            // FastMCP started with no options, or with options that name no transport, serves stdio.
+            ("packages/bare/package.json", sdk),
+            ("packages/bare/bin/app", ""),
+            (
+                "packages/bare/src/index.ts",
+                "import { FastMCP } from \"fastmcp\";\nconst server = new FastMCP({ name: \"bare\" });\nserver.start();\n",
+            ),
+            ("packages/options/package.json", sdk),
+            ("packages/options/bin/app", ""),
+            (
+                "packages/options/src/index.ts",
+                "import { FastMCP } from \"fastmcp\";\nserver.start({ ping: { enabled: false } });\n",
+            ),
+            ("packages/framework/package.json", sdk),
+            ("packages/framework/bin/app", ""),
+            (
+                "packages/framework/src/index.ts",
+                "import { MCPServer } from \"mcp-framework\";\nnew MCPServer().start();\n",
+            ),
+        ]);
+        assert_eq!(
+            bins(&servers),
+            [
+                "packages/bare",
+                "packages/browser",
+                "packages/fast",
+                "packages/framework",
+                "packages/notes",
+                "packages/options"
+            ]
+        );
     }
 
     #[test]

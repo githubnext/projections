@@ -3,7 +3,16 @@ import {mkdtempSync, mkdirSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 import {test} from 'node:test'
-import {allChecks, checkTitles, ProbeUnanswered, runChecks, selectedChecks} from '../dist/src/index.js'
+import {
+  allChecks,
+  behaviorChecks,
+  checkGroups,
+  checkTitles,
+  lookChecks,
+  ProbeUnanswered,
+  runChecks,
+  selectedChecks,
+} from '../dist/src/index.js'
 import {checkFailures, connectInspector, samples, scenarioKeys} from '../dist/playwright/index.js'
 import {StageRecord, bounded, stageLiveness} from '../dist/playwright/bounded.js'
 
@@ -54,6 +63,7 @@ function fakeDriver(
   {
     clipped = [],
     drawn = [],
+    presents = {},
     capabilities = {},
     opening = () => ({viewport: {width: 1280, height: 650}, canvases: []}),
     overflow = () => ({scrollWidth: 300, clientWidth: 300, offenders: []}),
@@ -61,7 +71,17 @@ function fakeDriver(
 ) {
   const loads = []
   let mode
-  const sample = (id, paint) => ({key: id, id, box: [0, 0, 10, 10], opacity: 1, paint, text: id, parts: [], categories: {}})
+  const sample = (id, paint) => ({
+    key: id,
+    id,
+    box: [0, 0, 10, 10],
+    opacity: 1,
+    paint,
+    text: id,
+    parts: [],
+    categories: {},
+    ...(presents[id] ? {aliases: presents[id]} : {}),
+  })
   return {
     loads,
     driver: {
@@ -479,6 +499,33 @@ test('quiet-endpoints reads a status word in the name of what an item relates as
   assert.match(loose.details[0], /shows "Added"/u)
 })
 
+test('quiet-endpoints reads a status word that ends a segment of an identifier the item holds as its name', async () => {
+  const setting = 'setting:MetadataConfiguration.UseFileCreationTimeForDateAdded'
+  const settings = {
+    ...extraction([]),
+    entities: [
+      {id: setting, kind: 'setting', label: 'UseFileCreationTimeForDateAdded'},
+      {id: 'setting:Library.dateadded', kind: 'setting', label: 'dateadded'},
+    ],
+  }
+  const run = async drawn => {
+    const driver = fakeDriver(['animated']).driver
+    driver.measure = async call =>
+      call === 'samples'
+        ? drawn.map(sample => ({box: [0, 0, 10, 10], opacity: 1, paint: 'plain', parts: [], categories: {}, status: [], ...sample}))
+        : []
+    const compared = {mode: 'comparison', before: settings, after: settings, comparison: {protocolVersion: 0, changes: [], steps: []}}
+    return (await runChecks(driver, compared, {checks: ['quiet-endpoints']}))[0]
+  }
+  // A code cell breaks an identifier between its segments, so its text reads "…ForDate Added": the word is the name's.
+  const named = await run([{key: setting, id: setting, text: 'UseFileCreationTimeForDate Added'}])
+  assert.equal(named.status, 'pass', named.details.join('\n'))
+  // A name that holds the letters in another word, or in lowercase, doesn't hold the status word.
+  const loose = await run([{key: 'setting:Library.dateadded', id: 'setting:Library.dateadded', text: 'dateadded Added'}])
+  assert.equal(loose.status, 'fail')
+  assert.match(loose.details[0], /shows "Added"/u)
+})
+
 test('touching fails a boxed value against its card’s frame, as well as against another box', async () => {
   const unit = (edges, touching = []) => ({unit: 'li.card', text: 20, boxes: 1, examples: [], touching, edges, mixed: []})
   const run = async units => {
@@ -648,6 +695,17 @@ test('the relationships check expects a drawn relationship between drawn entitie
   assert.equal((await run({drawn: ['a', 'b'], capabilities: {drawsRelationships: false}})).status, 'skip')
 })
 
+test('the relationships check counts a relationship a drawn card presents in its aliases, as in an unchanged comparison', async () => {
+  // Nothing changed: a card presents the relationship that puts it in its group, and draws nothing of its own for it.
+  const linked = {...extraction(['a', 'b']), relationships: [{id: 'contains:a->b', kind: 'contains', from: 'a', to: 'b'}]}
+  const unchanged = {mode: 'comparison', before: linked, after: linked, comparison: {protocolVersion: 0, changes: [], steps: []}}
+  const run = async options => (await runChecks(fakeDriver(['diff'], options).driver, unchanged, {checks: ['relationships']}))[0]
+  assert.equal((await run({drawn: ['a', 'b'], presents: {b: ['contains:a->b']}})).status, 'pass')
+  const missing = await run({drawn: ['a', 'b']})
+  assert.equal(missing.status, 'fail')
+  assert.match(missing.details[0], /data-entity-aliases/u)
+})
+
 test('the relationships check expects only the relationships the presentation draws', async () => {
   const linked = {
     mode: 'extraction',
@@ -674,8 +732,11 @@ test('the relationships check expects only the relationships the presentation dr
   assert.equal((await run(['a', 'b', 'c'], {showRelationships: false})).status, 'skip')
 })
 
-/** A stage whose renderer document measures as `elements(colorMode)`, with a small theme. */
-function styledDriver(elements, exemptions = []) {
+/**
+ * A stage whose renderer document measures as `elements(colorMode)`, with a small theme, its subtrees marked off the
+ * design system `offSystem`, and its cards set evenly on the stage.
+ */
+function styledDriver(elements, offSystem = []) {
   let colorMode = 'light'
   const tokens = mode => ({
     colors:
@@ -695,7 +756,9 @@ function styledDriver(elements, exemptions = []) {
       return {status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
     },
     async measure(call) {
-      if (call === 'styles') return {tokens: tokens(colorMode), elements: elements(colorMode), exemptions}
+      if (call === 'styles') return {tokens: tokens(colorMode), elements: elements(colorMode)}
+      if (call === 'offSystem') return offSystem
+      if (call === 'stageInsets') return {cards: 1, first: 'div.panel', insets: {top: 12, right: 12, bottom: 12, left: 12}}
       return undefined
     },
     sleep: () => Promise.resolve(),
@@ -832,14 +895,34 @@ test('stage-insets passes equal insets, names uneven ones and skips fitted drawi
   assert.equal(bare.status, 'skip')
 })
 
-test('an exempted subtree passes the styling checks and is listed with its reason', async () => {
+test('every check is a look or a behavior check, and only the look checks pass a subtree off the design system by', () => {
+  assert.deepEqual(Object.keys(checkGroups).toSorted(), [...allChecks].toSorted())
+  for (const id of allChecks) assert.ok(['look', 'behavior'].includes(checkGroups[id]), `${id} has no group`)
+  assert.deepEqual([...lookChecks, ...behaviorChecks].toSorted(), [...allChecks].toSorted())
+})
+
+test('a look check lists the subtrees off the design system it passed by, with their reasons; a behavior check does not', async () => {
   const driver = styledDriver(
-    mode => [element(0, {colors: {color: mode === 'light' ? '#111111' : '#eeeeee'}})],
-    ['div.heatmap: values are colored by magnitude'],
+    mode => [element(0, {colors: {color: mode === 'light' ? '#111111' : '#eeeeee'}}), element(1, {spacing: {'padding-top': 5}})],
+    [
+      {element: 'div.heatmap', reason: 'values are colored by magnitude'},
+      {element: 'div.swatch', reason: ''},
+    ],
   )
-  const [result] = await runChecks(driver, {mode: 'extraction', extraction: extraction(['a'])}, {checks: ['palette']})
-  assert.equal(result.status, 'pass')
-  assert.deepEqual(result.details, ['Exempt (data-projections-off-system): div.heatmap: values are colored by magnitude'])
+  const checks = ['palette', 'spacing', 'stage-insets']
+  const results = await runChecks(driver, {mode: 'extraction', extraction: extraction(['a'])}, {checks})
+  const by = Object.fromEntries(results.map(result => [result.id, result]))
+  const listed = [
+    'Exempt (data-projections-off-system): div.heatmap: values are colored by magnitude',
+    'Exempt (data-projections-off-system): div.swatch: (no reason given)',
+  ]
+  // A look check that passes lists them; one that fails lists them after what it found, once each.
+  assert.equal(by.palette.status, 'pass')
+  assert.deepEqual(by.palette.details, listed)
+  assert.equal(by.spacing.status, 'fail')
+  assert.match(by.spacing.details[0], /span\.part1 padding-top is 5px, off the space scale/u)
+  assert.deepEqual(by.spacing.details.slice(1), listed)
+  assert.deepEqual(by['stage-insets'], {...by['stage-insets'], status: 'pass', details: []})
 })
 
 test('a summary the renderer sends must count what the documents have, per kind', async () => {
@@ -1590,6 +1673,11 @@ test('status-text fails a row in view whose status words are drawn out of view',
   assert.match(pushed.details[0], /^In the diff, the added "a" is in view but its status \("Added"\) is drawn out of view/u)
   const [shown] = await runChecks(textDriver([{id: 'a', text: 'a Added'}]), subject, {checks: ['status-text']})
   assert.equal(shown.status, 'pass', shown.details.join('\n'))
+  // A renderer's own word for a status counts in a status part it marks; unmarked, a word that isn't English doesn't.
+  const [marked] = await runChecks(textDriver([{id: 'a', text: 'a Añadido', marked: ['Añadido']}]), subject, {checks: ['status-text']})
+  assert.equal(marked.status, 'pass', marked.details.join('\n'))
+  const [unmarked] = await runChecks(textDriver([{id: 'a', text: 'a Añadido'}]), subject, {checks: ['status-text']})
+  assert.equal(unmarked.status, 'fail')
 })
 
 test('status-text expects status after a step only from what that step changes, not the ends of its relationships', async () => {
@@ -1813,11 +1901,11 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
     steps: [{changes: ['a']}],
   }
   const changed = {mode: 'comparison', before: {...one, entities: []}, after: one, comparison}
-  const run = async (presented, drawn, comparisonModes = ['diff', 'animated']) => {
+  const run = async (presented, drawn, comparisonModes = ['diff', 'animated'], sdk = []) => {
     const driver = {
       load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}, ...(drawn ? {drawn} : {})}),
       seek: async () => ({}),
-      measure: async () => [],
+      measure: async call => (call === 'sdk' ? sdk : []),
       sleep: async () => undefined,
       state: async () => ({}),
     }
@@ -1840,6 +1928,70 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
+})
+
+test('drawn-reported blames an old SDK only when the bundle was built with one, and otherwise names what went undrawn', async () => {
+  // A one-entity scenario of a kind the view doesn't draw, as a renderer scaffold's starter scenarios are.
+  const services = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [{id: 'service:a', kind: 'service', label: 'a'}],
+    relationships: [],
+  }
+  const failure = async sdk => {
+    const driver = {
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['animated']}}),
+      seek: async () => ({}),
+      measure: async call => (call === 'sdk' ? sdk : []),
+      sleep: async () => undefined,
+      state: async () => ({}),
+    }
+    const [result] = await runChecks(driver, {mode: 'extraction', extraction: services}, {checks: ['drawn-reported']})
+    assert.equal(result.status, 'fail')
+    return result.details[0]
+  }
+  // A bundle built with a current SDK drew nothing for the scenario's entities: that is what the failure says.
+  const current = await failure({version: '0.12.1-dev.525968e', sendsDrawn: true})
+  assert.doesNotMatch(current, /before 0\.4\.0|rebuild the bundle/u)
+  assert.match(current, /built with renderer SDK 0\.12\.1-dev\.525968e/u)
+  assert.match(current, /drew nothing for these entities \(kind \x60service\x60\)/u)
+  assert.match(current, /Check how the renderer handles these kinds/u)
+  // A bundle from before SDKs recorded their version, whose SDK sends `drawn`, isn't blamed either.
+  const unrecorded = await failure({version: null, sendsDrawn: true})
+  assert.doesNotMatch(unrecorded, /before 0\.4\.0/u)
+  assert.match(unrecorded, /drew nothing for these entities \(kind \x60service\x60\)/u)
+  // One built with an SDK before 0.4.0 is rebuilt.
+  assert.match(
+    await failure({version: '0.3.2', sendsDrawn: false}),
+    /built with renderer SDK 0\.3\.2, before 0\.4\.0, which didn't send it: rebuild the bundle against the current SDK/u,
+  )
+  // A version that isn't semver is no version: whether the bundle sends `drawn` decides, and it is never printed.
+  const unreadable = await failure({version: 'v0.3.2', sendsDrawn: false})
+  assert.match(unreadable, /Most likely its bundle was built with a renderer SDK before 0\.4\.0/u)
+  assert.doesNotMatch(unreadable, /v0\.3\.2/u)
+  const junk = `0.12.1-${'x'.repeat(200)}`
+  const long = await failure({version: junk, sendsDrawn: true})
+  assert.match(long, /drew nothing for these entities/u)
+  assert.doesNotMatch(long, /x{65}/u)
+})
+
+test("the probe reads a bundle's SDK from its meta and its own scripts, never from the probe's", async () => {
+  const {rendererSdk} = await import('../dist/src/measure/sdk.js')
+  const page = (version, ...scripts) => ({
+    querySelector: selector => (version && selector.includes('projections-renderer-sdk') ? {content: version} : null),
+    querySelectorAll: () => scripts,
+  })
+  // The inlined probe posts its own `drawn` (the host's selection, as drawn), which isn't the renderer's.
+  const probe = {textContent: "send({type: 'drawn', id})"}
+  const oldBundle = {textContent: 'post({type:"rendered",frame:e})'}
+  assert.deepEqual(rendererSdk(page(undefined, probe, oldBundle), probe), {version: null, sendsDrawn: false})
+  const newer = {textContent: 'post({type:"drawn",...k(e)})'}
+  assert.deepEqual(rendererSdk(page(undefined, probe, newer), probe), {version: null, sendsDrawn: true})
+  assert.deepEqual(rendererSdk(page(' 0.12.1 ', probe, newer), probe), {version: '0.12.1', sendsDrawn: true})
+  // Content that isn't a semver version of at most 64 characters is no version.
+  for (const content of ['v0.3.2', 'latest', '0.12', `0.12.1-${'a'.repeat(64)}`]) {
+    assert.equal(rendererSdk(page(content, newer), probe).version, null, content)
+  }
 })
 
 test('extraction-status presents the After alone and names status room it reserves', async () => {

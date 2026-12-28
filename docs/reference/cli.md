@@ -14,6 +14,7 @@ These apply to every command.
 | `-C, --directory <DIR>` | Run as if started in DIR, any directory of the repository. Default: `.`. |
 | `--root <DIR>` | The project: the directory whose .github/projections (or .projections) holds the definitions; outside the -C directory's repository, its own repository. Default: the nearest one from the -C directory up to the repository's root. |
 | `--offline` | Refuse every network access Projections would start: CI's extractions, pull requests, a commit's package installs and a partial clone's fetches; PROJECTIONS_OFFLINE=1 does the same. |
+| `--hold-extractor` | Run a commit whose lockfiles differ from the working tree's over the working tree's installed packages, and so with the extractor they hold, rather than fail when its own can't be installed; labeled in the extraction; PROJECTIONS_HOLD_EXTRACTOR=1 does the same. |
 
 ## Commands
 
@@ -110,7 +111,7 @@ projections init [OPTIONS] [ID]
 |---|---|
 | `<ID>` | Projection ID: letters, digits, '.', '_' or '-' (for example service-map). |
 | `--title <TITLE>` | Title viewers show. Default: from the ID. |
-| `--language <LANGUAGE>` | Scaffold a starter extractor in this language. Default: the repository's toolchain. One of: `node` — A Node.js ES module (extract.mjs); `python` — A Python 3 script (extract.py); `go` — A Go program (extract.go, run with go run); `swift` — A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself). |
+| `--language <LANGUAGE>` | Scaffold a starter extractor in this language. Default: the repository's toolchain. One of: `node` — A Node.js ES module (extract.mjs); `python` — A Python 3 script (extract.py); `java` — A Java program (Extract.java, run with Java's source launcher, 17 or newer; the CLI puts the Java extractor SDK on its class path); `go` — A Go program (extract.go, run with go run); `swift` — A Swift script (extract.swift, run with swift; it speaks the extractor protocol itself). |
 | `--extractor <ID>` | Use this built-in extractor (projections extractor list shows them). |
 | `--input <NAME=VALUE>` | With --extractor, set one of its inputs: NAME=VALUE, VALUE being JSON or else a string (for example workflowPath=.github/workflows/release.yml). Repeatable. |
 | `--command <ARGV_JSON>` | Use this existing program as the extractor: a JSON argv array, for example '["ruby","tools/flags.rb"]'. Its program, and any path it names in the projection's own directory, become extractor.sources. |
@@ -675,7 +676,7 @@ projections pr [OPTIONS] <NUMBER|URL>
 | `<NUMBER\|URL>` | The pull request: a number or URL. Required. |
 | `-R, --repo <[HOST/]OWNER/REPO>` | The repository: [HOST/]OWNER/REPO. Default: from the URL, or this checkout's origin remote. |
 | `--id <ID>` | Compare only these projections. Repeatable. |
-| `--cache <DIR>` | The parent directory for the isolated acquisition working directory. |
+| `--cache <DIR>` | The existing parent directory for the isolated acquisition working directory. |
 | `--json` | Print the JSON document instead of text. |
 | `--output <FILE>` | Write the JSON document to a new FILE instead of printing it. |
 

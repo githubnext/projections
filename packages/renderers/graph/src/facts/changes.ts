@@ -1,7 +1,7 @@
 // What a modified card lists of its data changes in the diff.
 import type {Entity} from '@githubnext/projections-schemas'
 import {fieldLine, fieldLines, formatValue, leafChanges, type ComparisonModel, type FieldLine} from '@githubnext/projections-renderer-kit'
-import {generatedPaths, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {generatedPaths, isExactNumber, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {compactNumbers} from './numbers.js'
 import {compactFrom} from '../constants.js'
 
@@ -87,7 +87,9 @@ const basisOf = (key: string, bases: readonly string[]) =>
  * changed`), any more counted in one line after them (`2 more fields changed`), and the host's details show them. A
  * generated value's basis in `bases` (see `basisFields`) is only named however few of its places changed: a field that
  * is one (`summaryBasis changed`), or one place for a basis inside a field (`methods.add.basis changed`). The fields in
- * `leading` come first, so the card's line limit never hides them.
+ * `leading` come first, so the card's line limit never hides them. Presentation fields (`presentation`, the row's
+ * from `presentationFields`) are never changes. A place's line says the field it lies in (`FieldLine.dataField`), as its
+ * path or a basis's name doesn't.
  */
 export function cardChanges(
   row: EntityChange<Entity>,
@@ -95,13 +97,18 @@ export function cardChanges(
   locale?: string,
   leading: readonly string[] = [],
   bases: readonly string[] = [],
+  presentation: ReadonlySet<string> = new Set(),
 ): FieldLine[] {
-  const all = fieldLines(row, {exclude: shown})
+  const all = fieldLines(row, {exclude: shown, presentation})
   const lines = [...all.filter(line => leading.includes(line.key)), ...all.filter(line => !leading.includes(line.key))]
+  // An exact number is a number, said exactly: never an object to name or look inside, and never compacted.
+  const exact = (line: FieldLine) => [row.before, row.after].some(side => isExactNumber(side?.data?.[line.key]))
   // A field that is or holds a basis is only named when its places are too many to show, as an object is, never drawn
   // whole with its hashes.
   const bulky = (line: FieldLine) =>
-    bases.includes(line.key) || holdsBasis(line.key, bases) || [row.before, row.after].some(side => isRecord(side?.data?.[line.key]))
+    bases.includes(line.key) ||
+    holdsBasis(line.key, bases) ||
+    (!exact(line) && [row.before, row.after].some(side => isRecord(side?.data?.[line.key])))
   // A number of a thousand or more reads compactly, as precisely as it takes to tell its two values apart.
   const large = (text: string | undefined): text is string =>
     text !== undefined && /^-?\d+(?:\.\d+)?$/u.test(text) && Math.abs(Number(text)) >= compactFrom
@@ -113,7 +120,7 @@ export function cardChanges(
   const summary = (key: string): FieldLine => ({key, before: '', after: '', summary: true})
   const places = (line: FieldLine): FieldLine[] | undefined => {
     // A list of strings, numbers or booleans shows the members it gained and lost instead (see `listMembers`).
-    if (line.members || bases.includes(line.key)) return undefined
+    if (line.members || bases.includes(line.key) || exact(line)) return undefined
     const [before, after] = [row.before?.data?.[line.key], row.after?.data?.[line.key]]
     const nested = (Array.isArray(before) && Array.isArray(after)) || (isRecord(before) && isRecord(after))
     const found = nested ? leafChanges(before, after, line.key) : []
@@ -129,7 +136,9 @@ export function cardChanges(
     const legible = own.every(change => change.key !== line.key && formatValue(change.before) !== formatValue(change.after))
     const count = own.length + named.length
     if (count === 0 || count > namedBulky || !legible) return undefined
-    return [...own.map(change => fieldLine(change.key, change.before, change.after)), ...named]
+    // Each place says the field it lies in, which its path doesn't (`config.port` may be a field of its own).
+    const dataField = line.dataField ?? line.key
+    return [...own.map(change => fieldLine(change.key, change.before, change.after)), ...named].map(place => ({...place, dataField}))
   }
   // An object changed in one or two places shows them, as a list does; one changed in more is only named.
   const placed = new Map(lines.map(line => [line, places(line)]))
@@ -138,7 +147,7 @@ export function cardChanges(
     .flatMap((line): FieldLine[] => {
       const changed = placed.get(line)
       if (changed !== undefined) return changed
-      return [{...line, ...numbers(line)}]
+      return [exact(line) ? line : {...line, ...numbers(line)}]
     })
   const objects = lines.filter(line => bulky(line) && placed.get(line) === undefined)
   const named = objects.slice(0, objects.length > namedBulky ? namedBulky - 1 : namedBulky)

@@ -25,6 +25,7 @@ import {
   listMembers,
   nlcstSplitter,
   proseDiff,
+  relationshipLines,
   textBreaks,
   textSegments,
   transitionOnOneLine,
@@ -180,9 +181,9 @@ test('field changes compare values structurally and show them verbatim', () => {
     {key: 'action', source: 'data', before: 'update', after: 'replace', status: 'modified'},
   ])
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}, {object: 'values'}), [
-    {key: 'extra', after: 'true'},
-    {key: 'name', before: 'x', after: 'y'},
-    {key: 'tags', before: '{ a: 1 }'},
+    {key: 'extra', after: 'true', dataField: 'values'},
+    {key: 'name', before: 'x', after: 'y', dataField: 'values'},
+    {key: 'tags', before: '{ a: 1 }', dataField: 'values'},
   ])
   assert.deepEqual(fieldLines({id: 'r', status: 'modified', before, after}, {exclude: ['values']}), [
     {key: 'action', before: 'update', after: 'replace'},
@@ -190,6 +191,39 @@ test('field changes compare values structurally and show them verbatim', () => {
   assert.deepEqual(fieldLines({id: 'r', status: 'added', after}), [], 'an added entity has no field changes')
   assert.equal(formatValue('(known after apply)'), '(known after apply)')
   assert.equal(formatValue(undefined), 'null')
+})
+
+test('an exact number is written as its number, told apart from its digits as a string, and never walked into', () => {
+  const max = {exactNumber: '9223372036854775807'}
+  assert.equal(formatValue(max), '9223372036854775807')
+  assert.equal(formatValue({exactNumber: '1e+308'}), '1e+308')
+  assert.equal(valueLiteral([1, max]), '[1, 9223372036854775807]')
+  assert.equal(valueLiteral({maximum: max, minimum: 0}), '{ maximum: 9223372036854775807, minimum: 0 }')
+  // A real object escaped because it looks like one reads as its document wrote it, never as a number.
+  assert.equal(formatValue({'~exactNumber': '12'}), '{ exactNumber: "12" }')
+  assert.equal(formatValue({'~~exactNumber': 5}), '{ "~exactNumber": 5 }')
+  // A number that became its digits as a string still shows the change.
+  assert.deepEqual(formatChange(max, '9223372036854775807'), {before: '9223372036854775807', after: '"9223372036854775807"'})
+  assert.deepEqual(formatChange(max, {exactNumber: '9223372036854775806'}), {
+    before: '9223372036854775807',
+    after: '9223372036854775806',
+  })
+  assert.deepEqual(listMembers([max], [max, 1]), {added: ['1'], removed: []})
+  assert.equal(listMembers([max], ['9223372036854775807']), undefined)
+  // A changed exact number inside an object is the field's change, not its `exactNumber` key's.
+  const bounds = value => ({schema: {maximum: value, title: 'Priority', nested: {deep: [1, 2, 3]}}})
+  assert.deepEqual(
+    fieldLines(
+      {
+        id: 'crd',
+        status: 'modified',
+        before: {id: 'crd', kind: 'crd', label: 'crd', data: {values: bounds(max)}},
+        after: {id: 'crd', kind: 'crd', label: 'crd', data: {values: bounds({exactNumber: '1e+308'})}},
+      },
+      {object: 'values'},
+    ),
+    [{key: 'schema.maximum', before: '9223372036854775807', after: '1e+308', dataField: 'values'}],
+  )
 })
 
 test('a changed value is a short literal, its shape or the paths that changed in it, never JSON', () => {
@@ -224,6 +258,22 @@ test('a changed value is a short literal, its shape or the paths that changed in
   assert.deepEqual(changedDetails(steps('a'), steps('b')), {paths: ['[0].run', '[1].run', '[2].run'], more: 3})
   // A list of objects that changed length says so by its shapes.
   assert.deepEqual(fieldLine('steps', steps('a'), steps('a').slice(1)), {key: 'steps', before: 'list of 6 items', after: 'list of 5 items'})
+  // A list of strings too long for a literal, one item swapped for another, shows the members it lost and gained,
+  // never the index of the item that changed (`platforms details changed: [3]`).
+  const platforms = last => ['aarch64-linux', 'arm64-darwin', 'x86_64-darwin', last, 'x86_64-linux-musl']
+  assert.deepEqual(fieldLine('platforms', platforms('x86_64-linux'), platforms('x86_64-linux-gnu')), {
+    key: 'platforms',
+    before: 'list of 5 items',
+    after: 'list of 5 items',
+    members: {added: ['x86_64-linux-gnu'], removed: ['x86_64-linux']},
+  })
+  // Its accessible name says them too, as the card draws them, never two shapes that read alike.
+  assert.equal(
+    fieldLineWords(fieldLine('platforms', platforms('x86_64-linux'), platforms('x86_64-linux-gnu'))),
+    'platforms x86_64-linux removed and x86_64-linux-gnu added',
+  )
+  // Only reordered, it has no members to show: the paths that changed name it.
+  assert.ok(fieldLine('platforms', platforms('x86_64-linux'), platforms('x86_64-linux').toReversed()).details)
   // A diff card draws the summary's words, wrapped, and never the values.
   const card = diffCardText({
     before: {id: 'f', kind: 'function', label: 'run'},
@@ -308,7 +358,8 @@ test("a data field named like the entity's own is kept apart from it", () => {
   assert.deepEqual(fieldChanges(field.before, field.after), [
     {key: 'label', source: 'data', before: 'Save file', after: 'Save as', status: 'modified'},
   ])
-  assert.deepEqual(fieldLines(field), [{key: 'label', before: 'Save file', after: 'Save as'}])
+  // The line says it shows the `data` field, which its key alone doesn't.
+  assert.deepEqual(fieldLines(field), [{key: 'label', before: 'Save file', after: 'Save as', dataField: 'label'}])
   const renamed = {id: 'e', status: 'modified', before: card('Save', {label: 'Save'}), after: card('Store', {label: 'Save'})}
   assert.deepEqual(fieldChanges(renamed.before, renamed.after), [
     {key: 'label', source: 'entity', before: 'Save', after: 'Store', status: 'modified'},
@@ -329,6 +380,56 @@ test("a data field named like the entity's own is kept apart from it", () => {
       .entity('e')
       .fields.map(change => `${change.source}.${change.key}`),
     ['data.label'],
+  )
+})
+
+test('presentation fields are left out of field changes: a difference in one is never a change', () => {
+  const card = data => ({id: 'e', kind: 'service', label: 'S', data})
+  const row = {id: 'e', status: 'modified', before: card({port: 80, display: 'S :80'}), after: card({port: 81, display: 'S on 81'})}
+  const presentation = new Set(['display'])
+  assert.deepEqual(
+    fieldLines(row, {presentation}).map(line => line.key),
+    ['port'],
+  )
+  assert.deepEqual(
+    fieldChanges(row.before, row.after, {presentation}).map(change => change.key),
+    ['port'],
+  )
+  const nested = {...row, before: card({display: {text: 'a'}}), after: card({display: {text: 'b'}})}
+  assert.deepEqual(fieldLines(nested, {object: 'display', presentation}), [])
+  const link = data => ({id: 'l', kind: 'calls', from: 'a', to: 'b', label: '', data})
+  assert.deepEqual(
+    relationshipLines({before: link({rate: 1, display: '1/s'}), after: link({rate: 2, display: '2/s'})}, {presentation}).map(
+      line => line.key,
+    ),
+    ['rate'],
+  )
+  assert.deepEqual(
+    relationshipLines(
+      {before: link({rate: 1, display: '1/s'}), after: link({rate: 2, display: '2/s'})},
+      {fields: ['display', 'rate'], presentation},
+    ).map(line => line.key),
+    ['rate'],
+    'named fields too',
+  )
+  // The diff model reads both extractions' declarations.
+  const declaring = item => ({
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [item],
+    relationships: [],
+    presentation: [{field: 'display'}],
+  })
+  const model = comparisonModel(declaring(row.before), declaring(row.after), {
+    protocolVersion: 0,
+    changes: [{id: 'e', collection: 'entities', before: ['e'], after: ['e'], status: 'modified', correspondence: 'exact'}],
+    steps: [{changes: ['e']}],
+  })
+  assert.deepEqual(
+    diffModel(model)
+      .entity('e')
+      .fields.map(change => change.key),
+    ['port'],
   )
 })
 
@@ -785,10 +886,15 @@ test("a list's change reads as the list: both whole, only what one side alone ha
   assert.deepEqual(listChange(['a', 'a'], ['a']).before, [{text: 'a'}, {text: 'a', change: 'removed'}])
   assert.deepEqual(listChange(['a', 'b'], ['b', 'a']), {before: [{text: 'a'}, {text: 'b'}], after: [{text: 'b'}, {text: 'a'}]})
   assert.equal(listChange('a', ['a']), undefined)
-  // Items that read alike though they differ are written as JSON, so a swap between them still shows.
+  // Items that read alike though they differ are written as literals' items, so a swap between them still shows.
   assert.deepEqual(listChange([1, '1'], ['1', 1]), {
     before: [{text: '1'}, {text: '"1"'}],
     after: [{text: '"1"'}, {text: '1'}],
+  })
+  // An exact number among them is still its bare text, beside its digits as a quoted string.
+  assert.deepEqual(listChange([{exactNumber: '9223372036854775807'}], ['9223372036854775807']), {
+    before: [{text: '9223372036854775807', change: 'removed'}],
+    after: [{text: '"9223372036854775807"', change: 'added'}],
   })
   // All of them, so a string that is itself quoted JSON never reads as another item's JSON.
   assert.deepEqual(listChange([1, '1', '"1"'], [1, '"1"', '1']), {

@@ -14,11 +14,11 @@ projections_extractor_agentic_workflows::extract(cx, projections_extractor_agent
 ```
 
 An extension is a custom extractor in Rust: the same composition with stages of
-its own, run as an extractor process by `main`:
+its own, run as an extractor process by `run`:
 
 ```rust
 fn main() -> std::process::ExitCode {
-    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
+    projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
 }
 ```
 
@@ -37,10 +37,14 @@ Everything reads the revision as gh-aw v1.3.0 reads it; nothing runs, and
 `reader(cx)` is how workflows, imports and lock files are read.
 
 - `workflow_files(cx, paths, exclude)` are the workflow files `paths` (default
-  `DEFAULT_PATHS`) and `exclude` select, `README.md` left out.
+  `DEFAULT_PATHS`) and `exclude` select, `README.md` left out; a glob that
+  selects no workflow (`is_workflow`) is a missing input, and with every one
+  missing the workflows are absent.
 - `split` splits a file into its front matter and body (a `Document`), and
   `classify` says whether it is a workflow (it has `on`), a shared component or
-  one whose front matter can't be read (`Kind`). `migrate` moves the fields
+  one whose front matter can't be read (`Kind`); `selectable` says whether
+  discovery reads a file (markdown other than `README.md`), and `is_workflow`
+  whether it is then read as a workflow of its own. `migrate` moves the fields
   gh-aw renamed to their current names and lists them with the `gh aw fix`
   codemod; `known`, `unrecognized_fields` and `connector_outputs` tell the
   fields gh-aw's pinned schema
@@ -95,9 +99,11 @@ Compose with `before`, `after`, `replace` and `without`, by stage name. A
 composition that names a stage it doesn't have, or has two stages with one name,
 fails, naming the stages it has. Change the workflows after `capabilities`:
 leave some out, add to what their entities show (`Workflow::data`) or add
-findings (`Workflow::findings`, with `finding`); change or add to entities after
-`graph`. Items an extension adds use an ID prefix of its own, never the
-built-in's (`workflow:`, `group:`, `dispatches:`, `contains:`).
+findings (`Workflow::findings`, with `finding`, or `finding_with` to state its
+facts beside its message; the renderer reads and identifies a kind of a team's
+own by its message); change or add to entities after `graph`. Items an extension
+adds use an ID prefix of its own, never the built-in's (`workflow:`, `group:`,
+`dispatches:`, `contains:`).
 
 ## Extending
 
@@ -145,7 +151,7 @@ fn allowlist() -> Stage {
 }
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
+    projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [owners(), allowlist()]))
 }
 ```
 

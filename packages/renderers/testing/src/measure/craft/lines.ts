@@ -2,6 +2,7 @@
 import {familyOf, type familyHues} from '../accents/hues.js'
 import {changeMark, shown} from './shared.js'
 import {boldWeight, channelMax, huedTextChroma, lineBucketPx, mixedEmphases, quotedLine} from '../../constants.js'
+import {offSystem} from '../off-system.js'
 
 /** The nearest ancestor that lays text out in lines of its own: not an inline box. */
 function lineContainer(element: Element): Element {
@@ -18,16 +19,17 @@ const monospace = /mono|menlo|consol|courier/iu
  * Lines in a unit that add a decorative color to another emphasis, or use all three: a line's emphases are code (the
  * monospace font), bold, and a color that is a hue but not a change's (an accent, say) or a category's. Muted and subtle
  * text are plain: quieter, not emphasized. Lines are text runs on one baseline within one block; change marks within a
- * line and status words are left out.
+ * line and status words are left out, as is text in a subtree off the design system (`offSystem`).
  */
 export function mixedLines(unit: Element, hues: ReturnType<typeof familyHues>): {line: string; treatments: string[]}[] {
   // By the block that lays the line out, then by the line's middle: two blocks alike in name are still two blocks.
   const lines = new Map<Element, Map<number, {texts: string[]; emphases: Set<string>}>>()
+  const exempt = offSystem(unit)
   const walker = document.createTreeWalker(unit, NodeFilter.SHOW_TEXT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
     const parent = node.parentElement
     const text = node.textContent?.trim()
-    if (!parent || !text || parent.closest('svg') || parent.closest('.pk-status-part, .pk-status-tab')) continue
+    if (!parent || !text || parent.closest('svg') || parent.closest('.pk-status-part, .pk-status-tab') || exempt(parent)) continue
     if (!shown(parent)) continue
     const container = lineContainer(parent)
     // A change mark within the line is drawn to stand out; one around the whole line (a changed card, a row) isn't.

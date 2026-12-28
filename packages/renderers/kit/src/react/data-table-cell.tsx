@@ -1,22 +1,25 @@
 // Parts of a data table's cell outside the diff: a version as a pill, and the versions it reserves room for.
-import type {ReactNode} from 'react'
+import {isValidElement, type ReactNode} from 'react'
 import {identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
 import {ValueChange} from './diff-components.js'
-import {breakable} from './breakable.js'
+import {BreakableText, breakable} from './breakable.js'
 import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
 import {valueChangeLimit} from '../constants/react.js'
 import type {TableRow} from '../table.js'
+import {shownValue, type ValueNode} from './shown-value.js'
 
 /** Whether a cell's value draws anything: a missing one (`undefined`, `null`, `false` or empty) doesn't. */
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
 
 /**
- * Whether a column's rendered content is plain text (a string or a number) or nothing (`present`), as a version without
- * the value renders: a cell sets either as it sets its own text, as a label. Anything else a `render` returns (an
- * element, a list) is content with lines of its own.
+ * Whether a column's rendered content is plain text (a string or a number), data text drawn with the kit's
+ * `BreakableText` (as a cell draws its own text, `wrapping`), or nothing (`present`), as a version without the value
+ * renders: a cell sets each as it sets its own text, as a label, so its lines keep their room from the row's edges when
+ * it wraps. Anything else a `render` returns (an element, a list) is content with lines of its own.
  */
 export function plainText(content: ReactNode): boolean {
+  if (isValidElement(content) && content.type === BreakableText) return true
   return typeof content === 'string' || typeof content === 'number' || !present(content)
 }
 
@@ -33,11 +36,12 @@ export function ValuePill({
   at: 'before' | 'after'
   code: boolean
   room?: boolean
-  children: ReactNode
+  /** The version; an exact number is drawn as its exact text (`shownValue`). */
+  children: ValueNode
 }) {
   const label = (
     <span className="pk-label" {...(code ? identifierAttributes : {})}>
-      {children}
+      {shownValue(children)}
     </span>
   )
   if (room) return <span className="pk-table-value pk-table-value-room">{label}</span>

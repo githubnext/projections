@@ -11,20 +11,48 @@ import {unitProgress} from './motion.js'
 import type {IconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {isDrawn} from './policy/emphasis.js'
 import {presenceOpacity} from './policy/presence.js'
+import {statusLine} from './status-line.js'
 import {cssPrecision, percentWhole} from './constants.js'
+import {kitMessages, type KitMessageId, type KitMessages} from './messages.js'
 export {graphEdgeWeight} from './constants.js'
+export {joinStatusLabels, statusLine} from './status-line.js'
 
 /** Identity change and content change are orthogonal; presentation folds them into one label. */
 export type ChangeClassification = ChangeStatus | 'renamed'
 
-/** The word for each change, in sentence case, as status text and accessible names say it (`Added`, `Renamed`). */
-export const statusLabels: Record<ChangeClassification, string> = {
-  added: 'Added',
-  removed: 'Removed',
-  modified: 'Modified',
-  renamed: 'Renamed',
-  unchanged: 'Unchanged',
+/** The ID of each change's word in the kit's messages (`kitMessages`): `status.added` for `added`. */
+export const statusMessageIds = {
+  added: 'status.added',
+  removed: 'status.removed',
+  modified: 'status.modified',
+  renamed: 'status.renamed',
+  unchanged: 'status.unchanged',
+} as const satisfies Record<ChangeClassification, KitMessageId>
+
+/** The ID of the words for a renamed item that also changed (`describeChange`), by its other change. */
+const renamedAndMessageIds = {
+  added: 'status.renamed-and-added',
+  removed: 'status.renamed-and-removed',
+  modified: 'status.renamed-and-modified',
+} as const satisfies Record<Exclude<ChangeStatus, 'unchanged'>, KitMessageId>
+
+/** Each change's word in `messages`, in sentence case (`Added`, `Renamed`). */
+function statusWords(messages: KitMessages): Record<ChangeClassification, string> {
+  return {
+    added: messages[statusMessageIds.added],
+    removed: messages[statusMessageIds.removed],
+    modified: messages[statusMessageIds.modified],
+    renamed: messages[statusMessageIds.renamed],
+    unchanged: messages[statusMessageIds.unchanged],
+  }
 }
+
+/**
+ * The word for each change, in sentence case, as status text and accessible names say it (`Added`, `Renamed`): the
+ * English defaults of the kit's messages (`statusMessageIds`). Inside a renderer, read a word that the renderer may
+ * have replaced through `useKitMessage(statusMessageIds[status])`.
+ */
+export const statusLabels: Record<ChangeClassification, string> = statusWords(kitMessages)
 
 interface Classifiable {
   status: ChangeStatus
@@ -42,18 +70,38 @@ export function classifyChange(change: Classifiable): ChangeClassification {
 }
 
 /**
- * Whether a row changed in two ways, renamed and changed: no one hue is right for it, so a card draws it neutral and
- * each status word in its own hue (`pk-mixed-change`), never one change color inside another.
+ * Whether a row changed in two ways, renamed and changed: no one hue is right for it, so a card draws it neutral
+ * (`pk-mixed-change`), never one change color inside another, and its one status line (`statusLine`) says both in the
+ * hue of its content's change ("Renamed and modified").
  */
 export function mixedChange(change: Classifiable): boolean {
   return Boolean(change.renamed) && change.status !== 'unchanged'
 }
 
-/** A change in words for titles and accessible names: its label, or both for a renamed and changed row. */
-export function describeChange(change: Classifiable): string {
-  return change.renamed && change.status !== 'unchanged'
-    ? `${statusLabels.renamed} and ${statusLabels[change.status].toLowerCase()}`
-    : statusLabels[classifyChange(change)]
+/**
+ * The kit's words a status helper was given, else its English: a helper passed straight to `Array.map` is given the
+ * index there, not words.
+ */
+function givenWords(messages: unknown): KitMessages {
+  return isWords(messages) ? messages : kitMessages
+}
+
+/** Whether a status helper's second argument is the kit's words (`KitMessages`), not an index. */
+function isWords(messages: unknown): messages is KitMessages {
+  return typeof messages === 'object' && messages !== null
+}
+
+/**
+ * A change in words for titles and accessible names: its label, or both for a renamed and changed row (`Renamed and
+ * modified`), in `messages` (the kit's English by default).
+ */
+export function describeChange(change: Classifiable): string
+// eslint-disable-next-line @typescript-eslint/unified-signatures -- one optional parameter would refuse `rows.map(describeChange)`
+export function describeChange(change: Classifiable, messages: KitMessages): string
+export function describeChange(change: Classifiable, messages?: unknown): string {
+  const words = givenWords(messages)
+  if (change.renamed && change.status !== 'unchanged') return words[renamedAndMessageIds[change.status]]
+  return words[statusMessageIds[classifyChange(change)]]
 }
 
 /**
@@ -80,7 +128,10 @@ export const statusIcons: Record<Exclude<ChangeClassification, 'unchanged'>, Ico
 /**
  * One icon-and-word part of a change's status. `status` chooses the change
  * color; a renderer may word a domain's changes its own way (`−/+ Replace`)
- * as long as glyph and word say what the color says.
+ * as long as glyph and word say what the color says. A status is drawn as one
+ * icon and one string: where a change has several parts (renamed and modified,
+ * or a domain's two words), the kit joins them into one (`statusLine`) before
+ * drawing, so no status ever draws two icons.
  */
 export interface StatusPart {
   /** The change this part stands for, which chooses its color. */
@@ -103,13 +154,20 @@ export interface StatusPart {
  */
 export type StatusFit = 'cut' | 'fit'
 
-/** A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item. */
-export function statusParts(change: Classifiable): StatusPart[] {
+/**
+ * A change's status as glyph-and-word parts: one, or two for a renamed and otherwise changed item, worded in `messages`
+ * (the kit's English by default).
+ */
+export function statusParts(change: Classifiable): StatusPart[]
+// eslint-disable-next-line @typescript-eslint/unified-signatures -- one optional parameter would refuse `rows.map(statusParts)`
+export function statusParts(change: Classifiable, messages: KitMessages): StatusPart[]
+export function statusParts(change: Classifiable, messages?: unknown): StatusPart[] {
+  const words = givenWords(messages)
   const part = (status: Exclude<ChangeClassification, 'unchanged'>) => ({
     status,
     glyph: statusGlyphs[status],
     icon: statusIcons[status],
-    label: statusLabels[status],
+    label: words[statusMessageIds[status]],
   })
   if (!isChanged(change)) return []
   const status = classifyChange(change)
@@ -118,15 +176,25 @@ export function statusParts(change: Classifiable): StatusPart[] {
 }
 
 /**
- * The status parts a status draws at `emphasis`, and whether it draws them: all of them while it does; while it doesn't,
- * with `reserve`, those of a status that may wrap (more than one part, or one beside the volatile marker), laid out
- * unseen with the marker, so it keeps its height as it fades (a lone part fits the line its holder keeps anyway); else
- * none.
+ * The status a status draws at `emphasis`, as its one line (`statusLine`), and whether it draws it: the line while it
+ * does; while it doesn't, with `reserve`, the line of a status that may wrap (joined from more than one part, or beside
+ * the volatile marker), laid out unseen with the marker, so it keeps its height as it fades (a lone word fits the line
+ * its holder keeps anyway); else none. `worded` is a domain's own wording of the change (see `StatusPart`), its generic
+ * parts otherwise, worded in `messages` (the kit's English by default).
  */
-export function shownStatusParts(change: Classifiable, emphasis: number, reserve: boolean): {parts: StatusPart[]; drawn: boolean} {
+export function shownStatusParts(
+  change: Classifiable,
+  emphasis: number,
+  reserve: boolean,
+  worded?: readonly StatusPart[],
+  messages: KitMessages = kitMessages,
+): {parts: StatusPart[]; drawn: boolean} {
   const drawn = isDrawn(emphasis)
-  const all = statusParts(change)
-  const wraps = all.length > 1 || variedBeyond(change)
+  const source = worded ?? statusParts(change, messages)
+  const line = statusLine(source, messages)
+  const all = line ? [line] : []
+  // A renderer's own words may be wider than the room its holder keeps for a lone English word, so they're kept too.
+  const wraps = source.length > 1 || variedBeyond(change) || messages !== kitMessages
   return {parts: drawn || (reserve && wraps) ? all : [], drawn}
 }
 
@@ -155,17 +223,21 @@ const edgeColors: Record<ChangeClassification, string> = {
 }
 
 /** `base` blended toward a change's color by `emphasis` (0 to 1), as a relationship's line and its label are drawn. */
-function towardChange(base: string, change: ChangeClassification, emphasis: number): string {
+function towardChange(base: string, change: ChangeClassification, emphasis: number, color = edgeColors[change]): string {
   const strength = Math.round(emphasis * percentWhole)
-  return `color-mix(in srgb, ${base} ${percentWhole - strength}%, ${edgeColors[change]} ${strength}%)`
+  return `color-mix(in srgb, ${base} ${percentWhole - strength}%, ${color} ${strength}%)`
 }
 
 /**
  * Text paint for a change, blended from `base` (muted text) toward its change color by emphasis, as `edgePaint` blends
  * its relationship's line: an edge label is as highlighted as the arrow it names, and muted without emphasis.
+ * `textShare`, a CSS percentage, first blends that much of the text color into the change color, so words on a ground
+ * tinted with their own hue (an edge label's pill) keep their contrast.
  */
-export function changeTextFill(change: ChangeClassification, emphasis: number, base = 'var(--muted)'): string {
-  return isDrawn(emphasis) ? towardChange(base, change, emphasis) : base
+export function changeTextFill(change: ChangeClassification, emphasis: number, base = 'var(--muted)', textShare?: string): string {
+  if (!isDrawn(emphasis)) return base
+  const color = textShare ? `color-mix(in srgb, var(--text) ${textShare}, ${edgeColors[change]})` : edgeColors[change]
+  return towardChange(base, change, emphasis, color)
 }
 
 /**

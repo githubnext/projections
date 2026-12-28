@@ -3,6 +3,7 @@ import type {CoveredFrame} from '../../types.js'
 import {mergedEdgeLeast, mergedEdgeReach, overflowSlack} from '../../constants.js'
 import {describe, px, visible} from '../paint.js'
 import {bordered, drawsSide, inward, sides, type Side} from './sides.js'
+import {offSystem} from '../off-system.js'
 
 /** Every side of a box. */
 const allSides = ['top', 'right', 'bottom', 'left'] as const
@@ -35,14 +36,15 @@ const drawsAgainst = (inner: CSSStyleDeclaration, side: Side, spans: boolean) =>
  */
 export function mergedEdges(root: Element = document.body): CoveredFrame[] {
   const found: CoveredFrame[] = []
+  const exempt = offSystem(root)
   for (const frame of root.querySelectorAll('*')) {
-    if (frame instanceof SVGElement || !visible(frame)) continue
+    if (frame instanceof SVGElement || exempt(frame) || !visible(frame)) continue
     const style = getComputedStyle(frame)
     const edged = guardedSides(style)
     if (!edged.length) continue
     const box = frame.getBoundingClientRect()
     for (const inner of frame.querySelectorAll('*')) {
-      if (inner instanceof SVGElement || !visible(inner)) continue
+      if (inner instanceof SVGElement || exempt(inner) || !visible(inner)) continue
       const at = inner.getBoundingClientRect()
       // A box beside the frame's side along it: one wholly above or below it (overflowing content) meets no edge.
       if (at.height < mergedEdgeLeast || at.width < mergedEdgeLeast || at.bottom <= box.top || at.top >= box.bottom) continue

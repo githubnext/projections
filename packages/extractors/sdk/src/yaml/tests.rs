@@ -1,4 +1,4 @@
-use super::{parse_yaml, parse_yaml_documents};
+use super::{parse_yaml, parse_yaml_documents, parse_yaml_within};
 use serde_json::json;
 
 fn parse(source: &str) -> serde_json::Value {
@@ -86,6 +86,35 @@ fn bounds_alias_expansion() {
 }
 
 #[test]
+fn bounds_the_values_a_document_within_a_limit_builds() {
+    // A wide anchor copied by a few aliases stays within the repetition limit, but not within a budget of values.
+    let wide = (0..50).map(|index| index.to_string()).collect::<Vec<_>>().join(", ");
+    let copies = vec!["*w"; 40].join(", ");
+    let source = format!("w: &w [{wide}]\ncopies: [{copies}]\n");
+    assert_eq!(parse(&source)["copies"][39][49], json!(49));
+    let error = format!("{:#}", parse_yaml_within(&source, "test.yaml", 1000, usize::MAX).unwrap_err());
+    assert!(error.contains("node limit exceeded"), "{error}");
+    assert_eq!(
+        parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 7, usize::MAX).unwrap(),
+        json!({"a": {"b": [1, 2]}})
+    );
+    assert!(parse_yaml_within("a: {b: [1, 2]}", "test.yaml", 6, usize::MAX).is_err());
+}
+
+#[test]
+fn bounds_the_text_a_document_within_a_limit_copies() {
+    // One long scalar copied by a few aliases stays within any budget of values, but not of bytes.
+    let long = "x".repeat(1000);
+    let source = format!("w: &w {long}\ncopies: [*w, *w, *w, *w]\n");
+    assert_eq!(
+        parse_yaml_within(&source, "test.yaml", 100, 5_100).unwrap()["copies"][3],
+        json!(long)
+    );
+    let error = format!("{:#}", parse_yaml_within(&source, "test.yaml", 100, 4_000).unwrap_err());
+    assert!(error.contains("size limit exceeded"), "{error}");
+}
+
+#[test]
 fn keeps_merge_keys_as_ordinary_keys() {
     let source = "base: &base {x: 1}\nmerged:\n  <<: *base\n  y: 2\n";
     assert_eq!(parse(source), json!({"base": {"x": 1}, "merged": {"<<": {"x": 1}, "y": 2}}));
@@ -144,4 +173,25 @@ fn limits_nesting_and_skips_a_byte_order_mark() {
     assert!(parse_yaml(&nested(128), "test.yaml").is_ok());
     assert!(failure(&nested(129)).contains("recursion limit exceeded"));
     assert_eq!(parse("\u{feff}a: 1\n"), json!({"a": 1}));
+}
+
+#[test]
+fn reads_flow_collections_that_close_at_their_keys_indentation() {
+    // Shapes GitHub runs and libyaml reads, which yaml-rust2 rejected unless a plain scalar came last.
+    let source = "on:\n  push:\n    paths: [\n      'src/**'\n    ]\n    branches: [\n      main,\n    ]\n    tags: [\n    ]\n";
+    assert_eq!(
+        parse(source),
+        json!({"on": {"push": {"paths": ["src/**"], "branches": ["main"], "tags": []}}})
+    );
+    assert_eq!(parse("a: {\n  b: \"c\"\n}\nd: 1\n"), json!({"a": {"b": "c"}, "d": 1}));
+    assert_eq!(parse("- key: [\n    'x'\n  ]\n- [\n  'y'\n]\n"), json!([{"key": ["x"]}, ["y"]]));
+    assert_eq!(parse("on:\r\n  paths: [\r\n    'a'\r\n  ]\r\n"), json!({"on": {"paths": ["a"]}}));
+    assert_eq!(
+        parse_yaml_documents("a: [\n  1,\n]\n---\nb: [\n  2,\n]\n---\nc: [3]\n", "test.yaml").unwrap(),
+        [json!({"a": [1]}), json!({"b": [2]}), json!({"c": [3]})]
+    );
+    // Entries and closers further left than YAML 1.2 allows read as libyaml reads them.
+    assert_eq!(parse("on:\n  paths: [\n  'a',\n'b'\n]\n"), json!({"on": {"paths": ["a", "b"]}}));
+    // Positions after such a closer are the source's.
+    assert!(failure("a: [[\n  'x'\n], .inf]\n").ends_with("YAML values must be finite at line 3 column 4"));
 }

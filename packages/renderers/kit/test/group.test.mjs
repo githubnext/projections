@@ -27,7 +27,7 @@ test('a group is a titled panel: a heading inside its header band labels the sec
 test('a code title is an identifier in the monospace font; a title in words keeps the UI font', () => {
   assert.match(
     html({title: 'parcel report', titleFont: 'code'}),
-    /<span class="pk-group-label pk-label" data-projections-identifier="" title="parcel report">/u,
+    /<span class="pk-group-label pk-label" data-projections-identifier="" data-projections-font="code" title="parcel report">/u,
   )
   assert.doesNotMatch(html({title: 'Files'}), /data-projections-identifier/u)
 })
@@ -125,7 +125,7 @@ test('a group that presents an item is its unit, and its title is the button tha
   assert.match(markup, /^<section class="pk-group" aria-labelledby="[^"]+" data-entity-id="version" data-projections-surface="group">/u)
   assert.match(
     markup,
-    /<button type="button" class="pk-group-label pk-label" data-projections-identifier="" title="parcel --version" aria-pressed="true"><span class="pk-breakable">.*?<\/span><\/button>/u,
+    /<button type="button" class="pk-group-label pk-label" data-projections-identifier="" data-projections-font="code" title="parcel --version" aria-pressed="true"><span class="pk-breakable">.*?<\/span><\/button>/u,
   )
   // Without onSelect the title is not a button.
   assert.doesNotMatch(html({title: 'Policies', id: 'policies'}), /<button/u)
@@ -177,5 +177,8 @@ test("a padded group insets its body by the band's inset; a flush one runs the r
     css,
     /\.pk \.pk-group > :is\(\.pk-card-grid, \.pk-group-body\),\n\.pk \.pk-group > \.pk-stack > \.pk-card-grid \{\n {2}padding: var\(--projections-space-3\);/u,
   )
-  assert.match(css, /\.pk \.pk-group-header \{[^}]*padding: var\(--projections-space-1\) var\(--projections-space-3\);/u)
+  assert.match(
+    css,
+    /\.pk \.pk-group-header \{[^}]*padding-block: var\(--projections-space-1\);\n {2}padding-inline: var\(--projections-space-3\);/u,
+  )
 })

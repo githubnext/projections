@@ -178,6 +178,7 @@ fn unknown_and_renamed_fields_are_reported_and_extraction_is_deterministic() {
         [
             "lock-missing",
             "unrecognized",
+            "unrecognized",
             "deprecated",
             "deprecated",
             "deprecated",
@@ -185,8 +186,21 @@ fn unknown_and_renamed_fields_are_reported_and_extraction_is_deterministic() {
             "deprecated"
         ]
     );
-    let imported = future["findings"][5]["message"].as_str().unwrap();
-    assert!(imported.contains("`tools.github.telepathy` in `shared/extra.md`"), "{imported}");
+    // Each finding states its facts beside its message: its subject (the field, and the import it is in) and values.
+    let imported = &future["findings"][6];
+    assert_eq!(
+        imported,
+        &json!({
+            "kind": "unrecognized", "field": "tools.github.telepathy", "file": "shared/extra.md", "knownUpTo": "v1.3.0",
+            "message": "gh-aw `v1.3.0` doesn't know `tools.github.telepathy` in `shared/extra.md`: a newer gh-aw's field, or one it rejects."
+        })
+    );
+    assert_eq!(future["findings"][1]["field"], "hologram");
+    assert_eq!(future["findings"][1].get("file"), None);
+    assert_eq!(
+        future["findings"][0],
+        json!({"kind": "lock-missing", "file": "future.lock.yml", "message": "`future.lock.yml` is missing: compile the workflow with `gh aw compile`."})
+    );
     assert_eq!(workflow(&first, "broken")["data"]["findings"][0]["kind"], "invalid");
     assert_eq!(first["metadata"]["workflows"], 2);
     // A change to an unknown field's value alone still changes the workflow.
@@ -209,6 +223,23 @@ fn a_revision_without_workflows_is_absent_and_names_the_globs_that_select_none()
     assert_eq!(absent["entities"], json!([]));
     assert_eq!(absent["missingInputs"], json!([".github/workflows/*.md"]));
     normalize(&absent);
+    // Markdown beside the Actions workflows that isn't an agentic workflow (documentation without front matter, a
+    // README, a shared component) leaves them absent too, so a change adding the first workflow adds the subject.
+    let documented = tempfile::tempdir().unwrap();
+    let workflows = documented.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(
+        workflows.join("labeler.md"),
+        "# Issue-Labeler Workflows\n\nWhat each labeler does.\n",
+    )
+    .unwrap();
+    fs::write(workflows.join("README.md"), "---\non: issues\n---\nDocuments the workflows.\n").unwrap();
+    fs::write(workflows.join("shared.md"), "---\ntools:\n  github:\n---\nShared instructions.\n").unwrap();
+    let documentation = extract(documented.path(), json!({})).unwrap();
+    assert_eq!(documentation["presence"], "absent", "{documentation}");
+    assert_eq!(documentation["missingInputs"], json!([".github/workflows/*.md"]));
+    fs::write(workflows.join("triage.md"), "---\non: issues\n---\nTriage the issue.\n").unwrap();
+    assert_eq!(extract(documented.path(), json!({})).unwrap()["presence"], "present");
     // With some workflows, a glob that selects none is named but the workflows are present.
     let root = fixtures().join("docs-bot/after");
     let partial = extract(&root, json!({"paths": [".github/workflows/*.md", "agents/*.md"]})).unwrap();

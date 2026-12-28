@@ -6,7 +6,7 @@
  */
 import {useId, type CSSProperties, type ElementType, type ReactNode} from 'react'
 import type {ChangeStatus as Status} from '@githubnext/projections-schemas'
-import {identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {declaredFont, identifier as identifierAttributes, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {token, type IconName, type SpaceStep, type SubjectIconName} from '@githubnext/projections-renderer-sdk/protocol'
 import {breakable, inFont} from './breakable.js'
 import {KindLine} from './kind-line.js'
@@ -20,12 +20,14 @@ import {Icon} from './icons.js'
 import {cardMemberMark} from './changed-value.js'
 import {statusRoomFor, useComparing, useHeldPane, useSelectable} from './shell/frame.js'
 import {useSelectControl} from './select-control.js'
-import {mixedChange, type ChangeClassification} from '../emphasis.js'
+import {mixedChange, type ChangeClassification, type StatusPart} from '../emphasis.js'
+import {useKitMessage} from './messages.js'
 import {cardMarks} from './card-marks.js'
 import {GridBand, GridFoldCard, GridFoldsProvider, useGridFolds, useGridSlot} from './grid-folds.js'
 import {DrawnContext, useDrawnCard, useDrawnGroup} from './drawn-report.js'
 import {flushClass, GroupBody} from './group-body.js'
 import type {TextFont} from './type.js'
+import {fontOr} from './value-font.js'
 import {titleClass} from './card-title.js'
 import {foldedRowHeightEm} from '../constants/react.js'
 import {aliasesMark} from './aliases-mark.js'
@@ -61,6 +63,7 @@ export interface GroupProps {
   /**
    * The title's font: `code` for a title that is code (a command, a kind, a path or another identifier), drawn in the
    * monospace font and marked as an identifier; `text` (the default) for a title in human words, in the UI font.
+   * Given, it is declared (`declaredFont`): the `code-font` check takes the title at its word.
    */
   titleFont?: TextFont
   /**
@@ -143,7 +146,7 @@ export interface GroupProps {
  */
 export function Group({
   title,
-  titleFont = 'text',
+  titleFont,
   icon,
   meta,
   count,
@@ -166,7 +169,9 @@ export function Group({
   const heading = useId()
   const described = useId()
   const Heading: ElementType = `h${level}`
-  const code = titleFont === 'code' ? identifierAttributes : {}
+  const shownTitleFont = fontOr(titleFont)
+  // A font the renderer gave is declared (`declaredFont`), so the `code-font` check takes the title at its word.
+  const titleMarks = {...(shownTitleFont === 'code' ? identifierAttributes : {}), ...declaredFont(titleFont)}
   const marks = mark !== undefined ? changeMark(mark) : {}
   useDrawnGroup({id, change, mark, holdsChanges})
   // The wrap-before-truncating rule: a text title wraps between its words (`BreakableText`), the band growing to hold
@@ -197,11 +202,11 @@ export function Group({
               </span>
             )}
             {id !== undefined && onSelect && selectable ? (
-              <button type="button" className={label} {...code} title={text} aria-pressed={selected} onClick={() => onSelect(id)}>
+              <button type="button" className={label} {...titleMarks} title={text} aria-pressed={selected} onClick={() => onSelect(id)}>
                 {shown}
               </button>
             ) : (
-              <span className={label} {...code} title={text}>
+              <span className={label} {...titleMarks} title={text}>
                 {shown}
               </span>
             )}
@@ -222,8 +227,9 @@ export function Group({
 /**
  * Cards in a responsive grid: as many columns as fit, one on a phone. In a comparison, a dozen or more of its
  * `EntityCard`s removed (or added) together, of one kind, fold into one card that counts them and opens in place
- * (`GridFoldCard`), and a run of a dozen or more unchanged ones folds into a band across the grid (`GridBand`), except
- * under the Changes scope.
+ * (`GridFoldCard`), under the Changes scope too, as a graph canvas folds them. A run of a dozen or more unchanged ones
+ * folds into a band across the grid (`GridBand`), but not under the Changes scope, which shows its unchanged cards as
+ * context.
  */
 export function CardGrid({children, label}: {children: ReactNode; label?: string}) {
   const {folds, attach} = useGridFolds()
@@ -252,7 +258,10 @@ export interface EntityCardProps {
    * between its words (`BreakableText`), a word too long for the card cut with an ellipsis.
    */
   label: ReactNode
-  /** The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default. */
+  /**
+   * The name's font: `code` for a name that is an identifier (a job, a function), in monospace; `text` by default.
+   * Given, it is declared (`declaredFont`): the `code-font` check takes the name at its word.
+   */
   titleFont?: TextFont
   /** What kind of thing it is, a muted word above the name ("Job", "Matrix job", "Service"): the `kind` role. */
   kind?: ReactNode
@@ -267,6 +276,7 @@ export interface EntityCardProps {
   /**
    * The subtitle's font: `code` for a subtitle that is code (a route such as `GET /orders/{id}`, a handler, a path), in
    * monospace, its text breaking only between its words (`inFont`); `text` (the default) for secondary facts in words.
+   * Given, it is declared (`declaredFont`): the `code-font` check takes the subtitle at its word.
    */
   subtitleFont?: TextFont
   /** A muted fact at the end of the card's first line (the `meta` role), such as a timeout ("40 min"). */
@@ -282,6 +292,11 @@ export interface EntityCardProps {
    * `emphasis` (in a held pane, only for a change on its side).
    */
   change?: StatusChange
+  /**
+   * Its change in its domain's own words, in the footer (see `StatusPart`), such as a decision record's `Superseded`:
+   * one icon and one string, in the hue of the change it stands for. The generic words (`Modified`) otherwise.
+   */
+  status?: StatusPart | undefined
   /** The host's emphasis for this change (`props.emphasis(row)`): 0 at both endpoints and before its step. */
   emphasis?: number
   /** In diff mode: the change this card marks, filled and edged in its hue (`changeMark`). */
@@ -315,16 +330,17 @@ export function EntityCard({
   id,
   aliases,
   label,
-  titleFont = 'text',
+  titleFont,
   kind,
   icon,
   subtitle,
-  subtitleFont = 'text',
+  subtitleFont,
   aside,
   identifier,
   selected,
   onSelect,
   change: given,
+  status,
   emphasis = 0,
   mark,
   presence = 1,
@@ -335,12 +351,18 @@ export function EntityCard({
   const change = statusRoomFor(given, useComparing())
   const selectControl = useSelectControl()
   const pane = useHeldPane()
+  const shownTitleFont = fontOr(titleFont)
+  const shownSubtitleFont = fontOr(subtitleFont)
   const {region, footerEmphasis} = cardMarks(change, mark, emphasis, pane)
   const place = useGridSlot(id, change ?? (typeof mark === 'object' ? mark : undefined), presence, emphasis)
   const style = {'--emphasis': emphasis, ...(presence < 1 ? {opacity: presence, visibility: presence > 0 ? 'visible' : 'hidden'} : {})}
   const name = (
     <NameLine>
-      <span className={titleClass(titleFont, mark !== undefined)} {...(titleFont === 'code' ? identifierAttributes : {})}>
+      <span
+        className={titleClass(shownTitleFont, mark !== undefined)}
+        {...(shownTitleFont === 'code' ? identifierAttributes : {})}
+        {...declaredFont(titleFont)}
+      >
         {breakable(label)}
       </span>
     </NameLine>
@@ -356,7 +378,7 @@ export function EntityCard({
         'pk-entity-card',
         // A card that shows status is a frame, so its edge is drawn over the band's corners.
         change && 'pk-frame',
-        // Renamed and changed: no one hue is right, so the card is neutral and each status word takes its own.
+        // Renamed and changed: no one hue is right, so the card is neutral; its one status line takes its content's hue.
         change && mixedChange(change) && 'pk-mixed-change',
         region !== undefined && 'pk-region',
         selected && 'selected',
@@ -383,15 +405,19 @@ export function EntityCard({
         {has(kind) && name}
         {identifier !== undefined && <Identifier className="pk-entity-card-id">{identifier}</Identifier>}
         {has(subtitle) && (
-          <span className="pk-entity-card-subtitle pk-type-meta" {...(subtitleFont === 'code' ? identifierAttributes : {})}>
-            {inFont(subtitle, subtitleFont)}
+          <span
+            className="pk-entity-card-subtitle pk-type-meta"
+            {...(shownSubtitleFont === 'code' ? identifierAttributes : {})}
+            {...declaredFont(subtitleFont)}
+          >
+            {inFont(subtitle, shownSubtitleFont)}
           </span>
         )}
       </button>
       <DrawnContext value={reportWithin}>{children}</DrawnContext>
       {change && (
         <div className="pk-entity-card-foot">
-          <ChangeFooter change={change} emphasis={footerEmphasis} />
+          <ChangeFooter change={change} emphasis={footerEmphasis} status={status} />
         </div>
       )}
     </li>
@@ -411,9 +437,10 @@ export function EntityCard({
 }
 
 /** A card's relationships, one selectable row each (`RelationshipItem`). */
-export function RelationshipList({children, label = 'Relationships'}: {children: ReactNode; label?: string}) {
+export function RelationshipList({children, label}: {children: ReactNode; label?: string}) {
+  const unnamed = useKitMessage('relationships.list')
   return (
-    <ul className="pk-relationship-list" aria-label={label}>
+    <ul className="pk-relationship-list" aria-label={label ?? unnamed}>
       {children}
     </ul>
   )
@@ -430,7 +457,7 @@ export function RelationshipItem({
   id,
   selected,
   onSelect,
-  font = 'text',
+  font,
   presence = 1,
   mark,
   emphasis = 0,
@@ -440,7 +467,10 @@ export function RelationshipItem({
   id: string
   selected: boolean
   onSelect: (id: string) => void
-  /** `text` (the default) for a label in words; `code` for a label that is code, in monospace. */
+  /**
+   * `text` (the default) for a label in words; `code` for a label that is code, in monospace.
+   * Given, it is declared (`declaredFont`): the `code-font` check takes the label at its word.
+   */
   font?: TextFont
   presence?: number
   mark?: ChangeClassification | StatusChange
@@ -449,6 +479,7 @@ export function RelationshipItem({
   children: ReactNode
 }) {
   const selectControl = useSelectControl()
+  const shownFont = fontOr(font)
   const style = {
     ...(mark !== undefined ? {'--emphasis': emphasis} : {}),
     ...(presence < 1 ? {opacity: presence, maxHeight: `${foldedRowHeightEm * presence}em`} : {}),
@@ -462,8 +493,12 @@ export function RelationshipItem({
       style={style}
     >
       <button type="button" {...selectControl(selected)} onClick={() => onSelect(id)}>
-        <span className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'} {...(font === 'code' ? identifierAttributes : {})}>
-          {inFont(children, font)}
+        <span
+          className={mark !== undefined ? 'pk-label pk-diff-text' : 'pk-label'}
+          {...(shownFont === 'code' ? identifierAttributes : {})}
+          {...declaredFont(font)}
+        >
+          {inFont(children, shownFont)}
         </span>
         {changeText && <span className="sr-only">, {changeText}</span>}
       </button>

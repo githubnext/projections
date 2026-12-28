@@ -34,10 +34,14 @@ Each extractor run gets a new temporary directory inside the one granted by
 runner removes it when the extractor finishes or is killed (including on timeout
 or cancellation), so interrupted build tools leave nothing behind. If the runner
 itself is killed, the next run removes the directory. Containerized runs keep
-the container's `/tmp`. The Rust and .NET extractor SDKs pass `TMPDIR`, `TMP`
-and `TEMP`, and on Windows the machine's variables and the `APPDATA` and
-`LOCALAPPDATA` stand-ins, on to every tool an extractor runs, so a built-in's
-tools use them too.
+the container's `/tmp`. A second private directory beside it holds the file the
+extractor publishes its result to, which the request names in `result.file`,
+never an environment variable, so the tools it runs don't inherit it; a
+container sees it read-write at `/result`
+([publishing the result](extractor-result.md)). The Rust and .NET extractor SDKs
+pass `TMPDIR`, `TMP` and `TEMP`, and on Windows the machine's variables and the
+`APPDATA` and `LOCALAPPDATA` stand-ins, on to every tool an extractor runs, so a
+built-in's tools use them too.
 
 `GOCACHE` and `GOMODCACHE` name the Go build and module caches Projections keeps
 in its per-user cache and trims to size budgets, so the Go toolchain an
@@ -77,4 +81,7 @@ definition explicitly lists them (aside from the runner's own preload for
 execution grant.
 
 `projections doctor` checks that NuGet works in the environment a .NET extractor
-runs `dotnet` with, which `dotnet --list-sdks` alone never reaches.
+runs `dotnet` with, which `dotnet --list-sdks` alone never reaches. A `dotnet`
+that doesn't answer within 30 seconds is asked once more, since its first run on
+a machine can be slow; if it still doesn't answer, doctor warns that it couldn't
+check.

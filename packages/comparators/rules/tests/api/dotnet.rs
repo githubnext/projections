@@ -69,16 +69,30 @@ fn ref_like_requires_evidence_on_both_structs() {
     assert_eq!(verdict(&change, "T:S").1, ["ref-like"]);
     assert_eq!(kinds(&change, "T:S"), ["binary", "source"]);
 
-    for (before, after) in [
-        (&restricted, &plain),
-        (&legacy, &restricted),
-        (&restricted, &legacy),
-        (&legacy, &plain),
-        (&plain, &legacy),
-    ] {
+    let missing = structure("", json!({}));
+    for after in [&plain, &legacy] {
+        assert_eq!(kinds(&compare(&restricted, after), "T:S"), ["source"]);
+    }
+    for (before, after) in [(&missing, &restricted), (&restricted, &missing)] {
         let (level, rules, _) = verdict(&compare(before, after), "T:S");
         assert_eq!(level, "unknown");
         assert_eq!(rules, ["ref-like"]);
+    }
+    let old_ref = structure("public ref struct S", json!({}));
+    for (a, b) in [(&legacy, &plain), (&old_ref, &restricted)] {
+        assert_eq!(verdict(&compare(a, b), "T:S").0, "compatible");
+        assert_eq!(verdict(&compare(b, a), "T:S").0, "compatible");
+    }
+    let enriched = structure("public ref struct S", json!({"refLike":true, "privateMembers":true}));
+    assert_eq!(verdict(&compare(&old_ref, &enriched), "T:S").0, "compatible");
+    assert_eq!(verdict(&compare(&enriched, &old_ref), "T:S").0, "compatible");
+    for target in [&restricted, &old_ref] {
+        assert_eq!(kinds(&compare(&legacy, target), "T:S"), ["binary", "source"]);
+    }
+    for prefix in ["public", "protected", "protected internal"] {
+        let a = structure(&format!("{prefix} readonly struct S"), json!({}));
+        let b = structure(&format!("{prefix} readonly ref struct S"), json!({}));
+        assert_eq!(kinds(&compare(&a, &b), "T:S"), ["binary", "source"]);
     }
     let same = structure("public ref struct  S", json!({"refLike": true}));
     assert_eq!(verdict(&compare(&restricted, &same), "T:S").1, ["annotations"]);

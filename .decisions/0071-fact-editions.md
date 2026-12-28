@@ -87,8 +87,8 @@ this first, with one typed vocabulary per ecosystem for its native facts;
 ## Why
 
 A pull request's base is often extracted by an older release than its head
-([0003](0003-ci-job-projects-own-commit.md)). Today an extraction can't say
-whether a missing fact is its default or one its extractor didn't record. So
+([0003](0003-ci-job-projects-own-commit.md)). Without editions, an extraction
+can't distinguish an omitted default from a fact its extractor didn't record, so
 each new fact settles that by hand, in the Engine's `ONE_SIDED` allowlist, in
 the comparator rules and in prose, and .NET's native facts got three different
 mechanisms: an allowlist entry (#1821), a rule that ignores a one-sided fact and
@@ -118,10 +118,12 @@ extractor versions don't reach third-party or command extractors. See the
   survey of release history gives later facts their editions. An extraction
   without editions is never placed by its provenance release; it knows a later
   fact only for an item that writes it.
-- Recovery reads the declaration's own facts and signature, never presentation.
-  An unknown fact also makes `unknown` the findings of other declarations that
-  depend on it, such as an added abstract member whose type's `sealed` is
-  unknown. Recoveries stay for the rest of the major.
+- Rules read each side's facts as known or unknown, never turning an unknown
+  into a default. Recovery needs the value itself, from the declaration's own
+  facts and signature, never its presentation, and recoveries stay for the rest
+  of the major. Any finding that reads a fact still unknown becomes `unknown`,
+  on the same declaration or another one, such as an added abstract member whose
+  type's `sealed` is unknown.
 - The SDKs write `editions` from a generated constant and `unrecorded` from the
   stages that ran, so an extractor that has no stage for a fact lists it
   ([0019](0019-extractors-are-stage-pipelines.md),
@@ -129,11 +131,11 @@ extractor versions don't reach third-party or command extractors. See the
 - The default comparator and the `api` renderer show an unrecorded fact as not
   recorded on that side, distinct from an ordinary modification.
 - The upgrade test (#1848) stays as the guardrail, without adding known
-  failures. Its identity check passes a change only when every difference is an
-  unrecorded fact that is recovered as equal or, where the rules recover
-  nothing, `unknown`. Written controls cover an unchanged legacy `ref struct`
-  (passes identity), `struct` to `ref struct` and back (breaking) and an
-  unreadable signature (`unknown`).
+  failures. Its identity check passes a change only when the Engine reports its
+  unrecorded facts as its only difference and each is recovered as equal or
+  `unknown`. Written controls cover an unchanged legacy `ref struct` (passes
+  identity), `struct` to `ref struct` and back (breaking) and an unreadable
+  signature (`unknown`).
 
 ## Rejected alternatives
 

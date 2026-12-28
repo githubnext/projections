@@ -27,5 +27,9 @@ export const extendingHeading = /^##\s+Extending\b/mu
 /** The Python extractors' directory, whose distributions publish the Python built-ins' libraries and programs. */
 export const pythonExtractors = 'packages/extractors/sdk-python'
 
-export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py'}
+/** The Ruby extractors' directory, whose gems publish the Ruby built-ins' libraries and programs, and the SDK's require path. */
+export const rubyExtractors = 'packages/extractors/sdk-ruby'
+export const rubySdkRequire = 'githubnext/projections'
+
+export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py', ruby: '.rb'}
 export const scriptFile = /\.[cm]?[jt]sx?$/u

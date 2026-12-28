@@ -225,14 +225,11 @@ function sdkManifests(root: string, suffix: string): string[] {
 
 const isBuiltInDeclaration = shape({parts: optional(recordOf(shape({library: optional(either(isString, arrayOf(isString)))})))})
 
-/**
- * The `pyproject.toml` of each distribution that ships a Python library a built-in declares (`.built-ins/`): the nearest
- * one above a library that is a package (it has an `__init__.py`).
- */
-function builtInDistributions(root: string): string[] {
+/** The libraries the extractor built-ins declare (`.built-ins/extractors`), in the order of their files. */
+function builtInLibraries(root: string): string[] {
   const directory = join(root, '.built-ins', 'extractors')
   if (!existsSync(directory)) return []
-  const libraries = readdirSync(directory)
+  return readdirSync(directory)
     .filter(name => name.endsWith('.yaml'))
     .toSorted()
     .flatMap(name => {
@@ -240,7 +237,14 @@ function builtInDistributions(root: string): string[] {
       if (!isBuiltInDeclaration(declared)) return []
       return Object.values(declared.parts ?? {}).flatMap(part => [part.library ?? []].flat())
     })
-  return libraries.flatMap(library => {
+}
+
+/**
+ * The `pyproject.toml` of each distribution that ships a Python library a built-in declares (`.built-ins/`): the nearest
+ * one above a library that is a package (it has an `__init__.py`).
+ */
+function builtInDistributions(root: string): string[] {
+  return builtInLibraries(root).flatMap(library => {
     if (readText(root, `${library}/__init__.py`) === undefined) return []
     const parts = library.split('/')
     for (let length = parts.length - 1; length > 0; length--) {
@@ -294,9 +298,30 @@ export function composerVersion(text: string): {value: string; index: number} | 
   else return {value, index: match.index + match[0].length - value.length - 1}
 }
 
-/** The Composer packages that release: each `composer.json` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+/**
+ * The `composer.json` of each Composer package that ships a PHP library a built-in declares (`.built-ins/`): the nearest
+ * one at or above the library's directory, below the PHP SDK's own.
+ */
+function builtInComposerPackages(root: string): string[] {
+  const sdk = 'packages/extractors/sdk-php'
+  return builtInLibraries(root).flatMap(library => {
+    if (!library.startsWith(`${sdk}/`)) return []
+    const parts = library.split('/')
+    for (let length = parts.length; length > sdk.split('/').length; length--) {
+      const file = `${parts.slice(0, length).join('/')}/composer.json`
+      if (readText(root, file) !== undefined) return [file]
+    }
+    return []
+  })
+}
+
+/**
+ * The Composer packages that release: each `composer.json` in `packages/` an extractor SDK (`.sdks/`) names as its
+ * manifest, or that ships a built-in's PHP library (`.built-ins/`).
+ */
 export function composerPackages(root: string): ComposerPackage[] {
-  return sdkManifests(root, 'composer.json').flatMap(file => {
+  const files = [...new Set([...sdkManifests(root, 'composer.json'), ...builtInComposerPackages(root)])]
+  return files.flatMap(file => {
     if (!isReleased(file)) return []
     const text = readText(root, file)
     if (text === undefined) return []

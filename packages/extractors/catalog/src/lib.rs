@@ -450,7 +450,7 @@ pub fn packages(id: &str) -> Packages {
 /// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
 /// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
 /// can't tell a file it opened from one a link led to (`.decisions/0086-php-sdk-bundled-extensions-alone.md`).
-const LINK_FREE: &[(&str, &[&str])] = &[];
+const LINK_FREE: &[(&str, &[&str])] = &[("php-public-api", &["macos", "windows"])];
 
 /// The operating systems on which the built-in extractor `id` reads the revision's files from a copy with no links in
 /// it ([`LINK_FREE`]'s entry); none for any other.

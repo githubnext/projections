@@ -117,6 +117,7 @@ verifies it on every use (see
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish to PyPI ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)) |
+| `helpers/php-extractors` | `sdk-php`'s `autoload.php` and `src`, the PHP SDK, its programs (`cmd`) and its libraries' (`php-api`, `php-public-api`'s, with its `autoload.php`), which use only PHP's built-in extensions, until they publish to Packagist ([0101](../../.decisions/0101-php-extractors-bundled-until-packagist.md)) |
 | `helpers/java-programs` | The Java built-ins' programs (`projections-spring-di.jar`, first-party code only: the Java SDK, `projections-spring`, whose resources hold the helper's Java source the project's own JDK compiles, and the entry), built by `sdk-java/scripts/publish.mjs` and run with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 
@@ -131,8 +132,8 @@ Built-ins for a code ecosystem are moving, one at a time, to extractors in that
 ecosystem's language, on its SDK, including those that read source statically
 and need nothing today. From the release that moves one, it needs that
 ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`, Go
-1.24 or newer for `go-orm-schema`, a JDK 17 or newer for `jpa-schema` and
-Node.js for `prisma-schema`. Projections assumes the runtime is already there,
+1.24 or newer for `go-orm-schema`, PHP 8.3 or newer for `php-public-api`, a JDK
+17 or newer for `jpa-schema` and Node.js for `prisma-schema`. Projections assumes the runtime is already there,
 on CI machines and dev boxes, and never installs it. A moved built-in that still
 only reads files still needs no `--trust`. It's a deliberate trade: a team
 customizes the extractor in the language it already writes
@@ -153,6 +154,7 @@ The table below says what each needs in this release.
 | `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
 | `django-migrations` | Python 3.9 or newer on `PATH`, outside the repository, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project, so it needs no `--trust` ([Django migrations](django-migrations/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `spring-di` | A JDK 17+ with `javac`, which runs its prebuilt program and compiles the helper, and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md), [Java support](java-support/README.md)) |
+| `php-public-api` | PHP 8.3 or newer on `PATH`, outside the repository, which runs its program with its built-in extensions alone (`php -n`), except at a revision without the package's `composer.json`: it reads the sources as text and never runs them, so it needs no `--trust`. On macOS and Windows it reads the working tree from a copy with no links in it ([PHP public API](php-public-api/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
 | `python-public-api` | Python 3.9 or newer, only its standard library: it parses the sources with `ast` and never imports them ([Python public API](python-public-api/README.md)) |

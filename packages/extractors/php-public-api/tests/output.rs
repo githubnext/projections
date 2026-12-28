@@ -1,8 +1,12 @@
-//! php-public-api's output, pinned: the extraction (or failure) and the diagnostics it writes for each fixture and
-//! input, byte for byte, so a change to how it is built can prove its output unchanged.
+//! php-public-api's output, pinned: the extraction (or failure) and the warnings it reports for each fixture and input,
+//! byte for byte, so a change to how it is built can prove its output unchanged. It runs its program with this machine's
+//! PHP, as an extraction does.
 
+mod common;
+
+use common::context;
 use projections_extractor_php_public_api::collect;
-use projections_extractor_sdk::{repository_files, testing};
+use projections_extractor_sdk::testing;
 use serde_json::{Value, json};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -37,18 +41,11 @@ fn golden(path: &Path, actual: &str) {
 }
 
 /// Pins what collecting `root` with `inputs` writes: the extraction as `<name>.json` (or the failure as `<name>.txt`),
-/// and its diagnostics as `<name>.diagnostics.txt` when it has any.
+/// and the warnings it reports, as the run's log writes them, as `<name>.diagnostics.txt` when it has any.
 fn check(name: &str, root: &Path, inputs: Value) {
     let goldens = fixtures().join("goldens");
     fs::create_dir_all(&goldens).unwrap();
-    let root = root.canonicalize().unwrap();
-    let files: Vec<String> = repository_files(&root)
-        .unwrap()
-        .into_iter()
-        .filter(|file| !file.starts_with("goldens/"))
-        .collect();
-    let definition = json!({"id": "api", "extractor": "php-public-api", "inputs": inputs});
-    let cx = testing::context(&root, definition).with_files(files);
+    let cx = context(&root.canonicalize().unwrap(), inputs);
     match testing::extract(&cx, collect) {
         Ok(extraction) => golden(
             &goldens.join(format!("{name}.json")),
@@ -56,7 +53,8 @@ fn check(name: &str, root: &Path, inputs: Value) {
         ),
         Err(error) => golden(&goldens.join(format!("{name}.txt")), &format!("{error:#}\n")),
     }
-    let diagnostics = cx.diagnostics();
+    // The warnings, not the whole log, which also holds what the program that extracts writes to stderr.
+    let diagnostics: String = cx.warnings().iter().map(|warning| format!("warning: {warning}\n")).collect();
     let file = goldens.join(format!("{name}.diagnostics.txt"));
     if !diagnostics.is_empty() || file.exists() {
         golden(&file, &diagnostics);

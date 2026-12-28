@@ -41,7 +41,9 @@ extension Request {
         if let copy = try linkFreeRoot() {
             // The runner's copy holds no link, whatever the checkout holds now.
             try requireRevisionFile(normalized, relative)
-            return try RepositoryPaths.readCopied(copy, normalized, maxBytes: maxBytes, given: relative)
+            return try given(relative) {
+                try RepositoryPaths.readCopied(copy, normalized, maxBytes: maxBytes, given: relative)
+            }
         }
         let root = try revisionRoot()
         // A symlink is refused before the listing is read, so the refusal says why.

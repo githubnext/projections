@@ -15,11 +15,27 @@ and whether those changes break downstream callers.
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.csproj`
+- Deprecated: dotnet-public-api is deprecated and goes in the next minor
+  release: it's the NuGet package GitHubNext.Projections.Extractors.PublicApi
+  now. Reference it from a program of your own that returns
+  DotnetPublicApi.Run(), and run that as the extractor command:
+  https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name
 
 <!-- end generated: facts -->
 
-When you run `projections explore`, it proposes one projection for each
-`.csproj` file it finds, with `inputs.project` set to that `.csproj`.
+> [!WARNING]
+> **`dotnet-public-api` is deprecated, and goes in the next minor release.** The
+> extractor is the NuGet package `GitHubNext.Projections.Extractors.PublicApi`:
+> a program of your own references it and returns `DotnetPublicApi.Run()`, and
+> your definition runs that program as its extractor command
+> ([from a built-in name](../../../packages/extractors/sdk-dotnet/README.md#from-a-built-in-name)).
+> The name still runs, with a warning, until then, and `projections explore`
+> lists a project it finds for it as not proposed. The rest of this page
+> describes the extractor, which the package runs the same way.
+
+When you run `projections explore`, it lists one projection for each `.csproj`
+file, with `inputs.project` set to that `.csproj`, as not proposed while the
+name is deprecated.
 
 ## When to use it
 

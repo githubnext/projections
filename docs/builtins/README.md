@@ -41,13 +41,13 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`github-actions-jobs`](extractors/github-actions-jobs.md) | Triggers, jobs, needs and matrices declared by a GitHub Actions workflow. | `dag/v0` | [`github-actions`](renderers/github-actions.md) |
 | [`github-agentic-workflows`](extractors/github-agentic-workflows.md) | GitHub Agentic Workflows: what starts each one, its engine, tools and their scope, network, permissions, safe outputs, budgets and imports, and whether its lock file is current. | `architecture/v0` | [`agentic-workflows`](renderers/agentic-workflows.md) |
 | [`tetragon-policies`](extractors/tetragon-policies.md) | Kernel and user-space hooks that Tetragon tracing policies observe or enforce, with their conditions and the workloads they apply to. | `architecture/v0` | [`runtime-policy`](renderers/runtime-policy.md) |
-| [`dotnet-public-api`](extractors/dotnet-public-api.md) | Roslyn/.NET effective public API. | `api/v0` | [`api`](renderers/api.md) |
-| [`dotnet-di`](extractors/dotnet-di.md) | Executed .NET service registrations and the constructor graph they compose. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
+| [`dotnet-public-api`](extractors/dotnet-public-api.md) | **Deprecated.** Roslyn/.NET effective public API. | `api/v0` | [`api`](renderers/api.md) |
+| [`dotnet-di`](extractors/dotnet-di.md) | **Deprecated.** Executed .NET service registrations and the constructor graph they compose. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`effect-di`](extractors/effect-di.md) | Effect services, Layer registrations and their typed dependencies. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`nestjs-di`](extractors/nestjs-di.md) | NestJS modules, providers and the dependency graph the application's own container resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`spring-di`](extractors/spring-di.md) | Spring Boot beans and the dependencies the application's own bean factory resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`openrewrite-data-tables`](extractors/openrewrite-data-tables.md) | External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables. | `graph/v0` | [`architecture`](renderers/graph.md) |
-| [`efcore-schema`](extractors/efcore-schema.md) | Effective EF Core model. | `database/v0` | [`database`](renderers/database.md) |
+| [`efcore-schema`](extractors/efcore-schema.md) | **Deprecated.** Effective EF Core model. | `database/v0` | [`database`](renderers/database.md) |
 | [`django-migrations`](extractors/django-migrations.md) | The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. | `database/v0` | [`database`](renderers/database.md) |
 | [`django-schema`](extractors/django-schema.md) | Initialized Django application model registry. | `database/v0` | [`database`](renderers/database.md) |
 | [`code-statistics`](extractors/code-statistics.md) | Counted files, code, comment and blank lines by language, split into test and other files. | `metrics/v0` | [`code-statistics`](renderers/code-statistics.md) |

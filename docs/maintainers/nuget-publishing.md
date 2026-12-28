@@ -1,21 +1,18 @@
 # NuGet publishing
 
 This guide explains how the .NET extractor SDK's packages are packed, attached
-to each release, and, once approved, published to NuGet.org, and what the owner
-sets up once before the first publish. See
+to each release and published to NuGet.org, and what the owner set up once
+before the first publish. See
 [the .NET extractor SDK](../../packages/extractors/sdk-dotnet/README.md#installing)
 for how a team references them.
 
-> [!IMPORTANT]
-> **NuGet.org publishing awaits the owner's approval.** Until then, leave the
-> workflow unconfigured (no `nuget` environment and no `NUGET_PUBLISHING`
-> variable) so it stays inactive. In the meantime, every GitHub release attaches
-> the packages, `GitHubNext.Projections.<name>.<version>.nupkg`, each with a
-> `.sha256` checksum and the release's attestation, and teams add them as a
-> local folder source. The CLI keeps bundling the .NET extractors until the
-> packages publish
-> ([0036](../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)), so
-> no definition changes yet.
+Every release publishes the packages to NuGet.org, where teams reference them
+([installing](../../packages/extractors/sdk-dotnet/README.md#installing)), and
+attaches them to the GitHub release as
+`GitHubNext.Projections.<name>.<version>.nupkg`, each with a `.sha256` checksum
+and the release's attestation. The .NET extractors are these packages, not
+built-ins
+([0104](../../.decisions/0104-dotnet-extractors-are-nuget-packages.md)).
 
 ## The packages
 
@@ -125,8 +122,8 @@ publishing is configured, the workflow logs a notice and exits cleanly.
 
 ## Set up
 
-Wait until NuGet.org publishing is approved before these steps. They are the
-owner's, once.
+These are the owner's, once; they were taken before the .NET extractors moved
+out of the CLI. Repeat them for a new owner, or step 6 after a policy lapses.
 
 1. **Choose the owner.** Create, or pick, the NuGet.org account or organization
    that will own the packages (an organization, such as `githubnext`, lets more
@@ -166,8 +163,3 @@ owner's, once.
    temporarily active becomes permanent with its first successful publish, and
    lapses if none happens within 7 days; start it again from the policy's page
    if it does. Later releases publish on their own.
-
-Once the packages are on NuGet.org, the CLI's interim bridges can go and
-definitions can name the packages teams reference, each in a change the owner
-approves
-([0036](../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).

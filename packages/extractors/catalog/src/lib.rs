@@ -302,13 +302,17 @@ pub fn catalog() -> Value {
             let template = template(&descriptor);
             let relevance = hints(extractor, &template["inputs"]);
             let configuration = configuration_of(extractor.id, &template["inputs"]);
-            json!({
+            let mut entry = json!({
                 "id":descriptor.id,"title":descriptor.title,"description":descriptor.description,
                 "schema":descriptor.schema,"renderer":descriptor.renderer,"trust":descriptor.trust.as_str(),
                 "access":descriptor.access.as_str(),"determinism":descriptor.determinism.as_str(),
                 "inputs":descriptor.inputs,"template":template,"detects":descriptor.detects,
                 "relevance":relevance,"configuration":configuration,"timeoutMs":extractor.timeout_ms
-            })
+            });
+            if let Some(warning) = deprecation(extractor.id) {
+                entry["deprecated"] = json!(warning);
+            }
+            entry
         })
         .collect();
     json!({"extractors":extractors})

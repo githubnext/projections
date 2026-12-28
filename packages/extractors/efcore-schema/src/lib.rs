@@ -97,8 +97,8 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 }
 
 /// The built-in's program (`packages/extractors/sdk-dotnet/cmd/efcore-schema`), which composes
-/// `GitHubNext.Projections.Extractors.EfCore`'s `EfCoreSchema.Defaults()`. Interim, as the bridge that runs it is
-/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+/// `GitHubNext.Projections.Extractors.EfCore`'s `EfCoreSchema.Defaults()`. Removed with the deprecated name, as the bridge that runs it is
+/// (`.decisions/0104-dotnet-extractors-are-nuget-packages.md`).
 const PROGRAM: &str = "Projections.EfCoreSchema.dll";
 
 pub fn collect(cx: &Context) -> Result<Value> {

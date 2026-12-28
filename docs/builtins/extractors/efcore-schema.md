@@ -17,8 +17,23 @@ and which keys or relationships move.
   (`when-executing-tools`)
 - Default timeout: 5 minutes (`execution.timeoutMs` 300000)
 - Suggested when the repository has: `**/*.cs`
+- Deprecated: efcore-schema is deprecated and goes in the next minor release:
+  it's the NuGet package GitHubNext.Projections.Extractors.EfCore now. Reference
+  it from a program of your own that returns EfCoreSchema.Run(), and run that as
+  the extractor command:
+  https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name
 
 <!-- end generated: facts -->
+
+> [!WARNING]
+> **`efcore-schema` is deprecated, and goes in the next minor release.** The
+> extractor is the NuGet package `GitHubNext.Projections.Extractors.EfCore`: a
+> program of your own references it and returns `EfCoreSchema.Run()`, and your
+> definition runs that program as its extractor command
+> ([from a built-in name](../../../packages/extractors/sdk-dotnet/README.md#from-a-built-in-name)).
+> The name still runs, with a warning, until then, and `projections explore`
+> lists a project it finds for it as not proposed. The rest of this page
+> describes the extractor, which the package runs the same way.
 
 ## When to use it
 

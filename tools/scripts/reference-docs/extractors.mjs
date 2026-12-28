@@ -36,7 +36,7 @@ ${entries
   .map(
     entry => `## ${code(entry.id)}
 
-**${entry.title}.** ${sentence(entry.description)} See [its page](${to(`docs/builtins/extractors/${entry.id}.md`)}).
+**${entry.title}.** ${entry.deprecated ? `**Deprecated:** ${entry.deprecated} ` : ''}${sentence(entry.description)} See [its page](${to(`docs/builtins/extractors/${entry.id}.md`)}).
 
 - Schema: ${code(entry.schema)}
 - Default renderer: ${code(entry.renderer)}

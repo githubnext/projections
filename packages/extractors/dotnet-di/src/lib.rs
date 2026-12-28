@@ -58,8 +58,8 @@ const APP_CONFIGURATION: &str = "appConfiguration";
 
 /// Checks `inputs.appConfiguration` as the library's `DotnetDi.CheckAppConfiguration` does, before anything is read,
 /// a snapshot included, which the bridge reads without the program: an object whose keys are configuration keys
-/// (`IdentityUrl`, `ConnectionStrings:Catalog`) other than host settings, each a string. Interim, with the bridge
-/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+/// (`IdentityUrl`, `ConnectionStrings:Catalog`) other than host settings, each a string. Removed with the deprecated name
+/// (`.decisions/0104-dotnet-extractors-are-nuget-packages.md`).
 fn app_configuration(configuration: &Value) -> Result<()> {
     let invalid = |summary: &str, message: String| Err(fail(summary, Some(Diagnostic::new(message))));
     let Some(entries) = configuration.as_object() else {
@@ -158,8 +158,8 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 }
 
 /// The built-in's program (`packages/extractors/sdk-dotnet/cmd/dotnet-di`), which composes
-/// `GitHubNext.Projections.Extractors.DotnetServices`'s `DotnetDi.Defaults()`. Interim, as the bridge that runs it is
-/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+/// `GitHubNext.Projections.Extractors.DotnetServices`'s `DotnetDi.Defaults()`. Removed with the deprecated name, as the bridge that runs it is
+/// (`.decisions/0104-dotnet-extractors-are-nuget-packages.md`).
 const PROGRAM: &str = "Projections.DotnetDi.dll";
 
 /// The extraction its program draws, or a pre-exported snapshot as it is, each declaring the vocabulary.

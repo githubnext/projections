@@ -25,5 +25,6 @@ definitions into [`packages/schemas/schemas/cli/extractor/v0.json`](../../../pac
 | `relevance` | array of string | Yes | Its default relevance hints for its template's inputs: globs, relative to the project, naming the files whose changes may change what it shows. A definition without `relevance` gets these for its own inputs; empty when any file may. |
 | `configuration` | array of string |  | Its own configuration globs for its template's inputs: relative to the project, naming repository files that shape what it produces without being what it describes, such as an OpenRewrite recipe. Each extraction records their digests with those of its definition's `configuration`; empty when it reads none. |
 | `timeoutMs` | integer | Yes | How long it may run, in milliseconds, when its definition sets no `execution.timeoutMs`. At least 1. At most 3600000. |
+| `deprecated` | string |  | Present when its extractor moved to a package on its ecosystem's registry: what the CLI says when a definition runs it, naming the package and how to reference it. The name goes in the next minor release. At least 1 character. |
 
 No other properties are allowed.

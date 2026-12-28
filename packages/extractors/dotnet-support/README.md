@@ -29,9 +29,9 @@ code**. Everything else it uses already belongs to the examined project:
   no version and works with the application's own.
 
 Each of those three extractors runs its C# program, which this crate starts with
-the repository's own `dotnet` (an interim bridge, until the .NET extractors
-publish to NuGet:
-[0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)). The
+the repository's own `dotnet` (a bridge that runs only for their deprecated
+built-in names, and goes with them: the extractors are NuGet packages now,
+[0104](../../../.decisions/0104-dotnet-extractors-are-nuget-packages.md)). The
 program builds the project and runs the helper as
 `dotnet Projections.Dotnet.dll`, with the orchestration its library compiles in
 ([`GitHubNext.Projections.Extractors.Dotnet`](../sdk-dotnet/GitHubNext.Projections.Extractors.Dotnet/README.md));

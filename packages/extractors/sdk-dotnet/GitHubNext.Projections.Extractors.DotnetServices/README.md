@@ -139,21 +139,17 @@ return Extractor.Run(request =>
 ```
 
 The library carries the prebuilt .NET helper, which the build copies beside the
-program (`projections-dotnet-helper/`), where `ReadModel` runs it from. Until
-the .NET packages publish to NuGet
-([0036](../../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)),
-reference the library from a Projections checkout at the release you run
-(`<ProjectReference Include="…/packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.DotnetServices/GitHubNext.Projections.Extractors.DotnetServices.csproj" />`),
-and publish the helper there once first, with
-`node packages/extractors/dotnet-support/scripts/publish.mjs` (the .NET 10 SDK
-and NuGet access): the build copies what that publishes, and doesn't publish it
-itself.
+program (`projections-dotnet-helper/`), where `ReadModel` runs it from.
+Reference it from NuGet.org at the version of the CLI that runs your extractor
+(`<PackageReference Include="GitHubNext.Projections.Extractors.DotnetServices" Version="0.15.0" />`).
 
 Built ahead of extraction by a prepare step, the program runs as a custom
 extractor with the repository's .NET 10
 (`"command": ["dotnet", "tools/Fernhollow.Projections/bin/Release/net10.0/Fernhollow.Projections.dll"]`),
-with the `inputs` and `execution.environment` `dotnet-di` takes. It runs the
-application, so it requires `--trust`, as the built-in does.
+with the `inputs` and `execution.environment` `dotnet-di` takes.
+[From a built-in name](../README.md#from-a-built-in-name) moves a definition
+that names `dotnet-di` to it. It runs the application, so it requires `--trust`,
+as the built-in does.
 
 The built-in's items stay as `Defaults` draw them, which
 `GitHubNext.Projections.Extractor.Testing`'s `Preservation.Compose` checks; the

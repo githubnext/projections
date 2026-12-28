@@ -942,7 +942,7 @@ A definition to start from:
 
 ## `dotnet-public-api`
 
-**.NET public API.** Roslyn/.NET effective public API. See [its page](../builtins/extractors/dotnet-public-api.md).
+**.NET public API.** **Deprecated:** dotnet-public-api is deprecated and goes in the next minor release: it's the NuGet package GitHubNext.Projections.Extractors.PublicApi now. Reference it from a program of your own that returns DotnetPublicApi.Run(), and run that as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name Roslyn/.NET effective public API. See [its page](../builtins/extractors/dotnet-public-api.md).
 
 - Schema: `api/v0`
 - Default renderer: `api`
@@ -987,7 +987,7 @@ A definition to start from:
 
 ## `dotnet-di`
 
-**.NET dependency injection.** Executed .NET service registrations and the constructor graph they compose. See [its page](../builtins/extractors/dotnet-di.md).
+**.NET dependency injection.** **Deprecated:** dotnet-di is deprecated and goes in the next minor release: it's the NuGet package GitHubNext.Projections.Extractors.DotnetServices now. Reference it from a program of your own that returns DotnetDi.Run(), and run that as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name Executed .NET service registrations and the constructor graph they compose. See [its page](../builtins/extractors/dotnet-di.md).
 
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
@@ -1147,7 +1147,7 @@ A definition to start from:
 
 ## `efcore-schema`
 
-**EF Core schema.** Effective EF Core model. See [its page](../builtins/extractors/efcore-schema.md).
+**EF Core schema.** **Deprecated:** efcore-schema is deprecated and goes in the next minor release: it's the NuGet package GitHubNext.Projections.Extractors.EfCore now. Reference it from a program of your own that returns EfCoreSchema.Run(), and run that as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name Effective EF Core model. See [its page](../builtins/extractors/efcore-schema.md).
 
 - Schema: `database/v0`
 - Default renderer: `database`

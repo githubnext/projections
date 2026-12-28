@@ -250,6 +250,13 @@ const ExtractorProperties = {
     maximum: MaxTimeoutMs,
     description: 'How long it may run, in milliseconds, when its definition sets no `execution.timeoutMs`.',
   }),
+  deprecated: Type.Optional(
+    Type.String({
+      minLength: 1,
+      description:
+        "Present when its extractor moved to a package on its ecosystem's registry: what the CLI says when a definition runs it, naming the package and how to reference it. The name goes in the next minor release.",
+    }),
+  ),
 }
 
 /** The JSON Schema of a built-in extractor, `cli/extractors#/$defs/extractor`. */

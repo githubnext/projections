@@ -883,27 +883,33 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
     assert!(sdk["message"].as_str().unwrap().contains("has only 11.0.100"), "{sdk}");
     assert!(sdk["message"].as_str().unwrap().starts_with("global.json pins"), "{sdk}");
 
+    // Explore no longer proposes the deprecated name: it points at the package instead.
     let listed = run(&["explore", "--list", "--json"]);
     let candidates = listed["candidates"].as_array().unwrap();
-    let api = candidates.iter().find(|item| item["extractor"] == "dotnet-public-api").unwrap();
-    assert_eq!(api["needs"][0]["kind"], "install", "{api}");
-    assert!(api["needs"][0]["message"].as_str().unwrap().contains(missing), "{api}");
-
-    // With an SDK it accepts, neither says anything.
-    fs::write(root.join("global.json"), r#"{"sdk": {"version": "11.0.100"}}"#).unwrap();
-    let doctor = run(&["doctor", "--json", "-p", "app-api"]);
-    let items = doctor["projections"][0]["items"].as_array().unwrap();
-    assert!(items.iter().all(|item| item["title"] != ".NET SDK"), "{items:?}");
-    let listed = run(&["explore", "--list", "--json"]);
-    let api = listed["candidates"]
+    assert!(
+        candidates.iter().all(|item| item["extractor"] != "dotnet-public-api"),
+        "{candidates:?}"
+    );
+    let api = listed["notProposed"]
         .as_array()
         .unwrap()
         .iter()
         .find(|item| item["extractor"] == "dotnet-public-api")
-        .unwrap();
-    // Only what its build reaches over the network, which it declares whatever is installed.
-    let needs = api["needs"].as_array().unwrap();
-    assert!(needs.iter().all(|need| need["kind"] == "network"), "{api}");
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(api["project"], "src/App", "{api}");
+    assert!(
+        api["reason"]
+            .as_str()
+            .unwrap()
+            .contains("GitHubNext.Projections.Extractors.PublicApi"),
+        "{api}"
+    );
+
+    // With an SDK it accepts, doctor says nothing.
+    fs::write(root.join("global.json"), r#"{"sdk": {"version": "11.0.100"}}"#).unwrap();
+    let doctor = run(&["doctor", "--json", "-p", "app-api"]);
+    let items = doctor["projections"][0]["items"].as_array().unwrap();
+    assert!(items.iter().all(|item| item["title"] != ".NET SDK"), "{items:?}");
 }
 
 #[test]
@@ -1797,14 +1803,39 @@ fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
     }
 }
 
+/// A built-in name deprecated because its extractor moved to a package still runs, and says so once, in the ledger's
+/// words: the package and how to reference it (decision 0103).
+#[test]
+fn a_deprecated_built_in_name_still_runs_and_warns_naming_its_package() {
+    let repo = repository(None);
+    let root = repo.path();
+    let snapshot = Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/efcore-schema/tests/fixtures/schema.json");
+    fs::create_dir_all(root.join("exports")).unwrap();
+    fs::copy(snapshot, root.join("exports/schema.json")).unwrap();
+    fs::create_dir_all(root.join(".github/projections/database")).unwrap();
+    fs::write(
+        root.join(".github/projections/database/projection.json"),
+        r#"{"id": "database", "title": "Database", "extractor": "efcore-schema", "renderer": "database", "inputs": {"snapshot": "exports/schema.json"}}"#,
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let output = cli(root, &["show", "-p", "database", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    let warning = projections_cli::extractors::deprecation("efcore-schema").unwrap();
+    assert!(warning.contains("GitHubNext.Projections.Extractors.EfCore"), "{warning}");
+    assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+}
+
 #[test]
 fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
     let repo = repository(None);
     let root = repo.path();
-    let deep = "src/installer/managed/Microsoft.NET.HostModel/templates/application-host/apphost-native/App.csproj";
-    for project in ["a/App.csproj", "b/App.csproj", deep] {
-        fs::create_dir_all(root.join(project).parent().unwrap()).unwrap();
-        fs::write(root.join(project), "<Project Sdk=\"Microsoft.NET.Sdk\" />\n").unwrap();
+    let deep = "src/installer/managed/hostmodel/templates/application-host/apphost-native/internal/app/go.mod";
+    for (index, module) in ["a/app/go.mod", "b/app/go.mod", deep].into_iter().enumerate() {
+        fs::create_dir_all(root.join(module).parent().unwrap()).unwrap();
+        fs::write(root.join(module), format!("module example.com/m{index}\n\ngo 1.24\n")).unwrap();
     }
     fs::create_dir_all(root.join("db")).unwrap();
     fs::write(root.join("db/schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
@@ -1821,7 +1852,7 @@ fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
         .collect();
     let long = *ids
         .iter()
-        .find(|id| id.starts_with("dotnet-public-api-src-installer"))
+        .find(|id| id.starts_with("go-dependencies-src-installer"))
         .unwrap_or_else(|| panic!("{ids:?}"));
     assert!(long.len() <= 100, "{long}");
     // Trying another candidate sweeps with every candidate as a trial, the shortened one included.
@@ -2019,10 +2050,15 @@ fn explore_proposes_generated_subjects_and_contexts_by_their_base_class() {
     let schema = by("rails-schema").unwrap_or_else(|| panic!("{candidates:?}"));
     assert_eq!(schema["basis"]["examples"], json!(["db/schema.rb"]));
     assert_eq!(schema["basis"]["count"], 1);
-    let context = by("efcore-schema").unwrap_or_else(|| panic!("{candidates:?}"));
-    // Proposed per project (#416): the context's project is the example.
-    assert_eq!(context["basis"]["examples"], json!(["src/Data/Data.csproj"]));
-    assert_eq!(context["basis"]["count"], 1);
+    // Found per project (#416), and listed as not proposed while efcore-schema is deprecated: the context's project.
+    assert!(by("efcore-schema").is_none(), "{candidates:?}");
+    let context = listed["notProposed"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|item| item["extractor"] == "efcore-schema")
+        .unwrap_or_else(|| panic!("{listed}"));
+    assert_eq!(context["project"], "src/Data", "{context}");
 }
 
 #[test]

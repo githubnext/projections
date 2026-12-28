@@ -1,5 +1,5 @@
 ---
-id: '0101'
+id: '0108'
 title: "Interim: the CLI bundles the PHP extractors, in PHP, until they publish to Packagist"
 status: accepted
 date: 2026-12-28

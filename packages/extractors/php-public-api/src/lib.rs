@@ -24,7 +24,7 @@ const ECOSYSTEM: &str = "php";
 const COMPOSER_JSON: &str = "composer.json";
 
 /// The built-in's program, which composes `GitHubNext\Projections\PhpApi\PublicApi::defaults`. Interim, as the bridge
-/// that runs it is (`.decisions/0101-php-extractors-bundled-until-packagist.md`).
+/// that runs it is (`.decisions/0108-php-extractors-bundled-until-packagist.md`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["php-api"],

@@ -3,7 +3,7 @@
 // when it is one of those files, as every SDK reads one.
 import {execFileSync} from 'node:child_process'
 import {lstatSync, readFileSync, readdirSync} from 'node:fs'
-import {join} from 'node:path'
+import {isAbsolute, join} from 'node:path'
 import type {ExtractorRequest} from '@githubnext/projections-schemas'
 import {MAX_GIT_LISTING_BYTES} from './constants.ts'
 import {say} from './messages.ts'
@@ -153,15 +153,28 @@ export class Revision {
     return !path || this.#listedDirectories().has(path)
   }
 
+  /**
+   * The runner's copy of the revision's files with no links in it (`repository.linkFree.root`), for a definition that
+   * declares `extractor.linkFree` for this operating system: read there by path, which no link can redirect.
+   */
+  #linkFree(): string | undefined {
+    const root = this.#repository().linkFree?.root
+    if (root === undefined) return undefined
+    if (!isAbsolute(root)) throw new TypeError(`The extractor request's repository.linkFree.root must be absolute, not ${root}`)
+    return root
+  }
+
   /** The bytes of `relative`, a file of the revision in the project `project`, at most `limit`: see `Request.readBytes`. */
   read(project: string, relative: string, limit: number): Uint8Array {
     const path = this.#inScope(project, relative)
-    // A symlink is refused before the listing is read, so the refusal says why; Git objects refuse one when read.
-    if (!this.objects) beneath(this.#root(), path, relative)
+    const copy = this.objects ? undefined : this.#linkFree()
+    // A symlink is refused before the listing is read, so the refusal says why; Git objects refuse one when read, and
+    // the runner's copy leaves every one out.
+    if (!this.objects && !copy) beneath(this.#root(), path, relative)
     if (!this.#listedNames().has(path)) {
       throw new Error(`${path} is not a file of the examined revision (it doesn't exist, or Git ignores it)`)
     }
     if (this.objects) return this.#gitObjects().read(path, limit)
-    return readBeneath(this.#root(), path, relative, limit)
+    return readBeneath(copy ?? this.#root(), path, relative, limit)
   }
 }

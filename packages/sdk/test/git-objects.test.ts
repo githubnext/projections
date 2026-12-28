@@ -182,6 +182,53 @@ test(
   },
 )
 
+test(
+  'a root that is a link is followed when each read is made',
+  {skip: process.platform === 'win32' && 'making a link needs privilege'},
+  () => {
+    const [first, second] = [temporary(), temporary()]
+    writeFileSync(join(first, 'a.ts'), 'first')
+    writeFileSync(join(second, 'a.ts'), 'second')
+    const root = join(temporary(), 'root')
+    symlinkSync(first, root)
+    assert.equal(onDisk(root).readText('a.ts'), 'first')
+    // Repointed, as a runner reuses a path for another revision: a new request reads the new one.
+    fs.unlinkSync(root)
+    symlinkSync(second, root)
+    assert.equal(onDisk(root).readText('a.ts'), 'second')
+  },
+)
+
+test("with the runner's link-free copy, a file is read there by path, and a link the revision holds is absent", () => {
+  const root = temporary()
+  mkdirSync(join(root, 'src'))
+  writeFileSync(join(root, 'src/a.ts'), 'checkout')
+  writeFileSync(join(root, 'outside.ts'), 'outside')
+  symlinkSync(join(root, 'outside.ts'), join(root, 'src/link.ts'))
+  // The runner's copy holds the listed files' bytes, never the link.
+  const copy = temporary()
+  mkdirSync(join(copy, 'src'))
+  writeFileSync(join(copy, 'src/a.ts'), 'copied')
+  const request = (linkFree: string) =>
+    new Request({
+      protocolVersion: 0,
+      projection: {id: 'routes', definition: {id: 'routes', extractor: 'routes', renderer: 'api'}},
+      repository: {
+        mode: 'materialized',
+        root,
+        revision: {kind: 'commit', ref: 'HEAD', commit: 'c', dirty: false},
+        buildOutputs: [],
+        linkFree: {root: linkFree},
+      },
+      capabilities: {trusted: false, network: false},
+    })
+  assert.equal(request(copy).readText('src/a.ts'), 'copied')
+  assert.throws(() => request(copy).readText('src/link.ts'), /Cannot access extractor input src\/link\.ts/u)
+  // Its scope and listing still decide what may be read.
+  assert.throws(() => request(copy).readText('src/gone.ts'), /is not a file of the examined revision/u)
+  assert.throws(() => request('relative/copy').readText('src/a.ts'), /repository\.linkFree\.root must be absolute/u)
+})
+
 test('a read bound is a whole number of bytes', () => {
   const root = temporary()
   writeFileSync(join(root, 'a.ts'), 'a')

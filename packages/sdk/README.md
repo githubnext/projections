@@ -87,6 +87,17 @@ extraction's `presence`: `subjectExists`, `subjectMatches` and
 records one the extractor checked itself, as the Rust SDK's
 `Context::subject_found` does.
 
+Every read refuses a link: a file is opened without following one below the
+project's root, on macOS by the kernel at any component, and on Linux checked
+through the opened descriptor's own path. Node can't open a file relative to its
+folder on Windows, so there the path is checked before and after the read: a
+link or junction in the revision is refused, but one another process swaps in
+while the file is opened isn't caught. To rule that out, declare
+`extractor.linkFree: ["windows"]`: the runner then gives the request a copy of
+the revision's files with no links in it, `repository.linkFree.root`, and the
+SDK reads there by path, where a link the revision holds reads as absent
+([a copy with no links in it](../../docs/runner/link-free.md)).
+
 ## Composing extractor libraries
 
 [Write an extractor in TypeScript](https://github.com/githubnext/projections/blob/main/docs/guides/write-an-extractor.md)

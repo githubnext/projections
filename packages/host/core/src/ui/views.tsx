@@ -108,7 +108,7 @@ export function TableView({subject, rows, total = rows.length, selectedId, onSel
                 <TableRow className="pj:hover:bg-transparent">
                   {comparing && (
                     <TableHead scope="col" className="pj:w-12">
-                      Step
+                      {words['table.step']}
                     </TableHead>
                   )}
                   {comparing && <TableHead scope="col">{words['table.change']}</TableHead>}

@@ -97,7 +97,7 @@ export function PairPicker({
   const fields = (
     <>
       <Label htmlFor={`${id}-before`} className={merged ? 'pj:text-xs pj:text-muted-foreground' : 'pj:sr-only'}>
-        Compare from
+        {words['revisions.compare-from']}
       </Label>
       <RevisionSelect
         short={short}

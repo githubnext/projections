@@ -119,7 +119,7 @@ export function FilterButton({
     return (
       <div className={cn('ph-filter pj:relative pj:flex pj:min-w-0 pj:items-center', full ? 'pj:w-full' : 'pj:w-56 pj:shrink-0')}>
         <Label htmlFor={`${id}-search`} className="pj:sr-only">
-          Filter rows
+          {words['filter.rows']}
         </Label>
         <Search
           aria-hidden="true"

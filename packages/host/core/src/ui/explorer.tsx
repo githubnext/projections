@@ -102,7 +102,7 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           role="status"
           className="ph-notice pj:rounded-lg pj:border pj:border-divider pj:bg-surface-raised pj:p-4 pj:text-sm pj:text-muted-foreground"
         >
-          No extractions are available for this projection.
+          {words['explorer.no-extractions']}
         </p>
       </ScopedRoot>
     )
@@ -146,7 +146,7 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
                 Show {after.label} on its own
               </Button>
               <Button type="button" variant="outline" size="sm" className="pj:text-foreground" onClick={pair.retry}>
-                Try again
+                {words['explorer.try-again']}
               </Button>
             </p>
           </AlertDescription>

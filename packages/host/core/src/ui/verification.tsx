@@ -105,13 +105,14 @@ export function ViolationList({
 
 /** The rules a row's items break, for its details; nothing when it breaks none. */
 export function RuleViolations({projection: p, row, className}: {projection: ProjectionController; row: Row; className?: string}) {
+  const words = useHostMessages()
   const id = useId()
   const violations = p.violationsFor(row.id)
   if (!violations.length) return null
   return (
     <section className={cn('ph-details-rules', className)} aria-labelledby={id} data-rule-violations={violations.length}>
       <h4 id={id} className={subheading}>
-        Structural rules it breaks
+        {words['rules.broken-by-item']}
       </h4>
       <ViolationList violations={violations} label={`Rules ${rowTitles(p.subject)(row)} breaks`} />
     </section>
@@ -155,12 +156,13 @@ function ExceptionItem({problem}: {problem: ExceptionProblem}) {
 
 /** The exceptions to update, and why they weren't judged when recorded against another extractor or identity version. */
 function ExceptionsSection({verification: v}: {verification: VerificationView}) {
+  const words = useHostMessages()
   const id = useId()
   if (!v.exceptionProblems.length && v.exceptionsOutdated === undefined) return null
   return (
     <section aria-labelledby={id} className="pj:flex pj:flex-col pj:gap-1.5" data-exceptions="">
       <h4 id={id} className={subheading}>
-        Exceptions
+        {words['rules.exceptions']}
       </h4>
       {v.exceptionsOutdated !== undefined && (
         <p className="pj:break-words" data-exceptions-outdated="">
@@ -198,7 +200,7 @@ export function VerificationPanel({verification: v, showing}: {verification: Ver
       {v.itemViolations.length > 0 && (
         <section aria-labelledby={itemsId} className="pj:flex pj:flex-col pj:gap-1.5" data-item-violations="">
           <h4 id={itemsId} className={subheading}>
-            Violations
+            {words['rules.violations']}
           </h4>
           <ViolationList violations={v.itemViolations} label={words['rules.violations']} showing={showing} />
         </section>
@@ -206,7 +208,7 @@ export function VerificationPanel({verification: v, showing}: {verification: Ver
       {v.documentViolations.length > 0 && (
         <section aria-labelledby={documentId} className="pj:flex pj:flex-col pj:gap-1.5" data-document-violations="">
           <h4 id={documentId} className={subheading}>
-            Across several items
+            {words['rules.across']}
           </h4>
           <ViolationList violations={v.documentViolations} label={words['rules.violations-across']} showing={showing} />
         </section>
@@ -214,7 +216,7 @@ export function VerificationPanel({verification: v, showing}: {verification: Ver
       {v.unjudged.length > 0 && (
         <section aria-labelledby={unjudgedId} className="pj:flex pj:flex-col pj:gap-1.5" data-unjudged="">
           <h4 id={unjudgedId} className={subheading}>
-            Not judged
+            {words['rules.not-judged']}
           </h4>
           <ul className="pj:flex pj:min-w-0 pj:flex-col pj:gap-2">
             {v.unjudged.map(rule => (

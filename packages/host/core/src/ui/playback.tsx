@@ -142,7 +142,7 @@ export function Playback({
       </span>
       {!compact && !minimal && <StepButtons projection={p} />}
       <Label htmlFor={`${id}-progress`} className="pj:sr-only">
-        Transition
+        {words['playback.transition']}
       </Label>
       {/* The thumb follows exact progress every frame; only the text is rounded. */}
       <Range

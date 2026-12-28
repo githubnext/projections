@@ -194,10 +194,11 @@ export function EvidenceSection({
   evidenceLink: DetailCardProps['evidenceLink']
   beforeLabel: string
 }) {
+  const words = useHostMessages()
   return (
     <section className={cn('ph-detail-evidence', section)} aria-labelledby={`${id}-evidence`}>
       <h4 id={`${id}-evidence`} className={heading}>
-        Where in the code
+        {words['details.where']}
       </h4>
       <ul className="ph-evidence pj:flex pj:min-w-0 pj:flex-col pj:gap-1">
         {details.evidence.map(location => {
@@ -249,10 +250,11 @@ function connectionLabel(connection: DetailConnection): string {
 
 /** The item's connections, each selecting its item (`onSelect`). */
 export function ConnectionsSection({details, id, onSelect}: {details: RowDetails; id: string; onSelect: (rowId: string) => void}) {
+  const words = useHostMessages()
   return (
     <section className={cn('ph-detail-connections', section)} aria-labelledby={`${id}-connections`}>
       <h4 id={`${id}-connections`} className={heading}>
-        Connections
+        {words['details.connections']}
       </h4>
       <ul className="ph-connections pj:-mx-1 pj:flex pj:min-w-0 pj:flex-col">
         {details.connections.map(connection => (

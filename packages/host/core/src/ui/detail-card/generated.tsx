@@ -99,7 +99,7 @@ export function GeneratedValue({field}: {field: GeneratedField}) {
           title={words['details.generated']}
         >
           <Sparkle aria-hidden="true" className="pj:size-3 pj:shrink-0 pj:self-center" />
-          Generated
+          {words['details.generated-mark']}
         </span>
       </span>
       {form.form === 'plain' && <Passage text={form.after ?? form.before} json={form.json} />}
@@ -132,7 +132,7 @@ export function GeneratedValue({field}: {field: GeneratedField}) {
           {form.runs && (
             <span className="pj:flex">
               <button type="button" className={generatedToggle} aria-pressed={shown} onClick={() => setShown(!shown)}>
-                Word diff
+                {words['details.word-diff']}
               </button>
             </span>
           )}

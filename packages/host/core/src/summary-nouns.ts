@@ -1,7 +1,7 @@
 // A summary figure's noun in the viewer's language: a renderer names the definition's noun a count is in
 // (`SummaryCountNoun.definition`), and the host words it from the definition's catalogs (decision 0099).
-import {definitionNoun, frameMessages, type NounData} from '@githubnext/projections-renderer-sdk/presentation'
-import type {FrameCatalog, RendererEnvironment} from '@githubnext/projections-renderer-sdk/protocol'
+import {catalogNounData, frameMessages, type NounData} from '@githubnext/projections-renderer-sdk/presentation'
+import type {FrameCatalog} from '@githubnext/projections-renderer-sdk/protocol'
 import type {SummaryFigure} from './summary.js'
 
 /**
@@ -19,11 +19,8 @@ export function definitionNouns(
   // The catalogs a frame of the locale is sent, so the bar says what the frame says.
   const messages = frameMessages(catalogs, locale)
   if (!messages) return figures
-  // Each locale of the chain on its own, in the chain's order, so a noun is found in the first locale that words it.
-  const locales = Object.entries(messages.definition ?? {}).map(([tag, catalog]) => ({
-    locale: tag,
-    messages: {definition: {[tag]: catalog}},
-  }))
+  // The chain's catalogs in its order, each already canonical and bounded (`frameMessages`).
+  const locales = Object.entries(messages.definition ?? {})
   return figures.map(figure => {
     // The first locale of the chain that words any of its kinds' nouns, and in it the first kind, whichever kind the
     // figure started with.
@@ -34,15 +31,15 @@ export function definitionNouns(
   })
 }
 
-/** The noun of the first of `locales` that words any of `pointers`, and in it the first of them; undefined if none does. */
-function firstWorded(
-  locales: readonly Pick<RendererEnvironment, 'locale' | 'messages'>[],
-  pointers: readonly string[],
-): NounData | undefined {
-  for (const one of locales) {
+/**
+ * The noun of the first of `locales` (each a locale and its catalog, in the chain's order) that words any of
+ * `pointers`, and in it the first of them, read straight from the catalog; undefined if none does.
+ */
+function firstWorded(locales: readonly (readonly [string, FrameCatalog])[], pointers: readonly string[]): NounData | undefined {
+  for (const [locale, catalog] of locales) {
     for (const pointer of pointers) {
-      const noun = definitionNoun(one, pointer)
-      if (noun) return noun
+      const entry = Object.hasOwn(catalog, pointer) ? catalog[pointer] : undefined
+      if (entry !== undefined && typeof entry !== 'string') return catalogNounData(entry, locale)
     }
   }
   return undefined

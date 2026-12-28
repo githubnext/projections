@@ -1,0 +1,146 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+require "githubnext/projections/rails"
+require "githubnext/projections/testing"
+
+# The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's routing helpers composed on top
+# of the built-in's default composition, through the public library alone, without changing the built-in. Its helpers
+# are the example the README's "Extending" section shows.
+class RoutesExtendTest < Minitest::Test
+  Projections = GitHubNext::Projections
+  Routes = Projections::Rails::Routes
+  Testing = Projections::Testing
+
+  FIXTURES = File.join(__dir__, "..", "fixtures", "routes")
+
+  # The team's helpers: `api_version N do … end` scopes its routes under `vN` (path, controller module and name), and
+  # `health_check` draws the health route every service has.
+  def self.helpers
+    dsl = Routes::Dsl.rails
+    dsl.define("api_version") do |mapper, expr, call, _options|
+      version = call.positional.first&.text.to_s
+      options = Routes::Keywords.from_ruby(%(path: "v#{version}", module: "v#{version}", as: "v#{version}"))
+      mapper.scope_block(expr, options, nil, call.block&.body.to_a)
+    end
+    dsl.define("health_check") do |mapper, expr, _call, _options|
+      mapper.expand(expr, 'get "/up", to: "rails/health#show", as: :rails_health_check')
+    end
+  end
+
+  # The convention on top of the built-in: its evaluate stage made with the team's helpers.
+  def self.compose(options)
+    Routes.defaults(options).replace(Routes::STAGE_EVALUATE, Routes.evaluate(helpers))
+  end
+
+  # A stage of the team's own, for compositions.
+  def self.mine
+    Projections::Stage.new("mine") { nil }
+  end
+
+  def extract(fixture, inputs = {}, &compose)
+    request = Testing.fixture_request(File.join(FIXTURES, fixture), inputs:, id: "routes")
+    capture { Routes.extract(request, &compose) }
+  end
+
+  # The entities `compose` draws of the application whose routes file is the extend fixture's, by ID.
+  def entities(&compose)
+    extract("extend", &compose)["entities"].to_h { |entity| [entity["id"], entity] }
+  end
+
+  # Runs the block with the log (standard error) set aside.
+  def capture
+    previous = $stderr
+    $stderr = StringIO.new
+    yield
+  ensure
+    $stderr = previous
+  end
+
+  def test_a_teams_routing_helpers_compose_on_the_default
+    built_in = entities { |options| Routes.defaults(options) }
+    extended = entities { |options| RoutesExtendTest.compose(options) }
+
+    # The built-in can't know the helpers, so it lists them as unresolved.
+    assert_equal 2, built_in.keys.count { |id| id.start_with?("unresolved:") }
+    assert_empty(extended.keys.select { |id| id.start_with?("unresolved:") })
+
+    # The versioned scope's routes, with its path, controller module and name.
+    index = extended["route:/v2/orders GET"]["data"]
+    assert_equal "v2/orders", index["controller"]
+    assert_equal "v2_orders", index["name"]
+    assert extended.key?("route:/v2/orders POST")
+    # The health route, its evidence the helper's call.
+    health = extended["route:/up GET"]
+    assert_equal "rails/health#show as rails_health_check", health["data"]["signature"]
+    assert_equal 6, health["evidence"][0]["location"]["line"]
+
+    # Everything else the built-in draws is there, as the built-in draws it.
+    built_in.reject { |id, _| id.start_with?("unresolved:") }.each { |id, entity| assert_equal entity, extended[id], id }
+  end
+
+  def test_a_composition_naming_a_stage_it_lacks_fails
+    error = assert_raises(ArgumentError) { extract("empty") { |options| Routes.defaults(options).after("routes", RoutesExtendTest.mine) } }
+    assert_includes error.message, "a stage after `routes`"
+    assert_includes error.message, "rails-routes/files, rails-routes/evaluate, rails-routes/entities"
+  end
+
+  def test_a_missing_stage_fails_the_composition_before_an_earlier_stage_that_fails
+    failing = Projections::Stage.new("fails") { raise "an earlier stage failed" }
+    error = assert_raises(ArgumentError) do
+      extract("empty") do |options|
+        Routes.defaults(options).before(Routes::STAGE_FILES, failing).after("routes", RoutesExtendTest.mine)
+      end
+    end
+    assert_includes error.message, "a stage after `routes`, which it doesn't have"
+  end
+
+  def test_the_first_missing_stage_is_reported_and_cannot_be_left_out
+    error = assert_raises(ArgumentError) do
+      Routes.defaults(Routes::Options.new).replace("nope", Projections::Stage.new("mine") { nil }).without("missing nope")
+    end
+    assert_includes error.message, "a stage in place of `nope`, which it doesn't have"
+    refute_includes error.message, "missing nope"
+  end
+
+  def test_an_expansion_over_several_lines_is_at_the_helpers_line
+    expansion = Routes::Dsl.rails.define("health_check") do |mapper, expr, _call, _options|
+      mapper.expand(expr, %(namespace :health do\n  get "live", to: "probes#live"\n  get "ready", to: "probes#ready"\nend\n))
+    end
+    extended = entities { |options| Routes.defaults(options).replace(Routes::STAGE_EVALUATE, Routes.evaluate(expansion)) }
+    ["route:/health/live GET", "route:/health/ready GET"].each do |id|
+      assert_equal 6, extended[id]["evidence"][0]["location"]["line"], id
+    end
+  end
+
+  def test_keyword_options_in_ruby_are_only_keyword_options
+    assert_equal "v2", Routes::Keywords.from_ruby('path: "v2", module: "v2"').name("module")
+    ["123", "", '"v2", path: "v2"', %(path: "v2"\nget "x"), %(path: "v2" do\nend), "**rest"].each do |ruby|
+      assert_raises(ArgumentError, GitHubNext::Projections::Rails::Ruby::SyntaxError, ruby.inspect) { Routes::Keywords.from_ruby(ruby) }
+    end
+  end
+
+  # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
+  # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
+  def test_a_helper_is_called_with_the_call_and_its_options
+    given = []
+    dsl = Routes::Dsl.rails.define("api_version") do |mapper, expr, call, options|
+      given << [expr.line, call.name, call.positional.map(&:text), options.pairs.map { |key, value| [key, value.text] }]
+      mapper.scope_block(expr, options, nil, call.block&.body.to_a)
+    end
+    dsl.define("health_check") { |_mapper, _expr, _call, _options| raise "the helper failed" }
+    compose = ->(options) { Routes.defaults(options).replace(Routes::STAGE_EVALUATE, Routes.evaluate(dsl)) }
+    error = assert_raises(Projections::StageFailedError) { extract("extend", &compose) }
+    assert_equal Routes::STAGE_EVALUATE, error.stage
+    assert_equal "the helper failed", error.cause.message
+    assert_equal [[3, "api_version", ["2"], []]], given
+
+    with_options = Routes::Dsl.rails.define("api_version") do |_mapper, _expr, _call, options|
+      given << options.pairs.map { |key, value| [key, value.text] }
+    end
+    Routes::Mapper.new("config/routes.rb", GitHubNext::Projections::Rails::Inflections.new, false, ->(_) {}, with_options).run(
+      GitHubNext::Projections::Rails::Ruby.parse(%(with_options path: "a", as: "b" do\n  api_version 3, as: "c"\n  api_version VERSION\nend\n), "config/routes.rb")
+    )
+    assert_equal [%w[as "c"], %w[path "a"]], given.last
+  end
+end

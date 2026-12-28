@@ -26,7 +26,7 @@ const ECOSYSTEM: &str = "swift";
 const MANIFEST: &str = "Package.swift";
 
 /// The built-in's program, which composes `ProjectionsSwiftAPI`'s `defaults`. Interim, as the bridge that runs it is
-/// (`.decisions/0106-swift-extractors-bundled-until-their-mirror-publishes.md`).
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAM: Program = Program {
     id: ID,
     schema: SCHEMA,

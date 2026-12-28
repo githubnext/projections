@@ -120,7 +120,7 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-go",
             "The Go SDK module, the Go built-ins' programs",
         ),
-        // Interim, until the Python extractors publish to PyPI (.decisions/0061-python-extractors-bundled-until-pypi.md).
+        // Interim, until the Python extractors publish to PyPI (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
         (
             "helpers/python-sdk/projections",
             "../cli/python/projections",
@@ -144,7 +144,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/java-programs",
             "../extractors/sdk-java/cmd/publish",
-            // Interim, until the Java extractors publish to Maven Central (.decisions/0063-java-extractors-bundled-until-maven-central.md).
+            // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
             "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
         ),
         // Interim, until the Swift extractor SDK's mirror publishes it
@@ -165,7 +165,7 @@ fn helpers(destination: &Path) -> String {
             "The Swift extractor SDK's tests, a target its manifest declares",
         ),
         // Interim, until the Swift built-ins publish from their mirror repository
-        // (.decisions/0106-swift-extractors-bundled-until-their-mirror-publishes.md): their package's manifest and the
+        // (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): their package's manifest and the
         // targets it declares, which the machine's Swift builds into the built-ins' programs, with the SDK above.
         (
             "helpers/swift-extractors/swift-api/Package.swift",
@@ -196,7 +196,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/dotnet-programs",
             "../extractors/sdk-dotnet/cmd/publish",
-            // Interim, until the .NET extractors publish to NuGet (.decisions/0036-dotnet-extractors-bundled-until-nuget.md).
+            // Interim, until the .NET extractors publish to NuGet (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
             "The .NET built-ins' prebuilt programs (node packages/extractors/dotnet-support/scripts/publish.mjs)",
         ),
         (

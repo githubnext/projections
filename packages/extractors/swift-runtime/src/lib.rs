@@ -1,5 +1,5 @@
 //! Interim, until the Swift built-ins' package publishes from its mirror repository
-//! (`.decisions/0106-swift-extractors-bundled-until-their-mirror-publishes.md`): the bridge from a Rust built-in to its
+//! (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its
 //! Swift extractor, deleted when they move out of the CLI.
 //!
 //! A Swift built-in is a program, an executable product of its library's package (`packages/extractors/swift-api`'s

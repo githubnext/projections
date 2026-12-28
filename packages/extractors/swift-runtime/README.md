@@ -6,7 +6,7 @@ description: "Interim: the bridge from a Rust built-in to its Swift extractor, u
 
 `projections-extractor-swift-runtime` builds and runs the Swift built-ins'
 programs. It registers no extractor itself. It is interim
-([0106](../../../.decisions/0106-swift-extractors-bundled-until-their-mirror-publishes.md)):
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
 it is deleted when the Swift built-ins publish from their mirror repository and
 move out of the CLI.
 
@@ -61,6 +61,24 @@ written as a Rust built-in writes them, and checked against its schema and
 What a library runs in the project, such as `swift-public-api`'s
 `swift package dump-symbol-graph`, it runs through the SDK's tool runner, behind
 `--trust`.
+
+Building first-party code with the built-in's own runtime isn't a program the
+built-in starts for its input, so reading saved symbol graphs needs no
+`--trust`. On Windows the Swift SDK can't read a checkout without following
+links ([0090](../../../.decisions/0090-swift-sdk-foundation-alone.md)), so
+`swift-public-api` declares Windows in the catalog's `LINK_FREE`, and the runner
+gives it a copy with no links in it there
+([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)).
+
+## Why it builds the program
+
+SwiftPM builds packages from source, and a Swift executable links the Swift
+runtime of the toolchain that built it, which on Windows must be the machine's.
+So there is no one prebuilt program that runs everywhere, as a jar or a .NET
+assembly is, and shipping one per platform would need a Swift toolchain for each
+target the release builds. The machine's Swift builds it once and the build is
+reused. `swift run` on every extraction would check and link the build each time
+and print SwiftPM's progress where the extraction is read.
 
 ## Tests
 

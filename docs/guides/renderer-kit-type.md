@@ -261,6 +261,17 @@ draws it as a word diff: `<ProseDiff before={was} after={now} />`.
 with a stable `key`, its `op`, its balanced `text` and whether it is `spaced`)
 or a rewrite, for drawing in SVG or elsewhere.
 
+A diff of runs that a renderer draws itself (a signature's tokens, struck where
+removed and marked where added) never lets a removed run touch the added run
+that replaces it: `20` replaced by `25` would read as `2025`, and `u32` by `u8`
+as `u32u8`, whatever their hues. Where `touchingReplacement(removed, added)`
+says the two meet with no white space between them, draw the kit's `ReplacedBy`
+between the two marks, outside both: a muted arrow, `20 → 25`, that reads at a
+glance without color. Its sign is the kit's message `inline-diff.replaced-by`,
+so a renderer can replace it, and it is hidden from assistive technology, which
+hears the two marks. A generated passage's word diff (`GeneratedText`) and the
+API renderer's signatures draw it.
+
 A long passage (a page of instructions, a policy) that changed in a place or two
 is a `PassageDiff`: `<PassageDiff before={was} after={now} />`. It compares the
 passages sentence by sentence and draws only where they changed, as one
@@ -430,3 +441,18 @@ is always the whole heading. A `code` axis breaks only where the kit's
 line-break rule does (`BreakableText`), and a `text` axis between its words.
 Pass `headingLines={null}` for no limit, or set a value's own `headingLines` to
 override the grid's. Where the frame has room, every heading stays on one line.
+
+## Sides and writing direction
+
+Write sides, insets, corners and alignment as CSS logical properties, in
+stylesheets and inline styles alike: `margin-inline-start`, `inset-block-start`,
+`padding-block` and `padding-inline`, `border-start-start-radius`,
+`text-align: start`, and `vb`/`vi` for viewport units. In English they lay out
+exactly as `margin-left` and `top` do, and they follow the writing direction in
+any other. Box sizes may stay `width` and `height` (a measure of text reads best
+as `max-inline-size`). A layout's coordinates, an element placed at computed
+pixel positions on a canvas, keep `left` and `top` with a disable comment that
+says so
+([Styles use CSS logical properties](../../.decisions/0094-css-logical-properties.md)).
+`npm run check:styles` and lint (`logical/inline-styles`) hold the kit and the
+built-in renderers to it.

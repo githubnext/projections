@@ -2428,6 +2428,28 @@ CREATE {declaration} {index} ON other(id);
 }
 
 #[test]
+fn sql_server_check_added_after_same_name_index_drops_independently() {
+    for (operation, survivor, removed) in [
+        ("DROP INDEX ck ON t", "check", "unique"),
+        ("ALTER TABLE t DROP CONSTRAINT ck", "unique", "check"),
+    ] {
+        let (extraction, diagnostics) = extract(
+            &[(
+                "schema.sql",
+                format!(
+                    "CREATE TABLE t(id int); CREATE UNIQUE INDEX ck ON t(id); ALTER TABLE t ADD CONSTRAINT ck CHECK (id>0); {operation};"
+                ),
+            )],
+            json!({"dialect":"sqlserver"}),
+        );
+        assert!(diagnostics.is_empty(), "{operation}: {diagnostics}");
+        let all = entities(&extraction);
+        assert!(all.contains_key(&format!("constraint:table%3At/{survivor}/ck")));
+        assert!(!all.contains_key(&format!("constraint:table%3At/{removed}/ck")));
+    }
+}
+
+#[test]
 fn sql_server_create_index_cannot_replace_a_constraint_backing_index() {
     for declaration in ["INDEX", "UNIQUE INDEX"] {
         for name in ["pk", "uq"] {

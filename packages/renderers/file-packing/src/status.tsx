@@ -114,7 +114,11 @@ function StatusRow({pieces, look}: {pieces: readonly StatusPiece[]; look: Status
             key={`${part.status}:${text}`}
             {...(drawsIcon ? {className: `pk-status-part ${part.status}`, 'data-change-status': part.status} : {})}
           >
-            {drawsIcon && <SvgIcon name={part.icon} variant={statusIcon.variant} x={start} y={-icon / 2} size={icon} />}
+            {drawsIcon && (
+              // An icon alone is centered exactly where it's laid out (on its circle's center), as the packing's scale
+              // and fractional circles keep no unit on a pixel to snap to; one beside words is set as the kit sets it.
+              <SvgIcon name={part.icon} variant={statusIcon.variant} x={start} y={-icon / 2} size={icon} snap={named} />
+            )}
             {text && halo && (
               <HaloText
                 ref={element => {
@@ -204,13 +208,16 @@ export function StatusLine({
   return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-status', named: true, halo}} />
 }
 
-/** A change's one icon alone (its status line's, `statusLine`, bare), for a circle too small for that line. */
+/**
+ * A change's one icon alone (its status line's, `statusLine`, bare), for a circle too small for that line: `size`
+ * square, a file's shrunk to fit its fill (`loneIconSize`).
+ */
 export function StatusGlyph({
   id,
   row,
   emphasis,
   y,
-  font,
+  size,
   onFill,
   marks,
 }: {
@@ -218,12 +225,14 @@ export function StatusGlyph({
   row: Circle['row']
   emphasis: number
   y: number
-  font: number
+  size: number
   onFill: boolean
   marks: Readonly<Record<string, string>>
 }) {
   const line = isDrawn(emphasis) ? statusLine(statusParts(row)) : undefined
   if (!line) return null
   const pieces: StatusPiece[] = [{part: line, icon: true, text: ''}]
+  // The row draws its icon a label size square (`statusIcon.size` ems): this one's label size is the icon's.
+  const font = size / statusIcon.size
   return <StatusRow pieces={pieces} look={{id, y, font, emphasis, onFill, marks, className: 'fp-glyph', named: false, halo: false}} />
 }

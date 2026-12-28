@@ -2,6 +2,7 @@
 // following a symlink, as the Rust SDK's `paths`, the Python SDK's `_paths` and the Go SDK's do.
 import {closeSync, constants, fstatSync, lstatSync, openSync, readSync} from 'node:fs'
 import {join} from 'node:path'
+import {READ_CHUNK_BYTES} from './constants.ts'
 
 /** Whether `character` separates a path's segments: `\` only on Windows; elsewhere it is a character of a file's name. */
 const separates = (character: string) => character === '/' || (process.platform === 'win32' && character === '\\')
@@ -90,13 +91,18 @@ export function readBeneath(root: string, normalized: string, given: string, lim
     if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
     if (opened.size > limit) throw new Error(`${path} exceeds ${limit} bytes`)
     // Read to the end, a byte past the bound at most: the file may grow while it is read.
-    const buffer = Buffer.alloc(opened.size + 1)
+    const bound = limit + 1
+    const chunks: Buffer[] = []
     let length = 0
-    for (let read = -1; read !== 0 && length < buffer.length; length += read) {
-      read = readSync(descriptor, buffer, length, buffer.length - length, null)
+    while (length < bound) {
+      const chunk = Buffer.alloc(Math.min(bound - length, Math.max(opened.size + 1 - length, READ_CHUNK_BYTES)))
+      const read = readSync(descriptor, chunk, 0, chunk.length, null)
+      if (read === 0) break
+      chunks.push(chunk.subarray(0, read))
+      length += read
     }
     if (length > limit) throw new Error(`${path} exceeded ${limit} bytes while reading`)
-    return buffer.subarray(0, length)
+    return Buffer.concat(chunks, length)
   } finally {
     closeSync(descriptor)
   }

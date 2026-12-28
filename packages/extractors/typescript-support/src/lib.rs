@@ -239,6 +239,47 @@ mod tests {
     use std::collections::BTreeMap;
 
     #[test]
+    fn a_commit_read_from_git_objects_runs_the_helper_with_no_directory_on_disk() {
+        let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        let node = std::env::split_paths(&path).any(|directory| directory.join("node").is_file());
+        if !helper.is_file() || !node {
+            eprintln!("skipped: the helper isn't built ({}) or Node.js isn't on PATH", helper.display());
+            return;
+        }
+        let root = tempfile::tempdir().unwrap();
+        let git = |args: &[&str]| {
+            let output = std::process::Command::new("git")
+                .args(args)
+                .current_dir(root.path())
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        };
+        git(&["init", "-q"]);
+        std::fs::write(root.path().join("app.module.ts"), "export class AppModule {}\n").unwrap();
+        git(&["add", "-A"]);
+        let tree = git(&["write-tree"]);
+        let request = json!({
+            "protocolVersion": 0,
+            "projection": {"id": "services", "definition": {"id": "services", "extractor": "nestjs-di", "inputs": {}}},
+            "repository": {
+                "mode": "git-objects",
+                "git": {"directory": root.path().join(".git"), "tree": tree},
+                "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false},
+            },
+            "capabilities": {"trusted": true, "network": false},
+        });
+        let cx = Context::new("nestjs-di", request).unwrap();
+        assert!(cx.directory().is_none());
+        // The helper starts, with no directory or checkout, and the built-in that loads the project's packages says why
+        // it can't run.
+        let error = format!("{:#}", node_helper(&cx).unwrap_err());
+        assert!(error.contains("resolves the project's installed packages"), "{error}");
+    }
+
+    #[test]
     fn the_heap_grows_with_the_machine_up_to_a_bound() {
         assert_eq!(super::heap_mib(None), None);
         // No more than Node's own default: left to Node.

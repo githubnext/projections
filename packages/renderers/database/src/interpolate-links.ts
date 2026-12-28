@@ -41,10 +41,10 @@ function morphBetween(staged: Staged, key: string, from: number, to: number, sel
     // A card that changes namespace doesn't slide between its boxes: it fades out before the others move and in after
     // (`cardsMoved`), so a morph keeps clear of where it is drawn, not of a path it never takes.
     const [before, after] = [staged.models[from], staged.models[to]]
-    const still = (layout: SchemaLayout) => ({
+    const settled = (layout: SchemaLayout) => ({
       tables: new Map([...layout.tables].filter(([card]) => !movesNamespace(before, after, card))),
     })
-    const clear = morph && linkMorphStaysClear(morph, [still(staged.layouts[from]!), still(staged.layouts[to]!)], self, ends)
+    const clear = morph && linkMorphStaysClear(morph, [settled(staged.layouts[from]!), settled(staged.layouts[to]!)], self, ends)
     staged.morphs.set(id, clear ? morph : null)
   }
   return staged.morphs.get(id) ?? undefined

@@ -35,8 +35,8 @@ held to it. They cover:
   conditions and `draw` (`blocks`), and the shapes a routes file takes
   (`shapes`, `empty-draw`);
 - Ruby's literal and statement syntax inside a draw block (`literals`), files
-  that don't parse (`syntax-*`, `unclosed`), CRLF lines, a byte order mark and a
-  file that isn't UTF-8 (`crlf`, `bom`, `latin1`);
+  that don't parse (`syntax-*`, `unclosed`), CRLF lines and a byte order mark
+  (`crlf`, `bom`);
 - `config.api_only` (`api-only`, `application-rb`), inflections
   (`inflection-rules`, `inflections-input*`), a team's routing helpers
   (`extend*`, `helpers*`) and invalid inputs (`input-*`).

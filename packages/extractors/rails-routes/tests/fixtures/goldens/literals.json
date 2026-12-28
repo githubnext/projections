@@ -973,47 +973,6 @@
         "constraints": [],
         "controller": null,
         "defaults": [],
-        "endpoint": "lambda do |env|\n    [200, {}, []]\n  end",
-        "name": "lambda_do",
-        "path": "/lambda-do",
-        "pattern": "/lambda-do(.:format)",
-        "scope": null,
-        "signature": "lambda do |env|\n    [200, {}, []]\n  end as lambda_do",
-        "verbs": [
-          "GET"
-        ]
-      },
-      "evidence": [
-        {
-          "kind": "rails-routes",
-          "location": {
-            "line": 44
-          },
-          "source": "config/routes.rb"
-        }
-      ],
-      "id": "route:/lambda-do GET",
-      "kind": "route",
-      "label": "GET /lambda-do",
-      "labelParts": [
-        {
-          "format": "text",
-          "text": "GET "
-        },
-        {
-          "format": "code",
-          "text": "/lambda-do"
-        }
-      ]
-    },
-    {
-      "confidence": "authoritative",
-      "data": {
-        "action": null,
-        "conditions": [],
-        "constraints": [],
-        "controller": null,
-        "defaults": [],
         "endpoint": "->(env) do\n    [200, {}, []]\n  end",
         "name": "stabby_do",
         "path": "/stabby-do",
@@ -1028,7 +987,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 47
+            "line": 44
           },
           "source": "config/routes.rb"
         }
@@ -1069,7 +1028,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 50
+            "line": 47
           },
           "source": "config/routes.rb"
         }
@@ -1112,7 +1071,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 51
+            "line": 48
           },
           "source": "config/routes.rb"
         }
@@ -1155,7 +1114,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 52
+            "line": 49
           },
           "source": "config/routes.rb"
         }
@@ -1196,7 +1155,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 83
+            "line": 80
           },
           "source": "config/routes.rb"
         }
@@ -1237,7 +1196,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 85
+            "line": 82
           },
           "source": "config/routes.rb"
         }
@@ -1278,7 +1237,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 89
+            "line": 86
           },
           "source": "config/routes.rb"
         }
@@ -1319,7 +1278,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 90
+            "line": 87
           },
           "source": "config/routes.rb"
         }
@@ -1560,7 +1519,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 53
+            "line": 50
           },
           "source": "config/routes.rb"
         }
@@ -1581,7 +1540,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 54
+            "line": 51
           },
           "source": "config/routes.rb"
         }
@@ -1602,7 +1561,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 55
+            "line": 52
           },
           "source": "config/routes.rb"
         }
@@ -1623,7 +1582,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 56
+            "line": 53
           },
           "source": "config/routes.rb"
         }
@@ -1644,7 +1603,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 57
+            "line": 54
           },
           "source": "config/routes.rb"
         }
@@ -1665,7 +1624,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 58
+            "line": 55
           },
           "source": "config/routes.rb"
         }
@@ -1686,7 +1645,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 59
+            "line": 56
           },
           "source": "config/routes.rb"
         }
@@ -1707,7 +1666,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 60
+            "line": 57
           },
           "source": "config/routes.rb"
         }
@@ -1728,7 +1687,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 61
+            "line": 58
           },
           "source": "config/routes.rb"
         }
@@ -1749,7 +1708,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 64
+            "line": 61
           },
           "source": "config/routes.rb"
         }
@@ -1770,7 +1729,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 65
+            "line": 62
           },
           "source": "config/routes.rb"
         }
@@ -1791,7 +1750,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 66
+            "line": 63
           },
           "source": "config/routes.rb"
         }
@@ -1812,7 +1771,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 67
+            "line": 64
           },
           "source": "config/routes.rb"
         }
@@ -1833,7 +1792,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 72
+            "line": 69
           },
           "source": "config/routes.rb"
         }
@@ -1854,7 +1813,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 75
+            "line": 72
           },
           "source": "config/routes.rb"
         }
@@ -1875,7 +1834,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 78
+            "line": 75
           },
           "source": "config/routes.rb"
         }
@@ -1896,7 +1855,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 80
+            "line": 77
           },
           "source": "config/routes.rb"
         }
@@ -1917,7 +1876,7 @@
         {
           "kind": "rails-routes",
           "location": {
-            "line": 82
+            "line": 79
           },
           "source": "config/routes.rb"
         }

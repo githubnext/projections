@@ -41,9 +41,6 @@ Rails.application.routes.draw do
   get "kwargs", **{ to: "kwargs#show" }
   get "splat-array", *["splat#array"]
   get "block-pass", to: "block#pass", &handler
-  get "lambda-do", to: lambda do |env|
-    [200, {}, []]
-  end
   get "stabby-do", to: ->(env) do
     [200, {}, []]
   end

@@ -1,1 +1,0 @@
-A routes file can't be read: save it as UTF-8, at most 32 MiB, or name the routes files to read with inputs.routes. First: config/routes.rb: Cannot read UTF-8 extractor input config/routes.rb: invalid utf-8 sequence of 1 bytes from index 43

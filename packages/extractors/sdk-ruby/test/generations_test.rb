@@ -24,6 +24,10 @@ class GenerationsTest < Minitest::Test
     assert_equal '{"a":2}', Projections.canonical_json({:a => 1, "a" => 2})
   end
 
+  def test_names_one_text_in_utf8_are_one_member_whatever_their_encoding
+    assert_equal '{"é":2}', Projections.canonical_json({"é" => 1, "é".encode(Encoding::ISO_8859_1) => 2})
+  end
+
   def test_a_basis_part_kept_verbatim_is_a_short_string
     error = assert_raises(ArgumentError) { Projections.basis({model: ""}) }
     assert_equal "Basis part model is kept verbatim, so it must be a nonempty string of at most 256 bytes", error.message
@@ -44,6 +48,14 @@ class GenerationsTest < Minitest::Test
       assert_equal 1, generations.size
       assert_equal("stored", generations.generate("/data/summary", basis) { flunk "generated again" })
       assert_equal("new", generations.generate("/data/other", basis) { "new" })
+    end
+  end
+
+  def test_a_snapshot_path_file_cant_name_is_an_empty_store
+    Dir.mktmpdir do |directory|
+      generations = Projections::Generations.read(Fixtures.request(directory, generations: {"file" => "a\0b"}))
+
+      assert_equal 0, generations.size
     end
   end
 end

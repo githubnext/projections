@@ -24,6 +24,7 @@ data being processed, never settings: a stage's options are captured by the fact
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(analysis, reserved: [])` | A context for one run over `analysis`, with a graph whose `reserved` namespaces are the extractor's own. |
 | `#add_entry` | `def add_entry(namespace, key, label, data, steps = [])` | Adds an entry point `namespace:key` that runs `steps`, as a team's stage does, in a namespace the extractor doesn't reserve. An entry added again keeps its first label and data and gains the new steps. |
 | `#analysis` | `attr_reader :analysis` | The model the extractor read the revision into, which its stages read. |
 | `#entries` | `def entries` | The entries added so far. |
@@ -63,6 +64,7 @@ is in the revision when known: its `path` (relative to the project), `line` and 
 | Member | Signature | Description |
 |---|---|---|
 | `.from` | `def self.from(given, label = "A diagnostic")` | `given` as a diagnostic, checked: a message (a string is one), a hash with a `message` and, where known, its `path`, `line`, `column` and `code` (string or symbol keys), or a diagnostic. `label` names it in what a value that isn't one raises (`A warning`, `The first error`). |
+| `.new` | `def self.new(message:, path: nil, line: nil, column: nil, code: nil)` |  |
 | `#as_json` | `def as_json` | Its JSON: its message, and its location and code where it has them. |
 | `#code` | `code` |  |
 | `#column` | `column` |  |
@@ -81,6 +83,7 @@ A starting point and the steps a reach stage follows from it: a node's fields, a
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(node, sealed)` |  |
 | `#id` | `def id` | Its ID. |
 | `#node` | `attr_reader :node` | Its node: its ID, kind, label and data. |
 | `#run` | `def run(step)` | Adds a step it runs; fails once the entries are sealed. |
@@ -105,6 +108,7 @@ the `first` error it found (a `Diagnostic`) when it has one. `Projections.fail` 
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(summary, first = nil)` | A failure for `summary`, a nonempty string in the extractor's own words, its first error `first` (a message, a hash or a `Diagnostic`, as `Diagnostic.from` reads it). |
 | `#as_json` | `def as_json` | Its failure as the report holds it: its summary, and its first error. |
 | `#first` | `attr_reader :first` | The first error it found, a `Diagnostic`, or nil. |
 | `#summary` | `attr_reader :summary` | Why it failed, in the extractor's own words. |
@@ -120,6 +124,7 @@ a symbolic link, has a parent that isn't a directory, can't be accessed, or isn'
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(message, path)` |  |
 | `#path` | `attr_reader :path` | The path the extractor gave. |
 
 ### `Generations`
@@ -134,6 +139,7 @@ holds for the same declared path and basis, so equal inputs give byte-identical 
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(values = {})` |  |
 | `.read` | `def self.read(request)` | The generation store's snapshot the request names (`generations.file`, JSON Lines of `{path, basis, value}`), or an empty one: the first run, `--regenerate`, or a runner that keeps no store. Never fails a run over the store: an unreadable snapshot is empty, and a damaged line is skipped, its value generated again. |
 | `#[]` | `def [](path, basis)` | The stored value for a declaration's `path` (its pattern, `*` segments and all) and a basis, or nil. |
 | `#generate` | `def generate(path, basis)` | The stored value for `path` and `basis` when there is one; otherwise the block's, generated now. |
@@ -152,6 +158,7 @@ optionally an `id` (else `kind:from->to`) and the rest.
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(reserved = [])` |  |
 | `#connect` | `def connect(edge)` | Adds a relationship; its ID is `kind:from->to` unless the edge gives one. |
 | `#draw` | `def draw(node)` | Adds an entity in a namespace the extractor doesn't reserve, as a team's stage does; fails on a reserved one. |
 | `#entities` | `def entities` | Its entities, in ID order. |
@@ -253,6 +260,7 @@ An extractor's prefix for the IDs it adds; built-ins reserve their own prefixes.
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(name, reserved = [])` | The namespace `name`; fails when it isn't lowercase words joined by hyphens, or is one of `reserved`. |
 | `#id` | `def id(key)` | The ID `<namespace>:<key>`; fails on an empty key. |
 | `#name` | `attr_reader :name` | Its name. |
 
@@ -268,6 +276,7 @@ messages.
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(stages = [])` | A pipeline of `stages`, in order; fails when two have one name, before any runs. |
 | `#after` | `def after(name, *added)` | A new pipeline with `added` after the stage named `name`; fails when it has no such stage, or a name twice. |
 | `#before` | `def before(name, *added)` | A new pipeline with `added` before the stage named `name`; fails when it has no such stage, or a name twice. |
 | `#replace` | `def replace(name, stage)` | A new pipeline with `stage` in place of the one named `name`; fails when it has no such stage. |
@@ -415,6 +424,7 @@ records is the record's own array, so `extraction.entities << entity` adds to th
 | `.field` | `def field(name, member, type, required: false)` | Declares a field: its reader and writer. |
 | `.fields` | `def fields` | The record's fields, by reader. |
 | `.from_h` | `def from_h(json)` | The record over `json`, a hash with string keys as `Json.parse` gives, which it reads and writes in place. |
+| `.new` | `def self.new(**values)` | A new record with `values` for its fields, by reader (`Entity.new(id: "a", kind: "k", label: "A")`); the arrays it requires start empty. |
 | `.record_name` | `def record_name` | The record's name, as messages say it. |
 | `.resolve` | `def resolve(name)` | The record class `name` names in this record's module, a schema's or a domain's. |
 | `#[]` | `def [](member)` | The member `member` as it is held: JSON, or a record a reader made of it. |
@@ -440,6 +450,7 @@ read, the subject's anchors it checks, the warnings it reports, and the extracti
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(json, log: $stderr)` | A request over `json`, its protocol's object as `Json.parse` gives it. `Request.read` and `Request.parse` make one, checked. |
 | `.parse` | `def self.parse(text, log: $stderr)` | The request the JSON `text` holds; `log` is where its warnings also go (stderr unless given). Raises `RequestError` when it isn't one this SDK reads. |
 | `.read` | `def self.read(io = $stdin, log: $stderr)` | Reads the request from `io` (stdin unless given), at most `MAX_REQUEST_BYTES`; `log` is where its warnings also go (stderr unless given). Raises `RequestError` when there is none (a terminal sends none) or it isn't one this SDK reads. |
 | `#cache_directory` | `def cache_directory` | The custom extractor's own cache directory for its projection (also `PROJECTIONS_EXTRACTOR_CACHE`), or nil: kept across runs and revisions for what it builds and downloads, never its extractions. |
@@ -496,6 +507,7 @@ given the context.
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(name, operation = nil, &block)` |  |
 | `#call` | `def call(context)` | Runs it over `context`. |
 | `#inspect` | `def inspect` | Its class and name, as a line of text. |
 | `#name` | `attr_reader :name` | Its name: the extractor's namespace and its own. |
@@ -511,6 +523,7 @@ summary says these words, the SDK's own, for a stage the pipeline ran, never wha
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(stage)` |  |
 | `#stage` | `attr_reader :stage` | The stage that failed. |
 
 ### `SUMMARIES`
@@ -560,6 +573,7 @@ isn't UTF-8. A failure's summary says only which tool and how, led by its `purpo
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(message, tool, words, purpose = nil)` |  |
 | `#purpose` | `attr_reader :purpose` | What the extractor was doing, in its author's words, on one line; nil when it gave none. |
 | `#tool` | `attr_reader :tool` | The tool, as it was named to `Request#run`. |
 
@@ -574,6 +588,7 @@ number). Its message ends with what it `said`: the end of its `stderr`, else of 
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(tool, status, stdout, stderr, purpose = nil)` |  |
 | `#exit_status` | `attr_reader :exit_status` | Its exit status, or nil when a signal stopped it. |
 | `#said` | `attr_reader :said` | The end of its stderr, else of its stdout, as its message ends. |
 | `#signal` | `attr_reader :signal` | The number of the signal that stopped it, or nil. |
@@ -587,6 +602,10 @@ class ToolNotStartedError < ToolError
 ```
 
 A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `.new` | `def self.new(tool, purpose = nil)` |  |
 
 ### `ToolOutput`
 
@@ -615,6 +634,7 @@ message says which setting (the run's `max_stdout:` or the definition's `executi
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new(tool, limit, written, purpose = nil, extraction_limit = nil)` |  |
 | `#extraction_limit` | `attr_reader :extraction_limit` | The extraction's limit when the run's own `max_stdout:`, lower, was `limit`; else nil. |
 | `#limit` | `attr_reader :limit` | The most it was allowed to write to stdout. |
 | `#written` | `attr_reader :written` | How much it wrote to stdout, or nil when that was more than `MAX_STDOUT`. |
@@ -647,6 +667,7 @@ it, as ordered fragments that join to exactly `data.signature`.
 
 | Member | Signature | Description |
 |---|---|---|
+| `.new` | `def self.new` |  |
 | `.text` | `def self.text(fragments, of: nil)` | A written form's text: every fragment's joined, or, given a structure's JSON Pointer `of`, only the fragments that belong to it (whose `of` is that pointer or one inside it). `fragments` are `WrittenFragment`s or their JSON. |
 | `#fragments` | `def fragments` | The fragments so far, in order, as new `Domains::Api::WrittenFragment`s (copies, strings and all): `data.written`. |
 | `#push` | `def push(text, of: nil, kind: nil)` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind` (such as `"keyword"`, `"name"` or `"type"`); answers the written form, to push the next fragment. Empty text appends nothing. |

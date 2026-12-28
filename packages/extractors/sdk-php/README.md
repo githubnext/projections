@@ -10,11 +10,12 @@ in [extractor SDKs](../../../docs/design/proposals/extractor-sdks.md)). It needs
 **PHP 8.3 or later**, the oldest PHP the PHP project supports from 2027 (8.2's
 security support ends on 31 December 2026), and only the extensions every PHP
 build has (`json`, `pcre`, `hash`, `standard`, `SPL`): it installs nothing else.
-It passes the core tier of the
+It passes every tier of the
 [conformance suite](../../../docs/contracts/extractors.md#conformance)
-(`.sdks/php.yaml`; what it doesn't run yet is declared in
-[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). It isn't published yet.
-Why it is built this way is
+(`.sdks/php.yaml`; the cases PHP rules out are declared in
+[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)), and its API is
+[the PHP extractor SDK reference](../../../docs/reference/php-extractor-sdk.md).
+It isn't published yet. Why it is built this way is
 [decision 0086](../../../.decisions/0086-php-sdk-bundled-extensions-alone.md).
 
 ```php
@@ -60,11 +61,12 @@ in to sharing your errors' messages with
 
 ## What it has
 
-| Namespace                                  | What                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GitHubNext\Projections\Extractor`         | `Extractor` (`run`, `runWith`, `fail`, `log`, `normalize`), `Request` (the accessors, `files`, the subject's anchors, `warn`, `finish`, `run` for tools), `Diagnostic`, `Pipeline`, `Stage`, `CanonicalJson`, `Written` (an `api/v0` declaration's signature and written form, built together), `Contract` |
-| `GitHubNext\Projections\Extractor\Schema`  | The protocol's types, generated: `Extraction`, `Entity`, `Relationship`, `Evidence`, the request's `Request` and the rest, each a readonly class with `fromJson` and `jsonSerialize`                                                                                                                       |
-| `GitHubNext\Projections\Extractor\Domains` | Per domain schema, a factory per kind (`Database::column($id, $label, $data)`) and, in its own namespace, each kind's `data` (`Database\ColumnData`)                                                                                                                                                       |
+| Namespace                                  | What                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GitHubNext\Projections\Extractor`         | `Extractor` (`run`, `runWith`, `fail`, `log`, `normalize`), `Request` (the accessors, `files`, `readBytes`, `readText`, the subject's anchors, `warn`, `finish`, `run` for tools, `estimateTokens`), `Diagnostic`, `Pipeline`, `Stage`, `Basis`, `Generations`, `Tokens`, `CanonicalJson`, `Written` (an `api/v0` written form), `Contract` |
+| `GitHubNext\Projections\Extractor\Testing` | `Fixtures::request` (a request for a fixture directory), `Golden::match` (golden files), `Preservation::compose` (an extension keeps the built-in's items)                                                                                                                                                                                  |
+| `GitHubNext\Projections\Extractor\Schema`  | The protocol's types, generated: `Extraction`, `Entity`, `Relationship`, `Evidence`, the request's `Request` and the rest, each a readonly class with `fromJson` and `jsonSerialize`                                                                                                                                                        |
+| `GitHubNext\Projections\Extractor\Domains` | Per domain schema, a factory per kind (`Database::column($id, $label, $data)`) and, in its own namespace, each kind's `data` (`Database\ColumnData`)                                                                                                                                                                                        |
 
 The types are generated by `tools/sdkgen` from the published schemas and the SDK
 contract, and are read leniently: a field a type doesn't know is ignored, and a
@@ -79,11 +81,54 @@ the base environment and the variables the definition grants:
 Its stdout is bounded by the definition's `execution.maxOutputBytes` and the end
 of its stderr is kept; a failure is a `ToolException`.
 
-## Using it
+## Reading the revision
 
-Composer installs it as `githubnext/projections-php` once it is published.
-Without Composer, require the SDK's `autoload.php`, which loads its classes from
-`src/` as Composer's autoloader does.
+`$request->files()` lists the project's files: the runner's listing, a commit's
+tree read from Git's objects, or the revision on disk.
+`$request->readBytes('composer.json')` and `readText` read one of them: within
+the repository and its declared scope, only the revision's own files, and never
+through a symbolic link. PHP can't open a file relative to a held directory, so
+a read checks each component without following it, opens the file by its path,
+and reads it only when Linux says the file it opened is at that path, and it is
+the file it checked, still linked: a component swapped for a link in between
+leads to a file at another path, and the read is refused. Only Linux tells PHP
+where a file it opened is, so on macOS and Windows a read from disk fails
+closed; a revision the runner gives as Git objects reads everywhere.
+
+## Generated values and tokens
+
+`Basis::of(['source' => $text, 'model' => $model])` records what a value was
+generated from, and
+`Generations::read($request)->generate($path, $basis, $produce)` reuses the
+value the runner's store holds for it, as every SDK does.
+`$request->estimateTokens($text)` estimates a model's tokens with the estimator
+version the definition's `tokens` names; `Tokens::estimate($text, '1')` with a
+version of your own.
+
+## Installing
+
+Every release attaches the SDK as a Composer package,
+`githubnext-projections-php-<version>.zip`, with its `.sha256`, until it
+publishes to Packagist
+([Packagist publishing](../../../docs/maintainers/packagist-publishing.md)). Put
+the zip in a directory of your project and add it as an `artifact` repository
+(Composer reads one with PHP's `zip` extension):
+
+```json
+{
+  "repositories": [{"type": "artifact", "url": "composer-packages/"}],
+  "require": {"githubnext/projections-php": "VERSION"}
+}
+```
+
+`VERSION` is the exact version of the release that runs your extractor, a
+prerelease's (`0.13.0-rc.1`) too, which Composer's default `minimum-stability`
+would leave out of a range like `*`.
+
+Without the `zip` extension, unzip it and add the directory as a `path`
+repository instead. Without Composer, require its `autoload.php`, which loads
+its classes from `src/` as Composer's autoloader does. The zip in the directory
+should be the one of the Projections release that runs your extractor.
 
 ## Developing it
 

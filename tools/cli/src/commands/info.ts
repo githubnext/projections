@@ -13,8 +13,8 @@ import {readText, relativeTo} from '../lib/repo.ts'
 import {toolchains} from '../lib/toolchains.ts'
 import {areaDescriptionLength, contextCommitLength, contextPackagesListed, purposeLength, relatedTestsListed} from '../constants.ts'
 
-/** The kinds of project `tools test <path>` runs the tests of by their own toolchain: Go, .NET, Java, PHP and Ruby. */
-const testedByTools: ReadonlySet<Kind> = new Set(['go', 'dotnet', 'java', 'php', 'ruby'])
+/** The kinds of unit whose tests `tools test <unit>` runs with the language's own runner. */
+const testedByTools: ReadonlySet<Kind> = new Set(['go', 'dotnet', 'java', 'elixir', 'php', 'ruby'])
 
 /** The repository's invariants: its accepted `kind: invariant` decision records (.decisions/), never this CLI. */
 export function invariants(root: string): string[] {
@@ -168,7 +168,7 @@ export function explainReport(root: string, target: string) {
   if (unit) {
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.kinds.includes('crate')) tests.push(`${TOOLS} test ${unit.path} --rust`)
-    if (unit.kinds.some(each => testedByTools.has(each))) tests.push(`${TOOLS} test ${unit.path}`)
+    if (unit.kinds.some(unitKind => testedByTools.has(unitKind))) tests.push(`${TOOLS} test ${unit.path}`)
     if (unit.scripts.includes('test:browser')) tests.push(`${TOOLS} test ${unit.path} --browser chromium-desktop`)
   }
   return {

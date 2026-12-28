@@ -2091,6 +2091,14 @@
       "after": "fixtures/aspire-branches-after.json"
     },
     {
+      "renderer": "architecture",
+      "id": "container-images",
+      "title": "Container images: a base image unpinned and a check dropped",
+      "description": "What container-images reads from a synthetic storefront's Dockerfile and worker Containerfile: the build stage's node image moves to another digest, caddy is bumped and the health check's checksum changes under the same version, jq is installed, and the worker builds on python:latest, drops its migration tool's checksum check and unpins libpq. Each stage builds on its image, and how it pins it is on that relationship.",
+      "before": "fixtures/container-images-before.json",
+      "after": "fixtures/container-images-after.json"
+    },
+    {
       "renderer": "infrastructure",
       "id": "terraform-database-replacement",
       "title": "Terraform: the database is replaced",
@@ -2121,6 +2129,14 @@
       "description": "A private-endpoints subnet with its network security group and a Key Vault private endpoint arrive in the virtual network; the VM is resized and the vault closes public access.",
       "before": "fixtures/azure-before.json",
       "after": "fixtures/azure-after.json"
+    },
+    {
+      "renderer": "infrastructure",
+      "id": "crd-int64-maximum",
+      "title": "Kubernetes: a CRD field's bound takes int64's range",
+      "description": "A CustomResourceDefinition read by kubernetes-resources: a job's priority, an int64, raises its maximum from 1000 to 9223372036854775807, past JavaScript's safe-integer range, so the extraction writes it as an exact number, and its timeout's maximum rises from 3600 to 86400. The card lists both changes with their exact old and new values.",
+      "before": "fixtures/crd-int64-before.json",
+      "after": "fixtures/crd-int64-after.json"
     },
     {
       "renderer": "infrastructure",

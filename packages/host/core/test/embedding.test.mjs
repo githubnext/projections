@@ -97,6 +97,7 @@ test('each message of version 1 parses, and the envelope, the type and every fie
     envelope('theme', {colorMode: 'dark', colors: {background: '#000', sans: 'Inter'}}),
     envelope('theme', {colorMode: 'dark', colors: {background: 0}}),
     envelope('theme', {colorMode: 'dark', colors: {background: '#000'}, tokens: {'bgColor-default': '#000'}}),
+    envelope('theme', {colorMode: 'dark', colors: {background: '#000'}, tokens: undefined}),
     envelope('theme', {colorMode: 'dark', colors: {background: 'x'.repeat(embeddingLimits.themeTokenValueMaxLength + 1)}}),
     envelope('theme', {colorMode: 'dark', tokens: {'bgColor-default': 'x'.repeat(embeddingLimits.themeTokenValueMaxLength + 1)}}),
     envelope('hello', {capabilities: Array.from({length: embeddingLimits.capabilitiesMax + 1}, () => 'a')}),
@@ -143,6 +144,8 @@ test("a theme takes only colors, by design token names, as the numbers they reso
   ]) {
     assert.equal(embeddingTheme('light', {'bgColor-default': value}), undefined, value)
   }
+  // A token that isn't a color refuses the theme even when its other spelling, a color, comes after it.
+  assert.equal(embeddingTheme('dark', {'bgColor-default': 'url(x)', '--bgColor-default': '#0d1117'}), undefined)
 })
 
 test('a theme token is one CSS color in any CSS Color 4 form, never a reference, a computation or more than one color', () => {
@@ -344,7 +347,7 @@ test('the bridge says nothing until the framing page says hello, and hears only 
     protocol: 'projections-embed',
     version: 1,
     type: 'ready',
-    capabilities: ['selection', 'annotations', 'focus', 'query', 'theme'],
+    capabilities: ['selection', 'annotations', 'focus', 'query', 'theme', 'theme-colors'],
     projection: {id: 'deps', title: 'Dependencies'},
     revisions: {after: 'a'.repeat(40)},
   })

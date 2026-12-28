@@ -52,8 +52,11 @@ const parsers: Readonly<Record<EmbedderMessage['type'], {keys: readonly string[]
   },
   theme: {
     keys: ['colorMode', 'colors', 'tokens'],
-    parse({colorMode, colors, tokens: given}) {
-      if ((colorMode !== 'light' && colorMode !== 'dark') || (colors !== undefined && given !== undefined)) return undefined
+    parse(message) {
+      const {colorMode, colors, tokens: given} = message
+      // A message carries `colors` or `tokens`, never both, even one of them present as `undefined`.
+      const both = Object.hasOwn(message, 'colors') && Object.hasOwn(message, 'tokens')
+      if ((colorMode !== 'light' && colorMode !== 'dark') || both) return undefined
       if (colors !== undefined) {
         const checked = themeColors(colors)
         return checked && {type: 'theme', colorMode, colors: checked}

@@ -78,11 +78,21 @@ export function embeddingTheme(
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
   const named: Partial<Record<keyof ThemeSeedColors, string>> = {}
+  // Each value is resolved once, here and again as the colors it names are kept.
+  const resolved = new Map<string, Rgba | undefined>()
+  const once = (value: string) => {
+    if (!resolved.has(value)) resolved.set(value, resolve(value))
+    return resolved.get(value)
+  }
   for (const [given, value] of Object.entries(tokens)) {
     const name = given.startsWith('--') ? given.slice(2) : given
-    if (isThemeToken(name)) named[embeddingThemeTokens[name]] = value
+    if (!isThemeToken(name)) continue
+    // Each is checked as it comes, so one that isn't a color refuses the message even when another spelling of the same
+    // token (with or without `--`) follows it.
+    if (!once(value)) return undefined
+    named[embeddingThemeTokens[name]] = value
   }
-  return embeddingThemeColors(colorMode, named, resolve)
+  return embeddingThemeColors(colorMode, named, once)
 }
 
 /**

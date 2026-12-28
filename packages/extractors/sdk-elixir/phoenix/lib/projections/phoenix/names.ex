@@ -4,6 +4,8 @@ defmodule Projections.Phoenix.Names do
   `Phoenix.Naming.resource_name/2` does, and `underscore/1`, as `Macro.underscore/1` writes a name.
   """
 
+  alias Projections.Elixir.Characters
+
   @doc """
   `MyAppWeb.UserController` to `user`, as `Phoenix.Naming.resource_name/2` names a resource: the
   module's last part without `suffix`, underscored.
@@ -17,7 +19,7 @@ defmodule Projections.Phoenix.Names do
   @doc "`UserProfile` to `user_profile` and `HTTPClient` to `http_client`, as `Macro.underscore/1` writes them."
   @spec underscore(String.t()) :: String.t()
   def underscore(name) do
-    chars = String.codepoints(name)
+    chars = String.to_charlist(name)
 
     chars
     |> Enum.with_index()
@@ -31,14 +33,14 @@ defmodule Projections.Phoenix.Names do
             (previous != nil and upper?(previous) and next != nil and lower?(next))
 
         out = if boundary and not String.ends_with?(out, "_"), do: out <> "_", else: out
-        out <> String.downcase(c)
+        out <> Characters.downcase(c)
       else
-        out <> c
+        out <> <<c::utf8>>
       end
     end)
   end
 
-  defp upper?(c), do: Regex.match?(~r/^\p{Lu}$/u, c)
-  defp lower?(c), do: Regex.match?(~r/^\p{Ll}$/u, c)
-  defp digit?(c), do: c in ~w(0 1 2 3 4 5 6 7 8 9)
+  defp upper?(c), do: Characters.uppercase?(c)
+  defp lower?(c), do: Characters.lowercase?(c)
+  defp digit?(c), do: Characters.ascii_digit?(c)
 end

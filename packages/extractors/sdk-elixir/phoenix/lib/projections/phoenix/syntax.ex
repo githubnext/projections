@@ -2,7 +2,7 @@ defmodule Projections.Phoenix.Syntax do
   @moduledoc false
   # What the router macros share to read their arguments and write what they record.
 
-  alias Projections.Elixir.Expr
+  alias Projections.Elixir.{Characters, Expr}
 
   @doc false
   # Positional arguments, and the keyword pairs that trail them, each `{key, value}`.
@@ -62,8 +62,12 @@ defmodule Projections.Phoenix.Syntax do
   # An atom as Elixir writes it: `:index`, or `:"two words"`.
   @spec atom(String.t()) :: String.t()
   def atom(name) do
-    if Regex.match?(~r/^[\p{L}\p{N}_?!@]+$/u, name), do: ":" <> name, else: ":" <> quoted(name)
+    if name != "" and Enum.all?(String.to_charlist(name), &atom_character?/1),
+      do: ":" <> name,
+      else: ":" <> quoted(name)
   end
+
+  defp atom_character?(c), do: Characters.alphanumeric?(c) or c in [?_, ??, ?!, ?@]
 
   @doc false
   # `text` in double quotes, its quotes, backslashes and control characters escaped.
@@ -105,8 +109,20 @@ defmodule Projections.Phoenix.Syntax do
   # A statement's first line, trimmed: what declares it.
   @spec first_line(String.t()) :: String.t()
   def first_line(text),
-    do:
-      text |> String.split("\n", parts: 2) |> hd() |> String.trim_trailing("\r") |> String.trim()
+    do: text |> String.split("\n", parts: 2) |> hd() |> String.trim_trailing("\r") |> trim()
+
+  @doc false
+  # `text` without the whitespace at its ends, as Rust's `str::trim` takes it off.
+  @spec trim(String.t()) :: String.t()
+  def trim(text) do
+    text
+    |> String.to_charlist()
+    |> Enum.drop_while(&Characters.whitespace?/1)
+    |> Enum.reverse()
+    |> Enum.drop_while(&Characters.whitespace?/1)
+    |> Enum.reverse()
+    |> List.to_string()
+  end
 
   @doc false
   # `text` without `suffix` at its end, once.

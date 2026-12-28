@@ -3,6 +3,7 @@ defmodule Projections.Phoenix.Plugs do
   # A pipeline's plugs, in order, with the conditions each is under.
 
   alias Projections.Elixir.{Block, Expr}
+  alias Projections.Phoenix.Syntax
 
   @doc false
   # The plugs a pipeline's statements add, each with the conditions it is under.
@@ -12,7 +13,7 @@ defmodule Projections.Phoenix.Plugs do
   defp plugs(statement, conditions) do
     case Expr.local_call(statement) do
       {"plug", [_ | _], nil} ->
-        text = statement |> Expr.compact() |> strip_prefix("plug") |> String.trim()
+        text = statement |> Expr.compact() |> strip_prefix("plug") |> Syntax.trim()
 
         text =
           if String.starts_with?(text, "(") and String.ends_with?(text, ")") and

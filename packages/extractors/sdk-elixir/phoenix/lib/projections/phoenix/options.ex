@@ -42,7 +42,7 @@ defmodule Projections.Phoenix.Options do
   def check_router!(router) do
     Enum.each(router, fn
       path when is_binary(path) ->
-        if String.trim(path) == "" or String.contains?(path, <<0>>),
+        if Projections.Phoenix.Syntax.trim(path) == "" or String.contains?(path, <<0>>),
           do: invalid_router("inputs.router must be a nonempty string without NULs")
 
       _ ->

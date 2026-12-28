@@ -171,9 +171,12 @@ defmodule Projections.Phoenix.Build do
   # Pipelines as `pipe_through` names them: `:browser` for a pipeline, a plug module as it is.
   defp pipe_list(names) do
     Enum.map_join(names, ", ", fn name ->
-      if Regex.match?(~r/^\p{Lu}/u, name), do: name, else: ":" <> name
+      if uppercase_first?(name), do: name, else: ":" <> name
     end)
   end
+
+  defp uppercase_first?(<<c::utf8, _::binary>>), do: Projections.Elixir.Characters.uppercase?(c)
+  defp uppercase_first?(_name), do: false
 
   defp with_conditions(signature, conditions), do: Enum.join([signature | conditions], " ")
 

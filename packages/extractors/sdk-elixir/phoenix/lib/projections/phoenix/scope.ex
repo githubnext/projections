@@ -68,7 +68,7 @@ defmodule Projections.Phoenix.Scope do
         after_start = binary_part(rest, start, byte_size(rest) - start)
 
         with {close, 1} <- :binary.match(after_start, "}"),
-             name = after_start |> binary_part(2, close - 2) |> String.trim(),
+             name = after_start |> binary_part(2, close - 2) |> Projections.Phoenix.Syntax.trim(),
              value when is_binary(value) <- bound(scope, name) do
           next = binary_part(after_start, close + 1, byte_size(after_start) - close - 1)
           interpolated(scope, next, out <> binary_part(rest, 0, start) <> value)

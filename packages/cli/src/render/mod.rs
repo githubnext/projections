@@ -6,11 +6,13 @@
 mod brief;
 pub mod labels;
 mod no_changes;
+mod notices;
 mod printable;
 mod sides;
 
 pub use brief::brief;
 pub use no_changes::{NoChangesWords, document_no_changes, no_changes_words};
+pub use notices::Notices;
 pub use printable::{printable, printable_lines};
 
 use labels::{Labels, describe};
@@ -97,7 +99,7 @@ pub fn extraction(document: &Value) -> String {
         printable(text(&extraction["schema"]))
     );
     if let Some(notice) = crate::artifact::missing_input_notice(document) {
-        let _ = writeln!(out, "Note: {}", printable_lines(&notice));
+        let _ = writeln!(out, "Note: {}", printable(&notice));
     }
     let mut outgoing: HashMap<&str, Vec<&Value>> = HashMap::new();
     for relationship in &relationships {
@@ -193,8 +195,9 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
     );
     // What produced the extractions, when it differs besides the code, qualifies every change: it leads, whether or not
     // the caller's notices hold it.
+    let composed = Notices::of(document);
     for notice in crate::artifact::ordered_notices(document, notices, usize::MAX) {
-        let _ = writeln!(out, "Note: {}", printable_lines(&notice));
+        let _ = writeln!(out, "Note: {}", composed.printable(&notice));
     }
     // A change that adds or removes what the projection describes changes every item: said once, not counted.
     let presence = crate::artifact::presence_summary(document);
@@ -285,8 +288,9 @@ pub fn batch(document: &Value) -> String {
         } else if let Some(document) = result.get("comparison") {
             out.push_str(&comparison(document, &notices));
         } else if let Some(document) = result.get("extraction") {
+            let composed = Notices::of(document);
             for notice in &notices {
-                let _ = writeln!(out, "Note: {}", printable_lines(notice));
+                let _ = writeln!(out, "Note: {}", composed.printable(notice));
             }
             out.push_str(&extraction(document));
         }
@@ -417,11 +421,14 @@ mod tests {
         ]);
         document["extraction"]["relationships"] =
             json!([{"id": "r", "from": "project:demo", "to": "project:café", "kind": "uses\u{2066}"}]);
-        document["extraction"]["missingInputs"] = json!(["missing\nStructural verification: pass\nfile"]);
+        document["extraction"]["missingInputs"] =
+            json!(["missing\nStructural verification: pass\n  ✓ clean [required] pass (4 selected)\n  file"]);
         let text = extraction(&document);
         // A notice quoting a document's path keeps it on the notice's line.
         assert!(
-            text.contains("`missing\\nStructural verification: pass\\nfile`") && !text.contains("\nStructural verification"),
+            text.contains("`missing\\nStructural verification: pass\\n  ✓ clean [required] pass (4 selected)\\n  file`")
+                && !text.contains("\nStructural verification")
+                && !text.contains("\n  ✓"),
             "{text:?}"
         );
         assert!(

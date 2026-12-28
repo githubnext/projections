@@ -8,7 +8,7 @@ use serde_json::{Map, Value, json};
 use super::super::{Answer, Failure, Outcome, encode, get, plural, projection_of, text};
 use super::run_job;
 use super::steps::{describe_steps, generated_summary};
-use crate::render::{printable, printable_lines};
+use crate::render::printable;
 use crate::service::Service;
 
 pub(in crate::tools) async fn compare(service: &Service, input: &Value) -> Answer {
@@ -88,8 +88,9 @@ pub(in crate::tools) fn summarize_comparison(
         label.map(|label| format!(", the suggested pair \"{label}\"")).unwrap_or_default()
     );
     let _ = writeln!(out, "{}", printable(&comparing));
+    let composed = crate::render::Notices::of(document);
     for notice in notices {
-        let _ = writeln!(out, "Note: {}", printable_lines(notice));
+        let _ = writeln!(out, "Note: {}", composed.printable(notice));
     }
     let counts = status_counts(&changes);
     // A change that adds or removes what the projection describes changes every item: said once, not counted.

@@ -118,6 +118,7 @@ pub fn mark_warned(argv: &mut Vec<String>) {
     let command: Vec<&str> = argv.iter().map(String::as_str).collect();
     if let Some((at, id)) = entrypoint(&command)
         && deprecation(id).is_some()
+        && !command.contains(&WARNED)
     {
         argv.insert(at + 1, WARNED.into());
     }
@@ -206,5 +207,29 @@ mod tests {
         ] {
             assert_eq!(built_in(&json!({"extractor": {"command": command}})), None, "{command}");
         }
+    }
+
+    #[test]
+    fn the_runner_marks_an_entrypoint_command_for_a_deprecated_name_once() {
+        let marked = |command: &[&str]| {
+            let mut argv: Vec<String> = command.iter().map(|argument| (*argument).to_owned()).collect();
+            super::mark_warned(&mut argv);
+            argv
+        };
+        // Any built-in the ledger lists; none while it lists none.
+        if let Some(id) = super::IDS.iter().find(|id| super::deprecation(id).is_some()) {
+            assert_eq!(
+                marked(&["projections", "-C", "app", "__extract", id]),
+                ["projections", "-C", "app", "__extract", "--warned", id]
+            );
+            assert_eq!(
+                marked(&["projections", "__extract", "--warned", id]),
+                ["projections", "__extract", "--warned", id]
+            );
+        }
+        assert_eq!(
+            marked(&["projections", "__extract", "workspace-dependencies"]),
+            ["projections", "__extract", "workspace-dependencies"]
+        );
     }
 }

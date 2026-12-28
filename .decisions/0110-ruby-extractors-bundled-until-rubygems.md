@@ -1,5 +1,5 @@
 ---
-id: '0107'
+id: '0110'
 title: "Interim: the CLI bundles the Ruby extractors, in Ruby, until they publish to RubyGems"
 status: accepted
 date: 2026-12-28

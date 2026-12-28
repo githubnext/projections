@@ -44,7 +44,7 @@ a Ruby program
 ([`cmd/rails-schema/main.rb`](../sdk-ruby/cmd/rails-schema/main.rb)) the CLI
 bundles and runs with the machine's Ruby 3.3 or newer, outside the repository
 and isolated from its Ruby settings
-([0107](../../../.decisions/0107-ruby-extractors-bundled-until-rubygems.md)).
+([0110](../../../.decisions/0110-ruby-extractors-bundled-until-rubygems.md)).
 This crate describes it, reads `inputs.snapshot` itself (which needs no Ruby),
 and runs the program with [`ruby-support`](../ruby-support/README.md)'s runner.
 A gem's or a team's own schema statements, and the foreign keys a team's naming

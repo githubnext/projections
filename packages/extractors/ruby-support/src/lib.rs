@@ -9,7 +9,7 @@
 //!
 //! [`program::run`] runs a Ruby built-in's program (`rails-schema`'s), with the
 //! machine's Ruby, isolated: interim, until the Ruby extractors publish to
-//! RubyGems (`.decisions/0107-ruby-extractors-bundled-until-rubygems.md`).
+//! RubyGems (`.decisions/0110-ruby-extractors-bundled-until-rubygems.md`).
 
 mod ast;
 pub mod inflect;

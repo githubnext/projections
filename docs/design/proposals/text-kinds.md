@@ -1,7 +1,7 @@
 # Proposal: text that wraps by its kind
 
-Status: **proposed**. Nothing here is implemented. It records four proposed
-decisions: [0078](../../../.decisions/0078-text-wraps-by-its-kind.md) (text
+Status: **adopted 2026-12-27**. Nothing here is implemented yet. Its decisions
+are recorded as [0078](../../../.decisions/0078-text-wraps-by-its-kind.md) (text
 wraps by its kind),
 [0080](../../../.decisions/0080-text-never-leaves-its-box.md) (text never leaves
 its box), [0081](../../../.decisions/0081-key-value-lists-stack-when-narrow.md)
@@ -147,8 +147,18 @@ function textKindLines(
   options?: {balance?: boolean; lines?: number},
 ): string[]
 
-// HTML data text by its kind: what `BreakableText` is today, renamed.
-function DataText(props: {text: string; kind?: TextKind; suffix?: ReactNode; title?: string}): ReactNode
+// HTML data text by its kind: `BreakableText` renamed, every prop kept.
+function DataText(props: {
+  text: string
+  kind?: TextKind
+  // The text that follows in the same value, so a break between runs follows the same rule.
+  next?: string
+  // What stays on the last line (a list's separator), and how many characters it draws,
+  // which a hash set whole keeps room for beside it.
+  suffix?: ReactNode
+  suffixLength?: number
+  title?: string
+}): ReactNode
 ```
 
 Components that draw a value take a `textKind` beside their `font`: `Fact`,
@@ -248,10 +258,15 @@ Every kit caller that counts characters today, and changes to widths:
   `flow.ts`, `fold-card.ts`, `geometry.ts`, `registration-text.ts`,
   `registrations-card.tsx`, `renderer.tsx`) and file-packing (`view.tsx`,
   `constants.ts`).
-- Not the renderer checks: `measure/overflow.ts` reads the drawn boxes and
-  `measure/text-bounds.ts` the drawn ink. They keep measuring what the browser
-  drew, so a mismatch between the table and the font (a theme font, a feature
-  the table missed) is still caught.
+- Not the renderer checks' HTML measures: `measure/overflow.ts` reads drawn
+  boxes and `measure/text-bounds.ts` drawn ink, so a mismatch between the table
+  and the font (a theme font, a feature the table missed) is caught in HTML.
+  They skip SVG (`text-bounds.ts` excludes it, and `overflow.ts` skips non-HTML
+  elements and checks horizontal overflow only against the viewport), so the
+  measuring change adds a check of drawn SVG text: each label's ink, from
+  `getBBox` of its `text` and `tspan`s, inside its card's text room and clear of
+  the controls on the card (an expander, a badge, a status), in every graph
+  scenario.
 
 `cardTextMetrics.monoAdvance`, `proseAdvance` and `labelAdvance` go away.
 Layouts change wherever a label's width changes, so every graph scenario's PNG
@@ -292,8 +307,9 @@ In order, each a pull request of its own:
    contract and tests) accepts a break inside a word only where the word is
    wider than its whole line, so a necessary last resort passes and an avoidable
    split still fails. No API change.
-2. **Measuring** (0082): the generated table, `textWidth`, and every caller
-   above moved off character counts; graph baselines regenerated.
+2. **Measuring** (0082): the generated table, `textWidth`, every caller above
+   moved off character counts, the drawn-SVG-text check, and graph baselines
+   regenerated.
 3. **Kinds** (0078): `textKindBreaks` and `textKindLines` replace `textBreaks`,
    `textSegments` and `wrapText` (kept as `name`-kind wrappers for one minor
    version); `BreakableText` becomes `DataText` (the old name kept as an alias)
@@ -319,8 +335,11 @@ What becomes of the motivating pull requests:
 - Data tables keep their own column layout; their cells' text gets kinds like
   any value.
 - Syntax highlighting of patterns (an open question below).
-- Hyphenation, and line breaking for scripts without spaces (CJK, Thai): prose
-  keeps the browser's own rules in HTML; SVG prose breaks at spaces as today.
+- Hyphenation, and line breaking for scripts without spaces between words (CJK,
+  Thai). Prose follows the table on both surfaces (after a space, then after a
+  hyphen between letters), in HTML through `DataText` like every kind. Text in
+  those scripts isn't laid out by the kinds: HTML leaves it to the browser's own
+  rules, and SVG breaks it only at the last resort.
 - Extractor-declared kinds: renderers declare them first. A label run could
   carry one later, as an additive schema field (0012).
 - `greedyWrap` and `balancedWrap` place whole items, not text, and only take

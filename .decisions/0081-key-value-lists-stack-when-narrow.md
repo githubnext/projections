@@ -1,8 +1,8 @@
 ---
 id: '0081'
 title: 'A key-value list stacks each value under its key where it is narrow, whatever the values are'
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-27
 kind: decision
 supersedes: []
 superseded_by: []

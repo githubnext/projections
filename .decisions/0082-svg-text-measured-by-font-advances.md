@@ -1,8 +1,8 @@
 ---
 id: '0082'
 title: 'SVG text is measured with the bundled fonts'' own glyph advances, never a character count'
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-27
 kind: decision
 supersedes: []
 superseded_by: []
@@ -52,10 +52,10 @@ own font is an opt-in.
 
 ## Why
 
-Today a width is the text's length times one advance per font (6.6 units for
-sans), rounded up from an average. Sans glyphs differ in width, so a label of
-narrow letters (`illicit little lists`) gets 60 px it doesn't use, and one of
-wide letters (`MMMM WWWW`) runs 28 px into the expander after it
+Counted in characters, a width is the text's length times one advance per font
+(6.6 units for sans), rounded up from an average. Sans glyphs differ in width,
+so a label of narrow letters (`illicit little lists`) gets 60 px it doesn't use,
+and one of wide letters (`MMMM WWWW`) runs 28 px into the expander after it
 ([#1756](https://github.com/githubnext/projections/pull/1756)'s compact cards).
 Measuring in the browser (canvas `measureText`) would be exact for the font
 drawn, but it depends on fonts having loaded, isn't available in Node tests or
@@ -64,7 +64,7 @@ every worker, and would make a picture's layout depend on when it was taken.
 ## Implications
 
 - `cardTextWidth`, `labelRoom`, `cutText`, `proseLines`, `runAdvance` and their
-  callers count width, not characters; the proposal lists every caller.
+  callers count width, not characters; the design lists every caller.
 - A script generates the table from the vendored fonts, `tools fix` regenerates
   it and a check fails when it is out of date. `fontkit` is a build-time
   dependency only, never shipped (0006).
@@ -75,9 +75,11 @@ every worker, and would make a picture's layout depend on when it was taken.
   check.
 - Kerning makes the sans table about 18 KB gzipped per weight. Mono needs no
   pairs.
-- The renderer checks keep measuring the text the browser drew, not the table,
-  so a mismatch between the two (a theme font, a feature the table missed) is
-  still caught.
+- The renderer checks measure the text the browser drew, not the table, so a
+  mismatch between the two (a theme font, a feature the table missed) is caught.
+  HTML's measures don't reach SVG labels, so a check of drawn SVG text fails a
+  label whose ink runs past its card or into a control on it (an expander, a
+  badge).
 
 ## Rejected alternatives
 

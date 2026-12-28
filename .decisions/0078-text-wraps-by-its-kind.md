@@ -1,8 +1,8 @@
 ---
 id: '0078'
 title: 'Text wraps by its kind (prose, name, path, pattern, hash), never by the characters in it'
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-27
 kind: decision
 supersedes: []
 superseded_by: []
@@ -110,12 +110,12 @@ guessing from what text looks like.
   not needed: a changed value is never cut in HTML, whatever its kind, and a
   pattern breaks anywhere.
 - The hash rule's cut keeps the hash's end as well as its start.
-- The [proposal](../docs/design/proposals/text-kinds.md) lists every piece this
+- The [design](../docs/design/proposals/text-kinds.md) lists every piece this
   replaces, and what stays as it is.
 
 ## Rejected alternatives
 
-- Choosing breaks from the characters (today's rule, and
+- Choosing breaks from the characters (the kit's earlier rule, and
   [#1741](https://github.com/githubnext/projections/pull/1741)'s punctuation
   breaks): `.` and `|` mean different things in different values, and a rule
   that reads them alike breaks some of them badly.

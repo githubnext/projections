@@ -5,7 +5,7 @@ import {mkdirSync, mkdtempSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {after, test} from 'node:test'
-import {extraction} from '@githubnext/projections-sdk/extractor'
+import {extraction, Request} from '@githubnext/projections-sdk/extractor'
 import {type FixtureOptions, fixtureRequest, isolated} from '@githubnext/projections-sdk/extractor/testing'
 import {
   applications,
@@ -140,6 +140,36 @@ test('a selection of ./ is the project, as . is', async () => {
     assert.deepEqual(nothing.entities, [], sources)
     assert.equal(nothing.presence, 'present', sources)
   }
+})
+
+test('a selection with . or .. segments is read lexically, out of the project but not the repository', async () => {
+  const root = written({'api/src/orders.controller.ts': CONTROLLER, 'libs/shared.controller.ts': CONTROLLER.replaceAll('orders', 'shared')})
+  const nested = (sources: string | string[]) =>
+    isolated(async () =>
+      extraction(
+        await extract(
+          new Request({
+            protocolVersion: 0,
+            projection: {id: 'routes', definition: {id: 'routes', extractor: 'nestjs-routes', renderer: 'api', inputs: {sources}}},
+            repository: {mode: 'materialized', root, project: 'api', revision: {kind: 'commit', ref: 'HEAD', commit: 'c', dirty: false}},
+            capabilities: {trusted: false, network: false},
+          }),
+          defaults,
+          {warn: ignore},
+        ),
+      ),
+    )
+  const ids = async (sources: string | string[]) => (await nested(sources)).entities.map(entity => entity.id)
+  assert.deepEqual(await ids('src/./orders.controller.ts'), ['route:/orders GET'])
+  assert.deepEqual(await ids('src/x/../orders.controller.ts'), ['route:/orders GET'])
+  assert.deepEqual(await ids(['src', '../libs']), ['route:/orders GET'])
+  assert.deepEqual(await ids('../libs/shared.controller.ts'), ['route:/shared GET'])
+  const missing = await nested('src/./gone.ts')
+  assert.equal(missing.presence, 'absent')
+  assert.deepEqual(missing.missingInputs, ['src/./gone.ts'])
+  // Out of the repository, it fails as an anchor out of the project does.
+  const refused = await failure(() => nested('../../outside'))
+  assert.match(refused.message, /The anchor "\.\.\/\.\.\/outside" isn't within the project/u)
 })
 
 test('the controllers and applications stages read Nest from the packages they were made with', async () => {

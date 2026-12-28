@@ -282,9 +282,14 @@ is `modified` and `unknown` against a release that predates it, which is the
 declared answer, not a regression. So the test becomes edition-aware. Its
 identity check accepts a change whose only differences are `unrecorded` facts
 the released extraction's editions don't include, and fails on any other
-difference. Its pair check compares verdicts after setting aside, on both sides,
-the declarations whose mixed-version verdict comes only from the `unrecorded`
-rule. Neither adds to the known failures, which only shrink
+difference. Its pair check, which compares each declaration's level and every
+finding's level and rule (`tools/scripts/upgrade/verdicts.mjs`), first removes
+from the mixed-version comparison the `unrecorded` findings for facts the
+released extraction's editions don't include, and recomputes each declaration's
+level from the findings that remain. A declaration left with no findings is set
+aside on both sides; any other is compared as before, so a CP0002 beside an
+edition's `unrecorded` finding still has to match new → new. Neither adds to the
+known failures, which only shrink
 ([0011](../../../.decisions/0011-debt-only-steps-down.md)); an undeclared fact
 still fails as before.
 

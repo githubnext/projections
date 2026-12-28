@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {describeChange, kitMessages, shownStatusParts, statusLabels, statusLine, statusParts} from '../dist/index.js'
-import {statusRoom} from '../dist/react/messages.js'
+import {spokenGaps, statusRoom} from '../dist/react/messages.js'
 import {formatKitMessage, kitMessageIds, kitWord, kitMessageProblems, resolveKitMessages, takesArguments} from '../dist/messages.js'
 import {foldLabel} from '../dist/policy.js'
 import {massFoldLabel} from '../dist/mass-fold.js'
@@ -132,6 +132,25 @@ test("the kit's messages with arguments say today's English, isolates aside", ()
     ['graph.status-count', {count: 40, status: 'added'}, 'Added · 40'],
     ['generated.same-wording', {why: 'Regenerated'}, 'Regenerated; the wording is the same'],
     ['status.joined', {parts: ['Moved', 'Replace', 'MCP import']}, 'Moved, replace and MCP import'],
+    ['graph.card', {action: 'inspect', kind: 'job', label: 'build'}, 'Inspect job build'],
+    ['graph.card', {action: 'inspect', kind: '', label: 'build'}, 'Inspect build'],
+    ['graph.card', {action: 'none', kind: '', label: 'build'}, 'build'],
+    ['graph.relationship', {action: 'inspect', name: 'needs'}, 'Inspect relationship needs'],
+    ['graph.relationship', {action: 'none', name: 'needs'}, 'Relationship needs'],
+    ['graph.clauses', {clauses: ['Inspect job build', 'Modified', 'was compile']}, 'Inspect job build, Modified, was compile'],
+    ['graph.was', {label: 'compile'}, 'was compile'],
+    ['graph.tray-change', {count: 3, change: 'added'}, '3 added'],
+    ['field.modified', {field: 'version', before: '1.6', after: '1.7'}, 'version 1.6 to 1.7'],
+    ['field.added', {field: 'aliases', value: 'localLink'}, 'aliases localLink added'],
+    ['field.removed', {field: 'indirect', value: 'true'}, 'indirect true removed'],
+    ['field.members', {field: 'platforms', removed: ['ruby'], added: ['jruby'], change: 'both'}, 'platforms ruby removed and jruby added'],
+    ['field.members', {field: 'platforms', removed: [], added: ['a', 'b', 'c'], change: 'added'}, 'platforms a, b and c added'],
+    ['value.was-now', {before: '1.6', after: '1.7'}, 'was 1.6, now 1.7'],
+    ['value.was', {before: '1.6'}, 'was 1.6'],
+    ['value.now', {after: '1.7'}, 'now 1.7'],
+    ['value.added', {value: 'jruby'}, 'added jruby'],
+    ['value.removed', {value: 'ruby'}, 'removed ruby'],
+    ['route.method-changed', {before: 'GET', after: 'POST'}, 'Modified: method GET to POST, '],
   ]
   for (const [id, args, text] of english) assert.equal(plain(formatKitMessage(id, args)), text, id)
   // Every message with arguments is said here.
@@ -160,6 +179,15 @@ test("the kit's fold labels say the messages, as the renderer words them", () =>
     'fold.unchanged': '.input {$count :integer}\n.local $n = {$noun :kit:noun count=$count}\n{{{$n} sin cambios: {$count}}}',
   })
   assert.equal(foldLabel([row('a', 'column'), row('b', 'column')], undefined, nouns, false, messages), 'columns sin cambios: 2')
+})
+
+test('spoken words around values drawn on their own fall between them, without isolates', () => {
+  assert.deepEqual(spokenGaps('value.was-now', ['before', 'after'], kitMessages), ['was ', ', now ', ''])
+  assert.deepEqual(spokenGaps('value.added', ['value'], kitMessages), ['added ', ''])
+  const messages = resolveKitMessages({'value.was-now': 'antes {$before}; ahora {$after}.'})
+  assert.deepEqual(spokenGaps('value.was-now', ['before', 'after'], messages), ['antes ', '; ahora ', '.'])
+  // Spoken, not drawn: a graph card's name isn't isolated.
+  assert.equal(formatKitMessage('graph.card', {action: 'inspect', kind: '', label: 'x'}, kitMessages, {isolate: false}), 'Inspect x')
 })
 
 test("a replacement whose arguments aren't the English's keeps the English, and says why once", t => {

@@ -327,7 +327,7 @@ A definition to start from:
 
 ## `python-public-api`
 
-**Python public API.** A Python package's public modules, functions, classes and constants, parsed without importing it. See [its page](../builtins/extractors/python-public-api.md).
+**Python public API.** **Deprecated:** python-public-api is deprecated and goes in the next minor release: it's the PyPI distribution githubnext-projections-python now. Install it, and run a script of your own that calls run(defaults) from projections_python.api as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name A Python package's public modules, functions, classes and constants, parsed without importing it. See [its page](../builtins/extractors/python-public-api.md).
 
 - Schema: `api/v0`
 - Default renderer: `api`
@@ -1189,7 +1189,7 @@ A definition to start from:
 
 ## `django-migrations`
 
-**Django migrations.** The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. See [its page](../builtins/extractors/django-migrations.md).
+**Django migrations.** **Deprecated:** django-migrations is deprecated and goes in the next minor release: it's the PyPI distribution githubnext-projections-django now. Install it, and run a script of your own that calls run(defaults) from projections_django.migrations as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. See [its page](../builtins/extractors/django-migrations.md).
 
 - Schema: `database/v0`
 - Default renderer: `database`
@@ -1218,7 +1218,7 @@ A definition to start from:
 
 ## `django-schema`
 
-**Django schema.** Initialized Django application model registry. See [its page](../builtins/extractors/django-schema.md).
+**Django schema.** **Deprecated:** django-schema is deprecated and goes in the next minor release: it's the PyPI distribution githubnext-projections-django now. Install it, and run a script of your own that calls run(defaults) from projections_django.schema as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name Initialized Django application model registry. See [its page](../builtins/extractors/django-schema.md).
 
 - Schema: `database/v0`
 - Default renderer: `database`

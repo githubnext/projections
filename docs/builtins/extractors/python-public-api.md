@@ -15,6 +15,11 @@ library.
 - Needs `--trust`: No (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `pyproject.toml`, `**/pyproject.toml`
+- Deprecated: python-public-api is deprecated and goes in the next minor
+  release: it's the PyPI distribution githubnext-projections-python now. Install
+  it, and run a script of your own that calls run(defaults) from
+  projections_python.api as the extractor command:
+  https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name
 
 <!-- end generated: facts -->
 

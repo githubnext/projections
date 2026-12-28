@@ -16,6 +16,11 @@ shift.
 - Needs `--trust`: No (`none`)
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/migrations/0*.py`
+- Deprecated: django-migrations is deprecated and goes in the next minor
+  release: it's the PyPI distribution githubnext-projections-django now. Install
+  it, and run a script of your own that calls run(defaults) from
+  projections_django.migrations as the extractor command:
+  https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name
 
 <!-- end generated: facts -->
 

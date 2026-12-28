@@ -16,6 +16,11 @@ or removed, and how types, nullability, constraints, and relations shift.
   (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 - Suggested when the repository has: `**/models.py`, `**/models/__init__.py`
+- Deprecated: django-schema is deprecated and goes in the next minor release:
+  it's the PyPI distribution githubnext-projections-django now. Install it, and
+  run a script of your own that calls run(defaults) from
+  projections_django.schema as the extractor command:
+  https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name
 
 <!-- end generated: facts -->
 

@@ -1797,6 +1797,57 @@ fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
     }
 }
 
+/// Explore never offers a Python built-in's deprecated name: it lists the project as not proposed, naming the
+/// distribution that replaced it (decisions 0103 and 0105).
+#[test]
+fn explore_points_a_django_or_python_project_at_its_distribution() {
+    let repo = repository(None);
+    let root = repo.path();
+    for (path, text) in [
+        (
+            "manage.py",
+            "import os\nos.environ.setdefault('DJANGO_SETTINGS_MODULE', 'app.settings')\n",
+        ),
+        ("app/__init__.py", ""),
+        ("app/settings.py", "INSTALLED_APPS = ['shop']\n"),
+        ("shop/__init__.py", ""),
+        (
+            "shop/models.py",
+            "from django.db import models\n\nclass Order(models.Model):\n    pass\n",
+        ),
+        ("shop/migrations/__init__.py", ""),
+        (
+            "shop/migrations/0001_initial.py",
+            "from django.db import migrations\n\nclass Migration(migrations.Migration):\n    operations = []\n",
+        ),
+        ("lib/pyproject.toml", "[project]\nname = \"ledgerkit\"\nversion = \"1.0.0\"\n"),
+        ("lib/ledgerkit/__init__.py", "def total():\n    return 0\n"),
+    ] {
+        fs::create_dir_all(root.join(path).parent().unwrap()).unwrap();
+        fs::write(root.join(path), text).unwrap();
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let listed: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap();
+    let candidates = listed["candidates"].as_array().unwrap();
+    let not_proposed = listed["notProposed"].as_array().unwrap();
+    for (extractor, distribution) in [
+        ("django-migrations", "githubnext-projections-django"),
+        ("python-public-api", "githubnext-projections-python"),
+    ] {
+        assert!(
+            candidates.iter().all(|item| item["extractor"] != extractor),
+            "{extractor}: {candidates:?}"
+        );
+        let found = not_proposed
+            .iter()
+            .find(|item| item["extractor"] == extractor)
+            .unwrap_or_else(|| panic!("{extractor}: {listed}"));
+        assert!(found["reason"].as_str().unwrap().contains(distribution), "{found}");
+    }
+    assert!(candidates.iter().all(|item| item["extractor"] != "django-schema"), "{candidates:?}");
+}
+
 #[test]
 fn a_candidate_with_a_long_path_gets_a_short_id_and_fails_nothing_else() {
     let repo = repository(None);

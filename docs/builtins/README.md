@@ -22,7 +22,7 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`go-public-api`](extractors/go-public-api.md) | go/types exported declarations, method sets and fields. | `api/v0` | [`api`](renderers/api.md) |
 | [`go-request-flows`](extractors/go-request-flows.md) | The HTTP routes a Go module registers (net/http, chi, gorilla/mux, gin, echo, fiber), the module functions they call and the databases, caches, queues, outside services and feature flags those read, write, call or check. | `architecture/v0` | [`architecture`](renderers/graph.md) |
 | [`swift-public-api`](extractors/swift-public-api.md) | Swift compiler symbol graph public declarations. | `api/v0` | [`api`](renderers/api.md) |
-| [`python-public-api`](extractors/python-public-api.md) | A Python package's public modules, functions, classes and constants, parsed without importing it. | `api/v0` | [`api`](renderers/api.md) |
+| [`python-public-api`](extractors/python-public-api.md) | **Deprecated.** A Python package's public modules, functions, classes and constants, parsed without importing it. | `api/v0` | [`api`](renderers/api.md) |
 | [`php-public-api`](extractors/php-public-api.md) | A Composer package's public namespaces, classes, interfaces, traits, enums, functions and constants, parsed without running PHP. | `api/v0` | [`api`](renderers/api.md) |
 | [`cargo-dependencies`](extractors/cargo-dependencies.md) | Resolved Cargo metadata. | `graph/v0` | [`dependencies`](renderers/graph.md) |
 | [`swift-package-dependencies`](extractors/swift-package-dependencies.md) | Swift package products, targets, target dependencies and package dependencies with Package.resolved versions. | `graph/v0` | [`dependencies`](renderers/graph.md) |
@@ -48,8 +48,8 @@ The VS Code extension also opens these pages when you select a built-in part.
 | [`spring-di`](extractors/spring-di.md) | Spring Boot beans and the dependencies the application's own bean factory resolves. | `architecture/v0` | [`dependency-injection`](renderers/dependency-injection.md) |
 | [`openrewrite-data-tables`](extractors/openrewrite-data-tables.md) | External packages used by each Java source file and each build project's dependencies, read from exported OpenRewrite or Moderne data tables. | `graph/v0` | [`architecture`](renderers/graph.md) |
 | [`efcore-schema`](extractors/efcore-schema.md) | Effective EF Core model. | `database/v0` | [`database`](renderers/database.md) |
-| [`django-migrations`](extractors/django-migrations.md) | The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. | `database/v0` | [`database`](renderers/database.md) |
-| [`django-schema`](extractors/django-schema.md) | Initialized Django application model registry. | `database/v0` | [`database`](renderers/database.md) |
+| [`django-migrations`](extractors/django-migrations.md) | **Deprecated.** The schema a Django project's or library's committed migrations build: tables, columns, keys, indexes and constraints. | `database/v0` | [`database`](renderers/database.md) |
+| [`django-schema`](extractors/django-schema.md) | **Deprecated.** Initialized Django application model registry. | `database/v0` | [`database`](renderers/database.md) |
 | [`code-statistics`](extractors/code-statistics.md) | Counted files, code, comment and blank lines by language, split into test and other files. | `metrics/v0` | [`code-statistics`](renderers/code-statistics.md) |
 | [`prisma-schema`](extractors/prisma-schema.md) | Prisma data model: tables, columns, keys, indexes, relations and enums. | `database/v0` | [`database`](renderers/database.md) |
 | [`drizzle-schema`](extractors/drizzle-schema.md) | Database schema from Drizzle ORM migration snapshots for PostgreSQL, MySQL and SQLite. | `database/v0` | [`database`](renderers/database.md) |

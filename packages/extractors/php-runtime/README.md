@@ -6,8 +6,9 @@ description: "Interim: the bridge from a Rust built-in to its PHP extractor, unt
 
 `projections-extractor-php-runtime` is shared by the PHP built-ins; it registers
 no extractor itself. It is interim
-([0108](../../../.decisions/0108-php-extractors-bundled-until-packagist.md)): it
-is deleted when the PHP extractors publish to Packagist and move out of the CLI.
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
+it is deleted when the PHP extractors publish to Packagist and move out of the
+CLI.
 
 The PHP built-ins are each a program of their own,
 [`sdk-php/cmd/<id>/main.php`](../sdk-php/README.md), that runs its library's

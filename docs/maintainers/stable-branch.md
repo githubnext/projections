@@ -70,10 +70,15 @@ When a full run fails its `ci-ok` (a report-only job, such as
    matters: `stable` can't move back, but its commit is no longer known good.
    File the issue as below; no release is tagged on that commit, and `stable`
    moves again only to a newer commit that passes.
-2. **Attribute it.** The candidates are the merges between `stable` and the
-   failed commit. Match each failed test to the files each merge changed;
-   `ci-miss` already reports jobs a merged plan skipped. Name every candidate if
-   it can't narrow to one.
+2. **Attribute it.** The candidates are the merges between a baseline and the
+   failed commit. The baseline is `stable`, unless `stable` is the failed commit
+   itself; then it's the newest earlier commit whose full run passed with no
+   failed one, usually where `stable` stood before. Match each failed test to
+   the files each merge changed; `ci-miss` already reports jobs a merged plan
+   skipped. Name every candidate if it can't narrow to one. When there's no
+   baseline, or the failed commit had passed before, the failure may be flaky or
+   come from outside the code: say the attribution is unknown and give the
+   evidence, rather than naming a merge.
 3. **Get a fix started.** File a "`main` is red" issue, or update the open one
    for the same failure. It names the merge, the failing tests, the evidence and
    the first commit that showed the failure. Assign a fixer: the merge's author,

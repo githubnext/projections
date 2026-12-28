@@ -1822,7 +1822,7 @@ fn a_reused_change_between_failures_breaks_their_run() {
     };
     let (kept, swept) = sweep(&changes[1..2], super::StopEarly::Never, None);
     assert_eq!(kept[0]["status"], "unchanged", "{kept:?}");
-    let results = super::Results::new(&swept.digests, &kept);
+    let results = super::Results::new(&swept.digests, &kept, false);
 
     let (cells, swept) = sweep(&changes, super::StopEarly::OnRepeatedFailures, Some(&results));
     assert_eq!(cells.len(), 3, "{cells:?}");
@@ -2016,7 +2016,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     // A failed cell isn't kept, so nothing below would be reused: say why (such as an unbuilt default comparator).
     assert!(cells.iter().all(|cell| cell["status"] != "failed"), "{cells:?}");
     assert!(swept.reuse.is_empty());
-    let results = super::Results::new(&swept.digests, &cells);
+    let results = super::Results::new(&swept.digests, &cells, false);
     let reuse = |swept: &super::Swept, id: &str| swept.reuse.iter().find(|reuse| reuse.projection == id).cloned().unwrap();
 
     // The same changes and definitions: every cell reused, nothing extracted.
@@ -2126,7 +2126,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     assert_eq!(super::results::latest_at(&path), Some(results.clone()));
     let mut failed = cells.clone();
     failed[0]["status"] = json!("failed");
-    let kept = super::Results::new(&swept.digests, &failed);
+    let kept = super::Results::new(&swept.digests, &failed, false);
     assert_eq!(
         (failed[0]["projection"].as_str(), kept.projections["a"].cells.len()),
         (Some("a"), 2)
@@ -2145,7 +2145,7 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
         .iter()
         .map(|(id, kept)| (id.clone(), kept.digest.clone()))
         .collect();
-    let merged = results.clone().with(super::Results::new(&digests, &failed));
+    let merged = results.clone().with(super::Results::new(&digests, &failed, false));
     assert!(!merged.projections["a"].cells.contains_key(&key(&failed[index])));
     assert_eq!(merged.projections["b"].cells.len(), 3);
 }
@@ -2168,16 +2168,18 @@ fn results_adopt_adds_come_first_and_never_outgrow_one_sweep() {
             .collect()
     };
     let digests = [("a".to_owned(), "d".to_owned())];
-    let swept = super::Results::new(&digests, &cells(0..super::MAX_LAST, "unchanged"));
-    let adopted = super::Results::new(&digests, &cells(super::MAX_LAST - 1..super::MAX_LAST + 9, "changed"));
+    let swept = super::Results::new(&digests, &cells(0..super::MAX_LAST, "unchanged"), false);
+    let adopted = super::Results::new(&digests, &cells(super::MAX_LAST - 1..super::MAX_LAST + 9, "changed"), false);
     let kept = &swept.with(adopted).projections["a"].cells;
     assert_eq!(kept.len(), super::MAX_LAST);
     // What adopt swept is all there, the newest; the sweep's fill the rest.
     assert_eq!(kept.values().filter(|cell| cell["status"] == "changed").count(), 10);
     // Another definition's results are replaced, not joined.
-    let other = super::Results::new(&[("a".to_owned(), "e".to_owned())], &cells(0..1, "changed"));
+    let other = super::Results::new(&[("a".to_owned(), "e".to_owned())], &cells(0..1, "changed"), false);
     assert_eq!(
-        super::Results::new(&digests, &cells(0..5, "unchanged")).with(other).projections["a"]
+        super::Results::new(&digests, &cells(0..5, "unchanged"), false)
+            .with(other)
+            .projections["a"]
             .cells
             .len(),
         1
@@ -2287,6 +2289,33 @@ fn each_projection_samples_the_changes_that_touch_it_and_is_judged_by_both_rates
     assert_eq!(tally("p", &cells("p", 4, 5), touch(5, 5)).signal, Signal::Noisy);
     // Having swept every change that touches it, it is judged however few: 2 of 10 changes changed it.
     assert_eq!(tally("p", &cells("p", 2, 2), touch(2, 10)).signal, Signal::Rare);
+    // Rare because changes seldom touch it, not because the changes that do seldom change it: its note says both.
+    let note_of = |changed: usize, of: usize, touching: usize, window: usize| {
+        let rare = tally("p", &cells("p", changed, of), touch(touching, window));
+        assert_eq!(rare.signal, Signal::Rare);
+        super::signal::note(&rare).unwrap()
+    };
+    assert_eq!(
+        note_of(18, 18, 18, 296),
+        "changes on every change to its files, and only 18 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(5, 5, 8, 296),
+        "changed on every one of the 5 sampled changes to its files, and only 8 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(3, 5, 8, 296),
+        "changed on 3 of the 5 sampled changes to its files, and only 8 of 296 changes touch them, so it changes only on a few, likely the structural ones: worth a look"
+    );
+    // Rare among the changes that touch it too, it says so as before.
+    assert_eq!(
+        note_of(1, 5, 49, 475),
+        "changes only on a few changes, sampled from the 49 of 475 that touched its files, likely the structural ones: worth a look"
+    );
+    assert_eq!(
+        note_of(1, 5, 5, 5),
+        "changes only on a few changes, likely the structural ones: worth a look"
+    );
     let unknown = tally("p", &cells("p", 2, 2), touch(4, 10));
     assert_eq!(unknown.signal, Signal::Unknown);
     assert_eq!(
@@ -2790,7 +2819,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         super::signal::note(&missed)
     );
     let row = json!({"projection": "p"});
-    let advice = super::wording::advice(&[(&row, Some(missed))]);
+    let advice = super::advice::advice(&[(&row, Some(missed))]);
     assert!(
         advice.contains("Changed only outside their relevance hints (widen them and sweep again): p.") && !advice.contains("Never changed"),
         "{advice}"
@@ -2819,7 +2848,7 @@ fn a_hinted_projection_also_samples_a_few_changes_outside_its_hints_to_check_the
         super::blocked::among(&[json!({"projection": "p", "status": "ready"})], std::slice::from_ref(&only)).len(),
         1
     );
-    let advice = super::wording::advice(&[(&row, Some(failed))]);
+    let advice = super::advice::advice(&[(&row, Some(failed))]);
     assert!(
         advice.contains("Blocked (every extraction failed") && !advice.contains("Never changed"),
         "{advice}"
@@ -3208,7 +3237,7 @@ fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
     let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "No `typescript` package"});
     let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
     // Environmental projections have no digests, so no cells are kept; whether they were blocked is.
-    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")]);
+    let first = super::Results::new(&[], &[failed("nuxt"), failed("kafka")], false);
     assert_eq!(first.blocked_here().keys().collect::<Vec<_>>(), ["kafka", "nuxt"]);
     // Kept by project: the file is the repository's, and another project's `nuxt` is another candidate.
     let mut first = first;
@@ -3221,7 +3250,36 @@ fn kept_results_remember_blocked_candidates_until_a_sweep_tries_them_again() {
     let kept = super::results::latest_at(&path).unwrap();
     assert_eq!(kept.blocked_here()["nuxt"], "No `typescript` package");
     // A later sweep that tried one replaces what it says of that one only, in its own project.
-    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")]));
+    let merged = kept.with(super::Results::new(&[], &[ran("nuxt")], false));
     assert_eq!(merged.blocked_here().keys().collect::<Vec<_>>(), ["kafka"]);
     assert_eq!(merged.blocked["apps/other"]["nuxt"], "Elsewhere");
+}
+
+#[test]
+fn kept_results_remember_which_blocked_candidates_an_offline_sweep_found() {
+    let failed = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "failed", "error": "dotnet build failed"});
+    let ran = |id: &str| json!({"projection": id, "before": "b", "after": "a", "status": "unchanged"});
+    // Swept offline, a network need may be why they failed; `adopt` reads that from the kept results.
+    let offline = super::Results::new(&[], &[failed("dotnet-di"), failed("dotnet-public-api")], true);
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("results.json");
+    super::results::keep_at(&path, &offline).unwrap();
+    let kept = super::results::latest_at(&path).unwrap();
+    assert_eq!(kept, offline, "read back as they were");
+    assert!(kept.blocked_offline_here("dotnet-di") && kept.blocked_offline_here("dotnet-public-api"));
+    let online = super::Results::new(&[], &[failed("dotnet-di")], false);
+    super::results::keep_at(&path, &online).unwrap();
+    assert_eq!(super::results::latest_at(&path), Some(online), "an online sweep's too");
+    // A later online sweep that finds one blocked again replaces its mode, and leaves the other's.
+    let merged = kept.with(super::Results::new(&[], &[failed("dotnet-di")], false));
+    assert!(!merged.blocked_offline_here("dotnet-di"));
+    assert!(merged.blocked_offline_here("dotnet-public-api"));
+    // One no longer blocked is neither.
+    let merged = merged.with(super::Results::new(&[], &[ran("dotnet-public-api")], true));
+    assert!(!merged.blocked_offline_here("dotnet-public-api"));
+    // A file from before the mode was kept has none: its candidates count as found online.
+    let older = json!({"format": "projections.sweep-results", "version": 0, "cliVersion": super::results::cli_version(),
+        "projections": {}, "blocked": {"": {"dotnet-di": "dotnet build failed"}}});
+    std::fs::write(&path, older.to_string()).unwrap();
+    assert!(super::results::latest_at(&path).is_some_and(|older| !older.blocked_offline_here("dotnet-di")));
 }

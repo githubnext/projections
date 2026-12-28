@@ -84,6 +84,18 @@ attached tarball using the release's own Linux executable, ensuring the
 scaffolded renderer works against the tarball's release URL
 (`node packages/sdk/scripts/check-pack.mjs --tarball FILE`).
 
+## .NET extractor packages
+
+The .NET extractor SDK and the .NET built-ins' libraries are NuGet packages
+under `GitHubNext.Projections.*`, at the CLI's version. They aren't on NuGet.org
+yet: every release attaches each `.nupkg` with a `.sha256` and the release's
+attestation, and a team adds them as a local folder source
+([installing](../../packages/extractors/sdk-dotnet/README.md#installing)). CI
+packs them on every change to the SDK and fails when a package's contents or
+metadata drift from what `packages/extractors/sdk-dotnet/packages.json` records,
+and the release installs them from a local folder before attaching them
+([NuGet publishing](../maintainers/nuget-publishing.md)).
+
 ## The Java extractor SDK
 
 The Java extractor SDK ships the same way, as a release asset until Maven
@@ -98,3 +110,16 @@ artifacts depend on the JDK alone, from Java 17
 ([decision 0058](../../.decisions/0058-java-sdk-jdk-alone.md)). The `java` gate
 packs and proves the repository on every change, and the release proof does it
 again on the attached zip.
+
+## The Elixir extractor SDK
+
+The Elixir extractor SDK is the Hex package `githubnext_projections`, at the
+CLI's version, which depends on Elixir and OTP alone, from Elixir 1.16
+([decision 0087](../../.decisions/0087-elixir-sdk-elixir-and-otp-alone.md)).
+Until publishing to hex.pm is configured
+([Hex publishing](../maintainers/hex-publishing.md)), every release attaches
+`githubnext_projections-<version>.tar`, the package tarball Hex would publish,
+and a team adds the package from the repository at the release's tag
+([installing](../../packages/extractors/sdk-elixir/README.md#installing)). The
+`elixir` gate packs and proves the tarball on every change, and the release
+proof does it again on the attached one.

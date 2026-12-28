@@ -11,7 +11,8 @@ import * as contract from '../src/extractor/constants/contract.generated.ts'
 import {Context, Pipeline} from '../src/extractor/pipeline.ts'
 import {compose} from '../src/extractor/testing.ts'
 import {estimateTokens, tokenPieces} from '../src/extractor/tokens.ts'
-import {fail, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {fail, generations, readRequest, request, result, setSummaries, warn} from '../src/extractor.ts'
+import {native} from './native.mjs'
 
 /** How many characters of what a failed tool wrote a failures case's `quote` keeps. */
 const QUOTED_CHARS = 60
@@ -34,7 +35,7 @@ function requestFrom(text) {
 }
 
 /** A protocol case, run in this process as an extractor: what it writes, or `error: <message>` on stderr. */
-function extract(testCase) {
+async function extract(testCase) {
   if (testCase.accessors) {
     process.stdout.write(JSON.stringify(Object.fromEntries(testCase.accessors.map(name => [name, request[name] ?? null]))))
     return
@@ -42,7 +43,8 @@ function extract(testCase) {
   const checked = (testCase.checks ?? []).map(([name, argument]) => request[name](argument))
   for (const warning of testCase.warnings ?? []) warn(warning)
   if (testCase.fail) fail(...testCase.fail)
-  if (testCase.result) result(testCase.result)
+  const store = testCase.generations ? await generations(request) : undefined
+  if (testCase.result) result(native(testCase.result, store))
   else process.stdout.write(JSON.stringify(checked))
 }
 
@@ -160,6 +162,26 @@ async function wrapped(testCase) {
   return error
 }
 
+/** A result case, run as an extractor runs: its exit status and what it wrote to stdout. The runner reads its result. */
+function published(testCase) {
+  const run = spawnSync(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), '--result'], {
+    input: JSON.stringify(testCase.stdin),
+    encoding: 'utf8',
+    env: {...process.env, PROJECTIONS_CONFORMANCE_CASE: JSON.stringify(testCase)},
+  })
+  return {value: {exit: run.status, stdout: run.stdout}}
+}
+
+/** A result case's extractor: it reads the request, prints around publishing its extraction or failing, and runs its child. */
+function publishing(testCase) {
+  void request.root
+  if (testCase.print?.before) console.log(testCase.print.before)
+  if (testCase.child) execFileSync(testCase.child.command[0], testCase.child.command.slice(1), {stdio: ['ignore', 'inherit', 'inherit']})
+  if (testCase.fail) fail(testCase.fail)
+  result({entities: testCase.entities})
+  if (testCase.print?.after) console.log(testCase.print.after)
+}
+
 /** A failures case's extractor: it reads the request, warns, then fails as it says or throws its error, uncaught. */
 async function failing(testCase) {
   if (testCase.summaries) setSummaries(testCase.summaries)
@@ -181,6 +203,7 @@ const families = {
   composition,
   preservation,
   failures,
+  result: published,
   contract: testCase => ({value: contract[screaming(testCase.name)] ?? null}),
   tokens: testCase => {
     const settings = {estimator: testCase.estimator, ...(testCase.family ? {family: testCase.family} : {})}
@@ -188,12 +211,14 @@ const families = {
   },
 }
 
-if (process.argv.includes('--failure')) {
+if (process.argv.includes('--result')) {
+  publishing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
+} else if (process.argv.includes('--failure')) {
   // Uncaught, its rejection is the extractor's failure.
   void failing(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
 } else if (process.argv.includes('--extract')) {
   try {
-    extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
+    await extract(JSON.parse(process.env.PROJECTIONS_CONFORMANCE_CASE))
   } catch (error) {
     process.stderr.write(`error: ${error.message}\n`)
     process.exitCode = 1

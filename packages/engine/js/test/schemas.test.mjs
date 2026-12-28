@@ -87,7 +87,7 @@ function repositoryExtractions() {
 
 test('engine vectors: what the engine accepts the schema accepts, and what it rejects the schema rejects unless only the engine can check it', async () => {
   const corpus = JSON.parse(readFileSync(join(root, 'packages/schemas/fixtures/conformance.json'), 'utf8'))
-  const cases = [...corpus.cases, ...engineCases].filter(item => ['normalize', 'canonicalize'].includes(item.request.operation))
+  const cases = [...corpus.cases, ...engineCases].filter(item => ['normalize', 'canonicalize', 'digest'].includes(item.request.operation))
   assert.ok(cases.length > 40)
   for (const item of cases) {
     const extraction = item.request.extraction
@@ -215,7 +215,10 @@ test('every typed data field: valid values pass the engine and the schema; wrong
       assert.equal(schemaVerdict(extractionWith(rule, rule.collection, kind, base)).ok, true, label)
       for (const [name, field] of Object.entries(rule.fields)) {
         const path = `/extraction/${rule.collection}/0/data/${name}`
-        const accepted = extractionWith(rule, rule.collection, kind, {...base, [name]: validOf(field)})
+        const typed = validOf(field)
+        // A written form needs the signature it joins to.
+        const signed = name === 'written' ? {signature: typed.map(fragment => fragment.text).join('')} : {}
+        const accepted = extractionWith(rule, rule.collection, kind, {...base, ...signed, [name]: typed})
         assert.equal((await engineVerdict(accepted)).ok, true, `${label} ${name}`)
         assert.equal(schemaVerdict(accepted).ok, true, `${label} ${name}`)
         for (const {value, below} of invalidOf(field)) {

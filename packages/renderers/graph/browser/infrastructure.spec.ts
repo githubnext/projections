@@ -49,12 +49,12 @@ test('changes are worded as planned actions: Replace and Destroy differ in icon 
     await renderer.seek(index / 50, {highlighting: 1})
     Object.assign(seen, await statuses(renderer))
   }
-  // Each part is an icon (its kit name) and a word.
+  // Each status is one icon (its kit name) and one string: a move and an update are joined, after the update's icon.
   expect(seen[database]).toBe('replace Replace')
   expect(seen['aws_instance.bastion']).toBe('removed Destroy')
   expect(seen['aws_secretsmanager_secret.database']).toBe('added Create')
   expect(seen['module.database.aws_db_instance.replica']).toBe('modified Update in place')
-  expect(seen['aws_route53_record.database']).toMatch(/moved Moved.*modified Update in place/u)
+  expect(seen['aws_route53_record.database']).toBe('modified Move and update in place')
   // Highlighting never moves a card, and neither endpoint shows any status.
   for (const progress of [0, 1]) {
     await renderer.seek(progress, {highlighting: 'auto'})
@@ -306,4 +306,47 @@ test('one revision shows each pending action beside its type', async ({page}) =>
   const renderer = await openRenderer(page, {renderer: 'infrastructure', extraction: terraform.after})
   await expect(renderer.frame.locator(`.graph-node[data-entity-id="${database}"] .node-kind`)).toHaveText('aws_db_instance · Replace')
   await expect(renderer.frame.locator('.pk-svg-status')).toHaveCount(0)
+})
+
+/** Two CustomResourceDefinitions, named as Kubernetes names them (`<plural>.<group>`), each changing its version. */
+function customResourceDefinitions(): {before: Extraction; after: Extraction} {
+  const revision = (version: string): Extraction => ({
+    protocolVersion: 0,
+    schema: 'architecture/v0',
+    vocabularies: ['infrastructure/v0'],
+    entities: ['tracingpolicies.cilium.io', 'tracingpoliciesnamespaced.cilium.io'].map(name => ({
+      id: name,
+      kind: 'resource',
+      label: name,
+      data: {type: 'CustomResourceDefinition', version},
+    })),
+    relationships: [],
+  })
+  return {before: revision('v1alpha1'), after: revision('v1alpha2')}
+}
+
+/** A card's label as drawn, its lines joined, and whether every line stays inside the card. */
+async function drawnLabel(renderer: Awaited<ReturnType<typeof openRenderer>>, id: string) {
+  await renderer.measure('settle')
+  return renderer.frame.locator(`.graph-node[data-entity-id="${id}"]`).evaluate((card: SVGGElement) => {
+    const right = card.querySelector('.node-surface')?.getBoundingClientRect().right ?? Number.NaN
+    const lines = [...card.querySelectorAll<SVGTextElement>('text.node-label')]
+    const inside = lines.every(line => line.getBoundingClientRect().right <= right)
+    return {text: lines.map(line => line.textContent).join(''), inside}
+  })
+}
+
+test('a resource name whose first word is longer than a line wraps whole, keeping its group, in every mode', async ({page}) => {
+  const {before, after} = customResourceDefinitions()
+  const name = 'tracingpoliciesnamespaced.cilium.io'
+  const views = {
+    'one revision': {extraction: after},
+    compare: {before, after, progress: 1},
+    diff: {before, after, comparisonMode: 'diff' as const},
+  }
+  for (const [view, options] of Object.entries(views)) {
+    const renderer = await openRenderer(page, {renderer: 'infrastructure', ...options})
+    expect(await drawnLabel(renderer, name), view).toEqual({text: name, inside: true})
+    expect(await drawnLabel(renderer, 'tracingpolicies.cilium.io'), view).toEqual({text: 'tracingpolicies.cilium.io', inside: true})
+  }
 })

@@ -112,7 +112,8 @@ fn a_composition_naming_a_stage_it_lacks_fails() {
         .unwrap_err()
         .to_string();
     assert!(
-        error.contains("a stage after `symbols`") && error.contains("swift-public-api/graphs, swift-public-api/declarations"),
+        error.contains("a stage after `symbols`")
+            && error.contains("swift-public-api/graphs, swift-public-api/re-exports, swift-public-api/declarations"),
         "{error}"
     );
 }

@@ -1,6 +1,6 @@
 // The extractor request: the document an extractor receives on stdin, the published `extractor-request/v0.json`.
 import Type from 'typebox'
-import {maxBuildOutputFiles, maxPathLength} from '../constants.js'
+import {maxBuildOutputFiles, maxExtractionBytes, maxPathLength} from '../constants.js'
 import {DefinitionSchema, Identifier} from './definition.js'
 import {NonEmpty, RevisionSchema, ScopePath, TreeSha} from './documents.js'
 import {ExtractorRunInputs} from './extractor-run.js'
@@ -93,6 +93,21 @@ export const ExtractorRequestSchema = define(
               },
             ),
           ),
+          linkFree: Type.Optional(
+            Closed(
+              {
+                root: Type.String({
+                  minLength: 1,
+                  description:
+                    'A private directory holding a copy of the files the extractor may read (the listed files within `scope`, and `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every symlink, junction, other reparse point and special file is left out.',
+                }),
+              },
+              {
+                description:
+                  "A copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.",
+              },
+            ),
+          ),
         },
         {description: 'Where the examined revision is and what it is.'},
       ),
@@ -104,6 +119,27 @@ export const ExtractorRequestSchema = define(
         {description: 'Whether the run is trusted and may use the network.'},
       ),
       ...ExtractorRunInputs,
+      result: Type.Optional(
+        Closed(
+          {
+            file: Type.String({
+              minLength: 1,
+              description:
+                'The absolute path of the file to publish the result to, in a private directory the runner made for this run: write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts.',
+            }),
+            maxBytes: Type.Integer({
+              minimum: 1,
+              maximum: maxExtractionBytes,
+              description:
+                "The most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a failure report with the shared `resultTooLarge` message instead and exit 1.",
+            }),
+          },
+          {
+            description:
+              "Where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it.",
+          },
+        ),
+      ),
     },
     {description: 'The document an extractor receives on stdin.'},
   ),

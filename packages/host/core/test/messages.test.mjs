@@ -35,6 +35,11 @@ test("the host's messages with arguments say today's English, its own words unis
   assert.equal(formatHostMessage('mode.current', {mode: hostWord('Side by side')}), 'Comparison mode: Side by side')
   assert.equal(formatHostMessage('revisions.compare-from-label', {label: ''}), 'Compare from: nothing')
   assert.equal(formatHostMessage('revisions.compare-from-label', {label: 'main'}), 'Compare from: \u2068main\u2069')
+  // Each picker isolates a revision's label, which may read right to left.
+  assert.equal(formatHostMessage('revisions.to-label', {label: 'ענף'}), 'To: \u2068ענף\u2069')
+  assert.equal(formatHostMessage('revisions.show-label', {label: 'main'}), 'Show: \u2068main\u2069')
+  assert.equal(formatHostMessage('revisions.pair', {before: 'a', after: 'ענף'}), 'Revisions: \u2068a\u2069 → \u2068ענף\u2069')
+  assert.equal(formatHostMessage('revisions.one', {label: 'main'}), 'Revision: \u2068main\u2069')
   assert.equal(formatHostMessage('details.properties-of', {id: 'job:build'}, hostMessages, {isolate: false}), 'Properties of job:build')
   assert.equal(
     formatHostMessage('view.showing-return', {view: 'table', renderer: hostWord('Graph')}),

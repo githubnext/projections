@@ -113,7 +113,7 @@ export function PairPicker({
           pair.setBefore(event.target.value)
         }}
       >
-        <option value="">Nothing (show one revision)</option>
+        <option value="">{words['revisions.none-option']}</option>
         {pair.extractions.map(item => (
           <option key={item.key} value={item.key}>
             {item.label}
@@ -138,7 +138,7 @@ export function PairPicker({
         {merged && <span>{words['revisions.swap']}</span>}
       </Button>
       <Label htmlFor={`${id}-after`} className={merged ? 'pj:text-xs pj:text-muted-foreground' : 'pj:sr-only'}>
-        {comparing ? 'To' : 'Show'}
+        {comparing ? words['revisions.to'] : words['revisions.show']}
       </Label>
       <RevisionSelect
         short={short}
@@ -146,7 +146,7 @@ export function PairPicker({
         ref={after}
         id={`${id}-after`}
         className={select}
-        title={`${comparing ? 'To' : 'Show'}: ${pair.after.label}`}
+        title={formatHostMessage(comparing ? 'revisions.to-label' : 'revisions.show-label', {label: pair.after.label}, words)}
         value={pair.after.key}
         onChange={event => {
           remember('after')
@@ -162,7 +162,9 @@ export function PairPicker({
     </>
   )
   if (merged) {
-    const name = comparing ? `Revisions: ${pair.before!.label} → ${pair.after.label}` : `Revision: ${pair.after.label}`
+    const name = comparing
+      ? formatHostMessage('revisions.pair', {before: pair.before!.label, after: pair.after.label}, words)
+      : formatHostMessage('revisions.one', {label: pair.after.label}, words)
     return (
       <ToolbarPopover
         label={name}

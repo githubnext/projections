@@ -234,6 +234,20 @@ one {{The notice moved to About this projection.}}
 * {{Compare from: {$label}}}`,
   /** A revision picker with no revision chosen. */
   'revisions.none': 'None',
+  /** The revisions picker's choice of no revision to compare from, in its list. */
+  'revisions.none-option': 'Nothing (show one revision)',
+  /** The name of the revision a comparison goes to. */
+  'revisions.to': 'To',
+  /** The name of the one revision a view shows. */
+  'revisions.show': 'Show',
+  /** The tooltip of the revision a comparison goes to, by its `label`. */
+  'revisions.to-label': 'To: {$label}',
+  /** The tooltip of the one revision a view shows, by its `label`. */
+  'revisions.show-label': 'Show: {$label}',
+  /** The merged revisions picker's name, by the revisions compared (`before`, `after`). */
+  'revisions.pair': 'Revisions: {$before} → {$after}',
+  /** The merged revisions picker's name, by the one revision shown (`label`). */
+  'revisions.one': 'Revision: {$label}',
   /** What a pane says while the embedder extracts the pair. */
   'pane.extracting': 'Extracting…',
   /** What a pane says while the embedder compares the pair. */
@@ -303,6 +317,14 @@ export interface HostMessageArguments {
   'rules.label-status': {status: string}
   /** The revision's label, empty for none. */
   'revisions.compare-from-label': {label: string}
+  /** The revision's label. */
+  'revisions.to-label': {label: string}
+  /** The revision's label. */
+  'revisions.show-label': {label: string}
+  /** The labels of the revisions compared. */
+  'revisions.pair': {before: string; after: string}
+  /** The revision's label. */
+  'revisions.one': {label: string}
   /** The renderer's title. */
   'pane.loading-renderer': {renderer: string | MessageWord}
   /** The item's ID. */
@@ -327,6 +349,12 @@ export interface HostMessageArguments {
 
 /** The ID of one of the host's messages with arguments. */
 export type HostMessageWithArguments = keyof HostMessageArguments
+
+/**
+ * The ID of one of the host's messages written around one value drawn on its own, whose words `spokenAround` gives:
+ * `view.showing`.
+ */
+export type HostSpokenSlotId = 'view.showing'
 
 /** The ID of one of the host's messages without arguments: a word said as it is written (`useHostMessage`). */
 export type HostWordId = Exclude<HostMessageId, HostMessageWithArguments>
@@ -369,7 +397,7 @@ function aroundOne(source: string, value: string): [string, string] | undefined 
  * component puts each in a visually hidden span beside the value. A wording that doesn't say the value exactly once
  * says the English instead.
  */
-export function spokenAround<Id extends HostMessageWithArguments>(
+export function spokenAround<Id extends HostSpokenSlotId>(
   id: Id,
   value: keyof HostMessageArguments[Id] & string,
   messages: HostMessages = hostMessages,

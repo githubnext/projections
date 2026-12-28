@@ -40,7 +40,9 @@ renderer has drawn it, moves each block from where it was to where it is:
 - A `Group` or `Frame` that clips what it holds and that the new view draws
   another height eases from its old height to its new one as its rows glide, so
   no row both views draw is cut off on its way, a list scrolled to its end
-  included. The room it takes in the page stays as the new view lays it out.
+  included. The room it takes in the page stays as the new view lays it out; a
+  frame whose height would move what it holds (a footer kept at its foot) or
+  what follows it is left as the new view draws it.
 - A block both views draw that the new view paints another background color (a
   striped row that rows arriving above it move onto the other stripe) blends to
   it as it glides.

@@ -6,13 +6,16 @@ description: "Shared support for the PHP extractors: a reader for PHP source and
 
 `projections-extractor-php-support` is used by `projections explore`, which
 finds Laravel applications with it before anything runs; it registers no
-extractor itself. The [`laravel-schema`](../laravel-schema/README.md) and
-[`laravel-routes`](../laravel-routes/README.md) built-ins read PHP with its port
-in PHP, [`githubnext/projections-laravel`](../sdk-php/laravel/README.md). It
-reads the PHP that Laravel's route files, migrations, service providers and a
-library's classes are written in without running PHP, so extraction needs no
-PHP, Composer, `vendor/` directory or database and works on any revision,
-however old its dependencies.
+extractor itself. It reads the PHP that Laravel's route files, migrations,
+service providers and a library's classes are written in, in Rust, so `explore`
+needs no PHP, Composer, `vendor/` directory or database.
+
+The [`laravel-schema`](../laravel-schema/README.md) and
+[`laravel-routes`](../laravel-routes/README.md) built-ins don't use it: they
+read PHP with its port in PHP,
+[`githubnext/projections-laravel`](../sdk-php/laravel/README.md), and so need
+PHP 8.3 or newer on `PATH` (except at a revision with nothing for them to read),
+though still no Composer, `vendor/` directory or database.
 
 ```rust
 let statements = projections_extractor_php_support::parse(source, "routes/web.php")?;

@@ -363,6 +363,9 @@ test('16 reports removed together fold into one card that presents them to the h
   await expect(focused.frame.locator(`.graph-node[data-entity-id="${fold}"]`)).toBeInViewport()
 })
 
+/** The Inspector workbench's size for reading a card as a person scrubs it. */
+const workbenchViewport = {width: 1280, height: 800}
+
 test('a number that changes by less than its rounding reads as each revision alone at the endpoints, and told apart while highlighted', async ({
   page,
 }) => {
@@ -372,6 +375,8 @@ test('a number that changes by less than its rounding reads as each revision alo
   // 2,893 → 2,890 files, scrubbed on the Inspector's slider, holds included: 2.9K at Before and After, as an unchanged
   // comparison of either draws it, and wherever the change is highlighted (its step, then the hold after it), the two
   // told apart, so a highlighted change never reads as none.
+  // At a desktop width in every project, so the Inspector's toolbar has its comparison modes in view.
+  await page.setViewportSize(workbenchViewport)
   await openWorkbench(page, harnessInspector(), {scenario})
   await page.getByRole('radio', {name: 'Animated'}).click()
   const slider = page.getByRole('slider', {name: 'Transition'})

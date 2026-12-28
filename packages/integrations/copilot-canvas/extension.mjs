@@ -147,6 +147,23 @@ function options(input, keys) {
 }
 const showKeys = ['projection', 'choice', 'before', 'after', 'mode', 'entity', 'scenario', 'viewer', 'document', 'projections']
 
+/**
+ * The screenshot action's color mode and theme: `colorMode`, or a `theme` of `light` or `dark` from an agent that read
+ * an earlier CLI's tools, which named the color mode so; and any other `theme`, a built-in theme's name or a seed's
+ * JSON. The tool never takes a file, so a theme that could name one (a path, or anything but a plain word or JSON) is
+ * refused before the CLI could read it.
+ */
+function screenshotLook(input) {
+  const legacy = input.theme === 'light' || input.theme === 'dark'
+  const theme = !legacy && typeof input.theme === 'string' ? input.theme.trim() : undefined
+  if (theme !== undefined && !theme.startsWith('{') && !/^[a-z0-9][a-z0-9-]*$/u.test(theme)) {
+    throw new CanvasError('projections_failed', `theme names a built-in theme or holds a theme seed's JSON, not ${theme}`)
+  }
+  if (typeof input.colorMode === 'string') return {colorMode: input.colorMode, theme}
+  else if (legacy) return {colorMode: input.theme, theme}
+  else return {colorMode: undefined, theme}
+}
+
 /** Calls one of the tools on the project's viewer, as the tool returns it: its text, and a screenshot's image. */
 async function call({cwd, root}, name, input) {
   if (name === 'screenshot') {
@@ -154,15 +171,21 @@ async function call({cwd, root}, name, input) {
     try {
       const out = join(directory, 'view.png')
       const keys = ['projection', 'before', 'after', 'mode', 'progress', 'width', 'height', 'viewer']
-      // The tool's color mode, `colorMode` (`theme` from an agent that read an earlier CLI's tools): `--color-mode`,
-      // which a CLI from before it refuses before doing anything, having named it `--theme`.
-      const given = input.colorMode ?? input.theme
-      const screenshot = flag => {
-        const colorMode = typeof given === 'string' ? [flag, given] : []
-        return run([...root, 'view', 'screenshot', '--out', out, ...options(input, keys), ...colorMode], cwd)
-      }
-      let shot = await screenshot('--color-mode')
-      if (shot.code === 2 && /unexpected argument '--color-mode'/u.test(shot.stderr ?? '')) shot = await screenshot('--theme')
+      const {colorMode, theme} = screenshotLook(input)
+      // The color mode is `--color-mode`, which a CLI from before it refuses before doing anything, having named it
+      // `--theme`; such a CLI takes no theme either.
+      const screenshot = (flag, themed) =>
+        run(
+          [
+            ...root,
+            ...['view', 'screenshot', '--out', out, ...options(input, keys)],
+            ...(colorMode ? [flag, colorMode] : []),
+            ...(themed && theme ? ['--theme', theme] : []),
+          ],
+          cwd,
+        )
+      let shot = await screenshot('--color-mode', true)
+      if (shot.code === 2 && /unexpected argument '--color-mode'/u.test(shot.stderr ?? '')) shot = await screenshot('--theme', false)
       if (shot.code !== 0) throw new CanvasError('projections_failed', failure(shot))
       const data = (await readFile(out)).toString('base64')
       return {

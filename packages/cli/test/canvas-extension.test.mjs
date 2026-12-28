@@ -86,7 +86,7 @@ test(
       await writeFile(
         cli,
         `#!/bin/sh
-if [ "$1" = mcp ]; then echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
+if [ "$1" = mcp ]; then echo '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"builtInThemes":["projector","github"]}}}'; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
 echo "$*" >> "$STAND_IN_LOG"
 case " $* " in *" --color-mode "*) if [ -n "$STAND_IN_OLD" ]; then echo "error: unexpected argument '--color-mode' found" >&2; exit 2; fi;; esac
 previous=""
@@ -116,9 +116,10 @@ echo Rendered
       }
       assert.equal(await take({colorMode: 'dark', theme: 'github'}), 'view screenshot --viewer v --color-mode dark --theme github')
       assert.equal(await take({theme: 'light'}), 'view screenshot --viewer v --color-mode light')
-      // Never a file: a theme that could name one is refused before the CLI runs.
+      // Never a file: anything but a name the CLI lists or JSON is refused before the CLI runs, a bare word included.
       const before = (await calls()).length
       await assert.rejects(() => take({theme: '../site.json'}))
+      await assert.rejects(() => take({theme: 'site'}))
       assert.equal((await calls()).length, before)
 
       await rm(log)
@@ -128,6 +129,10 @@ echo Rendered
         (await calls()).map(call => call.replace(/--out \S+ /u, '')),
         ['view screenshot --viewer v --color-mode dark', 'view screenshot --viewer v --theme dark'],
       )
+      // A theme such a CLI can't draw in fails, rather than drawing without it.
+      const tried = (await calls()).length
+      await assert.rejects(() => take({colorMode: 'dark', theme: 'github'}))
+      assert.equal((await calls()).length, tried + 1)
     } finally {
       if (saved.cli === undefined) delete process.env.PROJECTIONS_CLI
       else process.env.PROJECTIONS_CLI = saved.cli

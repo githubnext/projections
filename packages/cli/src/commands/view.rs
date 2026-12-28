@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 
 use super::serve::repository_options;
 use super::view_process::{
-    kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket, usable,
+    for_viewer, kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket,
+    usable,
 };
 use super::{ColorMode, FocusOn, ImageMode, Sources, ThemeArgument};
 use crate::{
@@ -302,7 +303,7 @@ async fn view_tool(root: &Path, directory: &Path, command: ViewCommand) -> Resul
     };
     // The built-in theme the link names, which a viewer an earlier version started can't resolve.
     let built_in = seed.as_deref().filter(|theme| crate::view::theme::is_built_in(theme));
-    let (name, input, json_output, start) = match &command {
+    let (name, mut input, json_output, start) = match &command {
         ViewCommand::Show {
             show, json, trust, port, ..
         } => ("open_projection", show.input(), *json, Some((*trust, *port))),
@@ -403,6 +404,7 @@ async fn view_tool(root: &Path, directory: &Path, command: ViewCommand) -> Resul
         ),
     };
     let url = record.url.clone();
+    for_viewer(&record, name, &mut input)?;
     let response = client::request(
         record.endpoint(),
         "POST",
@@ -557,6 +559,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
             theme_names: true,
+            screenshot_themes: true,
         },
     )?;
     // A named viewer's page is the server's URL with its name.

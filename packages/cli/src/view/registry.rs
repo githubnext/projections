@@ -31,6 +31,9 @@ pub struct Record {
     /// Its page resolves a built-in theme's name in `?theme=` (decision 0079); a viewer an earlier version started takes
     /// only a seed's JSON there.
     pub theme_names: bool,
+    /// Its `screenshot` tool takes the color mode as `colorMode` and a theme as `theme` (decision 0079); a viewer an
+    /// earlier version started names the color mode `theme` and draws in no theme but its own.
+    pub screenshot_themes: bool,
 }
 
 impl Record {
@@ -63,6 +66,9 @@ impl Record {
         }
         if self.theme_names {
             value["themeNames"] = json!(true);
+        }
+        if self.screenshot_themes {
+            value["screenshotThemes"] = json!(true);
         }
         value
     }
@@ -98,6 +104,7 @@ impl Record {
             hold_extractor: value["holdExtractor"].as_bool().unwrap_or(false),
             offline: value["offline"].as_bool().unwrap_or(false),
             theme_names: value["themeNames"].as_bool().unwrap_or(false),
+            screenshot_themes: value["screenshotThemes"].as_bool().unwrap_or(false),
         })
     }
 }
@@ -334,16 +341,20 @@ mod tests {
             hold_extractor: false,
             offline: false,
             theme_names: true,
+            screenshot_themes: true,
         };
         assert_eq!(Record::parse(&record.json()), Some(record.clone()));
         assert_eq!(record.json()["themeNames"], json!(true));
+        assert_eq!(record.json()["screenshotThemes"], json!(true));
         // An earlier version's record, without a control key, still names its viewer.
         let earlier = Record {
             control: None,
             theme_names: false,
+            screenshot_themes: false,
             ..record.clone()
         };
         assert!(earlier.json().get("themeNames").is_none());
+        assert!(earlier.json().get("screenshotThemes").is_none());
         assert_eq!(Record::parse(&earlier.json()), Some(earlier));
         // One that holds the extractor fixed says so, and a record without it doesn't.
         let held = Record {
@@ -369,6 +380,7 @@ mod tests {
             hold_extractor: false,
             offline: false,
             theme_names: false,
+            screenshot_themes: false,
         };
         assert_eq!(record("http://127.0.0.1:4100/ab12/").address(), Some((4100, "ab12".to_owned())));
         assert_eq!(record("http://127.0.0.1:4100/../").address(), None);
@@ -386,6 +398,7 @@ mod tests {
             hold_extractor: false,
             offline: false,
             theme_names: false,
+            screenshot_themes: false,
         };
         // An earlier version's record has no control key: while its process runs, it is kept and nothing is sent.
         assert_eq!(verdict(&record(None, std::process::id()), limit).await, Verdict::Earlier);

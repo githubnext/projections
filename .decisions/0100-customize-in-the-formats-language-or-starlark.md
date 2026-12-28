@@ -78,16 +78,12 @@ that don't.
 
 ## Why
 
-- **It's the owner's distinction.** In his words: "for ecosystems based around a
-  proper programming language, the extractors would be based in that programming
-  language, but the whole point of something like an open API spec is that
-  there's no programming language and that's where we were looking at using
-  Starlark".
 - **Customization is in a language the team already has**
-  ([0017](0017-correctness-over-zero-setup.md)). A Django or Go team writes
-  Python or Go. A team maintaining an OpenAPI document has no language that goes
-  with it: the services it describes may be written in several, and Rust, the
-  language the built-in is written in, is one most teams don't write.
+  ([0017](0017-correctness-over-zero-setup.md)). An ecosystem with a programming
+  language already gives its teams a language to customize in: a Django or Go
+  team writes Python or Go. A format with none doesn't. The services an OpenAPI
+  document describes may be written in several languages, and Rust, the language
+  the built-in is written in, is one most teams don't write.
 - **Starlark asks for nothing else.** A script needs no toolchain, build or
   process of its own, runs the same in every repository whatever its languages,
   and keeps the pipeline model every SDK shares

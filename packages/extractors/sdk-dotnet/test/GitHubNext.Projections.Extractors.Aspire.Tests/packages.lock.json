@@ -135,13 +135,13 @@
       "githubnext.projections.extractor.testing": {
         "type": "Project",
         "dependencies": {
-          "GitHubNext.Projections.Extractor": "[0.13.0, )"
+          "GitHubNext.Projections.Extractor": "[1.0.0, )"
         }
       },
       "githubnext.projections.extractors.aspire": {
         "type": "Project",
         "dependencies": {
-          "GitHubNext.Projections.Extractor": "[0.13.0, )"
+          "GitHubNext.Projections.Extractor": "[1.0.0, )"
         }
       }
     }

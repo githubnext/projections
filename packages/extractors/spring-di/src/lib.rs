@@ -119,7 +119,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
     let mut extraction = match read(cx)? {
         Inputs::Snapshot(snapshot) => self::snapshot(cx, &snapshot, SCHEMA)?,
         Inputs::Absent => projections_extractor_sdk::extraction(SCHEMA, vec![], vec![], None),
-        // Interim, until the Java extractors publish to Maven Central (.decisions/0105-java-built-ins-bundled-each-with-the-java-it-needs.md).
+        // Interim, until the Java extractors publish to Maven Central (.decisions/0107-java-built-ins-bundled-each-with-the-java-it-needs.md).
         Inputs::Application => projections_extractor_java_support::program(cx, &PROGRAM)?,
     };
     extraction["vocabularies"] = json!([VOCABULARY]);

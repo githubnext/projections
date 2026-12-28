@@ -47,7 +47,7 @@ pub struct Program {
 /// The extraction `program` draws of the revision the definition `cx` runs examines, its warnings reported as `cx`'s;
 /// the program reports its own failures, in its library's words. Its trust is the caller's to check first: a program
 /// runs the repository's own code. Interim, until the Java extractors publish to Maven Central
-/// (`.decisions/0105-java-built-ins-bundled-each-with-the-java-it-needs.md`).
+/// (`.decisions/0107-java-built-ins-bundled-each-with-the-java-it-needs.md`).
 pub fn program(cx: &Context, program: &Program) -> Result<Value> {
     let jar = jar(cx, program)?;
     let mut names = cx.granted()?;

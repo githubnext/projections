@@ -1,5 +1,5 @@
 ---
-id: '0105'
+id: '0107'
 title: "Interim: the CLI bundles the Java built-ins until they publish to Maven Central, each run with the Java it needs"
 status: accepted
 date: 2026-12-28

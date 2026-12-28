@@ -157,7 +157,13 @@ class Batch {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
     const {argv, env} = git(directory, ['cat-file', '--batch'])
-    this.#worker = new Worker(READER, {eval: true, workerData: {argv, env, signal, port: port2, tree}, transferList: [port2]})
+    this.#worker = new Worker(READER, {
+      eval: true,
+      // The reader is CommonJS, whatever flags the extractor runs with (`--input-type=module`, a loader).
+      execArgv: [],
+      workerData: {argv, env, signal, port: port2, tree},
+      transferList: [port2],
+    })
     // A reader left open never keeps the extractor running.
     this.#worker.unref()
     this.#port = port1
@@ -173,7 +179,18 @@ class Batch {
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
   }
+
+  /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
+  close(): void {
+    this.#port.close()
+    void this.#worker.terminate()
+  }
 }
+
+/** Stops each reader a discarded tree's reads started, as the request that read them is let go. */
+const readers = new FinalizationRegistry<Batch>(batch => {
+  batch.close()
+})
 
 /** A tree entry that is a file: its mode and blob. */
 interface Entry {
@@ -248,10 +265,21 @@ export class GitObjects {
     if (!entry) throw new Error(`Cannot open extractor input ${relative}`)
     if (entry.mode === SYMLINK) throw new Error(`Not a regular file: ${relative}`)
     try {
-      this.#batch ??= new Batch(this.directory, this.tree)
+      if (!this.#batch) {
+        this.#batch = new Batch(this.directory, this.tree)
+        readers.register(this, this.#batch, this)
+      }
       return this.#batch.read(entry.blob, limit)
     } catch (error) {
       throw new Error(`Cannot read extractor input ${relative}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
     }
+  }
+
+  /** Stops the reader reads started, if any; a later read starts another. */
+  close(): void {
+    if (!this.#batch) return
+    readers.unregister(this)
+    this.#batch.close()
+    this.#batch = undefined
   }
 }

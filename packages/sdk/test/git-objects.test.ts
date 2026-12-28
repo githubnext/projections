@@ -1,11 +1,16 @@
 import assert from 'node:assert/strict'
-import {execFileSync} from 'node:child_process'
+import {execFileSync, spawnSync} from 'node:child_process'
 import fs, {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
 import {syncBuiltinESMExports} from 'node:module'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {setTimeout as delay} from 'node:timers/promises'
+import {pathToFileURL} from 'node:url'
+import v8 from 'node:v8'
+import vm from 'node:vm'
 import {after, mock, test} from 'node:test'
 import type {ExtractorRequest} from '@githubnext/projections-schemas'
+import {GitObjects} from '../src/extractor/objects.ts'
 import {Request} from '../src/extractor/request.ts'
 import {withFreshSubject, withSubject} from '../src/extractor/subject.ts'
 
@@ -178,3 +183,65 @@ test('a missing input is named in missingInputs whatever the presence', () => {
   assert.deepEqual(extraction.missingInputs, ['**/*.mts', 'src/gone'])
   assert.equal(extraction.presence, 'present')
 })
+
+test('the reader runs whatever flags the extractor runs with', () => {
+  // An extractor run as a module from the command line, which a worker would otherwise inherit and fail to start under.
+  const module = pathToFileURL(join(import.meta.dirname, '../src/extractor/objects.ts')).href
+  const script = `import {GitObjects} from ${JSON.stringify(module)}
+const tree = new GitObjects(${JSON.stringify(revision.directory)}, ${JSON.stringify(revision.tree)})
+process.stdout.write(Buffer.from(tree.read('a.txt', 100)).toString())`
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], {encoding: 'utf8', timeout: 30_000})
+  assert.equal(run.stderr, '')
+  assert.equal(run.stdout, 'alpha')
+})
+
+/** How many `git cat-file --batch` readers this process runs. */
+function readers(): number {
+  try {
+    return execFileSync('pgrep', ['-P', String(process.pid), '-f', 'cat-file --batch'], {encoding: 'utf8'})
+      .trim()
+      .split('\n').length
+  } catch {
+    // pgrep finds none.
+    return 0
+  }
+}
+
+/** Whether `value` is V8's `gc`, which collects garbage now. */
+const collector = (value: unknown): value is () => void => typeof value === 'function'
+
+/** Waits until this process runs `count` readers, or fails. */
+async function settles(count: number, collect?: () => void): Promise<void> {
+  for (let attempt = 0; attempt < 100 && readers() !== count; attempt++) {
+    collect?.()
+    await delay(20)
+  }
+  assert.equal(readers(), count)
+}
+
+test(
+  'a reader stops when its tree is closed, or let go',
+  {skip: process.platform === 'win32' && 'pgrep lists child processes'},
+  async () => {
+    v8.setFlagsFromString('--expose-gc')
+    const gc: unknown = vm.runInNewContext('gc')
+    assert.ok(collector(gc))
+    const collect = () => {
+      gc()
+    }
+    // The earlier tests' requests, let go, stop theirs.
+    await settles(0, collect)
+    const tree = new GitObjects(revision.directory, revision.tree)
+    assert.equal(Buffer.from(tree.read('a.txt', 100)).toString(), 'alpha')
+    await settles(1)
+    tree.close()
+    await settles(0)
+    // A read after closing starts another reader.
+    assert.equal(Buffer.from(tree.read('a.txt', 100)).toString(), 'alpha')
+    tree.close()
+    await settles(0)
+    // Requests read one after another in a long-lived process don't keep theirs.
+    for (let index = 0; index < 3; index++) assert.equal(objects(revision.directory, revision.tree).readText('a.txt'), 'alpha')
+    await settles(0, collect)
+  },
+)

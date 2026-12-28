@@ -33,8 +33,16 @@ export function repositoryPath(project: string, relative: string): string {
   return parts.join('/')
 }
 
-/** Whether `normalized`, or a directory holding it, is one of `scope`'s entries (each repository-relative). */
-export function inDeclaredScope(scope: readonly string[], normalized: string): boolean {
+/**
+ * Each declared scope's entries, normalized once per scope, by the scope itself: a request's scope is read for every
+ * file it reads, and a request with another scope is another key.
+ */
+const scopeIndexes = new WeakMap<readonly string[], ReadonlySet<string>>()
+
+/** `scope`'s entries, repository-relative, normalized. */
+function scopeIndex(scope: readonly string[]): ReadonlySet<string> {
+  const known = scopeIndexes.get(scope)
+  if (known) return known
   const entries = new Set<string>()
   for (const entry of scope) {
     try {
@@ -43,6 +51,13 @@ export function inDeclaredScope(scope: readonly string[], normalized: string): b
       // An entry outside the repository holds nothing.
     }
   }
+  scopeIndexes.set(scope, entries)
+  return entries
+}
+
+/** Whether `normalized`, or a directory holding it, is one of `scope`'s entries (each repository-relative). */
+export function inDeclaredScope(scope: readonly string[], normalized: string): boolean {
+  const entries = scopeIndex(scope)
   const parts = normalized.split('/')
   return parts.some((_, index) => entries.has(parts.slice(0, index + 1).join('/')))
 }

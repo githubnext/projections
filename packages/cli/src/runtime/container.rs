@@ -285,8 +285,9 @@ fn create_argv(
                 format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),
             ]);
             container_environment.insert(crate::swift::VARIABLE.to_owned(), crate::swift::CONTAINER_DIRECTORY.to_owned());
-        } else if swift.is_some() {
-            // The runner named the host's path to the bundled package, which means nothing in the container.
+        } else {
+            // Any other value names a path on the host (the runner's to the bundled package, or one the definition
+            // grants), which means nothing in the container: the image's own SDK, if it names one, applies.
             container_environment.remove(crate::swift::VARIABLE);
         }
         container_environment.insert("TMPDIR".to_owned(), crate::swift::CONTAINER_TEMPORARY.to_owned());
@@ -544,8 +545,21 @@ mod tests {
             swift: Some(&comma),
             ..run
         };
-        for image in [&image[..], &[]] {
-            let created = super::create_argv("docker", "i", "n", &unmounted, super::paths(&unmounted).unwrap(), image).unwrap();
+        // Nor a host path the definition grants for an SDK of its own, when the runner gives none.
+        let granted = super::ContainerRun {
+            swift: None,
+            bounds: super::super::process::Bounds {
+                stdout: 1,
+                drain: 1,
+                log: None,
+                memory: None,
+                running: None,
+                result: None,
+            },
+            ..unmounted
+        };
+        for (run, image) in [(&unmounted, &image[..]), (&unmounted, &[]), (&granted, &image[..]), (&granted, &[])] {
+            let created = super::create_argv("docker", "i", "n", run, super::paths(run).unwrap(), image).unwrap();
             assert!(!created.iter().any(|argument| argument.starts_with(&named)), "{created:?}");
         }
         let tail = [

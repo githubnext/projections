@@ -11,6 +11,7 @@
 mod ast;
 mod lex;
 mod parse;
+pub mod paths;
 pub mod program;
 
 pub use ast::{Arg, Block, Call, Expr, Kind, keyword};

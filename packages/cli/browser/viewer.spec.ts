@@ -330,7 +330,7 @@ test("the link's color mode is the page's, over the system's and the Copilot app
       document.documentElement.setAttribute('data-color-mode', 'dark')
     })
   const darkRule = () =>
-    page.evaluate(() => document.getElementById('pi-app-theme-chrome')?.textContent?.includes("[data-color-mode='dark']"))
+    page.evaluate(() => document.getElementById('pi-app-theme-chrome')?.textContent.includes("[data-color-mode='dark']"))
   await page.goto(`${url}?color-mode=light`)
   await expect(page.locator('.pi-viewer-header')).toBeVisible()
   await appTheme()

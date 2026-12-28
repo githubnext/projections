@@ -65,6 +65,11 @@
       "type": "integer",
       "minimum": 1,
       "maximum": 3600000
+    },
+    "deprecated": {
+      "description": "Present when its extractor moved to a package on its ecosystem's registry: what the CLI says when a definition runs it, naming the package and how to reference it. The name goes in the next minor release.",
+      "type": "string",
+      "minLength": 1
     }
   }
 }

@@ -88,6 +88,7 @@ export async function builtins() {
         entry.detects?.length
           ? `- Suggested when the repository has: ${entry.detects.map(code).join(', ')}`
           : '- Never suggested by `projections explore`: add it yourself',
+        ...(entry.deprecated ? [`- Deprecated: ${entry.deprecated}`] : []),
       ].join('\n'),
       inputs: Object.keys(entry.inputs ?? {}).length
         ? table(
@@ -145,7 +146,7 @@ export async function builtins() {
       ['Extractor', 'What it reads', 'Schema', 'Drawn with'],
       catalog.map(entry => [
         link(builtinPage.extractor(entry.id), code(entry.id)),
-        sentence(entry.description),
+        `${entry.deprecated ? '**Deprecated.** ' : ''}${sentence(entry.description)}`,
         code(entry.schema),
         rendererLink(entry.renderer, index),
       ]),

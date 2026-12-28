@@ -311,7 +311,9 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         cases.push(("laravel-schema", json!({"application": "laravel"})));
         cases.push(("laravel-routes", json!({"application": "laravel"})));
     } else {
-        eprintln!("php-public-api, laravel-schema and laravel-routes are not compared: they need PHP 8.3 or newer on PATH, which runs their programs");
+        eprintln!(
+            "php-public-api, laravel-schema and laravel-routes are not compared: they need PHP 8.3 or newer on PATH, which runs their programs"
+        );
     }
     if python_toolchain() {
         copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));

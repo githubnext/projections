@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Routes;
 
-use GitHubNext\Projections\Laravel\Unicode;
+use GitHubNext\Projections\Laravel\Str;
 
 /**
  * `Route::resource`, `apiResource`, `singleton` and `apiSingleton`, expanded to their actions' routes as Laravel's
@@ -110,7 +110,7 @@ final class Resources
     /** A resource's route parameter: its `parameters()` name, else its singular with `-` as `_`. */
     private static function wildcard(Resource $resource, string $name): string
     {
-        return str_replace('-', '_', array_key_exists($name, $resource->parameters) ? $resource->parameters[$name] : self::singular($name));
+        return str_replace('-', '_', array_key_exists($name, $resource->parameters) ? $resource->parameters[$name] : Str::singular($name));
     }
 
     /**
@@ -132,88 +132,5 @@ final class Resources
             'update' => [['PUT', 'PATCH'], $member],
             default => [['DELETE'], $member],
         };
-    }
-
-    /** The singular rules, oldest first: each pattern, matched without case, and its replacement. */
-    private const array SINGULARS = [
-        ['s$', ''],
-        ['(ss)$', '${1}'],
-        ['(n)ews$', '${1}ews'],
-        ['([ti])a$', '${1}um'],
-        ['((a)naly|(b)a|(d)iagno|(p)arenthe|(p)rogno|(s)ynop|(t)he)(sis|ses)$', '${1}sis'],
-        ['(^analy)(sis|ses)$', '${1}sis'],
-        ['([^f])ves$', '${1}fe'],
-        ['(hive)s$', '${1}'],
-        ['(tive)s$', '${1}'],
-        ['([lr])ves$', '${1}f'],
-        ['([^aeiouy]|qu)ies$', '${1}y'],
-        ['(s)eries$', '${1}eries'],
-        ['(m)ovies$', '${1}ovie'],
-        ['(x|ch|ss|sh)es$', '${1}'],
-        ['^(m|l)ice$', '${1}ouse'],
-        ['(bus)(es)?$', '${1}'],
-        ['(o)es$', '${1}'],
-        ['(shoe)s$', '${1}'],
-        ['(cris|test)(is|es)$', '${1}is'],
-        ['^(a)x[ie]s$', '${1}xis'],
-        ['(octop|vir)(us|i)$', '${1}us'],
-        ['(alias|status)(es)?$', '${1}'],
-        ['^(ox)en', '${1}'],
-        ['(vert|ind)ices$', '${1}ex'],
-        ['(matr)ices$', '${1}ix'],
-        ['(quiz)zes$', '${1}'],
-        ['(database)s$', '${1}'],
-    ];
-
-    /** Words whose plural is irregular: each singular and its plural. */
-    private const array IRREGULARS = [['person', 'people'], ['man', 'men'], ['child', 'children'], ['sex', 'sexes'], ['move', 'moves'], ['zombie', 'zombies']];
-
-    /** Words that are their own singular. */
-    private const array UNCOUNTABLES = ['equipment', 'information', 'rice', 'money', 'species', 'series', 'fish', 'sheep', 'jeans', 'police'];
-
-    /** `Str::singular($word)`: `photos` is `photo`. */
-    private static function singular(string $word): string
-    {
-        if ($word === '' || self::uncountable($word)) {
-            return $word;
-        }
-        $rules = array_map(static fn (array $rule): array => ["/{$rule[0]}/iuD", $rule[1]], self::SINGULARS);
-        foreach (self::IRREGULARS as [$singular, $plural]) {
-            $s0 = Unicode::charAt($singular, 0);
-            $p0 = Unicode::charAt($plural, 0);
-            [$sRest, $pRest] = [substr($singular, strlen($s0)), substr($plural, strlen($p0))];
-            if (strcasecmp($s0, $p0) === 0) {
-                $rules[] = ['/(' . preg_quote($s0, '/') . ')' . preg_quote($sRest, '/') . '$/iuD', '${1}' . $sRest];
-                $rules[] = ['/(' . preg_quote($p0, '/') . ')' . preg_quote($pRest, '/') . '$/iuD', '${1}' . $sRest];
-            } else {
-                $rules[] = ['/' . preg_quote($singular, '/') . '$/iuD', $singular];
-                $rules[] = ['/' . preg_quote($plural, '/') . '$/iuD', $singular];
-            }
-        }
-        foreach (array_reverse($rules) as [$pattern, $replacement]) {
-            if (preg_match($pattern, $word) === 1) {
-                return (string) preg_replace($pattern, $replacement, $word, 1);
-            }
-        }
-
-        return $word;
-    }
-
-    /** Whether `word` ends with an uncountable word, which starts it or follows a character that isn't a word's. */
-    private static function uncountable(string $word): bool
-    {
-        $lower = Unicode::lower($word);
-        foreach (self::UNCOUNTABLES as $candidate) {
-            if (!str_ends_with($lower, $candidate)) {
-                continue;
-            }
-            $before = Unicode::chars(substr($lower, 0, strlen($lower) - strlen($candidate)));
-            $last = $before === [] ? null : $before[array_key_last($before)];
-            if ($last === null || !($last === '_' || Unicode::isAlphanumeric($last))) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }

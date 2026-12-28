@@ -423,7 +423,11 @@ fn a_revision_without_routes_is_absent_as_its_program_says() {
     // A route file outside any Laravel application is the program's to read: it runs, and finds no application.
     let tool = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(tool.path().join("tool/routes")).unwrap();
-    std::fs::write(tool.path().join("tool/routes/web.php"), "<?php\nRoute::get('/tool', ToolController::class);\n").unwrap();
+    std::fs::write(
+        tool.path().join("tool/routes/web.php"),
+        "<?php\nRoute::get('/tool', ToolController::class);\n",
+    )
+    .unwrap();
     let root = projections_extractor_sdk::canonical(tool.path()).unwrap();
     let program = testing::extract(&common::context(&root, json!({})), collect).unwrap();
     assert_eq!(absent, program);

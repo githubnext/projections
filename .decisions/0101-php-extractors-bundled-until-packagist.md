@@ -35,6 +35,7 @@ paths:
   - "packages/extractors/sdk-php/cmd/**"
   - "packages/extractors/sdk-php/php-api/**"
   - "packages/extractors/laravel-schema/**"
+  - "packages/extractors/laravel-routes/**"
   - "packages/extractors/sdk-php/laravel/**"
   - "packages/cli/build.rs"
 links:

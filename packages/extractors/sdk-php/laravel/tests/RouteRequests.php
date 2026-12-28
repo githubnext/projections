@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Tests;
 
+use GitHubNext\Projections\Extractor\ExtractorFailedException;
 use GitHubNext\Projections\Laravel\Routes\LaravelRoutes;
 
 require_once __DIR__ . '/Requests.php';
@@ -31,6 +32,29 @@ final class RouteRequests
         $request = Requests::for($root, $inputs);
 
         return $request->finish(LaravelRoutes::extract($request, $compose ?? LaravelRoutes::defaults(...)));
+    }
+
+    /**
+     * The failure `compose` fails with for `root` with `inputs`: its summary and first error, as the run's report says
+     * them (`summary. First: first`).
+     *
+     * @param array<string, mixed> $inputs
+     */
+    public static function failure(string $root, array $inputs = [], ?callable $compose = null): string
+    {
+        try {
+            self::extract($root, $inputs, $compose);
+        } catch (\Throwable $error) {
+            for ($failure = $error; $failure !== null && !$failure instanceof ExtractorFailedException; $failure = $failure->getPrevious()) {
+            }
+            if ($failure === null) {
+                return get_class($error) . ': ' . $error->getMessage();
+            }
+            $stop = preg_match('/[.!?:]$/', $failure->summary) === 1 ? '' : '.';
+
+            return $failure->summary . ($failure->first === null ? '' : "{$stop} First: {$failure->first}");
+        }
+        throw new \AssertionError('expected the extraction to fail');
     }
 
     /**

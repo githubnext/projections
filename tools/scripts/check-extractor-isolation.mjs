@@ -44,7 +44,8 @@ const exceptions = new Map([
   ],
   [
     'laravel-routes:packages/extractors/php-runtime/src/lib.rs',
-    "Its one tool run is the machine's PHP, found on PATH outside the repository and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: with only the granted environment, it reads the revision's route files and routing registrations as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
+    "Its one tool run is the machine's PHP, found on PATH outside the repository and run without php.ini (-n), running the built-in's program (githubnext/projections-laravel), which ships with Projections: " +
+      "with only the granted environment, it reads the revision's route files and routing registrations as text through the PHP SDK and runs nothing else. The loopback canary skips it for the same reason.",
   ],
   [
     'laravel-routes:packages/extractors/python-support/src/lib.rs',

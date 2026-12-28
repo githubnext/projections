@@ -91,7 +91,6 @@ fn write(root: &Path, path: &str, text: &str) {
     fs::write(full, text).unwrap();
 }
 
-
 #[test]
 fn every_fixture_and_input_writes_its_golden_output() {
     for revision in ["v1", "v2"] {

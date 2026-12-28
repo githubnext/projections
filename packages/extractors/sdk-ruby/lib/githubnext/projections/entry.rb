@@ -29,7 +29,9 @@ module GitHubNext
         request = Request.read(stdin, log: stderr)
         extraction = yield request
         request.written? ? extraction : request.write(extraction, stdout)
-      rescue SystemExit, NoMemoryError
+      # Exiting, running out of memory and a signal (SIGINT's `Interrupt`, SIGTERM's `SignalException`) end the process
+      # as they would without the SDK: a run stopped or timed out isn't the extractor's failure to report.
+      rescue SystemExit, NoMemoryError, SignalException
         raise
       rescue Exception => error # rubocop:disable Lint/RescueException -- every failure is the extractor's report
         report(error, request, summaries, stdout, stderr)

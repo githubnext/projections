@@ -1,6 +1,6 @@
 // The Changes scope's group cards in the dependency graph's words: each counts its members as the graph names them.
 import type {Entity} from '@githubnext/projections-schemas'
-import type {ComparisonModel, ScopeView} from '@githubnext/projections-renderer-kit'
+import {kitMessages, type ComparisonModel, type KitMessages, type ScopeView} from '@githubnext/projections-renderer-kit'
 import {foldLabel, undeclaredNouns, type KindNounOf} from '@githubnext/projections-renderer-kit/policy'
 import {displayKind} from './kinds.js'
 
@@ -8,12 +8,13 @@ import {displayKind} from './kinds.js'
  * `model` with each neighbour group card (`ScopeView.groups`) labeled by the kit's `foldLabel`, its members counted
  * under the kinds the graph draws them as (`displayKind`) rather than as extracted: `3 unchanged packages`, not
  * `3 unchanged external packages`, and `Unchanged: 2 packages and 1 workspace`, in the words `noun` declares for the
- * kinds it draws (`drawnNouns`). The label is built from the members' declared kinds, never by rewriting the kit's. The card's links are named with it too, from the model's revisions.
+ * kinds it draws (`drawnNouns`) and the kit's `messages` as the renderer words them. The label is built from the members' declared kinds, never by rewriting the kit's. The card's links are named with it too, from the model's revisions.
  */
 export function namedGroups(
   model: ComparisonModel,
   scope: Pick<ScopeView, 'all' | 'groups'> | undefined,
   noun: KindNounOf = undeclaredNouns,
+  messages: KitMessages = kitMessages,
 ): ComparisonModel {
   const groups = scope?.groups
   if (!scope || groups === undefined || groups.size === 0) return model
@@ -21,7 +22,8 @@ export function namedGroups(
   const labels = new Map(
     [...groups].map(([id, group]) => {
       const members = group.members.flatMap(member => rows.get(member) ?? [])
-      return [id, {label: foldLabel(members, displayKind, noun), hide: foldLabel(members, displayKind, noun, true)}] as const
+      const label = foldLabel(members, displayKind, noun, false, messages)
+      return [id, {label, hide: foldLabel(members, displayKind, noun, true, messages)}] as const
     }),
   )
   // Its label, and what its control says while it is open (`data.hide`), in the graph's words.

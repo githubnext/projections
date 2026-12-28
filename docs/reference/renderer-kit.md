@@ -10071,6 +10071,14 @@ useKitMessageParts<Id extends "absent.missing" | "absent.more" | "absent.noun-no
 One of the kit's messages with arguments in pieces (`formatKitMessageParts`): its text, and each argument given as an
 element as itself, for a component that draws elements inside a message.
 
+### `useKitMessages`
+
+```ts
+useKitMessages(): Readonly<Record<"absent.explanation" | "absent.explanation-adds" | "absent.explanation-removes" | "absent.missing" | "absent.more" | "absent.not-added-yet" | "absent.not-in-revision" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "absent.removed" | "count.kind" | "count.noun" | "empty.no-visible-entities" | "failure.comparison" | "failure.not-connected" | "failure.presentation" | "failure.presentation-fallback" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.after" | "generated.after-wording" | "generated.before" | "generated.before-wording" | "generated.label" | "generated.none" | "generated.same-wording" | "generated.title" | "generated.word-diff" | "graph.empty" | "graph.empty-at-point" | "graph.empty-at-point-explanation" | "graph.empty-explanation" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.laying-out" | "graph.one-arrow-relationships" | "graph.scrollable" | "graph.shared-dependencies" | "graph.status-count" | "inline-diff.replaced-by" | "legend.entity-kinds" | "matrix.present" | "matrix.vacant" | "no-changes.explanation" | "no-changes.noun" | "no-changes.title" | "relationships.list" | "status.added" | "status.joined" | "status.modified" | "status.removed" | "status.renamed" | "status.renamed-and-added" | "status.renamed-and-modified" | "status.renamed-and-removed" | "status.unchanged" | "status.varied-beyond-tolerance" | "table.change-heading", string>>
+```
+
+Every one of the kit's words, for the kit's framework-free helpers that word a change (`statusParts`, `describeChange`).
+
 ### `useLaidOutScope`
 
 ```ts

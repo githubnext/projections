@@ -33,12 +33,42 @@ final class Json
 
     /**
      * `value` as JSON, compact: an array that is a list as an array, any other array or object as an object (a
-     * `\JsonSerializable` as what it serializes to), each float in the fewest digits that read back as it, whatever
-     * php.ini sets `serialize_precision` to.
+     * `\JsonSerializable` as what it serializes to, an `ExactNumber` as the number its text is), each float in the
+     * fewest digits that read back as it, whatever php.ini sets `serialize_precision` to.
      *
      * @throws \JsonException it holds a value JSON can't: a float that isn't finite, a string that isn't UTF-8
      */
     public static function encode(mixed $value, int $flags = 0): string
+    {
+        $written = self::marked($value, $flags);
+        $mark = ExactNumber::mark();
+        if (!str_contains($written, $mark)) {
+            return $written;
+        }
+
+        // Each held number's mark, quoted, as the number its text is: digits and an exponent, which JSON writes as is.
+        return preg_replace_callback(
+            '/"' . preg_quote($mark, '/') . '([-+.0-9e]+)"/u',
+            static fn (array $held): string => $held[1],
+            $written,
+        );
+    }
+
+    /**
+     * `value` as the JSON value it writes, decoded: what the runner reads of it, each `ExactNumber` in it kept.
+     *
+     * @throws \JsonException it holds a value JSON can't
+     */
+    public static function tree(mixed $value): mixed
+    {
+        $written = self::marked($value, 0);
+        $tree = self::decode($written);
+
+        return str_contains($written, ExactNumber::mark()) ? self::unmarked($tree) : $tree;
+    }
+
+    /** `value` as `json_encode` writes it, each `ExactNumber` as its mark. */
+    private static function marked(mixed $value, int $flags): string
     {
         $precision = ini_get('serialize_precision');
         ini_set('serialize_precision', '-1');
@@ -49,14 +79,22 @@ final class Json
         }
     }
 
-    /**
-     * `value` as the JSON value it writes, decoded: what the runner reads of it.
-     *
-     * @throws \JsonException it holds a value JSON can't
-     */
-    public static function tree(mixed $value): mixed
+    /** A decoded value with each held number's mark the `ExactNumber` it stands for. */
+    private static function unmarked(mixed $value): mixed
     {
-        return self::decode(self::encode($value));
+        if (is_string($value)) {
+            return ExactNumber::unmarked($value);
+        } elseif (is_array($value)) {
+            return array_map(self::unmarked(...), $value);
+        } elseif ($value instanceof \stdClass) {
+            foreach (get_object_vars($value) as $name => $item) {
+                $value->{$name} = self::unmarked($item);
+            }
+
+            return $value;
+        } else {
+            return $value;
+        }
     }
 
     /**

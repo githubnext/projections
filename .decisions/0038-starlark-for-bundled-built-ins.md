@@ -41,6 +41,7 @@ paths:
   - docs/design/proposals/embedded-transform-language.md
 links:
   - "https://github.com/githubnext/projections/pull/1343"
+  - ".decisions/0100-customize-in-the-formats-language-or-starlark.md"
   - docs/design/proposals/embedded-transform-language.md
 ---
 
@@ -68,6 +69,12 @@ more extractors depend on them.
 
 ## Implications
 
+- Scope note: Starlark is how a team customizes a built-in for a format with no
+  programming language of its own, which stays bundled in Rust
+  ([0092](0092-built-ins-may-require-ecosystem-runtimes.md)). A code ecosystem's
+  built-in is customized in that ecosystem's language instead
+  ([0100](0100-customize-in-the-formats-language-or-starlark.md),
+  [0068](0068-extractors-take-data-conventions-not-hooks.md)).
 - A script is a local extractor in a language core runs: it composes the
   extractor's public stages within that one extractor, like any local extractor
   ([0021](0021-built-ins-from-public-parts.md)).

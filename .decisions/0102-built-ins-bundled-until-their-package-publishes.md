@@ -80,10 +80,12 @@ until its library publishes to that ecosystem's registry or mirror. This is an
 exception to [0030](0030-bundled-extractors.md), which bundles only
 language-neutral formats. The CLI embeds the built-in's program, its SDK and its
 library. The built-in's Rust crate describes it, checks what it can without the
-runtime (its inputs, a snapshot), and runs the program with the ecosystem's
-runtime on the machine, never one the examined repository holds. The program
-uses the toolchain the repository selects only to run the repository's code,
-which needs `--trust` ([0098](0098-programs-need-trust-per-input.md)).
+runtime (its inputs, a snapshot), and runs the program. A built-in that only
+reads files runs its program with the ecosystem's runtime on the machine, never
+one the examined repository holds or names, and needs no `--trust`. A built-in
+that runs the repository's code needs `--trust`
+([0098](0098-programs-need-trust-per-input.md)), and may run its program with
+the toolchain the repository selects. Each ecosystem's entry below says which.
 
 When the library publishes, the built-in moves out as a package a team
 references from a program of its own
@@ -136,8 +138,7 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
 
 - Moving a built-in out before its library publishes: every team would change
   its definition before the package exists.
-- Running the program with a runtime the repository holds or names, such as a
-  virtual environment's Python: the repository controls what that runs, and it
-  may be older than the SDK supports. The program runs the repository's
-  toolchain only for the repository's own code, behind `--trust`.
+- Running a built-in that only reads files with a runtime the repository holds
+  or names, such as a virtual environment's Python: the repository controls what
+  that runs, and it may be older than the SDK supports.
 - A record per ecosystem: the rule is the same for each, and seven copies drift.

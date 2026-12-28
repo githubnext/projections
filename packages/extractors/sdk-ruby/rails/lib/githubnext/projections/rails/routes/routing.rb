@@ -107,9 +107,10 @@ module GitHubNext
 
             routes.select do |path|
               # A revision before the routes file existed has no routes; a declared one the revision lacks is a missing
-              # input even when another is there.
-              exists = anchored { @request.subject_exists?(path) }
-              missing_input(path) unless exists
+              # input even when another is there. It is checked where its path leads; it is read as written.
+              anchor = anchor(path)
+              exists = anchored { @request.subject_exists?(anchor) }
+              missing_input(anchor) unless exists
               exists
             end
           end
@@ -127,6 +128,19 @@ module GitHubNext
               anchored { @request.subject_matches?(DISCOVERED) }
             end
             found
+          end
+
+          # The subject anchor a declared routes file `path` names: where it leads in the project, `.` for the project
+          # itself; as written when it doesn't lead into the project, for the SDK to say why it isn't an anchor.
+          def anchor(path)
+            normalized = @request.repository_path(path)
+            project = @request.project
+            return "." if normalized == project
+            return normalized if project.empty?
+
+            normalized.start_with?("#{project}/") ? normalized.delete_prefix("#{project}/") : path
+          rescue ExtractorInputError, ArgumentError
+            path
           end
 
           # The revision's files, each a key, listed once.

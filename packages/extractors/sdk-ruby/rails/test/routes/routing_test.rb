@@ -46,4 +46,21 @@ class RoutingTest < Minitest::Test
     assert_equal ["**/config/routes.rb"], drawn["missingInputs"]
     assert_empty drawn["entities"]
   end
+
+  # A routes file is checked where its path leads, as the Rust built-in checked it, and read and identified by its path
+  # as written.
+  def test_a_routes_file_named_in_another_spelling_is_found
+    ["config/./routes.rb", "config//routes.rb", "config/../config/routes.rb"].each do |path|
+      drawn = extraction(STOREFRONT, {"routes" => path})
+      assert_equal "present", drawn["presence"], path
+      refute drawn.key?("missingInputs"), path
+      assert_equal [path], drawn["metadata"]["applications"].map { |application| application["routes"] }, path
+      up = drawn["entities"].find { |entity| entity["kind"] == "route" && entity.dig("data", "path") == "/up" }
+      assert_equal path, up&.dig("evidence", 0, "source"), path
+    end
+    # One the revision lacks is missing under the path it leads to.
+    drawn = extraction(STOREFRONT, {"routes" => ["config/./routes.rb", "web/./config/routes.rb"]})
+    assert_equal "present", drawn["presence"]
+    assert_equal ["web/config/routes.rb"], drawn["missingInputs"]
+  end
 end

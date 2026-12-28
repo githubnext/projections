@@ -47,6 +47,23 @@ defmodule Projections.GeneratedValuesTest do
     assert Generations.read(request).values == %{{"/a", "sha256:x"} => 1}
   end
 
+  test "a replayed exact number no float holds is held, and written as its text", %{tmp_dir: root} do
+    file = Path.join(root, "generations.jsonl")
+
+    File.write!(
+      file,
+      ~s({"path":"/a","basis":"sha256:x","value":[{"exactNumber":"1e+400"},{"exactNumber":"1e+308"}]}\n)
+    )
+
+    request = Projections.Test.Requests.request(root)
+    request = %{request | json: Map.put(request.json, "generations", %{"file" => file})}
+    [held, float] = Generations.read(request).values[{"/a", "sha256:x"}]
+    assert held == %Projections.ExactNumbers.Held{text: "1e+400"}
+    assert float == 1.0e308
+    assert IO.iodata_to_binary(Projections.JSON.encode!([held])) == "[1e+400]"
+    assert Projections.JSON.to_term(%{"a" => held}) == %{"a" => held}
+  end
+
   test "a graph keeps items once by ID, in ID order, and keeps a team out of reserved namespaces" do
     graph =
       Graph.new(["prisma"])

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GitHubNext\Projections\Laravel\Tests;
 
 use GitHubNext\Projections\Extractor\Contract;
+use GitHubNext\Projections\Extractor\Extractor;
 use GitHubNext\Projections\Extractor\ExtractorFailedException;
 use GitHubNext\Projections\Extractor\Json;
 use GitHubNext\Projections\Extractor\Request;
@@ -109,8 +110,40 @@ final class Requests
         return array_map(static fn (object $item): array => [$item->line, $item->reason], $extraction->metadata->unresolved);
     }
 
+    /**
+     * What the built-in's program reports for `root` with `inputs`, run as an extractor process runs it: its exit
+     * status, what it publishes (the extraction, or the failure report) and its log.
+     *
+     * @param array<string, mixed> $inputs
+     *
+     * @return array{int, \stdClass, string}
+     */
+    public static function run(string $root, array $inputs = []): array
+    {
+        $stdin = fopen('php://memory', 'w+');
+        fwrite($stdin, self::json($root, $inputs));
+        rewind($stdin);
+        $stdout = fopen('php://memory', 'w+');
+        $stderr = fopen('php://memory', 'w+');
+        $status = Extractor::runWith(static fn (Request $request): array => LaravelSchema::extract($request, LaravelSchema::defaults(...)), $stdin, $stdout, $stderr);
+        rewind($stdout);
+        rewind($stderr);
+
+        return [$status, Json::decode((string) stream_get_contents($stdout)), (string) stream_get_contents($stderr)];
+    }
+
     /** @param array<string, mixed>|object $inputs */
     public static function for(string $root, array|object $inputs = []): Request
+    {
+        return Request::read(self::json($root, $inputs));
+    }
+
+    /**
+     * The request the runner sends for `root` with `inputs`.
+     *
+     * @param array<string, mixed>|object $inputs
+     */
+    private static function json(string $root, array|object $inputs): string
     {
         $root = realpath($root) ?: throw new \InvalidArgumentException("No fixture directory {$root}");
         $files = self::walked($root);
@@ -119,7 +152,7 @@ final class Requests
         file_put_contents($listing, Json::encode(array_values(array_filter($files, static fn (string $file): bool => !str_starts_with($file, 'goldens/')))));
         $definition = ['id' => 'schema', 'extractor' => 'laravel-schema', 'inputs' => Json::asObject($inputs)];
 
-        return Request::read(Json::encode([
+        return Json::encode([
             'protocolVersion' => Contract::PROTOCOL_VERSION,
             'projection' => ['id' => 'schema', 'definition' => $definition],
             'repository' => [
@@ -131,7 +164,7 @@ final class Requests
                 'revision' => ['kind' => 'working-tree', 'ref' => 'HEAD', 'commit' => str_repeat('0', 40), 'dirty' => true],
             ],
             'capabilities' => ['trusted' => false, 'network' => false],
-        ]));
+        ]);
     }
 
     /**

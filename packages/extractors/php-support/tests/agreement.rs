@@ -21,7 +21,7 @@ $found = [];
 foreach ($layouts as [$files, $manifests]) {
     $found[] = Applications::find($files, static fn (string $path): ?string => $manifests[$path] ?? null);
 }
-$names = array_map(static fn (string $word): array => [Str::plural($word), Str::snake($word), Str::modelTable($word), Str::modelForeignKey($word)], $words);
+$names = array_map(static fn (string $word): array => [Str::plural($word), Str::singular($word), Str::snake($word), Str::modelTable($word), Str::modelForeignKey($word)], $words);
 $data = (new ReflectionClass(UnicodeData::class))->getConstants();
 echo json_encode([$found, $names, $data], JSON_UNESCAPED_UNICODE);
 "#;
@@ -105,7 +105,7 @@ fn layouts() -> Vec<(Vec<String>, Value)> {
 }
 
 /// Words the schema names tables and keys after.
-const WORDS: [&str; 30] = [
+const WORDS: &[&str] = &[
     "user",
     "category",
     "person",
@@ -136,6 +136,40 @@ const WORDS: [&str; 30] = [
     "information_police",
     "Move",
     "hive",
+    "photos",
+    "people",
+    "categories",
+    "statuses",
+    "mice",
+    "data",
+    "children",
+    "series",
+    "analyses",
+    "theses",
+    "wives",
+    "halves",
+    "hives",
+    "movies",
+    "news",
+    "buses",
+    "shoes",
+    "crises",
+    "axes",
+    "octopi",
+    "oxen",
+    "vertices",
+    "matrices",
+    "quizzes",
+    "databases",
+    "moves",
+    "zombies",
+    "women",
+    "sexes",
+    "potatoes",
+    "Photos",
+    "PEOPLE",
+    "bus",
+    "address",
 ];
 
 /// A Unicode table as the library writes one: code point ranges in hexadecimal, `41-5A`, of the characters `holds`.
@@ -215,6 +249,7 @@ fn the_php_library_and_explore_find_applications_and_name_things_alike() {
     for (word, php) in WORDS.iter().zip(found[1].as_array().unwrap()) {
         let rust = json!([
             laravel::plural(word),
+            laravel::singular(word),
             laravel::snake(word),
             laravel::model_table(word),
             laravel::model_foreign_key(word)

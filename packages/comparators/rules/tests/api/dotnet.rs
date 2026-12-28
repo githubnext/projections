@@ -74,10 +74,10 @@ fn class_static_and_constant_fields_have_known_value_storage() {
     let byref = field_in_struct("public ref int F", json!({"fieldRefKind": "ref"}));
     let mut class_field = field_in_struct("public int F", json!({}));
     class_field[0] = class("T:A", json!({}));
-    // Neither side records a reference kind, but only the class is known to store a value.
+    // Neither side records a reference kind, but the old signature records the reference.
     let legacy = field_in_struct("public ref int F", json!({}));
     for (a, b) in [(legacy.clone(), class_field.clone()), (class_field.clone(), legacy.clone())] {
-        assert_eq!(verdict(&pair(a, b), "F:A.F").0, "unknown");
+        assert_eq!(verdict(&pair(a, b), "F:A.F").1, ["CP0002"]);
     }
     for (a, b) in [(class_field.clone(), value.clone()), (value.clone(), class_field.clone())] {
         assert_eq!(verdict(&pair(a, b), "F:A.F").0, "compatible");
@@ -99,8 +99,10 @@ fn class_static_and_constant_fields_have_known_value_storage() {
             let findings = comparison["metadata"]["compatibility"]["changes"]["F:A.F"]["findings"]
                 .as_array()
                 .unwrap();
-            assert_eq!(verdict(&comparison, "F:A.F").1, ["static"]);
-            assert!(findings.iter().any(|f| f["rule"] == "field-ref-kind" && f["level"] == "unknown"));
+            assert_eq!(findings.len(), 2);
+            for rule in ["static", "CP0002"] {
+                assert!(findings.iter().any(|f| f["rule"] == rule && f["level"] == "breaking"));
+            }
         }
         for (target, count) in [(value.clone(), 1), (byref.clone(), 2)] {
             for (a, b) in [(field.clone(), target.clone()), (target, field.clone())] {
@@ -119,11 +121,39 @@ fn class_static_and_constant_fields_have_known_value_storage() {
 }
 
 #[test]
+fn field_ref_kind_from_older_signatures() {
+    for (signature, storage) in [
+        ("public System.Int32 A.F", "value"),
+        ("public delegate*<ref int, void> A.F", "value"),
+        ("public ref int A.F", "ref"),
+        ("public ref readonly int A.F", "ref readonly"),
+        ("public readonly ref int A.F", "ref"),
+        ("public readonly ref readonly int A.F", "ref readonly"),
+    ] {
+        let old = field_in_struct(signature, json!({}));
+        let new = field_in_struct(signature, json!({"fieldRefKind": storage}));
+        assert_eq!(verdict(&pair(old.clone(), new.clone()), "F:A.F").0, "compatible");
+        assert_eq!(verdict(&pair(new, old), "F:A.F").0, "compatible");
+    }
+    let previous = field_in_struct("public ref int F", json!({}));
+    let enriched = field_in_struct("public ref int F", json!({"fieldRefKind":"ref", "placed":{"type":"int"}}));
+    assert_eq!(verdict(&pair(previous.clone(), enriched.clone()), "F:A.F").0, "compatible");
+    assert_eq!(verdict(&pair(enriched, previous), "F:A.F").0, "compatible");
+    let missing = field_in_struct("", json!({}));
+    let known = field_in_struct("public ref int F", json!({"fieldRefKind": "ref"}));
+    assert_eq!(verdict(&pair(missing.clone(), known.clone()), "F:A.F").0, "unknown");
+    assert_eq!(verdict(&pair(known, missing), "F:A.F").0, "unknown");
+    let legacy = field_in_struct("public ref int F", json!({}));
+    let legacy_ro = field_in_struct("public ref readonly int F", json!({}));
+    assert_eq!(kinds(&pair(legacy, legacy_ro), "F:A.F"), ["source"]);
+}
+
+#[test]
 fn field_ref_kind_requires_two_known_sides() {
     let old = field_in_struct("public int F", json!({}));
     let new = field_in_struct("public ref int F", json!({"fieldRefKind": "ref"}));
     for (a, b) in [(old.clone(), new.clone()), (new.clone(), old)] {
-        assert_eq!(verdict(&pair(a, b), "F:A.F").0, "unknown");
+        assert_eq!(kinds(&pair(a, b), "F:A.F"), ["binary", "source"]);
     }
     let value = field_in_struct("public int F", json!({"fieldRefKind": "value"}));
     assert_eq!(kinds(&pair(value.clone(), new.clone()), "F:A.F"), ["binary", "source"]);

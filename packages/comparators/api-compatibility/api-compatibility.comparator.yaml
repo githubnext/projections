@@ -780,6 +780,8 @@ functions:
       - name: facts
         expression: >-
           changedFacts(facts(before), facts(after)).filter(name, !(name in ['printed', 'native.placed'])
+          && !(ecosystem == 'dotnet' && name == 'native.fieldRefKind' && oneSidedNative(before, after, 'fieldRefKind')
+            && dotnetFieldKind(before) in ['value', 'ref', 'ref readonly'] && dotnetFieldKind(before) == dotnetFieldKind(after))
           && !(name == 'typeParameters' && unrecordedTypeParameters(before, after))
           && !(name == 'native.generated' && dotnetGeneratedPlacedOnly(before, after))
           && !(name in ['native.privateMembers', 'native.staticPrivateMembers'] && oneSidedNative(before, after, name.substring(size('native.')))))
@@ -1193,18 +1195,26 @@ functions:
       Static fields (including constants) and class fields cannot be byref. Check each side's
       own parent: the containing type may have changed from class to struct or back.
     params: ['d']
+    variables:
+      - name: text
+        expression: d.item.data.?signature.orValue('')
     body: |-
-      is(d, 'static') || kindOf(parentOf(d)) == 'class' ? 'value' : nativeText(d, 'fieldRefKind')
+      cond({
+        is(d, 'static') || kindOf(parentOf(d)) == 'class': 'value',
+        nativeFact(d, 'fieldRefKind') != null: nativeText(d, 'fieldRefKind'),
+        variables.text.startsWith('public ref readonly ') || variables.text.startsWith('public readonly ref readonly '): 'ref readonly',
+        variables.text.startsWith('public ref ') || variables.text.startsWith('public readonly ref '): 'ref',
+        variables.text.startsWith('public '): 'value',
+      }, null)
   dotnetFieldRef:
     description: >-
       A byref changes field identity, but readonly on the referent changes only what C# permits.
       A readonly field already forbids rebinding, so allowing writes through it loses no binding.
-      Missing facts from older extractions do not establish value storage.
+      For older struct fields read only leading modifiers, not ref parameters in a function pointer.
     params: ['before', 'after', 'old', 'new']
     body: |-
       cond({
-        old == new: old == 'value' && changedFacts(facts(before), facts(after)) == ['native.fieldRefKind']
-          ? [compatible('field-ref-kind', 'The field still stores a value')] : [],
+        old == new: [],
         !(old in ['value', 'ref', 'ref readonly']) || !(new in ['value', 'ref', 'ref readonly']):
           [unknown('field-ref-kind', 'The field reference kind is not recorded on both sides')],
         old == 'value' || new == 'value':

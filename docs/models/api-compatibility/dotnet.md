@@ -29,7 +29,7 @@ Contract (`dotnet`):
 | `signatures` | methods, indexers | One: `returns` (a method's return type, an indexer's type) and parameters with `variadic` for `params` and `passing`: `value`, `ref`, `out`, `in` or `ref readonly` |
 | `access` | properties | Each accessor's visibility: `read` (get), `write` (set), `init` |
 | `readonly`, `required` | fields, properties | Roslyn's modifiers |
-| `native.fieldRefKind` | instance fields in structs | `value`, `ref` or `ref readonly`. Separate from `readonly`, which fixes the field itself. Static fields (including constants) and class fields always store values. A missing fact on a struct instance field does not establish value storage. |
+| `native.fieldRefKind` | instance fields in structs | `ref` or `ref readonly` only for references. `readonly` separately prevents rebinding. When the fact is absent, read the leading modifiers in the field signature, not `ref` inside a function pointer. Class and static fields store values. |
 | `value` | constants, enum members | The constant value as text |
 | `attributes` | all, parameters, return values (`returnAttributes`) | Each attribute as Roslyn writes it |
 | `native.virtual`, `native.override`, `native.sealed` | members (`sealed` on types too) | The modifiers, which CP0012, CP0013, CP0018, CP0021 and CP0009's reason distinguish |

@@ -74,7 +74,8 @@ run each extractor, and a Rust crate and embedded Python for each.
   3.9 or newer that has the distribution installed, and the inputs the built-in
   took
   ([from a built-in name](../packages/extractors/sdk-python/README.md#from-a-built-in-name)).
-  It names the renderer the built-in gave it by default.
+  It names what the built-in gave it by default: the renderer, and for
+  `django-schema` the timeout.
 - A custom extractor is repository code, so it needs `--trust`, even for
   `django-migrations` and `python-public-api`, whose built-in names needed none.
   What the library runs in the project, such as `django-schema`'s helper under

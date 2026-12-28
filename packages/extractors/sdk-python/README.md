@@ -60,8 +60,9 @@ To move a definition that names `django-schema`, say:
    ```
 
 3. **Run it from the definition** in place of the name. Keep its `inputs`, and
-   name the renderer the built-in gave it by default (`database`, or `api` for
-   `python-public-api`):
+   name what the built-in gave it by default: its renderer (`database`, or `api`
+   for `python-public-api`), and for `django-schema` its three-minute timeout (a
+   custom extractor's default is 30 seconds, as the other two's was):
 
    ```json
    {
@@ -71,7 +72,8 @@ To move a definition that names `django-schema`, say:
        "sources": [".github/projections/database/extract.py"]
      },
      "renderer": "database",
-     "inputs": {"settings": "app.settings", "python": ".venv/bin/python"}
+     "inputs": {"settings": "app.settings", "python": ".venv/bin/python"},
+     "execution": {"timeoutMs": 180000}
    }
    ```
 

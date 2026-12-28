@@ -15,6 +15,8 @@ import {
   readFileSync,
   readSync,
   readdirSync,
+  readlinkSync,
+  realpathSync,
   renameSync,
   rmSync,
   writeSync,
@@ -493,6 +495,8 @@ const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 const MAX_READ_BYTES = 32 * MEBIBYTE
 /** How much of a file a read takes at a time past what its size said, when it grew since. */
 const READ_CHUNK_BYTES = 64 * KIBIBYTE
+/** macOS's `O_NOFOLLOW_ANY` (macOS 11 and later): `open` refuses a symbolic link at any component of the path. */
+const O_NOFOLLOW_ANY = 536870912
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
 const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
 // src/extractor/scope-glob-nfa.ts
@@ -1809,23 +1813,63 @@ function beneath(root, normalized, given) {
     if (index + 1 < parts.length && !stat.isDirectory()) throw new Error(`Extractor input parent must be a directory: ${given}`)
   }
 }
+/** Each root's real path, resolved once: the root is opened as given, its own links followed, and nothing below it is. */
+const realRoots = /* @__PURE__ */ new Map()
+/** `root`'s real path. */
+function realRoot(root) {
+  let real = realRoots.get(root)
+  if (real === void 0) {
+    real = realpathSync(root)
+    realRoots.set(root, real)
+  }
+  return real
+}
 /**
- * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. Once open, the path is
- * checked again, through directories alone, and must still name the very file opened, so a symlink swapped in while it
- * was opened is refused, never followed. A FIFO swapped in for the file is never waited on.
+ * How `open` reads `path` on this platform without following a link below the root: on macOS the kernel refuses one at
+ * any component (`O_NOFOLLOW_ANY`); elsewhere a link at the file itself (`O_NOFOLLOW`), and on Linux the descriptor's own
+ * path is checked once it is open ({@link openedWhere}). Windows has no non-blocking open, nor FIFOs to swap in.
+ */
+function openFlags() {
+  if (process.platform === 'win32') return constants.O_RDONLY
+  else if (process.platform === 'darwin') return constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY
+  else return constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+}
+/**
+ * Checks that `descriptor` is the file at `path`, where it is now, as the kernel names it, so a parent directory swapped
+ * for a link while it was opened is refused: on Linux through `/proc/self/fd`, failing closed when that can't be read.
+ * macOS refused any link as it opened it, and Windows only lets a privileged user make one.
+ */
+function openedWhere(descriptor, path, given) {
+  if (process.platform === 'darwin' || process.platform === 'win32') return
+  let where
+  try {
+    where = readlinkSync(`/proc/self/fd/${descriptor}`)
+  } catch (error) {
+    throw new Error(`Cannot tell where extractor input ${given} was opened, so it isn't read`, {cause: error})
+  }
+  if (where !== path) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+}
+/**
+ * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. The path is checked
+ * through directories alone, then opened without following a link below the root, even one swapped in after the check
+ * ({@link openFlags}, {@link openedWhere}), and must still name the very file opened. A FIFO swapped in for the file is
+ * never waited on.
  */
 function readBeneath(root, normalized, given, limit) {
-  const path = join(root, ...normalized.split('/'))
+  beneath(root, normalized, given)
+  const path = join(realRoot(root), ...normalized.split('/'))
   let descriptor
   try {
-    descriptor = openSync(path, constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NONBLOCK))
+    descriptor = openSync(path, openFlags())
   } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === 'ELOOP')
+      throw new Error(`Extractor input may not traverse symlinks: ${given}`, {cause: error})
     throw new Error(`Cannot open ${path}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
   }
   try {
+    openedWhere(descriptor, path, given)
     const opened = fstatSync(descriptor)
     if (!opened.isFile()) throw new Error(`Not a regular file: ${path}`)
-    beneath(root, normalized, given)
     const named = lstatSync(path)
     if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
     if (opened.size > limit) throw new Error(`${path} exceeds ${limit} bytes`)
@@ -3801,6 +3845,8 @@ var Request = class {
    * error says why a path is refused, or why the file can't be read, such as holding more than `maxBytes`.
    */
   readBytes(relative, maxBytes = MAX_READ_BYTES) {
+    if (!Number.isSafeInteger(maxBytes) || maxBytes < 0)
+      throw new RangeError(`maxBytes must be a whole number of bytes, 0 or more: ${String(maxBytes)}`)
     return this.#revision.read(this.project, relative, maxBytes)
   }
   /**

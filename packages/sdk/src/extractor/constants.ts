@@ -47,6 +47,8 @@ export const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 export const MAX_READ_BYTES = 32 * MEBIBYTE
 /** How much of a file a read takes at a time past what its size said, when it grew since. */
 export const READ_CHUNK_BYTES = 64 * KIBIBYTE
+/** macOS's `O_NOFOLLOW_ANY` (macOS 11 and later): `open` refuses a symbolic link at any component of the path. */
+export const O_NOFOLLOW_ANY = 0x2000_0000
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
 export const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
 /** The fewest hexadecimal digits a full Git object ID has (SHA-1's; SHA-256's has more). */

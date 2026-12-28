@@ -384,16 +384,35 @@ test('a number that changes by less than its rounding keeps one form at every fr
   const detail = page.locator('.ph-frame-host iframe').first().contentFrame().locator('.graph-node[data-entity-id="fixtures"] .node-detail')
   const drawn = () =>
     detail.evaluateAll(texts => texts.filter(text => Number(text.getAttribute('opacity') ?? 1) > 0).map(text => text.textContent))
+  const view = page.locator('.ph').first()
+  /** Moves the slider and waits until the renderer has painted the progress the host asked of it there, holds included. */
+  const scrubTo = async (percent: number) => {
+    await slider.fill(String(percent))
+    await expect
+      .poll(
+        () =>
+          view.evaluate(element => {
+            const read = (name: string) => Number(element.getAttribute(name))
+            const rendered = element.getAttribute('data-rendered-progress') ?? ''
+            return {
+              position: Math.round(read('data-position') * 100),
+              painted: rendered !== '' && Number(rendered) === read('data-progress'),
+            }
+          }),
+        `${percent}%`,
+      )
+      .toEqual({position: percent, painted: true})
+  }
   for (const [percent, value] of [
     [0, '2.893K'],
     [100, '2.89K'],
   ] as const) {
-    await slider.fill(String(percent))
+    await scrubTo(percent)
     await expect.poll(drawn, `${percent}%`).toEqual([value])
   }
   const percents = [...Array.from({length: 101}, (_, at) => at), ...Array.from({length: 101}, (_, at) => 100 - at)]
   for (const percent of percents) {
-    await slider.fill(String(percent))
+    await scrubTo(percent)
     const shown = await drawn()
     expect(shown.length, `${percent}%: ${shown.join(', ')}`).toBeLessThanOrEqual(1)
     expect(

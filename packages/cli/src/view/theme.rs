@@ -20,8 +20,8 @@ const VALUE_LENGTH: usize = 512;
 /// The longest seed, as JSON text (`themeSeedMaxLength`).
 const SEED_LENGTH: usize = 4096;
 
-/// The built-in themes, by name, as host core's `builtInThemes` has them; its
-/// `scripts/built-in-themes.mjs` writes this copy.
+/// The built-in themes, by name, as host core's `builtInThemes` has them;
+/// `packages/cli/scripts/built-in-themes.mjs` writes this copy.
 const BUILT_IN: &str = include_str!("built-in-themes.generated.json");
 
 /// The built-in themes, by name: what each matches (`description`), and the
@@ -29,6 +29,11 @@ const BUILT_IN: &str = include_str!("built-in-themes.generated.json");
 pub fn built_in() -> &'static Map<String, Value> {
     static THEMES: LazyLock<Map<String, Value>> = LazyLock::new(|| serde_json::from_str(BUILT_IN).expect("The built-in themes are JSON"));
     &THEMES
+}
+
+/// Whether `theme`, as the page's `?theme=` takes it, is a built-in theme's name rather than a seed.
+pub fn is_built_in(theme: &str) -> bool {
+    built_in().contains_key(theme)
 }
 
 /// The built-in themes' names.

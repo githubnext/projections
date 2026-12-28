@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {deprecatedPointers, ledgerProblems} from './removed-in-v1.mjs'
+import {deprecatedPointers, jsonLines, ledgerProblems} from './removed-in-v1.mjs'
 
 const schema = {
   $defs: {
@@ -67,4 +67,24 @@ test('a removal is done only when the ledger moves it to removed, never by where
   assert.deepEqual(ledgerProblems({'extraction/v0': schema, 'extraction/v1': schema}, done), [])
   // Moved to removed before v1 shipped: still pending.
   assert.match(ledgerProblems({'extraction/v0': schema}, done)[0].message, /hasn't shipped/u)
+})
+
+test('diagnostic lines come from where each node is, not the first matching text', () => {
+  const text = [
+    '{',
+    '  "examples": [{"deprecated": true}],',
+    '  "properties": {',
+    '    "old": {"type": "string",',
+    '      "deprecated": true}',
+    '  },',
+    '  "removals": [',
+    '    {"schema": "a/v0", "pointer": "/x"},',
+    '    {"schema": "b/v0", "pointer": "/x"}',
+    '  ]',
+    '}',
+  ].join('\n')
+  const lines = jsonLines(text)
+  assert.equal(lines.get('/properties/old/deprecated'), 5)
+  assert.equal(lines.get('/removals/1'), 9)
+  assert.equal(lines.get(''), 1)
 })

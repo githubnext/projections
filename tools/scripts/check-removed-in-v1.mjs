@@ -3,7 +3,7 @@
 import {readFileSync, readdirSync} from 'node:fs'
 import {join, relative, sep} from 'node:path'
 import {fileURLToPath} from 'node:url'
-import {deprecatedPointers, ledgerProblems} from './removed-in-v1.mjs'
+import {jsonLines, ledgerProblems} from './removed-in-v1.mjs'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const schemasDirectory = join(root, 'packages/schemas/schemas')
@@ -30,14 +30,16 @@ for (const file of schemaFiles(schemasDirectory)) {
 const ledgerText = readFileSync(ledgerPath, 'utf8')
 const ledger = JSON.parse(ledgerText)
 
-// The line of the `occurrence`th (from 0) `needle` in `text`, else the first line.
-function lineOf(text, needle, occurrence = 0) {
-  let index = -1
-  for (let seen = 0; seen <= occurrence; seen += 1) {
-    index = needle ? text.indexOf(needle, index + 1) : -1
-    if (index < 0) return 1
+const ledgerLines = jsonLines(ledgerText)
+// Where an entry sits in the ledger: the first entry in either list with the problem's schema and pointer.
+function entryLine(problem) {
+  for (const list of ['removals', 'removed']) {
+    const index = (Array.isArray(ledger?.[list]) ? ledger[list] : []).findIndex(
+      entry => entry?.schema === problem.schema && entry?.pointer === problem.pointer,
+    )
+    if (index >= 0) return ledgerLines.get(`/${list}/${index}`) ?? 1
   }
-  return text.slice(0, index).split('\n').length
+  return 1
 }
 
 // Entries in either list: a problem with one is reported at the ledger, not at its schema.
@@ -46,12 +48,11 @@ const listedIds = new Set(entries.map(entry => `${entry?.schema}#${entry?.pointe
 for (const problem of ledgerProblems(schemas, ledger)) {
   const unlisted = problem.schema !== null && problem.schema in files && !listedIds.has(`${problem.schema}#${problem.pointer}`)
   if (unlisted) {
-    const text = readFileSync(files[problem.schema], 'utf8')
-    // Schemas are parsed in document order, so the nth deprecated node is the nth `"deprecated": true`.
-    const occurrence = deprecatedPointers(schemas[problem.schema]).indexOf(problem.pointer)
-    console.log(`${posix(relative(root, files[problem.schema]))}:${lineOf(text, '"deprecated": true', occurrence)}: ${problem.message}`)
+    const lines = jsonLines(readFileSync(files[problem.schema], 'utf8'))
+    const line = lines.get(`${problem.pointer}/deprecated`) ?? lines.get(problem.pointer) ?? 1
+    console.log(`${posix(relative(root, files[problem.schema]))}:${line}: ${problem.message}`)
   } else {
-    console.log(`${posix(relative(root, ledgerPath))}:${lineOf(ledgerText, problem.pointer)}: ${problem.message}`)
+    console.log(`${posix(relative(root, ledgerPath))}:${entryLine(problem)}: ${problem.message}`)
   }
   process.exitCode = 1
 }

@@ -103,6 +103,56 @@ function v1Of(id) {
   return `${id.slice(0, -'v0'.length)}v1`
 }
 
+/**
+ * The line each value in JSON `text` starts on, by RFC 6901 pointer (`''` for the whole document), from the text itself,
+ * so a diagnostic points at the node it is about. `text` must be valid JSON.
+ */
+export function jsonLines(text) {
+  const lines = new Map()
+  let at = 0
+  let line = 1
+  const skip = () => {
+    while (/\s/u.test(text[at] ?? '')) {
+      if (text[at] === '\n') line += 1
+      at += 1
+    }
+  }
+  const string = () => {
+    const start = at
+    at += 1
+    while (text[at] !== '"') at += text[at] === '\\' ? 2 : 1
+    at += 1
+    return JSON.parse(text.slice(start, at))
+  }
+  const value = pointer => {
+    skip()
+    lines.set(pointer, line)
+    const open = text[at]
+    if (open === '{' || open === '[') {
+      at += 1
+      skip()
+      for (let index = 0; text[at] !== (open === '{' ? '}' : ']'); index += 1) {
+        const key = open === '{' ? string() : String(index)
+        if (open === '{') {
+          skip()
+          at += 1
+        }
+        value(`${pointer}/${escape(key)}`)
+        skip()
+        if (text[at] === ',') at += 1
+        skip()
+      }
+      at += 1
+    } else if (open === '"') {
+      string()
+    } else {
+      while (at < text.length && !/[\s,\]}]/u.test(text[at])) at += 1
+    }
+  }
+  value('')
+  return lines
+}
+
 function escape(key) {
   return key.replaceAll('~', '~0').replaceAll('/', '~1')
 }

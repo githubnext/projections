@@ -189,9 +189,12 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
       return
     }
     if (message.type === 'theme') {
-      const asked = message.colors
-        ? embeddingThemeColors(message.colorMode, message.colors)
-        : embeddingTheme(message.colorMode, message.tokens)
+      let asked: EmbeddingTheme | undefined
+      if (message.colors) asked = embeddingThemeColors(message.colorMode, message.colors)
+      else {
+        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the bridge still takes `tokens` until its removal (#1956).
+        asked = embeddingTheme(message.colorMode, message.tokens)
+      }
       if (asked) theme.set(asked)
       return
     }

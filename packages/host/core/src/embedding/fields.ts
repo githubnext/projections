@@ -1,5 +1,4 @@
 // The fields of the embedder's messages, each checked whole against its cap (parse.ts reads the messages).
-import type {EmbeddingThemeColorKey, EmbeddingThemeColors} from './protocol.js'
 import {rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   anchorMaxLength,
@@ -9,7 +8,13 @@ import {
   themeTokensMax,
   themeTokenValueMaxLength,
 } from './constants.js'
-import {annotationStates, type AnnotationState, type EmbeddingAnnotation} from './protocol.js'
+import {
+  annotationStates,
+  type AnnotationState,
+  type EmbeddingAnnotation,
+  type EmbeddingThemeColorKey,
+  type EmbeddingThemeColors,
+} from './protocol.js'
 
 /** A plain object: what a structured clone of an object literal is. */
 export function isRecord(value: unknown): value is Record<string, unknown> {

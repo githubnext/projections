@@ -320,7 +320,10 @@ try {
       let programBytes = 0
       for (const file of programFiles) programBytes += (await stat(path.join(programs, file))).size
       // About 1.5 MB in all: the SDK, four libraries and their programs. A third-party dependency would add megabytes.
-      assert.ok(programBytes < 2 * 1024 * 1024, `The .NET built-ins' programs ship ${programBytes} bytes; they must hold only first-party code`)
+      assert.ok(
+        programBytes < 2 * 1024 * 1024,
+        `The .NET built-ins' programs ship ${programBytes} bytes; they must hold only first-party code`,
+      )
     }
   }
   if (dotnetRuns) {

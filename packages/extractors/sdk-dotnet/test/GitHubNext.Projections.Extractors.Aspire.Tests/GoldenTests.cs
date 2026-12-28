@@ -69,8 +69,9 @@ public class GoldenTests
             Console.SetError(stderr);
         }
 
+        // The log's lines end as the platform ends them (`\r\n` on Windows); the runner reads each line alike.
         var diagnostics = Path.Combine(goldens, $"{name}.diagnostics.txt");
-        Assert.Equal(File.Exists(diagnostics) ? File.ReadAllText(diagnostics) : "", log.ToString());
+        Assert.Equal(File.Exists(diagnostics) ? File.ReadAllText(diagnostics) : "", log.ToString().ReplaceLineEndings("\n"));
     }
 
     /// <summary>A request for the revision in <paramref name="root"/>, as a materialized copy, with <paramref name="inputs"/>.</summary>

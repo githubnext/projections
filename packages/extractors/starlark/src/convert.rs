@@ -1,7 +1,11 @@
 //! Values between JSON and Starlark: what a script reads are plain dicts and lists, copies of the state, and what it
-//! writes back is checked JSON. Numbers stay exact both ways: an integer past 64 bits, which the SDK's
-//! [`numbers::parse`] keeps as a marked string of its digits, is a Starlark `int`, and an `int` a script makes past
-//! 64 bits is written back the same way, so the extraction's writer writes it as an exact number.
+//! writes back is checked JSON.
+//!
+//! JSON comes in two forms. The state and its documents are in the form the SDK's [`numbers::parse`] reads: an
+//! integer past 64 bits is a marked string of its digits, and a string that starts with the mark has a second one.
+//! [`to_starlark`] reads that form (the integer is a Starlark `int`), and [`to_data`] writes it, for an item's free-form
+//! `data`, which the extraction's writer then writes with its numbers exact. Everything else (options, inputs, stage
+//! names, an item's ID and label) is literal: [`literal_to_starlark`] and [`to_json`].
 
 use anyhow::{Result, anyhow, bail};
 use num_bigint::BigInt;
@@ -24,6 +28,17 @@ pub fn to_starlark<'v>(heap: Heap<'v>, json: &Json) -> Value<'v> {
         Json::Array(items) => heap.alloc(AllocList(items.iter().map(|item| to_starlark(heap, item)))),
         Json::Object(map) => heap.alloc(AllocDict(map.iter().map(|(key, value)| (key.as_str(), to_starlark(heap, value))))),
     }
+}
+
+/// `json`, literal JSON such as a definition's inputs, as a Starlark value: every string as it is.
+pub fn literal_to_starlark<'v>(heap: Heap<'v>, json: &Json) -> Value<'v> {
+    to_starlark(heap, &parsed(json))
+}
+
+/// `json`, literal JSON, in the form [`numbers::parse`] reads, which an item's `data` holds: a string that starts with
+/// the integer mark gets a second one.
+pub fn parsed(json: &Json) -> Json {
+    numbers::parse(&json.to_string()).unwrap_or_else(|_| json.clone())
 }
 
 /// A JSON number as a Starlark `int` when it's a whole number, else a `float`.
@@ -49,10 +64,22 @@ fn string_value<'v>(heap: Heap<'v>, json: &Json) -> Value<'v> {
     }
 }
 
-/// `value` as JSON, failing, naming `what`, on a value JSON can't hold (a function, a dict with a non-string key).
+/// `value` as literal JSON, failing, naming `what`, on a value JSON can't hold (a function, a dict with a non-string
+/// key).
 pub fn to_json(value: Value<'_>, what: &str) -> Result<Json> {
-    json_value(value)
-        .map_err(|error| anyhow!("{what} must be JSON-shaped (None, bools, numbers, strings, lists and dicts with string keys): {error}"))
+    value.to_json_value().map_err(|error| shapeless(what, &error))
+}
+
+/// `value` as an item's free-form `data` holds it, in the form [`numbers::parse`] reads, so the extraction's writer
+/// writes it as the script made it: an `int` past 64 bits as an exact number. Fails, naming `what`, on a value JSON
+/// can't hold.
+pub fn to_data(value: Value<'_>, what: &str) -> Result<Json> {
+    json_value(value).map_err(|error| shapeless(what, &error))
+}
+
+/// That `what` isn't a value JSON holds.
+fn shapeless(what: &str, error: &anyhow::Error) -> anyhow::Error {
+    anyhow!("{what} must be JSON-shaped (None, bools, numbers, strings, lists and dicts with string keys): {error}")
 }
 
 /// `value` as JSON as [`numbers::parse`] would read it, so the extraction's writer writes it as the script made it.

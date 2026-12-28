@@ -15,10 +15,13 @@ use crate::{Options, collect, options};
 use allocative::Allocative;
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Diagnostic, relationship};
-use projections_extractor_starlark::{Binding, Composed, Runtime, builtin_stage, compose, new_pipeline, to_json, to_starlark};
+use projections_extractor_starlark::{
+    Binding, Composed, Runtime, builtin_stage, compose, new_pipeline, parsed, to_data, to_json, to_starlark,
+};
 use starlark::any::ProvidesStaticType;
 use starlark::environment::{GlobalsBuilder, Methods, MethodsBuilder};
 use starlark::eval::Evaluator;
+use starlark::values::dict::DictRef;
 use starlark::values::list::UnpackList;
 use starlark::values::none::{NoneOr, NoneType};
 use starlark::values::{Heap, NoSerialize, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
@@ -335,7 +338,9 @@ fn context_methods(builder: &mut MethodsBuilder) {
         if name.is_empty() {
             bail!("An attribute's name is a nonempty string");
         }
-        host.api.attribute(id, name, value);
+        // An attribute's value is data, which holds strings as a parsed document's are.
+        let value = parsed(&Json::from(value));
+        host.api.attribute(id, name, value.as_str().unwrap_or_default());
         Ok(NoneType)
     }
 
@@ -348,7 +353,15 @@ fn context_methods(builder: &mut MethodsBuilder) {
         #[starlark(require = named, default = UnpackList::default())] evidence_from: UnpackList<String>,
         eval: &mut Evaluator<'v, '_, '_>,
     ) -> anyhow::Result<NoneType> {
+        // Its `data` is free-form data, which the writer writes with its numbers exact; the rest is literal.
+        let data = DictRef::from_value(entity)
+            .and_then(|fields| fields.get_str("data"))
+            .map(|data| to_data(data, "add's entity's data"))
+            .transpose()?;
         let mut entity = to_json(entity, "add's entity")?;
+        if let (Some(data), Some(fields)) = (data, entity.as_object_mut()) {
+            fields.insert("data".into(), data);
+        }
         let evidence = script_evidence(eval)?;
         let host = host(eval)?;
         let Some(fields) = entity.as_object_mut() else {

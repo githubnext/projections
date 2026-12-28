@@ -372,3 +372,39 @@ def limits(context):
     // A document's own string that starts with the mark is read and written as it wrote it.
     assert_eq!(limit["data"]["tag"], "\u{E000}123");
 }
+
+#[test]
+fn literal_values_a_script_reads_and_writes_stay_as_written() {
+    // A definition's inputs are literal: a string that starts with the integer mark is a string, never a number.
+    let marked = "\u{E000}123";
+    let source = r#"load("@projections/openapi", "openapi")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    if type(inputs["marker"]) != "string" or len(inputs["marker"]) != 4:
+        fail("inputs.marker changed: " + repr(inputs["marker"]))
+    marker = inputs["marker"]
+    def mark(context):
+        for operation in context.declarations(kind = "operation"):
+            context.attribute(operation["id"], "marker", marker)
+            context.add({"id": "marker:" + operation["id"], "kind": "marker", "label": marker, "data": {"marker": marker}})
+    return openapi.defaults(options).after(openapi.OPERATIONS, stage("acme/marker", mark))
+"#;
+    let (extraction, _) = scripted(&extend_document(), source, json!({"marker": marked}));
+    let extraction = extraction.unwrap();
+    let added = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["kind"] == "marker")
+        .unwrap_or_else(|| panic!("nothing added in {:?}", ids(&extraction)));
+    assert_eq!(added["label"], marked);
+    assert_eq!(added["data"]["marker"], marked);
+    let operation = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["kind"] == "operation")
+        .unwrap();
+    assert_eq!(attribute(operation, "marker"), Some(marked));
+}

@@ -1,7 +1,7 @@
 //! The values a script composes: a stage, named, that runs a script function or is one of the built-in's own; and a
 //! pipeline of them, with `before`, `after`, `replace` and `without` as the SDKs have them.
 
-use crate::convert::to_starlark;
+use crate::convert::literal_to_starlark;
 use allocative::Allocative;
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::pipeline::{self, Plain};
@@ -213,7 +213,7 @@ fn pipeline_methods(builder: &mut MethodsBuilder) {
     /// The stages' names, in the order they run.
     fn names<'v>(this: Value<'v>, heap: Heap<'v>) -> anyhow::Result<Value<'v>> {
         let names = serde_json::json!(unpack(this)?.names());
-        Ok(to_starlark(heap, &names))
+        Ok(literal_to_starlark(heap, &names))
     }
 }
 

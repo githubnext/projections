@@ -4134,3 +4134,17 @@ fn a_failing_script_points_at_its_line() {
     assert!(error.contains("scripts/api.star:9"), "{error}");
     assert!(error.contains("acme/internal"), "{error}");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_script_is_refused_so_its_target_cant_change_behind_the_digest() {
+    let root = scripted_repository("False");
+    fs::rename(root.path().join("scripts/api.star"), root.path().join("scripts/real.star")).unwrap();
+    std::os::unix::fs::symlink("real.star", root.path().join("scripts/api.star")).unwrap();
+    let head = commit(root.path());
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    for revision in [head.as_str(), "working-tree"] {
+        let error = format!("{:#}", runner.show("api", revision, None).unwrap_err());
+        assert!(error.contains("must be a regular file"), "{revision}: {error}");
+    }
+}

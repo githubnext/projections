@@ -18,6 +18,12 @@ impl Runner {
         let script = extractors::script(definition).context("Missing extractor.script")?;
         let resolved = crate::project::resolve(script).with_context(|| format!("Extractor script {script} leaves the repository"))?;
         program.require_materialized(&resolved, "Extractor script")?;
+        // The definition digest hashes a symlink's target path, not what it points to, so a symlinked script could
+        // change without changing the digest or the cache key.
+        ensure!(
+            program.is_regular(&resolved),
+            "Extractor script {script} must be a regular file, not a symlink"
+        );
         let mut argv = extractors::command(self, builtin)?;
         argv.extend(["--script".to_owned(), placement.cwd.join(&resolved).to_string_lossy().into_owned()]);
         Ok(argv)

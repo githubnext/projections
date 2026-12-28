@@ -4,7 +4,7 @@
 use crate::constants::{
     BINDING, COMPOSITION, DERIVED, ENTRY, EVIDENCE_KIND, MAX_CALL_DEPTH, MAX_TICKS, MODULE_PREFIX, SDK_MODULE, VERSION_SEPARATOR,
 };
-use crate::convert::to_starlark;
+use crate::convert::literal_to_starlark;
 use crate::failure::{Code, failure, located};
 use crate::values::{BuiltinStage, Pipeline, Stage, sdk_globals};
 use anyhow::{Result, anyhow};
@@ -264,7 +264,7 @@ pub fn compose(script: &Script, binding: &Binding, options: &Json, inputs: &Json
             )
         })?;
         let heap = module.heap();
-        let arguments = [to_starlark(heap, options), to_starlark(heap, inputs)];
+        let arguments = [literal_to_starlark(heap, options), literal_to_starlark(heap, inputs)];
         let mut eval = Evaluator::new(&module);
         runtime.limit(&mut eval)?;
         let composed = eval.eval_function(entry, &arguments, &[]);

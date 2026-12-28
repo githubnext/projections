@@ -159,7 +159,7 @@ mod tests {
             definition_revision: None,
             renderer_bundle: Some(bundle.path().to_path_buf()),
             withhold,
-            seed: None,
+            theme: None,
             target: Target::File,
         };
         assert!(carries_custom(&request(&document, None)).unwrap());

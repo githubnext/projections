@@ -668,7 +668,7 @@ test("a pull request artifact's renderer shares the page script's fonts, and its
     .toBe(true)
 })
 
-test.describe('an --html page with a theme seed', () => {
+test.describe('an --html page with a theme', () => {
   /** A seed in both color modes, each told apart by its surface and text, with a family every browser has. */
   const seed = {
     light: {background: '#f7f6f3', text: '#2f2e2b', muted: '#75736d', border: '#e4e2dd', accent: '#c96442', sans: 'Georgia, serif'},
@@ -738,7 +738,7 @@ test.describe('an --html page with a theme seed', () => {
     expect(errors).toEqual([])
   })
 
-  test("a seed in its URL overrides the written one, mode by mode, and one that isn't valid is ignored", async ({page: tab}) => {
+  test("a theme in its URL overrides the written one, mode by mode, and one that isn't valid is ignored", async ({page: tab}) => {
     const linked = {dark: {background: '#000000', text: '#f5f5f5', accent: '#346bf1'}}
     await tab.emulateMedia({colorScheme: 'dark'})
     await tab.goto(`${pathToFileURL(seeded).href}?theme=${encodeURIComponent(JSON.stringify(linked))}`)
@@ -752,6 +752,11 @@ test.describe('an --html page with a theme seed', () => {
     await tab.goto(`${pathToFileURL(seeded).href}?theme=${encodeURIComponent('{"dark": {"background": "url(x)"}}')}`)
     await tab.emulateMedia({colorScheme: 'dark'})
     await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(31, 30, 28)')
+    // A built-in theme's name covers both modes: GitHub's dark default background, `bgColor-default`, over the seed's.
+    await tab.goto(`${pathToFileURL(seeded).href}?theme=github`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(13, 17, 23)')
+    await tab.emulateMedia({colorScheme: 'light'})
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(255, 255, 255)')
   })
 
   test("a framing page's theme message overrides the seed's color mode and colors, keeping its families", async ({page: tab}) => {

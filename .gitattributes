@@ -4,3 +4,5 @@
 
 # A fixture whose CRLF line endings and byte order mark are the case under test.
 packages/extractors/code-statistics/tests/fixtures/polyglot/repo/web/bom.js -text
+# A structure.sql dump whose CRLF line endings are the case under test.
+packages/extractors/rails-schema/tests/fixtures/repositories/sql-crlf/db/structure.sql -text

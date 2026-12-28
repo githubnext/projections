@@ -1,0 +1,1 @@
+The snapshot inputs.snapshot names isn't a database extraction: export it again. First: Exported extraction must have protocolVersion 0, schema database/v0, entities and relationships

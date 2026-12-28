@@ -1,0 +1,33 @@
+db/schema.rb:6: not a schema declaration Projections reads: create_schema "billing"
+db/schema.rb:7: not a schema declaration Projections reads: execute "CREATE SEQUENCE shared_seq"
+db/schema.rb:8: not a schema declaration Projections reads: execute <<~SQL
+db/schema.rb:12: not a schema declaration Projections reads: create_function :touch_updated_at, sql_definition: <<-'SQL'
+db/schema.rb:20: not a schema declaration Projections reads: t.string "kind" unless ENV["NO_KIND"]
+db/schema.rb:21: not a schema declaration Projections reads: t.string "color" if ENV["WITH_COLOR"]
+db/schema.rb:24: not a schema declaration Projections reads: t.column :size
+db/schema.rb:25: not a schema declaration Projections reads: t.string
+db/schema.rb:26: not a schema declaration Projections reads: t.string *%w[a b]
+db/schema.rb:27: not a schema declaration Projections reads: t.string "dynamic_#{1}"
+db/schema.rb:28: not a schema declaration Projections reads: other.string "elsewhere"
+db/schema.rb:29: not a schema declaration Projections reads: t.index
+db/schema.rb:31: not a schema declaration Projections reads: t.check_constraint
+db/schema.rb:32: not a schema declaration Projections reads: t.foreign_key
+db/schema.rb:33: not a schema declaration Projections reads: t.unique_constraint
+db/schema.rb:38: not a schema declaration Projections reads: create_table with a computed name
+db/schema.rb:47: not a schema declaration Projections reads: if Rails.env.production?
+db/schema.rb:56: not a schema declaration Projections reads: create_table "local_only" unless ENV["CI"]
+db/schema.rb:58: not a schema declaration Projections reads: case ENV["DB"]
+db/schema.rb:62: not a schema declaration Projections reads: def self.helper
+db/schema.rb:66: not a schema declaration Projections reads: [1, 2].each do |n|
+db/schema.rb:70: not a schema declaration Projections reads: x = 1
+db/schema.rb:71: not a schema declaration Projections reads: ActiveRecord::Base.connection.execute("SELECT 1")
+db/schema.rb:72: not a schema declaration Projections reads: create_trigger("widgets_touch", generated: true, compatibility: 1).
+db/schema.rb:77: not a schema declaration Projections reads: add_index "nowhere", ["id"]
+db/schema.rb:79: not a schema declaration Projections reads: add_index "widgets"
+db/schema.rb:80: not a schema declaration Projections reads: add_check_constraint "nowhere", "1 = 1"
+db/schema.rb:81: not a schema declaration Projections reads: add_check_constraint "widgets"
+db/schema.rb:82: not a schema declaration Projections reads: add_foreign_key "widgets"
+db/schema.rb:83: not a schema declaration Projections reads: add_foreign_key "widgets", "gadgets", column: some_column
+db/schema.rb:84: not a schema declaration Projections reads: create_enum "status"
+db/schema.rb:87: not a schema declaration Projections reads: enable_extension
+db/schema.rb:88: not a schema declaration Projections reads: create_view

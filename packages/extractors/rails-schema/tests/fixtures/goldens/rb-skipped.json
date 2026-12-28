@@ -1,0 +1,1011 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "values": [
+          "happy",
+          "sad"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 85
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "enum:mood",
+      "kind": "enum",
+      "label": "mood"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "values": [
+          "low",
+          "high"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "enum:level",
+      "kind": "enum",
+      "label": "level"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/widgets",
+      "kind": "table",
+      "label": "widgets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/widgets",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fwidgets/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/widgets",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fwidgets/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 3,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/widgets",
+        "type": "datetime(3)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fwidgets/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 3,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/widgets",
+        "type": "datetime(3)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fwidgets/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/widgets",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fwidgets/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "databaseName": "index_widgets_on_name",
+        "table": "table:/widgets",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fwidgets/unique/index_widgets_on_name",
+      "kind": "constraint",
+      "label": "index_widgets_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": null,
+        "expression": "a",
+        "table": "table:/widgets",
+        "type": "exclusion"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fwidgets/exclusion/a",
+      "kind": "constraint",
+      "label": "exclusion (a)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "kind"
+        ],
+        "databaseName": "index_widgets_on_kind",
+        "table": "table:/widgets",
+        "type": "index",
+        "where": "kind IS NOT NULL"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fwidgets/index/index_widgets_on_kind",
+      "kind": "constraint",
+      "label": "index_widgets_on_kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/gadgets",
+      "kind": "table",
+      "label": "gadgets"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "string",
+        "table": "table:/gadgets",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fgadgets/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/gadgets",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fgadgets/widget_id",
+      "kind": "column",
+      "label": "widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/gadgets",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fgadgets/owner_type",
+      "kind": "column",
+      "label": "owner_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/gadgets",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fgadgets/owner_id",
+      "kind": "column",
+      "label": "owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/gadgets",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fgadgets/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "widget_id"
+        ],
+        "databaseName": "index_gadgets_on_widget_id",
+        "table": "table:/gadgets",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fgadgets/unique/index_gadgets_on_widget_id",
+      "kind": "constraint",
+      "label": "index_gadgets_on_widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "view:/plain_view",
+      "kind": "view",
+      "label": "plain_view"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "widget_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/gadgets",
+        "target": "table:/widgets",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fgadgets/foreign-key/%5B%22widget_id%22%5D/table%3A%2Fwidgets",
+      "kind": "constraint",
+      "label": "foreign-key (widget_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/schema.rb, read by Projections",
+    "extensions": [
+      {
+        "name": "plpgsql",
+        "source": "db/schema.rb"
+      }
+    ],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [
+      {
+        "format": "7.2",
+        "source": "db/schema.rb",
+        "version": "20240801000000"
+      }
+    ],
+    "skipped": [
+      {
+        "line": 6,
+        "source": "db/schema.rb",
+        "text": "create_schema \"billing\""
+      },
+      {
+        "line": 7,
+        "source": "db/schema.rb",
+        "text": "execute \"CREATE SEQUENCE shared_seq\""
+      },
+      {
+        "line": 8,
+        "source": "db/schema.rb",
+        "text": "execute <<~SQL"
+      },
+      {
+        "line": 12,
+        "source": "db/schema.rb",
+        "text": "create_function :touch_updated_at, sql_definition: <<-'SQL'"
+      },
+      {
+        "line": 20,
+        "source": "db/schema.rb",
+        "text": "t.string \"kind\" unless ENV[\"NO_KIND\"]"
+      },
+      {
+        "line": 21,
+        "source": "db/schema.rb",
+        "text": "t.string \"color\" if ENV[\"WITH_COLOR\"]"
+      },
+      {
+        "line": 24,
+        "source": "db/schema.rb",
+        "text": "t.column :size"
+      },
+      {
+        "line": 25,
+        "source": "db/schema.rb",
+        "text": "t.string"
+      },
+      {
+        "line": 26,
+        "source": "db/schema.rb",
+        "text": "t.string *%w[a b]"
+      },
+      {
+        "line": 27,
+        "source": "db/schema.rb",
+        "text": "t.string \"dynamic_#{1}\""
+      },
+      {
+        "line": 28,
+        "source": "db/schema.rb",
+        "text": "other.string \"elsewhere\""
+      },
+      {
+        "line": 29,
+        "source": "db/schema.rb",
+        "text": "t.index"
+      },
+      {
+        "line": 31,
+        "source": "db/schema.rb",
+        "text": "t.check_constraint"
+      },
+      {
+        "line": 32,
+        "source": "db/schema.rb",
+        "text": "t.foreign_key"
+      },
+      {
+        "line": 33,
+        "source": "db/schema.rb",
+        "text": "t.unique_constraint"
+      },
+      {
+        "line": 38,
+        "source": "db/schema.rb",
+        "text": "create_table with a computed name"
+      },
+      {
+        "line": 47,
+        "source": "db/schema.rb",
+        "text": "if Rails.env.production?"
+      },
+      {
+        "line": 56,
+        "source": "db/schema.rb",
+        "text": "create_table \"local_only\" unless ENV[\"CI\"]"
+      },
+      {
+        "line": 58,
+        "source": "db/schema.rb",
+        "text": "case ENV[\"DB\"]"
+      },
+      {
+        "line": 62,
+        "source": "db/schema.rb",
+        "text": "def self.helper"
+      },
+      {
+        "line": 66,
+        "source": "db/schema.rb",
+        "text": "[1, 2].each do |n|"
+      },
+      {
+        "line": 70,
+        "source": "db/schema.rb",
+        "text": "x = 1"
+      },
+      {
+        "line": 71,
+        "source": "db/schema.rb",
+        "text": "ActiveRecord::Base.connection.execute(\"SELECT 1\")"
+      },
+      {
+        "line": 72,
+        "source": "db/schema.rb",
+        "text": "create_trigger(\"widgets_touch\", generated: true, compatibility: 1)."
+      },
+      {
+        "line": 77,
+        "source": "db/schema.rb",
+        "text": "add_index \"nowhere\", [\"id\"]"
+      },
+      {
+        "line": 79,
+        "source": "db/schema.rb",
+        "text": "add_index \"widgets\""
+      },
+      {
+        "line": 80,
+        "source": "db/schema.rb",
+        "text": "add_check_constraint \"nowhere\", \"1 = 1\""
+      },
+      {
+        "line": 81,
+        "source": "db/schema.rb",
+        "text": "add_check_constraint \"widgets\""
+      },
+      {
+        "line": 82,
+        "source": "db/schema.rb",
+        "text": "add_foreign_key \"widgets\""
+      },
+      {
+        "line": 83,
+        "source": "db/schema.rb",
+        "text": "add_foreign_key \"widgets\", \"gadgets\", column: some_column"
+      },
+      {
+        "line": 84,
+        "source": "db/schema.rb",
+        "text": "create_enum \"status\""
+      },
+      {
+        "line": 87,
+        "source": "db/schema.rb",
+        "text": "enable_extension"
+      },
+      {
+        "line": 88,
+        "source": "db/schema.rb",
+        "text": "create_view"
+      }
+    ],
+    "sources": [
+      "db/schema.rb"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/column%3Atable%253A%252Fwidgets%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fwidgets/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/column%3Atable%253A%252Fwidgets%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fwidgets/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/column%3Atable%253A%252Fwidgets%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fwidgets/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/column%3Atable%253A%252Fwidgets%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fwidgets/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/constraint%3Atable%253A%252Fwidgets%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fwidgets/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fwidgets/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fwidgets%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fwidgets%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fwidgets/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/constraint%3Atable%253A%252Fwidgets%2Funique%2Findex_widgets_on_name/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fwidgets/unique/index_widgets_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fwidgets/unique/index_widgets_on_name",
+      "id": "constrains:constraint%3Atable%253A%252Fwidgets%2Funique%2Findex_widgets_on_name/column%3Atable%253A%252Fwidgets%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fwidgets/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/constraint%3Atable%253A%252Fwidgets%2Fexclusion%2Fa/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fwidgets/exclusion/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/widgets",
+      "id": "contains:table%3A%2Fwidgets/constraint%3Atable%253A%252Fwidgets%2Findex%2Findex_widgets_on_kind/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fwidgets/index/index_widgets_on_kind"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/gadgets",
+      "id": "contains:table%3A%2Fgadgets/column%3Atable%253A%252Fgadgets%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fgadgets/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/gadgets",
+      "id": "contains:table%3A%2Fgadgets/column%3Atable%253A%252Fgadgets%2Fwidget_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fgadgets/widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/gadgets",
+      "id": "contains:table%3A%2Fgadgets/column%3Atable%253A%252Fgadgets%2Fowner_type/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fgadgets/owner_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/gadgets",
+      "id": "contains:table%3A%2Fgadgets/column%3Atable%253A%252Fgadgets%2Fowner_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fgadgets/owner_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/gadgets",
+      "id": "contains:table%3A%2Fgadgets/constraint%3Atable%253A%252Fgadgets%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fgadgets/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fgadgets/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fgadgets%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fgadgets%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fgadgets/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/gadgets",
+      "id": "contains:table%3A%2Fgadgets/constraint%3Atable%253A%252Fgadgets%2Funique%2Findex_gadgets_on_widget_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fgadgets/unique/index_gadgets_on_widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fgadgets/unique/index_gadgets_on_widget_id",
+      "id": "constrains:constraint%3Atable%253A%252Fgadgets%2Funique%2Findex_gadgets_on_widget_id/column%3Atable%253A%252Fgadgets%2Fwidget_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fgadgets/widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/gadgets",
+      "id": "contains:table%3A%2Fgadgets/constraint%3Atable%253A%252Fgadgets%2Fforeign-key%2F%255B%2522widget_id%2522%255D%2Ftable%253A%252Fwidgets/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fgadgets/foreign-key/%5B%22widget_id%22%5D/table%3A%2Fwidgets"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fgadgets/foreign-key/%5B%22widget_id%22%5D/table%3A%2Fwidgets",
+      "id": "references:constraint%3Atable%253A%252Fgadgets%2Fforeign-key%2F%255B%2522widget_id%2522%255D%2Ftable%253A%252Fwidgets/table%3A%2Fwidgets/",
+      "kind": "references",
+      "to": "table:/widgets"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fgadgets/foreign-key/%5B%22widget_id%22%5D/table%3A%2Fwidgets",
+      "id": "constrains:constraint%3Atable%253A%252Fgadgets%2Fforeign-key%2F%255B%2522widget_id%2522%255D%2Ftable%253A%252Fwidgets/column%3Atable%253A%252Fgadgets%2Fwidget_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fgadgets/widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fgadgets/widget_id",
+      "id": "foreign-key:column%3Atable%253A%252Fgadgets%2Fwidget_id/column%3Atable%253A%252Fwidgets%2Fid/constraint%3Atable%253A%252Fgadgets%2Fforeign-key%2F%255B%2522widget_id%2522%255D%2Ftable%253A%252Fwidgets",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fwidgets/id"
+    }
+  ],
+  "schema": "database/v0"
+}

@@ -1,0 +1,1 @@
+A structure.sql doesn't parse as SQL: fix it, or dump the schema again. First: db/structure.sql:2: Unterminated string literal

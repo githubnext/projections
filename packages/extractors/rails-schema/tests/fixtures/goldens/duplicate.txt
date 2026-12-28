@@ -1,0 +1,1 @@
+A schema file declares the same table, column, index or constraint twice: fix the schema, or dump it again. First: db/schema.rb:4: declares column:table%3A%2Fa/x more than once

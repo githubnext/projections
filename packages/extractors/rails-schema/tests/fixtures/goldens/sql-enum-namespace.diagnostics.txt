@@ -1,0 +1,1 @@
+db/structure.sql:1: not a schema declaration Projections reads: CREATE SCHEMA billing;

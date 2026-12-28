@@ -1,0 +1,580 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/parts",
+      "kind": "table",
+      "label": "parts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/parts",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fparts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "1",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "INT(11) UNSIGNED ZEROFILL",
+        "table": "table:/parts",
+        "type": "INT(11) UNSIGNED ZEROFILL",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fparts/widget_id",
+      "kind": "column",
+      "label": "widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/parts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fparts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "widget_id"
+        ],
+        "databaseName": "widget_id",
+        "table": "table:/parts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fparts/index/widget_id",
+      "kind": "constraint",
+      "label": "widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "widget_id",
+          "id"
+        ],
+        "databaseName": "index_parts_on_widget_id_and_id",
+        "table": "table:/parts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fparts/index/index_parts_on_widget_id_and_id",
+      "kind": "constraint",
+      "label": "index_parts_on_widget_id_and_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/odd",
+      "kind": "table",
+      "label": "odd"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "integer",
+        "table": "table:/odd",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fodd/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/odd",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fodd/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "widget_id"
+        ],
+        "name": "parts_ibfk_1",
+        "references": [
+          "id"
+        ],
+        "table": "table:/parts",
+        "target": "table:/widgets",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fparts/foreign-key/%5B%22widget_id%22%5D/table%3A%2Fwidgets",
+      "kind": "constraint",
+      "label": "foreign-key (widget_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "name": "parts_self_fk",
+        "references": [
+          "id"
+        ],
+        "table": "table:/parts",
+        "target": "table:/parts",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fparts/foreign-key/%5B%22id%22%5D/table%3A%2Fparts",
+      "kind": "constraint",
+      "label": "foreign-key (id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's.",
+      "db/structure.sql: 3 statements aren't read (1 ALTER TABLE, 1 CREATE TABLE, 1 CREATE DATABASE); metadata.skipped lists each."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "mysql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": "20210101000000"
+      }
+    ],
+    "skipped": [
+      {
+        "line": 7,
+        "source": "db/structure.sql",
+        "text": "CREATE DATABASE /*!32312 IF NOT EXISTS*/ `legacy` /*!40100 DEFAULT CHARACTER SET utf8mb4 */;"
+      },
+      {
+        "line": 11,
+        "source": "db/structure.sql",
+        "text": "CREATE TABLE IF NOT EXISTS `widgets` ("
+      },
+      {
+        "line": 37,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE `parts` ADD COLUMN `extra` int;"
+      }
+    ],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parts",
+      "id": "contains:table%3A%2Fparts/column%3Atable%253A%252Fparts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fparts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parts",
+      "id": "contains:table%3A%2Fparts/column%3Atable%253A%252Fparts%2Fwidget_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fparts/widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parts",
+      "id": "contains:table%3A%2Fparts/constraint%3Atable%253A%252Fparts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fparts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fparts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fparts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fparts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fparts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parts",
+      "id": "contains:table%3A%2Fparts/constraint%3Atable%253A%252Fparts%2Findex%2Fwidget_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fparts/index/widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fparts/index/widget_id",
+      "id": "constrains:constraint%3Atable%253A%252Fparts%2Findex%2Fwidget_id/column%3Atable%253A%252Fparts%2Fwidget_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fparts/widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parts",
+      "id": "contains:table%3A%2Fparts/constraint%3Atable%253A%252Fparts%2Findex%2Findex_parts_on_widget_id_and_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fparts/index/index_parts_on_widget_id_and_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fparts/index/index_parts_on_widget_id_and_id",
+      "id": "constrains:constraint%3Atable%253A%252Fparts%2Findex%2Findex_parts_on_widget_id_and_id/column%3Atable%253A%252Fparts%2Fwidget_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fparts/widget_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fparts/index/index_parts_on_widget_id_and_id",
+      "id": "constrains:constraint%3Atable%253A%252Fparts%2Findex%2Findex_parts_on_widget_id_and_id/column%3Atable%253A%252Fparts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fparts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/odd",
+      "id": "contains:table%3A%2Fodd/column%3Atable%253A%252Fodd%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fodd/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/odd",
+      "id": "contains:table%3A%2Fodd/constraint%3Atable%253A%252Fodd%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fodd/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fodd/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fodd%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fodd%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fodd/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parts",
+      "id": "contains:table%3A%2Fparts/constraint%3Atable%253A%252Fparts%2Fforeign-key%2F%255B%2522widget_id%2522%255D%2Ftable%253A%252Fwidgets/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fparts/foreign-key/%5B%22widget_id%22%5D/table%3A%2Fwidgets"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/parts",
+      "id": "contains:table%3A%2Fparts/constraint%3Atable%253A%252Fparts%2Fforeign-key%2F%255B%2522id%2522%255D%2Ftable%253A%252Fparts/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fparts/foreign-key/%5B%22id%22%5D/table%3A%2Fparts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fparts/foreign-key/%5B%22id%22%5D/table%3A%2Fparts",
+      "id": "references:constraint%3Atable%253A%252Fparts%2Fforeign-key%2F%255B%2522id%2522%255D%2Ftable%253A%252Fparts/table%3A%2Fparts/",
+      "kind": "references",
+      "to": "table:/parts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fparts/foreign-key/%5B%22id%22%5D/table%3A%2Fparts",
+      "id": "constrains:constraint%3Atable%253A%252Fparts%2Fforeign-key%2F%255B%2522id%2522%255D%2Ftable%253A%252Fparts/column%3Atable%253A%252Fparts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fparts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fparts/id",
+      "id": "foreign-key:column%3Atable%253A%252Fparts%2Fid/column%3Atable%253A%252Fparts%2Fid/constraint%3Atable%253A%252Fparts%2Fforeign-key%2F%255B%2522id%2522%255D%2Ftable%253A%252Fparts",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fparts/id"
+    }
+  ],
+  "schema": "database/v0"
+}

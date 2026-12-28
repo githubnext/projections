@@ -1,0 +1,2 @@
+db/structure.sql:59: not a schema declaration Projections reads: CREATE TRIGGER books_touch AFTER UPDATE ON books BEGIN UPDATE books SET updated_at = CURRENT_TIMESTAMP WHERE id = NEW.id; END;
+db/structure.sql:59: not a schema declaration Projections reads: END;

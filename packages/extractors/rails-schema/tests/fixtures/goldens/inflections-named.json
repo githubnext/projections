@@ -1,0 +1,2465 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/people",
+      "kind": "table",
+      "label": "people"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/people",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fpeople/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/people",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fpeople/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/people",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/oxen",
+      "kind": "table",
+      "label": "oxen"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/oxen",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Foxen/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/oxen",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Foxen/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/oxen",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Foxen/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/fish",
+      "kind": "table",
+      "label": "fish"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/fish",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Ffish/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/fish",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Ffish/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/fish",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Ffish/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/cacti",
+      "kind": "table",
+      "label": "cacti"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/cacti",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fcacti/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/cacti",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fcacti/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/cacti",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcacti/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/equipment",
+      "kind": "table",
+      "label": "equipment"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/equipment",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fequipment/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/equipment",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fequipment/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/equipment",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fequipment/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/categories",
+      "kind": "table",
+      "label": "categories"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/categories",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fcategories/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/categories",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fcategories/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/categories",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcategories/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/assignments",
+      "kind": "table",
+      "label": "assignments"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/person_id",
+      "kind": "column",
+      "label": "person_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/ox_id",
+      "kind": "column",
+      "label": "ox_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/fish_id",
+      "kind": "column",
+      "label": "fish_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/cactus_id",
+      "kind": "column",
+      "label": "cactus_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/equipment_id",
+      "kind": "column",
+      "label": "equipment_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/category_id",
+      "kind": "column",
+      "label": "category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/address_id",
+      "kind": "column",
+      "label": "address_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/status_id",
+      "kind": "column",
+      "label": "status_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/assignments",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fassignments/mouse_id",
+      "kind": "column",
+      "label": "mouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/assignments",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "address_id"
+        ],
+        "databaseName": "index_assignments_on_address_id",
+        "table": "table:/assignments",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/index/index_assignments_on_address_id",
+      "kind": "constraint",
+      "label": "index_assignments_on_address_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "status_id"
+        ],
+        "databaseName": "index_assignments_on_status_id",
+        "table": "table:/assignments",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/index/index_assignments_on_status_id",
+      "kind": "constraint",
+      "label": "index_assignments_on_status_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "mouse_id"
+        ],
+        "databaseName": "index_assignments_on_mouse_id",
+        "table": "table:/assignments",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/index/index_assignments_on_mouse_id",
+      "kind": "constraint",
+      "label": "index_assignments_on_mouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "status_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/statuses",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22status_id%22%5D/table%3A%2Fstatuses",
+      "kind": "constraint",
+      "label": "foreign-key (status_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "mouse_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/mice",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22mouse_id%22%5D/table%3A%2Fmice",
+      "kind": "constraint",
+      "label": "foreign-key (mouse_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "person_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/people",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22person_id%22%5D/table%3A%2Fpeople",
+      "kind": "constraint",
+      "label": "foreign-key (person_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ox_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/oxen",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22ox_id%22%5D/table%3A%2Foxen",
+      "kind": "constraint",
+      "label": "foreign-key (ox_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "fish_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/fish",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22fish_id%22%5D/table%3A%2Ffish",
+      "kind": "constraint",
+      "label": "foreign-key (fish_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "cactus_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/cacti",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti",
+      "kind": "constraint",
+      "label": "foreign-key (cactus_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "equipment_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/equipment",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22equipment_id%22%5D/table%3A%2Fequipment",
+      "kind": "constraint",
+      "label": "foreign-key (equipment_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "category_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/categories",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories",
+      "kind": "constraint",
+      "label": "foreign-key (category_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "address_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/addresses",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22address_id%22%5D/table%3A%2Faddresses",
+      "kind": "constraint",
+      "label": "foreign-key (address_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "analysis_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/analyses",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22analysis_id%22%5D/table%3A%2Fanalyses",
+      "kind": "constraint",
+      "label": "foreign-key (analysis_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "matrix_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/matrices",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22matrix_id%22%5D/table%3A%2Fmatrices",
+      "kind": "constraint",
+      "label": "foreign-key (matrix_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "database_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/databases",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22database_id%22%5D/table%3A%2Fdatabases",
+      "kind": "constraint",
+      "label": "foreign-key (database_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "child_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/children",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 41
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22child_id%22%5D/table%3A%2Fchildren",
+      "kind": "constraint",
+      "label": "foreign-key (child_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "wolf_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/assignments",
+        "target": "table:/billing.wolves",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fassignments/foreign-key/%5B%22wolf_id%22%5D/table%3A%2Fbilling.wolves",
+      "kind": "constraint",
+      "label": "foreign-key (wolf_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/schema.rb, read by Projections",
+    "extensions": [],
+    "framework": "rails",
+    "inflections": "config/initializers/inflections.rb",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [
+      {
+        "format": "7.1",
+        "source": "db/schema.rb",
+        "version": "20240101000000"
+      }
+    ],
+    "skipped": [],
+    "sources": [
+      "db/schema.rb"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/column%3Atable%253A%252Fpeople%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpeople/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/column%3Atable%253A%252Fpeople%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fpeople/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/people",
+      "id": "contains:table%3A%2Fpeople/constraint%3Atable%253A%252Fpeople%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fpeople/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fpeople%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fpeople%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fpeople/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/oxen",
+      "id": "contains:table%3A%2Foxen/column%3Atable%253A%252Foxen%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Foxen/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/oxen",
+      "id": "contains:table%3A%2Foxen/column%3Atable%253A%252Foxen%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Foxen/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/oxen",
+      "id": "contains:table%3A%2Foxen/constraint%3Atable%253A%252Foxen%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Foxen/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Foxen/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Foxen%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Foxen%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Foxen/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/fish",
+      "id": "contains:table%3A%2Ffish/column%3Atable%253A%252Ffish%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ffish/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/fish",
+      "id": "contains:table%3A%2Ffish/column%3Atable%253A%252Ffish%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ffish/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/fish",
+      "id": "contains:table%3A%2Ffish/constraint%3Atable%253A%252Ffish%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Ffish/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Ffish/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Ffish%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Ffish%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Ffish/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/cacti",
+      "id": "contains:table%3A%2Fcacti/column%3Atable%253A%252Fcacti%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcacti/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/cacti",
+      "id": "contains:table%3A%2Fcacti/column%3Atable%253A%252Fcacti%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcacti/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/cacti",
+      "id": "contains:table%3A%2Fcacti/constraint%3Atable%253A%252Fcacti%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcacti/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcacti/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcacti%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fcacti%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcacti/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/equipment",
+      "id": "contains:table%3A%2Fequipment/column%3Atable%253A%252Fequipment%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fequipment/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/equipment",
+      "id": "contains:table%3A%2Fequipment/column%3Atable%253A%252Fequipment%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fequipment/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/equipment",
+      "id": "contains:table%3A%2Fequipment/constraint%3Atable%253A%252Fequipment%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fequipment/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fequipment/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fequipment%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fequipment%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fequipment/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/column%3Atable%253A%252Fcategories%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcategories/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/column%3Atable%253A%252Fcategories%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcategories/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/categories",
+      "id": "contains:table%3A%2Fcategories/constraint%3Atable%253A%252Fcategories%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcategories/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcategories/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcategories%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fcategories%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcategories/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fperson_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/person_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fox_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/ox_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Ffish_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/fish_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fcactus_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/cactus_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fequipment_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/equipment_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fcategory_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Faddress_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/address_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fstatus_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/status_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/column%3Atable%253A%252Fassignments%2Fmouse_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fassignments/mouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fassignments%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Findex%2Findex_assignments_on_address_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/index/index_assignments_on_address_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/index/index_assignments_on_address_id",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Findex%2Findex_assignments_on_address_id/column%3Atable%253A%252Fassignments%2Faddress_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/address_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Findex%2Findex_assignments_on_status_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/index/index_assignments_on_status_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/index/index_assignments_on_status_id",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Findex%2Findex_assignments_on_status_id/column%3Atable%253A%252Fassignments%2Fstatus_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/status_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Findex%2Findex_assignments_on_mouse_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/index/index_assignments_on_mouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/index/index_assignments_on_mouse_id",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Findex%2Findex_assignments_on_mouse_id/column%3Atable%253A%252Fassignments%2Fmouse_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/mouse_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522status_id%2522%255D%2Ftable%253A%252Fstatuses/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22status_id%22%5D/table%3A%2Fstatuses"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522mouse_id%2522%255D%2Ftable%253A%252Fmice/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22mouse_id%22%5D/table%3A%2Fmice"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522person_id%2522%255D%2Ftable%253A%252Fpeople/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22person_id%22%5D/table%3A%2Fpeople"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22person_id%22%5D/table%3A%2Fpeople",
+      "id": "references:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522person_id%2522%255D%2Ftable%253A%252Fpeople/table%3A%2Fpeople/",
+      "kind": "references",
+      "to": "table:/people"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22person_id%22%5D/table%3A%2Fpeople",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522person_id%2522%255D%2Ftable%253A%252Fpeople/column%3Atable%253A%252Fassignments%2Fperson_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/person_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fassignments/person_id",
+      "id": "foreign-key:column%3Atable%253A%252Fassignments%2Fperson_id/column%3Atable%253A%252Fpeople%2Fid/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522person_id%2522%255D%2Ftable%253A%252Fpeople",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fpeople/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522ox_id%2522%255D%2Ftable%253A%252Foxen/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22ox_id%22%5D/table%3A%2Foxen"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22ox_id%22%5D/table%3A%2Foxen",
+      "id": "references:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522ox_id%2522%255D%2Ftable%253A%252Foxen/table%3A%2Foxen/",
+      "kind": "references",
+      "to": "table:/oxen"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22ox_id%22%5D/table%3A%2Foxen",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522ox_id%2522%255D%2Ftable%253A%252Foxen/column%3Atable%253A%252Fassignments%2Fox_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/ox_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fassignments/ox_id",
+      "id": "foreign-key:column%3Atable%253A%252Fassignments%2Fox_id/column%3Atable%253A%252Foxen%2Fid/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522ox_id%2522%255D%2Ftable%253A%252Foxen",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Foxen/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522fish_id%2522%255D%2Ftable%253A%252Ffish/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22fish_id%22%5D/table%3A%2Ffish"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22fish_id%22%5D/table%3A%2Ffish",
+      "id": "references:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522fish_id%2522%255D%2Ftable%253A%252Ffish/table%3A%2Ffish/",
+      "kind": "references",
+      "to": "table:/fish"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22fish_id%22%5D/table%3A%2Ffish",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522fish_id%2522%255D%2Ftable%253A%252Ffish/column%3Atable%253A%252Fassignments%2Ffish_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/fish_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fassignments/fish_id",
+      "id": "foreign-key:column%3Atable%253A%252Fassignments%2Ffish_id/column%3Atable%253A%252Ffish%2Fid/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522fish_id%2522%255D%2Ftable%253A%252Ffish",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Ffish/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti",
+      "id": "references:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti/table%3A%2Fcacti/",
+      "kind": "references",
+      "to": "table:/cacti"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti/column%3Atable%253A%252Fassignments%2Fcactus_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/cactus_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fassignments/cactus_id",
+      "id": "foreign-key:column%3Atable%253A%252Fassignments%2Fcactus_id/column%3Atable%253A%252Fcacti%2Fid/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522cactus_id%2522%255D%2Ftable%253A%252Fcacti",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fcacti/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522equipment_id%2522%255D%2Ftable%253A%252Fequipment/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22equipment_id%22%5D/table%3A%2Fequipment"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22equipment_id%22%5D/table%3A%2Fequipment",
+      "id": "references:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522equipment_id%2522%255D%2Ftable%253A%252Fequipment/table%3A%2Fequipment/",
+      "kind": "references",
+      "to": "table:/equipment"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22equipment_id%22%5D/table%3A%2Fequipment",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522equipment_id%2522%255D%2Ftable%253A%252Fequipment/column%3Atable%253A%252Fassignments%2Fequipment_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/equipment_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fassignments/equipment_id",
+      "id": "foreign-key:column%3Atable%253A%252Fassignments%2Fequipment_id/column%3Atable%253A%252Fequipment%2Fid/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522equipment_id%2522%255D%2Ftable%253A%252Fequipment",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fequipment/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories",
+      "id": "references:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories/table%3A%2Fcategories/",
+      "kind": "references",
+      "to": "table:/categories"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fassignments/foreign-key/%5B%22category_id%22%5D/table%3A%2Fcategories",
+      "id": "constrains:constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories/column%3Atable%253A%252Fassignments%2Fcategory_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fassignments/category_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Fassignments/category_id",
+      "id": "foreign-key:column%3Atable%253A%252Fassignments%2Fcategory_id/column%3Atable%253A%252Fcategories%2Fid/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522category_id%2522%255D%2Ftable%253A%252Fcategories",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fcategories/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522address_id%2522%255D%2Ftable%253A%252Faddresses/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22address_id%22%5D/table%3A%2Faddresses"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522analysis_id%2522%255D%2Ftable%253A%252Fanalyses/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22analysis_id%22%5D/table%3A%2Fanalyses"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522matrix_id%2522%255D%2Ftable%253A%252Fmatrices/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22matrix_id%22%5D/table%3A%2Fmatrices"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522database_id%2522%255D%2Ftable%253A%252Fdatabases/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22database_id%22%5D/table%3A%2Fdatabases"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 41
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522child_id%2522%255D%2Ftable%253A%252Fchildren/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22child_id%22%5D/table%3A%2Fchildren"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/assignments",
+      "id": "contains:table%3A%2Fassignments/constraint%3Atable%253A%252Fassignments%2Fforeign-key%2F%255B%2522wolf_id%2522%255D%2Ftable%253A%252Fbilling.wolves/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fassignments/foreign-key/%5B%22wolf_id%22%5D/table%3A%2Fbilling.wolves"
+    }
+  ],
+  "schema": "database/v0"
+}

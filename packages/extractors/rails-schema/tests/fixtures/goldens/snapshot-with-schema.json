@@ -1,0 +1,798 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/licenses",
+      "kind": "table",
+      "label": "licenses"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/licenses",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Flicenses/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "limit": 200,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/licenses",
+        "type": "string(200)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Flicenses/key",
+      "kind": "column",
+      "label": "key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/licenses",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Flicenses/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/licenses",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Flicenses/user_id",
+      "kind": "column",
+      "label": "user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/licenses",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Flicenses/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/licenses",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Flicenses/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "key"
+        ],
+        "databaseName": "index_licenses_on_key",
+        "table": "table:/licenses",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Flicenses/unique/index_licenses_on_key",
+      "kind": "constraint",
+      "label": "index_licenses_on_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "user_id"
+        ],
+        "databaseName": "index_licenses_on_user_id",
+        "table": "table:/licenses",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Flicenses/index/index_licenses_on_user_id",
+      "kind": "constraint",
+      "label": "index_licenses_on_user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "table:/users",
+      "kind": "table",
+      "label": "users"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/users",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/users",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/users",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/users",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "column:table%3A%2Fusers/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/users",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fusers/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "email"
+        ],
+        "databaseName": "index_users_on_email",
+        "table": "table:/users",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Fusers/unique/index_users_on_email",
+      "kind": "constraint",
+      "label": "index_users_on_email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "user_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/licenses",
+        "target": "table:/users",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "id": "constraint:table%3A%2Flicenses/foreign-key/%5B%22user_id%22%5D/table%3A%2Fusers",
+      "kind": "constraint",
+      "label": "foreign-key (user_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "pre-exported database schema",
+    "extensions": [],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read."
+    ],
+    "schemaVersions": [
+      {
+        "format": "7.1",
+        "source": "db/schema.rb",
+        "version": "20240612093000"
+      }
+    ],
+    "skipped": [],
+    "snapshot": "schema.json",
+    "sources": [
+      "db/schema.rb"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/column%3Atable%253A%252Flicenses%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Flicenses/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 3
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/column%3Atable%253A%252Flicenses%2Fkey/",
+      "kind": "contains",
+      "to": "column:table%3A%2Flicenses/key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 4
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/column%3Atable%253A%252Flicenses%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2Flicenses/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/column%3Atable%253A%252Flicenses%2Fuser_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Flicenses/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/column%3Atable%253A%252Flicenses%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Flicenses/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/constraint%3Atable%253A%252Flicenses%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Flicenses/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Flicenses/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Flicenses%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Flicenses%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Flicenses/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/constraint%3Atable%253A%252Flicenses%2Funique%2Findex_licenses_on_key/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Flicenses/unique/index_licenses_on_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Flicenses/unique/index_licenses_on_key",
+      "id": "constrains:constraint%3Atable%253A%252Flicenses%2Funique%2Findex_licenses_on_key/column%3Atable%253A%252Flicenses%2Fkey/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Flicenses/key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/constraint%3Atable%253A%252Flicenses%2Findex%2Findex_licenses_on_user_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Flicenses/index/index_licenses_on_user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Flicenses/index/index_licenses_on_user_id",
+      "id": "constrains:constraint%3Atable%253A%252Flicenses%2Findex%2Findex_licenses_on_user_id/column%3Atable%253A%252Flicenses%2Fuser_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Flicenses/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/column%3Atable%253A%252Fusers%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fusers/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/constraint%3Atable%253A%252Fusers%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fusers/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fusers%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fusers%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fusers/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/users",
+      "id": "contains:table%3A%2Fusers/constraint%3Atable%253A%252Fusers%2Funique%2Findex_users_on_email/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fusers/unique/index_users_on_email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Fusers/unique/index_users_on_email",
+      "id": "constrains:constraint%3Atable%253A%252Fusers%2Funique%2Findex_users_on_email/column%3Atable%253A%252Fusers%2Femail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fusers/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "table:/licenses",
+      "id": "contains:table%3A%2Flicenses/constraint%3Atable%253A%252Flicenses%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252Fusers/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Flicenses/foreign-key/%5B%22user_id%22%5D/table%3A%2Fusers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Flicenses/foreign-key/%5B%22user_id%22%5D/table%3A%2Fusers",
+      "id": "references:constraint%3Atable%253A%252Flicenses%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252Fusers/table%3A%2Fusers/",
+      "kind": "references",
+      "to": "table:/users"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "constraint:table%3A%2Flicenses/foreign-key/%5B%22user_id%22%5D/table%3A%2Fusers",
+      "id": "constrains:constraint%3Atable%253A%252Flicenses%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252Fusers/column%3Atable%253A%252Flicenses%2Fuser_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Flicenses/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "db/schema.rb"
+        }
+      ],
+      "from": "column:table%3A%2Flicenses/user_id",
+      "id": "foreign-key:column%3Atable%253A%252Flicenses%2Fuser_id/column%3Atable%253A%252Fusers%2Fid/constraint%3Atable%253A%252Flicenses%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252Fusers",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fusers/id"
+    }
+  ],
+  "schema": "database/v0"
+}

@@ -1,0 +1,3743 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "values": [
+          "happy",
+          "sad"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "enum:Mood",
+      "kind": "enum",
+      "label": "Mood"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "values": []
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "enum:empty_state",
+      "kind": "enum",
+      "label": "empty_state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "People",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 41
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/Users",
+      "kind": "table",
+      "label": "Users"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/Users",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/Id",
+      "kind": "column",
+      "label": "Id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": "pg_catalog.C",
+        "comment": null,
+        "default": null,
+        "hasDefault": false,
+        "limit": 320,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/Users",
+        "type": "string(320)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/Email",
+      "kind": "column",
+      "label": "Email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "enum_type": "Mood",
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/Users",
+        "type": "Mood"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/mood",
+      "kind": "column",
+      "label": "mood"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": null,
+        "enum_type": "Mood",
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/Users",
+        "type": "Mood[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/moods",
+      "kind": "column",
+      "label": "moods"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "hstore",
+        "table": "table:/Users",
+        "type": "hstore"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/attributes",
+      "kind": "column",
+      "label": "attributes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "address",
+        "table": "table:/Users",
+        "type": "address"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/home",
+      "kind": "column",
+      "label": "home"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "positive_int",
+        "table": "table:/Users",
+        "type": "positive_int"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/age",
+      "kind": "column",
+      "label": "age"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "abc",
+        "hasDefault": true,
+        "limit": 3,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/Users",
+        "type": "string(3)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/code",
+      "kind": "column",
+      "label": "code"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "limit": 8,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bit",
+        "table": "table:/Users",
+        "type": "bit(8)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/bits",
+      "kind": "column",
+      "label": "bits"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "limit": 16,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bit_varying",
+        "table": "table:/Users",
+        "type": "bit_varying(16)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/flags",
+      "kind": "column",
+      "label": "flags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "table": "table:/Users",
+        "type": "decimal"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/ratio",
+      "kind": "column",
+      "label": "ratio"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "precision": 20,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "table": "table:/Users",
+        "type": "decimal(20)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/big_ratio",
+      "kind": "column",
+      "label": "big_ratio"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "point",
+        "table": "table:/Users",
+        "type": "point"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/location",
+      "kind": "column",
+      "label": "location"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "xml",
+        "table": "table:/Users",
+        "type": "xml"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/doc",
+      "kind": "column",
+      "label": "doc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "tsquery",
+        "table": "table:/Users",
+        "type": "tsquery"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/words",
+      "kind": "column",
+      "label": "words"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "serial",
+        "table": "table:/Users",
+        "type": "serial"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/small",
+      "kind": "column",
+      "label": "small"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "now()"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/Users",
+        "type": "datetime"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "precision": 3,
+        "primaryKey": false,
+        "railsType": "timetz",
+        "table": "table:/Users",
+        "type": "timetz(3)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/time_of_day",
+      "kind": "column",
+      "label": "time_of_day"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "(now() AT TIME ZONE 'utc'::TEXT)"
+        },
+        "hasDefault": true,
+        "nullable": true,
+        "precision": 3,
+        "primaryKey": false,
+        "railsType": "timestamptz",
+        "table": "table:/Users",
+        "type": "timestamptz(3)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/happened_at",
+      "kind": "column",
+      "label": "happened_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/Users",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/nothing",
+      "kind": "column",
+      "label": "nothing"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": -1,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/Users",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/negative",
+      "kind": "column",
+      "label": "negative"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "12345678901234567890",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "table": "table:/Users",
+        "type": "decimal"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/huge",
+      "kind": "column",
+      "label": "huge"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": -0.5,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "float",
+        "table": "table:/Users",
+        "type": "float"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/fraction",
+      "kind": "column",
+      "label": "fraction"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "a": [
+            1,
+            2
+          ]
+        },
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "jsonb",
+        "table": "table:/Users",
+        "type": "jsonb"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/payload",
+      "kind": "column",
+      "label": "payload"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "line\nbreak",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/Users",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/escaped",
+      "kind": "column",
+      "label": "escaped"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": {
+          "sql": "ARRAY[NULL::TEXT, 'x'::TEXT]"
+        },
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/Users",
+        "type": "text[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2FUsers/nulls",
+      "kind": "column",
+      "label": "nulls"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Id"
+        ],
+        "comment": "The key",
+        "databaseName": null,
+        "table": "table:/Users",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 117
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/primary-key/%5B%22Id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (Id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Email"
+        ],
+        "databaseName": "Users_Email_key",
+        "nullsNotDistinct": true,
+        "table": "table:/Users",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 119
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/unique/Users_Email_key",
+      "kind": "constraint",
+      "label": "Users_Email_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "index_users_on_lower_email",
+        "expression": "lower((\"Email\")::text)",
+        "table": "table:/Users",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/index/index_users_on_lower_email",
+      "kind": "constraint",
+      "label": "index_users_on_lower_email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "mood",
+          "created_at"
+        ],
+        "databaseName": "index_Users_on_mood_and_created_at",
+        "order": {
+          "created_at": "desc"
+        },
+        "table": "table:/Users",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 142
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/index/index_Users_on_mood_and_created_at",
+      "kind": "constraint",
+      "label": "index_Users_on_mood_and_created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "created_at"
+        ],
+        "databaseName": "index_users_on_created_at_nulls_first",
+        "order": "NULLS FIRST",
+        "table": "table:/Users",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 143
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/index/index_users_on_created_at_nulls_first",
+      "kind": "constraint",
+      "label": "index_users_on_created_at_nulls_first"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": {
+          "Email": "C"
+        },
+        "columns": [
+          "Email"
+        ],
+        "databaseName": "index_users_on_email_collated",
+        "opclass": "text_pattern_ops",
+        "table": "table:/Users",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 144
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/index/index_users_on_email_collated",
+      "kind": "constraint",
+      "label": "index_users_on_email_collated"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "attributes"
+        ],
+        "databaseName": "index_users_on_attributes",
+        "table": "table:/Users",
+        "type": "index",
+        "using": "gist"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/index/index_users_on_attributes",
+      "kind": "constraint",
+      "label": "index_users_on_attributes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "created_at"
+        ],
+        "databaseName": "index_users_on_age_brin",
+        "table": "table:/Users",
+        "type": "index",
+        "using": "brin"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 146
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2FUsers/index/index_users_on_age_brin",
+      "kind": "constraint",
+      "label": "index_users_on_age_brin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "unlogged": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/cache_entries",
+      "kind": "table",
+      "label": "cache_entries"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "text",
+        "table": "table:/cache_entries",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcache_entries/key",
+      "kind": "column",
+      "label": "key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "binary",
+        "table": "table:/cache_entries",
+        "type": "binary"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcache_entries/value",
+      "kind": "column",
+      "label": "value"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/cache_entries",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fcache_entries/expires_at",
+      "kind": "column",
+      "label": "expires_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "key"
+        ],
+        "databaseName": null,
+        "table": "table:/cache_entries",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fcache_entries/primary-key/%5B%22key%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (key)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/events",
+      "kind": "table",
+      "label": "events"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/events",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 77
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fevents/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": true,
+        "railsType": "datetime",
+        "table": "table:/events",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fevents/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "jsonb",
+        "table": "table:/events",
+        "type": "jsonb"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fevents/payload",
+      "kind": "column",
+      "label": "payload"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id",
+          "created_at"
+        ],
+        "databaseName": null,
+        "table": "table:/events",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fevents/primary-key/%5B%22id%22%2C%22created_at%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id, created_at)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 83
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/events_2024",
+      "kind": "table",
+      "label": "events_2024"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/events_2024",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fevents_2024/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": true,
+        "railsType": "datetime",
+        "table": "table:/events_2024",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 85
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fevents_2024/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "jsonb",
+        "table": "table:/events_2024",
+        "type": "jsonb"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fevents_2024/payload",
+      "kind": "column",
+      "label": "payload"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id",
+          "created_at"
+        ],
+        "databaseName": null,
+        "table": "table:/events_2024",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 127
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fevents_2024/primary-key/%5B%22id%22%2C%22created_at%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id, created_at)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "created_at"
+        ],
+        "databaseName": "events_2024_created_at_idx",
+        "table": "table:/events_2024",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fevents_2024/index/events_2024_created_at_idx",
+      "kind": "constraint",
+      "label": "events_2024_created_at_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/events_2025",
+      "kind": "table",
+      "label": "events_2025"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "namespace": "audit"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/audit.changes",
+      "kind": "table",
+      "label": "audit.changes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "public.uuid_generate_v4()"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "uuid",
+        "table": "table:/audit.changes",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faudit.changes/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/audit.changes",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 97
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faudit.changes/user_id",
+      "kind": "column",
+      "label": "user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/audit.changes",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 98
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faudit.changes/table_name",
+      "kind": "column",
+      "label": "table_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "clock_timestamp()"
+        },
+        "hasDefault": true,
+        "nullable": true,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "timestamptz",
+        "table": "table:/audit.changes",
+        "type": "timestamptz(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faudit.changes/changed_at",
+      "kind": "column",
+      "label": "changed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/audit.changes",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faudit.changes/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "changes_table_name_check",
+        "expression": "table_name <> ''::text",
+        "table": "table:/audit.changes",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faudit.changes/check/changes_table_name_check",
+      "kind": "constraint",
+      "label": "changes_table_name_check"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 102
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/memberships",
+      "kind": "table",
+      "label": "memberships"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/memberships",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fmemberships/user_id",
+      "kind": "column",
+      "label": "user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/memberships",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fmemberships/group_id",
+      "kind": "column",
+      "label": "group_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "member",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/memberships",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fmemberships/role",
+      "kind": "column",
+      "label": "role"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "serial",
+        "table": "table:/memberships",
+        "type": "serial"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fmemberships/seq",
+      "kind": "column",
+      "label": "seq"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "collation": "C",
+        "default": "none",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/memberships",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fmemberships/note",
+      "kind": "column",
+      "label": "note"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "user_id",
+          "group_id"
+        ],
+        "databaseName": null,
+        "table": "table:/memberships",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fmemberships/primary-key/%5B%22user_id%22%2C%22group_id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (user_id, group_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "memberships_role_check",
+        "expression": "role = ANY (ARRAY['member'::text, 'admin'::text])",
+        "table": "table:/memberships",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 108
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fmemberships/check/memberships_role_check",
+      "kind": "constraint",
+      "label": "memberships_role_check"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "seq"
+        ],
+        "databaseName": "memberships_unique_seq",
+        "deferrable": "immediate",
+        "table": "table:/memberships",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 123
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fmemberships/unique/memberships_unique_seq",
+      "kind": "constraint",
+      "label": "memberships_unique_seq"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/tokens",
+      "kind": "table",
+      "label": "tokens"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/tokens",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Ftokens/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/tokens",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Ftokens/user_id",
+      "kind": "column",
+      "label": "user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/tokens",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Ftokens/value",
+      "kind": "column",
+      "label": "value"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "api",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/tokens",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 114
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Ftokens/kind",
+      "kind": "column",
+      "label": "kind"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/tokens",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Ftokens/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "value"
+        ],
+        "databaseName": null,
+        "table": "table:/tokens",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Ftokens/unique/%5B%22value%22%5D",
+      "kind": "constraint",
+      "label": "unique (value)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": null,
+        "expression": "kind IN ('api', 'session')",
+        "table": "table:/tokens",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 114
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Ftokens/check/kind%20IN%20('api'%2C%20'session')",
+      "kind": "constraint",
+      "label": "check (kind IN ('api', 'session'))"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "definition": "SELECT 1 AS id"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 168
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "view:/recent_events",
+      "kind": "view",
+      "label": "recent_events"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "definition": "SELECT count(*) AS total\n   FROM public.\"Users\"",
+        "materialized": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 176
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "view:/user_counts",
+      "kind": "view",
+      "label": "user_counts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "user_id"
+        ],
+        "onDelete": "nullify",
+        "references": [
+          "Id"
+        ],
+        "table": "table:/tokens",
+        "target": "table:/Users",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Ftokens/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers",
+      "kind": "constraint",
+      "label": "foreign-key (user_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "user_id"
+        ],
+        "name": "changes_user_fk",
+        "references": [
+          "Id"
+        ],
+        "table": "table:/audit.changes",
+        "target": "table:/Users",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faudit.changes/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers",
+      "kind": "constraint",
+      "label": "foreign-key (user_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [
+      {
+        "name": "uuid-ossp",
+        "source": "db/structure.sql"
+      },
+      {
+        "name": "hstore",
+        "source": "db/structure.sql"
+      }
+    ],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's.",
+      "db/structure.sql: 38 statements aren't read (8 ALTER TABLE, 2 CREATE TABLE, 1 ALTER INDEX, 1 ALTER TYPE, 1 COMMENT COLUMN, 1 COMMENT CONSTRAINT, 1 COMMENT FUNCTION, 1 COMMENT TYPE, 1 COMMENT VIEW, 1 CREATE AGGREGATE, 1 CREATE DOMAIN, 1 CREATE EVENT, 4 CREATE INDEX, 1 CREATE OPERATOR, 1 CREATE POLICY, 1 CREATE PUBLICATION, 1 CREATE RECURSIVE, 1 CREATE RULE, 1 CREATE SCHEMA, 1 CREATE STATISTICS, 1 CREATE TEXT, 2 CREATE TYPE, 1 DROP INDEX, 1 GRANT SELECT, 1 INSERT, 1 REVOKE); metadata.skipped lists each."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "postgresql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": "20250101000000"
+      }
+    ],
+    "skipped": [
+      {
+        "line": 5,
+        "source": "db/structure.sql",
+        "text": "CREATE SCHEMA audit;"
+      },
+      {
+        "line": 17,
+        "source": "db/structure.sql",
+        "text": "CREATE TYPE public.money_range AS RANGE ("
+      },
+      {
+        "line": 20,
+        "source": "db/structure.sql",
+        "text": "CREATE TYPE public.address AS ("
+      },
+      {
+        "line": 24,
+        "source": "db/structure.sql",
+        "text": "CREATE DOMAIN public.positive_int AS integer"
+      },
+      {
+        "line": 26,
+        "source": "db/structure.sql",
+        "text": "ALTER TYPE public.\"Mood\" ADD VALUE 'meh' AFTER 'happy';"
+      },
+      {
+        "line": 27,
+        "source": "db/structure.sql",
+        "text": "COMMENT ON TYPE public.\"Mood\" IS 'How it went';"
+      },
+      {
+        "line": 29,
+        "source": "db/structure.sql",
+        "text": "CREATE AGGREGATE public.first(anyelement) ("
+      },
+      {
+        "line": 33,
+        "source": "db/structure.sql",
+        "text": "CREATE OPERATOR public.=== ("
+      },
+      {
+        "line": 38,
+        "source": "db/structure.sql",
+        "text": "CREATE TEXT SEARCH CONFIGURATION public.simple_unaccent ("
+      },
+      {
+        "line": 88,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE ONLY public.events ATTACH PARTITION public.events_2024 FOR VALUES FROM ('2024-01-01 00:00:00') TO ('2025-01-01 00:00:00');"
+      },
+      {
+        "line": 93,
+        "source": "db/structure.sql",
+        "text": "CREATE TABLE public.copies (LIKE public.events INCLUDING ALL);"
+      },
+      {
+        "line": 94,
+        "source": "db/structure.sql",
+        "text": "CREATE TABLE public.snapshot_counts AS SELECT 1 AS n;"
+      },
+      {
+        "line": 132,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE ONLY public.memberships ALTER COLUMN role SET STATISTICS 500;"
+      },
+      {
+        "line": 133,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE public.memberships CLUSTER ON memberships_pkey;"
+      },
+      {
+        "line": 134,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE ONLY public.memberships REPLICA IDENTITY FULL;"
+      },
+      {
+        "line": 135,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE public.memberships OWNER TO app;"
+      },
+      {
+        "line": 136,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE public.memberships ENABLE ROW LEVEL SECURITY;"
+      },
+      {
+        "line": 138,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE ONLY public.memberships ALTER COLUMN role DROP DEFAULT;"
+      },
+      {
+        "line": 139,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE ONLY public.missing ADD CONSTRAINT missing_pkey PRIMARY KEY (id);"
+      },
+      {
+        "line": 147,
+        "source": "db/structure.sql",
+        "text": "CREATE INDEX ON public.\"Users\" USING btree (age);"
+      },
+      {
+        "line": 148,
+        "source": "db/structure.sql",
+        "text": "CREATE INDEX index_events_on_created_at ON ONLY public.events USING btree (created_at);"
+      },
+      {
+        "line": 150,
+        "source": "db/structure.sql",
+        "text": "ALTER INDEX public.index_events_on_created_at ATTACH PARTITION public.events_2024_created_at_idx;"
+      },
+      {
+        "line": 151,
+        "source": "db/structure.sql",
+        "text": "CREATE INDEX index_nowhere ON public.nowhere USING btree (id);"
+      },
+      {
+        "line": 152,
+        "source": "db/structure.sql",
+        "text": "CREATE UNIQUE INDEX index_memberships_on_group_id_and_role ON public.memberships USING btree (group_id, role) WHERE (role = 'admin'::text) NULLS NOT DISTINCT;"
+      },
+      {
+        "line": 157,
+        "source": "db/structure.sql",
+        "text": "COMMENT ON COLUMN public.nowhere.id IS 'nothing';"
+      },
+      {
+        "line": 159,
+        "source": "db/structure.sql",
+        "text": "COMMENT ON CONSTRAINT memberships_pkey ON public.memberships IS 'One per group';"
+      },
+      {
+        "line": 160,
+        "source": "db/structure.sql",
+        "text": "COMMENT ON FUNCTION public.first(anyelement) IS 'The first';"
+      },
+      {
+        "line": 161,
+        "source": "db/structure.sql",
+        "text": "COMMENT ON VIEW public.recent_events IS 'Recent';"
+      },
+      {
+        "line": 170,
+        "source": "db/structure.sql",
+        "text": "CREATE RECURSIVE VIEW public.numbers (n) AS"
+      },
+      {
+        "line": 181,
+        "source": "db/structure.sql",
+        "text": "CREATE POLICY memberships_owner ON public.memberships USING ((user_id = (current_setting('app.user_id'::text))::bigint));"
+      },
+      {
+        "line": 182,
+        "source": "db/structure.sql",
+        "text": "CREATE RULE protect_users AS"
+      },
+      {
+        "line": 184,
+        "source": "db/structure.sql",
+        "text": "CREATE STATISTICS public.users_stats (dependencies) ON mood, age FROM public.\"Users\";"
+      },
+      {
+        "line": 185,
+        "source": "db/structure.sql",
+        "text": "CREATE PUBLICATION everything FOR ALL TABLES;"
+      },
+      {
+        "line": 186,
+        "source": "db/structure.sql",
+        "text": "CREATE EVENT TRIGGER log_ddl ON ddl_command_end"
+      },
+      {
+        "line": 188,
+        "source": "db/structure.sql",
+        "text": "GRANT SELECT ON TABLE public.\"Users\" TO readonly;"
+      },
+      {
+        "line": 189,
+        "source": "db/structure.sql",
+        "text": "REVOKE ALL ON SCHEMA public FROM PUBLIC;"
+      },
+      {
+        "line": 190,
+        "source": "db/structure.sql",
+        "text": "DROP INDEX IF EXISTS public.index_old;"
+      },
+      {
+        "line": 197,
+        "source": "db/structure.sql",
+        "text": "INSERT INTO public.settings (key, value) VALUES ('a', 'b');"
+      }
+    ],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2FId/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2FEmail/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/Email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fmood/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/mood"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2FUsers/mood",
+      "id": "enum-type:column%3Atable%253A%252FUsers%2Fmood/enum%3AMood/",
+      "kind": "enum-type",
+      "to": "enum:Mood"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fmoods/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/moods"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2FUsers/moods",
+      "id": "enum-type:column%3Atable%253A%252FUsers%2Fmoods/enum%3AMood/",
+      "kind": "enum-type",
+      "to": "enum:Mood"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fattributes/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/attributes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fhome/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/home"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fage/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/age"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fcode/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/code"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fbits/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/bits"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fflags/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/flags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fratio/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/ratio"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fbig_ratio/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/big_ratio"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Flocation/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/location"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fdoc/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/doc"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fwords/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/words"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fsmall/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/small"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Ftime_of_day/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/time_of_day"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fhappened_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/happened_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fnothing/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/nothing"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fnegative/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/negative"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fhuge/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/huge"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Ffraction/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/fraction"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fpayload/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/payload"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fescaped/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/escaped"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/column%3Atable%253A%252FUsers%2Fnulls/",
+      "kind": "contains",
+      "to": "column:table%3A%2FUsers/nulls"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 117
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Fprimary-key%2F%255B%2522Id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/primary-key/%5B%22Id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 117
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/primary-key/%5B%22Id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Fprimary-key%2F%255B%2522Id%2522%255D/column%3Atable%253A%252FUsers%2FId/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 119
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Funique%2FUsers_Email_key/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/unique/Users_Email_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 119
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/unique/Users_Email_key",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Funique%2FUsers_Email_key/column%3Atable%253A%252FUsers%2FEmail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/Email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_lower_email/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/index/index_users_on_lower_email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 142
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Findex%2Findex_Users_on_mood_and_created_at/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/index/index_Users_on_mood_and_created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 142
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/index/index_Users_on_mood_and_created_at",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Findex%2Findex_Users_on_mood_and_created_at/column%3Atable%253A%252FUsers%2Fmood/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/mood"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 142
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/index/index_Users_on_mood_and_created_at",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Findex%2Findex_Users_on_mood_and_created_at/column%3Atable%253A%252FUsers%2Fcreated_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 143
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_created_at_nulls_first/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/index/index_users_on_created_at_nulls_first"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 143
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/index/index_users_on_created_at_nulls_first",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_created_at_nulls_first/column%3Atable%253A%252FUsers%2Fcreated_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 144
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_email_collated/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/index/index_users_on_email_collated"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 144
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/index/index_users_on_email_collated",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_email_collated/column%3Atable%253A%252FUsers%2FEmail/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/Email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_attributes/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/index/index_users_on_attributes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/index/index_users_on_attributes",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_attributes/column%3Atable%253A%252FUsers%2Fattributes/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/attributes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 146
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/Users",
+      "id": "contains:table%3A%2FUsers/constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_age_brin/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2FUsers/index/index_users_on_age_brin"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 146
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2FUsers/index/index_users_on_age_brin",
+      "id": "constrains:constraint%3Atable%253A%252FUsers%2Findex%2Findex_users_on_age_brin/column%3Atable%253A%252FUsers%2Fcreated_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2FUsers/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/cache_entries",
+      "id": "contains:table%3A%2Fcache_entries/column%3Atable%253A%252Fcache_entries%2Fkey/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcache_entries/key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/cache_entries",
+      "id": "contains:table%3A%2Fcache_entries/column%3Atable%253A%252Fcache_entries%2Fvalue/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcache_entries/value"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/cache_entries",
+      "id": "contains:table%3A%2Fcache_entries/column%3Atable%253A%252Fcache_entries%2Fexpires_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fcache_entries/expires_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/cache_entries",
+      "id": "contains:table%3A%2Fcache_entries/constraint%3Atable%253A%252Fcache_entries%2Fprimary-key%2F%255B%2522key%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fcache_entries/primary-key/%5B%22key%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fcache_entries/primary-key/%5B%22key%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fcache_entries%2Fprimary-key%2F%255B%2522key%2522%255D/column%3Atable%253A%252Fcache_entries%2Fkey/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fcache_entries/key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 77
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events",
+      "id": "contains:table%3A%2Fevents/column%3Atable%253A%252Fevents%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fevents/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events",
+      "id": "contains:table%3A%2Fevents/column%3Atable%253A%252Fevents%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fevents/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events",
+      "id": "contains:table%3A%2Fevents/column%3Atable%253A%252Fevents%2Fpayload/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fevents/payload"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events",
+      "id": "contains:table%3A%2Fevents/constraint%3Atable%253A%252Fevents%2Fprimary-key%2F%255B%2522id%2522%252C%2522created_at%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fevents/primary-key/%5B%22id%22%2C%22created_at%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fevents/primary-key/%5B%22id%22%2C%22created_at%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fevents%2Fprimary-key%2F%255B%2522id%2522%252C%2522created_at%2522%255D/column%3Atable%253A%252Fevents%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fevents/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 125
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fevents/primary-key/%5B%22id%22%2C%22created_at%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fevents%2Fprimary-key%2F%255B%2522id%2522%252C%2522created_at%2522%255D/column%3Atable%253A%252Fevents%2Fcreated_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fevents/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events_2024",
+      "id": "contains:table%3A%2Fevents_2024/column%3Atable%253A%252Fevents_2024%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fevents_2024/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 85
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events_2024",
+      "id": "contains:table%3A%2Fevents_2024/column%3Atable%253A%252Fevents_2024%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fevents_2024/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events_2024",
+      "id": "contains:table%3A%2Fevents_2024/column%3Atable%253A%252Fevents_2024%2Fpayload/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fevents_2024/payload"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 127
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events_2024",
+      "id": "contains:table%3A%2Fevents_2024/constraint%3Atable%253A%252Fevents_2024%2Fprimary-key%2F%255B%2522id%2522%252C%2522created_at%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fevents_2024/primary-key/%5B%22id%22%2C%22created_at%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 127
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fevents_2024/primary-key/%5B%22id%22%2C%22created_at%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fevents_2024%2Fprimary-key%2F%255B%2522id%2522%252C%2522created_at%2522%255D/column%3Atable%253A%252Fevents_2024%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fevents_2024/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 127
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fevents_2024/primary-key/%5B%22id%22%2C%22created_at%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fevents_2024%2Fprimary-key%2F%255B%2522id%2522%252C%2522created_at%2522%255D/column%3Atable%253A%252Fevents_2024%2Fcreated_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fevents_2024/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/events_2024",
+      "id": "contains:table%3A%2Fevents_2024/constraint%3Atable%253A%252Fevents_2024%2Findex%2Fevents_2024_created_at_idx/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fevents_2024/index/events_2024_created_at_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 149
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fevents_2024/index/events_2024_created_at_idx",
+      "id": "constrains:constraint%3Atable%253A%252Fevents_2024%2Findex%2Fevents_2024_created_at_idx/column%3Atable%253A%252Fevents_2024%2Fcreated_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fevents_2024/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/audit.changes",
+      "id": "contains:table%3A%2Faudit.changes/column%3Atable%253A%252Faudit.changes%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faudit.changes/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 97
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/audit.changes",
+      "id": "contains:table%3A%2Faudit.changes/column%3Atable%253A%252Faudit.changes%2Fuser_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faudit.changes/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 98
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/audit.changes",
+      "id": "contains:table%3A%2Faudit.changes/column%3Atable%253A%252Faudit.changes%2Ftable_name/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faudit.changes/table_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/audit.changes",
+      "id": "contains:table%3A%2Faudit.changes/column%3Atable%253A%252Faudit.changes%2Fchanged_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faudit.changes/changed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/audit.changes",
+      "id": "contains:table%3A%2Faudit.changes/constraint%3Atable%253A%252Faudit.changes%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faudit.changes/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Faudit.changes/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Faudit.changes%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Faudit.changes%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Faudit.changes/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/audit.changes",
+      "id": "contains:table%3A%2Faudit.changes/constraint%3Atable%253A%252Faudit.changes%2Fcheck%2Fchanges_table_name_check/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faudit.changes/check/changes_table_name_check"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/column%3Atable%253A%252Fmemberships%2Fuser_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fmemberships/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/column%3Atable%253A%252Fmemberships%2Fgroup_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fmemberships/group_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/column%3Atable%253A%252Fmemberships%2Frole/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fmemberships/role"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/column%3Atable%253A%252Fmemberships%2Fseq/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fmemberships/seq"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/column%3Atable%253A%252Fmemberships%2Fnote/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fmemberships/note"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/constraint%3Atable%253A%252Fmemberships%2Fprimary-key%2F%255B%2522user_id%2522%252C%2522group_id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fmemberships/primary-key/%5B%22user_id%22%2C%22group_id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fmemberships/primary-key/%5B%22user_id%22%2C%22group_id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fmemberships%2Fprimary-key%2F%255B%2522user_id%2522%252C%2522group_id%2522%255D/column%3Atable%253A%252Fmemberships%2Fuser_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fmemberships/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fmemberships/primary-key/%5B%22user_id%22%2C%22group_id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fmemberships%2Fprimary-key%2F%255B%2522user_id%2522%252C%2522group_id%2522%255D/column%3Atable%253A%252Fmemberships%2Fgroup_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fmemberships/group_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 108
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/constraint%3Atable%253A%252Fmemberships%2Fcheck%2Fmemberships_role_check/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fmemberships/check/memberships_role_check"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 123
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/memberships",
+      "id": "contains:table%3A%2Fmemberships/constraint%3Atable%253A%252Fmemberships%2Funique%2Fmemberships_unique_seq/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fmemberships/unique/memberships_unique_seq"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 123
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fmemberships/unique/memberships_unique_seq",
+      "id": "constrains:constraint%3Atable%253A%252Fmemberships%2Funique%2Fmemberships_unique_seq/column%3Atable%253A%252Fmemberships%2Fseq/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fmemberships/seq"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/column%3Atable%253A%252Ftokens%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ftokens/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/column%3Atable%253A%252Ftokens%2Fuser_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ftokens/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/column%3Atable%253A%252Ftokens%2Fvalue/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ftokens/value"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 114
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/column%3Atable%253A%252Ftokens%2Fkind/",
+      "kind": "contains",
+      "to": "column:table%3A%2Ftokens/kind"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/constraint%3Atable%253A%252Ftokens%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Ftokens/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Ftokens/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Ftokens%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Ftokens%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Ftokens/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/constraint%3Atable%253A%252Ftokens%2Funique%2F%255B%2522value%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Ftokens/unique/%5B%22value%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Ftokens/unique/%5B%22value%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Ftokens%2Funique%2F%255B%2522value%2522%255D/column%3Atable%253A%252Ftokens%2Fvalue/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Ftokens/value"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 114
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/constraint%3Atable%253A%252Ftokens%2Fcheck%2Fkind%2520IN%2520('api'%252C%2520'session')/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Ftokens/check/kind%20IN%20('api'%2C%20'session')"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/tokens",
+      "id": "contains:table%3A%2Ftokens/constraint%3Atable%253A%252Ftokens%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Ftokens/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Ftokens/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers",
+      "id": "references:constraint%3Atable%253A%252Ftokens%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers/table%3A%2FUsers/",
+      "kind": "references",
+      "to": "table:/Users"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Ftokens/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers",
+      "id": "constrains:constraint%3Atable%253A%252Ftokens%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers/column%3Atable%253A%252Ftokens%2Fuser_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Ftokens/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Ftokens/user_id",
+      "id": "foreign-key:column%3Atable%253A%252Ftokens%2Fuser_id/column%3Atable%253A%252FUsers%2FId/constraint%3Atable%253A%252Ftokens%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FUsers/Id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/audit.changes",
+      "id": "contains:table%3A%2Faudit.changes/constraint%3Atable%253A%252Faudit.changes%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faudit.changes/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Faudit.changes/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers",
+      "id": "references:constraint%3Atable%253A%252Faudit.changes%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers/table%3A%2FUsers/",
+      "kind": "references",
+      "to": "table:/Users"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Faudit.changes/foreign-key/%5B%22user_id%22%5D/table%3A%2FUsers",
+      "id": "constrains:constraint%3Atable%253A%252Faudit.changes%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers/column%3Atable%253A%252Faudit.changes%2Fuser_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Faudit.changes/user_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Faudit.changes/user_id",
+      "id": "foreign-key:column%3Atable%253A%252Faudit.changes%2Fuser_id/column%3Atable%253A%252FUsers%2FId/constraint%3Atable%253A%252Faudit.changes%2Fforeign-key%2F%255B%2522user_id%2522%255D%2Ftable%253A%252FUsers",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2FUsers/Id"
+    }
+  ],
+  "schema": "database/v0"
+}

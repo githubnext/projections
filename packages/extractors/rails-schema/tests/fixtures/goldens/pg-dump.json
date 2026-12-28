@@ -1,0 +1,4055 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "namespace": "billing",
+        "values": [
+          "draft",
+          "sent",
+          "paid"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "enum:billing.invoice_state",
+      "kind": "enum",
+      "label": "billing.invoice_state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "values": [
+          "pending",
+          "shipped",
+          "delivered",
+          "cancelled"
+        ]
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "enum:order_status",
+      "kind": "enum",
+      "label": "order_status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "namespace": "billing"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/billing.invoices",
+      "kind": "table",
+      "label": "billing.invoices"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/billing.invoices",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbilling.invoices/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/billing.invoices",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbilling.invoices/order_id",
+      "kind": "column",
+      "label": "order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "draft",
+        "enum_type": "billing.invoice_state",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/billing.invoices",
+        "type": "billing.invoice_state"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbilling.invoices/state",
+      "kind": "column",
+      "label": "state"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/billing.invoices",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbilling.invoices/total_cents",
+      "kind": "column",
+      "label": "total_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "date",
+        "table": "table:/billing.invoices",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 97
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbilling.invoices/issued_on",
+      "kind": "column",
+      "label": "issued_on"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/billing.invoices",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 98
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbilling.invoices/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/billing.invoices",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fbilling.invoices/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/billing.invoices",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 376
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbilling.invoices/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id"
+        ],
+        "databaseName": "index_invoices_on_order_id",
+        "table": "table:/billing.invoices",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 477
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbilling.invoices/index/index_invoices_on_order_id",
+      "kind": "constraint",
+      "label": "index_invoices_on_order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "A customer or a business",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 126
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/accounts",
+      "kind": "table",
+      "label": "accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "gen_random_uuid()"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "uuid",
+        "table": "table:/accounts",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 127
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/accounts",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 128
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "citext",
+        "table": "table:/accounts",
+        "type": "citext"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/email",
+      "kind": "column",
+      "label": "email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "The billing plan's name",
+        "default": "free",
+        "hasDefault": true,
+        "limit": 32,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/accounts",
+        "type": "string(32)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 130
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/plan",
+      "kind": "column",
+      "label": "plan"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {},
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "jsonb",
+        "table": "table:/accounts",
+        "type": "jsonb"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 131
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/settings",
+      "kind": "column",
+      "label": "settings"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": [],
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/accounts",
+        "type": "text[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 132
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/tags",
+      "kind": "column",
+      "label": "tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": [
+          1,
+          2
+        ],
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/accounts",
+        "type": "integer[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 133
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/flags",
+      "kind": "column",
+      "label": "flags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "boolean",
+        "table": "table:/accounts",
+        "type": "boolean"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 134
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/active",
+      "kind": "column",
+      "label": "active"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "0.0",
+        "hasDefault": true,
+        "nullable": false,
+        "precision": 12,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "scale": 2,
+        "table": "table:/accounts",
+        "type": "decimal(12,2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 135
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/balance",
+      "kind": "column",
+      "label": "balance"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "float",
+        "table": "table:/accounts",
+        "type": "float"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 136
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/rating",
+      "kind": "column",
+      "label": "rating"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 1.5,
+        "hasDefault": true,
+        "limit": 24,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "float",
+        "table": "table:/accounts",
+        "type": "float(24)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 137
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/score",
+      "kind": "column",
+      "label": "score"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 0,
+        "hasDefault": true,
+        "limit": 2,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/accounts",
+        "type": "integer(2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 138
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/visits",
+      "kind": "column",
+      "label": "visits"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/accounts",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 139
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/login_count",
+      "kind": "column",
+      "label": "login_count"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "inet",
+        "table": "table:/accounts",
+        "type": "inet"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 140
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/last_ip",
+      "kind": "column",
+      "label": "last_ip"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "binary",
+        "table": "table:/accounts",
+        "type": "binary"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/avatar",
+      "kind": "column",
+      "label": "avatar"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "time",
+        "table": "table:/accounts",
+        "type": "time"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 142
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/opens_at",
+      "kind": "column",
+      "label": "opens_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "interval",
+        "table": "table:/accounts",
+        "type": "interval"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 143
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/trial",
+      "kind": "column",
+      "label": "trial"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "timestamptz",
+        "table": "table:/accounts",
+        "type": "timestamptz"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 144
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/confirmed_at",
+      "kind": "column",
+      "label": "confirmed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/accounts",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/deleted_at",
+      "kind": "column",
+      "label": "deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/accounts",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 146
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/accounts",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 147
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Faccounts/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/accounts",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 384
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "accounts_name_present",
+        "expression": "char_length((name)::text) > 0",
+        "table": "table:/accounts",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 148
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/check/accounts_name_present",
+      "kind": "constraint",
+      "label": "accounts_name_present"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "index_accounts_on_lower_email",
+        "expression": "lower((email)::text)",
+        "table": "table:/accounts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 456
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/unique/index_accounts_on_lower_email",
+      "kind": "constraint",
+      "label": "index_accounts_on_lower_email"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "databaseName": "index_accounts_on_name",
+        "opclass": "varchar_pattern_ops",
+        "table": "table:/accounts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 463
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/index/index_accounts_on_name",
+      "kind": "constraint",
+      "label": "index_accounts_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "tags"
+        ],
+        "databaseName": "index_accounts_on_tags",
+        "table": "table:/accounts",
+        "type": "index",
+        "using": "gin"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 470
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Faccounts/index/index_accounts_on_tags",
+      "kind": "constraint",
+      "label": "index_accounts_on_tags"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 182
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/orders",
+      "kind": "table",
+      "label": "orders"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/orders",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 183
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "uuid",
+        "table": "table:/orders",
+        "type": "uuid"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 184
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/account_id",
+      "kind": "column",
+      "label": "account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": "pending",
+        "enum_type": "order_status",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/orders",
+        "type": "order_status"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 185
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/status",
+      "kind": "column",
+      "label": "status"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "array": true,
+        "default": [],
+        "enum_type": "order_status",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "enum",
+        "table": "table:/orders",
+        "type": "order_status[]"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 186
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/previous_statuses",
+      "kind": "column",
+      "label": "previous_statuses"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/orders",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 187
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/number",
+      "kind": "column",
+      "label": "number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "text",
+        "table": "table:/orders",
+        "type": "text"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 188
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/notes",
+      "kind": "column",
+      "label": "notes"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "as": "to_tsvector('english'::regconfig, COALESCE(notes, ''::text))",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "tsvector",
+        "stored": true,
+        "table": "table:/orders",
+        "type": "tsvector",
+        "virtual": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 189
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/search",
+      "kind": "column",
+      "label": "search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "CURRENT_TIMESTAMP"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/orders",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 190
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/placed_at",
+      "kind": "column",
+      "label": "placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/orders",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 191
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/orders",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 192
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Forders/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/orders",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 408
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "account_id",
+          "placed_at"
+        ],
+        "databaseName": "index_orders_on_account_id_and_placed_at",
+        "order": {
+          "placed_at": "DESC NULLS LAST"
+        },
+        "table": "table:/orders",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 491
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at",
+      "kind": "constraint",
+      "label": "index_orders_on_account_id_and_placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "number"
+        ],
+        "databaseName": "index_orders_on_number",
+        "include": [
+          "status"
+        ],
+        "table": "table:/orders",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 498
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/unique/index_orders_on_number",
+      "kind": "constraint",
+      "label": "index_orders_on_number"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "search"
+        ],
+        "databaseName": "index_orders_on_search",
+        "table": "table:/orders",
+        "type": "index",
+        "using": "gin"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 505
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/index/index_orders_on_search",
+      "kind": "constraint",
+      "label": "index_orders_on_search"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 219
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/line_items",
+      "kind": "table",
+      "label": "line_items"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/line_items",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 220
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/line_items",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 221
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/order_id",
+      "kind": "column",
+      "label": "order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "bigint",
+        "table": "table:/line_items",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 222
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/product_id",
+      "kind": "column",
+      "label": "product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 1,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/line_items",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 223
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/quantity",
+      "kind": "column",
+      "label": "quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 10,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "scale": 2,
+        "table": "table:/line_items",
+        "type": "decimal(10,2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 224
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fline_items/unit_price",
+      "kind": "column",
+      "label": "unit_price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/line_items",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 400
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "line_items_quantity_positive",
+        "expression": "quantity > 0",
+        "table": "table:/line_items",
+        "type": "check"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 225
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/check/line_items_quantity_positive",
+      "kind": "constraint",
+      "label": "line_items_quantity_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id",
+          "product_id"
+        ],
+        "databaseName": "index_line_items_on_order_id_and_product_id",
+        "table": "table:/line_items",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 484
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id",
+      "kind": "constraint",
+      "label": "index_line_items_on_order_id_and_product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 252
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/products",
+      "kind": "table",
+      "label": "products"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/products",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 253
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "limit": 64,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/products",
+        "type": "string(64)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 254
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/sku",
+      "kind": "column",
+      "label": "sku"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "string",
+        "table": "table:/products",
+        "type": "string"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 255
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/title",
+      "kind": "column",
+      "label": "title"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 10,
+        "primaryKey": false,
+        "railsType": "decimal",
+        "scale": 2,
+        "table": "table:/products",
+        "type": "decimal(10,2)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 256
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/price",
+      "kind": "column",
+      "label": "price"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": 0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/products",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 257
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/stock",
+      "kind": "column",
+      "label": "stock"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": false,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "boolean",
+        "table": "table:/products",
+        "type": "boolean"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 258
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/discontinued",
+      "kind": "column",
+      "label": "discontinued"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "json",
+        "table": "table:/products",
+        "type": "json"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 259
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/properties",
+      "kind": "column",
+      "label": "properties"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": {
+          "sql": "('now'::text)::date"
+        },
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "railsType": "date",
+        "table": "table:/products",
+        "type": "date"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 260
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/released_on",
+      "kind": "column",
+      "label": "released_on"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/products",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 261
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "precision": 6,
+        "primaryKey": false,
+        "railsType": "datetime",
+        "table": "table:/products",
+        "type": "datetime(6)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 262
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Fproducts/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/products",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 416
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "sku"
+        ],
+        "databaseName": "products_sku_key",
+        "table": "table:/products",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 424
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/unique/products_sku_key",
+      "kind": "constraint",
+      "label": "products_sku_key"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "title"
+        ],
+        "comment": "Titles of products still sold",
+        "databaseName": "index_products_on_title_live",
+        "table": "table:/products",
+        "type": "index",
+        "where": "(discontinued IS NOT TRUE)"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 519
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/index/index_products_on_title_live",
+      "kind": "constraint",
+      "label": "index_products_on_title_live"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "products_price_positive",
+        "expression": "price > (0)::numeric",
+        "table": "table:/products",
+        "type": "check",
+        "validate": false
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 572
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fproducts/check/products_price_positive",
+      "kind": "constraint",
+      "label": "products_price_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 289
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "table:/reservations",
+      "kind": "table",
+      "label": "reservations"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "railsType": "bigint",
+        "table": "table:/reservations",
+        "type": "bigint"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 290
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Freservations/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "integer",
+        "table": "table:/reservations",
+        "type": "integer"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 291
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Freservations/room_id",
+      "kind": "column",
+      "label": "room_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "railsType": "tsrange",
+        "table": "table:/reservations",
+        "type": "tsrange"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 292
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "column:table%3A%2Freservations/during",
+      "kind": "column",
+      "label": "during"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "id"
+        ],
+        "databaseName": null,
+        "table": "table:/reservations",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 440
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Freservations/primary-key/%5B%22id%22%5D",
+      "kind": "constraint",
+      "label": "primary-key (id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [],
+        "databaseName": "no_double_booking",
+        "expression": "room_id WITH =, during WITH &&",
+        "table": "table:/reservations",
+        "type": "exclusion",
+        "using": "gist"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 432
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Freservations/exclusion/no_double_booking",
+      "kind": "constraint",
+      "label": "no_double_booking"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "definition": "SELECT accounts.id,\n    accounts.name,\n    accounts.email\n   FROM public.accounts\n  WHERE ((accounts.active = true) AND (accounts.deleted_at IS NULL))"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 323
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "view:/active_accounts",
+      "kind": "view",
+      "label": "active_accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null,
+        "definition": "SELECT orders.id AS order_id,\n    sum(((line_items.quantity)::numeric * line_items.unit_price)) AS total\n   FROM (public.orders\n     JOIN public.line_items ON ((line_items.order_id = orders.id)))\n  GROUP BY orders.id",
+        "materialized": true
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 335
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "view:/order_totals",
+      "kind": "view",
+      "label": "order_totals"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id"
+        ],
+        "databaseName": "index_order_totals_on_order_id",
+        "table": "view:/order_totals",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 512
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:view%3A%2Forder_totals/unique/index_order_totals_on_order_id",
+      "kind": "constraint",
+      "label": "index_order_totals_on_order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id"
+        ],
+        "onDelete": "cascade",
+        "references": [
+          "id"
+        ],
+        "table": "table:/line_items",
+        "target": "table:/orders",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 540
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "kind": "constraint",
+      "label": "foreign-key (order_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "product_id"
+        ],
+        "references": [
+          "id"
+        ],
+        "table": "table:/line_items",
+        "target": "table:/products",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 548
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "kind": "constraint",
+      "label": "foreign-key (product_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "account_id"
+        ],
+        "onUpdate": "restrict",
+        "references": [
+          "id"
+        ],
+        "table": "table:/orders",
+        "target": "table:/accounts",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 556
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts",
+      "kind": "constraint",
+      "label": "foreign-key (account_id)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "order_id"
+        ],
+        "deferrable": "deferred",
+        "name": "fk_invoices_orders",
+        "references": [
+          "id"
+        ],
+        "table": "table:/billing.invoices",
+        "target": "table:/orders",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 564
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "id": "constraint:table%3A%2Fbilling.invoices/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "kind": "constraint",
+      "label": "foreign-key (order_id)"
+    }
+  ],
+  "metadata": {
+    "authority": "Rails db/structure.sql, read by Projections with sqlparser",
+    "extensions": [
+      {
+        "name": "citext",
+        "source": "db/structure.sql"
+      },
+      {
+        "name": "pgcrypto",
+        "source": "db/structure.sql"
+      }
+    ],
+    "framework": "rails",
+    "limitations": [
+      "The schema db/schema.rb or db/structure.sql declares, not a live database or the migrations that produced it; no Ruby, gem or database is involved.",
+      "Column types are Rails types with their limit, precision and scale, not the adapter's SQL types; db/structure.sql's SQL types are mapped to the Rails types schema.rb would show.",
+      "Statements other than Active Record's schema declarations (execute, plugin statements, conditionals; in db/structure.sql, functions, triggers and other SQL) are listed in metadata.skipped, not interpreted.",
+      "Default foreign-key columns follow ActiveSupport's inflections plus the irregular, uncountable, plural and singular rules the inflections initializer declares.",
+      "When an application has both db/schema.rb and db/structure.sql, an unconditional config.active_record.schema_format in config/application.rb chooses one; otherwise db/schema.rb is read.",
+      "db/structure.sql is read with sqlparser in the PostgreSQL, MySQL or SQLite dialect its dump tool's output shows, one statement at a time.",
+      "db/structure.sql's expressions (defaults, checks, index expressions and predicates) are kept as the dump writes them, which can differ in parentheses and casts from schema.rb's.",
+      "db/structure.sql: 4 statements aren't read (1 ALTER TABLE, 1 CREATE FUNCTION, 1 CREATE SCHEMA, 1 CREATE TRIGGER); metadata.skipped lists each."
+    ],
+    "schemaVersions": [
+      {
+        "dialect": "postgresql",
+        "format": null,
+        "source": "db/structure.sql",
+        "version": "20241104093000"
+      }
+    ],
+    "skipped": [
+      {
+        "line": 16,
+        "source": "db/structure.sql",
+        "text": "CREATE SCHEMA billing;"
+      },
+      {
+        "line": 74,
+        "source": "db/structure.sql",
+        "text": "CREATE FUNCTION public.touch_updated_at() RETURNS trigger"
+      },
+      {
+        "line": 300,
+        "source": "db/structure.sql",
+        "text": "ALTER TABLE public.reservations ALTER COLUMN id ADD GENERATED BY DEFAULT AS IDENTITY ("
+      },
+      {
+        "line": 533,
+        "source": "db/structure.sql",
+        "text": "CREATE TRIGGER accounts_touch BEFORE UPDATE ON public.accounts FOR EACH ROW EXECUTE FUNCTION public.touch_updated_at();"
+      }
+    ],
+    "sources": [
+      "db/structure.sql"
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/column%3Atable%253A%252Fbilling.invoices%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbilling.invoices/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/column%3Atable%253A%252Fbilling.invoices%2Forder_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbilling.invoices/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/column%3Atable%253A%252Fbilling.invoices%2Fstate/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbilling.invoices/state"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fbilling.invoices/state",
+      "id": "enum-type:column%3Atable%253A%252Fbilling.invoices%2Fstate/enum%3Abilling.invoice_state/",
+      "kind": "enum-type",
+      "to": "enum:billing.invoice_state"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/column%3Atable%253A%252Fbilling.invoices%2Ftotal_cents/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbilling.invoices/total_cents"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 97
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/column%3Atable%253A%252Fbilling.invoices%2Fissued_on/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbilling.invoices/issued_on"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 98
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/column%3Atable%253A%252Fbilling.invoices%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbilling.invoices/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/column%3Atable%253A%252Fbilling.invoices%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fbilling.invoices/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 376
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/constraint%3Atable%253A%252Fbilling.invoices%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbilling.invoices/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 376
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbilling.invoices/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fbilling.invoices%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fbilling.invoices%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbilling.invoices/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 477
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/constraint%3Atable%253A%252Fbilling.invoices%2Findex%2Findex_invoices_on_order_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbilling.invoices/index/index_invoices_on_order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 477
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbilling.invoices/index/index_invoices_on_order_id",
+      "id": "constrains:constraint%3Atable%253A%252Fbilling.invoices%2Findex%2Findex_invoices_on_order_id/column%3Atable%253A%252Fbilling.invoices%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbilling.invoices/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 127
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 128
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fname/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 129
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Femail/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 130
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fplan/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/plan"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 131
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fsettings/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/settings"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 132
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Ftags/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 133
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fflags/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/flags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 134
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Factive/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/active"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 135
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fbalance/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/balance"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 136
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Frating/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/rating"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 137
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fscore/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/score"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 138
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fvisits/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/visits"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 139
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Flogin_count/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/login_count"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 140
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Flast_ip/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/last_ip"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 141
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Favatar/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/avatar"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 142
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fopens_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/opens_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 143
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Ftrial/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/trial"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 144
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fconfirmed_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/confirmed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 145
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fdeleted_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/deleted_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 146
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 147
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/column%3Atable%253A%252Faccounts%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Faccounts/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 384
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 384
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Faccounts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Faccounts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Faccounts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 148
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Fcheck%2Faccounts_name_present/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/check/accounts_name_present"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 456
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Funique%2Findex_accounts_on_lower_email/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/unique/index_accounts_on_lower_email"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 463
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Findex%2Findex_accounts_on_name/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/index/index_accounts_on_name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 463
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Faccounts/index/index_accounts_on_name",
+      "id": "constrains:constraint%3Atable%253A%252Faccounts%2Findex%2Findex_accounts_on_name/column%3Atable%253A%252Faccounts%2Fname/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Faccounts/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 470
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/accounts",
+      "id": "contains:table%3A%2Faccounts/constraint%3Atable%253A%252Faccounts%2Findex%2Findex_accounts_on_tags/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Faccounts/index/index_accounts_on_tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 470
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Faccounts/index/index_accounts_on_tags",
+      "id": "constrains:constraint%3Atable%253A%252Faccounts%2Findex%2Findex_accounts_on_tags/column%3Atable%253A%252Faccounts%2Ftags/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Faccounts/tags"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 183
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 184
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Faccount_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 185
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fstatus/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 185
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Forders/status",
+      "id": "enum-type:column%3Atable%253A%252Forders%2Fstatus/enum%3Aorder_status/",
+      "kind": "enum-type",
+      "to": "enum:order_status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 186
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fprevious_statuses/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/previous_statuses"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 186
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Forders/previous_statuses",
+      "id": "enum-type:column%3Atable%253A%252Forders%2Fprevious_statuses/enum%3Aorder_status/",
+      "kind": "enum-type",
+      "to": "enum:order_status"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 187
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fnumber/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/number"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 188
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fnotes/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/notes"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 189
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fsearch/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/search"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 190
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fplaced_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 191
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 192
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/column%3Atable%253A%252Forders%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Forders/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 408
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 408
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Forders%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 491
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_account_id_and_placed_at/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 491
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_account_id_and_placed_at/column%3Atable%253A%252Forders%2Faccount_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 491
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/index/index_orders_on_account_id_and_placed_at",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_account_id_and_placed_at/column%3Atable%253A%252Forders%2Fplaced_at/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/placed_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 498
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Funique%2Findex_orders_on_number/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/unique/index_orders_on_number"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 498
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/unique/index_orders_on_number",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Funique%2Findex_orders_on_number/column%3Atable%253A%252Forders%2Fnumber/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/number"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 505
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_search/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/index/index_orders_on_search"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 505
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/index/index_orders_on_search",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Findex%2Findex_orders_on_search/column%3Atable%253A%252Forders%2Fsearch/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/search"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 220
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 221
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 222
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fproduct_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 223
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Fquantity/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/quantity"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 224
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/column%3Atable%253A%252Fline_items%2Funit_price/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fline_items/unit_price"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 400
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 400
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fline_items%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 225
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fcheck%2Fline_items_quantity_positive/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/check/line_items_quantity_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 484
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Funique%2Findex_line_items_on_order_id_and_product_id/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 484
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Funique%2Findex_line_items_on_order_id_and_product_id/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 484
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/unique/index_line_items_on_order_id_and_product_id",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Funique%2Findex_line_items_on_order_id_and_product_id/column%3Atable%253A%252Fline_items%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 253
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 254
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fsku/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 255
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Ftitle/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 256
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fprice/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/price"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 257
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fstock/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/stock"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 258
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fdiscontinued/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/discontinued"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 259
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fproperties/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/properties"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 260
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Freleased_on/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/released_on"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 261
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fcreated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 262
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/column%3Atable%253A%252Fproducts%2Fupdated_at/",
+      "kind": "contains",
+      "to": "column:table%3A%2Fproducts/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 416
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 416
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Fproducts%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 424
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Funique%2Fproducts_sku_key/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/unique/products_sku_key"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 424
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/unique/products_sku_key",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Funique%2Fproducts_sku_key/column%3Atable%253A%252Fproducts%2Fsku/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/sku"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 519
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Findex%2Findex_products_on_title_live/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/index/index_products_on_title_live"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 519
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fproducts/index/index_products_on_title_live",
+      "id": "constrains:constraint%3Atable%253A%252Fproducts%2Findex%2Findex_products_on_title_live/column%3Atable%253A%252Fproducts%2Ftitle/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fproducts/title"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 572
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/products",
+      "id": "contains:table%3A%2Fproducts/constraint%3Atable%253A%252Fproducts%2Fcheck%2Fproducts_price_positive/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fproducts/check/products_price_positive"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 290
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/reservations",
+      "id": "contains:table%3A%2Freservations/column%3Atable%253A%252Freservations%2Fid/",
+      "kind": "contains",
+      "to": "column:table%3A%2Freservations/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 291
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/reservations",
+      "id": "contains:table%3A%2Freservations/column%3Atable%253A%252Freservations%2Froom_id/",
+      "kind": "contains",
+      "to": "column:table%3A%2Freservations/room_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 292
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/reservations",
+      "id": "contains:table%3A%2Freservations/column%3Atable%253A%252Freservations%2Fduring/",
+      "kind": "contains",
+      "to": "column:table%3A%2Freservations/during"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 440
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/reservations",
+      "id": "contains:table%3A%2Freservations/constraint%3Atable%253A%252Freservations%2Fprimary-key%2F%255B%2522id%2522%255D/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Freservations/primary-key/%5B%22id%22%5D"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 440
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Freservations/primary-key/%5B%22id%22%5D",
+      "id": "constrains:constraint%3Atable%253A%252Freservations%2Fprimary-key%2F%255B%2522id%2522%255D/column%3Atable%253A%252Freservations%2Fid/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Freservations/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 432
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/reservations",
+      "id": "contains:table%3A%2Freservations/constraint%3Atable%253A%252Freservations%2Fexclusion%2Fno_double_booking/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Freservations/exclusion/no_double_booking"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 512
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "view:/order_totals",
+      "id": "contains:view%3A%2Forder_totals/constraint%3Aview%253A%252Forder_totals%2Funique%2Findex_order_totals_on_order_id/",
+      "kind": "contains",
+      "to": "constraint:view%3A%2Forder_totals/unique/index_order_totals_on_order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 540
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 540
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "id": "references:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/table%3A%2Forders/",
+      "kind": "references",
+      "to": "table:/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 540
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/column%3Atable%253A%252Fline_items%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 540
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fline_items/order_id",
+      "id": "foreign-key:column%3Atable%253A%252Fline_items%2Forder_id/column%3Atable%253A%252Forders%2Fid/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Forders/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 548
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/line_items",
+      "id": "contains:table%3A%2Fline_items/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 548
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "id": "references:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/table%3A%2Fproducts/",
+      "kind": "references",
+      "to": "table:/products"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 548
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fline_items/foreign-key/%5B%22product_id%22%5D/table%3A%2Fproducts",
+      "id": "constrains:constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts/column%3Atable%253A%252Fline_items%2Fproduct_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fline_items/product_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 548
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fline_items/product_id",
+      "id": "foreign-key:column%3Atable%253A%252Fline_items%2Fproduct_id/column%3Atable%253A%252Fproducts%2Fid/constraint%3Atable%253A%252Fline_items%2Fforeign-key%2F%255B%2522product_id%2522%255D%2Ftable%253A%252Fproducts",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Fproducts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 556
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/orders",
+      "id": "contains:table%3A%2Forders/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 556
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts",
+      "id": "references:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts/table%3A%2Faccounts/",
+      "kind": "references",
+      "to": "table:/accounts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 556
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Forders/foreign-key/%5B%22account_id%22%5D/table%3A%2Faccounts",
+      "id": "constrains:constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts/column%3Atable%253A%252Forders%2Faccount_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Forders/account_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 556
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Forders/account_id",
+      "id": "foreign-key:column%3Atable%253A%252Forders%2Faccount_id/column%3Atable%253A%252Faccounts%2Fid/constraint%3Atable%253A%252Forders%2Fforeign-key%2F%255B%2522account_id%2522%255D%2Ftable%253A%252Faccounts",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Faccounts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 564
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "table:/billing.invoices",
+      "id": "contains:table%3A%2Fbilling.invoices/constraint%3Atable%253A%252Fbilling.invoices%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/",
+      "kind": "contains",
+      "to": "constraint:table%3A%2Fbilling.invoices/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 564
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbilling.invoices/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "id": "references:constraint%3Atable%253A%252Fbilling.invoices%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/table%3A%2Forders/",
+      "kind": "references",
+      "to": "table:/orders"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 564
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "constraint:table%3A%2Fbilling.invoices/foreign-key/%5B%22order_id%22%5D/table%3A%2Forders",
+      "id": "constrains:constraint%3Atable%253A%252Fbilling.invoices%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders/column%3Atable%253A%252Fbilling.invoices%2Forder_id/",
+      "kind": "constrains",
+      "to": "column:table%3A%2Fbilling.invoices/order_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "rails-schema",
+          "location": {
+            "line": 564
+          },
+          "source": "db/structure.sql"
+        }
+      ],
+      "from": "column:table%3A%2Fbilling.invoices/order_id",
+      "id": "foreign-key:column%3Atable%253A%252Fbilling.invoices%2Forder_id/column%3Atable%253A%252Forders%2Fid/constraint%3Atable%253A%252Fbilling.invoices%2Fforeign-key%2F%255B%2522order_id%2522%255D%2Ftable%253A%252Forders",
+      "kind": "foreign-key",
+      "to": "column:table%3A%2Forders/id"
+    }
+  ],
+  "schema": "database/v0"
+}

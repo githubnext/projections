@@ -1,0 +1,3 @@
+db/structure.sql:7: not a schema declaration Projections reads: CREATE DATABASE /*!32312 IF NOT EXISTS*/ `legacy` /*!40100 DEFAULT CHARACTER SET utf8mb4 */;
+db/structure.sql:11: not a schema declaration Projections reads: CREATE TABLE IF NOT EXISTS `widgets` (
+db/structure.sql:37: not a schema declaration Projections reads: ALTER TABLE `parts` ADD COLUMN `extra` int;

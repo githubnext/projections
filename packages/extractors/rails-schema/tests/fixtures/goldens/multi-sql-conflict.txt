@@ -1,0 +1,1 @@
+A schema file declares the same table, column, index or constraint twice: fix the schema, or dump it again. First: db/queue_schema.rb:2: declares table:queue/solid_queue_jobs more than once

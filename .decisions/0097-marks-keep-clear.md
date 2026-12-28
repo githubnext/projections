@@ -1,6 +1,6 @@
 ---
 id: '0097'
-title: Marks never overlap other marks
+title: Marks keep clear of each other
 status: proposed
 date: 2026-12-27
 kind: decision
@@ -46,6 +46,8 @@ keywords:
   - pill
   - edge label
   - label over a line
+  - label over what it labels
+  - keep clear
   - at rest
   - animation
   - in transit
@@ -66,23 +68,21 @@ links:
   - https://github.com/githubnext/projections/pull/1920
 ---
 
-# Marks never overlap other marks
+# Marks keep clear of each other
 
 ## Decision
 
-A renderer never draws one mark over another. A mark is something drawn that
-carries content: text, an icon, a dot, a badge, or a line (an edge, a ring or
-outline, a rule). The one crossing allowed is a label over a line, and only when
-the line is parted under it, by a halo or a pill in the ground's color, so the
-line visibly stops and resumes and the label reads whole: an edge's label on its
-edge, a folder's name along its outline, a boundary's heading over the arrows it
-crosses. Nothing else crosses: text, icons, dots and badges never overlap one
-another, and an icon or dot never crosses a line. A mark that doesn't fit where
-it goes shrinks, moves or is left out, and what it would have said stays in its
-item's accessible name and tooltip.
-
-This governs a drawing at rest: each endpoint of a comparison and any held
-state. It makes no claim about the frames in transit during an animation.
+A renderer keeps marks from overlapping. A mark is something drawn that carries
+content: text, an icon, a dot, a badge, or a line (an edge, a ring or outline, a
+rule). Text, icons, dots and badges never overlap one another: a mark that
+doesn't fit where it goes shrinks, moves or is left out, and what it would have
+said stays in its item's accessible name and tooltip. A label may overlap the
+element it labels when a styling technique keeps both legible: today a knockout
+or a pill, with others to come. A mark crossing a line it doesn't label is kept
+as rare as the layout allows, and where it's unavoidable it gets the same
+treatment, so both read. This governs a drawing at rest: each endpoint of a
+comparison and any held state. It makes no claim about the frames in transit
+during an animation.
 
 ## Why
 
@@ -111,22 +111,25 @@ property of the renderer's design rather than of where an item lands.
 - A built-in measures where its marks fall in a browser test, at several widths,
   rather than trusting its layout arithmetic: a mark's drawn box, or its ink,
   against what it must stay clear of.
-- A halo or pill that parts a line under a label is a style, not a mark: it
-  carries no content of its own, only stops the line so the label reads whole.
-  The kit's `HaloText` draws such a halo, and its edge labels sit on pills
-  (`graph-canvas/edge-labels.tsx`). Edge labels on their edges, file packing's
-  folder names along their outlines, and the kit's boundary headings over the
-  arrows they cross conform. A halo or pill excuses nothing else: an icon or dot
-  across a line, or any mark across text, an icon, a dot or a badge, still
-  overlaps.
+- A label over the element it labels conforms when a knockout or pill keeps both
+  legible: the kit's edge labels on their pills, tinted from their arrow
+  (`graph-canvas/edge-labels.tsx`), and file packing's folder names along their
+  outlines, on a halo (`HaloText`).
+- The kit's boundary headings over the arrows they cross are marks crossing
+  lines they don't label: the layout keeps them as rare as it can, and each is
+  drawn on a halo, so both read, and conforms.
+- A file-packing folder's lone status icon, on a folder under about 14 px in
+  radius, may cross its change ring. The crossing isn't unavoidable: the icon
+  can shrink or be left out inside the ring, as a file's icon alone is, so it
+  keeps clear. It is a known follow-up, to verify and fix.
 - Change hues never stack (0025) still holds; this rule is about any two marks,
   whatever their colors.
 
 ## Rejected alternatives
 
-- A halo or knockout wherever marks meet, beyond a label over a line: over an
-  icon, a dot or other text it hides content rather than a stretch of line, and
-  crowds the two together; it patches an overlap rather than fitting the mark.
+- A halo or knockout between text, icons, dots and badges: over another such
+  mark it hides content rather than a stretch of line, and crowds the two
+  together; it patches an overlap rather than fitting the mark.
 - Shrinking a mark without a floor: below a legible size it says less than
   leaving it out and keeping its words in the accessible name.
 - Leaving overlaps to each renderer's judgment: a rule each renderer keeps by

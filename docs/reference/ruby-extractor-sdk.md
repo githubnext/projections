@@ -650,7 +650,7 @@ A run that isn't trusted (`--trust`) asked to run ecosystem tools or repository 
 ### `VERSION`
 
 ```ruby
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 ```
 
 The SDK's version: the release of Projections it ships with.

@@ -384,7 +384,9 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
     let record = match (running, start) {
         // Asked for trust, a viewer running without it is replaced at its URL (its port, which `same_port` checked), as
         // is one that holds the extractor fixed when this command doesn't, or the other way round.
-        (Some(record), Some((trust, _))) if replaces(&record, trust) => start_viewer(root, trust || record.trust, None).await?,
+        (Some(record), Some((trust, _))) if replaces(&record, trust, seed.as_deref().is_some_and(crate::view::theme::is_built_in)) => {
+            start_viewer(root, trust || record.trust, None).await?
+        }
         // One that refreshes or screenshots extracts with its own switches, which this command mustn't differ on; asking
         // what it shows extracts nothing.
         (Some(record), None) => usable(record, name)?,
@@ -478,7 +480,9 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
         same_port(record, args.port)?;
     }
     match running {
-        Some(record) if replaces(&record, args.trust) => replace = Some(record),
+        Some(record) if replaces(&record, args.trust, seed.as_deref().is_some_and(crate::view::theme::is_built_in)) => {
+            replace = Some(record)
+        }
         Some(record) => {
             let mut url = record.url.clone();
             if asked {
@@ -546,6 +550,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             trust,
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
+            theme_names: true,
         },
     )?;
     // A named viewer's page is the server's URL with its name.

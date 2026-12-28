@@ -1,7 +1,7 @@
 // The built-in themes, by name (decision 0079): what Projections looks like in both color modes when a link
 // (`?theme=NAME`) or a command (`--theme NAME`) names one. One registry serves the pages and the CLI, which reads
 // its generated copy (packages/cli/src/view/built-in-themes.generated.json, written by
-// scripts/built-in-themes.mjs). This module holds data alone, so that script can import it as it is.
+// packages/cli/scripts/built-in-themes.mjs). This module holds data alone, so that script can import it as it is.
 
 import type {ThemeTokenName} from '@githubnext/projections-renderer-sdk/protocol'
 import type {ThemeSeed} from './theme-seed.js'

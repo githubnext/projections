@@ -1,7 +1,5 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {spawnSync} from 'node:child_process'
-import {fileURLToPath} from 'node:url'
 import {
   builtInThemeNames,
   builtInThemeTokens,
@@ -46,10 +44,4 @@ test("a link's theme is a built-in theme's name or a seed, and a seed covers onl
   assert.deepEqual(themeChoiceModes(choice), {covers: ['dark'], tokens: {dark: themeSeedTokens(choice.seed, 'dark')}})
   assert.match(parseThemeChoiceText('sepia').error, /^"sepia" isn't a built-in theme \(projector, github, claude, chatgpt, t3code\)/u)
   assert.match(parseThemeChoiceText('{"dark": {}}').error, /needs a "background"/u)
-})
-
-test("the CLI's copy of the built-in themes is current", () => {
-  const script = fileURLToPath(new URL('../scripts/built-in-themes.mjs', import.meta.url))
-  const result = spawnSync(process.execPath, [script, '--check'], {encoding: 'utf8'})
-  assert.equal(result.status, 0, result.stderr)
 })

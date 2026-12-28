@@ -673,11 +673,13 @@ A short pipeline of public, named stages
 ([0019](../../../.decisions/0019-extractors-are-stage-pipelines.md)), each
 replaceable:
 
-1. `projects`: each `package.json` with `codegenConfig` (an app or a library),
-   and each native root it owns: for a library, its `ios/`, `android/` and C++
-   directories; for an app, its `ios/` and `android/`. Skips `node_modules`,
-   `Pods`, build outputs and generated code (including a library's committed
-   `includesGeneratedCode` output).
+1. `projects`: the app or library at `packagePath`, whether or not its
+   `package.json` declares `codegenConfig` (a legacy-only project has none, and
+   still reaches the native stages), plus each `package.json` under it with
+   `codegenConfig`, and each native root they own: for a library, its `ios/`,
+   `android/` and C++ directories; for an app, its `ios/` and `android/`. Skips
+   `node_modules`, `Pods`, build outputs and generated code (including a
+   library's committed `includesGeneratedCode` output).
 2. `specs`: codegen's filter and parser ([the spec side](#the-spec-side)).
 3. `names`: the naming table ([the names](#the-names-codegen-generates)).
 4. `candidates`: native files under each root that mention a generated name or a
@@ -724,8 +726,17 @@ existing `api` renderer (#871's model, with these specifics):
   `RCT_NEW_ARCH_ENABLED` views it holds in (`defined`, `undefined` or both);
   and, on Android, the package class that registers it. Netinfo's Android entry
   lists the one class name twice, once with each binding.
-- **Each member's presence is structured data too**:
-  `{"ios": {"status": "inherited", "from": "RCTEventEmitter"}, "android": {"status": "implemented"}}`.
+- **Each member's presence is structured data too, per implementation**: one
+  entry for each implementing class and binding the module lists, and on iOS for
+  each `RCT_NEW_ARCH_ENABLED` view it holds in, each with its own status
+  (`{"class": "…NetInfoModule", "binding": "spec", "status": "implemented"}`, or
+  `"status": "inherited", "from": "RCTEventEmitter"`). So a method still
+  implemented by netinfo's legacy class but missing from its spec subclass shows
+  as exactly that, and one binding can't mask another's regression. Each
+  platform also has a summary derived from its entries: `implemented` when every
+  entry implements or inherits the member, `missing` when none does, `mixed`
+  when they disagree, and `unknown` when none is missing but one is unknown. The
+  comparison judges the entries; the summary is what the renderer shows first.
 - **Files and lines are only evidence**, so moving a class between files isn't a
   change. A platform-specific spec (`NativeFoo.ios.ts`) marks the other platform
   `not-in-spec` rather than `missing`.
@@ -737,11 +748,14 @@ followed aliases and intermediate classes, never by its file's directory or a
 build setting:
 
 - **`spec`**: its supertypes reach the class or protocol codegen generated from
-  the spec (`Native<X>Spec`, `Native<X>CxxSpec`, `<Name>ManagerInterface`), or
-  it returns the spec's `Native<X>SpecJSI` from `getTurboModule:`, or
-  `codegenConfig.ios.modulesProvider` or `componentProvider` names it. This wins
-  over a legacy base class, since the generated Android spec itself extends
-  `ReactContextBaseJavaModule`.
+  the spec (`Native<X>Spec`, `Native<X>CxxSpec`, `<Name>ManagerInterface`); it
+  returns the spec's `Native<X>SpecJSI` from `getTurboModule:`; it is an
+  `RCTViewComponentView` whose `componentDescriptorProvider` provides the
+  component's generated `<Name>ComponentDescriptor`, or the one the generated
+  `<Name>Cls` function returns; or `codegenConfig` maps it to the spec
+  (`ios.modulesProvider`, `ios.componentProvider`, or the class names under
+  `ios.modules` and `ios.components`). This wins over a legacy base class, since
+  the generated Android spec itself extends `ReactContextBaseJavaModule`.
 - **`legacy`**: it binds only through React Native's legacy binders: a base
   class from the table (`ReactContextBaseJavaModule`, `BaseJavaModule`,
   `SimpleViewManager`, `ViewGroupManager`, `RCTViewManager`) or a macro
@@ -764,11 +778,17 @@ A C++ TurboModule extends `Native<X>CxxSpec` and is shared: React Native loads
 the same class on both platforms, registered by a `modulesProvider` entry or an
 Objective-C++ provider on iOS and by the app's `OnLoad.cpp` or
 `cxxModuleProvider` on Android. It appears once, under `cpp`, as the
-implementation, not copied into `ios` and `android`. A member's presence then
-has a `cpp` status beside the others. The renderer reads a module as implemented
-on a platform when that platform's own entry or `cpp` implements it, and says
-which. The registrations on each platform are recorded under `ios` and `android`
-as what registers the C++ class, with no member statuses of their own.
+implementation, not copied into `ios` and `android`, and a member's presence has
+`cpp` entries beside the others. Sharing an implementation doesn't register it,
+so `cpp` counts for a platform only through that platform's registration: each
+platform records whether it registers the C++ class (`registered`, with what
+registers it; `not-registered`; or `unknown` when the registration can't be
+read, such as a provider the resolver can't follow). A platform's summary
+includes the `cpp` entries only when it registers the class; with
+`not-registered` the module is `missing` on that platform unless a class of its
+own implements it, and with `unknown` the summary is `unknown`. Removing the iOS
+provider of a C++ module registered on both platforms therefore shows iOS
+changing from `implemented` to `missing`.
 
 `unknown` always carries its reason: `superclass outside the repository`,
 `macro not in the table`, `unparsed region`, `alias not resolved`. It is a state
@@ -864,16 +884,21 @@ two revisions:
   conforming through a category in another file; a C++ TurboModule with a
   `modulesProvider` entry and an Android `OnLoad.cpp` registration, expected
   once under `cpp`. The second revision adds a spec method implemented on
-  Android only.
+  Android only, and drops the C++ module's iOS provider (iOS `missing`).
 - **A Swift module**: legacy, by `RCT_EXTERN_MODULE` and `RCT_EXTERN_METHOD`,
   with `@objc` methods in a Swift extension in another file and a `typealias`;
   the second revision migrates it to a TurboModule behind an Objective-C++
   adapter. Expected: one row, its binding changed.
 - **A progress-ring component**: Fabric on both platforms, `ManagerInterface`
-  setters on Android, `updateProps:` on iOS; the second revision adds a prop
-  that only Android reads.
-- **Legacy only**: a bridge module and a view manager with no specs, at a
-  version without codegen installed.
+  setters on Android, an iOS view bound only through its
+  `componentDescriptorProvider` and the generated `<Name>Cls` function, props
+  read in `updateProps:`; the second revision adds a prop that only Android
+  reads.
+- **Legacy only**: a bridge module and a view manager with no specs and no
+  `codegenConfig`, at a version without codegen installed.
+- **One binding regresses**: in the connectivity library's second revision, a
+  method stays in the legacy class and leaves the spec subclass; its Android
+  summary becomes `mixed`, with the spec entry `missing`.
 - **Hard cases**: a team's wrapper macro (`unknown`, then mapped with `macros`);
   a superclass from a dependency (`unknown`); a conformance in a comment and a
   class name in a string (ignored); committed `includesGeneratedCode` output

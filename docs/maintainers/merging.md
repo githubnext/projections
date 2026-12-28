@@ -13,8 +13,8 @@ records that decision, why it was made, and when to revisit it.
   [miss detector](../../CONTRIBUTING.md#what-ci-runs) reports a failure that the
   pull request's plan skipped.
   [The `stable` branch and the keeper](stable-branch.md) says who attributes a
-  red full run and gets its fix started, and which commit is known good
-  everywhere.
+  red full run and gets its fix started, and which commit is the newest
+  candidate for a release.
 - A release is tagged only from a `main` commit whose own full CI run passed:
   every job, after the commit landed. See
   [Cutting a release](releasing.md#cutting-a-release).

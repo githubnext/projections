@@ -308,9 +308,11 @@ alone.
   At `V` itself, nothing is left over, as today.
 - **`tools version --from <commit>`**, a new option for cutting again: it starts
   the section from that version commit's approved section, rather than from the
-  fragments, and folds only the fragments at the new cut that it didn't fold (by
-  path; a fragment changed on `main` since the old cut is shown to the owner as
-  a difference).
+  fragments, and folds only the fragments at the new cut that it didn't fold. It
+  still deletes every fragment at the new cut, so `--tag`'s check below holds. A
+  fragment the old commit folded but that changed on `main` since keeps its
+  approved entry; `tools version` prints the change, and the owner decides
+  whether to fold it into the wording before approving again.
 - **`tools version --tag`**, which the release's inputs job runs: also fails if
   `changelog.d/` at the tagged commit holds any fragment, so every fragment the
   cut held is in the tag's notes. It still only reads files.

@@ -28,8 +28,11 @@ recent commit was known to be good everywhere, which a release needs.
 ## What `stable` is
 
 `stable` is a long-lived branch that only ever fast-forwards, and only to a
-`main` commit whose full CI run passed, and that no full run has failed on. So
-it always points at the newest commit known to be good on every platform.
+`main` commit whose full CI run passed, and that no full run had failed on when
+it moved. It's the newest candidate for a release, not a guarantee: a later run
+can still fail on its commit, and `stable` can't move back. Before using its
+commit, check that no full run of it has failed since; the release approval
+checks that too.
 
 - `main` stays the default branch. Every pull request targets it, and everyone
   clones it. It may be red between full runs.
@@ -40,7 +43,8 @@ it always points at the newest commit known to be good on every platform.
 - A release is tagged only on a `main` commit whose own full run passed (0027).
   Every commit `stable` reaches is such a commit, so it's the place to look for
   one. If a later run fails on the commit `stable` points at, that commit isn't
-  released until `stable` moves past it.
+  released, and the newest commit with no failed full run is the last one
+  `stable` held before it, until `stable` moves past it.
 - Neither a re-run nor a second run counts. A test that fails and then passes on
   the same commit, in the same run or another, is a flaky test
   ([0014](../../.decisions/0014-failing-check-is-evidence.md),
@@ -141,7 +145,7 @@ out pull requests.
 
 [Releasing](releasing.md#cutting-a-release) describes how a release is cut
 today. `stable` changes one thing: the commit to cut from is the one `stable`
-points at, which already has a passing full run. How a release pins its code and
-its approved notes together, so later merges can't change either, is designed in
-the proposal's
+points at, once you've checked that no full run of it has failed since it moved.
+How a release pins its code and its approved notes together, so later merges
+can't change either, is designed in the proposal's
 [pinning a release](../design/proposals/stable-branch.md#pinning-a-release).

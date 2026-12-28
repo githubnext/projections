@@ -22,7 +22,7 @@ fn scratch(name: &str) -> PathBuf {
         .join(format!("{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    root.canonicalize().unwrap()
+    projections_extractor_sdk::canonical(&root).unwrap()
 }
 
 /// Compares `actual` with the file at `path`, byte for byte, or writes it there with `PROJECTIONS_UPDATE_GOLDEN=1`.
@@ -45,7 +45,7 @@ fn golden(path: &Path, actual: &str) {
 fn check(name: &str, root: &Path, inputs: Value) {
     let goldens = fixtures().join("goldens");
     fs::create_dir_all(&goldens).unwrap();
-    let cx = context(&root.canonicalize().unwrap(), inputs);
+    let cx = context(&projections_extractor_sdk::canonical(root).unwrap(), inputs);
     match testing::extract(&cx, collect) {
         Ok(extraction) => golden(
             &goldens.join(format!("{name}.json")),

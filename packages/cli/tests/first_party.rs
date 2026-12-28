@@ -58,6 +58,14 @@ fn python_toolchain() -> bool {
     })
 }
 
+/// Whether PHP 8.3 or newer, which runs `php-public-api`'s program, is on PATH.
+fn php() -> bool {
+    Command::new("php")
+        .args(["-n", "-r", "exit(PHP_VERSION_ID < 80300 ? 1 : 0);"])
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 /// Whether Node runs, for `mcp-server`'s fixture server.
@@ -136,7 +144,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             &root.join("composer").join(file),
         );
     }
-    copy(&fixtures("php-public-api").join("ledgerkit/v2"), &root.join("php-api"));
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
@@ -220,7 +227,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("go-dependencies", json!({"module": "go"})),
         ("mix-dependencies", json!({"root": "mix"})),
         ("composer-dependencies", json!({"root": "composer"})),
-        ("php-public-api", json!({"root": "php-api"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
         ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (
@@ -301,6 +307,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     } else {
         eprintln!("go-orm-schema is not compared: it needs Go on PATH, which runs its program");
     }
+    if php() {
+        copy(&fixtures("php-public-api").join("ledgerkit/v2"), &root.join("php-api"));
+        cases.push(("php-public-api", json!({"root": "php-api"})));
+    } else {
+        eprintln!("php-public-api is not compared: it needs PHP 8.3 or newer on PATH, which runs its program");
+    }
     if python_toolchain() {
         copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
         cases.push(("python-public-api", json!({"root": "python-api"})));
@@ -353,6 +365,11 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         let mut command = builtin.clone();
         command["id"] = json!(format!("{id}-command"));
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
+        // A built-in that reads from a copy with no links in it on this system asks for one as a command declares it.
+        let link_free = extractors::link_free(id);
+        if !link_free.is_empty() {
+            command["extractor"]["linkFree"] = json!(link_free);
+        }
         for definition in [builtin, command] {
             fs::write(
                 root.join(".projections")
@@ -384,6 +401,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
+        .filter(|id| php() || *id != "php-public-api")
         .filter(|id| go() || *id != "go-orm-schema")
         .filter(|id| node() || *id != "mcp-server")
         .collect();

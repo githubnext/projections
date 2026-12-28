@@ -13,7 +13,7 @@ fn the_api_renderer_scenario_is_this_extractors_output() {
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ledgerkit");
     let renderer = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../renderers/api/fixtures");
     for (revision, name) in [("v1", "php-before.json"), ("v2", "php-after.json")] {
-        let cx = common::context(&fixtures.join(revision).canonicalize().unwrap(), json!({}));
+        let cx = common::context(&projections_extractor_sdk::canonical(&fixtures.join(revision)).unwrap(), json!({}));
         let extraction = normalize_extraction(&testing::extract(&cx, collect).unwrap()).unwrap();
         testing::golden(&renderer.join(name), &extraction);
     }

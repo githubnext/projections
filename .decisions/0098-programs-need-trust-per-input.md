@@ -45,6 +45,14 @@ keywords:
   - plugins
   - remote
   - --remote
+  - offline
+  - --offline
+  - Offline::Unavailable
+  - Offline::Supported
+  - azure-what-if
+  - whatIfJsonPath
+  - manifestsPath
+  - saved result
   - network
   - per input
   - inputs
@@ -108,6 +116,12 @@ separate gate, `--remote` ([0040](0040-no-surprise-network-use.md)).
   its per-input `programs` and `requires_trust` functions, plus a `network`
   function for what its programs reach. `doctor` and `explore` check only the
   programs `programs(inputs)` returns.
+- A program with no offline mode of its own declares `Offline::Unavailable` with
+  what to read instead, so `--offline` refuses only the inputs that start it and
+  points to the saved-file input: `azure-what-if` says "read a saved what-if
+  result with whatIfJsonPath", and a container image manifest fetch would point
+  to `manifestsPath`. A tool that has an offline mode, such as `cargo`, declares
+  `Offline::Supported`.
 - The runtime a built-in is written for
   ([0092](0092-built-ins-may-require-ecosystem-runtimes.md)) runs the built-in
   itself, not a program the built-in starts: a built-in that only reads files

@@ -37,6 +37,33 @@
         },
         "additionalProperties": false
       }
+    },
+    "removed": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["schema", "pointer", "replacement", "decision"],
+        "properties": {
+          "schema": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*/v0$",
+            "description": "The v0 schema, by ID."
+          },
+          "pointer": {
+            "type": "string",
+            "pattern": "^(/([^~]|~[01])*)*$",
+            "description": "The deprecated node in that schema."
+          },
+          "replacement": {"type": "string", "minLength": 1, "pattern": "\\S", "description": "What replaced it in v1."},
+          "decision": {
+            "type": "string",
+            "pattern": "^[0-9]{4}$",
+            "description": "The decision record behind the removal."
+          }
+        },
+        "additionalProperties": false
+      },
+      "description": "Removals v1 has shipped: moved here by hand from removals, which a major release's ledger must have emptied."
     }
   },
   "additionalProperties": false

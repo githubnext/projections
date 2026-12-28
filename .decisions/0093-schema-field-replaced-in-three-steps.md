@@ -65,10 +65,12 @@ A field in a published schema is replaced in three steps:
 Artifacts written by one release are read by another: a pull request compares
 against a base artifact an older release published, and hosts and other people's
 tools read what they're given ([0012](0012-additive-schemas.md)). Readers going
-first means no artifact ever holds a field its reader can't read. Keeping the
-old form until the next major keeps every artifact readable within a major
-version, as 0012 requires. One upgrade step at the edge keeps the old form from
-spreading through the next major's code.
+first means a reader from the Read release on can read anything a later release
+in the major writes; a reader from before it can't, so anything that reads newer
+artifacts needs at least the Read release. Keeping the old form until the next
+major keeps every artifact readable within a major version, as 0012 requires.
+One upgrade step at the edge keeps the old form from spreading through the next
+major's code.
 
 ## Implications
 

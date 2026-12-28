@@ -38,6 +38,17 @@ export const RemovedInV1Schema = Closed({
       decision: Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the removal.'}),
     }),
   ),
+  removed: Type.Optional(
+    Type.Array(
+      Closed({
+        schema: Type.String({pattern: '^[a-z][a-z0-9-]*(/[a-z][a-z0-9-]*)*/v0$', description: 'The v0 schema, by ID.'}),
+        pointer: Type.String({pattern: '^(/([^~]|~[01])*)*$', description: 'The deprecated node in that schema.'}),
+        replacement: Type.String({minLength: 1, pattern: '\\S', description: 'What replaced it in v1.'}),
+        decision: Type.String({pattern: '^[0-9]{4}$', description: 'The decision record behind the removal.'}),
+      }),
+      {description: "Removals v1 has shipped: moved here by hand from removals, which a major release's ledger must have emptied."},
+    ),
+  ),
 })
 
 /** `.portability.yaml`: the operating-system assumptions in shipped code that are intended (tools/scripts/check-portability.mjs). */

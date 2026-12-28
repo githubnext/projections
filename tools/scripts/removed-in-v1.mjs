@@ -3,6 +3,8 @@
 // v0 document, and the decision behind it. See decision 0093 and docs/contracts.md#versioning-and-publishing.
 
 const FIELDS = ['schema', 'pointer', 'replacement', 'upgrade', 'decision']
+// A done removal keeps where it was and what replaced it.
+const DONE_FIELDS = ['schema', 'pointer', 'replacement', 'decision']
 // Keywords whose values are literal data, not subschemas: a `deprecated` inside them deprecates nothing.
 const LITERAL_KEYWORDS = new Set(['const', 'default', 'enum', 'examples'])
 // Keywords whose values map names to subschemas: their keys are names, even one spelled like a keyword.
@@ -45,19 +47,22 @@ export function resolve(document, pointer) {
 
 /**
  * Problems, each `{schema, pointer, message}` (schema is null for the ledger's own shape), given the schemas by ID
- * (`extraction/v0`) and the parsed ledger.
+ * (`extraction/v0`) and the parsed ledger. A pending removal is in `removals`; one its v1 has shipped without moves, by
+ * hand, to `removed`. Nothing is inferred from v1's structure, where a node can move or a branch be replaced.
  */
 export function ledgerProblems(schemas, ledger) {
   const problems = []
-  const removals = Array.isArray(ledger?.removals) ? ledger.removals : []
   if (!Array.isArray(ledger?.removals)) problems.push({schema: null, pointer: '', message: 'the ledger needs a removals list'})
+  if (ledger?.removed !== undefined && !Array.isArray(ledger.removed)) {
+    problems.push({schema: null, pointer: '', message: 'removed, when present, is a list'})
+  }
   const listed = new Set()
-  for (const entry of removals) {
+  const check = (entry, fields, done) => {
     // An empty pointer is RFC 6901's pointer to the whole document; every other field needs text.
-    const missing = FIELDS.filter(field => typeof entry?.[field] !== 'string' || (field !== 'pointer' && !entry[field].trim()))
+    const missing = fields.filter(field => typeof entry?.[field] !== 'string' || (field !== 'pointer' && !entry[field].trim()))
     if (missing.length) {
       problems.push({schema: entry?.schema ?? null, pointer: entry?.pointer ?? '', message: `entry lacks ${missing.join(', ')}`})
-      continue
+      return
     }
     const key = `${entry.schema}#${entry.pointer}`
     if (listed.has(key)) problems.push({schema: entry.schema, pointer: entry.pointer, message: 'listed twice'})
@@ -66,20 +71,22 @@ export function ledgerProblems(schemas, ledger) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: `no schema ${entry.schema}`})
     } else if (!/\/v0$/u.test(entry.schema)) {
       problems.push({schema: entry.schema, pointer: entry.pointer, message: 'only a v0 schema has fields removed in v1'})
-    } else if (removedInV1(schemas, entry.schema, entry.pointer)) {
+    } else if (resolve(schemas[entry.schema], entry.pointer) === undefined) {
+      problems.push({schema: entry.schema, pointer: entry.pointer, message: `${entry.schema} has no node at ${entry.pointer}`})
+    } else if (done && !(v1Of(entry.schema) in schemas)) {
       problems.push({
         schema: entry.schema,
         pointer: entry.pointer,
-        message: `${v1Of(entry.schema)} has shipped without it: remove the entry`,
+        message: `${v1Of(entry.schema)} hasn't shipped, so the removal is still pending: move it back to removals`,
       })
-    } else if (resolve(schemas[entry.schema], entry.pointer) === undefined) {
-      problems.push({schema: entry.schema, pointer: entry.pointer, message: `${entry.schema} has no node at ${entry.pointer}`})
     }
   }
-  // Every v0 deprecation needs an entry until its schema's v1 ships without that node.
+  for (const entry of Array.isArray(ledger?.removals) ? ledger.removals : []) check(entry, FIELDS, false)
+  for (const entry of Array.isArray(ledger?.removed) ? ledger.removed : []) check(entry, DONE_FIELDS, true)
+  // Every v0 deprecation is pending or recorded as done.
   for (const [id, schema] of Object.entries(schemas).filter(([schemaId]) => /\/v0$/u.test(schemaId))) {
     for (const pointer of deprecatedPointers(schema)) {
-      if (!listed.has(`${id}#${pointer}`) && !removedInV1(schemas, id, pointer)) {
+      if (!listed.has(`${id}#${pointer}`)) {
         problems.push({
           schema: id,
           pointer,
@@ -94,11 +101,6 @@ export function ledgerProblems(schemas, ledger) {
 /** The v1 ID of a v0 schema ID. */
 function v1Of(id) {
   return `${id.slice(0, -'v0'.length)}v1`
-}
-
-/** Whether `id`'s v1 has shipped without the node at `pointer`: the removal is done. */
-function removedInV1(schemas, id, pointer) {
-  return v1Of(id) in schemas && resolve(schemas[v1Of(id)], pointer) === undefined
 }
 
 function escape(key) {

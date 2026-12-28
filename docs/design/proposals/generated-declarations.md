@@ -289,7 +289,9 @@ The `removed-in-v1` gate (`npm run check:removed-in-v1`, part of
 `tools check --fast`) fails when a schema marks a node `deprecated` without an
 entry, or when an entry names a node its v0 schema doesn't have. When a v1
 schema is written, the ledger is its list of what to leave out and what its
-upgrade step must handle.
+upgrade step must handle. Once v1 ships without a field, its entry moves by hand
+from `removals` to `removed`; the check never infers that from where v1 puts its
+nodes.
 
 No built-in extractor writes generated values today
 ([design](../generated-values.md#hashing-a-basis)), so only custom extractors

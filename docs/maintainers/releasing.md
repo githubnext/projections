@@ -102,10 +102,11 @@ versions before it, so it requires the removal ledger for that major to have no
 entries ([0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md)).
 For `1.0.0` that's
 [`packages/schemas/removed-in-v1.json`](../../packages/schemas/removed-in-v1.json):
-every field it lists must already be left out of its schema's next major, and
-its entry removed. `npm run tools -- version 1.0.0` refuses to bump while
-entries remain, naming each one and changing nothing, and the version check
-fails a major version set by hand the same way.
+every field in its `removals` must already be left out of its schema's next
+major, and its entry moved by hand to `removed`.
+`npm run tools -- version 1.0.0` refuses to bump while entries remain, naming
+each one and changing nothing, and the version check fails a major version set
+by hand the same way.
 
 ## Release notes
 

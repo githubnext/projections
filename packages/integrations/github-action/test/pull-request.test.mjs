@@ -40,6 +40,7 @@ import {
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
+import {commentAction, comparisonRank, outranks} from '../src/pull-request/ranking.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
 import {stackedBase} from '../src/pull-request/stacked-base.mjs'
@@ -1430,6 +1431,38 @@ const comparison = (projections, extra = {}) => ({
 })
 const image = (id, theme) => ({theme, path: `${id}.${theme}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
 
+const stableProjection = {id: 'stable', status: 'unchanged', notable: false}
+
+for (const [side, base, head, outcome] of [
+  ['base', {status: 'not-produced'}, {status: 'extracted'}, 'not extracted at the base'],
+  ['head', {status: 'extracted'}, {status: 'not-produced'}, 'not produced at the head'],
+]) {
+  test(`a missing ${side} extraction keeps its comment and names the missing side`, () => {
+    const missing = {id: 'missing', ...projectionPlan(base, head)}
+    const index = checkIndex(comparison([stableProjection, missing]))
+    const rank = comparisonRank(index)
+    const currentHead = index.head.head
+    const complete = comparisonRank(comparison([stableProjection], {head: {...index.head, run: index.head.run - 1}}))
+
+    assert.equal(commentAction({rank, notable: notable(index), head: currentHead, comment: false}).action, 'create')
+    assert.ok(outranks(complete, rank, currentHead))
+    const body = comparisonComment(index)
+    assert.match(body, /changes none of the projections it could be compared in/u)
+    assert.ok(body.includes(`| \`missing\` | ${outcome} |`))
+
+    const changed = {id: 'changed', status: 'changed', notable: true}
+    const mixed = comparisonComment(checkIndex(comparison([changed, missing])))
+    assert.match(mixed, /affects 1 projection/u)
+    assert.match(mixed, /Some projections could not be compared/u)
+  })
+}
+
+test('a fully compared unchanged pull request removes its sticky comment', () => {
+  const index = checkIndex(comparison([stableProjection]))
+  const rank = comparisonRank(index)
+  assert.equal(commentAction({rank, notable: notable(index), head: index.head.head, comment: true, shown: rank}).action, 'delete')
+})
+
 test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {
   const index = checkIndex(
     comparison([
@@ -1457,7 +1490,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
   assert.ok(
     body.startsWith(
-      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=2 run=11 attempt=0 moved=0 seen=0 observed=0 -->\n### Projections\n`,
+      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=partial -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=1 run=11 attempt=0 moved=0 seen=0 observed=0 -->\n### Projections\n`,
     ),
   )
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)

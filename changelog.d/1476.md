@@ -1,0 +1,5 @@
+---
+section: fixes
+---
+
+- **Pull request comments report incomplete comparisons.** When an extraction is unavailable at the base or not produced at the head, the comment identifies the missing side even if the projections that were compared are unchanged.

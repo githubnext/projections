@@ -50,11 +50,17 @@ export interface HeldSelection {
 }
 
 /**
- * The environment a frame keeps for later inits: one without `selectable` keeps the view selectable through them, and
- * one without `medium` keeps it interactive, so neither a later init nor a resize sends back what an earlier one said.
+ * The environment a frame keeps for later inits: one without `selectable` keeps the view selectable through them, one
+ * without `medium` keeps it interactive, and one without `messages` keeps no catalogs, so neither a later init nor a
+ * resize sends back what an earlier one said.
  */
 export function keptEnvironment(environment: RendererEnvironment): RendererEnvironment {
-  return {...environment, selectable: environment.selectable !== false, medium: environment.medium ?? 'interactive'}
+  return {
+    ...environment,
+    selectable: environment.selectable !== false,
+    medium: environment.medium ?? 'interactive',
+    messages: environment.messages ?? {},
+  }
 }
 
 /**

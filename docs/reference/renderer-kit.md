@@ -8604,7 +8604,7 @@ use `Facts` and `Fact`; for values in words (a description), `valueFont="text"`,
 ### `Fold`
 
 ```ts
-Fold({ count, noun, singular, kind, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind: string; noun?: undefined; singular?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind?: undefined; noun: string; singular?: string | undefined }): Element
+Fold({ count, noun, singular, nounData, kind, open, onToggle, as: Element, columns, className, id, presents, label: said }: { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind: string; noun?: undefined; nounData?: undefined; singular?: undefined } | { as?: ElementType; className?: string; columns?: number; count: number; id?: string | undefined; label?: string | undefined; onToggle: () => void; open?: boolean | undefined; presents?: ReadonlyArray<string> | undefined } & { kind?: undefined; noun: string; nounData?: NounData | undefined; singular?: string | undefined }): Element
 ```
 
 A fold: "12 unchanged declarations", a button that opens the run in place; `open`, "Hide 12 unchanged declarations"
@@ -8618,7 +8618,7 @@ was, with no glyph and no "Hide": nothing can open it there.
 ### `FoldWords`
 
 ```ts
-type FoldWords = { kind: string; noun?: undefined; singular?: undefined } | { kind?: undefined; noun: string; singular?: string | undefined }
+type FoldWords = { kind: string; noun?: undefined; nounData?: undefined; singular?: undefined } | { kind?: undefined; noun: string; nounData?: NounData | undefined; singular?: string | undefined }
 ```
 
 How a fold names what it folds: the bare plural noun for them (`noun`), for example `declarations`, with its declared

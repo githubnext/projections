@@ -338,3 +338,17 @@ test("an ID neither the kit nor the renderer has, or a locale that isn't BCP 47,
     "catalogs['not a tag!'] isn't a BCP 47 locale",
   ])
 })
+
+test("a band's fold of a localized noun says its form for the count, as a catalog gave it", async () => {
+  const {Fold} = await import('../dist/react.js')
+  const {bandWords} = await import('../dist/react/fold.js')
+  const relation = {
+    singular: 'relacja',
+    plural: 'relacji',
+    forms: {one: 'relacja', few: 'relacje', many: 'relacji', other: 'relacji'},
+    locale: 'pl',
+  }
+  const words = bandWords(new Set(['table']), () => relation)
+  const html = renderToStaticMarkup(createElement(Fold, {count: 22, onToggle: () => undefined, ...words}))
+  assert.match(html, /22 unchanged relacje/u)
+})

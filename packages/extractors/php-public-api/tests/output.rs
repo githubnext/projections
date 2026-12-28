@@ -172,3 +172,32 @@ fn every_fixture_and_input_writes_its_golden_output() {
         fs::remove_dir_all(&root).unwrap();
     }
 }
+
+#[test]
+fn a_revision_without_the_manifest_is_absent_without_php_whatever_namespaces_it_reads() {
+    let fixtures = projections_extractor_sdk::canonical(&fixtures()).unwrap();
+    let cases = [
+        ("absent", fixtures.join("ledgerkit/v1/src"), json!({"namespaces": ["Acme\\Ledger"]})),
+        (
+            "absent",
+            fixtures.join("ledgerkit/v1/src"),
+            json!({"namespaces": ["\\Acme\\", "Ünïcode_1\\x2"]}),
+        ),
+        ("absent-root", fixtures.clone(), json!({"root": "missing", "namespaces": ["Acme"]})),
+    ];
+    for (name, root, inputs) in cases {
+        let golden = fs::read_to_string(fixtures.join(format!("goldens/{name}.json"))).unwrap();
+        // The library says so with PHP; without any, the crate says the same before a program would run.
+        let with_php = context(&root, inputs.clone());
+        let without_php =
+            context(&root, inputs.clone()).with_environment(std::collections::BTreeMap::from([("PATH".to_owned(), String::new())]));
+        for cx in [with_php, without_php] {
+            let extraction = testing::extract(&cx, collect).unwrap_or_else(|error| panic!("{inputs}: {error:#}"));
+            assert_eq!(
+                format!("{}\n", serde_json::to_string_pretty(&extraction).unwrap()),
+                golden,
+                "{inputs}"
+            );
+        }
+    }
+}

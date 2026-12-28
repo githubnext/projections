@@ -122,7 +122,7 @@ fn located(cx: &Context, program: &Program) -> Result<PathBuf> {
 /// The machine's PHP, at least [`MINIMUM_PHP`]: `php` on `PATH`, outside the examined repository.
 fn machine_php(cx: &Context, id: &str, directory: &Path) -> Result<PathBuf> {
     let environment = cx.environment(&cx.granted()?);
-    let path = environment.get("PATH").cloned();
+    let path = search_path(&environment, cfg!(windows));
     let repositories = projections_extractor_python_support::repositories(cx);
     let (major, minor) = MINIMUM_PHP;
     let reason = match projections_extractor_python_support::resolve(PHP, path.as_deref(), &repositories) {
@@ -153,6 +153,15 @@ fn machine_php(cx: &Context, id: &str, directory: &Path) -> Result<PathBuf> {
     ))
 }
 
+/// The search path in `environment`: `PATH`, whose name Windows matches in any case (`Path`, as a Windows environment
+/// often spells it), when `windows`.
+fn search_path(environment: &std::collections::BTreeMap<String, String>, windows: bool) -> Option<String> {
+    environment
+        .iter()
+        .find(|(name, _)| name.as_str() == "PATH" || (windows && name.eq_ignore_ascii_case("PATH")))
+        .map(|(_, value)| value.clone())
+}
+
 /// Major and minor version from what [`VERSION_PROBE`] prints (`8.3`).
 fn version(output: &str) -> Option<(u64, u64)> {
     let (major, minor) = output.trim().split_once('.')?;
@@ -170,3 +179,6 @@ fn program_failure(id: &str, error: anyhow::Error) -> anyhow::Error {
         Some(Diagnostic::new(format!("{error:#}"))),
     )
 }
+
+#[cfg(test)]
+mod tests;

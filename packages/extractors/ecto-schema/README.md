@@ -35,7 +35,7 @@ run by its program
 crate describes it and runs the program with
 [`elixir-support`](../elixir-support/README.md), until the Elixir extractors
 publish to hex.pm
-([0101](../../../.decisions/0101-elixir-extractors-bundled-until-hex.md)). A
+([0109](../../../.decisions/0109-elixir-extractors-bundled-until-hex.md)). A
 team's own field macros are macros it adds to the library's schema DSL in a
 small custom extractor; see [Extending](#extending).
 

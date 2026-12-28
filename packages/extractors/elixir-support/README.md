@@ -13,7 +13,7 @@ registers no extractor itself. It holds two things:
   [`githubnext_projections_elixir`](../sdk-elixir/elixir/README.md), is already
   what [`ecto-schema`](../ecto-schema/README.md) reads with.
 - `program`, interim
-  ([0101](../../../.decisions/0101-elixir-extractors-bundled-until-hex.md)): the
+  ([0109](../../../.decisions/0109-elixir-extractors-bundled-until-hex.md)): the
   bridge from a Rust built-in to its Elixir extractor, deleted when the Elixir
   extractors publish to hex.pm and move out of the CLI.
 

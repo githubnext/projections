@@ -30,7 +30,7 @@ It needs Elixir 1.16 or newer on Erlang/OTP 25 or newer, and uses the
 of Elixir source the Elixir built-ins share,
 [`githubnext_projections_elixir`](../elixir/README.md). None of them is on Hex
 yet: until they are, the CLI bundles all three to run the built-in
-([0101](../../../../.decisions/0101-elixir-extractors-bundled-until-hex.md)),
+([0109](../../../../.decisions/0109-elixir-extractors-bundled-until-hex.md)),
 and an extension adds them from this repository at the release of the
 Projections that runs it, overriding the paths by which this package names the
 other two:

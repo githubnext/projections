@@ -134,6 +134,12 @@ test('a selection of ./ is the project, as . is', async () => {
   )
   assert.deepEqual(await run(root, defaults, {sources: './'}), project)
   assert.deepEqual(await run(root, defaults, {sources: ['./', 'src']}), project)
+  // Slashes alone name no folder of the project: nothing is read, though the project is there.
+  for (const sources of ['/', '//']) {
+    const nothing = await run(root, defaults, {sources})
+    assert.deepEqual(nothing.entities, [], sources)
+    assert.equal(nothing.presence, 'present', sources)
+  }
 })
 
 test('the controllers and applications stages read Nest from the packages they were made with', async () => {

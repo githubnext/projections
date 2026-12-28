@@ -210,8 +210,8 @@ fn selections(inputs: &Value) -> Vec<String> {
     named
         .iter()
         .map(|selection| match selection.trim_start_matches("./").trim_end_matches('/') {
-            // `./` is the project, as `.` is.
-            "" => ".".to_owned(),
+            // `./` is the project, as `.` is; slashes alone (`/`) name nothing in it, which the project holds.
+            "" if selection.starts_with('.') => ".".to_owned(),
             trimmed => trimmed.to_owned(),
         })
         .collect()

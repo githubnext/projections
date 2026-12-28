@@ -25,6 +25,7 @@ export {
   definitionPointer,
   frameMessages,
   localizedProjection,
+  type LocalizedKind,
   type LocalizedProjection,
 } from './presentation/definition-words.js'
 export * from './presentation/presence.js'

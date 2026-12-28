@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {definitionNoun, formatMessage, frameMessages, localizedProjection} from '../dist/presentation.js'
 import {parseFrameMessages, parseHostMessage, parseRendererMessage} from '../dist/protocol.js'
+import {dispatch, environmentOf} from '../dist/client/host-messages.js'
 
 const channel = 'abcdefghijklmnop0123'
 const envelope = message => ({projections: 0, channel, ...message})
@@ -58,6 +59,14 @@ test("a frame's words from catalogs keep their well-formed entries, and drop the
   )
   assert.deepEqual(init.messages, messages)
   assert.deepEqual(parseHostMessage(envelope({type: 'environment', ...environment, messages}), channel).messages, messages)
+  // A renderer's handlers receive them: an environment's, and the one an init starts the frame with.
+  const received = []
+  dispatch(
+    {environment: given => received.push(given)},
+    parseHostMessage(envelope({type: 'environment', ...environment, messages}), channel),
+  )
+  assert.deepEqual(received[0].messages, messages)
+  assert.deepEqual(environmentOf(init).messages, messages)
   const malformed = parseHostMessage(envelope({type: 'environment', ...environment, messages: {definition: 'pl'}}), channel)
   assert.ok(malformed)
   assert.equal('messages' in malformed, false)

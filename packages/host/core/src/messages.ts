@@ -154,6 +154,8 @@ export const hostMessages = {
   'scope.label': 'Scope',
   /** The scope switch's Changes scope. */
   'scope.changes': 'Changes',
+  /** What the scope switch says beside the Changes scope when it hides nothing. */
+  'scope.nothing-hidden': 'nothing hidden',
   /** The control that shows what the Changes scope hides. */
   'scope.show-all': 'Show all',
   /** The revisions picker's name. */
@@ -187,6 +189,15 @@ export const hostMessages = {
 .match $count
 one {{Dismiss the notice}}
 * {{Dismiss these {$count} notices}}`,
+  /** The tooltip of the control that dismisses the notice that not only the code changed. */
+  'notices.dismiss-attribution-title': 'Dismiss the notice that not only the code changed. It stays in About this projection.',
+  /** The tooltip of the control that dismisses the renderer's notice. */
+  'notices.dismiss-renderer-title': 'Dismiss the renderer notice. It stays in About this projection.',
+  /** The tooltip of the control that dismisses `count` notices. */
+  'notices.dismiss-title': `.input {$count :integer}
+.match $count
+one {{Dismiss the notice. It stays in About this projection.}}
+* {{Dismiss these {$count} notices. They stay in About this projection.}}`,
   /** What the view says, for assistive technology, once `count` dismissed notices moved to About this projection. */
   'notices.moved': `.input {$count :integer}
 .match $count
@@ -310,10 +321,15 @@ export interface HostMessageArguments {
   'summary.show-only-delta': {things: string; delta: string}
   /** The kind as written (empty without one), and the change. */
   'summary.show-only-kind-delta': {kind: string; delta: string}
+  /** How many notices the control dismisses. */
+  'notices.dismiss-title': {count: number}
 }
 
 /** The ID of one of the host's messages with arguments. */
 export type HostMessageWithArguments = keyof HostMessageArguments
+
+/** The ID of one of the host's messages without arguments: a word said as it is written (`useHostMessage`). */
+export type HostWordId = Exclude<HostMessageId, HostMessageWithArguments>
 
 /** One of the host's messages with arguments in `messages` (the English by default), formatted with `args`. */
 export function formatHostMessage<Id extends HostMessageWithArguments>(

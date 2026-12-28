@@ -33,10 +33,11 @@ and an extension installs both from the release of the Projections that runs it.
 Each release attaches their wheels, each with its `.sha256` and the release
 approval's attestation: download and verify them as
 [the SDK's guide](../../../cli/python/README.md#install-it-from-a-release) does,
-then install the library, which brings the SDK from the same directory:
+then install the library from that directory alone (`--no-index`), which brings
+the SDK from it too:
 
 ```sh
-python3 -m pip install --find-links wheels "githubnext-projections-python==<version>"
+python3 -m pip install --no-index --find-links wheels "githubnext-projections-python==<version>"
 ```
 
 Or install both from this repository at the release's tag:

@@ -121,10 +121,22 @@ version, so you reference only the libraries you use.
 Each release also attaches every package as
 `GitHubNext.Projections.<name>.<version>.nupkg`, with a `.sha256` and the
 attestation the release's approval made, for a team that keeps its own copies.
-`gh attestation verify <package> --repo githubnext/projections --signer-workflow githubnext/projections/.github/workflows/release-approval.yml --source-ref refs/tags/v<version>`
-checks one. Maintainers:
-[NuGet publishing](../../../docs/maintainers/nuget-publishing.md) says how the
-packages are packed, checked and published.
+This checks one, holding the certificate to the approval workflow at that
+version's tag exactly, since `gh`'s `--signer-workflow` matches a prefix (up to
+gh 2.101.0):
+
+```sh
+version=0.15.0 # for example
+signer="https://github.com/githubnext/projections/.github/workflows/release-approval.yml@refs/tags/v$version"
+gh attestation verify "GitHubNext.Projections.Extractors.EfCore.$version.nupkg" --repo githubnext/projections \
+  --signer-workflow githubnext/projections/.github/workflows/release-approval.yml --source-ref "refs/tags/v$version" \
+  --format json | jq -e --arg signer "$signer" --arg ref "refs/tags/v$version" \
+  'length > 0 and all(.[]; .verificationResult.signature.certificate
+    | .subjectAlternativeName == $signer and .sourceRepositoryRef == $ref)'
+```
+
+Maintainers: [NuGet publishing](../../../docs/maintainers/nuget-publishing.md)
+says how the packages are packed, checked and published.
 
 ## From a built-in name
 

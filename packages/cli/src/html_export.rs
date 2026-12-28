@@ -292,7 +292,7 @@ fn title(document: &Value) -> String {
 
 /// The theme a page is written with, as its data holds it: `{"name": …}` for a built-in theme, else `{"seed": …}`.
 fn written_theme(theme: &str) -> Result<Value> {
-    if crate::view::theme::built_in().contains_key(theme) {
+    if crate::view::theme::is_built_in(theme) {
         Ok(json!({"name": theme}))
     } else {
         Ok(json!({"seed": serde_json::from_str::<Value>(theme).context("The theme seed isn't JSON")?}))

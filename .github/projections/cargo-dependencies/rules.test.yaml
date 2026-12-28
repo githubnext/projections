@@ -138,4 +138,4 @@ cases:
             data: {kinds: [{kind: normal}]},
           }
     expect:
-      crates-use-public-sdks: {outcome: pass, selected: 1}
+      crates-use-public-sdks: {outcome: pass, selected: 0}

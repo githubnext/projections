@@ -29,7 +29,6 @@ ten (at least one) that touches none of them; those don't count toward its
 signal, and the sweep says when one changed it: its hints miss files it reads.
 Explore writes each candidate's hints into its definition.
 
-A few extractors are offered only when asked for, because another reads the same
-thing with less setup: where a Django project has migrations, django-migrations
-reads them without Python, and django-schema, which imports the project, is
-swept with -p django-schema or kept with projections adopt django-schema.
+A built-in name deprecated because its extractor moved to a package is never
+offered: explore lists a project it finds for it under "Not proposed", naming
+the package and how to run it.

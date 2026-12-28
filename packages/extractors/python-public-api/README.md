@@ -42,11 +42,12 @@ run(defaults)
 ```
 
 `src/lib.rs` is the descriptor, the relevance hints and the programs `doctor`
-checks, and runs the program through the interim bridge
+checks, and runs the program through the bridge
 [`python-support`](../python-support/README.md), with the machine's Python 3.9
-or newer, never one the examined repository holds
-([0061](../../../.decisions/0061-python-extractors-bundled-until-pypi.md)). A
-revision without the project's `pyproject.toml` has no API, which it says
+or newer, never one the examined repository holds; the bridge runs only for the
+deprecated built-in name and goes with it
+([0105](../../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
+A revision without the project's `pyproject.toml` has no API, which it says
 without running Python.
 
 The library's README describes each part: the layout rules; the module list; the

@@ -1,21 +1,16 @@
 # PyPI publishing
 
 This guide explains how the Python distributions are built, attached to each
-release, and, once configured, published to PyPI, and what the owner sets up
-once before the first publish. See
+release and published to PyPI, and what the owner set up once before the first
+publish. See
 [the Python extractor SDK](../../packages/cli/python/README.md#install-it-from-a-release)
 for how a team installs them.
 
-> [!IMPORTANT]
-> **PyPI publishing awaits the owner.** Until then, leave the workflow
-> unconfigured (no `pypi` environment and no `PYPI_PUBLISHING` variable) so it
-> stays inactive. In the meantime, every GitHub release attaches each
-> distribution's wheel and sdist, each with a `.sha256` checksum and the
-> release's attestation, and teams install the wheels with pip. The CLI keeps
-> bundling the SDK and the Python extractors until they publish
-> ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md),
-> [0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)),
-> so no definition changes yet.
+Every release publishes the distributions to PyPI, where teams install them, and
+attaches each one's wheel and sdist to the GitHub release, each with a `.sha256`
+checksum and the release's attestation. The Python extractors are these
+distributions, not built-ins
+([0105](../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
 
 ## The distributions
 
@@ -25,10 +20,9 @@ for how a team installs them.
 | `githubnext-projections-django` | `projections_django` | `django-schema`'s and `django-migrations`' library (`packages/extractors/sdk-python/django`) |
 | `githubnext-projections-python` | `projections_python` | `python-public-api`'s library (`packages/extractors/sdk-python/python`)                      |
 
-The SDK and the libraries all publish, rather than the SDK alone: the CLI's
-bridge to the Python extractors goes only once a team can install their
-libraries from PyPI
-([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)).
+The SDK and the libraries all publish, rather than the SDK alone: a team
+installs a library to run its extractor
+([0105](../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
 
 Every distribution has the release version, in lockstep with the CLI:
 `[project] version` in its `pyproject.toml`, which
@@ -126,7 +120,8 @@ publishing is configured, the workflow logs a notice and exits cleanly.
 
 ## Set up
 
-These steps are the owner's, once.
+These are the owner's, once; they were taken before the Python extractors moved
+out of the CLI. Repeat them for a new owner.
 
 1. **Choose the owner.** Create, or pick, the PyPI account or organization that
    will own the projects (an organization, such as `githubnext`, lets more than
@@ -161,8 +156,6 @@ These steps are the owner's, once.
    distributions** for the current release tag. Later releases publish on their
    own.
 
-Once the distributions are on PyPI, the CLI's interim bridge to the Python
-extractors and its bundled SDK can go, and definitions can name the libraries
-teams install, each in a change the owner approves
-([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md),
-[0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
+Once the SDK is on PyPI, the CLI's bundled copy of it can go too, in a change
+the owner approves
+([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).

@@ -18,6 +18,16 @@ library.
 
 <!-- end generated: facts -->
 
+> [!WARNING]
+> **`python-public-api` is deprecated, and goes in the next minor release.** The
+> extractor is the PyPI distribution `githubnext-projections-python`: install
+> it, and your definition runs a script of your own that calls `run(defaults)`
+> from `projections_python.api` as its extractor command
+> ([from a built-in name](../../../packages/extractors/sdk-python/README.md#from-a-built-in-name)).
+> The name still runs, with a warning, until then, and `projections explore`
+> lists a project it finds for it as not proposed. The rest of this page
+> describes the extractor, which the distribution runs the same way.
+
 ## When to use it
 
 Use this extractor for a Python package that other code imports, such as a

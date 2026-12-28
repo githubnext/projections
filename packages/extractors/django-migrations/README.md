@@ -55,10 +55,11 @@ library
 [`projections_django.migrations`](../sdk-python/django/README.md#migrations)'s
 stages, run by its program
 ([`cmd/django-migrations/main.py`](../sdk-python/cmd/django-migrations/main.py)).
-This crate describes it and runs the program through the interim
-[`python-support`](../python-support/README.md) bridge
-([0061](../../../.decisions/0061-python-extractors-bundled-until-pypi.md)). A
-project's own migration operations, or another library's, are operations it
+This crate describes it and runs the program through the
+[`python-support`](../python-support/README.md) bridge, which runs only for the
+deprecated built-in name and goes with it
+([0105](../../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
+A project's own migration operations, or another library's, are operations it
 defines in a small custom extractor; see [Extending](#extending).
 
 ## How migrations are read

@@ -123,13 +123,13 @@ program,
 [`sdk-python/cmd/django-schema/main.py`](../sdk-python/cmd/django-schema/main.py),
 as a team's own extractor runs it. This crate describes the built-in, reads a
 pre-exported snapshot itself, and runs the program with the machine's Python 3.9
-or newer through the interim bridge
-[`python-support`](../python-support/README.md)
-([0061](../../../.decisions/0061-python-extractors-bundled-until-pypi.md)). The
-library's helper, `projections_django/schema/helper/django_schema.py`, receives
-one `ExtractorRequest` JSON object on stdin and writes the registry's facts
-(`django-models/v0`) on stdout, and the library's stages draw the `database/v0`
-extraction from them. The helper imports its sibling modules
+or newer through the bridge [`python-support`](../python-support/README.md),
+which runs only for the deprecated built-in name and goes with it
+([0105](../../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
+The library's helper, `projections_django/schema/helper/django_schema.py`,
+receives one `ExtractorRequest` JSON object on stdin and writes the registry's
+facts (`django-models/v0`) on stdout, and the library's stages draw the
+`database/v0` extraction from them. The helper imports its sibling modules
 (`projections_django_values.py`, stable values, and
 `projections_django_facts.py`, the facts) before the target repository root is
 inserted into `sys.path`, so the repository's modules cannot shadow them; the

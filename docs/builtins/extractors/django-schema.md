@@ -19,6 +19,16 @@ or removed, and how types, nullability, constraints, and relations shift.
 
 <!-- end generated: facts -->
 
+> [!WARNING]
+> **`django-schema` is deprecated, and goes in the next minor release.** The
+> extractor is the PyPI distribution `githubnext-projections-django`: install
+> it, and your definition runs a script of your own that calls `run(defaults)`
+> from `projections_django.schema` as its extractor command
+> ([from a built-in name](../../../packages/extractors/sdk-python/README.md#from-a-built-in-name)).
+> The name still runs, with a warning, until then, and `projections explore`
+> lists a project it finds for it as not proposed. The rest of this page
+> describes the extractor, which the distribution runs the same way.
+
 Where a Django project has migrations, `projections explore` proposes
 [`django-migrations`](django-migrations.md), which reads them without Python,
 and offers this extractor only when you ask for it

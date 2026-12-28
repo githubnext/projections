@@ -26,26 +26,18 @@ run(lambda options: defaults(options).after(STAGE_PARSE, Stage("internal", inter
 
 It needs Python 3.9 or newer, and uses the
 [Python extractor SDK](../../../cli/python/README.md), `projections`, at exactly
-its own version. Neither is on PyPI yet: until they are, the CLI bundles both to
-run the built-in
-([0061](../../../../.decisions/0061-python-extractors-bundled-until-pypi.md)),
-and an extension installs both from the release of the Projections that runs it.
-Each release attaches their wheels, each with its `.sha256` and the release
-approval's attestation: download and verify them as
-[the SDK's guide](../../../cli/python/README.md#install-it-from-a-release) does,
-then install the library, which brings the SDK from the same directory:
+its own version. Both are on PyPI: install the library at the version of the CLI
+that runs it, which brings the SDK at the same version:
 
 ```sh
-python3 -m pip install --find-links wheels "githubnext-projections-python==<version>"
+python3 -m pip install "githubnext-projections-python==<version>"
 ```
 
-Or install both from this repository at the release's tag:
-
-```sh
-python3 -m pip install \
-  "githubnext-projections @ git+https://github.com/githubnext/projections@v<version>#subdirectory=packages/cli/python" \
-  "githubnext-projections-python @ git+https://github.com/githubnext/projections@v<version>#subdirectory=packages/extractors/sdk-python/python"
-```
+Each release also attaches their wheels, each with its `.sha256` and the release
+approval's attestation, for a team that keeps its own copies
+([the SDK's guide](../../../cli/python/README.md#install-it-from-a-release)).
+[From a built-in name](../README.md#from-a-built-in-name) moves a definition
+that names `python-public-api` to a script of your own.
 
 ## The core
 

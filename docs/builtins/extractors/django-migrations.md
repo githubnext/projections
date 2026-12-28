@@ -19,6 +19,16 @@ shift.
 
 <!-- end generated: facts -->
 
+> [!WARNING]
+> **`django-migrations` is deprecated, and goes in the next minor release.** The
+> extractor is the PyPI distribution `githubnext-projections-django`: install
+> it, and your definition runs a script of your own that calls `run(defaults)`
+> from `projections_django.migrations` as its extractor command
+> ([from a built-in name](../../../packages/extractors/sdk-python/README.md#from-a-built-in-name)).
+> The name still runs, with a warning, until then, and `projections explore`
+> lists a project it finds for it as not proposed. The rest of this page
+> describes the extractor, which the distribution runs the same way.
+
 `projections explore` proposes it for every Django project or library that has
 migrations: a `migrations/0*.py` file outside test directories, in a project
 with a `manage.py` or a Python dependency manifest (`pyproject.toml`,

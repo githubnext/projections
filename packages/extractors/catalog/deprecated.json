@@ -1,4 +1,26 @@
 {
   "description": "Built-in names deprecated because their extractor moved to its ecosystem's registry (decision 0103), each with the warning the CLI and explore give for it. `npm run tools -- version` sets `since` to the release that ships it, and refuses the next minor while its entry remains.",
-  "names": []
+  "names": [
+    {
+      "name": "django-schema",
+      "package": "githubnext-projections-django",
+      "warning": "django-schema is deprecated and goes in the next minor release: it's the PyPI distribution githubnext-projections-django now. Install it, and run a script of your own that calls run(defaults) from projections_django.schema as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name",
+      "decision": "0105",
+      "issue": "https://github.com/githubnext/projections/issues/1787"
+    },
+    {
+      "name": "django-migrations",
+      "package": "githubnext-projections-django",
+      "warning": "django-migrations is deprecated and goes in the next minor release: it's the PyPI distribution githubnext-projections-django now. Install it, and run a script of your own that calls run(defaults) from projections_django.migrations as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name",
+      "decision": "0105",
+      "issue": "https://github.com/githubnext/projections/issues/1787"
+    },
+    {
+      "name": "python-public-api",
+      "package": "githubnext-projections-python",
+      "warning": "python-public-api is deprecated and goes in the next minor release: it's the PyPI distribution githubnext-projections-python now. Install it, and run a script of your own that calls run(defaults) from projections_python.api as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-python/README.md#from-a-built-in-name",
+      "decision": "0105",
+      "issue": "https://github.com/githubnext/projections/issues/1787"
+    }
+  ]
 }

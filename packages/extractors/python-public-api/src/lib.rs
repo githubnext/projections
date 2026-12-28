@@ -29,8 +29,8 @@ const PYPROJECT: &str = "pyproject.toml";
 /// The interpreter `projections doctor` and `explore` look for when `inputs.python` names none.
 const DEFAULT_PYTHON: &str = "python3";
 
-/// The built-in's program, which composes `projections_python.api`'s `defaults`. Interim, as the bridge that runs it is
-/// (`.decisions/0061-python-extractors-bundled-until-pypi.md`).
+/// The built-in's program, which composes `projections_python.api`'s `defaults`. Removed with the deprecated name, as the bridge that
+/// runs it is (`.decisions/0105-python-extractors-are-pypi-distributions.md`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["python"],

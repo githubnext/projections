@@ -120,7 +120,8 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-go",
             "The Go SDK module, the Go built-ins' programs",
         ),
-        // Interim, until the Python extractors publish to PyPI (.decisions/0061-python-extractors-bundled-until-pypi.md).
+        // The SDK, for custom Python extractors until it publishes (.decisions/0091-sdks-bundled-until-their-registry-publishes.md);
+        // the extractors after it only for the Python built-ins' deprecated names, removed with them (.decisions/0105-python-extractors-are-pypi-distributions.md).
         (
             "helpers/python-sdk/projections",
             "../cli/python/projections",

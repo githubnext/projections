@@ -1,5 +1,5 @@
-//! Interim (`.decisions/0061-python-extractors-bundled-until-pypi.md`): the bridge from a Rust built-in to its Python
-//! extractor, deleted when the Python extractors publish to PyPI and move out of the CLI.
+//! The bridge from a Rust built-in to its Python extractor, which runs only for the built-ins' deprecated names and is
+//! deleted with them (`.decisions/0105-python-extractors-are-pypi-distributions.md`).
 //!
 //! A Python built-in is a program (`packages/extractors/sdk-python/cmd/<id>/main.py`) composing its library's defaults,
 //! as a team's own extractor composes them. [`run`] runs it with the machine's Python 3 ([`DEFAULT_LAUNCHERS`], never an

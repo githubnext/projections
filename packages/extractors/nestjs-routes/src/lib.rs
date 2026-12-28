@@ -197,7 +197,7 @@ fn without_source(cx: &Context) -> Result<Option<Value>> {
     }
     // Discovered, the subject is the files that declare a controller: none here.
     cx.subject_matches_any(&DISCOVERED, &[])?;
-    Ok(Some(absent()))
+    Ok(Some(absent(&cx.definition()["inputs"])))
 }
 
 /// The selections `inputs.sources` names, as the library trims them, when it names any.
@@ -209,7 +209,11 @@ fn selections(inputs: &Value) -> Vec<String> {
     };
     named
         .iter()
-        .map(|selection| selection.trim_start_matches("./").trim_end_matches('/').to_owned())
+        .map(|selection| match selection.trim_start_matches("./").trim_end_matches('/') {
+            // `./` is the project, as `.` is.
+            "" => ".".to_owned(),
+            trimmed => trimmed.to_owned(),
+        })
         .collect()
 }
 
@@ -246,12 +250,22 @@ fn without_selection(cx: &Context) -> Result<Option<Value>> {
         }
         cx.missing_input(selection);
     }
-    Ok(Some(absent()))
+    Ok(Some(absent(&cx.definition()["inputs"])))
 }
 
-/// The library's extraction of a revision it reads no file of.
-fn absent() -> Value {
-    let application = json!({"root": "", "bootstraps": [], "globalPrefix": null, "versioning": null, "modulePaths": null});
+/// The global prefix `inputs.globalPrefix` sets, as the library writes it for an application it reads no file of: the
+/// prefix as given, or none for `""` or slashes alone.
+fn configured_prefix(inputs: &Value) -> Value {
+    match inputs.get("globalPrefix").and_then(Value::as_str) {
+        Some(prefix) if !prefix.trim_matches('/').is_empty() => json!({"prefix": prefix, "exclude": []}),
+        _ => Value::Null,
+    }
+}
+
+/// The library's extraction of a revision it reads no file of, with the definition's `inputs`.
+fn absent(inputs: &Value) -> Value {
+    let application =
+        json!({"root": "", "bootstraps": [], "globalPrefix": configured_prefix(inputs), "versioning": null, "modulePaths": null});
     let metadata = json!({
         "framework": "nestjs",
         "authority": "NestJS controllers' decorators, read statically by Projections",

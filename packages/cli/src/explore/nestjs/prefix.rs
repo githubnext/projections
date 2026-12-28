@@ -22,6 +22,9 @@ enum In {
 pub(super) fn computed_global_prefix(source: &str) -> bool {
     let chars: Vec<char> = source.chars().collect();
     let mut state = In::Code;
+    // The last character of code before `at`, past whitespace and comments: a member's name follows a `.`, wherever
+    // the line breaks.
+    let mut previous = None;
     let mut at = 0;
     while at < chars.len() {
         let (c, next) = (chars[at], chars.get(at + 1).copied());
@@ -32,16 +35,21 @@ pub(super) fn computed_global_prefix(source: &str) -> bool {
                 at += 1;
             }
             In::Literal(_) if c == '\\' => at += 1,
-            In::Literal(quote) if c == quote => state = In::Code,
+            In::Literal(quote) if c == quote => {
+                state = In::Code;
+                previous = Some(quote);
+            }
             In::Code if c == '/' && next == Some('/') => state = In::LineComment,
             In::Code if c == '/' && next == Some('*') => state = In::BlockComment,
             In::Code if matches!(c, '\'' | '"' | '`') => state = In::Literal(c),
-            In::Code if called(&chars, at) => {
+            In::Code if previous == Some('.') && called(&chars, at) => {
                 if !literal_argument(&chars, at + METHOD.len()) {
                     return true;
                 }
                 at += METHOD.len() - 1;
+                previous = METHOD.chars().last();
             }
+            In::Code if !c.is_whitespace() => previous = Some(c),
             _ => {}
         }
         at += 1;
@@ -49,30 +57,44 @@ pub(super) fn computed_global_prefix(source: &str) -> bool {
     false
 }
 
-/// Whether `setGlobalPrefix` starts at `at` as a member's name: after a `.`, and not part of a longer name.
+/// Whether `setGlobalPrefix` starts at `at`, and isn't part of a longer name.
 fn called(chars: &[char], at: usize) -> bool {
     let name: Vec<char> = METHOD.chars().collect();
     let identifier = |c: &char| c.is_alphanumeric() || matches!(c, '_' | '$');
-    chars.get(at..at + name.len()) == Some(&name[..])
-        && at > 0
-        && chars[at - 1] == '.'
-        && !chars.get(at + name.len()).is_some_and(identifier)
+    chars.get(at..at + name.len()) == Some(&name[..]) && !chars.get(at + name.len()).is_some_and(identifier)
+}
+
+/// Where the code from `at` on starts, past whitespace and line and block comments.
+fn past_trivia(chars: &[char], mut at: usize) -> usize {
+    loop {
+        match (chars.get(at), chars.get(at + 1)) {
+            (Some(c), _) if c.is_whitespace() => at += 1,
+            (Some('/'), Some('/')) => {
+                while chars.get(at).is_some_and(|&c| c != '\n') {
+                    at += 1;
+                }
+            }
+            (Some('/'), Some('*')) => {
+                at += 2;
+                while at < chars.len() && !(chars[at] == '*' && chars.get(at + 1) == Some(&'/')) {
+                    at += 1;
+                }
+                at += 2;
+            }
+            _ => return at,
+        }
+    }
 }
 
 /// Whether the call whose method's name ends at `from` has a string literal (or a template literal without
-/// substitutions) as its whole first argument: a `,` or `)` follows it. False for a call that isn't one (no `(`).
+/// substitutions) as its whole first argument: a `,` or `)` follows it, past comments. False for a call that isn't one
+/// (no `(`).
 fn literal_argument(chars: &[char], from: usize) -> bool {
-    let skip = |mut at: usize| {
-        while chars.get(at).is_some_and(|c| c.is_whitespace()) {
-            at += 1;
-        }
-        at
-    };
-    let open = skip(from);
+    let open = past_trivia(chars, from);
     if chars.get(open) != Some(&'(') {
         return true;
     }
-    let start = skip(open + 1);
+    let start = past_trivia(chars, open + 1);
     let Some(&quote) = chars.get(start).filter(|c| matches!(c, '\'' | '"' | '`')) else {
         return false;
     };
@@ -81,7 +103,7 @@ fn literal_argument(chars: &[char], from: usize) -> bool {
         match c {
             '\\' => at += 1,
             '$' if quote == '`' && chars.get(at + 1) == Some(&'{') => return false,
-            c if c == quote => return matches!(chars.get(skip(at + 1)), Some(',' | ')')),
+            c if c == quote => return matches!(chars.get(past_trivia(chars, at + 1)), Some(',' | ')')),
             _ => {}
         }
         at += 1;
@@ -112,6 +134,16 @@ mod tests {
                 false,
             ),
             ("app.setGlobalPrefixes(prefix); setGlobalPrefix(prefix)", false),
+            // Whitespace, line breaks and comments around the member's dot and inside the call are trivia.
+            ("app. setGlobalPrefix(process.env.PREFIX)", true),
+            ("app\n  .setGlobalPrefix(process.env.PREFIX)", true),
+            ("app /* the app */ . /* its prefix */ setGlobalPrefix(prefix)", true),
+            ("app.setGlobalPrefix /* prefix */ (prefix)", true),
+            ("app.setGlobalPrefix(// the prefix\n  prefix)", true),
+            ("app.setGlobalPrefix(/* prefix */ 'api')", false),
+            ("app.setGlobalPrefix('api' /* prefix */)", false),
+            ("app.setGlobalPrefix(\n  // the prefix\n  'api', // and none excluded\n)", false),
+            ("'a.' + setGlobalPrefix(prefix)", false),
         ] {
             assert_eq!(computed_global_prefix(source), computed, "{source}");
         }

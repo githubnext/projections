@@ -16,11 +16,15 @@ const SIMPLE_ESCAPES: ReadonlyMap<string, string> = new Map([
   ['0', '\0'],
 ])
 
-/** The character the hexadecimal `digits` name, as Rust reads them: none for a surrogate or past the last code point. */
-function hexCharacter(digits: string): string | undefined {
+/** The code the hexadecimal `digits` name, as Rust's `u32::from_str_radix(_, 16)` reads them, when they are a number. */
+function hexCode(digits: string): number | undefined {
   if (!HEX_NUMBER.test(digits)) return undefined
-  const code = Number.parseInt(digits.replace(/^\+/u, ''), HEX_RADIX)
-  if (code > MAX_CODE_POINT || (code >= FIRST_SURROGATE && code <= LAST_SURROGATE)) return undefined
+  else return Number.parseInt(digits.replace(/^\+/u, ''), HEX_RADIX)
+}
+
+/** The character `code` is, as Rust's `char::from_u32` reads it: none for a surrogate or past the last code point. */
+function character(code: number | undefined): string | undefined {
+  if (code === undefined || code > MAX_CODE_POINT || (code >= FIRST_SURROGATE && code <= LAST_SURROGATE)) return undefined
   else return String.fromCodePoint(code)
 }
 
@@ -57,13 +61,16 @@ function braced(reader: Reader): string | undefined {
     reader.at++
   }
   if (reader.chars[reader.at] === '}') reader.at++
-  return hexCharacter(digits)
+  return character(hexCode(digits))
 }
 
-/** Reads `digits` hexadecimal digits, when they name a character. */
+/**
+ * Reads `digits` hexadecimal digits when they are a number, and the character they name: none for a surrogate (half of
+ * `\uD83D\uDE00`), whose digits are read all the same.
+ */
 function hex(reader: Reader, digits: number): string | undefined {
   if (reader.at + digits > reader.chars.length) return undefined
-  const found = hexCharacter(reader.chars.slice(reader.at, reader.at + digits).join(''))
-  if (found !== undefined) reader.at += digits
-  return found
+  const code = hexCode(reader.chars.slice(reader.at, reader.at + digits).join(''))
+  if (code !== undefined) reader.at += digits
+  return character(code)
 }

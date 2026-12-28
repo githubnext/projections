@@ -416,6 +416,9 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     // Nothing, for a built-in that reads files or runs only the project's own compiler, or a custom extractor.
     assert!(network(&definition("typescript-public-api", json!({}))).is_none());
     assert!(network(&definition("github-actions-jobs", json!({}))).is_none());
+    // A built-in that reads files with the machine's Node.js names it, so doctor and explore can say when it's missing.
+    assert!(network(&definition("nestjs-routes", json!({}))).is_none());
+    assert_eq!(programs(&definition("nestjs-routes", json!({})))[0].program, "node");
     assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
 }
 

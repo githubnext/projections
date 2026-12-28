@@ -37,6 +37,15 @@ function commentEnd(characters: readonly string[], from: number): number {
   return characters.length
 }
 
+/** The first character from `from` on that isn't whitespace, read in place. */
+function nextVisible(characters: readonly string[], from: number): string | undefined {
+  for (let index = from; index < characters.length; index++) {
+    const character = itemAt(characters, index)
+    if (!whiteSpace(character)) return character
+  }
+  return undefined
+}
+
 /** `characters` as text, without each comma before a closing bracket, past any whitespace: a trailing comma. */
 function withoutTrailingCommas(characters: readonly string[]): string {
   let json = ''
@@ -48,7 +57,7 @@ function withoutTrailingCommas(characters: readonly string[]): string {
       escaped = !escaped && character === '\\'
     } else if (character === '"') string = true
     else if (character === ',') {
-      const next = characters.slice(index + 1).find(each => !whiteSpace(each))
+      const next = nextVisible(characters, index + 1)
       if (next === '}' || next === ']') continue
     }
     json += character

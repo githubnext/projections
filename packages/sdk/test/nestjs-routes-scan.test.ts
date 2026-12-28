@@ -68,6 +68,15 @@ test('operators and numbers are whole', () => {
   assert.deepEqual(texts('#!/usr/bin/env node\n#private'), ['#private'])
 })
 
+test('a surrogate escape stands for nothing and its digits are read with it', () => {
+  // As Rust's char::from_u32 reads them: a surrogate code is no character, but its hexadecimal digits are the escape's.
+  const values = (source: string) => tokenize(source).map(token => token.value)
+  assert.deepEqual(values(String.raw`'a\uD83D\uDE00b'`), ['ab'])
+  assert.deepEqual(values(String.raw`'\u{D83D}y'`), ['y'])
+  assert.deepEqual(values(String.raw`'\uD8x'`), ['D8x'])
+  assert.deepEqual(values(String.raw`'\u{1F600}'`), ['\u{1F600}'])
+})
+
 test('what never ends is an error naming its line', () => {
   for (const [source, message] of [
     ["\n'open", 'line 2: a string never ends'],

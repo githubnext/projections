@@ -125,6 +125,17 @@ test("the files stage's selection decides presence as inputs.sources does", asyn
   assert.deepEqual(discovered, await run(root, defaults))
 })
 
+test('a selection of ./ is the project, as . is', async () => {
+  const root = written({'src/orders.controller.ts': CONTROLLER})
+  const project = await run(root, defaults, {sources: '.'})
+  assert.deepEqual(
+    project.entities.map(entity => entity.id),
+    ['route:/orders GET'],
+  )
+  assert.deepEqual(await run(root, defaults, {sources: './'}), project)
+  assert.deepEqual(await run(root, defaults, {sources: ['./', 'src']}), project)
+})
+
 test('the controllers and applications stages read Nest from the packages they were made with', async () => {
   const root = written({
     'src/reports.controller.ts':

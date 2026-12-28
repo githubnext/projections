@@ -36,6 +36,18 @@ fn a_revision_without_typescript_source_is_absent_as_the_library_writes_it() {
     let extraction = testing::extract(&cx, |cx| Ok(without_source(cx)?.unwrap())).unwrap();
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(goldens().join("absent.json")).unwrap()).unwrap();
     assert_eq!(extraction, golden);
+    // The prefix inputs.globalPrefix sets is the application's, as given, or none for slashes alone.
+    for (prefix, written) in [
+        (json!("/api/"), json!({"prefix": "/api/", "exclude": []})),
+        (json!("//"), Value::Null),
+        (Value::Null, Value::Null),
+    ] {
+        let inputs = json!({"globalPrefix": prefix});
+        let cx = testing::context(root.path(), json!({"id": "routes", "extractor": "nestjs-routes", "inputs": inputs}))
+            .with_files(projections_extractor_sdk::repository_files(root.path()).unwrap());
+        let extraction = testing::extract(&cx, |cx| Ok(without_source(cx)?.unwrap())).unwrap();
+        assert_eq!(extraction["metadata"]["applications"][0]["globalPrefix"], written, "{prefix}");
+    }
     // A controller in a language the library doesn't read is warned about, so the library reads that revision.
     std::fs::write(root.path().join("page.controller.tsx"), "").unwrap();
     let files = projections_extractor_sdk::repository_files(root.path()).unwrap();
@@ -60,7 +72,12 @@ fn a_revision_without_what_the_sources_name_is_absent_as_the_library_writes_it()
     assert_eq!(extraction["missingInputs"], json!(["api/src", "libs/**/*.controller.ts"]));
     // The library reads a revision with any of them, discovers the sources without them, and reports a selection
     // outside the project.
-    for inputs in [json!({"sources": ["api", "src"]}), json!({}), json!({"sources": ["../elsewhere"]})] {
+    for inputs in [
+        json!({"sources": ["api", "src"]}),
+        json!({}),
+        json!({"sources": ["../elsewhere"]}),
+        json!({"sources": "./"}),
+    ] {
         assert!(without_selection(&context(inputs.clone())).unwrap().is_none(), "{inputs}");
     }
 }

@@ -137,7 +137,8 @@ function isDirectory(revision: Listed, files: readonly string[], relative: strin
  * them in a language the scanner doesn't read.
  */
 function selected(revision: Listed, files: readonly string[], selection: string): [string[], string[]] {
-  const trimmed = selection.replace(/^(?:\.\/)+/u, '').replace(/\/+$/u, '')
+  // `./` is the project, as `.` is.
+  const trimmed = selection.replace(/^(?:\.\/)+/u, '').replace(/\/+$/u, '') || '.'
   if (/[*?]/u.test(trimmed)) {
     if (!revision.subjectMatches(trimmed, files)) {
       // A declared one the revision lacks is a missing input even when another is there.

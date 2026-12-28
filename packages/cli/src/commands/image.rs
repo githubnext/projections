@@ -87,6 +87,16 @@ impl Png {
         }
     }
 
+    /// The color mode the `--html` page opens in: the one mode `--color-mode` (or the deprecated `--theme`) gives; none
+    /// for both or neither, so the page follows its reader's system.
+    fn page_color_mode(&self) -> Option<&'static str> {
+        let former = self.former_color_modes();
+        match color_mode::given(&self.color_mode, &former) {
+            [mode] => Some(mode.name()),
+            _ => None,
+        }
+    }
+
     /// The images `--png` writes: one for each color mode, in its order, at FILE itself for one mode, else at
     /// `themed_path`.
     fn images(&self) -> Vec<(ColorMode, PathBuf)> {
@@ -133,13 +143,14 @@ impl Png {
     next_help_heading = "Image",
     group(clap::ArgGroup::new("image").args(["png", "frames", "apng"]).multiple(true)),
     group(clap::ArgGroup::new("playback").args(["frames", "apng"]).multiple(true)),
+    group(clap::ArgGroup::new("colored").args(["png", "frames", "apng", "html"]).multiple(true)),
     group(clap::ArgGroup::new("drawing").args(["png", "frames", "apng", "pr_artifact"]).multiple(true))
 )]
 pub struct Png {
     /// Also draw it with its real renderer in a headless browser, to a new PNG FILE
     #[arg(long, value_name = "FILE", conflicts_with_all = ["frames", "apng"])]
     pub png: Option<PathBuf>,
-    /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. The image options don't apply to it
+    /// Also write it to a new self-contained HTML FILE that presents it with its real renderer, interactively, from file:// with no server or network. --theme and --color-mode apply to it; the other image options don't
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
     /// Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html
@@ -164,9 +175,10 @@ pub struct Png {
     /// The color mode to draw in, light or dark, or both, comma-separated (light,dark): both lays the image out once, in
     /// the first, and redraws it in the second at the same size rather than drawing it again from scratch; --png FILE
     /// then writes one image for each, the color mode before FILE's extension (--png files.png writes files.light.png and
-    /// files.dark.png), and --apng FILE and --frames DIR likewise record the playback in each, on the same page
-    /// [default: light]
-    #[arg(long, value_enum, value_name = "MODE", value_delimiter = ',', requires = "image")]
+    /// files.dark.png), and --apng FILE and --frames DIR likewise record the playback in each, on the same page. One
+    /// mode is also the one the --html page opens in, unless its reader chooses one, a page framing it says one or its
+    /// URL's ?color-mode= names one; both, or none, leaves the page to its reader's system [default: light]
+    #[arg(long, value_enum, value_name = "MODE", value_delimiter = ',', requires = "colored")]
     pub color_mode: Vec<ColorMode>,
     /// The theme images and the --html page are drawn in, as the site that shows them: a built-in theme's name (`projector`,
     /// Projections' own; `github`, GitHub's; `claude`; `chatgpt`; `t3code`), or a theme seed, inline JSON or a JSON file
@@ -312,6 +324,7 @@ pub(super) async fn draw_with(
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
         let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.page_theme().map(str::to_owned));
+        let color_mode = png.page_color_mode();
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
             repo: repo.clone(),
@@ -321,6 +334,7 @@ pub(super) async fn draw_with(
             renderer_bundle: bundle.clone(),
             withhold: None,
             theme: theme.clone(),
+            color_mode,
             target,
         }
     };

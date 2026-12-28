@@ -150,6 +150,7 @@ function Fact({
   /** The variant of its icon (the SDK's `iconVariants`); by default the icon's own. */
   iconVariant?: IconVariant | undefined
 }) {
+  const words = useHostMessages()
   const {pressed, next} = summaryToggle(p.summaryFilter, figure)
   const descriptionId = useId()
   const tone = figure.tone && figure.tone !== 'neutral' ? deltaTone[figure.tone] : undefined
@@ -179,7 +180,7 @@ function Fact({
             className={cn(buttonClass(menu), 'pj:gap-1', tone)}
             aria-pressed={pressed}
             aria-describedby={figure.description ? descriptionId : undefined}
-            title={summaryFactTitle(figure, pressed)}
+            title={summaryFactTitle(figure, pressed, words)}
             data-summary-total={figure.count}
             data-tone={figure.tone}
             tabIndex={measure ? -1 : undefined}

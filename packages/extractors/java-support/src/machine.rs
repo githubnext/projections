@@ -260,5 +260,6 @@ fn runnable(file: &Path) -> bool {
     }
 }
 
-#[cfg(test)]
+// The tests start scripts as `java`, which only Unix runs as they are.
+#[cfg(all(test, unix))]
 mod tests;

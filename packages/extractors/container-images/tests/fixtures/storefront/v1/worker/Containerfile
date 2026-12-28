@@ -1,0 +1,8 @@
+# The storefront's order worker.
+FROM python:3.12-alpine
+RUN apk add --no-cache libpq=16.4-r0
+RUN wget -qO /usr/local/bin/migrate https://downloads.example.com/migrate/v4.17.1/migrate.linux-amd64 \
+    && echo "1111111111111111111111111111111111111111111111111111111111111111  /usr/local/bin/migrate" | sha256sum -c - \
+    && chmod +x /usr/local/bin/migrate
+COPY worker.py /app/worker.py
+CMD ["python", "/app/worker.py"]

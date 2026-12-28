@@ -1,0 +1,1 @@
+inputs.paths isn't a list of globs: set it to the globs of the Containerfiles to read, such as docker/**/Dockerfile. First: inputs.paths must name at least one glob

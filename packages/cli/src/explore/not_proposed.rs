@@ -40,7 +40,9 @@ pub(super) fn deprecated(candidates: &mut Vec<Value>) -> Vec<Value> {
             let mut found = entry(
                 candidate["id"].as_str().unwrap_or_default(),
                 candidate["extractor"].as_str().unwrap_or_default(),
-                directory(candidate["definition"]["inputs"]["project"].as_str()),
+                candidate["basis"]["project"]
+                    .as_str()
+                    .unwrap_or_else(|| directory(candidate["definition"]["inputs"]["project"].as_str())),
                 warning(candidate).unwrap_or_default(),
             );
             if let Some(fields) = found.as_object_mut() {
@@ -51,8 +53,8 @@ pub(super) fn deprecated(candidates: &mut Vec<Value>) -> Vec<Value> {
         .collect()
 }
 
-/// The directory of a candidate's `inputs.project` (a `.csproj`, say), relative to the project: `.` for one at its root
-/// or none.
+/// The directory of a candidate's `inputs.project` (a `.csproj`, say), relative to the project, where its basis names no
+/// project: `.` for one at its root or none.
 fn directory(project: Option<&str>) -> &str {
     project
         .and_then(|project| project.rsplit_once('/'))

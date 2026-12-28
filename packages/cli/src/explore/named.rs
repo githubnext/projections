@@ -3,7 +3,7 @@
 
 use super::{authored, candidate, requested};
 use crate::{extractors, runtime::Runner};
-use anyhow::Result;
+use anyhow::{Result, bail};
 use serde_json::{Value, json};
 use std::path::Path;
 
@@ -14,6 +14,10 @@ use std::path::Path;
 /// definition has its ID, or uses its extractor to read the same file or
 /// project ([`target`]).
 pub fn adoptable(runner: &Runner, root: &Path, ids: &[String]) -> Result<Vec<Value>> {
+    // A deprecated name is never adopted: its extractor is a package now, which the warning says how to run.
+    if let Some(warning) = ids.iter().find_map(|id| extractors::deprecation(id)) {
+        bail!("Not adopting a deprecated built-in: {warning}");
+    }
     let mut candidates = requested(runner, root, ids)?;
     let authored = authored(runner, root)?;
     let named: Vec<&String> = ids

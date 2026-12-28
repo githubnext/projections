@@ -14,13 +14,11 @@ const TEST_PROGRAM: Program = Program {
 /// working trees the bridge treats as the repository's.
 fn scratch() -> PathBuf {
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let directory = std::env::temp_dir()
-        .join("projections-java-support-tests")
-        .join(format!(
-            "{}-{}",
-            std::process::id(),
-            NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-        ));
+    let directory = std::env::temp_dir().join("projections-java-support-tests").join(format!(
+        "{}-{}",
+        std::process::id(),
+        NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+    ));
     fs::create_dir_all(&directory).unwrap();
     projections_extractor_sdk::canonical(&directory).unwrap()
 }

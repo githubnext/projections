@@ -248,7 +248,7 @@ test("a note drawn again leaves in the old view's wrap with the marks the old vi
     await switchHeld(page, scoped)
     const marked = await page.evaluate(() => {
       const copy = [...document.querySelectorAll('[data-projections-glide-ghosts] .note .word')].find(
-        word => word.getClientRects().length && word.textContent === 'alpha',
+        word => word.getClientRects().length > 0 && word.textContent === 'alpha',
       )
       const live = [...document.querySelectorAll('.page .note .word')].find(word => word.textContent === 'alpha')
       return {copy: copy?.hasAttribute('data-marked'), live: live?.hasAttribute('data-marked')}

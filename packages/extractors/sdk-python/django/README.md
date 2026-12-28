@@ -30,7 +30,7 @@ run(lambda options: defaults(options).after(STAGE_TABLES, Stage("encrypted", enc
 It needs Python 3.9 or newer, and uses the
 [Python extractor SDK](../../../cli/python/README.md), `projections`. Neither is
 on PyPI yet: until they are, the CLI bundles both to run the built-in
-([0061](../../../../.decisions/0061-python-extractors-bundled-until-pypi.md)),
+([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
 and an extension installs them from this repository at the release of the
 Projections that runs it:
 

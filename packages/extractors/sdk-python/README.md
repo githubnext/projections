@@ -23,6 +23,6 @@ the SDK (`helpers/python-extractors` and `helpers/python-sdk`), and each
 built-in's Rust crate runs its program through the interim bridge
 [`python-support`](../python-support/src/lib.rs), with the machine's Python 3.9
 or newer, never one the examined repository holds
-([0061](../../../.decisions/0061-python-extractors-bundled-until-pypi.md)). Each
-library is versioned with Projections, and `npm run tools -- version` sets its
-`pyproject.toml`.
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+Each library is versioned with Projections, and `npm run tools -- version` sets
+its `pyproject.toml`.

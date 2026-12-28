@@ -13,24 +13,38 @@ function blend(old: string, now: string, mix: number): string {
   else return `color-mix(in srgb, ${now} ${mix * percentWhole}%, ${old})`
 }
 
+/** A block both views draw that the new view paints another background color: the one it had, and the one it has. */
+export interface Repaint {
+  block: Element
+  old: string
+  now: string
+}
+
 /**
- * The animations that blend each block among `items` that both views draw from the background color the old view
- * painted it (`backgrounds`) to the one the new view paints it, over a glide `duration` ms long: as far through as the
- * glide is at each of its frames (`glideMixes`). None for a block whose color stays.
+ * The blocks among `items` that both views draw and that the new view paints another background color than the old
+ * view did (`backgrounds`).
  */
-export function paintAnimations(
-  items: readonly GlideItem<Element>[],
-  backgrounds: ReadonlyMap<Element, string>,
-  duration: number,
-): Animation[] {
-  const mixes = glideMixes(duration)
-  const timing = {duration, id: viewChangeAnimationId}
+export function repaints(items: readonly GlideItem<Element>[], backgrounds: ReadonlyMap<Element, string>): Repaint[] {
   return items.flatMap(({key, was}) => {
     const old = was && backgrounds.get(key)
     if (!old) return []
     const now = getComputedStyle(key).backgroundColor
     if (now === old) return []
-    const keyframes = mixes.map((mix, index) => ({offset: index / glideKeyframes, backgroundColor: blend(old, now, mix)}))
-    return [key.animate(keyframes, timing)]
+    else return [{block: key, old, now}]
   })
+}
+
+/**
+ * The animations that blend each block repainted (`blocks`) from its old color to its new one over a glide `duration`
+ * ms long: as far through as the glide is at each of its frames (`glideMixes`).
+ */
+export function paintAnimations(blocks: readonly Repaint[], duration: number): Animation[] {
+  const mixes = glideMixes(duration)
+  const timing = {duration, id: viewChangeAnimationId}
+  return blocks.map(({block, old, now}) =>
+    block.animate(
+      mixes.map((mix, index) => ({offset: index / glideKeyframes, backgroundColor: blend(old, now, mix)})),
+      timing,
+    ),
+  )
 }

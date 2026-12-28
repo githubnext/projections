@@ -41,10 +41,11 @@ function adjoining(element: Element): {next: Element | undefined; collapses: boo
 }
 
 /**
- * What a frame's own height could move: each element in it, and the first block after it or after what holds it. With
- * nothing after it, the page only reaches further while it is drawn taller, which moves nothing.
+ * What a frame's own height could move: each block in it the glide measured (`held`), a footer nested in it included,
+ * and the first block after it or after what holds it. With nothing after it, the page only reaches further while it
+ * is drawn taller, which moves nothing.
  */
-function witnesses(element: Element): () => number[] {
+function witnesses(element: Element, held: readonly Element[]): () => number[] {
   const after: Element[] = []
   for (let at: Element | null = element; at; at = at.parentElement) {
     const {next} = adjoining(at)
@@ -53,16 +54,16 @@ function witnesses(element: Element): () => number[] {
       break
     }
   }
-  return () => [...element.children, ...after].map(each => each.getBoundingClientRect().top)
+  return () => [...held, ...after].map(each => each.getBoundingClientRect().top)
 }
 
 /**
- * Whether drawing `element` `height` px tall with `margin` as its end margin moves nothing it holds or anything after
+ * Whether drawing `element` `height` px tall with `margin` as its end margin moves nothing it holds (`held`) or anything after
  * it (a footer its frame's flex layout keeps at its foot would move, as would what follows a margin that collapses some
  * other way): tried, measured and undone at once.
  */
-function holdsStill(element: HTMLElement, height: number, margin: number): boolean {
-  const read = witnesses(element)
+function holdsStill(element: HTMLElement, held: readonly Element[], height: number, margin: number): boolean {
+  const read = witnesses(element, held)
   const before = read()
   const {style} = element
   const kept = [style.height, style.boxSizing, style.marginBlockEnd] as const
@@ -98,7 +99,8 @@ export function frameGlides(items: readonly GlideItem<Element>[], tables: readon
     const gap = start === undefined ? own : collapsed(own, start)
     const heights = mixes.map(mix => (now.height + (was.height - now.height) * (1 - mix)) / scale)
     const margins = heights.map(drawn => marginFor(gap - (drawn - height), start))
-    if (!holdsStill(key, heights[0] ?? height, margins[0] ?? own)) return []
+    const held = items.flatMap(item => (item.key !== key && key.contains(item.key) ? [item.key] : []))
+    if (!holdsStill(key, held, heights[0] ?? height, margins[0] ?? own)) return []
     return [{element: key, heights, margins}]
   })
 }

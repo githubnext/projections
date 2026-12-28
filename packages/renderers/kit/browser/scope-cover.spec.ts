@@ -32,7 +32,7 @@ function coverPage() {
     const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
     // Held, a frame callback waits for good: the test then plays the glide's animations itself.
     const hold = `const nativeFrame = requestAnimationFrame.bind(globalThis); globalThis.requestAnimationFrame = callback => (globalThis.holdFrames ? 0 : nativeFrame(callback))`
-    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block } .card { overflow: clip; margin-block-end: 12px } .next { overflow: clip; margin-block-start: 20px } .footed { display: flex; flex-direction: column; overflow: clip } .foot { margin-block-start: auto } .list > :nth-child(even) { background: rgb(200, 200, 200) }`
+    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block } .card { overflow: clip; margin-block-end: 12px } .next { overflow: clip; margin-block-start: 20px } .footed { display: flex; flex-direction: column; overflow: clip } .foot { margin-block-start: auto } .pinned { position: relative; overflow: clip; padding-block-end: 30px } .pin-box { position: absolute; inset: 0; display: flex; flex-direction: column } .pin { margin-block-start: auto } .list > :nth-child(even) { background: rgb(200, 200, 200) }`
     return `<!doctype html><html><head><style>${style}</style><script>${hold}</script></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return built
@@ -67,14 +67,14 @@ test.beforeEach(async ({page}) => {
 })
 
 /** Switches to the Changes scope (`scoped`) or All with the frame clock held: the glide is drawn, then waits. */
-async function switchHeld(page: Page, scoped: boolean, far = 0): Promise<void> {
+async function switchHeld(page: Page, scoped: boolean, far = 0, bare = false): Promise<void> {
   await page.evaluate(
-    ([to, notes]) => {
+    ([to, notes, only]) => {
       globalThis.holdFrames = true
       globalThis.scopeCover.send({type: 'filter', query: '', changesOnly: to, ids: null, scope: null})
-      globalThis.scopeCover.render(to, notes)
+      globalThis.scopeCover.render(to, notes, only)
     },
-    [scoped, far] as const,
+    [scoped, far, bare] as const,
   )
 }
 
@@ -188,7 +188,7 @@ test('no run of text is drawn over another at any moment of a switch, either way
   await switchHeld(page, true)
   const leaving = await readGlide(page)
   // The rows the list drops; the card below it drops one of its own.
-  const ghosts = leaving[0]?.rows.filter(row => row.ghost && row.id !== 'extra') ?? []
+  const ghosts = leaving[0]?.rows.filter(row => row.ghost && !['extra', 'pinned-extra'].includes(row.id)) ?? []
   expect(
     ghosts.map(row => row.id),
     'the rows only All draws are drawn leaving',
@@ -381,10 +381,10 @@ test("what follows a card that eases its height, and a footer kept at a card's f
   for (const scoped of [true, false]) {
     const top = (id: string) =>
       page.evaluate(each => document.querySelector(`.page [data-entity-id="${each}"]`)?.getBoundingClientRect().top ?? Number.NaN, id)
-    const was = {next: await top('next'), foot: await top('foot')}
+    const was = {next: await top('next'), foot: await top('foot'), pin: await top('pin')}
     await switchHeld(page, scoped)
     const [first] = await readGlide(page)
-    for (const id of ['next', 'foot'] as const) {
+    for (const id of ['next', 'foot', 'pin'] as const) {
       const started = first?.rows.find(row => row.id === id && !row.ghost)?.top ?? Number.NaN
       expect(Math.abs(started - was[id]), `${id}, switching to ${scoped ? 'Changes' : 'All'}, starts where it was`).toBeLessThan(slack)
     }
@@ -402,4 +402,16 @@ test('a note drawn again that also drops a word is drawn as it was from the firs
   for (const word of ['one', 'two', 'three', 'four', 'five', 'six']) {
     expect(words.has(word), `${word} drawn as the switch starts`).toBe(true)
   }
+})
+
+test('a switch that only repaints a row still blends its color, though nothing moves, arrives or leaves', async ({page}) => {
+  await page.evaluate(() => globalThis.scopeCover.render(false, 0, true))
+  await switchHeld(page, true, 0, true)
+  const colors = await eachMoment(
+    page,
+    () => getComputedStyle(document.querySelector('[data-entity-id="solo"]') ?? document.body).backgroundColor,
+  )
+  expect(colors[0], 'not yet as the new view paints it').not.toBe('rgb(10, 20, 30)')
+  expect(colors.at(-1), 'as the new view paints it').toBe('rgb(10, 20, 30)')
+  expect(new Set(colors).size, 'blending between them').toBeGreaterThan(moments / 4)
 })

@@ -16,7 +16,7 @@ import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {frameGlideAnimations, frameGlides} from './frame-glide.js'
-import {paintAnimations} from './glide-paint.js'
+import {paintAnimations, repaints} from './glide-paint.js'
 import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
 import {
   carriedWithin,
@@ -217,6 +217,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   // waits until its box has grown over it.
   const tables = tableClips(planned, duration)
   const easedFrames = frameGlides(planned, tables, duration)
+  const repainted = repaints(planned, captured.backgrounds)
   const reveals = tableReveals(tables, planned, steps, duration)
   // Each block the new view drops, drawn leaving: into the fold that now presents it, where one does.
   const folds = new Map<string, GlideBox>()
@@ -233,7 +234,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     redrawn,
   )
   if (!ghosts.length) layer.remove()
-  if (!steps.length && !ghosts.length) return
+  if (!steps.length && !ghosts.length && !easedFrames.length && !repainted.length) return
   const animations: Animation[] = []
   for (const {element, frames} of ghosts) {
     const {x: sx, y: sy} = drawnScale(root)
@@ -292,7 +293,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   animations.push(...rewrapAnimations(rewrapped, plannedBy, movers, starts, mixes, duration))
   animations.push(...tableClipAnimations(tables, planned, duration))
   animations.push(...frameGlideAnimations(easedFrames, duration))
-  animations.push(...paintAnimations(planned, captured.backgrounds, duration))
+  animations.push(...paintAnimations(repainted, duration))
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,
   // replaced or dropped), so no hold outlives the glide.

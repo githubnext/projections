@@ -16,7 +16,7 @@ import {inkBoxes} from '../src/react/glide-ink.js'
 
 declare global {
   var scopeCover: {
-    render: (scoped: boolean, far?: number) => void
+    render: (scoped: boolean, far?: number, bare?: boolean) => void
     send: (message: HostMessage) => void
     /** Where an element draws its marks, as the glide's covers measure it (`inkBoxes`). */
     ink: (element: Element) => {x: number; y: number; width: number; height: number} | undefined
@@ -128,9 +128,21 @@ function LosingNote({scoped}: {scoped: boolean}) {
   )
 }
 
-function View({scoped, far}: {scoped: boolean; far: number}) {
+function View({scoped, far, bare}: {scoped: boolean; far: number; bare: boolean}) {
   const page = useRef<HTMLDivElement>(null)
   useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion: false}, true)
+  // Only a row the new scope paints another color: nothing moves, arrives or leaves.
+  if (bare) {
+    return h(
+      'div',
+      {ref: page, className: 'page'},
+      h(
+        'div',
+        {className: 'row', 'data-entity-id': 'solo', style: {background: scoped ? 'rgb(10, 20, 30)' : 'rgb(200, 200, 200)'}},
+        'Solo',
+      ),
+    )
+  }
   const row = (id: string) => h('li', {key: id, className: 'row', 'data-entity-id': id}, `Row ${id}`)
   return h(
     'div',
@@ -161,6 +173,14 @@ function View({scoped, far}: {scoped: boolean; far: number}) {
       ...(scoped ? [] : [h('span', {key: 'extra', className: 'row', 'data-entity-id': 'extra'}, 'Row extra')]),
       h('span', {key: 'foot', className: 'row foot', 'data-entity-id': 'foot'}, 'Foot'),
     ),
+    // A card whose footer a box laid over it keeps at its foot, so the footer, not that box, moves with its height.
+    h(
+      'section',
+      {key: 'pinned', className: 'pk-frame pinned'},
+      h('span', {key: 'pinned-row', className: 'row', 'data-entity-id': 'pinned-row'}, 'Row pinned'),
+      ...(scoped ? [] : [h('span', {key: 'pinned-extra', className: 'row', 'data-entity-id': 'pinned-extra'}, 'Row pinned extra')]),
+      h('div', {key: 'pin-box', className: 'pin-box'}, h('span', {className: 'row pin', 'data-entity-id': 'pin'}, 'Pin')),
+    ),
     h(Note, {key: 'stacked', scoped}),
     h(LosingNote, {key: 'losing', scoped}),
     h(RunNote, {key: 'run', scoped}),
@@ -172,9 +192,9 @@ function View({scoped, far}: {scoped: boolean; far: number}) {
 const container = document.getElementById('root')
 if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
-flushSync(() => root.render(h(View, {scoped: false, far: 0})))
+flushSync(() => root.render(h(View, {scoped: false, far: 0, bare: false})))
 globalThis.scopeCover = {
-  render: (scoped, far = 0) => flushSync(() => root.render(h(View, {scoped, far}))),
+  render: (scoped, far = 0, bare = false) => flushSync(() => root.render(h(View, {scoped, far, bare}))),
   send(message) {
     for (const listener of listeners) listener(message)
   },

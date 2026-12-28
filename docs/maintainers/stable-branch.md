@@ -39,7 +39,8 @@ it always points at the newest commit known to be good on every platform.
   (or equal to it). When the two are equal, `main` is good everywhere right now.
 - A release is tagged only on a `main` commit whose own full run passed (0027).
   Every commit `stable` reaches is such a commit, so it's the place to look for
-  one.
+  one. If a later run fails on the commit `stable` points at, that commit isn't
+  released until `stable` moves past it.
 - Neither a re-run nor a second run counts. A test that fails and then passes on
   the same commit, in the same run or another, is a flaky test
   ([0014](../../.decisions/0014-failing-check-is-evidence.md),
@@ -54,16 +55,21 @@ When a full run passes:
 
 - Fast-forward `stable` to that run's commit, if it descends from `stable` and
   no other full run of the same commit failed.
-- Close the "`main` is red" issue whose failing commit that run contains, unless
-  its failure is a flaky test. A flaky test's issue stays open until a fix
-  lands.
+- Close a "`main` is red" issue if that run's commit is newer than every commit
+  the issue recorded as failing (it contains them and is none of them), and no
+  full run of that commit failed. A second run passing on the same failing
+  commit closes nothing. A flaky test's issue stays open until a fix lands.
 
 When a full run fails its `ci-ok` (a report-only job, such as
 `renderer-coverage`, doesn't count):
 
 1. **Check it still matters.** Full runs can finish out of order. If `stable`
-   already contains the failed commit, a newer commit has passed since: record
-   the failure as possible flaky-test evidence, and stop.
+   has moved past the failed commit (it contains it and points at a newer one),
+   a newer commit has passed since: record the failure as possible flaky-test
+   evidence, and stop. If `stable` points at the failed commit itself, it
+   matters: `stable` can't move back, but its commit is no longer known good.
+   File the issue as below; no release is tagged on that commit, and `stable`
+   moves again only to a newer commit that passes.
 2. **Attribute it.** The candidates are the merges between `stable` and the
    failed commit. Match each failed test to the files each merge changed;
    `ci-miss` already reports jobs a merged plan skipped. Name every candidate if

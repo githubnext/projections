@@ -107,7 +107,9 @@ laptop being awake.
 
 `keeper.yml` decides whether the agent runs at all, so the agent never starts on
 a smoke run, a pass, a report-only failure or a failure `stable` has already
-moved past. gh-aw also supports `workflow_run` directly
+moved past (it contains the failed commit and points at a newer one). A failure
+on the very commit `stable` points at still matters. gh-aw also supports
+`workflow_run` directly
 ([triggers](https://github.github.com/gh-aw/reference/triggers/)), but starting
 it by dispatch keeps that filtering in reviewed, deterministic code and keeps
 model costs to real failures. A dispatch started with `GITHUB_TOKEN` creates a
@@ -132,11 +134,12 @@ These steps take no input from a model, from logs or from issue text:
   including the failed run and its commit, taken from the validated triggering
   run. Only the App and maintainers can edit that body; the agent can only
   comment. The body lists every failed commit the issue has collected. A passing
-  full run closes the issue only if its commit contains all of them, and not if
-  a maintainer marked it flaky. Runs can finish out of order, so a pass on a
-  commit between two failures closes nothing. The keeper trusts only a body the
-  App wrote, so a steered agent can't change those commits to close an open
-  failure early.
+  full run closes the issue only if its commit is newer than all of them (it
+  contains them and is none of them), no full run of its commit failed, and a
+  maintainer hasn't marked the issue flaky. Runs can finish out of order, so a
+  pass on a commit between two failures, or a second pass on a failing commit,
+  closes nothing. The keeper trusts only a body the App wrote, so a steered
+  agent can't change those commits to close an open failure early.
 - **Updating open pull requests' branches** after an issue closes: every open
   pull request from this repository (not a fork) whose latest Projections run
   failed, through the REST `update-branch` endpoint.
@@ -312,6 +315,8 @@ alone.
   cut held is in the tag's notes. It still only reads files.
 - **`.github/workflows/release-approval.yml`**: one new check, before
   publishing, that the tagged commit is a cut's version commit:
+  - no full run of the tagged commit failed, so a commit that `stable` points at
+    but that a later run failed on can't publish;
   - the tagged commit itself is on `main`'s history (`compare/main...<tag>` is
     `identical` or `behind`), so a version commit whose pull request hasn't
     merged can't publish;

@@ -17,7 +17,13 @@ import type {
   RendererLegend,
   RendererOptions,
 } from '@githubnext/projections-renderer-sdk/protocol'
-import type {EntityChange, SentenceSplitter, SubjectPresence, SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import type {
+  EntityChange,
+  SentenceSplitter,
+  SubjectPresence,
+  SummaryNouns,
+  MessageCatalogs,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFacts, SummaryNounsOf} from '../../summary.js'
 import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
@@ -343,6 +349,14 @@ export interface MountOptions {
    * ```
    */
   messages?: Partial<Record<KitMessageId, string>>
+  /**
+   * The renderer's catalogs by BCP 47 locale (`{es: {'status.added': 'Añadido', 'tools.heading': 'Herramientas'}}`):
+   * MessageFormat 2 messages for the kit's IDs and the renderer's own (`useMessage`), its English in `en`. The frame's
+   * locale chooses among them, one message at a time: its locale (`es-MX`), each shorter tag (`es`), then English,
+   * the renderer's own English (`messages`) before the kit's. `rendererConfig` gives a view the catalogs in its
+   * `messages/<locale>.json` files.
+   */
+  catalogs?: MessageCatalogs
   /**
    * Splits every passage the renderer draws into sentences (`PassageDiff`, and `useSentenceSplitter` for passages of
    * your own) in place of the SDK's own rules, such as `nlcstSplitter(ParseEnglish)` from `parse-english`. A

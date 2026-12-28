@@ -3,6 +3,8 @@
 import {createContext, createElement, Fragment, isValidElement, use, useMemo, type CSSProperties, type ReactNode} from 'react'
 import {
   formatKitMessageParts,
+  resolveKitMessages,
+  type KitMessageId,
   localeOf,
   kitMessageIds,
   kitMessages,
@@ -11,7 +13,16 @@ import {
   type KitMessageWithArguments,
   type KitWordId,
 } from '../messages.js'
-import {formatMessage, formatMessageParts, keyed, type MessagePiece} from '@githubnext/projections-renderer-sdk/presentation'
+import {
+  formatMessage,
+  formatMessageParts,
+  keyed,
+  localeChain,
+  messageResolver,
+  type MessageCatalogs,
+  type MessagePiece,
+  type ResolvedMessage,
+} from '@githubnext/projections-renderer-sdk/presentation'
 import {kitMessagesLocale} from '../constants/messages.js'
 import {statusLabels, statusMessageIds, type StatusPart} from '../emphasis.js'
 import {wideCharacterAdvance} from '../constants/react.js'
@@ -30,6 +41,61 @@ export function useKitMessage(id: KitWordId | KitMessageWithArguments, args?: Ki
   const messages = use(KitMessagesContext)
   if (args === undefined) return messages[id]
   else return formatMessage(messages[id], localeOf(messages, id), args)
+}
+
+/** A renderer's own words for a frame: each message the renderer's catalogs have, resolved in the frame's locale chain. */
+export type RendererMessages = (id: string) => ResolvedMessage | undefined
+
+/** No renderer words: a renderer without catalogs. */
+const noRendererMessages: RendererMessages = () => undefined
+
+/** The renderer's own words (`MountOptions.catalogs`) for its components (`useMessage`). */
+export const RendererMessagesContext = createContext<RendererMessages>(noRendererMessages)
+
+/** A renderer's `catalogs` resolved in the chain of `locale` (`localeChain`). */
+export function rendererMessages(catalogs: MessageCatalogs | undefined, locale: string | undefined): RendererMessages {
+  if (!catalogs) return noRendererMessages
+  return messageResolver(localeChain(locale), [catalogs])
+}
+
+/**
+ * The kit's words and the renderer's own for a frame: the renderer's English replacements (`messages`) and catalogs
+ * (`catalogs`) resolved in the chain of the frame's locale (`environment`'s, else `init`'s).
+ */
+export function useFrameMessages(
+  options: {messages?: Partial<Record<KitMessageId, string>> | undefined; catalogs?: MessageCatalogs | undefined},
+  environment: {locale?: string | undefined} | undefined,
+  init: {locale?: string | undefined} | undefined,
+): {messages: KitMessages; rendererWords: RendererMessages} {
+  // The host's latest environment says the frame's locale, else its `init`.
+  const locale = (environment ?? init)?.locale
+  const {messages: overrides, catalogs} = options
+  const messages = useMemo(() => resolveKitMessages(overrides, {locale, catalogs}), [overrides, catalogs, locale])
+  const rendererWords = useMemo(() => rendererMessages(catalogs, locale), [catalogs, locale])
+  return {messages, rendererWords}
+}
+
+/**
+ * One of the renderer's own words, by the ID its catalogs give it (`MountOptions.catalogs`, `messages/<locale>.json`):
+ * in the frame's language when a catalog has it, else its English, formatted with `args` in the locale it was found
+ * in. An ID no catalog has says itself, and warns once.
+ */
+export function useMessage(id: string, args: Readonly<Record<string, unknown>> = {}): string {
+  const found = use(RendererMessagesContext)(id)
+  if (found) return formatMessage(found.source, found.locale, args)
+  warnMissing(id)
+  return id
+}
+
+/** Renderer message IDs already warned of, so each warns once. */
+const missing = new Set<string>()
+
+/** Warns once that no catalog has `id`. */
+function warnMissing(id: string): void {
+  if (missing.has(id)) return
+  missing.add(id)
+  // eslint-disable-next-line no-console -- a renderer author's mistake: the page would otherwise only show the ID
+  console.warn(`useMessage: no catalog has the message "${id}"; add it to the renderer's English catalog (messages/en.json).`)
 }
 
 /**

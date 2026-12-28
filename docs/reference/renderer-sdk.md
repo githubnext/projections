@@ -1230,6 +1230,15 @@ A line diff of two texts (`lineDiff`): both texts' lines, and the steps that ali
 | `minimal` | `minimal: boolean` | False when the limits replaced the changed middle wholesale instead of finding a minimal diff. |
 | `steps` | `steps: Array<AlignStep>` | Every line of both sides once, by index, in order; within a run of changes, removals precede additions. |
 
+### `localeChain`
+
+```ts
+localeChain(locale: string | undefined): Array<string>
+```
+
+The locales a viewer of `locale` reads, in order: the locale, each shorter tag of it, then English, the language
+every message has (`pt-BR`, `pt`, `en`). Each tag is canonical and said once; a tag that isn't BCP 47 is left out.
+
 ### `matchesFilter`
 
 ```ts
@@ -1248,6 +1257,22 @@ messageArguments(source: string): ReadonlySet<string>
 
 The arguments `source` takes, by name (`count` and `noun` for `{$count} unchanged {$noun :kit:noun}`), not the names
 it declares itself (`.local`). Throws a `MessageSyntaxError` when `source` isn't a MessageFormat 2 message.
+
+### `MessageCatalog`
+
+```ts
+type MessageCatalog = Readonly<Record<string, string>>
+```
+
+One owner's messages in one locale: MessageFormat 2 sources by message ID.
+
+### `MessageCatalogs`
+
+```ts
+type MessageCatalogs = Readonly<Record<string, Readonly<Record<string, string>>>>
+```
+
+One owner's catalogs, by BCP 47 locale (`en`, `pt-BR`).
 
 ### `MessageFormatting`
 
@@ -1288,6 +1313,17 @@ type MessagePiece = { type: "text"; value: string } | { type: "value"; value: un
 ```
 
 One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given.
+
+### `messageResolver`
+
+```ts
+messageResolver(chain: ReadonlyArray<string>, owners: ReadonlyArray<Readonly<Record<string, Readonly<Record<string, string>>>>>): (id: string) => ResolvedMessage | undefined
+```
+
+A resolver of messages for a viewer's `chain` (`localeChain`) over owners' catalogs, the most specific owner first
+(a repository's, a definition's, a renderer's, then the message's own owner's): for each message, the first locale
+of the chain that any owner has it in, and within that locale, the first owner that has it. Undefined for an ID no
+owner has in any locale of the chain.
 
 ### `messageWord`
 
@@ -1475,6 +1511,7 @@ A noun's words and grammar, as a message reads them (see `MessageNoun`).
 | Member | Signature | Description |
 |---|---|---|
 | `gender` | `gender?: string \| undefined` | Its grammatical gender, as the language's messages name it (`masculine`, `feminine`). |
+| `locale` | `locale?: string \| undefined` | The BCP 47 locale its words are in, whose plural rules choose its form for a count: a noun keeps the language its entry came from, so a Japanese message with only an English noun says `1 workflow`. English by default. |
 | `plural` | `plural: string` | Its form for any other count, CLDR's `other`. |
 | `singular` | `singular: string` | Its form for one item, CLDR's `one`. |
 | `traits` | `traits?: Readonly<Record<string, string>> \| undefined` | Any other property its language's grammar selects on, by name: `{animacy: 'animate'}`. |
@@ -1979,6 +2016,19 @@ removalsFirst(steps: ReadonlyArray<AlignStep>): Array<AlignStep>
 
 Steps with each run of changes (the steps between two `same` ones) reordered to its removals, then its additions:
 the conventional reading order of a line diff.
+
+### `ResolvedMessage`
+
+```ts
+interface ResolvedMessage
+```
+
+A message as resolved (`resolveMessage`): its source, and the locale it was found in, which it is formatted in.
+
+| Member | Signature | Description |
+|---|---|---|
+| `locale` | `locale: string` |  |
+| `source` | `source: string` |  |
 
 ### `reviewSentence`
 
@@ -4755,7 +4805,8 @@ rendererEntrySource(path: string, options: Omit<RendererBuildOptions, "entry" | 
 
 The entry module `rendererConfig` generates for the view module at `path` (absolute, `/`-separated): the kit's
 React styles, the view's `View` (or default) export mounted with `mountRenderer`, the capabilities from the build
-options and the view's own `options` export (`ViewOptions`), and a hot update that remounts it in place.
+options, the catalogs in the renderer's `messages/<locale>.json` files (`MountOptions.catalogs`) and the view's own
+`options` export (`ViewOptions`), and a hot update that remounts it in place.
 
 ### `RendererJsx`
 

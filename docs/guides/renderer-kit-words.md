@@ -68,6 +68,26 @@ kit puts the message's words around them in visually hidden text, in the
 message's order (`spokenGaps`), so a replacement keeps `$before` before
 `$after`.
 
+## In the viewer's language
+
+A renderer words the kit, and its own words, in other languages with catalogs:
+one JSON file per locale, `messages/<locale>.json` beside its source, each
+mapping message IDs to MessageFormat 2. `rendererConfig` gives a view's files to
+the kit as `MountOptions.catalogs`; a renderer with its own entry passes
+`catalogs` to `mountRenderer` itself.
+
+```json
+{"status.added": "Adicionado", "tools.heading": "Ferramentas"}
+```
+
+The frame's locale (the viewer's) chooses among them one message at a time: its
+locale (`pt-BR`), each shorter tag (`pt`), then English, where the renderer's
+own English (`messages`, and `messages/en.json`) comes before the kit's. A
+message keeps the locale it was found in and is formatted there, its plurals and
+numbers included, so an English fallback reads as English. A renderer's own
+words, with IDs of its own in `messages/en.json`, are read with
+`useMessage(id, args)`; an ID no catalog has says itself and warns.
+
 These kit words with arguments still say their English, until the kit words them
 as messages too:
 

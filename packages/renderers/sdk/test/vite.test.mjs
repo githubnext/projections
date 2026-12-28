@@ -217,6 +217,33 @@ test("a renderer's declared nouns go into renderer.json and, unless its view wor
   }
 })
 
+test("a view's messages/<locale>.json files reach the kit as its catalogs, by locale, before its own options", async () => {
+  const root = stubRenderer({
+    'src/view.js': 'export default function View() { return "view" }\n',
+    'messages/en.json': JSON.stringify({'tools.heading': 'Tools'}),
+    'messages/pt-BR.json': JSON.stringify({'tools.heading': 'Ferramentas', 'status.added': 'Adicionado'}),
+  })
+  try {
+    const kit = join(root, 'kit').replaceAll('\\', '/')
+    await build({
+      ...rendererConfig({view: 'src/view.js', name: 'catalogs', title: 'Catalogs', kit}),
+      root,
+      configFile: false,
+      logLevel: 'silent',
+    })
+    const html = readFileSync(join(root, 'dist/index.html'), 'utf8')
+    // eslint-disable-next-line no-new-func -- Runs the built bundle's script, as the renderer document would.
+    new Function(html.slice(html.lastIndexOf('<script>') + '<script>'.length, html.lastIndexOf('</script>')))()
+    assert.deepEqual(globalThis.mounted.options.catalogs, {
+      en: {'tools.heading': 'Tools'},
+      'pt-BR': {'tools.heading': 'Ferramentas', 'status.added': 'Adicionado'},
+    })
+  } finally {
+    delete globalThis.mounted
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test("a renderer inside a repository builds with its own PostCSS configuration, never the repository's", async () => {
   // The repository's root configures PostCSS with a plugin it installs and the renderer doesn't, as Tailwind is.
   const repository = stubRenderer({

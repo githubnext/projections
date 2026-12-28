@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {describeChange, kitMessages, shownStatusParts, statusLabels, statusLine, statusParts} from '../dist/index.js'
 import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
-import {ListChangeMark} from '../dist/react.js'
-import {KitMessagesContext, spokenGaps, statusRoom} from '../dist/react/messages.js'
+import {ListChangeMark, useMessage} from '../dist/react.js'
+import {KitMessagesContext, RendererMessagesContext, rendererMessages, spokenGaps, statusRoom} from '../dist/react/messages.js'
 import {formatKitMessage, kitMessageIds, kitWord, kitMessageProblems, resolveKitMessages, takesArguments} from '../dist/messages.js'
 import {foldLabel} from '../dist/policy.js'
 import {massFoldLabel} from '../dist/mass-fold.js'
@@ -240,4 +240,29 @@ test("a renderer's catalogs word the kit in the frame's language, each word in t
   // A catalog entry whose arguments aren't the English's is left out, so the next one in the chain is used.
   const wrong = resolveKitMessages(undefined, {locale: 'es', catalogs: {es: {'fold.show': 'Mostrar {$etiqueta}'}}})
   assert.equal(wrong['fold.show'], kitMessages['fold.show'])
+})
+
+test("a renderer's own words come from its catalogs in the frame's chain, formatted in the locale each was found in", t => {
+  const warn = t.mock.method(console, 'warn', () => undefined)
+  const catalogs = {
+    en: {'tools.heading': 'Tools', 'tools.count': '{$count :integer} tools'},
+    'pt-BR': {'tools.heading': 'Ferramentas'},
+  }
+  const words = rendererMessages(catalogs, 'pt-BR')
+  assert.deepEqual(words('tools.heading'), {source: 'Ferramentas', locale: 'pt-BR'})
+  const say = (id, args) =>
+    renderToStaticMarkup(
+      createElement(
+        RendererMessagesContext,
+        {value: words},
+        createElement(() => useMessage(id, args)),
+      ),
+    )
+  assert.equal(say('tools.heading'), 'Ferramentas')
+  // Falling back to English, numbers are English's.
+  assert.equal(say('tools.count', {count: 1234}), '1,234 tools')
+  // An ID no catalog has says itself, and warns once.
+  assert.equal(say('tools.missing'), 'tools.missing')
+  say('tools.missing')
+  assert.equal(warn.mock.callCount(), 1)
 })

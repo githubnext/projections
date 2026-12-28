@@ -58,13 +58,28 @@ fn python_toolchain() -> bool {
     })
 }
 
-/// Whether a JDK is on PATH, which builds `jpa-schema`'s program and runs it.
+/// Whether a JDK 17 or newer is on PATH, which builds `jpa-schema`'s program and runs it: its `javac -version` names
+/// its feature release (`javac 21.0.13`, or `javac 1.8.0_402` for Java 8).
 fn jdk() -> bool {
-    Command::new("javac")
-        .arg("-version")
-        .output()
-        .is_ok_and(|output| output.status.success())
+    let Ok(output) = Command::new("javac").arg("-version").output() else {
+        return false;
+    };
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let feature = said
+        .split_whitespace()
+        .skip_while(|word| *word != "javac")
+        .nth(1)
+        .and_then(|version| version.split(['.', '_', '-', '+']).next())
+        .and_then(|feature| feature.parse::<u32>().ok());
+    output.status.success() && feature.is_some_and(|feature| feature >= JAVA_FLOOR)
 }
+
+/// The oldest Java the Java built-ins' programs build and run on: the Java SDK's floor.
+const JAVA_FLOOR: u32 = 17;
 
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
@@ -396,6 +411,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
     );
 
     let covered: BTreeSet<&str> = cases.iter().map(|(id, _)| *id).collect();
+    let java = jdk();
     let expected: BTreeSet<&str> = extractors::IDS
         .iter()
         .copied()
@@ -403,7 +419,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| go() || *id != "go-orm-schema")
-        .filter(|id| jdk() || *id != "jpa-schema")
+        .filter(|id| java || *id != "jpa-schema")
         .filter(|id| node() || *id != "mcp-server")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");

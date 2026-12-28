@@ -130,11 +130,11 @@ The whole API is in the
 ## The Ruby built-ins
 
 The built-ins written in Ruby are here too: each one's program in [`cmd/`](cmd)
-(`cmd/rails-schema/main.rb`), and their library,
+(`cmd/rails-schema/main.rb`, `cmd/rails-routes/main.rb`), and their library,
 [`githubnext-projections-rails`](rails/README.md) (`rails/`), the core of
-`rails-schema`, public so a team composes its own conventions on top. Until they
-publish to RubyGems, the CLI bundles them with this SDK and runs each program
-with the machine's Ruby
+`rails-schema` and `rails-routes`, public so a team composes its own conventions
+on top. Until they publish to RubyGems, the CLI bundles them with this SDK and
+runs each program with the machine's Ruby
 ([0107](../../../.decisions/0107-ruby-extractors-bundled-until-rubygems.md)).
 
 ## Development

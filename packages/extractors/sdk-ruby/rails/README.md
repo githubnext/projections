@@ -1,16 +1,20 @@
 ---
-description: "Rails for Projections extractors: the core of rails-schema, public so a team composes its own schema statements and conventions on top"
+description: "Rails for Projections extractors: the cores of rails-schema and rails-routes, public so a team composes its own schema statements, routing helpers and conventions on top"
 ---
 
 # Rails for Projections extractors
 
 `githubnext-projections-rails`, required as `githubnext/projections/rails`, is
 the library of the Rails built-ins, public so a team can encode its own
-conventions on top of them rather than fork them. Its module
+conventions on top of them rather than fork them. Each built-in is a module of
+it, whose default composition the built-in's program runs:
 `GitHubNext::Projections::Rails::Schema` is the core of the
-[`rails-schema`](../../rails-schema/README.md) built-in, which is its default
-composition, run by the built-in's program
-([`cmd/rails-schema/main.rb`](../cmd/rails-schema/main.rb)):
+[`rails-schema`](../../rails-schema/README.md) built-in
+([`cmd/rails-schema/main.rb`](../cmd/rails-schema/main.rb)), and
+`GitHubNext::Projections::Rails::Routes` is the core of the
+[`rails-routes`](../../rails-routes/README.md) built-in
+([`cmd/rails-routes/main.rb`](../cmd/rails-routes/main.rb); see
+[Routes](#routes)):
 
 ```ruby
 require "githubnext/projections/rails"
@@ -30,7 +34,7 @@ Schema.run { |options| Schema.defaults(options).after(Schema::STAGE_SCHEMAS, aut
 It needs Ruby 3.3 or newer and nothing but what Ruby installs: the standard
 library and Prism, Ruby's own parser. It uses the
 [Ruby extractor SDK](../README.md), `githubnext-projections`. Neither gem is on
-RubyGems yet: until they are, the CLI bundles both to run the built-in
+RubyGems yet: until they are, the CLI bundles both to run the built-ins
 ([0107](../../../../.decisions/0107-ruby-extractors-bundled-until-rubygems.md)),
 and an extension takes them from this repository at the release of the
 Projections that runs it:
@@ -44,9 +48,9 @@ gem "githubnext-projections-rails", **source, glob: "packages/extractors/sdk-rub
 ## The core
 
 - `Ruby.parse(source, path)` reads declarative Ruby with Prism, never running
-  it: a `db/schema.rb` and the inflections initializer are statements of
-  `Ruby::Expr`, each call a `Ruby::Call` with its positional arguments, options
-  and block.
+  it: a `db/schema.rb`, a `config/routes.rb` and the inflections initializer are
+  statements of `Ruby::Expr`, each call a `Ruby::Call` with its positional
+  arguments, options and block, `Ruby::Conditional` and `Ruby::Other`.
 - `Schema::Declarations.read(statements, path, inflections, dsl)` reads a
   `db/schema.rb` into a `Schema::Dump`: its `Table`s (and views), each with
   `Column`s and `Constraint`s, its `ForeignKey`s, its enums and extensions
@@ -170,6 +174,107 @@ with the SDK's `Testing.compose`, that every table, column and key the built-in
 draws is there, unchanged, beside the hypertable's data and the convention's
 foreign key.
 
+## Routes
+
+`GitHubNext::Projections::Rails::Routes` is the core of `rails-routes`: the
+route table a Rails application's `config/routes.rb` declares, evaluated as
+ActionDispatch's `Mapper` evaluates it, from the statements `Ruby.parse` reads,
+as `api/v0`.
+
+### The routing core
+
+- `Routes::Mapper` evaluates a routes file's statements with a routing DSL: its
+  `routes` (`Routes::Route`), `unresolved_declarations` (`Routes::Unresolved`)
+  and constrained `scopes` (`Routes::Scope`).
+  `Routes.evaluated(application, dsl)` runs it over one application's routes
+  file (a `Routes::Application`, which reads the files it draws), answering a
+  `Routes::Evaluated`.
+- `Routes::Dsl` is the routing DSL, each `Routes::Method` by name. `Dsl.rails`
+  is Rails' own (the verbs, `match`, `root`, `resources`, `namespace`, `scope`,
+  `constraints`, `concern`, `mount`, `draw`, `with_options` and the rest);
+  `Dsl#define(name) { … }` and `Dsl#remove(name)` make a DSL of your own. A call
+  of a method the DSL lacks is listed as unresolved; so is a call whose
+  arguments are computed where the method needs them literal
+  (`define(name, computed_arguments: true)` takes them as written).
+- `Routes.route_entities(app, evaluated)` draws an application's routes as
+  `api/v0` entities, and `Routes.signature(route)` writes a route's.
+
+A `Routes::Method` evaluates a call where Rails' own methods are evaluated:
+given the `Mapper`, the call's expression (a `Ruby::Expr`, with its line and
+text), the call (a `Ruby::Call`) and its literal keyword options
+(`Routes::Keywords`, with those `with_options` blocks give it). What it answers
+is ignored; an error it raises fails the extraction. The mapper's utilities are
+what Rails' own methods are built from:
+
+| Utility                                  | What it does                                                                                         |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `expand(expr, ruby)`                     | Evaluates routing DSL the helper stands for, in the scope in effect, at the helper's line.           |
+| `scope_block(expr, options, path, body)` | `scope(path, options) { body }`: a path, `module:`, `as:`, `controller:`, requirements and the rest. |
+| `constraints_block(expr, value, body)`   | `constraints(value) { body }`: requirements or a constraint object, recorded once on the scope.      |
+| `run(statements)`                        | Evaluates a block's statements.                                                                      |
+| `evaluate(expr, call)`                   | Evaluates one call as the DSL's method of its name does.                                             |
+| `unresolved(text, line, reason)`         | Lists a declaration whose routes aren't expanded, with why.                                          |
+
+`Routes::Keywords.from_ruby('path: "v2", module: "v2"')` reads keyword options
+written in Ruby. The definition's inputs are `Routes::Options`, which
+`Routes.options(definition)` reads once: the routes files (`inputs.routes`) and
+the inflections file (`inputs.inflections`).
+
+### Routing stages
+
+A `Projections::Stage` is a named step over the `Routes::Routing` stages share:
+the `request`, each application's routes file (`files`, each a
+`Routes::RoutesFile`), what each evaluates to (`evaluated`), the `entities` and
+more `metadata`. `Routes.defaults(options)` is, in order:
+
+| Stage                   | What it does                                                                                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `rails-routes/files`    | Finds each application's routes file (`inputs.routes`, else every `config/routes.rb` outside test folders). |
+| `rails-routes/evaluate` | Evaluates each with the routing DSL it was made with, reading the files it draws.                           |
+| `rails-routes/entities` | Draws each application's constrained scopes, routes and unresolved declarations.                            |
+
+Each stage has a factory that makes it: `Routes.files(routes, inflections)`,
+`Routes.evaluate(dsl)` and `Routes.entities`. `defaults(options)` builds the
+pipeline from them, giving the files stage the routes and inflections of
+`Routes::Options`, and the evaluate stage `Dsl.rails`; no stage reads the inputs
+while it runs. The files stage checks what it's given as the inputs are checked,
+before it reads anything. Compose with `before`, `after`, `replace` and
+`without`, by stage name. Make the evaluate stage with a DSL that defines your
+routing helpers; change or add to entities after `entities`. Items an extension
+adds use an ID prefix of its own, never the built-in's (`route:`, `mount:`,
+`scope:`, `unresolved:`).
+
+### Extending the routes
+
+A team's routing helpers are methods of its own in the DSL, written in Ruby.
+This DSL, Rails' own with two more, makes the evaluate stage that teaches the
+reader them: `api_version N do … end` scopes its routes under `vN` (path,
+controller module and route names), and `health_check` draws the health route
+every service has. Without them both are listed as unresolved:
+
+```ruby
+require "githubnext/projections/rails"
+
+Routes = GitHubNext::Projections::Rails::Routes
+
+helpers = Routes::Dsl.rails
+helpers.define("api_version") do |mapper, expr, call, _options|
+  version = call.positional.first&.text.to_s
+  options = Routes::Keywords.from_ruby(%(path: "v#{version}", module: "v#{version}", as: "v#{version}"))
+  mapper.scope_block(expr, options, nil, call.block&.body.to_a)
+end
+helpers.define("health_check") do |mapper, expr, _call, _options|
+  mapper.expand(expr, 'get "/up", to: "rails/health#show", as: :rails_health_check')
+end
+
+Routes.run { |options| Routes.defaults(options).replace(Routes::STAGE_EVALUATE, Routes.evaluate(helpers)) }
+```
+
+[`test/routes/extend_test.rb`](test/routes/extend_test.rb) is the built-in's
+extension conformance test: it composes these helpers on top of the default and
+checks that every route the built-in draws is there, unchanged, beside the
+helpers' routes.
+
 ## Tests
 
 ```sh
@@ -178,9 +283,10 @@ ruby -S rake
 
 `rake check` checks that every file parses and the library loads without a
 warning, and `rake test` runs the tests, among them
-[`test/golden_test.rb`](test/golden_test.rb), which runs every case of
-`rails-schema`'s goldens (its
-[differential corpus](../../rails-schema/tests/fixtures/README.md) included)
-through the library and compares the extraction, or the failure, and the log
-byte for byte. The SDK's `rake` runs them too
-(`npm run tools -- test packages/extractors/sdk-ruby`).
+[`test/golden_test.rb`](test/golden_test.rb) and
+[`test/routes/golden_test.rb`](test/routes/golden_test.rb), which run every case
+of `rails-schema`'s and `rails-routes`' goldens (their differential corpora,
+[schema](../../rails-schema/tests/fixtures/README.md) and
+[routes](../../rails-routes/tests/fixtures/README.md)) through the library and
+compare the extraction, or the failure, and the log byte for byte. The SDK's
+`rake` runs them too (`npm run tools -- test packages/extractors/sdk-ruby`).

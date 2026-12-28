@@ -55,6 +55,27 @@ The routes files are written by hand, as Rails applications write them.
 
 ## Changing them
 
-A golden changes only when the output should. Every file a regeneration changes
-is read in review. A new case is an entry in `goldens.json` and its repository
-here.
+The Rust reader is gone: the Ruby library's golden test
+([`test/routes/golden_test.rb`](../../../sdk-ruby/rails/test/routes/golden_test.rb))
+holds the library to every golden, byte for byte, the extension's cases with
+the same helpers written in Ruby
+([`test/routes/helpers.rb`](../../../sdk-ruby/rails/test/routes/helpers.rb)),
+and this crate's `tests/output.rs` holds the built-in, the program run through
+its bridge, to the built-in's, its items in ID order. A golden changes only when
+the output should: the library's golden test writes them,
+
+```sh
+cd packages/extractors/sdk-ruby/rails
+PROJECTIONS_UPDATE_GOLDEN=1 ruby -S rake test TESTOPTS=--name=/RoutesGoldenTest/
+```
+
+and every file it changed is read in review. A new case is an entry in
+`goldens.json` and its repository here; its golden is then the Ruby reader's,
+not a differential one.
+
+These cases were left out of the corpus, as no port is held to them byte for
+byte: a routes file that isn't UTF-8, which fails with each SDK's own words for
+it; a routes file listed twice, which draws one application's IDs twice, which
+no extraction may hold; and `to: lambda do … end`, whose `do` block Ruby gives
+to the route's call, so the endpoint is `lambda` alone, where the Rust reader
+gave it to `lambda`.

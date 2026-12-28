@@ -32,7 +32,7 @@ These apply to every command.
 | [`projections workspace list`](#projections-workspace-list) | The workspaces: strategy, commit, prepared steps and whether one is in use. |
 | [`projections workspace clean`](#projections-workspace-clean) | Remove every workspace no run is using (and its Git worktree registration). |
 | [`projections cache`](#projections-cache) | Trim the caches Projections keeps for the toolchains extractors run. |
-| [`projections cache prune`](#projections-cache-prune) | Trim the caches Projections keeps for extractors (Go's and Cargo's builds, extractors' own) to their budgets, least recently used first. |
+| [`projections cache prune`](#projections-cache-prune) | Trim the caches Projections keeps for extractors (Go's and Cargo's builds, extractors' own) to their budgets, least recently used first, and remove older versions' builds of the Swift built-ins. |
 | [`projections show`](#projections-show) | Show one revision (the working tree by default) through a projection. |
 | [`projections serve`](#projections-serve) | Serve the VS Code extension over standard input and output (--stdio). |
 | [`projections mcp`](#projections-mcp) | Serve Projections' tools to a coding agent (an MCP server over standard input and output). |
@@ -284,7 +284,7 @@ Its commands: [`projections cache prune`](#projections-cache-prune).
 
 ## `projections cache prune`
 
-Trim the caches Projections keeps for extractors (Go's and Cargo's builds, extractors' own) to their budgets, least recently used first.
+Trim the caches Projections keeps for extractors (Go's and Cargo's builds, extractors' own) to their budgets, least recently used first, and remove older versions' builds of the Swift built-ins.
 
 ```sh
 projections cache prune [OPTIONS]

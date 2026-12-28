@@ -1765,13 +1765,26 @@ function repositoryPath(project, relative) {
   }
   return parts.join('/')
 }
-/** Whether `normalized`, or a directory holding it, is one of `scope`'s entries (each repository-relative). */
-function inDeclaredScope(scope, normalized) {
+/**
+ * Each declared scope's entries, normalized once per scope, by the scope itself: a request's scope is read for every
+ * file it reads, and a request with another scope is another key.
+ */
+const scopeIndexes = /* @__PURE__ */ new WeakMap()
+/** `scope`'s entries, repository-relative, normalized. */
+function scopeIndex(scope) {
+  const known = scopeIndexes.get(scope)
+  if (known) return known
   const entries = /* @__PURE__ */ new Set()
   for (const entry of scope)
     try {
       entries.add(repositoryPath('', entry))
     } catch {}
+  scopeIndexes.set(scope, entries)
+  return entries
+}
+/** Whether `normalized`, or a directory holding it, is one of `scope`'s entries (each repository-relative). */
+function inDeclaredScope(scope, normalized) {
+  const entries = scopeIndex(scope)
   const parts = normalized.split('/')
   return parts.some((_, index) => entries.has(parts.slice(0, index + 1).join('/')))
 }
@@ -1976,6 +1989,7 @@ var Batch = class {
     const {argv, env} = git(directory, ['cat-file', '--batch'])
     this.#worker = new Worker(READER, {
       eval: true,
+      execArgv: [],
       workerData: {
         argv,
         env,
@@ -2001,7 +2015,16 @@ var Batch = class {
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
   }
+  /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
+  close() {
+    this.#port.close()
+    this.#worker.terminate()
+  }
 }
+/** Stops each reader a discarded tree's reads started, as the request that read them is let go. */
+const readers = new FinalizationRegistry(batch => {
+  batch.close()
+})
 /**
  * A commit's tree in the Git directory `directory`: each file's mode and blob, listed when opened, and blobs read on
  * demand by one `git cat-file --batch`, one read at a time.
@@ -2070,11 +2093,21 @@ var GitObjects = class {
     if (!entry) throw new Error(`Cannot open extractor input ${relative}`)
     if (entry.mode === SYMLINK) throw new Error(`Not a regular file: ${relative}`)
     try {
-      this.#batch ??= new Batch(this.directory, this.tree)
+      if (!this.#batch) {
+        this.#batch = new Batch(this.directory, this.tree)
+        readers.register(this, this.#batch, this)
+      }
       return this.#batch.read(entry.blob, limit)
     } catch (error) {
       throw new Error(`Cannot read extractor input ${relative}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
     }
+  }
+  /** Stops the reader reads started, if any; a later read starts another. */
+  close() {
+    if (!this.#batch) return
+    readers.unregister(this)
+    this.#batch.close()
+    this.#batch = void 0
   }
 }
 // src/extractor/revision.ts

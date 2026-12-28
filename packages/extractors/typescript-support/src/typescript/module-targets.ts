@@ -21,7 +21,7 @@ function importsTargets(files: AmbientFiles, from: string, name: string): string
       const star = pattern.includes('*')
       if (!(star ? name.startsWith(before) && name.endsWith(after) : name === pattern)) continue
       const rest = name.slice(before.length, name.length - after.length)
-      return allTargets(value).map(target => path.resolve(directory, star ? target.replace('*', rest) : target))
+      return allTargets(value).map(target => path.resolve(directory, star ? target.replaceAll('*', rest) : target))
     }
     return []
   }
@@ -69,7 +69,7 @@ function pathTargets(options: ts.CompilerOptions, name: string): string[] {
   if (pattern === undefined) return []
   const [before = '', after = ''] = pattern.split('*')
   const star = name.slice(before.length, name.length - after.length)
-  return (paths[pattern] ?? []).map(target => path.resolve(directory, pattern.includes('*') ? target.replace('*', star) : target))
+  return (paths[pattern] ?? []).map(target => path.resolve(directory, pattern.includes('*') ? target.replaceAll('*', star) : target))
 }
 
 /**

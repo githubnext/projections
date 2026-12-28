@@ -4,6 +4,7 @@ import {fieldChanges, fieldStatus, namedDataField, sameValue} from './fields.js'
 import {nestedFields} from './nested.js'
 import {changedPathLimit, changeValueLength} from '../constants.js'
 import {formatChange, formatValue, listMembers, valueLiteral, type ListMembers} from './values.js'
+import {formatKitMessage, kitMessages, type KitMessages} from '../messages.js'
 
 export {
   formatChange,
@@ -151,25 +152,44 @@ export function fieldLineValues(line: Pick<FieldLine, 'before' | 'after'>): Fiel
   return {status: 'modified', before, after}
 }
 
-/** A list's members lost and gained in words, as a card draws them (`listMembers`): `ruby removed and jruby added`. */
-function membersWords({added, removed}: ListMembers): string {
-  const parts = [...(removed.length ? [`${removed.join(' and ')} removed`] : []), ...(added.length ? [`${added.join(' and ')} added`] : [])]
-  return parts.join(' and ')
+/** Which of a list's members a line says: those it lost, those it gained, or both (`field.members`). */
+function membersChange({added, removed}: ListMembers): 'both' | 'removed' | 'added' {
+  if (added.length && removed.length) return 'both'
+  else if (removed.length) return 'removed'
+  else return 'added'
+}
+
+/** Whether a line's words helper was given the kit's words (`KitMessages`), not an index (`lines.map(fieldLineWords)`). */
+function isWords(given: unknown): given is KitMessages {
+  return typeof given === 'object' && given !== null
 }
 
 /**
- * A line's change in words, for an accessible name: `version 1.6 to 1.7`, `aliases localLink added`,
- * `indirect true removed` or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone,
- * after the field it names (`payload changed`). A modified list whose members the card draws says them
- * (`platforms ruby removed and jruby added`), since its two values may read alike (`list of 5 items`).
+ * A line's change in words, for an accessible name, in the kit's `messages` (its English by default):
+ * `version 1.6 to 1.7` (`field.modified`), `aliases localLink added` (`field.added`), `indirect true removed`
+ * (`field.removed`) or, with a phrase, `@acme/web requires ^5.1.0 to ^5.2.0`; a summary line is its words alone, after
+ * the field it names (`payload changed`). A modified list whose members the card draws says them
+ * (`platforms ruby removed and jruby added`, `field.members`), since its two values may read alike (`list of 5 items`).
+ * Spoken, never drawn, so nothing in it is isolated.
  */
-export function fieldLineWords(line: FieldLine): string {
+export function fieldLineWords(line: FieldLine): string
+// eslint-disable-next-line @typescript-eslint/unified-signatures -- one optional parameter would refuse `lines.map(fieldLineWords)`
+export function fieldLineWords(line: FieldLine, messages: KitMessages): string
+export function fieldLineWords(line: FieldLine, given?: unknown): string {
+  const messages = isWords(given) ? given : kitMessages
   if (line.summary) return line.field === undefined ? summaryText(line) : `${line.field} ${summaryText(line)}`
-  const key = line.phrase === undefined ? line.key : `${line.key} ${line.phrase}`
+  const field = line.phrase === undefined ? line.key : `${line.key} ${line.phrase}`
   const values = fieldLineValues(line)
-  if (values.status === 'modified' && line.members) return `${key} ${membersWords(line.members)}`
-  if (values.status === 'modified') return `${key} ${values.before} to ${values.after}`
-  return `${key} ${values.value} ${values.status}`
+  const spoken = {isolate: false}
+  if (values.status === 'modified' && line.members) {
+    const {added, removed} = line.members
+    return formatKitMessage('field.members', {field, added, removed, change: membersChange(line.members)}, messages, spoken)
+  }
+  if (values.status === 'modified') {
+    return formatKitMessage('field.modified', {field, before: values.before, after: values.after}, messages, spoken)
+  }
+  const id = values.status === 'added' ? 'field.added' : 'field.removed'
+  return formatKitMessage(id, {field, value: values.value}, messages, spoken)
 }
 
 /**

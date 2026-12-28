@@ -10,18 +10,28 @@ export {messageFunctions, messageWord, MessageWord, type MessageNoun, type NounD
 /** One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given. */
 export type MessagePiece = {type: 'text'; value: string} | {type: 'value'; value: unknown}
 
-/** Each message's formatter, by locale and source: a catalog's messages are few, and each is formatted often. */
+/**
+ * How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
+ * assistive technology), which have no bidirectional reordering to guard against.
+ */
+export interface MessageFormatting {
+  /** Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. */
+  isolate?: boolean
+}
+
+/** Each message's formatter, by locale, isolation and source: a catalog's messages are few, and each is formatted often. */
 const formatters = new Map<string, MessageFormat<string>>()
 
 /** Messages that already warned of an error, so each warns once. */
 const warned = new Set<string>()
 
 /** `source` ready to format in `locale`, made once. */
-function formatter(source: string, locale: string): MessageFormat<string> {
-  const key = `${locale}\u0000${source}`
+function formatter(source: string, locale: string, {isolate = true}: MessageFormatting): MessageFormat<string> {
+  const key = `${locale}\u0000${String(isolate)}\u0000${source}`
   const made = formatters.get(key)
   if (made) return made
-  const created = new MessageFormat<string>(locale, source, {functions: {...messageFunctions}})
+  const bidiIsolation = isolate ? 'default' : 'none'
+  const created = new MessageFormat<string>(locale, source, {functions: {...messageFunctions}, bidiIsolation})
   formatters.set(key, created)
   return created
 }
@@ -40,10 +50,16 @@ function warnOnce(source: string): (error: unknown) => void {
 /**
  * `source`, a MessageFormat 2 message, formatted in `locale` with `args`, and the `kit` functions (`messageFunctions`).
  * Each argument but a word of a known language (`:kit:noun`, `:kit:list`, a number, a `MessageWord`) is wrapped in Unicode's
- * first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorder the sentence around it.
+ * first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorder the sentence around it, unless
+ * `formatting.isolate` is false, for words that are only spoken.
  */
-export function formatMessage(source: string, locale: string, args: Readonly<Record<string, unknown>> = {}): string {
-  return formatter(source, locale).format({...args}, warnOnce(source))
+export function formatMessage(
+  source: string,
+  locale: string,
+  args: Readonly<Record<string, unknown>> = {},
+  formatting: MessageFormatting = {},
+): string {
+  return formatter(source, locale, formatting).format({...args}, warnOnce(source))
 }
 
 /** The text of a formatted part's own parts: a number's digits and separators. */
@@ -78,8 +94,13 @@ function isolatesElement(parts: readonly MessagePart<string>[], index: number): 
  * `formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
  * in order, so a component can draw elements inside a message. An element isn't isolated: it is an element of its own.
  */
-export function formatMessageParts(source: string, locale: string, args: Readonly<Record<string, unknown>> = {}): MessagePiece[] {
-  const parts = formatter(source, locale).formatToParts({...args}, warnOnce(source))
+export function formatMessageParts(
+  source: string,
+  locale: string,
+  args: Readonly<Record<string, unknown>> = {},
+  formatting: MessageFormatting = {},
+): MessagePiece[] {
+  const parts = formatter(source, locale, formatting).formatToParts({...args}, warnOnce(source))
   const pieces: MessagePiece[] = []
   for (const [index, part] of parts.entries()) {
     if (isolatesElement(parts, index)) continue

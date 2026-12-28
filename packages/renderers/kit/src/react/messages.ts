@@ -1,6 +1,6 @@
 // The kit's words inside a renderer: the shell provides them, the renderer's replacements (`MountOptions.messages`)
 // applied, and every component reads them here.
-import {createContext, createElement, Fragment, isValidElement, use, type CSSProperties, type ReactNode} from 'react'
+import {createContext, createElement, Fragment, isValidElement, use, useMemo, type CSSProperties, type ReactNode} from 'react'
 import {
   formatKitMessageParts,
   kitMessageIds,
@@ -10,7 +10,7 @@ import {
   type KitMessageWithArguments,
   type KitWordId,
 } from '../messages.js'
-import {formatMessage, keyed, type MessagePiece} from '@githubnext/projections-renderer-sdk/presentation'
+import {formatMessage, formatMessageParts, keyed, type MessagePiece} from '@githubnext/projections-renderer-sdk/presentation'
 import {kitMessagesLocale} from '../constants/messages.js'
 import {statusLabels, statusMessageIds, type StatusPart} from '../emphasis.js'
 import {wideCharacterAdvance} from '../constants/react.js'
@@ -48,6 +48,50 @@ export function messageNodes(pieces: readonly MessagePiece[]): ReactNode[] {
     if (piece.type === 'text') return createElement(Fragment, {key}, piece.value)
     else return isValidElement(piece.value) ? createElement(Fragment, {key}, piece.value) : null
   })
+}
+
+/** A value a spoken message places (`spokenGaps`): it stands for an element drawn on its own. */
+const drawnValue = {drawn: true}
+
+/**
+ * The text of one of the kit's messages around values drawn on their own, for assistive technology: the text before
+ * the first value, between each two, and after the last, as `formatKitMessageParts` says it, spoken and so without
+ * isolates. A component puts each in a visually hidden span beside the values it draws, in the message's order.
+ */
+export function spokenGaps<Id extends KitMessageWithArguments>(
+  id: Id,
+  values: readonly (keyof KitMessageArguments[Id] & string)[],
+  messages: KitMessages,
+): string[] {
+  const args = Object.fromEntries(values.map(name => [name, drawnValue]))
+  const gaps: string[] = []
+  let gap = ''
+  for (const piece of formatMessageParts(messages[id], kitMessagesLocale, args, {isolate: false})) {
+    if (piece.type === 'value') {
+      gaps.push(gap)
+      gap = ''
+    } else gap += piece.value
+  }
+  return [...gaps, gap]
+}
+
+/**
+ * What assistive technology hears around changed values drawn on their own (`spokenGaps`), in the renderer's words: a
+ * value and the value that replaced it (`value.was-now`), one side alone (`value.was`, `value.now`), and a list's
+ * member it gained or lost (`value.added`, `value.removed`).
+ */
+export function useValueWords(): Record<'wasNow' | 'was' | 'now' | 'added' | 'removed', string[]> {
+  const messages = use(KitMessagesContext)
+  return useMemo(
+    () => ({
+      wasNow: spokenGaps('value.was-now', ['before', 'after'], messages),
+      was: spokenGaps('value.was', ['before'], messages),
+      now: spokenGaps('value.now', ['after'], messages),
+      added: spokenGaps('value.added', ['value'], messages),
+      removed: spokenGaps('value.removed', ['value'], messages),
+    }),
+    [messages],
+  )
 }
 
 /** Every one of the kit's words, for the kit's framework-free helpers that word a change (`statusParts`, `describeChange`). */

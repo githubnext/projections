@@ -37,7 +37,7 @@ npm test             # builds, then runs the renderer checks on every scenario
 | `@githubnext/projections-sdk/vite` | `rendererConfig` and `rendererBundlePlugin`: from your view module (`view: 'src/view.tsx'`), generate the entry that mounts it and build one self-contained `index.html`, `renderer.json` and `THIRD_PARTY_NOTICES.txt` (Node, build time) |
 | `@githubnext/projections-sdk/testing` | Playwright fixtures and the built-in renderer checks in the real host frame (`expectScenarioToPass`, `checkScenario`, `openStage`), driving the fixtures workbench, `projections serve --stdio --fixtures` behind a loopback page (Node, test time) |
 | `@githubnext/projections-sdk/schemas` | Types of every Projections document (`Extraction`, `Comparison`, `Definition`, …) and the constants and helpers that go with them |
-| `@githubnext/projections-sdk/extractor` | For extractors (Node; Projections provides it to those it runs with `node`): `request` (`root`, `inputs`, `files()`; `readText` and `readBytes`, from a directory or a commit's Git objects; `exists` and `isDir`, which read a path lexically, out of the project but never the repository, as the Rust SDK's `Context::exists` and `Context::is_dir` do; and the subject's anchors, `subjectExists`, `subjectMatches`, `subjectMatchesAny` and `subjectFound`, the Rust SDK's `Context::subject_found`, for an anchor the extractor checked itself); `result` publishes the extraction, sorted; `log` logs to stderr; for [generated values](../../docs/design/generated-values.md), `basis`, `basisDigest` and `generations`; and `Pipeline`, `Stage`, `Context` and `Graph` for a pipeline of stages |
+| `@githubnext/projections-sdk/extractor` | For extractors (Node; Projections provides it to those it runs with `node`): `request` (`root`, `inputs`, …); `result` publishes the extraction, sorted; `log` logs to stderr; for [generated values](../../docs/design/generated-values.md), `basis`, `basisDigest` and `generations`; and `Pipeline`, `Stage`, `Context` and `Graph` for a pipeline of stages |
 | `@githubnext/projections-sdk/extractor/options` | `parseOptions(schema, request.inputs)`: an extractor's options, read once against a schema written with [TypeBox](https://github.com/sinclairzx81/typebox) (install `typebox`), which is JSON Schema, into a typed value |
 | `@githubnext/projections-sdk/extractor/testing` | `fixtureRequest` (a request for a fixture directory), `isolated`, `matchGolden` (golden files), and `compose`, the conformance check for a pipeline composed on top of a built-in's (Node, test time) |
 | `@githubnext/projections-sdk/extractors/effect-di` | The `effect-di` built-in's library: its analysis, stages, default pipeline and `run`, to compose a convention of your own on top (Node; [Extending](../extractors/effect-di/README.md#extending)) |
@@ -74,6 +74,19 @@ the
 [SDK API](https://github.com/githubnext/projections/blob/main/docs/reference/renderer-sdk.md)
 and the
 [contracts](https://github.com/githubnext/projections/blob/main/docs/contracts.md).
+
+## Reading a revision
+
+An extractor's `request` lists the revision's own files (`files()`) and reads
+them (`readText`, `readBytes`), from a directory or from a commit's Git objects.
+`exists(path)` and `isDir(path)` tell whether a path is a file or folder of the
+revision, read lexically: `.` and `..` resolve, so it may name a folder beside a
+nested project (`../libs`), never one out of the repository. They are the Rust
+SDK's `Context::exists` and `Context::is_dir`. The subject's anchors decide the
+extraction's `presence`: `subjectExists`, `subjectMatches` and
+`subjectMatchesAny` check and record one, and `subjectFound(anchor, exists)`
+records one the extractor checked itself, as the Rust SDK's
+`Context::subject_found` does.
 
 ## Composing extractor libraries
 

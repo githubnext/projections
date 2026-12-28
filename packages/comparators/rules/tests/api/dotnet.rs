@@ -305,6 +305,11 @@ fn by_ref(name: &str) -> Value {
     with(int(name, false), json!({"passing": "ref"}))
 }
 
+/// A `params` span of `int`s, `v`.
+fn spread() -> Value {
+    json!({"name": "v", "type": {"text": "System.ReadOnlySpan<int>"}, "optional": false, "variadic": true})
+}
+
 /// A `string` parameter whose default is `literal`, as C# writes it.
 fn defaulted(name: &str, literal: &str) -> Value {
     json!({"name": name, "type": {"text": "string"}, "optional": true, "variadic": false, "default": literal})
@@ -326,10 +331,20 @@ fn scoped_parameters_bind_callers_and_implementers() {
         vec![
             class("T:S", json!({})),
             class("T:Base", json!({})),
+            class("T:Closed", json!({"sealed": true})),
             interface("T:IMaker"),
             // An extension method's receiver, older extractions on both sides: removed, and kept beside a newer one.
             spanning("Extend", "T:S", "this scoped ref int x", json!([by_ref("x")]), None, json!({})),
             spanning("Extended", "T:S", "this scoped ref int x", json!([by_ref("x")]), None, json!({})),
+            // `params scoped`, as C# 13 writes a span of arguments.
+            spanning(
+                "Spread",
+                "T:S",
+                "params scoped System.ReadOnlySpan<int> v",
+                json!([spread()]),
+                None,
+                json!({}),
+            ),
             // Defaults whose text reads like `scoped` or a bracket.
             spanning(
                 "Quoted",
@@ -359,6 +374,7 @@ fn scoped_parameters_bind_callers_and_implementers() {
             spanning("Older", "T:S", "scoped ref int x", json!([by_ref("x")]), None, json!({})),
             spanning("Take", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
             spanning("Make", "T:Base", "ref int x", json!([by_ref("x")]), None, virtual_.clone()),
+            spanning("Make", "T:Closed", "ref int x", json!([by_ref("x")]), None, virtual_.clone()),
             spanning("Make", "T:IMaker", "ref int x", json!([by_ref("x")]), None, abstract_.clone()),
             spanning("Kept", "T:S", "scoped ref int x", json!([by_ref("x")]), None, json!({})),
             spanning("Plain", "T:S", "ref int x", json!([by_ref("x")]), None, json!({})),
@@ -382,8 +398,17 @@ fn scoped_parameters_bind_callers_and_implementers() {
         vec![
             class("T:S", json!({})),
             class("T:Base", json!({})),
+            class("T:Closed", json!({"sealed": true})),
             interface("T:IMaker"),
             spanning("Extend", "T:S", "this ref int x", json!([by_ref("x")]), None, json!({})),
+            spanning(
+                "Spread",
+                "T:S",
+                "params scoped System.ReadOnlySpan<int> v",
+                json!([spread()]),
+                Some(json!(["v"])),
+                json!({}),
+            ),
             spanning(
                 "Extended",
                 "T:S",
@@ -421,6 +446,14 @@ fn scoped_parameters_bind_callers_and_implementers() {
             spanning(
                 "Make",
                 "T:Base",
+                "scoped ref int x",
+                json!([by_ref("x")]),
+                Some(json!(["x"])),
+                virtual_.clone(),
+            ),
+            spanning(
+                "Make",
+                "T:Closed",
                 "scoped ref int x",
                 json!([by_ref("x")]),
                 Some(json!(["x"])),
@@ -471,13 +504,21 @@ fn scoped_parameters_bind_callers_and_implementers() {
         verdict(&comparison, "M:S.Take"),
         ("compatible".into(), vec!["scoped".into()], "Parameter `x` became `scoped`".into())
     );
-    for implemented in ["M:Base.Make", "M:IMaker.Make"] {
+    // Closed has no accessible constructor, but a public subclass could still let a consumer override Make.
+    for implemented in ["M:Base.Make", "M:Closed.Make", "M:IMaker.Make"] {
         let (level, rules, _) = verdict(&comparison, implemented);
         assert_eq!((level.as_str(), rules), ("breaking", vec!["scoped".to_owned()]), "{implemented}");
         assert_eq!(kinds(&comparison, implemented), ["source"]);
     }
     // An older extraction beside a newer one, of the same declarations: nothing changed.
-    for kept in ["M:S.Kept", "M:S.Pair", "M:S.Generic<A, B>", "M:S.Extended", "M:S.Bracketed"] {
+    for kept in [
+        "M:S.Kept",
+        "M:S.Pair",
+        "M:S.Generic<A, B>",
+        "M:S.Extended",
+        "M:S.Bracketed",
+        "M:S.Spread",
+    ] {
         assert_eq!(
             verdict(&comparison, kept),
             (

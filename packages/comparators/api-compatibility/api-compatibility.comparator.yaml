@@ -1195,10 +1195,10 @@ functions:
   dotnetSignatureScoped:
     description: >-
       The positions of the parameters a member's signature writes `scoped`: each `scoped` that starts a parameter,
-      after its list's `(` or `[`, an extension method's `(this` or a comma, marked with a control character, counted
-      by the commas before it in its own list, at its own depth of brackets, not inside a type such as
-      `Dictionary<int, string>` or a tuple, nor in an earlier list such as a generic method's `<A, B>`. Default values'
-      text is left out first (`dotnetUnquoted`). No type can be named `scoped`.
+      after its list's `(` or `[`, an extension method's `(this`, a comma, or any of these and `params`, marked with a
+      control character, counted by the commas before it in its own list, at its own depth of brackets, not inside a
+      type such as `Dictionary<int, string>` or a tuple, nor in an earlier list such as a generic method's `<A, B>`.
+      Default values' text is left out first (`dotnetUnquoted`). No type can be named `scoped`.
     params: ['d']
     returns: list<int>
     variables:
@@ -1206,6 +1206,8 @@ functions:
         expression: |-
           dotnetUnquoted(d.item.data.?signature.orValue('')).replace('(scoped ', '(\u0001 ')
             .replace('(this scoped ', '(this \u0001 ').replace('[scoped ', '[\u0001 ').replace(', scoped ', ', \u0001 ')
+            .replace('(params scoped ', '(params \u0001 ').replace('[params scoped ', '[params \u0001 ')
+            .replace(', params scoped ', ', params \u0001 ')
       - name: tokens
         expression: |-
           variables.text.contains('\u0001') ? dotnetTokens(variables.text) : []
@@ -1237,7 +1239,8 @@ functions:
   dotnetOverridable:
     description: >-
       Whether a consumer can override or implement member `d`: an interface's that isn't sealed in it, or a `virtual`,
-      `abstract` or unsealed `override` one of a type that isn't effectively sealed.
+      `abstract` or unsealed `override` one of a type that isn't `sealed`. A type that is only effectively sealed,
+      without an accessible constructor, can still have a public subclass a consumer derives from.
     params: ['d']
     variables:
       - name: parent
@@ -1246,7 +1249,7 @@ functions:
       cond({
         variables.parent == null: false,
         kindOf(variables.parent) == 'interface': !dotnetSealedInInterface(d),
-      }, !is(variables.parent, 'sealed') && !holds(d, 'sealed')
+      }, !holds(variables.parent, 'sealed') && !holds(d, 'sealed')
         && (holds(d, 'virtual') || is(d, 'abstract') || holds(d, 'override')))
   dotnetParameter:
     description: 'Parameter `i` of `before` and `after`, by position; ApiCompat calls passing by value `none`.'

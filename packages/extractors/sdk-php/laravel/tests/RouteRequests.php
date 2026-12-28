@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace GitHubNext\Projections\Laravel\Tests;
+
+use GitHubNext\Projections\Laravel\Routes\LaravelRoutes;
+
+require_once __DIR__ . '/Requests.php';
+
+/** Extractions of `laravel-routes` for the library's tests, from requests as the runner sends them (`Requests`). */
+final class RouteRequests
+{
+    private const string LARAVEL = '{"require": {"laravel/framework": "^11.0"}}';
+
+    private function __construct() {}
+
+    /** The fixtures of the `laravel-routes` built-in, which the library's tests read too. */
+    public static function fixtures(string $path = ''): string
+    {
+        return dirname(__DIR__, 3) . '/laravel-routes/tests/fixtures' . ($path === '' ? '' : "/{$path}");
+    }
+
+    /**
+     * The extraction `compose` builds for `root` with `inputs`, finished as the SDK publishes it.
+     *
+     * @param array<string, mixed> $inputs
+     */
+    public static function extract(string $root, array $inputs = [], ?callable $compose = null): \stdClass
+    {
+        $request = Requests::for($root, $inputs);
+
+        return $request->finish(LaravelRoutes::extract($request, $compose ?? LaravelRoutes::defaults(...)));
+    }
+
+    /**
+     * The entities `compose` draws of a Laravel application whose `routes/web.php` is `web`, by ID.
+     *
+     * @return array<string, object>
+     */
+    public static function web(string $web, ?callable $compose = null): array
+    {
+        return Requests::entities(self::extract(Requests::repository(['composer.json' => self::LARAVEL, 'routes/web.php' => $web]), [], $compose));
+    }
+
+    /**
+     * Each unresolved declaration among `entities`: its line and why.
+     *
+     * @param array<string, object> $entities
+     *
+     * @return list<array{int, string}>
+     */
+    public static function unresolved(array $entities): array
+    {
+        $unresolved = array_filter($entities, static fn (object $entity): bool => $entity->kind === 'unresolved');
+
+        return array_values(array_map(static fn (object $entity): array => [$entity->evidence[0]->location->line, $entity->data->reason], $unresolved));
+    }
+}

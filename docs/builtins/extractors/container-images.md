@@ -44,9 +44,9 @@ Every file the default globs (or `paths`) select, parsed with the
 grammar, with each `RUN` read by a shell parser. Variables expand from the
 defaults `ARG` and `ENV` declare in the file, as the builder scopes them: a
 stage built on an earlier one (`FROM base`) starts with its `ENV`, along the
-chain, while each stage declares its own `ARG`s, and an `ENV` wins over an
-`ARG` of its name. An ignore file beside one (`Dockerfile.dockerignore`) is
-never read, and when `exclude` leaves out every Containerfile the extraction is
+chain, while each stage declares its own `ARG`s, and an `ENV` wins over an `ARG`
+of its name. An ignore file beside one (`Dockerfile.dockerignore`) is never
+read, and when `exclude` leaves out every Containerfile the extraction is
 absent, as it is for a revision without any.
 
 <!-- prettier-ignore -->

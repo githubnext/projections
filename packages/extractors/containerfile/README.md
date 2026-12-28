@@ -38,11 +38,11 @@ projections-extractor-sdk = { git = "https://github.com/githubnext/projections",
   the file, scoped as the builder scopes them: a stage built on an earlier one
   (`FROM base`) starts with its `ENV`, along the chain, while each stage
   declares its own `ARG`s, and an `ENV` wins over an `ARG` of its name. One
-  without a default stays as written (`${BASE}`), and an image
-  reference lists it in `unresolved`. What one instruction's expansions give is
-  at most `MAX_EXPANDED` (64 KiB), and what a whole file's add to their text
-  at most `MAX_FILE_EXPANDED` (4 MiB), the `ENV` stages inherit included; past
-  either, the instruction is skipped.
+  without a default stays as written (`${BASE}`), and an image reference lists
+  it in `unresolved`. What one instruction's expansions give is at most
+  `MAX_EXPANDED` (64 KiB), and what a whole file's add to their text at most
+  `MAX_FILE_EXPANDED` (4 MiB), the `ENV` stages inherit included; past either,
+  the instruction is skipped.
 - **Nothing runs and nothing is fetched**: every stage is a pure function of the
   files read once by the loader (`collect`), and the extraction is `pure`.
 - **`RUN` text is data**, as

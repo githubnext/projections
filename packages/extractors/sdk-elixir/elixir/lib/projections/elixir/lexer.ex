@@ -123,7 +123,7 @@ defmodule Projections.Elixir.Lexer do
         Names.word(s, c)
 
       true ->
-        ((c == ?: and not starts_with?(s, "::")) && Names.colon_atom(s, line)) ||
+        (c == ?: and not starts_with?(s, "::") and Names.colon_atom(s, line)) ||
           (c == ?? && Names.question(s)) || symbol(s, c, line)
     end
   end

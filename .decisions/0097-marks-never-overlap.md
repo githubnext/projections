@@ -66,8 +66,10 @@ A renderer never draws one mark over another. A mark is something drawn that
 carries semantic content: an icon, a word or line of text, a dot, a ring or
 outline, a badge. What is functionally a style isn't a mark, however it is
 implemented. A mark that doesn't fit where it goes shrinks, moves or is left
-out; it is never drawn across another mark. What a mark left out would have said
-stays in its item's accessible name and tooltip.
+out; it is never drawn across another mark. The one exception is text drawn
+across a line on a knockout (a halo of the ground's color, a style): the
+knockout parts the line under the text, so both read. What a mark left out would
+have said stays in its item's accessible name and tooltip.
 
 ## Why
 
@@ -98,15 +100,18 @@ property of the renderer's design rather than of where an item lands.
   against what it must stay clear of.
 - A text knockout or halo (`HaloText`) is a style, not a mark: it carries no
   content of its own, only keeps the text legible where it is drawn. Text drawn
-  with a knockout across a line doesn't break this rule. File packing's folder
-  names along their outlines, its folders' status at their ring's foot, and the
-  kit's boundary headings over the relationships they cross conform.
+  with a knockout across a line is the exception the Decision allows, so file
+  packing's folder names along their outlines, its folders' status at their
+  ring's foot, and the kit's boundary headings over the relationships they cross
+  conform. A knockout doesn't excuse any other collision: an icon across a ring,
+  or text across other text, an icon or a dot, still overlaps.
 - Change hues never stack (0025) still holds; this rule is about any two marks,
   whatever their colors.
 
 ## Rejected alternatives
 
-- A halo or knockout wherever marks meet: it hides what lies beneath and still
+- A halo or knockout wherever marks meet, beyond text across a line: over an
+  icon, a dot or other text it hides content rather than a stretch of line, and
   crowds the two together; it patches an overlap rather than fitting the mark.
 - Shrinking a mark without a floor: below a legible size it says less than
   leaving it out and keeping its words in the accessible name.

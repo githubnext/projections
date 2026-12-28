@@ -63,4 +63,20 @@ class RoutingTest < Minitest::Test
     assert_equal "present", drawn["presence"]
     assert_equal ["web/config/routes.rb"], drawn["missingInputs"]
   end
+
+  # The files stage refuses what `inputs.routes` and `inputs.inflections` refuse: anything but an array of routes files
+  # (nil finds them), and anything but an initializer's path (nil reads each application's own).
+  def test_the_files_stage_refuses_values_its_inputs_refuse
+    [
+      [false, nil, {"routes" => false}],
+      ["config/routes.rb", nil, {"routes" => 3}],
+      [nil, false, {"inflections" => false}],
+      [nil, 3, {"inflections" => 3}]
+    ].each do |routes, inflections, inputs|
+      input = assert_raises(Projections::ExtractorFailedError) { Routes.options({"inputs" => inputs}) }
+      written, _, failed = run_composition(STOREFRONT, &by_hand(routes, inflections))
+      assert failed, [routes, inflections].inspect
+      assert_equal "#{input.message}\n", written, [routes, inflections].inspect
+    end
+  end
 end

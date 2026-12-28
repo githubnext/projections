@@ -36,18 +36,19 @@ module GitHubNext
             value.map { |item| text(item, label) }
           end
 
-          # That `routes` are what `inputs.routes` must be: at least one routes file, each a nonempty string without
-          # NULs.
+          # That `routes` are what `inputs.routes` must be: an array of at least one routes file, each a nonempty
+          # string without NULs.
           def check_routes(routes)
-            routes.each { |path| text(path, "inputs.routes") }
+            strings(routes, "inputs.routes")
             raise ArgumentError, "inputs.routes must name at least one routes file" if routes.empty?
           rescue ArgumentError => error
             invalid_routes(error)
           end
 
-          # That `inflections` is what `inputs.inflections` must be: a nonempty string without NULs.
+          # That `inflections` is what `inputs.inflections` must be when given (not nil): a nonempty string without
+          # NULs.
           def check_inflections(inflections)
-            text(inflections, "inputs.inflections") if inflections
+            text(inflections, "inputs.inflections") unless inflections.nil?
           rescue ArgumentError => error
             invalid_inflections(error)
           end

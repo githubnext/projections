@@ -32,7 +32,7 @@ module GitHubNext
           # application's), its inflections (from `inflections`, or the initializer beside it) and whether it is
           # API-only, each checked as its input is before anything is read.
           def read_files(routes, inflections)
-            Inputs.check_routes(routes) if routes
+            Inputs.check_routes(routes) unless routes.nil?
             Inputs.check_inflections(inflections)
             routes_files(routes).each do |path|
               root = Routes.application_root(path) || ""
@@ -103,7 +103,7 @@ module GitHubNext
 
           # The routes files to read: those `routes` selects that the revision has, or every application's.
           def routes_files(routes)
-            return discovered unless routes
+            return discovered if routes.nil?
 
             routes.select do |path|
               # A revision before the routes file existed has no routes; a declared one the revision lacks is a missing

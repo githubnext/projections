@@ -45,6 +45,8 @@ export const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 
 /** The most bytes `request.readText()` reads, and `request.readBytes()` by default: 32 MiB, as every SDK reads. */
 export const MAX_READ_BYTES = 32 * MEBIBYTE
+/** How much of a file a read takes at a time past what its size said, when it grew since. */
+export const READ_CHUNK_BYTES = 64 * KIBIBYTE
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
 export const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
 /** The fewest hexadecimal digits a full Git object ID has (SHA-1's; SHA-256's has more). */

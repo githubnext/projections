@@ -74,7 +74,8 @@ const {argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
 let batch
 let stopped
-let buffered = Buffer.alloc(0)
+// What git wrote past the read in hand (none, as one read waits for the next), or a header not yet whole.
+let leftover = Buffer.alloc(0)
 let pending
 const answer = message => {
   pending = undefined
@@ -83,25 +84,38 @@ const answer = message => {
   Atomics.notify(flag, 0)
 }
 const missing = blob => 'Git object ' + blob + ' is missing from the tree ' + tree
-const step = () => {
-  if (!pending) return
-  if (pending.size === undefined) {
-    const end = buffered.indexOf(10)
-    if (end < 0) return
-    const header = buffered.subarray(0, end).toString('utf8').split(' ')
-    buffered = buffered.subarray(end + 1)
-    if (header.length !== 3 || header[0] !== pending.blob || header[1] !== 'blob' || !/^[0-9]+$/.test(header[2])) {
-      return answer({error: missing(pending.blob)})
-    }
-    pending.size = Number(header[2])
+// The read's header, once whole: its size is known before its body arrives, and a body over the bound is dropped as it
+// comes, never held, so the next read stays in step.
+const header = () => {
+  const end = leftover.indexOf(10)
+  if (end < 0) return false
+  const fields = leftover.subarray(0, end).toString('utf8').split(' ')
+  leftover = leftover.subarray(end + 1)
+  if (fields.length !== 3 || fields[0] !== pending.blob || fields[1] !== 'blob' || !/^[0-9]+$/.test(fields[2])) {
+    answer({error: missing(pending.blob)})
+    return false
   }
-  if (buffered.length < pending.size + 1) return
-  const body = buffered.subarray(0, pending.size + 1)
-  buffered = buffered.subarray(pending.size + 1)
-  if (body[pending.size] !== 10) return answer({error: 'Truncated Git object ' + pending.blob})
-  // Consumed either way, so the next read stays in step.
+  pending.size = Number(fields[2])
+  pending.remaining = pending.size + 1
+  pending.chunks = []
+  return true
+}
+const finish = () => {
   if (pending.size > pending.limit) return answer({error: 'exceeds ' + pending.limit + ' bytes'})
+  const body = Buffer.concat(pending.chunks, pending.size + 1)
+  if (body[pending.size] !== 10) return answer({error: 'Truncated Git object ' + pending.blob})
   answer({data: Uint8Array.prototype.slice.call(body, 0, pending.size)})
+}
+const step = () => {
+  while (pending && leftover.length) {
+    if (pending.size === undefined && !header()) return
+    if (!pending) return
+    const part = leftover.subarray(0, pending.remaining)
+    leftover = leftover.subarray(part.length)
+    pending.remaining -= part.length
+    if (pending.size <= pending.limit) pending.chunks.push(part)
+    if (pending.remaining === 0) finish()
+  }
 }
 const end = why => {
   stopped = why
@@ -115,12 +129,13 @@ parentPort.on('message', request => {
     batch.on('exit', code => end('git exited with exit code ' + code))
     batch.stdin.on('error', () => {})
     batch.stdout.on('data', chunk => {
-      buffered = Buffer.concat([buffered, chunk])
+      leftover = leftover.length ? Buffer.concat([leftover, chunk]) : chunk
       step()
     })
   }
   pending = {blob: request.blob, limit: request.limit, size: undefined}
   batch.stdin.write(request.blob + '\n')
+  step()
 })
 `
 

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
-import {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import fs, {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {syncBuiltinESMExports} from 'node:module'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {after, test} from 'node:test'
+import {after, mock, test} from 'node:test'
 import type {ExtractorRequest} from '@githubnext/projections-schemas'
 import {Request} from '../src/extractor/request.ts'
 import {withFreshSubject, withSubject} from '../src/extractor/subject.ts'
@@ -51,11 +52,20 @@ function objects(directory: string, tree: string, repository: Partial<ExtractorR
   })
 }
 
-const revision = committed({'a.txt': 'alpha', 'src/b.ts': 'export const b = 1\n', 'src/c/d.ts': 'é', 'big.bin': Buffer.alloc(64, 1)})
+/** A blob larger than a pipe carries at once, so git writes it in many chunks. */
+const LARGE = 3 * 1024 * 1024
+
+const revision = committed({
+  'a.txt': 'alpha',
+  'src/b.ts': 'export const b = 1\n',
+  'src/c/d.ts': 'é',
+  'big.bin': Buffer.alloc(64, 1),
+  'large.bin': Buffer.alloc(LARGE, 2),
+})
 
 test('a commit given as Git objects is listed from its tree and its files read from it, with nothing on disk', () => {
   const request = objects(revision.directory, revision.tree)
-  assert.deepEqual(request.files(), ['a.txt', 'big.bin', 'link', 'src/b.ts', 'src/c/d.ts'])
+  assert.deepEqual(request.files(), ['a.txt', 'big.bin', 'large.bin', 'link', 'src/b.ts', 'src/c/d.ts'])
   assert.equal(request.readText('src/b.ts'), 'export const b = 1\n')
   assert.equal(request.readText('./src/c/d.ts'), 'é')
   assert.deepEqual([...request.readBytes('a.txt')], [...Buffer.from('alpha')])
@@ -74,6 +84,12 @@ test('a blob over the bound is refused, and the next read stays in step', () => 
   assert.throws(() => request.readBytes('big.bin', 8), /Cannot read extractor input big\.bin: exceeds 8 bytes/u)
   assert.equal(request.readText('a.txt'), 'alpha')
   assert.equal(request.readBytes('big.bin').length, 64)
+  // One that arrives in many chunks too, whole or over the bound.
+  assert.throws(() => request.readBytes('large.bin', LARGE - 1), /exceeds/u)
+  assert.equal(request.readText('a.txt'), 'alpha')
+  const large = request.readBytes('large.bin')
+  assert.equal(large.length, LARGE)
+  assert.ok(large.every(byte => byte === 2))
 })
 
 test('a nested project reads its part of the tree, and a scope narrows what it lists and reads', () => {
@@ -105,6 +121,20 @@ test('a directory read reads the revision own files, never through a symlink', (
   assert.equal(request.readText('src/a.ts'), 'a')
   assert.throws(() => request.readText('linked/a.ts'), /may not traverse symlinks: linked\/a\.ts/u)
   assert.throws(() => request.readBytes('src/a.ts', 0), /exceeds 0 bytes/u)
+
+  // A file that grew after its size was read is read to its end, and refused once it passes the bound.
+  writeFileSync(join(root, 'src/a.ts'), 'a'.repeat(100))
+  const fstat = fs.fstatSync
+  // The size a stat read before the file grew.
+  mock.method(fs, 'fstatSync', (descriptor: number) => Object.assign(fstat(descriptor), {size: 1}))
+  syncBuiltinESMExports()
+  try {
+    assert.equal(request.readText('src/a.ts'), 'a'.repeat(100))
+    assert.throws(() => request.readBytes('src/a.ts', 50), /exceeded 50 bytes while reading/u)
+  } finally {
+    mock.restoreAll()
+    syncBuiltinESMExports()
+  }
 })
 
 test('subjectMatchesAny anchors on the alternatives that match, else on every one', () => {

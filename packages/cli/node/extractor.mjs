@@ -491,6 +491,8 @@ const MEBIBYTE = KIBIBYTE * KIBIBYTE
 const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 /** The most bytes `request.readText()` reads, and `request.readBytes()` by default: 32 MiB, as every SDK reads. */
 const MAX_READ_BYTES = 32 * MEBIBYTE
+/** How much of a file a read takes at a time past what its size said, when it grew since. */
+const READ_CHUNK_BYTES = 64 * KIBIBYTE
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
 const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
 // src/extractor/scope-glob-nfa.ts
@@ -1814,12 +1816,18 @@ function readBeneath(root, normalized, given, limit) {
     const named = lstatSync(path)
     if (named.ino !== opened.ino || named.dev !== opened.dev) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
     if (opened.size > limit) throw new Error(`${path} exceeds ${limit} bytes`)
-    const buffer = Buffer.alloc(opened.size + 1)
+    const bound = limit + 1
+    const chunks = []
     let length = 0
-    for (let read = -1; read !== 0 && length < buffer.length; length += read)
-      read = readSync(descriptor, buffer, length, buffer.length - length, null)
+    while (length < bound) {
+      const chunk = Buffer.alloc(Math.min(bound - length, Math.max(opened.size + 1 - length, READ_CHUNK_BYTES)))
+      const read = readSync(descriptor, chunk, 0, chunk.length, null)
+      if (read === 0) break
+      chunks.push(chunk.subarray(0, read))
+      length += read
+    }
     if (length > limit) throw new Error(`${path} exceeded ${limit} bytes while reading`)
-    return buffer.subarray(0, length)
+    return Buffer.concat(chunks, length)
   } finally {
     closeSync(descriptor)
   }
@@ -1886,7 +1894,8 @@ const {argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
 let batch
 let stopped
-let buffered = Buffer.alloc(0)
+// What git wrote past the read in hand (none, as one read waits for the next), or a header not yet whole.
+let leftover = Buffer.alloc(0)
 let pending
 const answer = message => {
   pending = undefined
@@ -1895,25 +1904,38 @@ const answer = message => {
   Atomics.notify(flag, 0)
 }
 const missing = blob => 'Git object ' + blob + ' is missing from the tree ' + tree
-const step = () => {
-  if (!pending) return
-  if (pending.size === undefined) {
-    const end = buffered.indexOf(10)
-    if (end < 0) return
-    const header = buffered.subarray(0, end).toString('utf8').split(' ')
-    buffered = buffered.subarray(end + 1)
-    if (header.length !== 3 || header[0] !== pending.blob || header[1] !== 'blob' || !/^[0-9]+$/.test(header[2])) {
-      return answer({error: missing(pending.blob)})
-    }
-    pending.size = Number(header[2])
+// The read's header, once whole: its size is known before its body arrives, and a body over the bound is dropped as it
+// comes, never held, so the next read stays in step.
+const header = () => {
+  const end = leftover.indexOf(10)
+  if (end < 0) return false
+  const fields = leftover.subarray(0, end).toString('utf8').split(' ')
+  leftover = leftover.subarray(end + 1)
+  if (fields.length !== 3 || fields[0] !== pending.blob || fields[1] !== 'blob' || !/^[0-9]+$/.test(fields[2])) {
+    answer({error: missing(pending.blob)})
+    return false
   }
-  if (buffered.length < pending.size + 1) return
-  const body = buffered.subarray(0, pending.size + 1)
-  buffered = buffered.subarray(pending.size + 1)
-  if (body[pending.size] !== 10) return answer({error: 'Truncated Git object ' + pending.blob})
-  // Consumed either way, so the next read stays in step.
+  pending.size = Number(fields[2])
+  pending.remaining = pending.size + 1
+  pending.chunks = []
+  return true
+}
+const finish = () => {
   if (pending.size > pending.limit) return answer({error: 'exceeds ' + pending.limit + ' bytes'})
+  const body = Buffer.concat(pending.chunks, pending.size + 1)
+  if (body[pending.size] !== 10) return answer({error: 'Truncated Git object ' + pending.blob})
   answer({data: Uint8Array.prototype.slice.call(body, 0, pending.size)})
+}
+const step = () => {
+  while (pending && leftover.length) {
+    if (pending.size === undefined && !header()) return
+    if (!pending) return
+    const part = leftover.subarray(0, pending.remaining)
+    leftover = leftover.subarray(part.length)
+    pending.remaining -= part.length
+    if (pending.size <= pending.limit) pending.chunks.push(part)
+    if (pending.remaining === 0) finish()
+  }
 }
 const end = why => {
   stopped = why
@@ -1927,12 +1949,13 @@ parentPort.on('message', request => {
     batch.on('exit', code => end('git exited with exit code ' + code))
     batch.stdin.on('error', () => {})
     batch.stdout.on('data', chunk => {
-      buffered = Buffer.concat([buffered, chunk])
+      leftover = leftover.length ? Buffer.concat([leftover, chunk]) : chunk
       step()
     })
   }
   pending = {blob: request.blob, limit: request.limit, size: undefined}
   batch.stdin.write(request.blob + '\n')
+  step()
 })
 `
 /** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */

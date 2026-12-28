@@ -204,6 +204,28 @@ func TestValuesEncodingJSONWritesItsOwnWayAreWrittenAsItWritesThem(t *testing.T)
 	}
 }
 
+// stringerHolder fills an interface with methods from its own JSON, as a custom unmarshaler may.
+type stringerHolder struct{ Value fmt.Stringer }
+
+func (h *stringerHolder) UnmarshalJSON([]byte) error {
+	h.Value = json.Number("1")
+	return nil
+}
+
+func TestAReplayedValueAnInterfaceWithMethodsHoldsIsKept(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "generations.jsonl")
+	basis := Basis{"model": "m"}
+	line, _ := json.Marshal(map[string]any{"path": "a", "basis": BasisDigest(basis), "value": map[string]any{"Value": 1}})
+	if err := os.WriteFile(path, append(line, '\n'), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	generations := LoadGenerations(&Request{Generations: &GenerationSnapshot{File: path}})
+	value, err := Generate(generations, "a", basis, func() (stringerHolder, error) { return stringerHolder{}, nil })
+	if err != nil || value.Value == nil || value.Value.String() != "1" {
+		t.Fatalf("got %#v, %v", value, err)
+	}
+}
+
 func TestItemsOnlyAPointerMarshalsAreWrittenAsTheirCollectionWritesThem(t *testing.T) {
 	type holder struct{ H hidden }
 	var out bytes.Buffer

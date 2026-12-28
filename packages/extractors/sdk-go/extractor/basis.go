@@ -167,6 +167,14 @@ func Generate[T any](g *Generations, path string, basis Basis, produce func() (T
 	return produce()
 }
 
+// replace sets an interface to value where it can hold it: an interface with methods (one a custom unmarshaler filled,
+// a fmt.Stringer holding a json.Number) keeps what it holds rather than take a float64 it can't.
+func replace(of, value reflect.Value) {
+	if of.CanSet() && value.Type().AssignableTo(of.Type()) {
+		of.Set(value)
+	}
+}
+
 // plainNumbers turns each json.Number an untyped value (an interface) holds within JavaScript's safe-integer range into
 // the float64 encoding/json gives for it, and each past it a heldNumber when it is a double's text no float64 writes
 // ([heldOrNumber]), at any depth.
@@ -178,10 +186,10 @@ func plainNumbers(of reflect.Value) {
 		}
 		inner := of.Elem()
 		if number, ok := inner.Interface().(json.Number); ok {
-			if float, err := strconv.ParseFloat(string(number), 64); err == nil && math.Abs(float) <= safeInteger && of.CanSet() {
-				of.Set(reflect.ValueOf(float))
-			} else if kept := heldOrNumber(number); of.CanSet() {
-				of.Set(reflect.ValueOf(kept))
+			if float, err := strconv.ParseFloat(string(number), 64); err == nil && math.Abs(float) <= safeInteger {
+				replace(of, reflect.ValueOf(float))
+			} else {
+				replace(of, reflect.ValueOf(heldOrNumber(number)))
 			}
 			return
 		}

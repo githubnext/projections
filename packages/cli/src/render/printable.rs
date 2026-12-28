@@ -29,16 +29,28 @@ fn acted_on(character: char) -> bool {
 /// on and can't write a line of its own. Everything else, other Unicode and backslashes included, is unchanged: the
 /// escapes are for reading, not to be decoded, and escaping escaped text changes nothing.
 pub fn printable(text: &str) -> Cow<'_, str> {
-    if !text.chars().any(acted_on) {
+    shown(text, |_| false)
+}
+
+/// [`printable`] for a notice or message the CLI composes, which may quote a tool's error on lines of its own: its
+/// newlines stay, and every other character a terminal would act on is escaped.
+pub fn printable_lines(text: &str) -> Cow<'_, str> {
+    shown(text, |character| character == '\n')
+}
+
+/// `text` with every character a terminal would act on, except those `kept`, as an escape.
+fn shown(text: &str, kept: fn(char) -> bool) -> Cow<'_, str> {
+    let escaped = |character: char| acted_on(character) && !kept(character);
+    if !text.chars().any(escaped) {
         return Cow::Borrowed(text);
     }
     let mut shown = String::with_capacity(text.len());
     for character in text.chars() {
         match character {
+            character if !escaped(character) => shown.push(character),
             '\n' => shown.push_str("\\n"),
             '\r' => shown.push_str("\\r"),
             '\t' => shown.push_str("\\t"),
-            character if !acted_on(character) => shown.push(character),
             character if character.is_ascii() => {
                 let _ = write!(shown, "\\x{:02x}", u32::from(character));
             }
@@ -52,7 +64,7 @@ pub fn printable(text: &str) -> Cow<'_, str> {
 
 #[cfg(test)]
 mod tests {
-    use super::printable;
+    use super::{printable, printable_lines};
 
     #[test]
     fn controls_and_bidi_characters_show_as_escapes() {
@@ -75,5 +87,11 @@ mod tests {
         }
         let once = printable("\x1b[31mred\r\u{202e}");
         assert_eq!(printable(&once), once);
+    }
+
+    #[test]
+    fn a_message_keeps_its_lines_and_escapes_the_rest() {
+        assert_eq!(printable_lines("failed:\n  \x1b[31mYN0028\r"), "failed:\n  \\x1b[31mYN0028\\r");
+        assert!(matches!(printable_lines("one\n  two"), std::borrow::Cow::Borrowed(_)));
     }
 }

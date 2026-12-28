@@ -11,7 +11,7 @@ mod sides;
 
 pub use brief::brief;
 pub use no_changes::{NoChangesWords, document_no_changes, no_changes_words};
-pub use printable::printable;
+pub use printable::{printable, printable_lines};
 
 use labels::{Labels, describe};
 use serde_json::Value;
@@ -97,7 +97,7 @@ pub fn extraction(document: &Value) -> String {
         printable(text(&extraction["schema"]))
     );
     if let Some(notice) = crate::artifact::missing_input_notice(document) {
-        let _ = writeln!(out, "Note: {}", printable(&notice));
+        let _ = writeln!(out, "Note: {}", printable_lines(&notice));
     }
     let mut outgoing: HashMap<&str, Vec<&Value>> = HashMap::new();
     for relationship in &relationships {
@@ -111,10 +111,15 @@ pub fn extraction(document: &Value) -> String {
         let _ = writeln!(out, "\n{} ({}):", printable(kind), members.len());
         for entity in members {
             let id = text(&entity["id"]);
-            let _ = writeln!(out, "  {}", labels.entity(id));
+            let _ = writeln!(out, "  {}", printable(&labels.entity(id)));
             for relationship in outgoing.remove(id).unwrap_or_default() {
                 let name = relationship["label"].as_str().unwrap_or_else(|| text(&relationship["kind"]));
-                let _ = writeln!(out, "    {} {}", printable(name), labels.entity(text(&relationship["to"])));
+                let _ = writeln!(
+                    out,
+                    "    {} {}",
+                    printable(name),
+                    printable(&labels.entity(text(&relationship["to"])))
+                );
             }
         }
     }
@@ -123,7 +128,7 @@ pub fn extraction(document: &Value) -> String {
         rest.sort_by_key(|relationship| text(&relationship["id"]).to_owned());
         let _ = writeln!(out, "\nOther relationships ({}):", rest.len());
         for relationship in rest {
-            let _ = writeln!(out, "  {}", labels.relationship(relationship));
+            let _ = writeln!(out, "  {}", printable(&labels.relationship(relationship)));
         }
     }
     // An absent subject's note already says why it shows nothing.
@@ -189,7 +194,7 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
     // What produced the extractions, when it differs besides the code, qualifies every change: it leads, whether or not
     // the caller's notices hold it.
     for notice in crate::artifact::ordered_notices(document, notices, usize::MAX) {
-        let _ = writeln!(out, "Note: {}", printable(&notice));
+        let _ = writeln!(out, "Note: {}", printable_lines(&notice));
     }
     // A change that adds or removes what the projection describes changes every item: said once, not counted.
     let presence = crate::artifact::presence_summary(document);
@@ -216,7 +221,11 @@ pub fn comparison_of(document: &Value, notices: &[String], sides: Option<(&str, 
         let _ = writeln!(out, "{title}");
         for id in step["changes"].as_array().into_iter().flatten() {
             if let Some(change) = by_id.get(text(id)) {
-                let _ = writeln!(out, "  {}", describe(change, &before["extraction"], &after["extraction"]));
+                let _ = writeln!(
+                    out,
+                    "  {}",
+                    printable(&describe(change, &before["extraction"], &after["extraction"]))
+                );
             }
         }
     }
@@ -271,13 +280,13 @@ pub fn batch(document: &Value) -> String {
             .unwrap_or_default();
         if result["status"] == "error" {
             for diagnostic in result["diagnostics"].as_array().into_iter().flatten() {
-                let _ = writeln!(out, "Error: {}", printable(text(&diagnostic["message"])));
+                let _ = writeln!(out, "Error: {}", printable_lines(text(&diagnostic["message"])));
             }
         } else if let Some(document) = result.get("comparison") {
             out.push_str(&comparison(document, &notices));
         } else if let Some(document) = result.get("extraction") {
             for notice in &notices {
-                let _ = writeln!(out, "Note: {}", printable(notice));
+                let _ = writeln!(out, "Note: {}", printable_lines(notice));
             }
             out.push_str(&extraction(document));
         }

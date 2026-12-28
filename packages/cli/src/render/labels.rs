@@ -1,7 +1,7 @@
 //! How entities, relationships and changes read: by label, with the ID when
-//! it differs, each [`printable`].
+//! it differs.
 
-use super::{items, printable, text};
+use super::{items, text};
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fmt::Write;
@@ -18,25 +18,23 @@ impl Labels {
     }
 
     pub fn entity(&self, id: &str) -> String {
-        let named = match self.0.get(id) {
+        match self.0.get(id) {
             Some(label) if label != id => format!("{label} [{id}]"),
             _ => id.to_owned(),
-        };
-        printable(&named).into_owned()
+        }
     }
 
     pub fn relationship(&self, relationship: &Value) -> String {
         let name = relationship["label"].as_str().unwrap_or_else(|| text(&relationship["kind"]));
         format!(
-            "{} {} {}",
+            "{} {name} {}",
             self.entity(text(&relationship["from"])),
-            printable(name),
             self.entity(text(&relationship["to"]))
         )
     }
 }
 
-/// A change in words: what happened to which entities or relationships, and its summary, [`printable`].
+/// A change in words: what happened to which entities or relationships, and its summary.
 pub(crate) fn describe(change: &Value, before: &Value, after: &Value) -> String {
     let collection = text(&change["collection"]);
     let noun = if collection == "relationships" { "relationship" } else { "entity" };
@@ -74,7 +72,7 @@ pub(crate) fn describe(change: &Value, before: &Value, after: &Value) -> String 
     if let Some(summary) = change["summary"].as_str() {
         let _ = write!(line, ": {summary}");
     }
-    printable(&line).into_owned()
+    line
 }
 
 #[cfg(test)]

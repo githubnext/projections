@@ -375,7 +375,7 @@ test('a number that changes by less than its rounding reads as each revision alo
   await openWorkbench(page, harnessInspector(), {scenario})
   await page.getByRole('radio', {name: 'Animated'}).click()
   const slider = page.getByRole('slider', {name: 'Transition'})
-  const detail = page.frameLocator('.ph-frame-host iframe').first().locator('.graph-node[data-entity-id="fixtures"] .node-detail')
+  const detail = page.locator('.ph-frame-host iframe').first().contentFrame().locator('.graph-node[data-entity-id="fixtures"] .node-detail')
   /** The texts the card draws, most opaque first. */
   const drawn = () =>
     detail.evaluateAll(texts =>
@@ -394,11 +394,13 @@ test('a number that changes by less than its rounding reads as each revision alo
     [100, true],
   ] as const) {
     await slider.fill(String(percent))
-    if (endpoint) await expect.poll(drawn, `${percent}%`).toEqual(['2.9K'])
-    else
+    if (endpoint) {
+      await expect.poll(drawn, `${percent}%`).toEqual(['2.9K'])
+    } else {
       await expect
         .poll(async () => ['2.893K', '2.89K'].includes((await drawn())[0] ?? ''), `${percent}%: ${(await drawn()).join(', ')}`)
         .toBe(true)
+    }
   }
   // A kind longer than the widest card holds beside the number, the size's or a named metric's, is cut where each
   // revision alone cuts it.

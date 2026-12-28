@@ -20,13 +20,13 @@ module Fixtures
   module_function
 
   # A request for the revision in `root`, a directory read as it is, with `inputs`, for the projection `id` of the
-  # built-in `extractor`.
-  def request(root, inputs = {}, id: "schema", extractor: "rails-schema")
+  # built-in `extractor`, its repository described by `repository` too (a `scope`, say).
+  def request(root, inputs = {}, id: "schema", extractor: "rails-schema", repository: {})
     definition = {"id" => id, "extractor" => extractor, "inputs" => inputs}
     json = {
       "protocolVersion" => 0,
       "projection" => {"id" => id, "definition" => definition},
-      "repository" => {"root" => File.expand_path(root), "mode" => "materialized"},
+      "repository" => {"root" => File.expand_path(root), "mode" => "materialized"}.merge(repository),
       "capabilities" => {"trusted" => false, "network" => false}
     }
     Projections::Request.parse(Projections::Json.generate(json), log: StringIO.new)

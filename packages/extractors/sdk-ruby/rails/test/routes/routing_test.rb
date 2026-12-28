@@ -1,0 +1,40 @@
+# frozen_string_literal: true
+
+require_relative "../test_helper"
+
+# What the stages share holds up to compositions and inputs the built-in's own never makes: a composition without a
+# stage, a declared scope only an ignored application is in, routes files named in another spelling, and stages made by
+# hand with values no definition gives.
+class RoutingTest < Minitest::Test
+  Projections = GitHubNext::Projections
+  Routes = Projections::Rails::Routes
+
+  STOREFRONT = File.join(Fixtures::ROUTES, "storefront")
+  MONOREPO = File.join(Fixtures::ROUTES, "repositories", "monorepo")
+
+  # What `compose` (the built-in's without a block) writes for the revision in `root`: the extraction, as JSON, or the
+  # failure, the log and whether it failed.
+  def run_composition(root, inputs = {}, repository: {}, &compose)
+    request = Fixtures.request(root, inputs, id: "routes", extractor: "rails-routes", repository:)
+    Fixtures.output(request) { |given| Routes.extract(given, &compose) }
+  end
+
+  def extraction(root, inputs = {}, repository: {}, &compose)
+    written, log, failed = run_composition(root, inputs, repository:, &compose)
+    refute failed, written + log
+    Projections::Json.parse(written)
+  end
+
+  def by_hand(routes, inflections = nil)
+    ->(_) { Projections::Pipeline.new([Routes.files(routes, inflections), Routes.evaluate, Routes.entities]) }
+  end
+
+  # The entities stage draws the files the evaluate stage evaluated, as the Rust pipeline did: without the evaluate
+  # stage, none.
+  def test_a_composition_without_the_evaluate_stage_draws_nothing
+    drawn = extraction(STOREFRONT) { |options| Routes.defaults(options).without(Routes::STAGE_EVALUATE) }
+    assert_empty drawn["entities"]
+    assert_equal [{"routes" => "config/routes.rb", "apiOnly" => false}], drawn["metadata"]["applications"]
+    assert_equal 0, drawn["metadata"]["unresolved"]
+  end
+end

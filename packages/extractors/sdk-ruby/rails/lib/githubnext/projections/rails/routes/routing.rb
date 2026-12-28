@@ -58,9 +58,10 @@ module GitHubNext
             self
           end
 
-          # The entities stage: each application's constrained scopes, routes and unresolved declarations.
+          # The entities stage: each application's constrained scopes, routes and unresolved declarations, for each
+          # routes file evaluated (none without the evaluate stage).
           def draw
-            @files.zip(@evaluated).each do |file, evaluated|
+            @files.take(@evaluated.length).zip(@evaluated).each do |file, evaluated|
               @entities.concat(Routes.route_entities(file.root.delete_suffix("/"), evaluated))
             end
             self

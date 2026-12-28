@@ -433,6 +433,7 @@ async fn a_viewer_hands_its_listening_socket_to_the_one_replacing_it() {
         trust: false,
         hold_extractor: false,
         offline: false,
+        screenshot_color_mode: false,
     };
     let (port, token) = record.address().unwrap();
     let limit = Duration::from_secs(10);
@@ -933,6 +934,7 @@ fn a_stale_record_is_replaced_and_a_viewer_stops_or_is_replaced_with_trust() {
         trust: false,
         hold_extractor: false,
         offline: false,
+        screenshot_color_mode: false,
     }
     .json();
     fs::write(&record_file, json.to_string()).unwrap();
@@ -1097,6 +1099,7 @@ fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
             trust: false,
             hold_extractor: false,
             offline: false,
+            screenshot_color_mode: false,
         }
         .json(),
     );
@@ -1130,6 +1133,7 @@ fn a_viewer_that_cant_hand_over_its_port_is_replaced_with_a_new_token() {
         trust: false,
         hold_extractor: false,
         offline: false,
+        screenshot_color_mode: false,
     }
     .address()
     .unwrap();
@@ -1190,6 +1194,7 @@ fn a_restarted_viewer_keeps_its_port_with_a_new_token_and_ports_are_never_silent
             trust: false,
             hold_extractor: false,
             offline: false,
+            screenshot_color_mode: false,
         }
         .address()
         .unwrap()

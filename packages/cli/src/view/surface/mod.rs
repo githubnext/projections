@@ -103,6 +103,7 @@ impl Views {
             trust: self.service.trusted(),
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
+            screenshot_color_mode: true,
         };
         if let Err(error) = registry::write(&root, &record) {
             eprintln!("projections: the viewer isn't recorded for other processes: {error:#}");

@@ -13,7 +13,8 @@ use serde_json::{Value, json};
 
 use super::serve::repository_options;
 use super::view_process::{
-    kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket, usable,
+    for_viewer, kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket,
+    usable,
 };
 use super::{ColorMode, FocusOn, ImageMode, Sources};
 use crate::{
@@ -295,7 +296,7 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         ViewCommand::Show { show, .. } => show.seed()?,
         _ => None,
     };
-    let (name, input, json_output, start) = match &command {
+    let (name, mut input, json_output, start) = match &command {
         ViewCommand::Show {
             show, json, trust, port, ..
         } => ("open_projection", show.input(), *json, Some((*trust, *port))),
@@ -395,6 +396,7 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
         ),
     };
     let url = record.url.clone();
+    for_viewer(&record, name, &mut input);
     let response = client::request(
         record.endpoint(),
         "POST",
@@ -546,6 +548,7 @@ pub async fn view(directory: &Path, mut args: View) -> Result<()> {
             trust,
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
+            screenshot_color_mode: true,
         },
     )?;
     // A named viewer's page is the server's URL with its name.

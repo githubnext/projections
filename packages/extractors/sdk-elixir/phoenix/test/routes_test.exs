@@ -322,6 +322,19 @@ defmodule Projections.Phoenix.RoutesTest do
     assert hd(router.unresolved).reason == "the path is computed"
   end
 
+  test "a signature writes hosts and quoted atoms as Rust's Debug writes strings" do
+    source =
+      "defmodule ShopWeb.Router do\n  use Phoenix.Router\n\n" <>
+        "  scope \"/\", host: [\"a\u200bb\", \"\u0085x\", \"日本\"] do\n" <>
+        "    get \"/x\", PageController, :\"a\u0301\"\n  end\nend\n"
+
+    [router] = Phoenix.read("lib/shop_web/router.ex", source)
+
+    assert Enum.map(router.routes, &Phoenix.signature/1) == [
+             ~S(PageController :"a\u{301}" host "a\u{200b}b", "\u{85}x", "日本")
+           ]
+  end
+
   test "finds routers and names their applications" do
     assert Phoenix.discovered?("lib/shop_web/router.ex")
     assert Phoenix.discovered?("apps/shop_web/lib/shop_web/router.ex")

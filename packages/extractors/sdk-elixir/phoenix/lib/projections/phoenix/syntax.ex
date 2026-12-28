@@ -70,40 +70,28 @@ defmodule Projections.Phoenix.Syntax do
   defp atom_character?(c), do: Characters.alphanumeric?(c) or c in [?_, ??, ?!, ?@]
 
   @doc false
-  # `text` in double quotes, its quotes, backslashes and control characters escaped.
+  # `text` in double quotes, as Rust's `Debug` writes a string: its quotes, backslashes, tabs, returns, newlines and
+  # NULs escaped with a backslash, and a control or a character that is invisible or extends a grapheme as its code
+  # point (`\u{200b}`).
   @spec quoted(String.t()) :: String.t()
   def quoted(text) do
     escaped =
-      text
-      |> String.codepoints()
-      |> Enum.map_join(fn
-        "\"" ->
-          "\\\""
-
-        "\\" ->
-          "\\\\"
-
-        "\n" ->
-          "\\n"
-
-        "\r" ->
-          "\\r"
-
-        "\t" ->
-          "\\t"
-
-        <<0>> ->
-          "\\0"
-
-        <<c::utf8>> when c < 0x20 or c == 0x7F ->
-          "\\u{#{Integer.to_string(c, 16) |> String.downcase()}}"
-
-        other ->
-          other
-      end)
+      for <<c::utf8 <- text>>, into: "" do
+        case c do
+          ?" -> "\\\""
+          ?\\ -> "\\\\"
+          ?\n -> "\\n"
+          ?\r -> "\\r"
+          ?\t -> "\\t"
+          0 -> "\\0"
+          c -> if Characters.escaped?(c), do: code_point(c), else: <<c::utf8>>
+        end
+      end
 
     "\"" <> escaped <> "\""
   end
+
+  defp code_point(c), do: "\\u{" <> String.downcase(Integer.to_string(c, 16)) <> "}"
 
   @doc false
   # A statement's first line, trimmed: what declares it.

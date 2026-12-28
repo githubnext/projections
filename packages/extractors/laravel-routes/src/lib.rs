@@ -19,7 +19,7 @@ pub const ID: &str = "laravel-routes";
 const SCHEMA: &str = "api/v0";
 
 /// The built-in's program, which composes `GitHubNext\Projections\Laravel\Routes\LaravelRoutes::defaults`. Interim, as
-/// the bridge that runs it is (`.decisions/0101-php-extractors-bundled-until-packagist.md`).
+/// the bridge that runs it is (`.decisions/0108-php-extractors-bundled-until-packagist.md`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["laravel"],

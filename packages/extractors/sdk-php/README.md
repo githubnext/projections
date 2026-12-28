@@ -142,7 +142,7 @@ should be the one of the Projections release that runs your extractor.
 
 The PHP built-ins are written on this SDK, each a library beside it, a Composer
 package of its own, and a program the CLI runs until they publish to Packagist
-([0101](../../../.decisions/0101-php-extractors-bundled-until-packagist.md)):
+([0108](../../../.decisions/0108-php-extractors-bundled-until-packagist.md)):
 
 <!-- prettier-ignore -->
 | Built-in | Library | Program |

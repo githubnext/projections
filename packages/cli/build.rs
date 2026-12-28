@@ -141,7 +141,7 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-python/python/projections_python",
             "The Python built-ins' library, with python-public-api's helper",
         ),
-        // Interim, until the PHP extractors publish to Packagist (.decisions/0101-php-extractors-bundled-until-packagist.md).
+        // Interim, until the PHP extractors publish to Packagist (.decisions/0108-php-extractors-bundled-until-packagist.md).
         (
             "helpers/php-extractors/autoload.php",
             "../extractors/sdk-php/autoload.php",

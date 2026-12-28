@@ -12,6 +12,7 @@ import {
   formatMessageParts,
   generatedLabel,
   generatedTitle,
+  isLocaleTag,
   localeChain,
   messageArguments,
   messageResolver,
@@ -444,6 +445,17 @@ function argumentProblem(id: KitMessageId, override: string): string | undefined
   return argumentsDiffer(english, override)
 }
 
+/** No arguments: what the English of a message without arguments takes, which its translation must take too. */
+const noArguments: ReadonlySet<string> = new Set()
+
+/**
+ * What is wrong with a catalog's wording of a message, if anything: every wording in a catalog is MessageFormat 2, one
+ * of a message without arguments included, so it must parse and take none.
+ */
+function translationProblem(id: KitMessageId, wording: string): string | undefined {
+  return argumentsDiffer(englishArguments.get(id) ?? noArguments, wording)
+}
+
 /** What is wrong with `override` against the arguments its English takes (`english`), if anything. */
 function argumentsDiffer(english: ReadonlySet<string>, override: string): string | undefined {
   let names: ReadonlySet<string>
@@ -487,10 +499,10 @@ const reported = new Set<string>()
  * Whether `override` replaces the English for `id`: a string, not blank unless blank means something there, and well
  * formed. `where` names the catalog it came from in what it reports.
  */
-function replaces(id: KitMessageId, override: unknown, where: string): override is string {
+function replaces(id: KitMessageId, override: unknown, where: string, translated = false): override is string {
   if (typeof override !== 'string') return false
   if (override.trim() === '' && !blankable.has(id)) return false
-  const problem = argumentProblem(id, override)
+  const problem = translated ? translationProblem(id, override) : argumentProblem(id, override)
   if (problem === undefined) return true
   if (!reported.has(`${where}\u0000${id}\u0000${override}`)) {
     reported.add(`${where}\u0000${id}\u0000${override}`)
@@ -547,14 +559,23 @@ export function kitCatalogProblems(
   ]
 }
 
-/** Whether `tag` is a BCP 47 locale tag: its chain (`localeChain`) is more than English, or it is English. */
-function isLocaleTag(tag: string): boolean {
-  return localeChain(tag).length > 1 || tag.toLowerCase() === kitMessagesLocale
-}
-
 /** One locale's catalog with only the entries that replace the kit's words (`replaces`), each named by `where` in what it reports. */
 function wellFormed(catalog: Readonly<Record<string, string | undefined>>, where: string): KitCatalog {
   return Object.fromEntries(kitMessageIds.flatMap(id => (replaces(id, catalog[id], where) ? [[id, catalog[id]]] : [])))
+}
+
+/**
+ * The catalog of `locale` with only the entries that word the kit's messages, each MessageFormat 2 taking its English's
+ * arguments: a message without arguments is formatted here, in `locale`, since the kit says it as written.
+ */
+function translation(catalog: Readonly<Record<string, string | undefined>>, locale: string, where: string): KitCatalog {
+  return Object.fromEntries(
+    kitMessageIds.flatMap(id => {
+      const wording = catalog[id]
+      if (!replaces(id, wording, where, true)) return []
+      return [[id, takesArguments(id) ? wording : formatMessage(wording, locale, {})]]
+    }),
+  )
 }
 
 /**
@@ -566,7 +587,8 @@ function wellFormed(catalog: Readonly<Record<string, string | undefined>>, where
  * With `sources`, a word without an override is found in the frame's locale chain (`pt-BR`, `pt`, then English) among
  * the `catalogs`, then in the kit's English: an override (`MountOptions.messages`) beats a catalog, message by message.
  * A word found in another language than English keeps it, and `formatKitMessage` formats it there, its plurals and
- * numbers included.
+ * numbers included. Every word in a catalog is MessageFormat 2, one without arguments included, which is formatted as
+ * it is resolved; a catalog's word that doesn't parse, or takes other arguments than its English, keeps the English.
  */
 export function resolveKitMessages(
   overrides: Readonly<Record<string, string | undefined>> | undefined,
@@ -575,7 +597,10 @@ export function resolveKitMessages(
   if (!overrides && !sources.catalogs) return kitMessages
   const replaced = wellFormed(overrides ?? {}, 'MountOptions.messages')
   const catalogs = Object.fromEntries(
-    Object.entries(sources.catalogs ?? {}).map(([locale, catalog]) => [locale, wellFormed(catalog, `MountOptions.catalogs.${locale}`)]),
+    Object.entries(sources.catalogs ?? {}).map(([locale, catalog]) => [
+      locale,
+      translation(catalog, locale, `MountOptions.catalogs.${locale}`),
+    ]),
   )
   const resolve = messageResolver(localeChain(sources.locale), [catalogs, {[kitMessagesLocale]: kitMessages}])
   const resolved: Record<KitMessageId, string> = {...kitMessages}

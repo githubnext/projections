@@ -1069,6 +1069,14 @@ Whether a value is an exact number, `{"exactNumber": "9223372036854775807"}`: a 
 integer-valued double of that magnitude, written exactly (see "Exact numbers" in the extractions contract). An escaped
 object (`{"~exactNumber": …}`) is a real object, never one.
 
+### `isLocaleTag`
+
+```ts
+isLocaleTag(tag: string): boolean
+```
+
+Whether `tag` is a BCP 47 locale tag (`pt-BR`, `en-u-nu-latn`), one a catalog may be keyed by.
+
 ### `isScopeChange`
 
 ```ts

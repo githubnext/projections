@@ -258,6 +258,17 @@ test("catalogs word the kit in the frame's language, each word in the locale it 
   assert.equal(wrong['fold.show'], kitMessages['fold.show'])
 })
 
+test("a catalog's word without arguments is MessageFormat 2 too, said as formatted, and one that adds an argument keeps the English", t => {
+  t.mock.method(console, 'error', () => undefined)
+  const catalogs = {fr: {'status.added': '{{Ajouté}}', 'status.removed': 'Supprimé {$oops}', 'table.change-heading': '{{Changement'}}
+  const messages = resolveKitMessages(undefined, {locale: 'fr', catalogs})
+  assert.equal(messages['status.added'], 'Ajouté')
+  assert.equal(messages['status.removed'], kitMessages['status.removed'])
+  assert.equal(messages['table.change-heading'], kitMessages['table.change-heading'])
+  // An override of a word without arguments is still said as written.
+  assert.equal(resolveKitMessages({'status.added': '{{New}}'})['status.added'], '{{New}}')
+})
+
 test("a renderer's own words say an override, else the frame's chain of catalogs, else their English", t => {
   t.mock.method(console, 'error', () => undefined)
   const {words, useMessage} = defineMessages({'tools.heading': 'Tools', 'tools.count': '{$count :integer} tools'})
@@ -282,10 +293,14 @@ test("a renderer's own words say an override, else the frame's chain of catalogs
   // In English, numbers are English's; outside a renderer, its words are their English.
   assert.equal(say(rendererMessages(words, {}, catalogs, 'ja'), 'tools.count', {count: 1234}), '1,234 tools')
   assert.equal(renderToStaticMarkup(createElement(() => useMessage('tools.heading'))), 'Tools')
+  // An ID that names an object's own property, such as `toString`, is a word like any other.
+  const named = defineMessages({toString: 'Tools'}).words
+  assert.deepEqual(rendererMessages(named, {}, undefined, 'fr')('toString'), {source: 'Tools', locale: 'en'})
 })
 
 test("an ID neither the kit nor the renderer has, or a locale that isn't BCP 47, fails as it would type-check", () => {
   assert.deepEqual(kitCatalogProblems({fr: {'status.added': 'Ajouté', 'tools.heading': 'Outils'}}, {}, {'tools.heading': 'Tools'}), [])
+  assert.deepEqual(kitCatalogProblems({'en-u-nu-latn': {}, 'en-x-house': {}}), [])
   assert.deepEqual(kitCatalogProblems({fr: {'status.adde': 'x'}, 'not a tag!': {}}, {'tools.headng': 'x'}, {'tools.heading': 'Tools'}), [
     "messages['tools.headng'] is neither the kit's message nor the renderer's (words)",
     "catalogs['fr']['status.adde'] is neither the kit's message nor the renderer's (words)",

@@ -26,6 +26,11 @@ function canonical(tag: string): string | undefined {
   }
 }
 
+/** Whether `tag` is a BCP 47 locale tag (`pt-BR`, `en-u-nu-latn`), one a catalog may be keyed by. */
+export function isLocaleTag(tag: string): boolean {
+  return canonical(tag) !== undefined
+}
+
 /** Each shorter tag of `tag`, longest first: `zh-Hant-TW`, `zh-Hant`, `zh`. */
 function shorter(tag: string): string[] {
   const parts = tag.split('-')

@@ -66,12 +66,13 @@ test("a host's catalogs word the host in the viewer's chain, after any override,
   t.mock.method(console, 'error', () => undefined)
   const catalogs = {
     fr: {
-      'filter.label': 'Filtrer',
+      'filter.label': '{{Filtrer}}',
       'notices.dismiss': '.input {$count :integer}\n.match $count\none {{Fermer l’avis}}\n* {{Fermer ces {$count} avis}}',
       'settings.label': 'Réglages {$oops}',
     },
   }
   const words = resolveHostMessages({'scope.changes': 'Delta'}, {locale: 'fr-CA', catalogs})
+  // A word without arguments is MessageFormat 2 too, said as formatted.
   assert.equal(words['filter.label'], 'Filtrer')
   assert.equal(words['scope.changes'], 'Delta')
   // A wording with other arguments than its English is left out: English.

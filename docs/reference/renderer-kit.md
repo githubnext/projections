@@ -10134,6 +10134,14 @@ useKindNoun(): (kind: string) => SummaryNoun | undefined
 
 A kind's declared words in this frame, or `undefined` (see `KindNouns`).
 
+### `useKitMessage`
+
+```ts
+useKitMessage(id: KitWordId): string; useKitMessage<Id extends "absent.missing" | "absent.more" | "absent.noun-not-added-yet" | "absent.noun-not-in-revision" | "absent.noun-removed" | "count.kind" | "count.noun" | "field.added" | "field.members" | "field.modified" | "field.removed" | "fold.changed" | "fold.changed-kind" | "fold.hide" | "fold.hide-changed" | "fold.hide-changed-kind" | "fold.hide-kinds" | "fold.hide-unchanged" | "fold.hide-unchanged-kind" | "fold.show" | "fold.unchanged" | "fold.unchanged-kind" | "fold.unchanged-kinds" | "generated.same-wording" | "graph.card" | "graph.clauses" | "graph.inspect-shared" | "graph.label" | "graph.labels-without-room" | "graph.relationship" | "graph.status-count" | "graph.tray-change" | "graph.was" | "no-changes.noun" | "no-changes.title" | "route.method-changed" | "status.joined" | "value.added" | "value.now" | "value.removed" | "value.was" | "value.was-now">(id: Id, args: KitMessageArguments[Id]): string
+```
+
+`useKitMessage` as `kit/react` exported it in 0.13.0, for renderers that read one of the kit's words.
+
 ### `useKitMessages`
 
 ```ts

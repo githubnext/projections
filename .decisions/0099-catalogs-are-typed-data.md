@@ -115,11 +115,12 @@ falling back to English one message at a time.
   XLIFF exist only at the edge, as an export to and import from translation
   services, never as the run-time contract. A renderer's own words are a typed
   English catalog declared as the kit's is, read with `useMessage(id, args?)`;
-  `useKitMessage` stays internal to the kit. A noun carries the grammatical
-  forms translation needs (each plural form of the language and, where the
-  language has them, its gender, its cases and any other forms needed to build
-  grammatically correct phrases and sentences), so a message agrees with the
-  noun rather than composing English around it.
+  `useKitMessage` is for the kit's own components, and its public export is
+  deprecated. A noun carries the grammatical forms translation needs (each
+  plural form of the language and, where the language has them, its gender, its
+  cases and any other forms needed to build grammatically correct phrases and
+  sentences), so a message agrees with the noun rather than composing English
+  around it.
 - **Overrides.** An override of one message (`MountOptions.messages`) beats a
   catalog, message by message, in every language.
 - **Rewording English.** A repository may reword built-in English, to use its

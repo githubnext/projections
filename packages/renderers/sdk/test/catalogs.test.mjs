@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {formatMessage, localeChain, messageResolver} from '../dist/presentation.js'
+import {formatMessage, isLocaleTag, localeChain, messageResolver} from '../dist/presentation.js'
 
 test("a viewer's locale chain is the locale, each shorter tag, then English, each canonical and said once", () => {
   assert.deepEqual(localeChain('pt-BR'), ['pt-BR', 'pt', 'en'])
@@ -10,6 +10,9 @@ test("a viewer's locale chain is the locale, each shorter tag, then English, eac
   assert.deepEqual(localeChain('en'), ['en'])
   assert.deepEqual(localeChain(undefined), ['en'])
   assert.deepEqual(localeChain('not a tag!'), ['en'])
+  // A tag whose chain is only English is a tag all the same.
+  assert.ok(isLocaleTag('en-u-nu-latn'))
+  assert.ok(!isLocaleTag('not a tag!'))
 })
 
 test('a message comes from the first locale of the chain that has it, and within it from the most specific owner', () => {

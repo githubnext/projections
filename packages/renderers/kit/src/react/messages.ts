@@ -91,7 +91,7 @@ export function rendererMessages(
   )
   const resolve = messageResolver(localeChain(locale), [translated, {[kitMessagesLocale]: words}])
   return id => {
-    const override = replaced[id]
+    const override = Object.hasOwn(replaced, id) ? replaced[id] : undefined
     return override === undefined ? resolve(id) : {source: override, locale: kitMessagesLocale}
   }
 }
@@ -154,6 +154,14 @@ export function defineMessages<const W extends RendererWords>(
   }
   return {words, useMessage}
 }
+
+/**
+ * `useKitMessage` as `kit/react` exported it in 0.13.0, for renderers that read one of the kit's words.
+ *
+ * @deprecated The kit's components read its words themselves: give its helpers the kit's words with
+ * `useKitMessages()`, and say a renderer's own words with `defineMessages`' `useMessage`.
+ */
+export const exportedUseKitMessage = useKitMessage
 
 /**
  * One of the kit's messages with arguments in pieces (`formatKitMessageParts`): its text, and each argument given as an

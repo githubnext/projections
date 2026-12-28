@@ -385,12 +385,19 @@ function wordsAs(id: HostMessageId, wording: unknown, where: string): wording is
   return false
 }
 
-/** One catalog with only the entries that word the host's messages (`wordsAs`). */
-function wellFormed(catalog: HostCatalog | undefined, where: string): HostCatalog {
+/** The host's messages whose English takes arguments, formatted where they're said rather than when resolved. */
+const withArguments: ReadonlySet<HostMessageId> = new Set(hostMessageIds.filter(id => messageArguments(hostMessages[id]).size > 0))
+
+/**
+ * One catalog in `locale` with only the entries that word the host's messages (`wordsAs`). A message without arguments
+ * is formatted here, in `locale`, since the host says such a word as written (`useHostMessage`).
+ */
+function wellFormed(catalog: HostCatalog | undefined, where: string, locale: string): HostCatalog {
   return Object.fromEntries(
     hostMessageIds.flatMap(id => {
       const wording = catalog?.[id]
-      return wordsAs(id, wording, where) ? [[id, wording]] : []
+      if (!wordsAs(id, wording, where)) return []
+      return [[id, withArguments.has(id) ? wording : formatMessage(wording, locale, {})]]
     }),
   )
 }
@@ -398,17 +405,18 @@ function wellFormed(catalog: HostCatalog | undefined, where: string): HostCatalo
 /**
  * The host's words for a viewer of `locale`: each message's override (`overrides`) if it has one, else the first
  * locale of the chain (`pt-BR`, `pt`, then English) whose catalog (`catalogs`) has it, else its English. A message
- * keeps the locale it was found in, and `formatHostMessage` formats it there. A wording that isn't MessageFormat 2, or
- * takes other arguments than its English, is reported and left out.
+ * keeps the locale it was found in, and `formatHostMessage` formats it there. Every wording is MessageFormat 2, and one
+ * without arguments is formatted as it is resolved, so `useHostMessage` says it as written. A wording that isn't
+ * MessageFormat 2, or takes other arguments than its English, is reported and left out.
  */
 export function resolveHostMessages(
   overrides: HostCatalog | undefined,
   {locale, catalogs}: {locale?: string | undefined; catalogs?: Readonly<Record<string, HostCatalog>> | undefined} = {},
 ): HostMessages {
   if (!overrides && !catalogs) return hostMessages
-  const replaced = wellFormed(overrides, 'overrides')
+  const replaced = wellFormed(overrides, 'overrides', hostMessagesLocale)
   const translated = Object.fromEntries(
-    Object.entries(catalogs ?? {}).map(([tag, catalog]) => [tag, wellFormed(catalog, `catalogs.${tag}`)]),
+    Object.entries(catalogs ?? {}).map(([tag, catalog]) => [tag, wellFormed(catalog, `catalogs.${tag}`, tag)]),
   )
   const resolve = messageResolver(localeChain(locale), [translated, {[hostMessagesLocale]: hostMessages}])
   const resolved: Record<HostMessageId, string> = {...hostMessages}

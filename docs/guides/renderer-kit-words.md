@@ -124,8 +124,11 @@ The frame's locale (the viewer's) chooses among them one message at a time: an
 override in `messages` first, then its locale (`pt-BR`), each shorter tag
 (`pt`), then English. A message keeps the locale it was found in and is
 formatted there, its plurals and numbers included, so an English fallback reads
-as English. A translation that isn't MessageFormat 2, or takes other arguments
-than its English, is left out with an error, and the next locale's is said.
+as English. Every message in a catalog is MessageFormat 2, one without arguments
+included (`{{…}}` quotes text that would otherwise need escaping), while an
+override of a word without arguments in `messages` is said as written. A
+translation that isn't MessageFormat 2, or takes other arguments than its
+English, is left out with an error, and the next locale's is said.
 
 These kit words with arguments still say their English, until the kit words them
 as messages too:

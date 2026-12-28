@@ -25,16 +25,25 @@ renderer has drawn it, moves each block from where it was to where it is:
   passes over it, so their text never runs through each other: one that arrives
   is revealed as the rows sliding past leave its place for good, and one that
   leaves is wiped where they have been. Played backwards, a departure draws the
-  arrival's frames. What a block covers is what it draws (its text and pictures,
-  as far as anything that clips them shows them), not the whole of its box.
+  arrival's frames. What a block covers is what it draws, part by part (its text
+  and pictures, and each block it carries, as far as anything that clips them
+  shows them), not the whole of its box or the gaps between its parts.
 - A block whose text the new view wraps onto other lines (a column drawn
   narrower, say) is drawn again, as a route the kit can't morph is: its old wrap
-  moves with it and fades out, then its new wrap fades in, never both at once.
-  Its words never slide from one wrap to the other across the text around them.
-  Each wrap covers what it passes while it is drawn, so two blocks drawn again
-  side by side never show their new wraps over each other. At most as many are
-  drawn again as a switch draws leaving (those the page shows first); past that,
-  the rest glide as any block does.
+  moves with it and dissolves into its new wrap where the change turns, never
+  both at once and never long without either. Its words never slide from one
+  wrap to the other across the text around them, and a run of text in it keeps
+  the lines it had. Each wrap covers what it passes while it is drawn, so two
+  blocks drawn again side by side never show their new wraps over each other. At
+  most as many are drawn again as a switch draws leaving (those the page shows
+  first); past that, the rest glide as any block does.
+- A `Group` or `Frame` that clips what it holds and that the new view draws
+  another height eases from its old height to its new one as its rows glide, so
+  no row both views draw is cut off on its way, a list scrolled to its end
+  included. The room it takes in the page stays as the new view lays it out.
+- A block both views draw that the new view paints another background color (a
+  striped row that rows arriving above it move onto the other stripe) blends to
+  it as it glides.
 
 The glide measures where each block goes as the page is painted, after the kit's
 own layout fits (a token longer than its line, a replacement that wraps) have

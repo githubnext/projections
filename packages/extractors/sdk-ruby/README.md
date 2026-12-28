@@ -135,7 +135,7 @@ The built-ins written in Ruby are here too: each one's program in [`cmd/`](cmd)
 `rails-schema` and `rails-routes`, public so a team composes its own conventions
 on top. Until they publish to RubyGems, the CLI bundles them with this SDK and
 runs each program with the machine's Ruby
-([0107](../../../.decisions/0107-ruby-extractors-bundled-until-rubygems.md)).
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 
 ## Development
 

@@ -15,7 +15,7 @@ use serde_json::{Value, json};
 pub const ID: &str = "rails-schema";
 
 /// The built-in's program, which composes `GitHubNext::Projections::Rails::Schema`'s `defaults`. Interim, as the bridge
-/// that runs it is (`.decisions/0107-ruby-extractors-bundled-until-rubygems.md`).
+/// that runs it is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["rails/lib"],

@@ -50,14 +50,23 @@ fn search_path_from(programs: &[&str], path: Option<&str>, repositories: &[PathB
     let joined = std::env::join_paths(&directories)?
         .into_string()
         .map_err(|_| anyhow::anyhow!("a directory on PATH isn't UTF-8"))?;
-    for (program, file) in &resolved {
+    // Every program, found or not: one the repository holds beside another's mustn't run in its place.
+    for program in programs {
         let first = on_path(program, Some(&joined), base).into_iter().next();
-        if first.as_ref() != Some(file) {
-            bail!(
+        let checked = resolved.iter().find(|(name, _)| name == program).map(|(_, file)| file);
+        match (first, checked) {
+            (None, None) => {}
+            (Some(first), Some(file)) if first == *file => {}
+            (Some(first), Some(file)) => bail!(
                 "{} would run in place of {}, which is outside the repository: remove it from PATH",
-                first.map_or_else(|| program.to_string(), |first| first.display().to_string()),
+                first.display(),
                 file.display()
-            );
+            ),
+            (Some(first), None) => bail!(
+                "{} would run as {program}, which is on PATH only inside the repository: remove it from PATH",
+                first.display()
+            ),
+            (None, Some(file)) => bail!("{} isn't found from the directories kept on PATH", file.display()),
         }
     }
     Ok(joined)
@@ -198,6 +207,25 @@ mod tests {
         let path = std::env::join_paths([shared, erlang]).unwrap();
         let error = search_path_from(&["erl", "git"], path.to_str(), &[repository], &base).unwrap_err();
         assert!(format!("{error:#}").contains("would run in place of"), "{error:#}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_search_path_fails_when_a_link_into_the_repository_is_the_only_one_of_its_name() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let repository = base.join("repository");
+        let shared = base.join("shared");
+        for directory in [repository.join("bin"), shared.clone()] {
+            fs::create_dir_all(directory).unwrap();
+        }
+        // `shared` holds the machine's `git` and a link to the repository's `erl`, and no other `erl` is on PATH.
+        script(&shared, "git");
+        script(&repository.join("bin"), "erl");
+        std::os::unix::fs::symlink(repository.join("bin/erl"), shared.join("erl")).unwrap();
+        let path = std::env::join_paths([shared]).unwrap();
+        let error = search_path_from(&["erl", "git"], path.to_str(), &[repository], &base).unwrap_err();
+        assert!(format!("{error:#}").contains("on PATH only inside the repository"), "{error:#}");
     }
 
     #[test]

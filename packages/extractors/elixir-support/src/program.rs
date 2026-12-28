@@ -30,8 +30,12 @@ pub const MINIMUM_OTP: u64 = 25;
 /// The program that runs Elixir, as it is called on each platform: a script, `elixir.bat` on Windows.
 pub const ELIXIR: &str = "elixir";
 
-/// What asks Elixir its version and its Erlang/OTP's: `1.18.4 27`.
-const VERSION_PROBE: [&str; 2] = ["-e", "IO.puts(System.version() <> \" \" <> System.otp_release())"];
+/// What asks Elixir its version and its Erlang/OTP's (`1.18.4 27`), run as a file in the run's own directory
+/// ([`PROBE_FILE`]): an argument with quotes doesn't reach Elixir intact through `elixir.bat` on Windows.
+const VERSION_PROBE: &str = "IO.puts(System.version() <> \" \" <> System.otp_release())\n";
+
+/// The file, in the run's own directory, that [`VERSION_PROBE`] is written to.
+const PROBE_FILE: &str = "version.exs";
 
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
@@ -233,9 +237,11 @@ fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeM
         )
     };
     let file = launcher::resolve(ELIXIR, path, &repositories(cx)).map_err(|error| missing(format!("{error:#}")))?;
+    let probe = directory.join(PROBE_FILE);
+    std::fs::write(&probe, VERSION_PROBE)?;
     let probed = cx
         .tool(file.to_string_lossy())
-        .args(VERSION_PROBE)
+        .arg(probe.to_string_lossy())
         .dir(directory)
         .env_clear()
         .envs(environment.clone())
@@ -247,7 +253,7 @@ fn machine_elixir(cx: &Context, id: &str, directory: &Path, environment: &BTreeM
             "{ELIXIR} is Elixir {found_major}.{found_minor} on Erlang/OTP {otp}"
         ))),
         Ok(None) => Err(missing(format!("{ELIXIR} didn't say its version"))),
-        Err(_) => Err(missing(format!("{ELIXIR} didn't run"))),
+        Err(error) => Err(missing(format!("{ELIXIR} didn't run ({error:#})"))),
     }
 }
 

@@ -116,9 +116,12 @@ One function lays out every kind, given a width to fill and a way to measure:
    closing punctuation (`, . ; : ) ] }`) or splitting an escape (`\.`), unless
    nothing else fits at all, since containment comes first (0080).
 3. A value that needs more than one line, other than prose, is laid out on a
-   **balanced block**: the narrowest width that needs no more lines. A pattern
-   then reads `(?:www|mo` / `bile|m)\.` rather than a full line and `\.` alone.
-   SVG labels already balance this way (`wrappedLabelRoom`).
+   **balanced block**: the narrowest width that needs no more lines and breaks
+   at no less preferred level than the full width does. A pattern then reads
+   `(?:www|mo` / `bile|m)\.` rather than a full line and `\.` alone, while
+   `OrderService.Api`, which breaks after its dot at full width, never narrows
+   to `Order` / `Service.Api`. SVG labels already balance this way
+   (`wrappedLabelRoom`).
 4. A hash never breaks. It shows whole where it fits, else its start and its end
    around an ellipsis, after any algorithm prefix (`sha256:6c41f2a9e0…7e8f`). A
    hash inside another kind's text keeps this rule. A changed hash, cut, keeps
@@ -222,18 +225,22 @@ measures with a generated table instead of counting characters:
   the kit's SVG text is drawn with. The fonts' own features are on by default
   (`kern`, `liga`, `calt` and the rest `fonts.py` keeps, their stylistic sets
   frozen into the default glyphs), and `tabular-nums` (`tnum`, a card's detail)
-  gets a table of its own. `tools fix` regenerates it; a check fails when it is
-  stale.
+  gets a table of its own. Substitutions that change a width are in the table
+  too: Projector Sans's ligatures (`ff`, `fi`, `fl`, `fy`, `ti`, `tt`) as
+  sequences with their ligature glyph's advance and the kerning either side of
+  it; Projector Mono's `calt` and `liga` change no width. `tools fix`
+  regenerates it; a check fails when it is stale.
 - A test compares the table's widths with full shaping (`fontkit`'s layout,
   which the prototype's widths matched to 0.1 px) over a corpus of fixture
   labels and fails past half a pixel; SVG text drawn with a feature the table
   lacks fails a check.
-- `textWidth(text, {font, weight, size, numbers})` sums the advances and pairs
-  of the table its options select: `numbers` is `'proportional'` (the default)
-  or `'tabular'`, matching where the text is drawn with `tabular-nums` (a card's
-  detail, `.node-detail`), which has its own table. It is synchronous and the
-  same in the browser, a worker, Node tests and the CLI's snapshots, before any
-  font has loaded, so PNG baselines and layouts don't depend on timing.
+- `textWidth(text, {font, weight, size, numbers})` replaces each ligature
+  sequence, longest first, then sums the advances and pairs of the table its
+  options select: `numbers` is `'proportional'` (the default) or `'tabular'`,
+  matching where the text is drawn with `tabular-nums` (a card's detail,
+  `.node-detail`), which has its own table. It is synchronous and the same in
+  the browser, a worker, Node tests and the CLI's snapshots, before any font has
+  loaded, so PNG baselines and layouts don't depend on timing.
 - Size: Projector Sans has about 5,400 kerning pairs per weight (45 KB, 18 KB
   gzipped); Projector Mono has none (under 1 KB). Pairs could be stored by class
   to shrink it further.
@@ -251,8 +258,15 @@ Every kit caller that counts characters today, and changes to widths:
   `cardLabelLines`, `wrappedLabelRoom`, `cardLabelWidth`, `cardLabelWrapRoom`,
   `kindText`, `detailText`.
 - `label-runs.ts` (`runAdvance`, `labelRunsWidth`, `cutRuns`), `card-width.ts`,
-  `card-method.ts`, `card-metrics.ts`, `svg-status.ts`, `diff-card/metrics.ts`,
-  `diff-card/label-lines.ts`, `diff-card/method-change.ts`.
+  `card-method.ts`, `card-metrics.ts`, `svg-status.ts`, and the diff card's
+  `diff-card/metrics.ts`, `diff-card/label-lines.ts`,
+  `diff-card/method-change.ts`, `diff-card/text.ts` (its kind line, notes and
+  summaries) and `diff-card/lines.ts` (`kindWidth`).
+- Its own estimates and canvas measures: `graph-canvas/edge-label-placement.ts`
+  (a pill's width from `edgeLabelMetrics.advance`, or a canvas once the font is
+  known) and `react/components.tsx`'s status width (`measuredWidth`, or
+  `svgWordAdvance`) move to `textWidth` too, so every SVG width comes from one
+  measure.
 - `graph-canvas/compact-card.ts`, `graph-canvas/band.ts`,
   `graph-canvas/badges.ts`, and in React `graph-canvas/card-lines.tsx`,
   `card-label.tsx`, `subtitle.tsx`, `cards.tsx`.

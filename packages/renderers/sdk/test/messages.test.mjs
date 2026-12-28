@@ -1,0 +1,93 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {formatMessage, formatMessageParts, messageArguments} from '../dist/presentation.js'
+
+const unchanged = `.input {$count :integer}
+.local $things = {$noun :kit:noun count=$count}
+{{{$count} unchanged {$things}}}`
+const workflow = {singular: 'workflow', plural: 'workflows'}
+
+test("`:kit:noun` picks a noun's form for a count by English's plural rules, and its form for one without a count", () => {
+  assert.equal(formatMessage(unchanged, 'en', {count: 1, noun: workflow}), '1 unchanged workflow')
+  assert.equal(formatMessage(unchanged, 'en', {count: 0, noun: workflow}), '0 unchanged workflows')
+  assert.equal(formatMessage(unchanged, 'en', {count: 1234, noun: workflow}), '1,234 unchanged workflows')
+  assert.equal(formatMessage('No {$noun :kit:noun} changes', 'en', {noun: workflow}), 'No workflow changes')
+  // A kind as written is a noun of one form.
+  assert.equal(formatMessage('{$kind :kit:noun} ({$count :integer})', 'en', {kind: 'service', count: 3}), 'service (3)')
+})
+
+test("an English noun keeps English's plurals in another language's message: Japanese selects `other` for 1", () => {
+  assert.equal(formatMessage('{$count :integer} {$noun :kit:noun count=$count}', 'ja', {count: 1, noun: workflow}), '1 workflow')
+})
+
+test("`:kit:gender` and `:kit:trait` select on a noun's grammar, and a noun without it takes the catch-all", () => {
+  const french = `.input {$count :integer}
+.local $things = {$noun :kit:noun count=$count}
+.local $gender = {$noun :kit:gender}
+.match $count $gender
+one feminine {{{$count} {$things} inchangée}}
+one *        {{{$count} {$things} inchangé}}
+*   feminine {{{$count} {$things} inchangées}}
+*   *        {{{$count} {$things} inchangés}}`
+  const task = {singular: 'tâche', plural: 'tâches', gender: 'feminine'}
+  assert.equal(formatMessage(french, 'fr', {count: 1, noun: task}), '1 tâche inchangée')
+  assert.equal(formatMessage(french, 'fr', {count: 3, noun: task}), '3 tâches inchangées')
+  assert.equal(formatMessage(french, 'fr', {count: 3, noun: {singular: 'flux', plural: 'flux'}}), '3 flux inchangés')
+  const animate = `.local $animacy = {$noun :kit:trait name=animacy}
+.match $animacy
+animate {{living}}
+* {{thing}}`
+  assert.equal(formatMessage(animate, 'en', {noun: {singular: 'client', plural: 'clients', traits: {animacy: 'animate'}}}), 'living')
+  assert.equal(formatMessage(animate, 'en', {noun: workflow}), 'thing')
+})
+
+test('`:kit:list` joins as the locale does, and `serial=false` keeps English without the serial comma', () => {
+  const joined = '{$parts :kit:list serial=false}'
+  assert.equal(formatMessage(joined, 'en', {parts: ['a']}), 'a')
+  assert.equal(formatMessage(joined, 'en', {parts: ['a', 'b']}), 'a and b')
+  assert.equal(formatMessage(joined, 'en', {parts: ['a', 'b', 'c']}), 'a, b and c')
+  assert.equal(formatMessage('{$parts :kit:list}', 'en', {parts: ['a', 'b', 'c']}), 'a, b, and c')
+  assert.equal(formatMessage('{$parts :kit:list type=unit}', 'en', {parts: ['a', 'b', 'c']}), 'a, b, c')
+  assert.equal(formatMessage('{$parts :kit:list type=disjunction}', 'en', {parts: ['a', 'b']}), 'a or b')
+  assert.equal(formatMessage(joined, 'de', {parts: ['a', 'b', 'c']}), 'a, b und c')
+})
+
+test('`:kit:case` starts words lower or upper, and a sentence lower-cases only the words after its first, keeping acronyms', () => {
+  const sentence = `.local $worded = {$parts :kit:case style=sentence}
+{{{$worded :kit:list serial=false}}}`
+  assert.equal(formatMessage(sentence, 'en', {parts: ['Moved', 'Replace', 'Import']}), 'Moved, replace and import')
+  assert.equal(formatMessage(sentence, 'en', {parts: ['Added', 'MCP tool']}), 'Added and MCP tool')
+  assert.equal(formatMessage('{$noun :kit:case style=upper} first', 'en', {noun: 'workflow'}), 'Workflow first')
+  assert.equal(formatMessage('{$noun :kit:case style=lower}', 'tr', {noun: 'İstanbul'}), 'istanbul')
+  // A language that keeps each word's case leaves it out.
+  assert.equal(formatMessage('{$parts :kit:list serial=false}', 'de', {parts: ['Verschoben', 'Ersetzt']}), 'Verschoben und Ersetzt')
+})
+
+test('an argument that is data is isolated, and words of the message, numbers and nouns are not', () => {
+  assert.equal(formatMessage('Show {$label}', 'en', {label: 'abc'}), 'Show \u2068abc\u2069')
+  assert.equal(formatMessage('{$count :integer} {$noun :kit:noun count=$count}', 'en', {count: 2, noun: workflow}), '2 workflows')
+  // In a right-to-left message even a number is isolated.
+  assert.match(formatMessage('{$count :integer}', 'ar', {count: 2}), /\u2066|\u2067|\u2068/u)
+})
+
+test("a message's pieces keep its element arguments in their places, without isolates around them", () => {
+  const code = {element: 'code'}
+  assert.deepEqual(formatMessageParts('{$names :kit:list serial=false} exist', 'en', {names: [code, code, '3 more']}), [
+    {type: 'value', value: code},
+    {type: 'text', value: ', '},
+    {type: 'value', value: code},
+    {type: 'text', value: ' and 3 more exist'},
+  ])
+  assert.deepEqual(formatMessageParts('was {$before}, now {$after}', 'en', {before: code, after: code}), [
+    {type: 'text', value: 'was '},
+    {type: 'value', value: code},
+    {type: 'text', value: ', now '},
+    {type: 'value', value: code},
+  ])
+})
+
+test("a message's arguments are what it takes, not what it declares, and a malformed one throws", () => {
+  assert.deepEqual([...messageArguments(unchanged)].toSorted(), ['count', 'noun'])
+  assert.deepEqual([...messageArguments('Removed')], [])
+  assert.throws(() => messageArguments('{oops'), /Missing/u)
+})

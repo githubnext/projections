@@ -135,6 +135,17 @@ export const proseCertainWords = 6
  */
 export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 'gg', 'io', 'me', 'net', 'org', 'xyz']
 
+// presentation/messages/functions.ts
+
+/**
+ * The language of every noun a message words (`:kit:noun`), whose plural rules choose its form: English, the language
+ * nouns are declared in until catalogs give them others (decision 0095).
+ */
+export const nounLocale = 'en'
+
+/** How many items a list has before English puts a serial comma before its last (`:kit:list serial=false` drops it). */
+export const serialListLength = 3
+
 // presentation/progress.ts
 
 /**

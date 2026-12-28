@@ -1,0 +1,192 @@
+// The `kit` namespace's MessageFormat 2 functions (decision 0095): a noun's form for a count, its gender and other
+// traits a language selects on, a list joined as a language joins one, and the case a word starts with.
+import {getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
+import {nounLocale, serialListLength} from '../../constants.js'
+import {numberOf, plainOf, textOf} from './values.js'
+
+/** A noun's words and grammar, as a message reads them (see `MessageNoun`). */
+export interface NounData {
+  singular: string
+  plural: string
+  /** Its grammatical gender, as the language's messages name it (`masculine`, `feminine`). */
+  gender?: string | undefined
+  /** Any other property its language's grammar selects on, by name: `{animacy: 'animate'}`. */
+  traits?: Readonly<Record<string, string>> | undefined
+}
+
+/**
+ * A noun a message words (`:kit:noun`): its form for one item and for any other count, and, where the language has
+ * them, its grammatical gender (`:kit:gender`) and other traits its grammar selects on, such as animacy (`:kit:trait`).
+ * A string is a noun with one form for every count.
+ */
+export type MessageNoun = string | NounData
+
+/** Whether `value` holds a noun's words. */
+function isNounData(value: unknown): value is NounData {
+  if (typeof value !== 'object' || value === null) return false
+  return 'singular' in value && typeof value.singular === 'string' && 'plural' in value && typeof value.plural === 'string'
+}
+
+/** A noun's data, from a noun (`MessageNoun`) or a message's resolved value of one. */
+function nounOf(input: unknown): NounData {
+  const value = plainOf(input)
+  if (isNounData(value)) return value
+  const word = textOf(value)
+  return {singular: word, plural: word}
+}
+
+/** A word's resolved value: said as `text`, in `locale`'s direction, so a word in the message's own language isn't isolated. */
+function wordValue(type: string, text: string, locale: string): MessageValue<string> {
+  const dir = getLocaleDir(locale)
+  const known = dir === 'auto' ? {} : {dir}
+  return {type, dir, toParts: () => [{type, locale, value: text, ...known}], toString: () => text, valueOf: () => text}
+}
+
+/**
+ * `:kit:noun`: a noun's form for `count` (its plural category in the noun's own locale, by `Intl.PluralRules`), else its
+ * form for one, as a noun stands before another word (`No workflow changes`). `case` (`accusative`) and `variant`
+ * (`definite`) choose other forms a language builds its sentences with; until nouns carry them, every case and variant
+ * is the noun's `singular` and `plural`, CLDR's `one` and `other`.
+ */
+const noun: MessageFunction<string> = (_context, options, input) => {
+  const word = nounOf(input)
+  const count = numberOf(options.count)
+  const one = count === undefined || new Intl.PluralRules(nounLocale).select(count) === 'one'
+  return wordValue('kit:noun', one ? word.singular : word.plural, nounLocale)
+}
+
+/** A selector's value: never said, it selects the variant whose key is `key` (the catch-all `*` when none is). */
+function selector(type: string, key: string | undefined): MessageValue<string> {
+  return {type, selectKey: keys => (key !== undefined && keys.has(key) ? key : null), toString: () => key ?? ''}
+}
+
+/** `:kit:gender`: selects on a noun's grammatical gender (`.match $gender feminine {{…}}`); a noun without one takes `*`. */
+const gender: MessageFunction<string> = (_context, _options, input) => selector('kit:gender', nounOf(input).gender)
+
+/** `:kit:trait name=animacy`: selects on any other property a noun's grammar has, by its name; a noun without it takes `*`. */
+const trait: MessageFunction<string> = (_context, options, input) => {
+  const name = textOf(plainOf(options.name))
+  return selector('kit:trait', name ? nounOf(input).traits?.[name] : undefined)
+}
+
+/** Whether `value` is a type of list `Intl.ListFormat` makes. */
+function isListType(value: unknown): value is Intl.ListFormatType {
+  return value === 'conjunction' || value === 'disjunction' || value === 'unit'
+}
+
+/** Whether `value` is a style of list `Intl.ListFormat` makes. */
+function isListStyle(value: unknown): value is Intl.ListFormatStyle {
+  return value === 'long' || value === 'short' || value === 'narrow'
+}
+
+/** Whether `text` starts with an acronym (`MCP tool`), whose capitals a change of case keeps. */
+function startsAcronym(text: string): boolean {
+  return /^\p{Lu}\p{Lu}/u.test(text)
+}
+
+/** `text` with its first letter lower-cased in `locale`, unless it starts an acronym. */
+function lowerStart(text: string, locale: string): string {
+  if (startsAcronym(text)) return text
+  const [first = ''] = text
+  return `${first.toLocaleLowerCase(locale)}${text.slice(first.length)}`
+}
+
+/** `text` with its first letter upper-cased in `locale`. */
+function upperStart(text: string, locale: string): string {
+  const [first = ''] = text
+  return `${first.toLocaleUpperCase(locale)}${text.slice(first.length)}`
+}
+
+/** How `:kit:case` starts each word it is given: by its `style`, and by the word's place in a list. */
+const caseStyles: Record<string, (text: string, index: number, locale: string) => string> = {
+  lower: (text, _index, locale) => lowerStart(text, locale),
+  upper: (text, _index, locale) => upperStart(text, locale),
+  sentence: (text, index, locale) => (index === 0 ? text : lowerStart(text, locale)),
+}
+
+/**
+ * `:kit:case style=…`: the case a word starts with, in the message's locale, for a word (a string or a noun's form) or
+ * each word of a list. `lower` starts each lower-case, unless it starts an acronym (`MCP`); `upper` starts each with a
+ * capital (a noun that starts a sentence); `sentence` keeps the first as it is and lower-cases the start of each after
+ * it, a list read as one sentence (English's joined status: `Moved, replace and import`). A language that keeps each
+ * word's case leaves it out.
+ */
+const kase: MessageFunction<string> = (context, options, input) => {
+  const given = plainOf(input)
+  const locale = context.locales[0] ?? nounLocale
+  const style = caseStyles[textOf(plainOf(options.style))]
+  const start = (item: unknown, index: number) => (style && typeof item === 'string' ? style(item, index, locale) : item)
+  const value: unknown = Array.isArray(given) ? given.map(start) : start(given, 0)
+  const text = Array.isArray(value) ? value.map(textOf).join(' ') : textOf(value)
+  return {type: 'kit:case', dir: getLocaleDir(locale), toString: () => text, valueOf: () => value}
+}
+
+/** A list's pieces: each item as given (`element`), and the literal text between them. */
+export interface ListPiece {
+  type: 'element' | 'literal'
+  value: unknown
+}
+
+/** `items`' pieces as `format` lists them: each item in its place, whatever its value (an element too). */
+function formatted(format: Intl.ListFormat, items: readonly unknown[]): ListPiece[] {
+  return format.formatToParts(items.map((_item, index) => String(index))).map(part => ({
+    type: part.type,
+    value: part.type === 'element' ? items[Number(part.value)] : part.value,
+  }))
+}
+
+/**
+ * `items` as a list in `locale` (`Intl.ListFormat` with `options`): with `serial` false, the literal before the last of
+ * three or more items is the one the language puts between two, so English says `a, b and c`, not `a, b, and c`.
+ */
+function listPieces(items: readonly unknown[], locale: string, options: Intl.ListFormatOptions, serial: boolean): ListPiece[] {
+  const format = new Intl.ListFormat(locale, options)
+  const pieces = formatted(format, items)
+  const last = pieces.findLastIndex(piece => piece.type === 'literal')
+  if (serial || items.length < serialListLength || last < 0) return pieces
+  const pair = formatted(format, ['', '']).find(piece => piece.type === 'literal')
+  if (pair === undefined) return pieces
+  else return pieces.with(last, pair)
+}
+
+/** `:kit:list`'s options for `Intl.ListFormat`, from the message's: its `type` and `style` where they are valid. */
+function listOptions(options: Record<string, unknown>): Intl.ListFormatOptions {
+  const type = plainOf(options.type)
+  const style = plainOf(options.style)
+  return {...(isListType(type) ? {type} : {}), ...(isListStyle(style) ? {style} : {})}
+}
+
+/**
+ * `:kit:list`: a list argument's items joined as the message's locale joins them (`Intl.ListFormat`, with its `type`,
+ * `conjunction` by default, and `style`, `long` by default). `serial=false` drops English's serial comma
+ * (`a, b and c`). An item may be any value, which keeps its place in the message's parts; `:kit:case` sets the case its
+ * words start with.
+ */
+const list: MessageFunction<string> = (context, options, input) => {
+  const given = plainOf(input)
+  const items: readonly unknown[] = Array.isArray(given) ? given : [given]
+  const locale = context.locales[0] ?? nounLocale
+  const pieces = listPieces(items, locale, listOptions(options), plainOf(options.serial) !== 'false')
+  const text = pieces.map(piece => textOf(piece.value)).join('')
+  const dir = getLocaleDir(locale)
+  const known = dir === 'auto' ? {} : {dir}
+  return {
+    type: 'kit:list',
+    dir,
+    toParts: () => [{type: 'kit:list', locale, parts: pieces, ...known}],
+    toString: () => text,
+    valueOf: () => items,
+  }
+}
+
+/**
+ * The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
+ * `:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`.
+ */
+export const messageFunctions: Readonly<Record<string, MessageFunction<string>>> = {
+  'kit:noun': noun,
+  'kit:gender': gender,
+  'kit:trait': trait,
+  'kit:list': list,
+  'kit:case': kase,
+}

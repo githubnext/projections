@@ -259,6 +259,11 @@ export class GitObjects {
     return [...this.#entries.keys()].toSorted((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
   }
 
+  /** Whether `relative` (repository-relative) is a symbolic link in the tree. */
+  isLink(relative: string): boolean {
+    return this.#entries.get(relative)?.mode === SYMLINK
+  }
+
   /** The bytes of the regular file `relative` (repository-relative), at most `limit`; a symbolic link is refused. */
   read(relative: string, limit: number): Uint8Array {
     const entry = this.#entries.get(relative)

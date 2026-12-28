@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {arrivalPresence, departureFrames, departurePresence, glideFrames, planGlide} from '../dist/scope-glide.js'
 import {glideMixes, waitingFrames, waitingPresence} from '../dist/glide-reveal.js'
-import {bandClips, denseMixes, shownBands} from '../dist/glide-cover.js'
+import {bandClips, denseMixes, rewrapPresence, shownBands, withTurn} from '../dist/glide-cover.js'
 import {viewChangeDuration} from '../dist/graph-canvas/view-change.js'
 import {glideKeyframes} from '../dist/constants.js'
 
@@ -211,4 +211,31 @@ test('what arrives or leaves stays hidden while rows slide across or meet over i
       }
     }
   }
+})
+
+test("a rewrapped block's two wraps are never drawn between the same two frames, and dissolve into each other at the turn", () => {
+  const last = glideKeyframes
+  const keyframes = old =>
+    withTurn(
+      glideMixes(500).map((mix, index) => ({offset: index / last, mix})),
+      (offset, mix) => ({offset, mix}),
+    ).map(({offset, mix}) => ({offset, opacity: rewrapPresence(mix, old)}))
+  const [before, after] = [keyframes(true), keyframes(false)]
+  // As a player draws them: each keyframe's opacity, eased straight to the next.
+  const played = (frames, offset) => {
+    const next = frames.findIndex(frame => frame.offset >= offset)
+    const [a, b] = [frames[Math.max(0, next - 1)], frames[next]]
+    if (!b || !a || b.offset === a.offset) return (b ?? a).opacity
+    return a.opacity + ((b.opacity - a.opacity) * (offset - a.offset)) / (b.offset - a.offset)
+  }
+  let dark = 0
+  for (let step = 0; step <= 2000; step += 1) {
+    const offset = step / 2000
+    const [old, now] = [played(before, offset), played(after, offset)]
+    assert.ok(old === 0 || now === 0, `both wraps drawn at ${offset}: ${old}, ${now}`)
+    if (Math.max(old, now) < 0.1) dark += 1
+  }
+  assert.equal(played(before, 0), 1, 'the old wrap is whole as the change starts')
+  assert.equal(played(after, 1), 1, 'the new wrap is whole as it lands')
+  assert.ok(dark / 2000 < 0.05, `neither is drawn for ${((dark / 2000) * 100).toFixed(1)}% of the change`)
 })

@@ -32,7 +32,7 @@ function coverPage() {
     const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
     // Held, a frame callback waits for good: the test then plays the glide's animations itself.
     const hold = `const nativeFrame = requestAnimationFrame.bind(globalThis); globalThis.requestAnimationFrame = callback => (globalThis.holdFrames ? 0 : nativeFrame(callback))`
-    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block }`
+    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block } .card { overflow: clip } .list > :nth-child(even) { background: rgb(200, 200, 200) }`
     return `<!doctype html><html><head><style>${style}</style><script>${hold}</script></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return built
@@ -299,4 +299,79 @@ test('a block covers only what it shows: not text its box clips, on the axes it 
   expect(ink.label?.height, 'not clipped down: as tall as its line').toBeGreaterThan(10)
   expect(ink.looked, 'no more elements looked at than the measure looks at').toBeLessThanOrEqual(glideElementLimit + 2)
   expect(ink.all, 'past the limit, the whole box').toBeCloseTo(ink.box)
+})
+
+/** What `read` finds at each moment of a glide, `moments` of them evenly spaced, as `readGlide` takes them. */
+async function eachMoment<T>(page: Page, read: () => T): Promise<T[]> {
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.pause()
+  })
+  const found: T[] = []
+  for (let index = 0; index <= moments; index += 1) {
+    await page.evaluate(share => {
+      const animations = document.getAnimations()
+      const duration = Math.max(...animations.map(animation => Number(animation.effect?.getComputedTiming().duration ?? 0)))
+      for (const animation of animations) animation.currentTime = share * duration
+    }, index / moments)
+    found.push(await page.evaluate(read))
+  }
+  return found
+}
+
+test('the rows both views draw stay inside the card that clips them at every moment, as it shrinks or grows', async ({page}) => {
+  for (const scoped of [true, false]) {
+    await switchHeld(page, scoped)
+    const outside = await eachMoment(page, () => {
+      const card = document.querySelector('.page > .card')?.getBoundingClientRect()
+      if (!card) return ['no card']
+      return ['first', 'fitted', 'second', 'third'].flatMap(id => {
+        const row = document.querySelector(`.page [data-entity-id="${id}"]`)?.getBoundingClientRect()
+        return row && (row.top < card.top - 1 || row.bottom > card.bottom + 1)
+          ? [`${id} past the card by ${Math.round(row.bottom - card.bottom)} px`]
+          : []
+      })
+    })
+    const cut = outside.flatMap((found, moment) => found.map(what => `${what} at moment ${moment}`))
+    expect(cut, `switching to ${scoped ? 'Changes' : 'All'}`).toEqual([])
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.finish()
+      globalThis.holdFrames = false
+    })
+  }
+})
+
+test('a row the new view paints another stripe changes color as it glides, not as the new view is drawn', async ({page}) => {
+  await switchHeld(page, true)
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish()
+    globalThis.holdFrames = false
+  })
+  // In Changes, the second row is the list's third; in All, with three rows arriving above it, its sixth.
+  await switchHeld(page, false)
+  const colors = await eachMoment(
+    page,
+    () => getComputedStyle(document.querySelector('.page [data-entity-id="second"]') ?? document.body).backgroundColor,
+  )
+  // How opaque a computed color is: its fourth part (`rgba`) or what follows its slash (a blend's `oklab`).
+  const alpha = (color: string | undefined) => Number(/(?:,\s*|\/\s*)([\d.e-]+)\)$/u.exec(color ?? '')?.[1] ?? 1)
+  expect(alpha(colors[0]), 'as the old view painted it: clear').toBeLessThan(0.01)
+  expect(colors.at(-1), 'as the new view paints it').toBe('rgb(200, 200, 200)')
+  expect(new Set(colors.slice(1, -1)).size, 'blending between them').toBeGreaterThan(moments / 4)
+})
+
+test('a block covers by the parts it draws, not the gaps between them, and leaves what goes its own way to itself', async ({page}) => {
+  const read = await page.evaluate(() => {
+    const row = document.createElement('div')
+    row.style.cssText = 'display: flex; justify-content: space-between; width: 600px; font: 16px monospace'
+    const [left, right] = [document.createElement('span'), document.createElement('span')]
+    left.textContent = 'name'
+    right.textContent = 'status'
+    row.append(left, right)
+    document.body.append(row)
+    const parts = globalThis.scopeCover.parts(row)
+    return {parts: parts.map(part => part.width), apart: globalThis.scopeCover.parts(row, right).length}
+  })
+  expect(read.parts.length, 'its name and its status').toBe(2)
+  for (const width of read.parts) expect(width, 'each as wide as its text').toBeLessThan(100)
+  expect(read.apart, 'what goes its own way covers for itself').toBe(1)
 })

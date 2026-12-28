@@ -6,6 +6,13 @@ import {glideKeyframes, percentWhole} from '../constants.js'
 import {glideMixes} from '../glide-reveal.js'
 import type {GlideItem} from '../scope-glide.js'
 
+/** `old` blended `mix` of the way to `now`: exactly each at its end. */
+function blend(old: string, now: string, mix: number): string {
+  if (mix <= 0) return old
+  else if (mix >= 1) return now
+  else return `color-mix(in srgb, ${now} ${mix * percentWhole}%, ${old})`
+}
+
 /**
  * The animations that blend each block among `items` that both views draw from the background color the old view
  * painted it (`backgrounds`) to the one the new view paints it, over a glide `duration` ms long: as far through as the
@@ -23,10 +30,7 @@ export function paintAnimations(
     if (!old) return []
     const now = getComputedStyle(key).backgroundColor
     if (now === old) return []
-    const keyframes = mixes.map((mix, index) => ({
-      offset: index / glideKeyframes,
-      backgroundColor: `color-mix(in srgb, ${now} ${mix * percentWhole}%, ${old})`,
-    }))
+    const keyframes = mixes.map((mix, index) => ({offset: index / glideKeyframes, backgroundColor: blend(old, now, mix)}))
     return [key.animate(keyframes, timing)]
   })
 }

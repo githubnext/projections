@@ -1,9 +1,10 @@
 // The scope cover page's script (scope-cover.spec.ts bundles it): a list that glides across a switch between Changes
 // and All (`useScopeGlide`), in which the rows both scopes draw slide past rows only All draws, which arrive where they
 // pass or leave from there; and a row above them that a kit layout fit (`layoutFit`) makes taller in All once each
-// commit is drawn, as a long token or a wrapping replacement does, before paint; and below them two notes whose words
+// commit is drawn, as a long token or a wrapping replacement does, before paint, all in a card that clips them and
+// striped, so rows arriving above a row move it onto the other stripe; and below them two notes whose words
 // All wraps onto more lines, as a narrower column does, and whose first word a layout fit marks in All; and, once
-// asked (`render`'s `far`), more such notes far below the view.
+// asked (`render`'s `far`), more such notes far below the view; and a note whose value is a run of text that wraps.
 import {createElement as h, useRef} from 'react'
 import {flushSync} from 'react-dom'
 import {createRoot} from 'react-dom/client'
@@ -19,6 +20,8 @@ declare global {
     send: (message: HostMessage) => void
     /** Where an element draws its marks, as the glide's covers measure it (`inkBoxes`). */
     ink: (element: Element) => {x: number; y: number; width: number; height: number} | undefined
+    /** The parts it draws, leaving out `apart` and what it holds, which go their own way. */
+    parts: (element: Element, apart?: Element) => {x: number; y: number; width: number; height: number}[]
   }
 }
 
@@ -105,6 +108,16 @@ function Note({scoped}: {scoped: boolean}) {
   )
 }
 
+/** A note whose value is a run of text (no box of its own) that starts partway along its first line and wraps. */
+function RunNote({scoped}: {scoped: boolean}) {
+  return h(
+    'p',
+    {className: 'note', style: {width: scoped ? 360 : 180}},
+    h('span', null, 'lead '),
+    h('span', null, 'gamma delta epsilon zeta eta theta iota kappa'),
+  )
+}
+
 function View({scoped, far}: {scoped: boolean; far: number}) {
   const page = useRef<HTMLDivElement>(null)
   useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion: false}, true)
@@ -112,19 +125,25 @@ function View({scoped, far}: {scoped: boolean; far: number}) {
   return h(
     'div',
     {ref: page, className: 'page'},
+    // In a card that clips what it holds, as the kit's groups do: shorter in Changes, which draws fewer rows.
     h(
-      'ul',
-      {className: 'list'},
-      row('first'),
-      h(Fitted, {key: 'fitted', scoped}),
-      ...(scoped ? [] : arriving.map(row)),
-      row('second'),
-      row('third'),
+      'section',
+      {className: 'pk-group card'},
+      h(
+        'ul',
+        {className: 'list'},
+        row('first'),
+        h(Fitted, {key: 'fitted', scoped}),
+        ...(scoped ? [] : arriving.map(row)),
+        row('second'),
+        row('third'),
+      ),
     ),
     // Below the list, so it moves as the list grows: narrower in All, so its words wrap onto more lines there; a second
     // just under it, which slides down as the first grows while its own words rewrap too.
     h(Note, {key: 'note', scoped}),
     h(Note, {key: 'stacked', scoped}),
+    h(RunNote, {key: 'run', scoped}),
     ...(far ? [h('div', {key: 'gap', style: {height: farBelow}})] : []),
     ...Array.from({length: far}, (_, index) => h(Note, {key: `far-${index}`, scoped})),
   )
@@ -140,4 +159,9 @@ globalThis.scopeCover = {
     for (const listener of listeners) listener(message)
   },
   ink: element => inkBoxes(() => false).ink(element),
+  parts: (element, apart) =>
+    inkBoxes(
+      () => false,
+      each => each === apart,
+    ).parts(element),
 }

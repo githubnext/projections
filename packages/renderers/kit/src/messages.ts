@@ -532,8 +532,8 @@ export interface KitMessageSources {
  */
 export function kitCatalogProblems(
   catalogs: Readonly<Record<string, Readonly<Record<string, unknown>>>> | undefined,
-  messages?: Readonly<Record<string, unknown>> | undefined,
-  words?: Readonly<Record<string, unknown>> | undefined,
+  messages?: Readonly<Record<string, unknown>>,
+  words?: Readonly<Record<string, unknown>>,
 ): string[] {
   const known = (id: string) => isKitMessageId(id) || (words !== undefined && Object.hasOwn(words, id))
   const unknown = (where: string, catalog: Readonly<Record<string, unknown>>) =>

@@ -1,7 +1,6 @@
 // Type checks of a renderer's words (`defineMessages`) and its catalogs, checked by the kit's typecheck: an ID neither
 // the kit nor the renderer has fails to type-check, as it fails to mount.
-import type {ViewOptions} from '../src/react.js'
-import {defineMessages} from '../src/react.js'
+import {defineMessages, type ViewOptions} from '../src/react.js'
 
 const {words, useMessage} = defineMessages({'tools.heading': 'Tools'})
 

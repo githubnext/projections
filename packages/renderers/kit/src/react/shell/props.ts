@@ -23,8 +23,7 @@ import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
 import type {ScopedParts, ScopeView} from '../../scope.js'
 import type {ScheduledStep} from '../../timeline.js'
-import type {KitMessageId} from '../../messages.js'
-import type {RendererCatalog, RendererWords} from '../messages.js'
+import type {NoRendererWords, RendererCatalog, RendererWords} from '../messages.js'
 
 /**
  * The extraction type a renderer receives: `RendererProps<'database/v0'>` types a renderer of one domain
@@ -230,7 +229,7 @@ export type StepSlotsOf = (
  * How `mountRenderer` connects a renderer component to its host. `W` is the renderer's own English words
  * (`defineMessages`), whose IDs `messages` and `catalogs` may word beside the kit's.
  */
-export interface MountOptions<W extends RendererWords = Record<never, string>> {
+export interface MountOptions<W extends RendererWords = NoRendererWords> {
   /** Bundle name, used for `data-renderer` on the root element. */
   name: string
   /**
@@ -380,4 +379,4 @@ export interface MountOptions<W extends RendererWords = Record<never, string>> {
  * export const options: ViewOptions = {nouns: {service: {singular: 'service', plural: 'services'}}}
  * ```
  */
-export type ViewOptions<W extends RendererWords = Record<never, string>> = Omit<MountOptions<W>, 'name' | 'capabilities' | 'accepts'>
+export type ViewOptions<W extends RendererWords = NoRendererWords> = Omit<MountOptions<W>, 'name' | 'capabilities' | 'accepts'>

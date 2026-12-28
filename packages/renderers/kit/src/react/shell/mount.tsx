@@ -4,7 +4,7 @@ import type {RendererAccepts} from '@githubnext/projections-renderer-sdk/protoco
 import {KitRenderer} from './kit-renderer.js'
 import type {MountOptions, RendererProps} from './props.js'
 import {kitCatalogProblems} from '../../messages.js'
-import type {RendererWords} from '../messages.js'
+import type {NoRendererWords, RendererWords} from '../messages.js'
 
 /** The renderer mounted in a document's `#root`, kept on the element so a re-run kit module finds it too. */
 const mounted = Symbol.for('projections.kit.mounted')
@@ -19,7 +19,7 @@ type MountedContainer = HTMLElement & {[mounted]?: {unmount: () => void}}
  */
 export function mountRenderer<
   const A extends readonly RendererAccepts[] | undefined = undefined,
-  const W extends RendererWords = Record<never, string>,
+  const W extends RendererWords = NoRendererWords,
 >(component: ComponentType<RendererProps<NoInfer<A>>>, options: MountOptions<W> & {accepts?: A}): {unmount: () => void} {
   // What a plain JavaScript caller's words would fail to type-check for, it fails to mount for.
   const problems = kitCatalogProblems(options.catalogs, options.messages, options.words)

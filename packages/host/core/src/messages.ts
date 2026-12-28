@@ -5,6 +5,9 @@
 // (`formatHostMessage`).
 import {
   formatMessage,
+  localeChain,
+  messageArguments,
+  messageResolver,
   formatMessageParts,
   messageWord,
   type MessageFormatting,
@@ -315,6 +318,82 @@ export interface HostMessageArguments {
 /** The ID of one of the host's messages with arguments. */
 export type HostMessageWithArguments = keyof HostMessageArguments
 
+/** The host's words in one language: some or all of its messages by ID, each MessageFormat 2, typed by its English. */
+export type HostCatalog = Partial<Record<HostMessageId, string>>
+
+/** Each host message's locale where it isn't English, by the words it is in (`resolveHostMessages`). */
+const messageLocales = new WeakMap<HostMessages, Readonly<Partial<Record<HostMessageId, string>>>>()
+
+/** The IDs of the host's words, in the catalog's order. */
+const hostMessageIds = Object.keys(hostMessages).filter((id): id is HostMessageId => Object.hasOwn(hostMessages, id))
+
+/** Overrides and catalogs that already reported a problem, so each reports once. */
+const reported = new Set<string>()
+
+/** Whether `wording` may say `id`: MessageFormat 2 taking its English's arguments; else reported once. */
+function wordsAs(id: HostMessageId, wording: unknown, where: string): wording is string {
+  if (typeof wording !== 'string' || wording.trim() === '') return false
+  let problem: string | undefined
+  try {
+    const english = messageArguments(hostMessages[id])
+    const own = messageArguments(wording)
+    problem = own.size === english.size && [...own].every(name => english.has(name)) ? undefined : 'takes other arguments than its English'
+  } catch (error) {
+    problem = `isn't MessageFormat 2: ${error instanceof Error ? error.message : 'it does not parse'}`
+  }
+  if (problem === undefined) return true
+  if (!reported.has(`${where}\u0000${wording}`)) {
+    reported.add(`${where}\u0000${wording}`)
+    // eslint-disable-next-line no-console -- a host's mistake: the message says its English instead
+    console.error(`${where}['${id}'] ${problem}; the English is used instead.`)
+  }
+  return false
+}
+
+/** One catalog with only the entries that word the host's messages (`wordsAs`). */
+function wellFormed(catalog: HostCatalog | undefined, where: string): HostCatalog {
+  return Object.fromEntries(
+    hostMessageIds.flatMap(id => {
+      const wording = catalog?.[id]
+      return wordsAs(id, wording, where) ? [[id, wording]] : []
+    }),
+  )
+}
+
+/**
+ * The host's words for a viewer of `locale`: each message's override (`overrides`) if it has one, else the first
+ * locale of the chain (`pt-BR`, `pt`, then English) whose catalog (`catalogs`) has it, else its English. A message
+ * keeps the locale it was found in, and `formatHostMessage` formats it there. A wording that isn't MessageFormat 2, or
+ * takes other arguments than its English, is reported and left out.
+ */
+export function resolveHostMessages(
+  overrides: HostCatalog | undefined,
+  {locale, catalogs}: {locale?: string | undefined; catalogs?: Readonly<Record<string, HostCatalog>> | undefined} = {},
+): HostMessages {
+  if (!overrides && !catalogs) return hostMessages
+  const replaced = wellFormed(overrides, 'overrides')
+  const translated = Object.fromEntries(
+    Object.entries(catalogs ?? {}).map(([tag, catalog]) => [tag, wellFormed(catalog, `catalogs.${tag}`)]),
+  )
+  const resolve = messageResolver(localeChain(locale), [translated, {[hostMessagesLocale]: hostMessages}])
+  const resolved: Record<HostMessageId, string> = {...hostMessages}
+  const locales: Partial<Record<HostMessageId, string>> = {}
+  for (const id of hostMessageIds) {
+    const override = replaced[id]
+    const found = override === undefined ? resolve(id) : {source: override, locale: hostMessagesLocale}
+    if (found === undefined) continue
+    resolved[id] = found.source
+    if (found.locale !== hostMessagesLocale) locales[id] = found.locale
+  }
+  messageLocales.set(resolved, locales)
+  return resolved
+}
+
+/** The locale `messages` says `id` in: the one its words were found in (`resolveHostMessages`), else English. */
+function localeOf(messages: HostMessages, id: HostMessageId): string {
+  return messageLocales.get(messages)?.[id] ?? hostMessagesLocale
+}
+
 /** One of the host's messages with arguments in `messages` (the English by default), formatted with `args`. */
 export function formatHostMessage<Id extends HostMessageWithArguments>(
   id: Id,
@@ -322,7 +401,7 @@ export function formatHostMessage<Id extends HostMessageWithArguments>(
   messages: HostMessages = hostMessages,
   formatting: MessageFormatting = {},
 ): string {
-  return formatMessage(messages[id], hostMessagesLocale, args, formatting)
+  return formatMessage(messages[id], localeOf(messages, id), args, formatting)
 }
 
 /**
@@ -334,11 +413,11 @@ export function hostWord(text: string): MessageWord {
 }
 
 /** The words of `source` before and after its one `value`; undefined unless it says the value exactly once. */
-function aroundOne(source: string, value: string): [string, string] | undefined {
+function aroundOne(source: string, locale: string, value: string): [string, string] | undefined {
   const marker = {drawn: true}
   const gaps: string[] = []
   let gap = ''
-  for (const piece of formatMessageParts(source, hostMessagesLocale, {[value]: marker}, {isolate: false})) {
+  for (const piece of formatMessageParts(source, locale, {[value]: marker}, {isolate: false})) {
     if (piece.type === 'value') {
       gaps.push(gap)
       gap = ''
@@ -358,5 +437,5 @@ export function spokenAround<Id extends HostMessageWithArguments>(
   value: keyof HostMessageArguments[Id] & string,
   messages: HostMessages = hostMessages,
 ): [string, string] {
-  return aroundOne(messages[id], value) ?? aroundOne(hostMessages[id], value) ?? ['', '']
+  return aroundOne(messages[id], localeOf(messages, id), value) ?? aroundOne(hostMessages[id], hostMessagesLocale, value) ?? ['', '']
 }

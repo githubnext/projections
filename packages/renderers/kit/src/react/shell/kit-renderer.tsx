@@ -36,7 +36,6 @@ import {
 } from './frame.js'
 import {useStageCoverOf} from './cover.js'
 import type {MountOptions, RendererProps} from './props.js'
-import type {RendererWords} from '../messages.js'
 import {
   useAspectReport,
   useWidthReport,
@@ -59,7 +58,7 @@ import {useSummaryReport} from './summary.js'
 import {useDetailsReport} from './details.js'
 import {uncheckedSurfacesAttribute} from '../../surfaces.js'
 import {stateHeight} from '../../constants/react.js'
-import {KitMessagesContext, RendererMessagesContext, statusRoom, useFrameMessages, useKitMessage} from '../messages.js'
+import {KitMessagesContext, RendererMessagesContext, statusRoom, useFrameMessages, useKitMessage, type RendererWords} from '../messages.js'
 
 const ignoreSelect = () => undefined
 

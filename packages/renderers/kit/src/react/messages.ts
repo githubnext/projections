@@ -52,6 +52,9 @@ const noRendererMessages: RendererMessages = () => undefined
 /** The renderer's own words for its components (`defineMessages`' `useMessage`). */
 export const RendererMessagesContext = createContext<RendererMessages>(noRendererMessages)
 
+/** Replacements of a renderer's words that already reported their problem, so each reports once. */
+const reported = new Set<string>()
+
 /** Whether `override` may replace `english`: MessageFormat 2 taking the same arguments, else reported once. */
 function sameArguments(english: string, override: unknown, where: string): override is string {
   if (typeof override !== 'string' || override.trim() === '') return false
@@ -64,9 +67,6 @@ function sameArguments(english: string, override: unknown, where: string): overr
   }
   return false
 }
-
-/** Replacements of a renderer's words that already reported their problem, so each reports once. */
-const reported = new Set<string>()
 
 /**
  * A renderer's own `words` (its English, `MountOptions.words`) for a frame of `locale`: each message's override
@@ -82,7 +82,7 @@ export function rendererMessages(
   const own = (catalog: Readonly<Record<string, string | undefined>> | undefined, where: string) =>
     Object.fromEntries(
       Object.entries(words).flatMap(([id, english]) =>
-        sameArguments(english, catalog?.[id], `${where}['${id}']`) ? [[id, catalog?.[id] ?? '']] : [],
+        sameArguments(english, catalog?.[id], `${where}['${id}']`) ? [[id, catalog[id]]] : [],
       ),
     )
   const replaced = own(overrides, 'MountOptions.messages')
@@ -124,11 +124,15 @@ export function useFrameMessages(
 /** A renderer's own English messages by ID, declared as `kitMessages` is: what `defineMessages` takes. */
 export type RendererWords = Readonly<Record<string, string>>
 
+/** No words of a renderer's own: a renderer that words only the kit's IDs. */
+// eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type -- no IDs, so a catalog takes only the kit's
+export type NoRendererWords = Readonly<Record<never, string>>
+
 /**
  * One language's catalog for a renderer whose own words are `W`: some of the kit's words and some of the renderer's,
  * typed by their English, so an ID neither has fails to type-check.
  */
-export type RendererCatalog<W extends RendererWords = Record<never, string>> = Partial<Record<KitMessageId | (keyof W & string), string>>
+export type RendererCatalog<W extends RendererWords = NoRendererWords> = Partial<Record<KitMessageId | (keyof W & string), string>>
 
 /**
  * A renderer's own words: `words`, its English messages by stable ID (MessageFormat 2), declared once as the kit's are,

@@ -289,11 +289,14 @@ alone.
   change fails for any fragment left in `changelog.d/`. The new rule: a version
   change fails for a leftover fragment only if the version commit folded a
   fragment at the same path. Fragments that merged after the cut belong to the
-  next release, and pass. The gate finds the version commit as the merge
-  commit's second parent on `main`, or as the pull request's head commit that
-  changes the release version, and its cut as that commit's parent, so the CI
-  job fetches those two commits rather than a depth of two. At `V` itself,
-  nothing is left over, as today.
+  next release, and pass. The gate finds the version commit by walking the
+  release branch's first-parent chain (from the merge commit's second parent on
+  `main`, or from the pull request's head) back to the commit whose change from
+  its own first parent changes the release version. A merge of `main` into the
+  release branch to resolve a conflict doesn't hide it: that merge's first
+  parent is still `V`. The cut is `V`'s first parent. The CI job fetches that
+  chain rather than a depth of two. At `V` itself, nothing is left over, as
+  today.
 - **`tools version --from <commit>`**, a new option for cutting again: it starts
   the section from that version commit's approved section, rather than from the
   fragments, and folds only the fragments at the new cut that it didn't fold (by
@@ -329,7 +332,8 @@ alone.
   the `main` ruleset's allowed merge methods. Squash stays the default, and only
   version pull requests use a merge commit. GitHub can't restrict a merge method
   to some pull requests, so the `release-fragments` job on `main`'s push also
-  warns about a merge commit whose second parent isn't a version commit.
+  warns about a merge commit whose release branch holds no version commit, found
+  the same way as for the `release-fragments` rule.
 - **[Releasing](../../maintainers/releasing.md#cutting-a-release)**: the steps
   above replace "Cutting a release" steps 1 to 3, and the advice to merge the
   version pull request quickly goes away.

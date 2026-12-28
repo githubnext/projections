@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict'
+import {execFileSync} from 'node:child_process'
+import {mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {after, test} from 'node:test'
+import type {ExtractorRequest} from '@githubnext/projections-schemas'
+import {Request} from '../src/extractor/request.ts'
+import {withFreshSubject, withSubject} from '../src/extractor/subject.ts'
+
+const directories: string[] = []
+after(() => {
+  for (const directory of directories) rmSync(directory, {recursive: true, force: true})
+})
+
+/** A fresh directory, removed after the tests. */
+function temporary(): string {
+  const directory = mkdtempSync(join(tmpdir(), 'projections-sdk-objects-'))
+  directories.push(directory)
+  return directory
+}
+
+const git = (cwd: string, args: string[]) =>
+  execFileSync('git', args, {cwd, encoding: 'utf8', env: {...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null'}}).trim()
+
+/** A repository whose tree holds `files` (and a symlink `link` to `a.txt`), and that tree. */
+function committed(files: Record<string, string | Uint8Array>): {directory: string; tree: string} {
+  const directory = temporary()
+  for (const [name, contents] of Object.entries(files)) {
+    mkdirSync(join(directory, name, '..'), {recursive: true})
+    writeFileSync(join(directory, name), contents)
+  }
+  symlinkSync('a.txt', join(directory, 'link'))
+  git(directory, ['init', '-q'])
+  git(directory, ['add', '-A'])
+  return {directory: join(directory, '.git'), tree: git(directory, ['write-tree'])}
+}
+
+/** A `git-objects` request for `tree` in the Git directory `directory`, with `repository` fields over it. */
+function objects(directory: string, tree: string, repository: Partial<ExtractorRequest['repository']> = {}): Request {
+  return new Request({
+    protocolVersion: 0,
+    projection: {id: 'routes', definition: {id: 'routes', extractor: 'routes', renderer: 'api'}},
+    repository: {
+      mode: 'git-objects',
+      git: {directory, tree},
+      revision: {kind: 'commit', ref: 'HEAD', commit: tree, dirty: false},
+      ...repository,
+    },
+    capabilities: {trusted: false, network: false},
+  })
+}
+
+const revision = committed({'a.txt': 'alpha', 'src/b.ts': 'export const b = 1\n', 'src/c/d.ts': 'é', 'big.bin': Buffer.alloc(64, 1)})
+
+test('a commit given as Git objects is listed from its tree and its files read from it, with nothing on disk', () => {
+  const request = objects(revision.directory, revision.tree)
+  assert.deepEqual(request.files(), ['a.txt', 'big.bin', 'link', 'src/b.ts', 'src/c/d.ts'])
+  assert.equal(request.readText('src/b.ts'), 'export const b = 1\n')
+  assert.equal(request.readText('./src/c/d.ts'), 'é')
+  assert.deepEqual([...request.readBytes('a.txt')], [...Buffer.from('alpha')])
+  assert.throws(() => request.root, /no repository\.root/u)
+})
+
+test('a symlink in the tree is listed but never read, and a path not in it is refused', () => {
+  const request = objects(revision.directory, revision.tree)
+  assert.throws(() => request.readBytes('link'), /Not a regular file: link/u)
+  assert.throws(() => request.readBytes('gone.ts'), /gone\.ts is not a file of the examined revision/u)
+  assert.throws(() => request.readBytes('../outside'), /Path must stay within the repository/u)
+})
+
+test('a blob over the bound is refused, and the next read stays in step', () => {
+  const request = objects(revision.directory, revision.tree)
+  assert.throws(() => request.readBytes('big.bin', 8), /Cannot read extractor input big\.bin: exceeds 8 bytes/u)
+  assert.equal(request.readText('a.txt'), 'alpha')
+  assert.equal(request.readBytes('big.bin').length, 64)
+})
+
+test('a nested project reads its part of the tree, and a scope narrows what it lists and reads', () => {
+  const nested = objects(revision.directory, revision.tree, {project: 'src'})
+  assert.deepEqual(nested.files(), ['b.ts', 'c/d.ts'])
+  assert.equal(nested.readText('c/d.ts'), 'é')
+  assert.equal(nested.readText('../a.txt'), 'alpha')
+  const scoped = objects(revision.directory, revision.tree, {scope: ['src/c']})
+  assert.deepEqual(scoped.files(), ['src/c/d.ts'])
+  assert.throws(() => scoped.readText('a.txt'), /outside its declared scope \(src\/c\)/u)
+})
+
+test('a tree that is not an object ID is refused', () => {
+  assert.throws(() => objects(revision.directory, 'HEAD').files(), /repository\.git\.tree must be a Git object ID/u)
+})
+
+test('a directory read reads the revision own files, never through a symlink', () => {
+  const root = temporary()
+  mkdirSync(join(root, 'src'))
+  writeFileSync(join(root, 'src/a.ts'), 'a')
+  writeFileSync(join(root, 'outside.ts'), 'outside')
+  symlinkSync('src', join(root, 'linked'))
+  const request = new Request({
+    protocolVersion: 0,
+    projection: {id: 'routes', definition: {id: 'routes', extractor: 'routes', renderer: 'api'}},
+    repository: {mode: 'materialized', root, revision: {kind: 'commit', ref: 'HEAD', commit: 'c', dirty: false}, buildOutputs: []},
+    capabilities: {trusted: false, network: false},
+  })
+  assert.equal(request.readText('src/a.ts'), 'a')
+  assert.throws(() => request.readText('linked/a.ts'), /may not traverse symlinks: linked\/a\.ts/u)
+  assert.throws(() => request.readBytes('src/a.ts', 0), /exceeds 0 bytes/u)
+})
+
+test('subjectMatchesAny anchors on the alternatives that match, else on every one', () => {
+  const request = objects(revision.directory, revision.tree)
+  const matched = withFreshSubject(() => {
+    assert.equal(request.subjectMatchesAny(['**/*.controller.ts', './src/**/*.ts/']), true)
+    return withSubject({entities: [], relationships: []})
+  })
+  assert.deepEqual(matched, {entities: [], relationships: [], presence: 'present'})
+  const declaring = withFreshSubject(() => {
+    // Among the files given, not the project's.
+    assert.equal(request.subjectMatchesAny(['**/*.controller.ts', '**/*.controller.mts'], ['src/b.ts']), false)
+    return withSubject({entities: [], relationships: []})
+  })
+  assert.deepEqual(declaring, {
+    entities: [],
+    relationships: [],
+    missingInputs: ['**/*.controller.mts', '**/*.controller.ts'],
+    presence: 'absent',
+  })
+})
+
+test('subjectMatchesAny leaves out an alternative outside the scope unless every one is', () => {
+  const request = objects(revision.directory, revision.tree, {scope: ['src']})
+  const absent = withFreshSubject(() => {
+    assert.equal(request.subjectMatchesAny(['docs/api.md', 'src/*.md']), false)
+    return withSubject({entities: [], relationships: []})
+  })
+  assert.deepEqual(absent.missingInputs, ['src/*.md'])
+  assert.throws(() => request.subjectMatchesAny(['docs/api.md']), /outside/u)
+})
+
+test('a missing input is named in missingInputs whatever the presence', () => {
+  const request = objects(revision.directory, revision.tree)
+  const extraction = withFreshSubject(() => {
+    assert.equal(request.subjectExists('src'), true)
+    request.missingInput('./src/gone/')
+    request.missingInput('**/*.mts')
+    return withSubject({entities: [{id: 'a'}], relationships: []})
+  })
+  assert.deepEqual(extraction.missingInputs, ['**/*.mts', 'src/gone'])
+  assert.equal(extraction.presence, 'present')
+})

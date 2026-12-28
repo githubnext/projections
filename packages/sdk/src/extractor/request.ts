@@ -2,16 +2,18 @@
 // the request read the first time it is used, with accessors for what extractors usually read. The Python module
 // (packages/cli/python/projections) does the same, with the same messages; the conformance fixtures in
 // packages/schemas/fixtures/sdk/protocol.json hold both to it.
-import {execFileSync} from 'node:child_process'
-import {lstatSync, readFileSync, readdirSync} from 'node:fs'
-import {join, sep} from 'node:path'
+import {readFileSync} from 'node:fs'
+import {sep} from 'node:path'
 import {isatty} from 'node:tty'
 import type {Definition, ExtractorRequest} from '@githubnext/projections-schemas'
+import {MAX_READ_BYTES} from './constants.ts'
 import {quoted, say} from './messages.ts'
+import {repositoryPath} from './paths.ts'
 import {publishTo} from './publish.ts'
 import {reportFailures} from './report.ts'
 import {PROTOCOL_VERSION} from './result.ts'
-import {anchorName, byBytes, globExpression, recordAnchor, requireInScope} from './subject.ts'
+import {Revision} from './revision.ts'
+import {alternatives, anchorName, byBytes, globExpression, recordAnchor, recordMissingInput, requireInScope} from './subject.ts'
 import {type TokenEstimate, estimateTokens} from './tokens.ts'
 import {grantedVariables, maxToolOutput, toolEnvironment} from './tool-environment.ts'
 import {type ToolOptions, type ToolOutput, runTool} from './tool-runner.ts'
@@ -23,47 +25,13 @@ function within(directory: string, project: string): string {
   return `${directory}${separated ? '' : sep}${project.split('/').join(sep)}`
 }
 
-/** Files and symlinks under `directory`, `/`-separated and relative to it, without following symlinked directories. */
-function walk(directory: string, prefix = ''): string[] {
-  return readdirSync(directory, {withFileTypes: true}).flatMap(entry => {
-    const name = `${prefix}${entry.name}`
-    if (entry.isDirectory()) return walk(join(directory, entry.name), `${name}/`)
-    return entry.isFile() || entry.isSymbolicLink() ? [name] : []
-  })
-}
-
-/** What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore. */
-function listed(directory: string): string[] {
-  const output = execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
-    cwd: directory,
-    encoding: 'utf8',
-    maxBuffer: 1024 * 1024 * 1024,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  })
-  // A tracked file deleted from the working tree is listed too, and a nested repository as `name/`.
-  return output.split('\0').filter(name => {
-    if (!name || name.endsWith('/')) return false
-    try {
-      const stat = lstatSync(join(directory, name))
-      return stat.isFile() || stat.isSymbolicLink()
-    } catch {
-      return false
-    }
-  })
-}
-
-/** A revision's files when the runner gave no listing: a copy's walked, or Git's list of a checkout's. */
-function unlistedFiles(mode: string | undefined, root: string): string[] {
-  return mode === 'materialized' ? walk(root) : listed(root)
-}
-
-/** The revision's own files the runner listed in `file` (`repository.files.file`): a JSON array of paths. */
-function listedBefore(file: string): string[] {
-  const names: unknown = JSON.parse(readFileSync(file, 'utf8'))
-  if (!Array.isArray(names) || !names.every(name => typeof name === 'string')) {
-    throw new TypeError(say('fileListNotPaths', {file}))
-  }
-  return names
+/** `path` without a leading `./` or a trailing `/`, as an anchor or a missing input is named. */
+function trimmed(path: string): string {
+  let start = 0
+  while (path.startsWith('./', start)) start += 2
+  let end = path.length
+  while (end > start && path[end - 1] === '/') end--
+  return path.slice(start, end)
 }
 
 /**
@@ -74,6 +42,10 @@ export class Request {
   readonly #read: () => ExtractorRequest
   #value: ExtractorRequest | undefined
   #files: string[] | undefined
+  readonly #revision = new Revision(
+    () => this.repository,
+    () => this.repositoryRoot,
+  )
 
   /** The request `value`; without one, the request on stdin, read the first time it is used. */
   constructor(value?: ExtractorRequest) {
@@ -142,19 +114,51 @@ export class Request {
    * definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before any
    * prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies
    * and generated files are never among them, though they stay on disk to read by path. List the revision's files
-   * with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
+   * with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy. A commit the runner
+   * gives as Git objects (`repository.mode` `git-objects`), with no `root`, is listed from its tree, and
+   * {@link Request.readBytes} and {@link Request.readText} read its files from the same objects.
    */
   files(): string[] {
     // Listed from the repository's root, so a revision from before a nested project existed has no files in it.
-    const root = this.repositoryRoot
-    const listing = this.repository.files?.file
-    const own = listing ? listedBefore(listing) : unlistedFiles(this.repository.mode, root)
-    const names = [...own, ...(this.repository.buildOutputs ?? [])]
+    const names = this.#revision.names()
     const scope = this.repository.scope
     const prefix = this.project ? `${this.project}/` : ''
     const inScope = (path: string): boolean => !scope || scope.some(entry => path === entry || path.startsWith(`${entry}/`))
     const files = names.filter(path => path.startsWith(prefix) && inScope(path)).map(path => path.slice(prefix.length))
     return [...new Set(files)].toSorted(byBytes)
+  }
+
+  /**
+   * `relative`, a path in the project, as a repository-relative `/`-separated path: `..` may leave the project, but
+   * never the repository.
+   */
+  repositoryPath(relative: string): string {
+    return repositoryPath(this.project, relative)
+  }
+
+  /**
+   * The bytes of `relative`, a file of the revision (a path in the project, `/`-separated), at most `maxBytes`. It is
+   * never read through a symlink, and only when it is one of the revision's own files ({@link Request.files}, with the
+   * build outputs the definition declares): within the declared scope, and among its files (a file Git ignores in a
+   * checkout isn't one). A commit the runner gives as Git objects (`repository.mode` `git-objects`), with nothing on
+   * disk, is read from those objects, where a symbolic link is listed but never read and a submodule isn't a file. The
+   * error says why a path is refused, or why the file can't be read, such as holding more than `maxBytes`.
+   */
+  readBytes(relative: string, maxBytes: number = MAX_READ_BYTES): Uint8Array {
+    return this.#revision.read(this.project, relative, maxBytes)
+  }
+
+  /**
+   * `relative`, a UTF-8 file of the revision (a path in the project, at most 32 MiB), read as {@link Request.readBytes}
+   * reads it. A leading byte order mark is kept; a file that isn't UTF-8 is an error.
+   */
+  readText(relative: string): string {
+    const data = this.readBytes(relative)
+    try {
+      return new TextDecoder('utf-8', {fatal: true, ignoreBOM: true}).decode(data)
+    } catch (error) {
+      throw new Error(`Cannot read UTF-8 extractor input ${relative}`, {cause: error})
+    }
   }
 
   /** `files()`, listed once for the subject checks. */
@@ -181,18 +185,40 @@ export class Request {
 
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
-   * character) matches one of the project's `files()`. One that matches none is a missing input when no anchor exists.
+   * character) matches one of `files`, by default the project's `files()`. One that matches none is a missing input when no anchor exists.
    * Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is
    * matched within the scope.
    */
-  subjectMatches(pattern: string): boolean {
+  subjectMatches(pattern: string, files: readonly string[] = this.#listing()): boolean {
     const name = anchorName(pattern, {glob: true})
     requireInScope(name, this.project, this.repository, {glob: true})
-    const files = this.#listing()
     const expression = globExpression(name)
     const matches = files.some(file => expression.test(file))
     recordAnchor(name, matches)
     return matches
+  }
+
+  /**
+   * `subjectMatches()` for alternative globs an extractor discovers its subject with when its inputs don't name it,
+   * such as `**\/*.csproj` and `**\/*.fsproj`: whether any matches one of `files` (by default, the project's `files()`).
+   * Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none
+   * matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can
+   * check, so it is left out, and it is an error only when every one is.
+   */
+  subjectMatchesAny(patterns: readonly string[], files: readonly string[] = this.#listing()): boolean {
+    const {anchors, matched} = alternatives(patterns.map(trimmed), this.project, this.repository, files)
+    for (const pattern of anchors) this.subjectMatches(pattern, files)
+    return matched
+  }
+
+  /**
+   * Records a declared input the examined revision lacks (a path that doesn't exist, or a glob that matches no file),
+   * which `result()` adds to the extraction's `missingInputs`, whatever its `presence`: the revision predates it, or it
+   * was removed, so the extraction describes the revision without it and says so rather than failing.
+   */
+  // eslint-disable-next-line @typescript-eslint/class-methods-use-this -- the request's, as every SDK's is
+  missingInput(input: string): void {
+    recordMissingInput(trimmed(input))
   }
 
   /** The project's directory where its dependencies (`node_modules`, a virtualenv) are installed, if anywhere. */

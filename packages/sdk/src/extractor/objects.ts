@@ -1,0 +1,242 @@
+// The examined revision read from Git's object store, with nothing on disk (`repository.mode` `git-objects`): its tree
+// listed with `git ls-tree` and its blobs read, on demand, with one `git cat-file --batch`, as the Rust SDK reads them
+// (packages/extractors/sdk/src/source.rs) and the Python and Go SDKs do. A read is synchronous, as every read of the
+// request is: a worker thread keeps the one `git cat-file --batch` running, and each read waits for its answer.
+import {execFileSync} from 'node:child_process'
+import {MessageChannel, type MessagePort, Worker, receiveMessageOnPort} from 'node:worker_threads'
+import {DEVICE_STEM, FIRST_PRINTABLE, MAX_GIT_LISTING_BYTES, MIN_OBJECT_ID_DIGITS, TREE_FIELDS} from './constants.ts'
+
+/** The `repository.mode` in which the runner gives the revision as Git objects, with nothing on disk. */
+export const GIT_OBJECTS = 'git-objects'
+
+/** A symbolic link's mode in a Git tree: listed, as Git lists it, but never read. */
+const SYMLINK = '120000'
+/** The tree entries that are files: regular files, executables and symbolic links. A submodule's gitlink isn't one. */
+const FILE_MODES = new Set(['100644', '100755', SYMLINK])
+/** The characters Windows doesn't allow in a file's name. */
+const WINDOWS_FORBIDDEN = new Set(['<', '>', ':', '"', '|', '?', '*', '\\'])
+/** The device names Windows reserves, whatever their extension. */
+const WINDOWS_RESERVED = new Set(['CON', 'PRN', 'AUX', 'NUL'])
+/** The device names Windows reserves with a port's number after them. */
+const WINDOWS_NUMBERED = new Set(['COM', 'LPT'])
+/** The numbers a reserved port's name ends with. */
+const WINDOWS_PORTS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', '\u00B9', '\u00B2', '\u00B3'])
+
+/** The file Git reads as an empty configuration on this platform. */
+const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
+
+/**
+ * Git's arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
+ * or global configuration, hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of
+ * missing objects.
+ */
+function git(directory: string, args: readonly string[]): {argv: string[]; env: NodeJS.ProcessEnv} {
+  return {
+    argv: ['--git-dir', directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args],
+    env: {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: '1',
+      GIT_CONFIG_GLOBAL: noConfiguration(),
+      GIT_NO_REPLACE_OBJECTS: '1',
+      GIT_OPTIONAL_LOCKS: '0',
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_NO_LAZY_FETCH: '1',
+    },
+  }
+}
+
+/**
+ * Whether Windows can't create the file `name`: a character it doesn't allow, a trailing dot or space, or a reserved
+ * device name in one of its segments. The runner skips such paths there, and so does reading a Git tree.
+ */
+export function windowsCantName(name: string): boolean {
+  return name.split('/').some(segment => {
+    for (const character of segment) {
+      if (WINDOWS_FORBIDDEN.has(character) || (character.codePointAt(0) ?? 0) < FIRST_PRINTABLE) return true
+    }
+    if (segment.endsWith('.') || segment.endsWith(' ')) return true
+    const [first = ''] = segment.split('.')
+    const stem = first.trimEnd().toUpperCase()
+    const numbered = WINDOWS_NUMBERED.has(stem.slice(0, DEVICE_STEM)) && WINDOWS_PORTS.has(stem.slice(DEVICE_STEM))
+    return WINDOWS_RESERVED.has(stem) || numbered
+  })
+}
+
+/**
+ * The worker that keeps `git cat-file --batch` running: it reads `{blob, limit}` requests, and answers each on `port`
+ * with the blob's bytes (`data`) or why it can't (`error`), then wakes the reader waiting on `signal`. CommonJS, as an
+ * evaluated worker runs.
+ */
+const READER = String.raw`
+const {parentPort, workerData} = require('node:worker_threads')
+const {spawn} = require('node:child_process')
+const {argv, env, signal, port, tree} = workerData
+const flag = new Int32Array(signal)
+let batch
+let stopped
+let buffered = Buffer.alloc(0)
+let pending
+const answer = message => {
+  pending = undefined
+  port.postMessage(message, message.data ? [message.data.buffer] : [])
+  Atomics.store(flag, 0, 1)
+  Atomics.notify(flag, 0)
+}
+const missing = blob => 'Git object ' + blob + ' is missing from the tree ' + tree
+const step = () => {
+  if (!pending) return
+  if (pending.size === undefined) {
+    const end = buffered.indexOf(10)
+    if (end < 0) return
+    const header = buffered.subarray(0, end).toString('utf8').split(' ')
+    buffered = buffered.subarray(end + 1)
+    if (header.length !== 3 || header[0] !== pending.blob || header[1] !== 'blob' || !/^[0-9]+$/.test(header[2])) {
+      return answer({error: missing(pending.blob)})
+    }
+    pending.size = Number(header[2])
+  }
+  if (buffered.length < pending.size + 1) return
+  const body = buffered.subarray(0, pending.size + 1)
+  buffered = buffered.subarray(pending.size + 1)
+  if (body[pending.size] !== 10) return answer({error: 'Truncated Git object ' + pending.blob})
+  // Consumed either way, so the next read stays in step.
+  if (pending.size > pending.limit) return answer({error: 'exceeds ' + pending.limit + ' bytes'})
+  answer({data: Uint8Array.prototype.slice.call(body, 0, pending.size)})
+}
+const end = why => {
+  stopped = why
+  if (pending) answer({error: why})
+}
+parentPort.on('message', request => {
+  if (stopped) return answer({error: stopped})
+  if (!batch) {
+    batch = spawn('git', argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
+    batch.on('error', () => end('Could not start git, which reading the revision needs'))
+    batch.on('exit', code => end('git exited with exit code ' + code))
+    batch.stdin.on('error', () => {})
+    batch.stdout.on('data', chunk => {
+      buffered = Buffer.concat([buffered, chunk])
+      step()
+    })
+  }
+  pending = {blob: request.blob, limit: request.limit, size: undefined}
+  batch.stdin.write(request.blob + '\n')
+})
+`
+
+/** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
+function answered(message: unknown): Uint8Array | string {
+  if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
+  if ('data' in message && message.data instanceof Uint8Array) return message.data
+  else if ('error' in message && typeof message.error === 'string') return message.error
+  else return 'the reader gave no answer'
+}
+
+/** The `git cat-file --batch` a worker keeps running for one Git directory, read one blob at a time. */
+class Batch {
+  readonly #worker: Worker
+  readonly #port: MessagePort
+  readonly #flag: Int32Array
+
+  constructor(directory: string, tree: string) {
+    const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
+    const {port1, port2} = new MessageChannel()
+    const {argv, env} = git(directory, ['cat-file', '--batch'])
+    this.#worker = new Worker(READER, {eval: true, workerData: {argv, env, signal, port: port2, tree}, transferList: [port2]})
+    // A reader left open never keeps the extractor running.
+    this.#worker.unref()
+    this.#port = port1
+    this.#flag = new Int32Array(signal)
+  }
+
+  /** The blob `blob`, at most `limit` bytes. */
+  read(blob: string, limit: number): Uint8Array {
+    Atomics.store(this.#flag, 0, 0)
+    this.#worker.postMessage({blob, limit})
+    Atomics.wait(this.#flag, 0, 0)
+    const answer = answered(receiveMessageOnPort(this.#port)?.message)
+    if (answer instanceof Uint8Array) return answer
+    throw new Error(answer)
+  }
+}
+
+/** A tree entry that is a file: its mode and blob. */
+interface Entry {
+  mode: string
+  blob: string
+}
+
+/**
+ * A commit's tree in the Git directory `directory`: each file's mode and blob, listed when opened, and blobs read on
+ * demand by one `git cat-file --batch`, one read at a time.
+ */
+export class GitObjects {
+  readonly directory: string
+  readonly tree: string
+  readonly #entries: Map<string, Entry>
+  #batch: Batch | undefined
+
+  constructor(directory: unknown, tree: unknown) {
+    if (typeof tree !== 'string' || tree.length < MIN_OBJECT_ID_DIGITS || !/^[0-9a-f]+$/iu.test(tree)) {
+      throw new TypeError('repository.git.tree must be a Git object ID')
+    }
+    if (typeof directory !== 'string' || !directory) throw new TypeError('A git-objects request names no repository.git.directory')
+    this.directory = directory
+    this.tree = tree
+    this.#entries = this.#listed()
+  }
+
+  /** Each file of the tree, by its repository-relative path. */
+  #listed(): Map<string, Entry> {
+    const {argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
+    let listing: Buffer
+    try {
+      listing = execFileSync('git', argv, {env, maxBuffer: MAX_GIT_LISTING_BYTES, stdio: ['ignore', 'pipe', 'pipe']})
+    } catch (error) {
+      const failed = typeof error === 'object' && error !== null ? error : {}
+      const status = 'status' in failed ? failed.status : undefined
+      if (typeof status === 'number') {
+        // What Git wrote is the run's log, never the failure the extractor reports.
+        if ('stderr' in failed && failed.stderr instanceof Uint8Array) process.stderr.write(failed.stderr)
+        throw new Error(`git exited with exit code ${status}`, {cause: error})
+      }
+      throw new Error('Could not start git, which reading the revision needs', {cause: error})
+    }
+    let text: string
+    try {
+      text = new TextDecoder('utf-8', {fatal: true}).decode(listing)
+    } catch {
+      throw new Error('Git tree paths are not UTF-8')
+    }
+    const entries = new Map<string, Entry>()
+    for (const line of text.split('\0')) {
+      if (!line) continue
+      const tab = line.indexOf('\t')
+      const parts = line.slice(0, Math.max(tab, 0)).split(/\s+/u)
+      if (tab < 0 || parts.length !== TREE_FIELDS) throw new Error('Invalid Git tree entry')
+      const [mode = '', kind = '', blob = ''] = parts
+      const name = line.slice(tab + 1)
+      if (kind !== 'blob' || !FILE_MODES.has(mode) || (process.platform === 'win32' && windowsCantName(name))) continue
+      entries.set(name, {mode, blob})
+    }
+    return entries
+  }
+
+  /** The tree's files, repository-relative, in byte order. */
+  files(): string[] {
+    return [...this.#entries.keys()].toSorted((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+  }
+
+  /** The bytes of the regular file `relative` (repository-relative), at most `limit`; a symbolic link is refused. */
+  read(relative: string, limit: number): Uint8Array {
+    const entry = this.#entries.get(relative)
+    if (!entry) throw new Error(`Cannot open extractor input ${relative}`)
+    if (entry.mode === SYMLINK) throw new Error(`Not a regular file: ${relative}`)
+    try {
+      this.#batch ??= new Batch(this.directory, this.tree)
+      return this.#batch.read(entry.blob, limit)
+    } catch (error) {
+      throw new Error(`Cannot read extractor input ${relative}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
+    }
+  }
+}

@@ -27,9 +27,10 @@ pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/
 /// extractors.
 ///
 /// These extractors examine Node projects, so they use the project's own Node.js
-/// (`node` on PATH) and its own installed `typescript` package, resolved
-/// from the repository checkout. The helper itself is one self-contained file that
-/// needs nothing else; Projections never installs packages.
+/// (`node` on PATH) and, those that load the project's code, its own installed `typescript` package, resolved
+/// from the repository checkout. A built-in that only reads files runs without a checkout, on a commit read from Git
+/// objects too. The helper itself is one self-contained file that needs nothing else; Projections never installs
+/// packages.
 pub fn node_helper(cx: &Context) -> Result<Value> {
     node_helper_with(cx, cx.request())
 }
@@ -67,7 +68,10 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     }
-    let checkout = cx.checkout()?;
+    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
+    // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
+    // without it.
+    let checkout = cx.checkout().ok();
     let request = serde_json::to_string(request)?;
     ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
     let mut argv = Vec::new();
@@ -78,7 +82,8 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     {
         argv.push(format!("--max-old-space-size={heap}"));
     }
-    argv.extend([helper.to_string_lossy().into_owned(), id, checkout.to_string_lossy().into_owned()]);
+    argv.extend([helper.to_string_lossy().into_owned(), id]);
+    argv.extend(checkout.map(|checkout| checkout.to_string_lossy().into_owned()));
     if let Some(only) = only {
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }

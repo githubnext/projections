@@ -76,3 +76,25 @@ test('a change below the viewport is out of view; scrolled to, it shows', async 
   expect(scrolled.changes).toEqual({count: 1, inView: 1})
   expect(scrolled.scroll.top, 'the page scrolled down').toBeGreaterThan(0)
 })
+
+test('a change in a zoomable canvas that a box round the canvas clips is out of view', async ({page: target}) => {
+  const clipped = `<div style="height: 100px; overflow: hidden">
+    <div data-zoom="1" style="height: 400px; overflow: auto">
+      <div data-entity-id="a" style="height: 200px">a</div>
+      <div data-entity-id="b" data-change="modified" style="height: 30px">b</div>
+    </div>
+  </div>`
+  const [canvas] = (await measure(target, clipped)).canvases
+  expect(canvas?.changes).toEqual({count: 1, inView: 0, whole: 0})
+})
+
+test('a body that scrolls itself, scrolled away from its start, is reported', async ({page: target}) => {
+  const tall = `<div data-entity-id="a" style="height: 2000px">a</div>`
+  const measured = await measure(
+    target,
+    tall,
+    "document.documentElement.style.cssText = 'height: 100%; overflow: hidden'; document.body.style.cssText = 'height: 100%; overflow: auto'; document.body.scrollTop = 300",
+  )
+  expect(measured.scroll).toEqual({top: 0, left: 0})
+  expect(measured.scrolled).toEqual([expect.stringMatching(/^body.* scrolled to \[0, 300\]$/u)])
+})

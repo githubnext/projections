@@ -74,7 +74,16 @@ fn built_in(definition: &Value) -> Option<&str> {
     }
     let command = definition["extractor"]["command"].as_array()?;
     let at = command.iter().position(|argument| argument == ENTRYPOINT)?;
-    command.get(at + 1)?.as_str()
+    let mut arguments = command[at + 1..].iter().filter_map(Value::as_str);
+    // The entrypoint's options may come before its ID: `--helpers <dir>`, `--cache-dir <dir>` and `--warned`.
+    while let Some(argument) = arguments.next() {
+        if matches!(argument, "--helpers" | "--cache-dir") {
+            arguments.next();
+        } else if !argument.starts_with('-') {
+            return Some(argument);
+        }
+    }
+    None
 }
 
 /// Says once per process, when `definition` runs a built-in whose extractor moved to its ecosystem's registry, that
@@ -104,4 +113,41 @@ pub fn collect(root: &Path, definition: &Value, runner: &Runner) -> Result<Value
     let argv = command(runner, id)?;
     let extraction = runner.run_extractor(definition, &argv, root, root)?;
     crate::engine("normalize", json!({"extraction":extraction}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::built_in;
+    use serde_json::json;
+
+    #[test]
+    fn a_definition_runs_a_built_in_by_name_or_through_the_entrypoint_whatever_its_options() {
+        assert_eq!(built_in(&json!({"extractor": "efcore-schema"})), Some("efcore-schema"));
+        for command in [
+            json!(["projections", "__extract", "efcore-schema"]),
+            json!(["projections", "__extract", "--cache-dir", "/tmp/cache", "efcore-schema"]),
+            json!([
+                "projections",
+                "__extract",
+                "--helpers",
+                "/opt/helpers",
+                "--warned",
+                "efcore-schema",
+                "--cache-dir",
+                "x"
+            ]),
+            json!(["projections", "__extract", "--cache-dir=/tmp/cache", "efcore-schema"]),
+        ] {
+            assert_eq!(
+                built_in(&json!({"extractor": {"command": command}})),
+                Some("efcore-schema"),
+                "{command}"
+            );
+        }
+        assert_eq!(built_in(&json!({"extractor": {"command": ["node", "extract.mjs"]}})), None);
+        assert_eq!(
+            built_in(&json!({"extractor": {"command": ["projections", "__extract", "--cache-dir", "x"]}})),
+            None
+        );
+    }
 }

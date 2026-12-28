@@ -4,6 +4,7 @@ import {code, escape, slash, sourceExtension} from './model.js'
 import {ambientTypes, defaults, scopeToEntries, type Configuration} from './scope.js'
 import type {Unresolved} from './unresolved.js'
 import {missingModules, type MissingModule} from './missing.js'
+import {missingAmbientTypes} from './ambient.js'
 import type {SourceFiles} from './files.js'
 import type {Hosts} from './hosts.js'
 import {ExtractorError, type Diagnostic} from '../report.js'
@@ -151,7 +152,13 @@ export async function buildPrograms(
   adopt = false,
   only?: string,
   check = true,
-): Promise<{programs: ts.Program[]; errors: ts.Diagnostic[]; roots: string[]; ownRoots: string[]}> {
+): Promise<{
+  programs: ts.Program[]
+  errors: ts.Diagnostic[]
+  roots: string[]
+  ownRoots: string[]
+  missingAmbient: Map<ts.Program, readonly string[]>
+}> {
   // Read alone (`--only`), every selected tsconfig is still parsed, so origins, owners and adoption are the group's,
   // but only the programs that tsconfig is the origin of are built: the others are what ran out of memory.
   const origin = only === undefined ? undefined : path.resolve(files.root, only)
@@ -163,10 +170,14 @@ export async function buildPrograms(
   const parsed = new Map<string, Map<string, ts.SourceFile>>()
   let programs: ts.Program[] = []
   let diagnostics: ts.Diagnostic[] = []
+  // Each program's compiler host, and, syntax first, the ambient types it lacks (see `missingAmbientTypes`).
+  const compilerHosts = new Map<ts.Program, ts.CompilerHost>()
+  let missingAmbient = new Map<ts.Program, readonly string[]>()
   let settled = false
   for (let iteration = 0; iteration < MAX_RESOLUTION_PASSES; iteration++) {
     files.clearRequests()
     diagnostics = []
+    compilerHosts.clear()
     const all = configurations(files, hosts, configs, entryFiles, diagnostics, owners, adopt).filter(
       configuration => configuration.roots.length,
     )
@@ -185,14 +196,23 @@ export async function buildPrograms(
       // A narrowed program keeps the ambient type packages its tsconfig's full program loads; that one is only
       // resolved, never checked.
       const ambientRoots = configuration.full ? ambientTypes(build(configuration.full), configuration.roots) : []
-      return build([...configuration.roots, ...ambientRoots])
+      const program = build([...configuration.roots, ...ambientRoots])
+      compilerHosts.set(program, host)
+      return program
     })
     if (await files.loadRequested()) continue
     // Checking is the expensive step, so it runs only once resolution has settled.
     // Should it ever consult a file resolution missed, the pass simply repeats.
+    missingAmbient = new Map()
     for (const program of programs) {
       diagnostics.push(...program.getOptionsDiagnostics(), ...program.getGlobalDiagnostics(), ...program.getSyntacticDiagnostics())
       if (check) diagnostics.push(...program.getSemanticDiagnostics())
+      // Syntax first, what's missing is marked where it reaches the API; it may read manifests not yet loaded.
+      const host = compilerHosts.get(program)
+      if (!check && host) {
+        const ambientFiles = {root: files.root, within: (file: string) => files.within(file), lookup: hosts.lookup}
+        missingAmbient.set(program, missingAmbientTypes(program, host, ambientFiles))
+      }
     }
     if (!(await files.loadRequested())) {
       settled = true
@@ -203,7 +223,13 @@ export async function buildPrograms(
     throw new Error('TypeScript module/config resolution exceeded 64 passes; simplify `inputs.tsconfigs` or check dependency cycles')
   }
   // Errors are judged once the public API is known: those in its declarations fail it (`analysisFailure`).
-  return {programs, errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error), roots, ownRoots}
+  return {
+    programs,
+    errors: diagnostics.filter(diagnostic => diagnostic.category === ts.DiagnosticCategory.Error),
+    roots,
+    ownRoots,
+    missingAmbient,
+  }
 }
 
 /** Unresolved types, each placed relative to the repository (a file outside it by its name), in order of where. */

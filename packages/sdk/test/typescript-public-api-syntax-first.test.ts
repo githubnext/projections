@@ -3,6 +3,7 @@ import test from 'node:test'
 import {ANALYSIS, type Extraction, UNRESOLVED_FACT} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 import {FIXTURES, type Outcome} from './typescript-public-api/syntax-first.ts'
 import {REVIEW_FIXTURES} from './typescript-public-api/syntax-first-review.ts'
+import {AMBIENT_FIXTURES} from './typescript-public-api/syntax-first-ambient.ts'
 import {afterPackage, extracted, lendingCheckout, repositoryCheckout} from './typescript-public-api/syntax-first-context.ts'
 
 /** The most a fixture's two extractions may take: far more than any does, far less than an exponential one. */
@@ -41,7 +42,7 @@ function marks(extraction: Extraction): Record<string, unknown> {
   )
 }
 
-for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES]) {
+for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES, ...AMBIENT_FIXTURES]) {
   // A bounded run: the nested-types fixture took minutes when every expansion was rendered again (seconds now).
   test(`syntax first: ${fixture.title} (${fixture.id})`, {timeout: FIXTURE_TIMEOUT_MS}, async t => {
     const {lent} = fixture

@@ -183,7 +183,7 @@ it's used.
 On the branch `ts-api-syntax-first` of this repository. The default composition
 and the default analysis are unchanged; syntax first is
 `extract(context, compose, {mode: ANALYSIS.syntaxFirst})`, or
-`main(compose, {mode: ANALYSIS.syntaxFirst})` for a custom extractor.
+`run(compose, {mode: ANALYSIS.syntaxFirst})` for a custom extractor.
 
 - **No whole-program check.** `projectFor(…, {check: false})` builds the same
   programs and collects only their options, global and syntax diagnostics; the
@@ -577,6 +577,7 @@ isn't in the package's tsconfig program (see the first run, above).
 
 - Ambient types that aren't installed (no `@types/node`) still remove what they
   add without a mark: Node's `Error` statics, 9 entities in hono and 47 in zod.
+  (Marked since: see [Ambient types](#ambient-types).)
 - The limitation that lists TypeScript's errors says a missing `types` entry
   (TS2688) doesn't reach the API, while declarations naming `Buffer` are marked
   because of it.
@@ -701,6 +702,99 @@ accepts what didn't resolve (#1667's exception, implicit `any`). So a comparison
 across the switch is read the same way on both sides, or classified knowing
 which analysis read each.
 
+## Ambient types
+
+An ambient types package adds to the globals rather than exporting names:
+`@types/node` adds `captureStackTrace`, `prepareStackTrace` and
+`stackTraceLimit` to `ErrorConstructor`, so every class that extends `Error` has
+them as statics. When it isn't installed, they are simply absent, and no name
+anywhere fails to resolve, so nothing was marked: the state machine library's
+bare extraction had 88 entities, not 91, and a comparison with an extraction
+that had them called the three removed, breaking, which
+[0043](../../.decisions/0043-public-api-fidelity.md) rules out. Syntax first now
+marks it, as it marks a base that didn't resolve
+([`ambient.ts`](../../packages/extractors/typescript-support/src/typescript/ambient.ts),
+[`bases.ts`](../../packages/extractors/typescript-support/src/typescript/bases.ts)):
+
+- **What's missing.** For each program, the ambient types it asks for that
+  aren't there: its tsconfig's `types` that don't resolve (`TS2688`); without
+  `types` or `typeRoots`, the `@types` packages the manifests from its tsconfig
+  up to the repository's root declare that TypeScript doesn't find installed
+  (TypeScript would include each once installed, and reports nothing when one
+  isn't); and its files' `/// <reference types>` and `/// <reference lib>` that
+  don't resolve. Each is named as TypeScript asks for it: `types "node"`,
+  `lib "dom"`.
+- **What it reaches.** While something is missing, a class or interface whose
+  bases, through every type they name in turn, reach a global that another file
+  can add to (an interface, class, enum, namespace or variable declared in a
+  script, a library file or `declare global`, such as `Error` or `PromiseLike`)
+  is marked with each missing name where it names that global
+  (`contract.native.unresolved`), and records them as incomplete
+  (`contract.native.incomplete`). A global type alias (`Readonly`, `Record`) or
+  function can't be added to, so it is looked through, as any other alias is; a
+  declaration whose bases reach no global isn't marked. Nothing is marked when
+  nothing is missing.
+- **How it compares.** No rule changes: `api-compatibility` already calls a
+  member on one side only `unknown` when its container's other side is
+  incomplete, and a modified declaration marked on either side `unknown` unless
+  a finding is breaking.
+
+Proved with
+[`syntax-first-ambient.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-ambient.ts),
+a hand-written package whose `FixtureError extends Error`,
+`Failure extends Error`, and `Frozen extends Readonly<Options>` beside
+declarations that reach no global, with a hand-written `@types/node` that adds
+two statics to `ErrorConstructor`, each read from a checkout that lends nothing
+but `typescript`. Each of these failed before the change:
+
+<!-- prettier-ignore -->
+| Case | Before | After |
+|---|---|---|
+| `types: ["node"]`, not installed (`listed-ambient-types-not-installed`) | 22 entities, none marked | 22 entities; `FixtureError` and `Failure` marked `types "node"` |
+| `@types/node` in `devDependencies`, not installed (`declared-ambient-types-not-installed`) | 22 entities, none marked (checked extracts the same, unmarked) | The same two marked |
+| Compared, installed to not, either way (`listed-` and `declared-ambient-types-go-missing`) | The two statics breaking, removed | `FixtureError`, `Failure` and the two statics `unknown` |
+| Compared, not installed on both sides, members removed (`members-removed-without-ambient-types`) | `FixtureError`'s `code` breaking | `code` `unknown` (the package could add it to `Error`); `Options`'s and `Frozen`'s `name` still breaking |
+
+With the package installed, it draws 24 entities and marks none
+(`ambient-types-installed`).
+
+**Measured** with `--bare` on this repository's targets at the merge of `main`
+(`2641edddc`), and compared with the same revision read with the working tree's
+packages lent:
+
+- The state machine library still draws 88 entities bare (91 through the
+  pattern), and now marks one: `ExplorationError`, with `types "node"` and
+  `types "react"` (both declared, neither installed). Compared with the lent
+  extraction's 91, its three statics are `unknown`, and so is the class; nothing
+  is breaking. All four revisions measure the same.
+- The SDK marks the six classes it exports that extend `Error` (two at earlier
+  revisions), and the comparison with the lent extraction calls every one of the
+  236 entities only the lent one has `unknown`, their 18 statics included; none
+  is removed. Before global aliases were looked through, it also marked 18
+  interfaces built from `Readonly<…>` and `Record<…>`, which can't be affected.
+- The renderer kit reaches no global, so nothing more is marked.
+- Lent, with everything installed, nothing is missing, and no revision or
+  fixture is marked for it.
+
+**Still not marked:**
+
+- A missing package that augments a module rather than the globals
+  (`declare module "express" { interface Request { … } }`), or a missing
+  dependency's own augmentation of another: nothing says which module it would
+  have added to.
+- Overloads a missing package adds to a member a global already has: the member
+  is drawn on both sides, with different signatures, and compared as declared.
+- An inferred type that depends on what a missing package declares
+  (`setTimeout`'s return type is `NodeJS.Timeout` with `@types/node` and
+  `number` with the DOM's alone), where the name still resolves.
+- The checked analysis: a manifest's missing `@types` isn't an error to it, so
+  it extracts without the statics and without a mark, as it always has.
+
+The marks are deliberately broad in one way: every missing package is named on
+every declaration that reaches a global, whether or not it adds to that global
+(`types "react"` on `ExplorationError`), since what a package that isn't there
+adds can't be read.
+
 ## What we lose
 
 - **Inferred types in code that doesn't type-check** print as `<unresolved>` and
@@ -712,12 +806,14 @@ which analysis read each.
 - **What an unresolved name stands for isn't seen.** When both sides mark `Hono`
   and write it the same way, a change inside `Hono` shows nowhere. That is the
   limitation #1667 already states for its case; the limitation names the types.
-- **Ambient types that aren't installed** remove what they add, without a mark.
-  Without `@types/node`, Node's `Error.captureStackTrace` isn't a static of a
-  class that extends `Error`: the state machine library's bare extraction has 88
-  entities, not 91. The missing `types` entry (`TS2688`) is a limitation, but
-  the three entities are simply absent, and a comparison with an extraction that
-  had them shows them removed. See the open questions.
+- **What ambient types that aren't installed add** isn't drawn: without
+  `@types/node`, Node's `Error.captureStackTrace` isn't a static of a class that
+  extends `Error`, so the state machine library's bare extraction has 88
+  entities, not 91. The class is marked with what's missing (`types "node"`) and
+  records it as incomplete, so a comparison calls the three `unknown`, never
+  removed (see [Ambient types](#ambient-types), which lists what is still
+  unmarked: a module augmentation, overloads on an existing member, an inferred
+  type).
 - **Members inherited from an unresolved base** aren't drawn; the class is
   marked, and records the bases (`contract.native.incomplete`), so a comparison
   calls a member on one side only `unknown` rather than removed or added (see
@@ -833,10 +929,14 @@ no deprecation period before 1.0.
 
 ## Open questions
 
-- **Ambient types.** Should a `types` entry that isn't installed (`TS2688`)
-  still fail the extraction, since it silently removes members rather than
-  leaving a name to mark? Or mark every declaration whose type reaches a global
-  the entry would have declared?
+- **Ambient types.** Marked, not failed (see [Ambient types](#ambient-types)):
+  every class or interface whose bases reach a global is marked while something
+  ambient is missing. Should the mark be narrower when a package's own
+  declarations are known elsewhere (a lockfile, a previous extraction), and
+  should a missing package that augments modules (`declare module "…"`) mark
+  every declaration that reaches an interface it could merge with? And should
+  the checked analysis, which extracts without the statics when a manifest's
+  `@types` isn't installed, mark it too?
 - **Should type errors in declarations still be visible?** A team may want an
   extraction to fail when the API doesn't type-check, as a check. Options: keep
   the checked analysis as an input, or record a declaration's own errors (not

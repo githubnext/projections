@@ -171,7 +171,16 @@ export async function projectFor(
   }
   const libraries = await readLibraries()
   const hosts = createHosts(files, libraries)
-  const {programs, errors, roots, ownRoots} = await buildPrograms(files, hosts, configs, entryFiles, owners, adopt, requested.only, check)
+  const {programs, errors, roots, ownRoots, missingAmbient} = await buildPrograms(
+    files,
+    hosts,
+    configs,
+    entryFiles,
+    owners,
+    adopt,
+    requested.only,
+    check,
+  )
   // The group's packages, chosen from all its roots, of those the programs built own.
   const packages = apiPackages(files, ownRoots, entryFiles, configs, roots)
   // Without entry points, the API packages found, not the stand-in for the repository root `apiPackages` adds when none
@@ -186,5 +195,6 @@ export async function projectFor(
     errors,
     sources: programSources(files, programs),
     libraries: native(libraries.directory),
+    missingAmbient,
   }
 }

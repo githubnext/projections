@@ -233,12 +233,14 @@ real difference: a type resolved on one side and not the other.
 
 Beside the mark, syntax first records what it leaves uncertain:
 `contract.native.incomplete`, the bases a class's or interface's members come
-from that didn't resolve, so a member it lacks may still be inherited; and
-`contract.native.origins`, where an export that didn't resolve comes from (the
-name it asks a module for, the module, the files and whether it is type-only),
-so changing what it asks for is a change under the same public name. Neither is
-a change on one side only, as `printed` isn't: an extraction from before they
-were recorded says nothing about them.
+from that didn't resolve, or the ambient types that aren't installed when its
+bases reach a global they may add to (`types "node"` for `extends Error`), so a
+member it lacks may still be inherited; and `contract.native.origins`, where an
+export that didn't resolve comes from (the name it asks a module for, the
+module, the files and whether it is type-only), so changing what it asks for is
+a change under the same public name. Neither is a change on one side only, as
+`printed` isn't: an extraction from before they were recorded says nothing about
+them.
 
 ## Each ecosystem's rules
 

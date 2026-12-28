@@ -26,6 +26,8 @@ export interface Comparison {
    * evidence on one side only says nothing.
    */
   readonly older?: readonly string[]
+  /** Files of the checkout that lends both sides their `node_modules` where they have none; the repository's by default. */
+  readonly lent?: Files
   /** Every entity that changed, by its ID after the package (`.:Box:instance:id`), with its level: nothing else changes. */
   readonly changes: Readonly<Record<string, Level>>
 }

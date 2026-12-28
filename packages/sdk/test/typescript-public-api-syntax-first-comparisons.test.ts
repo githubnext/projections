@@ -4,7 +4,8 @@ import test from 'node:test'
 import {createRulesRuntime} from '@githubnext/projections-comparator-runtime'
 import {ANALYSIS, type Extraction, type Json} from '@githubnext/projections-sdk/extractors/typescript-public-api'
 import {COMPARISONS} from './typescript-public-api/syntax-first-review.ts'
-import {afterPackage, extracted} from './typescript-public-api/syntax-first-context.ts'
+import {AMBIENT_COMPARISONS} from './typescript-public-api/syntax-first-ambient.ts'
+import {afterPackage, extracted, lendingCheckout, repositoryCheckout} from './typescript-public-api/syntax-first-context.ts'
 
 const runtime = createRulesRuntime()
 const rules = new Uint8Array(
@@ -53,10 +54,12 @@ async function levels(before: Extraction, after: Extraction): Promise<Record<str
   )
 }
 
-for (const comparison of COMPARISONS) {
+for (const comparison of [...COMPARISONS, ...AMBIENT_COMPARISONS]) {
   for (const mode of comparison.modes ?? [ANALYSIS.syntaxFirst]) {
     test(`syntax first, compared: ${comparison.title} (${comparison.id}, ${mode})`, {timeout: COMPARISON_TIMEOUT_MS}, async t => {
-      const read = (files: typeof comparison.before) => extracted(t, comparison.id, files, comparison.inputs, mode)
+      const {lent} = comparison
+      const checkout = lent === undefined ? repositoryCheckout : lendingCheckout(t, comparison.id, lent)
+      const read = (files: typeof comparison.before) => extracted(t, comparison.id, files, comparison.inputs, mode, checkout)
       const [before, after] = await Promise.all([read(comparison.before), read(comparison.after)])
       if (before instanceof Error) throw before
       if (after instanceof Error) throw after

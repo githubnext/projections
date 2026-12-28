@@ -1,8 +1,9 @@
 // Syntax first, what an entry point exports that would otherwise be lost without a mark: an `export * from` a module that
-// didn't resolve, whose names no one can list, and a class or interface whose bases reach a type that didn't resolve,
-// whose members are then missing (docs/design/typescript-public-api-syntax-first.md).
+// didn't resolve, whose names no one can list, and a class or interface whose bases reach a type that didn't resolve, or
+// a global while ambient types aren't installed, whose members are then missing
+// (docs/design/typescript-public-api-syntax-first.md).
 import type * as TypeScript from 'typescript'
-import {id, unresolvedBases, type Entry, type Unresolved} from '@githubnext/projections-typescript-support/api'
+import {ambientBases, id, unresolvedBases, type Entry, type Unresolved} from '@githubnext/projections-typescript-support/api'
 import {NAMESPACE, type Api, type Export} from './api.ts'
 import {ANALYSIS} from './analysis.ts'
 
@@ -66,12 +67,17 @@ function starExport(
 
 /**
  * Syntax first, the types that didn't resolve a class's or interface's bases reach beyond its own `extends`, whose
- * members are then missing with nothing else to say so (see `unresolvedBases`). Checked, none: those fail it.
+ * members are then missing with nothing else to say so (see `unresolvedBases`), and, while its program lacks ambient
+ * types (`types "node"`), each where its bases reach a global they may add members to (see `ambientBases`). Checked,
+ * none: those fail it.
  */
 export function distantBases(api: Api, checker: TypeScript.TypeChecker, symbol: TypeScript.Symbol): readonly Unresolved[] {
   const ts = api.analysis.compiler
   if (api.analysis.mode !== ANALYSIS.syntaxFirst || !(symbol.flags & (ts.SymbolFlags.Class | ts.SymbolFlags.Interface))) return []
-  else return unresolvedBases(checker, symbol)
+  const {missingAmbient, programs} = api.analysis.project
+  const program = programs.find(item => item.getTypeChecker() === checker)
+  const missing = (program && missingAmbient?.get(program)) ?? []
+  return [...unresolvedBases(checker, symbol), ...ambientBases(checker, symbol, missing)]
 }
 
 /** The contract fact (in `contract.native`) naming the bases a declaration's members come from that didn't resolve. */

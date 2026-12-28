@@ -18,7 +18,7 @@
 // temporary directory, as the runner materializes one, and its `node_modules` are read from the repository's working
 // tree (lent, as the runner lends them), or, with `--bare`, from a directory that has `typescript` alone, as a revision
 // whose dependencies nobody installed. `--fixtures` adds the synthetic fixtures
-// (packages/sdk/test/typescript-public-api/syntax-first.ts and syntax-first-review.ts). Build the SDK first
+// (packages/sdk/test/typescript-public-api/syntax-first.ts, syntax-first-review.ts and syntax-first-ambient.ts). Build the SDK first
 // (`npm run tools -- build packages/sdk`).
 //
 // Each analysis runs in a child process of its own, so its time and memory are its own. Nothing here touches the
@@ -34,6 +34,7 @@ const script = fileURLToPath(import.meta.url)
 const repositoryRoot = path.resolve(path.dirname(script), '../..')
 const fixturesModule = path.join(repositoryRoot, 'packages/sdk/test/typescript-public-api/syntax-first.ts')
 const reviewModule = path.join(repositoryRoot, 'packages/sdk/test/typescript-public-api/syntax-first-review.ts')
+const ambientModule = path.join(repositoryRoot, 'packages/sdk/test/typescript-public-api/syntax-first-ambient.ts')
 const comparatorFile = path.join(repositoryRoot, 'packages/comparators/api-compatibility/api-compatibility.comparator.yaml')
 const MODES = ['checked', 'syntax-first']
 /** Bytes in a mebibyte, for peak memory, which `process.resourceUsage` gives in kibibytes. */
@@ -95,7 +96,8 @@ async function main(argv) {
     if (fixtures) {
       const {FIXTURES} = await import(pathToFileURL(fixturesModule).href)
       const {REVIEW_FIXTURES} = await import(pathToFileURL(reviewModule).href)
-      for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES]) rows.push(await measureFixture(scratch, fixture))
+      const {AMBIENT_FIXTURES} = await import(pathToFileURL(ambientModule).href)
+      for (const fixture of [...FIXTURES, ...REVIEW_FIXTURES, ...AMBIENT_FIXTURES]) rows.push(await measureFixture(scratch, fixture))
     }
   } finally {
     rmSync(scratch, {recursive: true, force: true})

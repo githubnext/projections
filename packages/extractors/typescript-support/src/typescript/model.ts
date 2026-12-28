@@ -24,6 +24,8 @@ export interface Project {
   sources: {source: ts.SourceFile; checker: ts.TypeChecker}[]
   /** The compiler's declaration library directory. */
   libraries: string
+  /** Syntax first, the ambient types each program asks for that aren't there (`types "node"`; see `ambient.ts`). */
+  missingAmbient?: ReadonlyMap<ts.Program, readonly string[]>
 }
 export const sourceExtension = /\.[cm]?[jt]sx?$/u
 /** Convert a native filesystem path to POSIX separators. */

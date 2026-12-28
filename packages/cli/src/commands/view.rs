@@ -366,7 +366,7 @@ async fn view_tool(root: &Path, command: ViewCommand) -> Result<()> {
                 input["fit"] = json!(true);
             }
             if let Some(color_mode) = color_mode {
-                input["theme"] = json!(color_mode.name());
+                input["colorMode"] = json!(color_mode.name());
             }
             for (key, value) in [
                 ("progress", progress.map(|value| json!(value))),

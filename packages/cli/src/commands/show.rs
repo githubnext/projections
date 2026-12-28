@@ -251,7 +251,7 @@ pub async fn show(directory: &Path, args: Show) -> Result<()> {
     let text = |value: &Value| {
         let mut text = render::extraction(value);
         for notice in &said {
-            text.push_str(&format!("\nNote: {notice}\n"));
+            text.push_str(&format!("\nNote: {}\n", render::printable(notice)));
         }
         text
     };

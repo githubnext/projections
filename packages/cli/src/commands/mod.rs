@@ -238,7 +238,7 @@ pub fn output(value: &Value, path: Option<&PathBuf>, maximum: usize) -> Result<(
 fn present(value: &Value, format: &Format, text: impl FnOnce() -> String, notices: &[String]) -> Result<()> {
     if format.json || format.output.is_some() {
         for notice in notices {
-            eprintln!("projections: note: {notice}");
+            eprintln!("projections: note: {}", crate::render::printable(notice));
         }
         output(value, format.output.as_ref(), crate::artifact::MAX_DOCUMENT_BYTES)
     } else {

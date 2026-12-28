@@ -228,10 +228,12 @@ measures with a generated table instead of counting characters:
   which the prototype's widths matched to 0.1 px) over a corpus of fixture
   labels and fails past half a pixel; SVG text drawn with a feature the table
   lacks fails a check.
-- `textWidth(text, {font, weight, size})` sums advances and pairs. It is
-  synchronous and the same in the browser, a worker, Node tests and the CLI's
-  snapshots, before any font has loaded, so PNG baselines and layouts don't
-  depend on timing.
+- `textWidth(text, {font, weight, size, numbers})` sums the advances and pairs
+  of the table its options select: `numbers` is `'proportional'` (the default)
+  or `'tabular'`, matching where the text is drawn with `tabular-nums` (a card's
+  detail, `.node-detail`), which has its own table. It is synchronous and the
+  same in the browser, a worker, Node tests and the CLI's snapshots, before any
+  font has loaded, so PNG baselines and layouts don't depend on timing.
 - Size: Projector Sans has about 5,400 kerning pairs per weight (45 KB, 18 KB
   gzipped); Projector Mono has none (under 1 KB). Pairs could be stored by class
   to shrink it further.

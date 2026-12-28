@@ -68,9 +68,11 @@ widths holds.
 - An unchanged chip may still cut a word with an ellipsis (a density cut). A
   changed value is never cut in HTML, except a hash, which keeps where its sides
   differ.
-- The renderer checks' `text-breaks` measure accepts a break inside a word only
-  where the word is wider than its whole line, so a necessary last resort passes
-  and an avoidable split still fails.
+- The renderer checks' `text-breaks` measure reads each text's kind (0078): a
+  break the kind allows passes (between any two graphemes of a pattern, at a
+  hump inside a name's long segment), and a break the kind forbids passes only
+  as the last resort, where the word is wider than its whole line, so an
+  avoidable split still fails.
 
 ## Rejected alternatives
 

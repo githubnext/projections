@@ -107,8 +107,8 @@ guessing from what text looks like.
   their preference, from one function (`textKindBreaks`).
 - The changed-value run breaks of
   [#1741](https://github.com/githubnext/projections/pull/1741) (`runBreaks`) are
-  not needed: a changed value is never cut in HTML, whatever its kind, and a
-  pattern breaks anywhere.
+  not needed: a changed value is never cut in HTML, except a hash, which is cut
+  keeping where its two sides differ (0080), and a pattern breaks anywhere.
 - The hash rule's cut keeps the hash's end as well as its start.
 - The [design](../docs/design/proposals/text-kinds.md) lists every piece this
   replaces, and what stays as it is.

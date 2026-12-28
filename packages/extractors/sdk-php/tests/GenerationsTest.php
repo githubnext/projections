@@ -51,6 +51,7 @@ final class GenerationsTest
         Assert::same(1.0e308, ExactNumber::parse('1e+308'));
         Assert::same('18446744073709551615', ExactNumber::parse('18446744073709551615')?->text);
         Assert::same('1e+400', ExactNumber::parse('1e+400')?->text);
+        Assert::same('1e-400', ExactNumber::parse('1e-400')?->text);
         Assert::same('1.00000000000000000001e+20', ExactNumber::parse('1.00000000000000000001e+20')?->text);
         Assert::same(null, ExactNumber::parse('007'));
         Assert::same(null, ExactNumber::parse('1E+20'));

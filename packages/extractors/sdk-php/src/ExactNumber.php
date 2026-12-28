@@ -65,7 +65,10 @@ final class ExactNumber implements \JsonSerializable
         } elseif (preg_match(self::DOUBLE, $text) === 1) {
             $float = (float) $text;
 
-            return is_finite($float) && self::exponential($float) === $text ? $float : new self($text);
+            // A text past a float's range either way (`1e+400`, or `1e-400`, which underflows to zero) is held as given.
+            $written = is_finite($float) && $float !== 0.0 && self::exponential($float) === $text;
+
+            return $written ? $float : new self($text);
         } else {
             return null;
         }

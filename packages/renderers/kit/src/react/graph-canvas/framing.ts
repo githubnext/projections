@@ -397,7 +397,8 @@ function uncutStart(
       // A card cut at the view's leading edge costs twice its weight; one cut at its trailing edge, its weight.
       const cutCost = (start: number, end: number, weight: number, value: number) => {
         if (cut(start, end, value)) return 2 * weight
-        return cut(start, end, value + width) ? weight : 0
+        else if (cut(start, end, value + width)) return weight
+        else return 0
       }
       const cuts = (value: number) => cards.reduce((cost, [start, end, weight]) => cost + cutCost(start, end, weight, value), 0)
       // A changed card the opening shows whole, clear of the host's bands, stays so: no edge is worth losing a change.

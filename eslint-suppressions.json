@@ -4503,10 +4503,10 @@
   },
   "packages/renderers/testing/src/checks/frame/opening.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
+      "count": 2
     },
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/renderers/testing/src/checks/frame/summary-figures.ts": {

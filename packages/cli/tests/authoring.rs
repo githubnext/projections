@@ -1826,6 +1826,23 @@ fn a_deprecated_built_in_name_still_runs_and_warns_naming_its_package() {
     let warning = projections_cli::extractors::deprecation("efcore-schema").unwrap();
     assert!(warning.contains("GitHubNext.Projections.Extractors.EfCore"), "{warning}");
     assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+    // A run the cache answers stands for a run of the name too, and so does one through the entrypoint.
+    let output = cli(root, &["show", "-p", "database", "--json"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
+    fs::write(
+        root.join(".github/projections/database/projection.json"),
+        json!({"id": "database", "title": "Database", "renderer": "database", "inputs": {"snapshot": "exports/schema.json"},
+            "extractor": {"command": [env!("CARGO_BIN_EXE_projections"), "__extract", "efcore-schema"]}})
+        .to_string(),
+    )
+    .unwrap();
+    git(root, &["commit", "--quiet", "-am", "Run it through the entrypoint"]);
+    let output = cli(root, &["show", "-p", "database", "--json", "--trust"]);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(output.status.success(), "{stderr}");
+    assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
 }
 
 #[test]
@@ -3560,11 +3577,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         preview.contains("Would create .github/projections/github-actions-jobs/projection.json"),
         "{preview}"
     );
-    // So is one that reads a .NET project or a TypeScript configuration (the root one when unset).
-    for (id, extractor, inputs) in [
-        ("lib-api", "dotnet-public-api", r#"{"project": "src/Lib/Lib.csproj"}"#),
-        ("sdk-api", "typescript-public-api", r#"{"tsconfig": "packages/sdk/tsconfig.json"}"#),
-    ] {
+    // So is one that reads a TypeScript configuration (the root one when unset).
+    for (id, extractor, inputs) in [("sdk-api", "typescript-public-api", r#"{"tsconfig": "packages/sdk/tsconfig.json"}"#)] {
         fs::write(
             root.join(format!(".github/projections/{id}.json")),
             format!(r#"{{"id": "{id}", "title": "{id}", "extractor": "{extractor}", "renderer": "api", "inputs": {inputs}}}"#),
@@ -3576,37 +3590,26 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
             "{preview}"
         );
     }
-    fs::write(
-        root.join(".github/projections/app-api.json"),
-        r#"{"id": "app-api", "title": "App API", "extractor": "dotnet-public-api", "renderer": "api", "inputs": {"project": "src/App/App.csproj"}}"#,
-    )
-    .unwrap();
+    // A deprecated name is never adopted: the refusal says what replaced it (decision 0103).
     let error = fail(cli(root, &["adopt", "dotnet-public-api", "--bookmarks", "0", "--dry-run"]));
-    assert!(error.contains("already adopted"), "{error}");
-    // Explore's own candidates match the same way: with a DbContext in its project and a root tsconfig.json present,
-    // so explore proposes efcore-schema and the TypeScript fallback, other projects' definitions don't block them.
-    fs::create_dir_all(root.join("src/App")).unwrap();
-    fs::write(root.join("src/App/App.csproj"), "<Project />\n").unwrap();
-    fs::write(root.join("src/App/AppDbContext.cs"), "class AppDbContext : DbContext {}\n").unwrap();
+    assert!(
+        error.contains("Not adopting a deprecated built-in") && error.contains("GitHubNext.Projections.Extractors.PublicApi"),
+        "{error}"
+    );
+    // Explore's own candidates match the same way: with a root tsconfig.json present, so explore proposes the
+    // TypeScript fallback, other programs' definitions don't block it.
     fs::write(root.join("tsconfig.json"), "{}\n").unwrap();
-    fs::write(
-        root.join(".github/projections/library.json"),
-        r#"{"id": "library", "title": "Library", "extractor": "efcore-schema", "renderer": "database", "inputs": {"project": "src/Lib/Lib.csproj"}}"#,
-    )
-    .unwrap();
     // A TypeScript definition with its own entrypoints is another program than the root tsconfig.json's.
     fs::write(
         root.join(".github/projections/cli-api.json"),
         r#"{"id": "cli-api", "title": "CLI API", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"entrypoints": ["src/cli.ts"]}}"#,
     )
     .unwrap();
-    for extractor in ["efcore-schema", "typescript-public-api"] {
-        let preview = succeed(cli(root, &["adopt", extractor, "--bookmarks", "0", "--dry-run"]));
-        assert!(
-            preview.contains(&format!("Would create .github/projections/{extractor}/projection.json")),
-            "{preview}"
-        );
-    }
+    let preview = succeed(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0", "--dry-run"]));
+    assert!(
+        preview.contains("Would create .github/projections/typescript-public-api/projection.json"),
+        "{preview}"
+    );
     // The root program, named as a list of configurations, is the one the template reads.
     fs::write(
         root.join(".github/projections/root-api.json"),

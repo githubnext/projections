@@ -13,9 +13,9 @@ registers no extractor itself. It holds two things:
   [`githubnext_projections_elixir`](../sdk-elixir/elixir/README.md), is already
   what [`ecto-schema`](../ecto-schema/README.md) reads with.
 - `program`, interim
-  ([0109](../../../.decisions/0109-elixir-extractors-bundled-until-hex.md)): the
-  bridge from a Rust built-in to its Elixir extractor, deleted when the Elixir
-  extractors publish to hex.pm and move out of the CLI.
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
+  the bridge from a Rust built-in to its Elixir extractor, deleted when the
+  Elixir extractors publish to hex.pm and move out of the CLI.
 
 ## Running an Elixir built-in's program
 

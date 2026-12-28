@@ -1,4 +1,4 @@
-//! Interim (`.decisions/0109-elixir-extractors-bundled-until-hex.md`): the bridge from a Rust built-in to its Elixir
+//! Interim (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its Elixir
 //! extractor, deleted when the Elixir extractors publish to hex.pm and move out of the CLI.
 //!
 //! An Elixir built-in is a program (`packages/extractors/sdk-elixir/cmd/<id>/main.exs`) composing its library's

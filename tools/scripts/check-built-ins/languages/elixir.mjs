@@ -1,7 +1,7 @@
 // The built-ins check's Elixir adapter: a library is a Mix project beside the Elixir SDK (`packages/extractors/sdk-elixir/
 // <library>`, its `mix.exs` and `lib`), read from source without Elixir. An entry is a built-in's program
 // (`sdk-elixir/cmd/<id>/main.exs`), composing its library, or its Rust crate. Interim, as the bridge that runs an Elixir
-// built-in is (.decisions/0109-elixir-extractors-bundled-until-hex.md), but for where its libraries live.
+// built-in is (.decisions/0102-built-ins-bundled-until-their-package-publishes.md), but for where its libraries live.
 import {escape, reachable} from '../bodies.mjs'
 import {elixirAliases, elixirCode, elixirFunctions, elixirModules, elixirReferences, elixirResolve, elixirSources} from '../elixir-code.mjs'
 import {elixirSdk} from '../names.mjs'

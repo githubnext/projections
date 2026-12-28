@@ -168,7 +168,7 @@ own that depends on the SDK, and their programs:
 - `cmd/<id>/main.exs`: each built-in's program, its library's default
   composition, which the CLI runs with the machine's Elixir until the libraries
   publish to hex.pm
-  ([0109](../../../.decisions/0109-elixir-extractors-bundled-until-hex.md)).
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 
 ## Building and testing
 

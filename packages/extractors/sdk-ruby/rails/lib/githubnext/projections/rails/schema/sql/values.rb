@@ -261,8 +261,9 @@ module GitHubNext
 
             # The JSON `literal` holds, as `serde_json` reads it, or the literal itself when it isn't JSON.
             def json(literal)
-              value = JSON.parse(literal, allow_nan: false, max_nesting: false)
-              finite(value) ? sized(value) : literal
+              value = sized(JSON.parse(literal, allow_nan: false, max_nesting: false))
+              # Sized after parsing, so an integer past a double's range, which serde_json refuses, is the literal too.
+              finite(value) ? value : literal
             rescue JSON::ParserError
               literal
             end

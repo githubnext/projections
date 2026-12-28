@@ -1,6 +1,7 @@
 import {expect, test, type Page} from '@playwright/test'
 import {build} from 'vite'
 import {fileURLToPath} from 'node:url'
+import {glideGhostLimit} from '../src/constants/glide-ghosts.js'
 
 /**
  * The page glide across a switch between Changes and All (`useScopeGlide`) never draws one run of text over another, at
@@ -227,12 +228,16 @@ test('a glide starts each row where it was when a layout fit resizes a row above
   }
 })
 
-test('a glide draws again only the rewrapping blocks the page shows, not those far out of sight', async ({page}) => {
-  await page.evaluate(() => globalThis.scopeCover.render(false, 3))
-  await switchHeld(page, true, 3)
+test('a glide draws again at most as many rewrapping blocks as it draws leaving, those in view first', async ({page}) => {
+  // As many notes below the view as the limit, and the one in view: one too many.
+  await page.evaluate(far => globalThis.scopeCover.render(false, far), glideGhostLimit)
+  await switchHeld(page, true, glideGhostLimit)
   // Drawn copies only: a ghost's holder keeps hidden stand-ins for the blocks beside it.
-  const copies = await page.evaluate(
-    () => [...document.querySelectorAll('[data-projections-glide-ghosts] .note')].filter(note => note.getClientRects().length).length,
+  const inView = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-projections-glide-ghosts] .note')].flatMap(note =>
+      note.getClientRects().length ? [note.getBoundingClientRect().top < innerHeight] : [],
+    ),
   )
-  expect(copies, 'only the note in view is drawn again').toBe(1)
+  expect(inView.length, 'as many as the limit are drawn again').toBe(glideGhostLimit)
+  expect(inView.some(Boolean), 'the note in view is among them').toBe(true)
 })

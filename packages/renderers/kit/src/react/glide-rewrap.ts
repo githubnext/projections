@@ -78,18 +78,21 @@ export function rewrappedBlocks(items: readonly GlideItem<Element>[], laidOut: R
 }
 
 /**
- * Of the redrawn `blocks`, those the page shows (`view`, CSS px) before or after (`items`), up to `glideGhostLimit`, as
- * many as a glide draws leaving: each draws a copy of itself, and one out of sight glides as any block does.
+ * The redrawn `blocks`, up to `glideGhostLimit`, as many as a glide draws leaving, since each draws a copy of itself:
+ * past it, those the page shows (`view`, CSS px) before or after (`items`) first. One past the limit glides as any
+ * block does.
  */
-export function rewrapsInSight(
+export function rewrapsWithinLimit(
   blocks: readonly Element[],
   items: readonly GlideItem<Element>[],
   view: {width: number; height: number} | undefined,
 ): Element[] {
+  if (blocks.length <= glideGhostLimit || !view) return blocks.slice(0, glideGhostLimit)
   const byKey = new Map(items.map(item => [item.key, item]))
   const shows = (box: GlideBox | undefined) =>
-    box !== undefined && (!view || (box.x < view.width && box.x + box.width > 0 && box.y < view.height && box.y + box.height > 0))
-  return blocks.filter(block => shows(byKey.get(block)?.was) || shows(byKey.get(block)?.now)).slice(0, glideGhostLimit)
+    box !== undefined && box.x < view.width && box.x + box.width > 0 && box.y < view.height && box.y + box.height > 0
+  const seen = (block: Element) => shows(byKey.get(block)?.was) || shows(byKey.get(block)?.now)
+  return [...blocks.filter(seen), ...blocks.filter(block => !seen(block))].slice(0, glideGhostLimit)
 }
 
 /**

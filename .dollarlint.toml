@@ -456,6 +456,10 @@ file = "packages/schemas/removed-in-v1.json"
 schema = "./packages/schemas/internal/removed-in-v1.json"
 
 [[schemas.associations]]
+file = "packages/extractors/catalog/deprecated.json"
+schema = "./packages/schemas/internal/deprecated-names.json"
+
+[[schemas.associations]]
 file = "packages/extractors/sdk-dotnet/packages.json"
 schema = "./packages/schemas/internal/dotnet-packages.json"
 

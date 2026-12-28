@@ -10,7 +10,7 @@ import {versionReport} from '../src/commands/version.ts'
 import {UsageError} from '../src/commands/work/change-set.ts'
 import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
-import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
+import {arrayOf, isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
 
@@ -345,6 +345,43 @@ test('a major release fails while its removal ledger still lists fields, naming 
     // An empty ledger lets the major through.
     writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), json({...ledger, removals: []}))
     assert.ok(versionProblems(root).every(problem => problem.file !== 'packages/schemas/removed-in-v1.json'))
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('a deprecated built-in name is stamped with the release that ships it, and the next minor waits on its removal', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    const file = 'packages/extractors/catalog/deprecated.json'
+    const entry = {name: 'shop-schema', warning: 'shop-schema is the package x-shop now.', decision: '0103'}
+    mkdirSync(join(root, 'packages/extractors/catalog'), {recursive: true})
+    writeFileSync(join(root, file), json({description: 'Deprecated names.', names: [entry]}))
+    // Not shipped yet, so nothing waits on it.
+    assert.deepEqual(versionProblems(root), [])
+    const report = versionReport(root, {set: '0.2.0', offline: true})
+    assert.ok(report.changed?.includes(file))
+    const names = () => parseJson(read(root, file), shape({names: arrayOf(isRecord)}), file).names
+    assert.deepEqual(names(), [{...entry, since: '0.2.0'}])
+    // A patch of the release that shipped it may still carry it; the next minor may not, and changes nothing.
+    assert.equal(versionReport(root, {set: '0.2.1', offline: true}).status, 'pass')
+    assert.equal(names()[0]?.since, '0.2.0')
+    const cargo = read(root, 'Cargo.toml')
+    assert.throws(
+      () => versionReport(root, {set: '0.3.0-beta.1', offline: true}),
+      (error: unknown) =>
+        error instanceof UsageError &&
+        error.message.includes(`${file}:5`) &&
+        error.message.includes('shop-schema has been deprecated since 0.2.0'),
+    )
+    assert.equal(read(root, 'Cargo.toml'), cargo)
+    // A minor already set by hand fails the version check.
+    writeFileSync(join(root, 'Cargo.toml'), cargo.replace('version = "0.2.1"', 'version = "0.3.0"'))
+    assert.ok(versionProblems(root).some(problem => problem.file === file && problem.message.includes('so 0.3.0 can')))
+    // Removing it lets the minor through.
+    writeFileSync(join(root, file), json({description: 'Deprecated names.', names: []}))
+    assert.ok(versionProblems(root).every(problem => problem.file !== file))
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

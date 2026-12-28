@@ -32,8 +32,10 @@ and which keys or relationships move.
 > definition runs that program as its extractor command
 > ([from a built-in name](../../../packages/extractors/sdk-dotnet/README.md#from-a-built-in-name)).
 > The name still runs, with a warning, until then, and `projections explore`
-> lists a project it finds for it as not proposed. The rest of this page
-> describes the extractor, which the package runs the same way.
+> lists a project it finds for it under "Not proposed", without the inputs and
+> needs a proposal would have: where this page says what explore proposes, take
+> it as what to set yourself. The rest of this page describes the extractor,
+> which the package runs the same way.
 
 ## When to use it
 

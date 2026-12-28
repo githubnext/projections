@@ -33,8 +33,10 @@ or rewired, and whether any service lifetime changed.
 > program as its extractor command
 > ([from a built-in name](../../../packages/extractors/sdk-dotnet/README.md#from-a-built-in-name)).
 > The name still runs, with a warning, until then, and `projections explore`
-> lists a project it finds for it as not proposed. The rest of this page
-> describes the extractor, which the package runs the same way.
+> lists a project it finds for it under "Not proposed", without the inputs and
+> needs a proposal would have: where this page says what explore proposes, take
+> it as what to set yourself. The rest of this page describes the extractor,
+> which the package runs the same way.
 
 When you run `projections explore`, it lists one projection for each
 `Program.cs` or `Startup.cs` that has exactly one `.csproj` in the same
@@ -75,8 +77,7 @@ project:
   `Microsoft.Extensions.ApiDescription.Server`) also needs the runtime of the
   project's target framework, which a later SDK doesn't include, and so does a
   build of a project that references one (an Aspire AppHost that references its
-  web project builds it); `projections doctor` and `projections explore` report
-  it when it's missing.
+  web project builds it); `projections doctor` reports it when it's missing.
 - **Client-side libraries**, when the project references
   `Microsoft.Web.LibraryManager.Build`: the build restores its `libman.json`
   with LibMan, which downloads from a CDN (`cdnjs`, `unpkg` or `jsdelivr`)

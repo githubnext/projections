@@ -343,3 +343,45 @@ test('a major release fails while its removal ledger still lists fields, naming 
     rmSync(root, {recursive: true, force: true})
   }
 })
+
+/** A repository whose removed-in-v1 ledger lists the same pointer for two schemas, and a way to check it at a version. */
+function ledgerRepository() {
+  const root = repository()
+  const removal = (schema: string) => ({schema, pointer: '/$defs/hook', replacement: 'A stage.', upgrade: 'None.', decision: '0068'})
+  const text = json({
+    description: 'Fields a v0 schema keeps only for compatibility.',
+    removals: [removal('conventions/v0'), removal('rules/v0')],
+  })
+  mkdirSync(join(root, 'packages/schemas'), {recursive: true})
+  writeFileSync(join(root, 'packages/schemas/removed-in-v1.json'), text)
+  const cargo = read(root, 'Cargo.toml')
+  const ledgerLines = (version: string) => {
+    writeFileSync(join(root, 'Cargo.toml'), cargo.replace('version = "0.1.0"', `version = "${version}"`))
+    return versionProblems(root)
+      .filter(problem => problem.file === 'packages/schemas/removed-in-v1.json')
+      .map(problem => problem.line)
+  }
+  return {root, text, ledgerLines}
+}
+
+test("only a major's first release and its prereleases wait on the ledger", () => {
+  const {root, ledgerLines} = ledgerRepository()
+  try {
+    for (const later of ['1.1.0', '1.0.1', '1.2.0-beta.1']) assert.deepEqual(ledgerLines(later), [], later)
+    assert.equal(ledgerLines('1.0.0').length, 2)
+    assert.equal(ledgerLines('1.0.0-rc.2').length, 2)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('entries that share a pointer are each reported at their own line', () => {
+  const {root, text, ledgerLines} = ledgerRepository()
+  try {
+    const pointerLines = text.split('\n').flatMap((line, index) => (line.includes('"pointer"') ? [index + 1] : []))
+    assert.equal(new Set(pointerLines).size, 2)
+    assert.deepEqual(ledgerLines('1.0.0'), pointerLines)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})

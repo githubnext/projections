@@ -370,10 +370,10 @@ try {
       JSON.stringify({id: 'rails', renderer: 'database', extractor: 'rails-schema', inputs: {schema: 'rails/db/structure.sql'}}),
     )
     commit('Rails')
-    const shown = json(['show', '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    const rails = json(['show', '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
     assert.ok(
-      shown.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
-      JSON.stringify(shown.extraction.entities),
+      rails.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
+      JSON.stringify(rails.extraction.entities),
     )
     const helpers = await cached()
     for (const name of ['ruby-extractors/cmd/rails-schema/main.rb', 'ruby-sdk/githubnext/projections.rb']) {

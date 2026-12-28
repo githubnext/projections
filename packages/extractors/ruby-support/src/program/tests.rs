@@ -80,7 +80,10 @@ fn ruby_here() -> bool {
     let installed = Installed::new("probe", "");
     let ruby = machine_ruby(&installed.context(vec![], echo(), &[]), "echo", &installed.root);
     if ruby.is_err() {
-        eprintln!("no Ruby {}.{} or newer is on PATH, so a program isn't run", MINIMUM_RUBY.0, MINIMUM_RUBY.1);
+        eprintln!(
+            "no Ruby {}.{} or newer is on PATH, so a program isn't run",
+            MINIMUM_RUBY.0, MINIMUM_RUBY.1
+        );
     }
     ruby.is_ok()
 }

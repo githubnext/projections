@@ -39,37 +39,32 @@ fn ordered(mut extraction: Value) -> Value {
     extraction
 }
 
-/// Compares the extraction `actual` with the one at `path`, its items in ID order, or writes it there with
-/// `PROJECTIONS_UPDATE_GOLDEN=1`.
+/// What a golden that differs says: the library's golden test writes them.
+const ACCEPT: &str = "to accept, set PROJECTIONS_UPDATE_GOLDEN=1 and run the library's golden test (ruby -S rake test in \
+                      packages/extractors/sdk-ruby/rails)";
+
+/// The golden at `path`.
+fn expected(path: &Path) -> String {
+    fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}; {ACCEPT}", path.display()))
+}
+
+/// Compares the extraction `actual` with the one at `path`, both with their items in ID order.
 fn extraction(path: &Path, actual: &Value) {
-    if std::env::var("PROJECTIONS_UPDATE_GOLDEN").as_deref() == Ok("1") {
-        fs::write(path, format!("{}\n", serde_json::to_string_pretty(actual).unwrap())).unwrap();
-        return;
-    }
-    let expected: Value = serde_json::from_str(
-        &fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}; set PROJECTIONS_UPDATE_GOLDEN=1 to write it", path.display())),
-    )
-    .unwrap();
+    let expected: Value = serde_json::from_str(&expected(path)).unwrap();
     let expected = format!("{}\n", serde_json::to_string_pretty(&ordered(expected)).unwrap());
     let actual = format!("{}\n", serde_json::to_string_pretty(&ordered(actual.clone())).unwrap());
     assert!(
         expected == actual,
-        "{} differs from the output; set PROJECTIONS_UPDATE_GOLDEN=1 to accept:\n{actual}",
+        "{} differs from the output; {ACCEPT}:\n{actual}",
         path.display()
     );
 }
 
-/// Compares `actual` with the file at `path`, byte for byte, or writes it there with `PROJECTIONS_UPDATE_GOLDEN=1`.
+/// Compares `actual` with the file at `path`, byte for byte.
 fn golden(path: &Path, actual: &str) {
-    if std::env::var("PROJECTIONS_UPDATE_GOLDEN").as_deref() == Ok("1") {
-        fs::write(path, actual).unwrap();
-        return;
-    }
-    let expected =
-        fs::read_to_string(path).unwrap_or_else(|error| panic!("{}: {error}; set PROJECTIONS_UPDATE_GOLDEN=1 to write it", path.display()));
     assert!(
-        expected == actual,
-        "{} differs from the output; set PROJECTIONS_UPDATE_GOLDEN=1 to accept:\n{actual}",
+        expected(path) == actual,
+        "{} differs from the output; {ACCEPT}:\n{actual}",
         path.display()
     );
 }
@@ -89,7 +84,6 @@ fn logged(log: &str) -> String {
 /// and its diagnostics as `<name>.diagnostics.txt` when it has any.
 fn check(name: &str, root: &Path, inputs: Value) {
     let goldens = fixtures().join("goldens");
-    fs::create_dir_all(&goldens).unwrap();
     let files = repository_files(root).unwrap();
     let definition = json!({"id": "schema", "extractor": "rails-schema", "inputs": inputs});
     let path = std::env::var("PATH").unwrap_or_default();

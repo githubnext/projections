@@ -22,12 +22,12 @@ first.
 | `sdk-java/` | The public [Java extractor SDK](sdk-java/README.md), for custom extractors written in Java, built with the JDK alone |
 | `sdk-elixir/` | The public [Elixir extractor SDK](sdk-elixir/README.md), for custom extractors written in Elixir, with Elixir and OTP alone |
 | `sdk-php/` | The public [PHP extractor SDK](sdk-php/README.md), for custom extractors written in PHP, with PHP's bundled extensions alone |
-| `sdk-ruby/` | The public [Ruby extractor SDK](sdk-ruby/README.md), the `githubnext-projections` gem, for custom extractors written in Ruby, with Ruby's standard library alone |
+| `sdk-ruby/` | The public [Ruby extractor SDK](sdk-ruby/README.md), the `githubnext-projections` gem, for custom extractors written in Ruby, with Ruby's standard library alone; the Ruby built-ins' programs (`cmd/`) and their library, [`githubnext-projections-rails`](sdk-ruby/rails/README.md) (`rails/`) |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
-| `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
+| `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s), and the reader for declarative Ruby and ActiveSupport's inflections that `rails-routes` uses ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 
@@ -118,6 +118,8 @@ verifies it on every use (see
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish to PyPI ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)) |
+| `helpers/ruby-sdk` | `sdk-ruby/lib`, the Ruby SDK's library, which the Ruby built-ins' programs require |
+| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s, which uses only Ruby's standard library and Prism), until they publish to RubyGems ([0099](../../.decisions/0099-ruby-extractors-bundled-until-rubygems.md)) |
 | `helpers/java-programs` | The Java built-ins' programs (`projections-spring-di.jar`, first-party code only: the Java SDK, `projections-spring`, whose resources hold the helper's Java source the project's own JDK compiles, and the entry), built by `sdk-java/scripts/publish.mjs` and run with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 
@@ -178,9 +180,9 @@ The table below says what each needs in this release.
 for its schema ([Prisma](prisma-schema/README.md)). `jpa-schema` reads the JPA
 annotations of Java and Kotlin entity classes itself, without a JDK or a build
 ([JPA schema](jpa-schema/README.md)). `rails-schema` and `rails-routes` read
-`db/schema.rb` (or `db/structure.sql`, with sqlparser) and `config/routes.rb`
-themselves instead of booting the application, so every revision can be
-extracted without its gems ([Rails schema](rails-schema/README.md),
+`db/schema.rb` (or `db/structure.sql`) and `config/routes.rb` themselves instead
+of booting the application, so every revision can be extracted without its gems
+([Rails schema](rails-schema/README.md),
 [Rails routes](rails-routes/README.md)). `phoenix-routes` and `ecto-schema` read
 a Phoenix router and Ecto schema modules and migrations the same way, instead of
 compiling the application with its dependencies

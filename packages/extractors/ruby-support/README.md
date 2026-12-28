@@ -1,21 +1,41 @@
 ---
-description: "Shared support for the Rails extractors: a reader for declarative Ruby and ActiveSupport's inflections"
+description: "Shared support for the Ruby extractors: the runner of the Ruby built-ins' programs, a reader for declarative Ruby and ActiveSupport's inflections"
 ---
 
 # Ruby support
 
-`projections-extractor-ruby-support` is shared by
-[`rails-schema`](../rails-schema/README.md) and
-[`rails-routes`](../rails-routes/README.md); it registers no extractor itself.
-It reads the declarative Ruby that Rails keeps its schema and routes in without
-running Ruby, so extraction needs no Ruby, Bundler, gems or database and works
-on any revision, however old its dependencies.
+`projections-extractor-ruby-support` registers no extractor itself. It runs the
+Ruby built-ins' programs ([`program`](#programs):
+[`rails-schema`](../rails-schema/README.md)'s), and reads the declarative Ruby
+that Rails keeps its routes in without running Ruby, for
+[`rails-routes`](../rails-routes/README.md), which so needs no Ruby, Bundler,
+gems or database and works on any revision, however old its dependencies. Its
+ActiveSupport inflections serve the Laravel built-ins' support too.
 
 ```rust
 let statements = projections_extractor_ruby_support::parse(source, "config/routes.rb")?;
 let mut inflections = projections_extractor_ruby_support::inflect::Inflections::default();
 inflections.read(&parse(initializer, "config/initializers/inflections.rb")?);
 ```
+
+## Programs
+
+Interim, until the Ruby extractors publish to RubyGems
+([0099](../../../.decisions/0099-ruby-extractors-bundled-until-rubygems.md)):
+`program::run(cx, &program)` runs a built-in's Ruby program,
+`packages/extractors/sdk-ruby/cmd/<id>/main.rb`, and answers its extraction. It
+runs with the machine's Ruby 3.3 or newer (`ruby` on `PATH`, never one inside
+the examined repository; anything else fails saying to install it), in a
+directory of its own, with the Ruby SDK's `lib` and then the program's libraries
+first on its load path, and isolated from the user's Ruby settings: `RUBYOPT`
+and `RUBYLIB` are ignored, Bundler's and RubyGems' paths are left out of its
+environment, and `did_you_mean`, `error_highlight` and `syntax_suggest` aren't
+loaded. The request is on its stdin, with the revision's files listed in a file
+beside it; its warnings are the extraction's, its failure report the
+extraction's failure, and its extraction is validated and its numbers read as a
+Rust built-in writes them. The CLI embeds the SDK (`helpers/ruby-sdk`) and the
+programs and their libraries (`helpers/ruby-extractors`); a source build reads
+them from `packages/extractors/sdk-ruby`.
 
 ## The reader
 

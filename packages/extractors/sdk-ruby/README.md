@@ -127,13 +127,24 @@ compares a value with a golden file (`PROJECTIONS_UPDATE_GOLDEN=1` writes it).
 The whole API is in the
 [Ruby extractor SDK reference](../../../docs/reference/ruby-extractor-sdk.md).
 
+## The Ruby built-ins
+
+The built-ins written in Ruby are here too: each one's program in [`cmd/`](cmd)
+(`cmd/rails-schema/main.rb`), and their library,
+[`githubnext-projections-rails`](rails/README.md) (`rails/`), the core of
+`rails-schema`, public so a team composes its own conventions on top. Until they
+publish to RubyGems, the CLI bundles them with this SDK and runs each program
+with the machine's Ruby
+([0099](../../../.decisions/0099-ruby-extractors-bundled-until-rubygems.md)).
+
 ## Development
 
 `ruby -S rake` checks that every file parses and the library loads without a
 warning (`rake check`, the `ruby` gate of `npm run tools -- check`) and runs the
-tests (`rake test`, or `npm run tools -- test packages/extractors/sdk-ruby`).
-The cases every SDK shares run through its conformance driver (`conformance/`)
-with `npm run tools -- test sdk-conformance`; see
+tests (`rake test`, or `npm run tools -- test packages/extractors/sdk-ruby`);
+each also runs the same task of the Rails library beside it, with its own
+`Rakefile`. The cases every SDK shares run through its conformance driver
+(`conformance/`) with `npm run tools -- test sdk-conformance`; see
 [conformance](../../../docs/contracts/extractors.md#conformance). Its constants,
 shared messages, token weights, and protocol and domain types (`contract.rb`,
 `token_weights.rb`, `schema.rb`, `domains/`) are generated from the SDK contract

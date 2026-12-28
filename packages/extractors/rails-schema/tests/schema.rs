@@ -285,12 +285,7 @@ fn lists_statements_it_does_not_read() {
 #[test]
 fn rejects_files_that_are_not_schemas() {
     // Each fails in the built-in's own words, its first error at the schema file.
-    let failed = |source: &str| {
-        Failed::summarized(
-            &extract(&[("db/schema.rb".into(), source.into())]).unwrap_err(),
-            Summaries::Sdk,
-        )
-    };
+    let failed = |source: &str| Failed::summarized(&extract(&[("db/schema.rb".into(), source.into())]).unwrap_err(), Summaries::Sdk);
     assert_eq!(
         failed("puts 1\n"),
         Failed {
@@ -731,12 +726,10 @@ end
 
 #[test]
 fn a_structure_sql_enum_is_in_the_schema_its_identifiers_name() {
-    let extraction = extract(
-        &[(
-            "db/structure.sql".to_owned(),
-            "CREATE SCHEMA billing;\nCREATE TYPE billing.\"invoice.state\" AS ENUM ('open');\n".to_owned(),
-        )],
-    )
+    let extraction = extract(&[(
+        "db/structure.sql".to_owned(),
+        "CREATE SCHEMA billing;\nCREATE TYPE billing.\"invoice.state\" AS ENUM ('open');\n".to_owned(),
+    )])
     .unwrap();
     let entities = entities(&extraction);
     let item = entities.values().find(|entity| entity["kind"] == "enum").unwrap();

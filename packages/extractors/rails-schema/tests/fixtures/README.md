@@ -49,6 +49,18 @@ written by hand, as pg_dump 16 and mysqldump 8 (with Rails' `--no-data
 
 ## Changing them
 
-A golden changes only when the output should: run the same command with
-`PROJECTIONS_UPDATE_GOLDEN=1` and read every file it changed. A new case is an
-entry in `goldens.json` and its repository here.
+The Rust reader is gone: the Ruby library's golden test
+([`test/golden_test.rb`](../../../sdk-ruby/rails/test/golden_test.rb)) holds the
+library to every golden, byte for byte, and this crate's `tests/output.rs` holds
+the built-in, the program run through its bridge, to them, its items in ID
+order. A golden changes only when the output should: the library's golden test
+writes them,
+
+```sh
+cd packages/extractors/sdk-ruby/rails
+PROJECTIONS_UPDATE_GOLDEN=1 ruby -S rake test TESTOPTS=--name=/GoldenTest/
+```
+
+and every file it changed is read in review. A new case is an entry in
+`goldens.json` and its repository here; its golden is then the Ruby reader's,
+not a differential one.

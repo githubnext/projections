@@ -149,11 +149,11 @@ function View({scoped, far}: {scoped: boolean; far: number}) {
         row('third'),
       ),
     ),
+    // A second card just after the first, whose start margin collapses with the first's end margin.
+    h('section', {key: 'next', className: 'pk-group next'}, h('span', {className: 'row', 'data-entity-id': 'next'}, 'Row next')),
     // Below the list, so it moves as the list grows: narrower in All, so its words wrap onto more lines there; a second
     // just under it, which slides down as the first grows while its own words rewrap too.
     h(Note, {key: 'note', scoped}),
-    // A second card just after the first, whose start margin collapses with the first's end margin.
-    h('section', {key: 'next', className: 'pk-group next'}, h('span', {className: 'row', 'data-entity-id': 'next'}, 'Row next')),
     // A card that keeps its footer at its foot (as the kit's entity cards do), shorter in Changes.
     h(
       'section',

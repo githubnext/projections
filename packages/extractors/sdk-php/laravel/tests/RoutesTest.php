@@ -71,4 +71,18 @@ final class RoutesTest
         Assert::same('GET|HEAD /gift-cards/{gift_card} gift-cards.show', $show(new Resource('gift-cards', 'GiftCardController')));
         Assert::same('GET|HEAD /photos/{image} photos.show', $show(new Resource('photos', 'PhotoController', parameters: ['photos' => 'image'])));
     }
+
+    /**
+     * A route file cut off right after a loop's or `try`'s header, where the Rust reader panicked on an index out of
+     * bounds, fails the read stage with those words.
+     */
+    public function testARouteFileCutOffAfterAControlFlowHeaderFailsTheReadStage(): void
+    {
+        foreach (["foreach ([10 => 'a', 'b'] as \$i => \$v) ", 'for ($i = 0; $i < 3; $i++) ', 'try '] as $tail) {
+            $root = Requests::repository(['composer.json' => '{"require": {"laravel/framework": "^11.0"}}', 'routes/web.php' => "<?php\nRoute::get('/', X::class);\n{$tail}"]);
+            $error = Assert::throws(\GitHubNext\Projections\Extractor\StageFailedException::class, 'The stage `laravel-routes/read` failed', static fn () => RouteRequests::extract($root));
+            $cause = $error->getPrevious();
+            Assert::same([\OutOfBoundsException::class, true], [get_class($cause), str_starts_with($cause->getMessage(), 'index out of bounds: the len is ')], $tail);
+        }
+    }
 }

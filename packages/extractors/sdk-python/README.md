@@ -31,8 +31,7 @@ The Python extractors are their distributions: each is its module's `run`, which
 a script of your own runs as a custom extractor. Their built-in names still run,
 with a warning, through the copy the CLI bundles, for one minor release, and
 then go
-([0105](../../../.decisions/0105-python-extractors-are-pypi-distributions.md),
-[0103](../../../.decisions/0103-moved-built-ins-deprecated-for-one-minor.md)):
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
 
 | Built-in name       | Distribution                    | The script runs                                                                |
 | ------------------- | ------------------------------- | ------------------------------------------------------------------------------ |

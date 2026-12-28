@@ -1,7 +1,7 @@
 // Removals a release can't ship with still pending. A major release replaces the schema versions before it (decision
 // 0093), so it can't ship while the removal ledger for that major (packages/schemas/removed-in-v<major>.json) still lists
 // fields those schemas have yet to drop. A built-in name that moved to its ecosystem's registry stays for one minor
-// release, deprecated (decision 0103), so no minor release after the one that shipped the deprecation can ship while the
+// release, deprecated (decision 0102), so no minor release after the one that shipped the deprecation can ship while the
 // name's entry in packages/extractors/catalog/deprecated.json remains.
 import {writeFileSync} from 'node:fs'
 import {join} from 'node:path'

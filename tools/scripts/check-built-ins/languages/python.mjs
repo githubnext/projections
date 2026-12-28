@@ -1,6 +1,6 @@
 // The built-ins check's Python adapter: a library is a package of a distribution under the Python extractors' directory
 // (`packages/extractors/sdk-python`), read from its source and `pyproject.toml` without an interpreter. The bridge that runs
-// a Python built-in goes with its deprecated name (.decisions/0105-python-extractors-are-pypi-distributions.md); where its libraries live
+// a Python built-in goes with its deprecated name (.decisions/0102-built-ins-bundled-until-their-package-publishes.md); where its libraries live
 // stays.
 import {bare, escape, reachable} from '../bodies.mjs'
 import {languages, pythonExtractors} from '../names.mjs'

@@ -121,7 +121,7 @@ fn helpers(destination: &Path) -> String {
             "The Go SDK module, the Go built-ins' programs",
         ),
         // The SDK, for custom Python extractors until it publishes (.decisions/0091-sdks-bundled-until-their-registry-publishes.md);
-        // the extractors after it only for the Python built-ins' deprecated names, removed with them (.decisions/0105-python-extractors-are-pypi-distributions.md).
+        // the extractors after it only for the Python built-ins' deprecated names, removed with them (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
         (
             "helpers/python-sdk/projections",
             "../cli/python/projections",
@@ -145,7 +145,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/java-programs",
             "../extractors/sdk-java/cmd/publish",
-            // Interim, until the Java extractors publish to Maven Central (.decisions/0063-java-extractors-bundled-until-maven-central.md).
+            // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
             "The Java built-ins' prebuilt programs (node packages/extractors/sdk-java/scripts/publish.mjs)",
         ),
         (
@@ -162,7 +162,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/dotnet-programs",
             "../extractors/sdk-dotnet/cmd/publish",
-            // Interim, until the .NET extractors publish to NuGet (.decisions/0036-dotnet-extractors-bundled-until-nuget.md).
+            // Interim, until the .NET extractors publish to NuGet (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
             "The .NET built-ins' prebuilt programs (node packages/extractors/dotnet-support/scripts/publish.mjs)",
         ),
         (

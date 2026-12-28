@@ -46,7 +46,7 @@ checks, and runs the program through the bridge
 [`python-support`](../python-support/README.md), with the machine's Python 3.9
 or newer, never one the examined repository holds; the bridge runs only for the
 deprecated built-in name and goes with it
-([0105](../../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 A revision without the project's `pyproject.toml` has no API, which it says
 without running Python.
 

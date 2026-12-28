@@ -1,5 +1,5 @@
 //! The bridge from a Rust built-in to its Python extractor, which runs only for the built-ins' deprecated names and is
-//! deleted with them (`.decisions/0105-python-extractors-are-pypi-distributions.md`).
+//! deleted with them (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 //!
 //! A Python built-in is a program (`packages/extractors/sdk-python/cmd/<id>/main.py`) composing its library's defaults,
 //! as a team's own extractor composes them. [`run`] runs it with the machine's Python 3 ([`DEFAULT_LAUNCHERS`], never an

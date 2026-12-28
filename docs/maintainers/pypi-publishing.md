@@ -10,7 +10,7 @@ Every release publishes the distributions to PyPI, where teams install them, and
 attaches each one's wheel and sdist to the GitHub release, each with a `.sha256`
 checksum and the release's attestation. The Python extractors are these
 distributions, not built-ins
-([0105](../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
+([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 
 ## The distributions
 
@@ -22,7 +22,7 @@ distributions, not built-ins
 
 The SDK and the libraries all publish, rather than the SDK alone: a team
 installs a library to run its extractor
-([0105](../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
+([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 
 Every distribution has the release version, in lockstep with the CLI:
 `[project] version` in its `pyproject.toml`, which

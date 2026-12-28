@@ -365,7 +365,7 @@ test('a deprecated built-in name is stamped with the release that ships it, and 
   try {
     writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
     const file = 'packages/extractors/catalog/deprecated.json'
-    const entry = {name: 'shop-schema', warning: 'shop-schema is the package x-shop now.', decision: '0103'}
+    const entry = {name: 'shop-schema', warning: 'shop-schema is the package x-shop now.', decision: '0102'}
     mkdirSync(join(root, 'packages/extractors/catalog'), {recursive: true})
     writeFileSync(join(root, file), json({description: 'Deprecated names.', names: [entry]}))
     // Not shipped yet, so nothing waits on it.

@@ -1798,7 +1798,7 @@ fn a_root_go_module_proposal_cites_only_the_root_go_mod() {
 }
 
 /// Explore never offers a Python built-in's deprecated name: it lists the project as not proposed, naming the
-/// distribution that replaced it (decisions 0103 and 0105).
+/// distribution that replaced it (decision 0102).
 #[test]
 fn explore_points_a_django_or_python_project_at_its_distribution() {
     let repo = repository(None);

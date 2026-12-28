@@ -49,7 +49,7 @@ const DEFAULT_EXCLUDE: [&str; 8] = [
 const DEFAULT_PYTHON: &str = "python3";
 
 /// The built-in's program, which composes `projections_django.migrations`' `defaults`. Removed with the deprecated name,
-/// as the bridge that runs it is (`.decisions/0105-python-extractors-are-pypi-distributions.md`).
+/// as the bridge that runs it is (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["django"],

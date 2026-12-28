@@ -58,7 +58,7 @@ stages, run by its program
 This crate describes it and runs the program through the
 [`python-support`](../python-support/README.md) bridge, which runs only for the
 deprecated built-in name and goes with it
-([0105](../../../.decisions/0105-python-extractors-are-pypi-distributions.md)).
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 A project's own migration operations, or another library's, are operations it
 defines in a small custom extractor; see [Extending](#extending).
 

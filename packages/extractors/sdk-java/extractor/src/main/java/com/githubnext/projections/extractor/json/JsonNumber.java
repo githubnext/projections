@@ -252,7 +252,11 @@ public final class JsonNumber implements JsonValue {
         }
         // The digits' own trailing zeros are dropped as text: stripTrailingZeros would push the scale past an int's.
         String unscaled = number.unscaledValue().abs().toString();
-        String places = unscaled.replaceFirst("0+$", "");
+        int end = unscaled.length();
+        while (end > 1 && unscaled.charAt(end - 1) == '0') {
+            end--;
+        }
+        String places = unscaled.substring(0, end);
         long power = (long) unscaled.length() - 1 - number.scale();
         return Optional.of(exponentForm(number.signum() < 0, places, power));
     }

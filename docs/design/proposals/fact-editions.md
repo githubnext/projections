@@ -248,17 +248,19 @@ can see it, and the integrity check accepts `modified` for it. The comparator
 runtime normalizes declarations before rules run: known absent facts become
 their defaults, and unknown ones are removed. So `facts(d)` no longer needs
 "absent booleans are false", and `nativeFact` no longer conflates absent with
-unknown. Rules also get one primitive, `unrecorded(change)`, the paths above.
-`api-compatibility` adds one rule, `unrecorded`: each unrecorded fact adds an
-`unknown` finding beside the findings for the facts that did change, as a
-one-sided `printed` does today. The message reads like "The base's extractor
-(api-dotnet edition 2) didn't record `native.refLike`, which the head records as
-`true`; re-extract the base to classify it". Ordinary rules never see an
-unrecorded fact as a value, since the runtime removes it. The existing order of
-levels (`compatible`, `additive`, `unknown`, `breaking`) then decides the
-declaration: a proven break stays `breaking`, and otherwise the uncertainty
-outranks a compatible or additive change on the same declaration, such as a
-visibility expansion. `unknown` applies to that declaration alone.
+unknown. The declaration as written stays available beside the normalized facts,
+for the legacy fallbacks of rollout step 2. Rules also get one primitive,
+`unrecorded(change)`, the paths above. `api-compatibility` adds one rule,
+`unrecorded`: each unrecorded fact adds an `unknown` finding beside the findings
+for the facts that did change, as a one-sided `printed` does today. The message
+reads like "The base's extractor (api-dotnet edition 2) didn't record
+`native.refLike`, which the head records as `true`; re-extract the base to
+classify it". Ordinary rules never see an unrecorded fact as a value, since the
+runtime removes it. The existing order of levels (`compatible`, `additive`,
+`unknown`, `breaking`) then decides the declaration: a proven break stays
+`breaking`, and otherwise the uncertainty outranks a compatible or additive
+change on the same declaration, such as a visibility expansion. `unknown`
+applies to that declaration alone.
 
 The default comparator and the `api` renderer show an unrecorded fact as not
 recorded in the base (or the head), with the side's value, never as an ordinary
@@ -285,14 +287,15 @@ the released extraction's editions don't include, and fails on any other
 difference. Its pair check compares each declaration's level and every finding's
 level and rule (`tools/scripts/upgrade/verdicts.mjs`), so both of its
 comparisons have to see the same facts. Its reference, new → new, uses the new
-extraction of the before side reduced to the released extraction's editions:
-facts those editions don't include removed and its `editions` lowered to match.
-Then the mixed-version comparison and the reference both report those facts as
-`unrecorded`, every finding is compared as before, and an independent finding,
-such as a CP0002 beside an `unrecorded` one, still has to match even when it's
-the only one left. Neither adds to the known failures, which only shrink
-([0011](../../../.decisions/0011-debt-only-steps-down.md)); an undeclared fact
-still fails as before.
+extraction of the before side reduced, item by item, to what the released
+extraction records: each fact the released item doesn't write removed, its
+`editions` lowered to the released ones and the released `unrecorded` copied.
+Then the mixed-version comparison and the reference read the same facts the same
+way, legacy omissions included, and must agree finding for finding: an
+independent finding, such as a CP0002 beside an `unrecorded` one, still has to
+match even when it's the only one left. Neither adds to the known failures,
+which only shrink ([0011](../../../.decisions/0011-debt-only-steps-down.md)); an
+undeclared fact still fails as before.
 
 ## Alternatives
 
@@ -366,20 +369,21 @@ and, where it has one, its `default` declared on its schema property.
    current fact with `since: 1` and, where it has one, its `default`. The
    current set is **edition 1**. Nothing writes `editions` yet.
 2. **Old extractions.** An extraction without `editions` is read as edition 1:
-   the facts of the last release before this lands. Nothing places it by its
-   provenance release (alternative E). But edition 1 is a ceiling for such an
-   extraction, not a promise: releases before it may lack facts from edition 1,
-   such as `printed`, `typeParameters`, `refLike` and `scoped`. So an extraction
-   without `editions` knows an edition 1 fact only where it writes it. An absent
-   one is not recorded rather than filled with its default: against the other
-   side's default it's no change, and against a non-default value it's
-   `unrecorded`, as the rule above says. The runtime keeps it absent, so the
-   signature fallbacks (`unrecordedTypeParameters`, `dotnetStructKind` for
-   `refLike`, `dotnetSignatureScoped`) still read the signature first, and only
-   a fact they can't recover stays `unknown`. An unchanged `ref struct` from
-   such a base against a head that records `refLike: true` stays no break. The
-   fallbacks stay until such artifacts age out of use; the upgrade test's pinned
-   release shows when they have.
+   the facts of the last release before this lands, each absent one read as its
+   default, as the rule above says. Nothing places it by its provenance release
+   (alternative E). So a real change such as `readonly` becoming true still
+   classifies against an old base. But releases before edition 1 lack some of
+   its facts, such as `printed`, `typeParameters`, `refLike` and `scoped`, where
+   reading absence as the default could mislead. `printed` and `placed` have no
+   default, so their absence says nothing anyway. For the others, the rules keep
+   the declaration as written beside the normalized facts, so a signature
+   fallback (`unrecordedTypeParameters`, `dotnetStructKind` for `refLike`,
+   `dotnetSignatureScoped`) still sees that an extraction without `editions`
+   doesn't write the fact and reads the signature instead. An unchanged
+   `ref struct` from such a base against a head that records `refLike: true` is
+   then `modified`, as today, and the fallback classifies it `compatible`, never
+   a break. The fallbacks stay until such artifacts age out of use; the upgrade
+   test's pinned release shows when they have.
 3. **Writers.** The SDKs (TypeScript, Python, .NET, Java, Go, Rust) write their
    editions from the generated constant, with an SDK conformance case. Built-ins
    follow in the next release.
@@ -398,17 +402,19 @@ Each becomes a declaration in `api-dotnet/v0`, and none needs the Engine:
   the comparator's `native.placed` exclusion go away.
 - **#1830** (merged): `refLike`, `default: false`, omitted when false. Explicit
   `false` against missing is no change. Against a base from a release that
-  predates it, a head's `true` is `unrecorded`, and its signature fallback reads
-  the struct header to settle it (rollout step 2). Its `oneSidedNative`
-  exclusion goes away, and the fallback stays only for pre-edition artifacts.
+  predates it, a head's `true` reads as a change from `false`, and its signature
+  fallback reads the struct header to settle it (rollout step 2). Its
+  `oneSidedNative` exclusion goes away, and the fallback stays only for
+  pre-edition artifacts.
 - **#1929** (merged): `scoped`, `default: []`. The same: its signature fallback
   stays only for pre-edition artifacts.
-- **#1828** (open): `fieldRefKind`, `default: "value"`. An unchanged struct
-  field from a base that predates it is no change. `int F` → `ref int F` from
-  such a base is `unknown` for that field (rule `unrecorded`), and CP0002 once
-  the base is extracted at an edition that includes the fact. If it lands before
-  the readers, its signature fallback stays for pre-edition artifacts, as the
-  others' do.
+- **#1828** (open): `fieldRefKind`, `default: "value"`. If it lands before the
+  readers, it's in edition 1 and its signature fallback stays for pre-edition
+  artifacts, as the others' do. If it lands after, at a later edition, an
+  unchanged value field from a base at an earlier edition is no change, and
+  `int F` → `ref int F` from such a base is `unknown` for that field (rule
+  `unrecorded`), then CP0002 once the base is extracted at an edition that
+  includes the fact.
 
 These pull requests land, or have landed, as they are. Moving their special
 cases onto editions is part of this work, in rollout step 1, not theirs.

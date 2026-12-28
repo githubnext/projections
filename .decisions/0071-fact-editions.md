@@ -100,11 +100,10 @@ extractor versions don't reach third-party or command extractors. See the
 - Additive within `v0` ([0012](0012-additive-schemas.md)): optional envelope
   fields and schema annotations. Readers ship a release before any writer.
 - An extraction without editions reads as edition 1: the facts of the last
-  release before this lands. It is never placed by its provenance release. It
-  knows an edition 1 fact only where it writes it, since older releases lack
-  some, so an absent one stays absent rather than taking its default, and the
-  signature fallbacks for those facts read it first. They stay until such
-  artifacts age out.
+  release before this lands, with each absent fact read as its default. It is
+  never placed by its provenance release. Rules keep the declaration as written
+  beside the normalized facts, so the signature fallbacks for facts older
+  releases didn't write still apply until such artifacts age out.
 - The default comparator and the `api` renderer show an unrecorded fact as not
   recorded on that side, an honest unknown, distinct from an ordinary
   modification.

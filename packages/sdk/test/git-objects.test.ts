@@ -296,3 +296,41 @@ test(
     await settles(0, collect)
   },
 )
+
+test('exists and isDir read a path lexically, as the Rust SDK does: out of the project, never out of the repository', () => {
+  const tree = committed({'api/src/a.ts': 'a', 'libs/shared.ts': 's', 'scoped/b.ts': 'b'})
+  const nested = objects(tree.directory, tree.tree, {project: 'api'})
+  for (const path of ['src/a.ts', './src/a.ts', 'src/./a.ts', 'src/x/../a.ts', './src/', '.', '', '../libs', '../libs/shared.ts']) {
+    assert.equal(nested.exists(path), true, path)
+  }
+  assert.equal(nested.exists('src/gone.ts'), false)
+  assert.equal(nested.exists('../libs/gone.ts'), false)
+  assert.equal(nested.isDir('../libs'), true)
+  assert.equal(nested.isDir('src/./'), true)
+  assert.equal(nested.isDir('../libs/shared.ts'), false)
+  assert.throws(() => nested.exists('../../outside'), /Path must stay within the repository/u)
+  assert.throws(() => nested.exists('/etc'), /Path must stay within the repository/u)
+  // Within a declared scope, a path outside it is an error, not absence, and its folders aren't listed.
+  const scoped = objects(tree.directory, tree.tree, {project: 'api', scope: ['api']})
+  assert.equal(scoped.exists('src/../src/a.ts'), true)
+  assert.throws(() => scoped.exists('../libs'), /outside its declared scope/u)
+  assert.equal(scoped.isDir('../libs'), false)
+})
+
+test('subjectFound records an anchor the extractor checked itself, as subjectExists records one', () => {
+  const tree = committed({'api/src/a.ts': 'a'})
+  const request = objects(tree.directory, tree.tree, {project: 'api'})
+  const absent = withFreshSubject(() => {
+    request.subjectFound('./src/./gone.ts', request.exists('src/./gone.ts'))
+    return withSubject({entities: [], relationships: []})
+  })
+  assert.equal(absent.presence, 'absent')
+  assert.deepEqual(absent.missingInputs, ['src/./gone.ts'])
+  const present = withFreshSubject(() => {
+    request.subjectFound('src/x/../a.ts/', request.exists('src/x/../a.ts'))
+    request.subjectFound('../libs', request.exists('../libs'))
+    return withSubject({entities: [], relationships: []})
+  })
+  assert.equal(present.presence, 'present')
+  assert.equal(present.missingInputs, undefined)
+})

@@ -2211,6 +2211,7 @@ var Revision = class {
   #root
   #objects
   #names
+  #directories
   /** The revision `repository` gives, whose directory on disk `root` returns (or fails, without one). */
   constructor(repository, root) {
     this.#repository = repository
@@ -2239,17 +2240,50 @@ var Revision = class {
     if (!git) throw new TypeError('A git-objects request names no repository.git')
     return (this.#objects ??= new GitObjects(git.directory, git.tree))
   }
-  /** The bytes of `relative`, a file of the revision in the project `project`, at most `limit`: see `Request.readBytes`. */
-  read(project, relative, limit) {
+  /** `relative`, a path in the project `project`, as a repository-relative path within the declared scope. */
+  #inScope(project, relative) {
     const path = repositoryPath(project, relative)
     const scope = this.#repository().scope
     if (scope && !inDeclaredScope(scope, path))
       throw new RangeError(
         `The extractor read ${path}, outside its declared scope (${scope.join(', ')}); declare it in the definition's scope`,
       )
+    return path
+  }
+  /** The revision's own files, repository-relative and normalized, read once. */
+  #listedNames() {
+    return (this.#names ??= normalized(this.names()))
+  }
+  /** The folders holding the revision's own files within the declared scope, repository-relative, read once. */
+  #listedDirectories() {
+    if (!this.#directories) {
+      this.#directories = /* @__PURE__ */ new Set()
+      const scope = this.#repository().scope
+      for (const name of this.#listedNames()) {
+        if (scope && !inDeclaredScope(scope, name)) continue
+        for (let slash = name.indexOf('/'); slash >= 0; slash = name.indexOf('/', slash + 1)) this.#directories.add(name.slice(0, slash))
+      }
+    }
+    return this.#directories
+  }
+  /** Whether `relative`, a path in the project `project`, is a file or folder of the revision: see `Request.exists`. */
+  exists(project, relative) {
+    const path = repositoryPath(project, relative)
+    if (!path || path === project) return true
+    this.#inScope(project, relative)
+    return this.#listedNames().has(path) || this.#listedDirectories().has(path)
+  }
+  /** Whether `relative`, a path in the project `project`, is a folder of the revision: see `Request.isDir`. */
+  isDir(project, relative) {
+    const path = repositoryPath(project, relative)
+    return !path || this.#listedDirectories().has(path)
+  }
+  /** The bytes of `relative`, a file of the revision in the project `project`, at most `limit`: see `Request.readBytes`. */
+  read(project, relative, limit) {
+    const path = this.#inScope(project, relative)
     if (!this.objects) beneath(this.#root(), path, relative)
-    this.#names ??= normalized(this.names())
-    if (!this.#names.has(path)) throw new Error(`${path} is not a file of the examined revision (it doesn't exist, or Git ignores it)`)
+    if (!this.#listedNames().has(path))
+      throw new Error(`${path} is not a file of the examined revision (it doesn't exist, or Git ignores it)`)
     if (this.objects) return this.#gitObjects().read(path, limit)
     return readBeneath(this.#root(), path, relative, limit)
   }
@@ -3883,6 +3917,32 @@ var Request = class {
     const exists = !name || files.some(file => file === name || file.startsWith(`${name}/`))
     recordAnchor(name, exists)
     return exists
+  }
+  /**
+   * Whether `relative`, a path in the project, is a file of the revision or a folder holding some, as the Rust SDK's
+   * `Context::exists` tells: read lexically (`.` and `..` segments resolved, so it may leave the project but never the
+   * repository), from the revision's own files (`files()` across the repository, with the declared build outputs), and
+   * only within the declared scope, where a path outside it is an error, not absence. The project itself always exists.
+   * It records no anchor: {@link Request.subjectFound} does, for a check an extractor makes itself.
+   */
+  exists(relative) {
+    return this.#revision.exists(this.project, relative)
+  }
+  /**
+   * Whether `relative`, a path in the project, is a folder holding some of the revision's own files within the declared
+   * scope, read lexically as {@link Request.exists} reads it, as the Rust SDK's `Context::is_dir` tells.
+   */
+  isDir(relative) {
+    return this.#revision.isDir(this.project, relative)
+  }
+  /**
+   * Records `anchor`, an anchor of the subject the extractor checked itself (with rules `subjectExists()` and
+   * `subjectMatches()` don't have, such as a path read lexically with {@link Request.exists}), as they record theirs:
+   * toward the extraction's `presence`, and as a missing input when it doesn't `exist` and no anchor does. It is the
+   * Rust SDK's `Context::subject_found`. Check that `anchor` is one the extractor may read first, as they do.
+   */
+  subjectFound(anchor, exists) {
+    recordAnchor(trimmed(anchor), exists)
   }
   /**
    * `subjectExists()` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one

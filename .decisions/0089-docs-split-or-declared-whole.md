@@ -1,6 +1,6 @@
 ---
 id: '0089'
-title: A page at the length limit is split or declared whole, never tweaked to fit
+title: A page that would go over the length limit is split or declared whole, never tweaked to fit
 status: accepted
 date: 2026-12-26
 kind: decision
@@ -52,18 +52,20 @@ links:
   - .considered.yaml
 ---
 
-# A page at the length limit is split or declared whole, never tweaked to fit
+# A page that would go over the length limit is split or declared whole, never tweaked to fit
 
 ## Decision
 
 Documentation stays under the same 500-code-line limit as code. Trivial tweaks
 that only bring a page's line count back under the limit (rewording, joining or
-rewrapping lines, dropping a sentence) are a smell, and we don't make them. A
-page that reaches the limit gets a decision instead: either it is overloaded,
-and it is split into focused topic pages with its original path kept as their
-index, or it is truly atomic, and it gets a variance in `.considered.yaml` whose
-reason says why it reads best whole, such as an end-to-end guide followed from
-start to finish. Most of the time a page is overloaded, so lean toward
+rewrapping lines, dropping a sentence) are a smell, and we don't make them. When
+a change would take a page past the limit, the page gets a decision instead:
+either it is overloaded, and it is split into focused topic pages with its
+original path kept as their index, or it is truly atomic, and it gets a variance
+in `.considered.yaml` whose reason says why it reads best whole, such as an
+end-to-end guide followed from start to finish. A page at exactly the limit
+still meets the standard and needs neither: the decision comes with the change
+that would take it past. Most of the time a page is overloaded, so lean toward
 splitting. Prose is never condensed or cut to fit, and a contributor's added
 text is never trimmed to make room for it.
 

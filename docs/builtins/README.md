@@ -137,9 +137,9 @@ doesn't apply:
 Use sentence case for prose, keep data verbatim, and wrap identifiers, paths,
 IDs, and commands in code spans.
 
-A page that reaches the 500-code-line limit is split, unless it is truly one
-piece and gets a variance whose reason says why, and is never condensed or
-tweaked to fit
+A page that a change would take past the 500-code-line limit is split, unless it
+is truly one piece and gets a variance whose reason says why, and is never
+condensed or tweaked to fit
 ([decision 0089](../../.decisions/0089-docs-split-or-declared-whole.md)). To
 split it, move whole sections into topic pages in a directory named after the
 page (`renderers/graph/` for `renderers/graph.md`), keep the page as their index

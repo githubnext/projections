@@ -109,8 +109,8 @@ registry when fetching. If an install writes mirror URLs into the lockfile, run
 and complexity via Considered, installed with
 `node tools/scripts/considered.mjs install`), builds (including Storybook),
 unfiltered TypeScript, lint, and Node tests. Rust and browser suites run
-separately. A page that reaches the line limit is split or given a variance,
-never tweaked to fit
+separately. A page that a change would take past the line limit is split or
+given a variance, never tweaked to fit
 ([decision 0089](.decisions/0089-docs-split-or-declared-whole.md)). While
 working on `packages/host/core/` or `packages/host/vscode-ui/`, run
 `npm run storybook` to serve Storybook on port 6006, and add a story alongside

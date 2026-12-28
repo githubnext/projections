@@ -3,6 +3,7 @@
 import {DefaultFunctions, getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
 import {nounLocale, pairLength, serialListLength} from '../../constants.js'
 import type {NounForms, NounVariant} from '../../protocol/frame-messages.js'
+import {formOf} from './noun-forms.js'
 import {numberOf, plainOf, textOf} from './values.js'
 
 /** A noun's words and grammar, as a message reads them (see `MessageNoun`). */
@@ -57,20 +58,6 @@ function wordValue(type: string, text: string, locale: string): MessageValue<str
   const dir = getLocaleDir(locale)
   const known = dir === 'auto' ? {} : {dir}
   return {type, dir, toParts: () => [{type, locale, value: text, ...known}], toString: () => text, valueOf: () => text}
-}
-
-/** The forms `word` says in `kase` of `variant`: the variant's, else the noun's own; the case's, else the nominative. */
-function formsOf(word: NounData, kase: string, variant: string): NounForms | undefined {
-  const set: NounData | NounVariant = (variant ? word.variants?.[variant] : undefined) ?? word
-  return (kase ? set.cases?.[kase] : undefined) ?? set.forms
-}
-
-/** `word`'s form for a plural `category`: by its forms where it has them, else `singular` for `one` and `plural` otherwise. */
-function formOf(word: NounData, category: Intl.LDMLPluralRule, kase: string, variant: string): string {
-  const forms = formsOf(word, kase, variant)
-  if (forms) return forms[category] ?? forms.other
-  else if (category === 'one') return word.singular
-  else return word.plural
 }
 
 /**

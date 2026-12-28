@@ -27,6 +27,9 @@ test("a noun's forms say each plural category of its language, and its cases and
   assert.equal(say('{$noun :kit:noun count=$count case=dative}', 5), 'przepływów')
   assert.equal(say('{$noun :kit:noun count=$count variant=short}', 5), 'pp.')
   assert.equal(say('{$noun :kit:noun count=$count variant=long}', 2), 'przepływy')
+  // A name an object inherits is no case or variant the noun lists.
+  assert.equal(say('{$noun :kit:noun count=$count case=constructor}', 5), 'przepływów')
+  assert.equal(say('{$noun :kit:noun count=$count variant=constructor}', 2), 'przepływy')
   // Without forms, a noun says its singular and plural, as before.
   const english = {singular: 'workflow', plural: 'workflows'}
   assert.equal(formatMessage('{$noun :kit:noun count=$count}', 'en', {count: 2, noun: english}), 'workflows')

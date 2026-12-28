@@ -1,20 +1,26 @@
 //! Values between JSON and Starlark: what a script reads are plain dicts and lists, copies of the state, and what it
-//! writes back is checked JSON.
+//! writes back is checked JSON. Numbers stay exact both ways: an integer past 64 bits, which the SDK's
+//! [`numbers::parse`] keeps as a marked string of its digits, is a Starlark `int`, and an `int` a script makes past
+//! 64 bits is written back the same way, so the extraction's writer writes it as an exact number.
 
-use anyhow::{Result, anyhow};
+use anyhow::{Result, anyhow, bail};
+use num_bigint::BigInt;
+use projections_extractor_sdk::numbers;
 use serde_json::Value as Json;
-use starlark::values::dict::AllocDict;
-use starlark::values::list::AllocList;
+use starlark::values::dict::{AllocDict, DictRef};
+use starlark::values::list::{AllocList, ListRef};
 use starlark::values::none::NoneType;
+use starlark::values::tuple::TupleRef;
 use starlark::values::{Heap, Value};
 
-/// `json` as a Starlark value: `null` is `None`, an object a dict (in its keys' order), an array a list.
+/// `json` as a Starlark value: `null` is `None`, an object a dict (in its keys' order), an array a list, and a string
+/// as its document wrote it.
 pub fn to_starlark<'v>(heap: Heap<'v>, json: &Json) -> Value<'v> {
     match json {
         Json::Null => heap.alloc(NoneType),
         Json::Bool(value) => heap.alloc(*value),
         Json::Number(number) => number_value(heap, number),
-        Json::String(text) => heap.alloc(text.as_str()),
+        Json::String(_) => string_value(heap, json),
         Json::Array(items) => heap.alloc(AllocList(items.iter().map(|item| to_starlark(heap, item)))),
         Json::Object(map) => heap.alloc(AllocDict(map.iter().map(|(key, value)| (key.as_str(), to_starlark(heap, value))))),
     }
@@ -31,9 +37,46 @@ fn number_value<'v>(heap: Heap<'v>, number: &serde_json::Number) -> Value<'v> {
     }
 }
 
+/// A string [`numbers::parse`] read: an integer past 64 bits as an `int`, a document's own string as it wrote it, and
+/// a double's text a replayed value kept (one no `f64` holds exactly) as the nearest `float`.
+fn string_value<'v>(heap: Heap<'v>, json: &Json) -> Value<'v> {
+    if let Some(integer) = numbers::big_integer(json).and_then(|digits| digits.parse::<BigInt>().ok()) {
+        heap.alloc(integer)
+    } else if let Some(text) = numbers::string(json) {
+        heap.alloc(text)
+    } else {
+        heap.alloc(numbers::text(json).parse::<f64>().unwrap_or(f64::NAN))
+    }
+}
+
 /// `value` as JSON, failing, naming `what`, on a value JSON can't hold (a function, a dict with a non-string key).
 pub fn to_json(value: Value<'_>, what: &str) -> Result<Json> {
-    value
-        .to_json_value()
+    json_value(value)
         .map_err(|error| anyhow!("{what} must be JSON-shaped (None, bools, numbers, strings, lists and dicts with string keys): {error}"))
+}
+
+/// `value` as JSON as [`numbers::parse`] would read it, so the extraction's writer writes it as the script made it.
+fn json_value(value: Value<'_>) -> Result<Json> {
+    if let Some(text) = value.unpack_str() {
+        // A string that starts with the integer mark gets a second one, as a document's would.
+        Ok(numbers::parse(&Json::from(text).to_string())?)
+    } else if value.get_type() == "int" {
+        // An `int`'s repr is its digits; `parse` keeps one past 64 bits exact.
+        Ok(numbers::parse(&value.to_repr())?)
+    } else if let Some(list) = ListRef::from_value(value) {
+        list.content().iter().map(|item| json_value(*item)).collect()
+    } else if let Some(tuple) = TupleRef::from_value(value) {
+        tuple.content().iter().map(|item| json_value(*item)).collect()
+    } else if let Some(dict) = DictRef::from_value(value) {
+        let mut object = serde_json::Map::new();
+        for (key, item) in dict.iter() {
+            let Some(key) = key.unpack_str() else {
+                bail!("a dict key is {} ({}), not a string", key.to_repr(), key.get_type());
+            };
+            object.insert(key.to_owned(), json_value(item)?);
+        }
+        Ok(Json::Object(object))
+    } else {
+        value.to_json_value()
+    }
 }

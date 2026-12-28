@@ -331,3 +331,44 @@ fn a_misspelled_name_the_script_loads_fails_before_anything_runs() {
     assert_eq!(located(&misspelled), (Some("extract.star"), Some(4), Some("script/runtime")));
     assert!(misspelled.message.contains("defualts"), "{}", misspelled.message);
 }
+
+#[test]
+fn a_script_reads_and_writes_numbers_past_64_bits_exactly() {
+    let directory = tempfile::tempdir().unwrap();
+    // No `serde_json::Number` holds the limit, so the document is written as text.
+    let document = r#"{"openapi": "3.1.0", "info": {"title": "Limits", "version": "1"}, "paths": {"/items": {"get": {
+        "operationId": "listItems", "x-limit": 18446744073709551616, "x-tag": "\ue000123", "responses": {"200": {"description": "ok"}}}}}}"#;
+    std::fs::write(directory.path().join("openapi.json"), document).unwrap();
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/openapi", "openapi")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openapi.defaults(options).after(openapi.OPERATIONS, stage("acme/limits", limits))
+
+def limits(context):
+    for operation in context.declarations(kind = "operation"):
+        found = context.object(operation["id"])
+        context.add({
+            "id": "limit:" + operation["id"],
+            "kind": "limit",
+            "label": "limit",
+            "data": {"next": found["x-limit"] + 1, "kind": type(found["x-limit"]), "tag": found["x-tag"]},
+        }, evidence_from = [operation["id"]])
+"#
+        .to_owned(),
+    };
+    let (extraction, _) = run_on(directory.path(), "openapi.json", json!({}), |cx| collect_script(cx, &script));
+    let extraction = extraction.unwrap();
+    let limit = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["kind"] == "limit")
+        .unwrap_or_else(|| panic!("no limit in {:?}", ids(&extraction)));
+    assert_eq!(limit["data"]["next"], json!({"exactNumber": "18446744073709551617"}));
+    assert_eq!(limit["data"]["kind"], "int");
+    // A document's own string that starts with the mark is read and written as it wrote it.
+    assert_eq!(limit["data"]["tag"], "\u{E000}123");
+}

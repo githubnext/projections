@@ -7,6 +7,13 @@
       "license": "MIT",
       "path": "packages/extractors/sdk-python/python/projections_python/_vendor/tomli",
       "files": ["LICENSE"]
+    },
+    {
+      "name": "starlark",
+      "version": "0.14.3",
+      "license": "Apache-2.0",
+      "path": "packages/vendor/starlark",
+      "files": ["LICENSE"]
     }
   ],
   "notices": [
@@ -134,13 +141,6 @@
       "tag": "756ae7daba100d194aa0260131937b7d96672549",
       "files": {"LICENSE-APACHE": "LICENSE-APACHE", "LICENSE-MIT": "LICENSE-MIT"},
       "note": "A dependency of `pagable`. The repository has no tags; this is the commit 0.2.1 was published from."
-    },
-    {
-      "directory": "starlark",
-      "crates": {"starlark": ["0.14.3"]},
-      "repository": "https://github.com/facebook/starlark-rust",
-      "tag": "v0.14.3",
-      "files": {"LICENSE": "LICENSE"}
     },
     {
       "directory": "starlark_syntax",

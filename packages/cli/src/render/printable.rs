@@ -13,6 +13,9 @@ const BIDI_CONTROLS: &[char] = &[
     '\u{2069}',
 ];
 
+/// What starts a line a message quotes, indented, so the newline before it stays ([`printable_lines`]).
+const CONTINUATION: char = ' ';
+
 /// Unicode's line and paragraph separators, which some terminals break a line at.
 const LINE_SEPARATORS: &[char] = &['\u{2028}', '\u{2029}'];
 
@@ -29,50 +32,25 @@ fn acted_on(character: char) -> bool {
 /// on and can't write a line of its own. Everything else, other Unicode and backslashes included, is unchanged: the
 /// escapes are for reading, not to be decoded, and escaping escaped text changes nothing.
 pub fn printable(text: &str) -> Cow<'_, str> {
-    shown(text, |_| false)
+    shown(text, |_, _| false)
 }
 
-/// [`printable`] for a notice or message the CLI composes, which may quote a tool's error on lines of its own: its
-/// newlines stay, except inside an inline code span (`` `…` ``, as `runtime::code` writes the identifiers and paths a
-/// notice quotes from a document, a backslash escaping the character after it), and every other character a terminal
-/// would act on is escaped. So a quoted path can't start a line of its own either.
+/// [`printable`] for a notice or message the CLI composes, which may quote a tool's error on lines of its own, indented:
+/// a newline stays only before an indented line, and every other character a terminal would act on, every other
+/// newline included, is escaped. So nothing a message quotes, from a tool or a document, can start a line that reads as
+/// the CLI's own.
 pub fn printable_lines(text: &str) -> Cow<'_, str> {
-    let mut span = Span::default();
-    shown(text, |character| span.prose_after(character) && character == '\n')
+    shown(text, |character, next| character == '\n' && next == Some(CONTINUATION))
 }
 
-/// Where a notice's text is, read a character at a time: in its prose or inside an inline code span.
-#[derive(Default)]
-struct Span {
-    /// Inside a code span.
-    open: bool,
-    /// Inside a code span, just after a backslash: the next character is literal.
-    escaping: bool,
-}
-
-impl Span {
-    /// Reads `character`, and says whether it is prose (outside any code span).
-    fn prose_after(&mut self, character: char) -> bool {
-        let prose = !self.open;
-        if self.escaping {
-            self.escaping = false;
-        } else if character == '`' {
-            self.open = !self.open;
-        } else if self.open && character == '\\' {
-            self.escaping = true;
-        }
-        prose
-    }
-}
-
-/// `text` with every character a terminal would act on, except those `kept` says to keep, as an escape.
-fn shown(text: &str, mut kept: impl FnMut(char) -> bool) -> Cow<'_, str> {
+/// `text` with every character a terminal would act on, except those `kept` keeps (given the character after it), as an
+/// escape.
+fn shown(text: &str, kept: impl Fn(char, Option<char>) -> bool) -> Cow<'_, str> {
     let mut shown = String::with_capacity(text.len());
     let mut changed = false;
-    for character in text.chars() {
-        // Every character goes to `kept`, which may read the text as it goes.
-        let keep = kept(character);
-        if !acted_on(character) || keep {
+    let mut characters = text.chars().peekable();
+    while let Some(character) = characters.next() {
+        if !acted_on(character) || kept(character, characters.peek().copied()) {
             shown.push(character);
             continue;
         }
@@ -123,10 +101,10 @@ mod tests {
     fn a_message_keeps_its_lines_and_escapes_the_rest() {
         assert_eq!(printable_lines("failed:\n  \x1b[31mYN0028\r"), "failed:\n  \\x1b[31mYN0028\\r");
         assert!(matches!(printable_lines("one\n  two"), std::borrow::Cow::Borrowed(_)));
-        // A code span is a document's text: its newline is escaped, a backslash-escaped backtick doesn't close it.
+        // An unindented line can't be the CLI's: a quoted path or tool output with a newline stays on its line.
         assert_eq!(
-            printable_lines("Missing `a\\`\nStructural verification: pass` at `x`.\n  log"),
-            "Missing `a\\`\\nStructural verification: pass` at `x`.\n  log"
+            printable_lines("Missing `a\nStructural verification: pass` (error: `x\n  log)"),
+            "Missing `a\\nStructural verification: pass` (error: `x\n  log)"
         );
     }
 }

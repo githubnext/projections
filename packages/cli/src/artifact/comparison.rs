@@ -367,8 +367,7 @@ pub fn override_notice_of(document: &Value) -> Option<String> {
 /// leads with.
 fn override_notice(name: &str) -> String {
     format!(
-        "Compared with the comparator file {} in place of the definition's default comparator: the definition names no comparator file.",
-        crate::runtime::code(name)
+        "Compared with the comparator file `{name}` in place of the definition's default comparator: the definition names no comparator file."
     )
 }
 

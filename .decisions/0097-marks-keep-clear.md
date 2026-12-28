@@ -118,10 +118,9 @@ property of the renderer's design rather than of where an item lands.
 - The kit's boundary headings over the arrows they cross are marks crossing
   lines they don't label: the layout keeps them as rare as it can, and each is
   drawn on a halo, so both read, and conforms.
-- A file-packing folder's lone status icon, on a folder under about 14 px in
-  radius, may cross its change ring. The crossing isn't unavoidable: the icon
-  can shrink or be left out inside the ring, as a file's icon alone is, so it
-  keeps clear. It is a known follow-up, to verify and fix.
+- A circle's status icon drawn alone, a folder's as well as a file's, keeps
+  clear of the circle's change ring: crossing it is never unavoidable, since the
+  icon can shrink or be left out inside the ring, as a file's icon alone is.
 - Change hues never stack (0025) still holds; this rule is about any two marks,
   whatever their colors.
 

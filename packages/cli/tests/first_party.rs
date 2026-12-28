@@ -406,6 +406,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| go() || *id != "go-orm-schema")
+        .filter(|id| swift() || *id != "swift-public-api")
         .filter(|id| node() || *id != "mcp-server")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");

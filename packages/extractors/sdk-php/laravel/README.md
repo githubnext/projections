@@ -33,7 +33,7 @@ It needs PHP 8.3 or newer and the extensions every PHP build has, as the
 does ([0086](../../../../.decisions/0086-php-sdk-bundled-extensions-alone.md)).
 Neither is on Packagist yet: until they are, the CLI bundles both to run the
 built-in
-([0108](../../../../.decisions/0108-php-extractors-bundled-until-packagist.md)).
+([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 Without Composer, require the SDK's `autoload.php` and then this directory's,
 which loads the library's classes from `src/` as Composer's autoloader does.
 

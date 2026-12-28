@@ -159,8 +159,8 @@ LaravelRoutes::run(LaravelRoutes::defaults(...));
 `src/lib.rs` is the descriptor, the relevance hints and the program `doctor`
 checks, and runs the program through the interim bridge
 [`php-runtime`](../php-runtime/README.md), with the machine's PHP
-([0108](../../../.decisions/0108-php-extractors-bundled-until-packagist.md)). A
-revision without route files or a routing registration has no routes, which it
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+A revision without route files or a routing registration has no routes, which it
 says without running PHP. `projections explore` finds Laravel applications with
 the same rules before anything runs, in Rust
 ([`php-support`](../php-support/README.md)), and a test runs both copies over

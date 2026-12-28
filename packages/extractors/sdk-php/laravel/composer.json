@@ -1,6 +1,6 @@
 {
   "name": "githubnext/projections-laravel",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "The Laravel built-ins' library for the Projections PHP extractor SDK: the tables a Laravel application's migrations build, read statically, as stages a team composes its own conventions with",
   "type": "library",
   "license": "MIT",

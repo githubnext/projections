@@ -63,6 +63,7 @@ paths:
   - packages/cli/src/snapshot/settings.rs
   - packages/cli/src/tools/screenshot.rs
   - packages/cli/src/service/sweeps.rs
+  - packages/schemas/src/typebox/cli-viewer.ts
   - packages/host/core/src/theme.ts
   - packages/host/core/src/theme-seed.ts
   - packages/host/core/src/app-theme.ts
@@ -127,8 +128,9 @@ flags set the same thing.
 
 ## Implications
 
-- `show` and `compare` take `--color-mode light|dark|light,dark` for images. The
-  old `--theme light|dark|light,dark` stays for one minor version as a hidden,
+- `show` and `compare` take `--color-mode light|dark|light,dark` for images, and
+  `view screenshot` takes `--color-mode light|dark`. The old
+  `--theme light|dark|light,dark` stays for one minor version as a hidden,
   deprecated alias that warns, with a removal issue, as `--ci` did
   ([0041](0041-ci-flag-becomes-remote.md),
   [0048](0048-deprecation-optional-before-1-0.md)). No theme may be named
@@ -143,6 +145,9 @@ flags set the same thing.
   preference at the bottom.
 - The renderer protocol doesn't change: `RendererEnvironment.theme` is the theme
   resolved in one color mode (`colorMode` and its `tokens`).
+- `projections.screenshot` JSON gains an optional `colorMode`. Its required
+  `theme` stays a color mode until that schema's next major version
+  ([0012](0012-additive-schemas.md)).
 - Agent tools' `theme: light|dark` arguments become `colorMode`. The embedding
   bridge's `theme` message takes `colors` with a seed's keys, which an artifact
   announces with a `theme-colors` capability so that published pages keep

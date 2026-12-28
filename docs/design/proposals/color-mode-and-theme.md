@@ -71,9 +71,14 @@ flag (`check_theme`, `ThemeOption`).
   [0050](../../../.decisions/0050-junction-takes-majority-hue.md): change colors
   keep their names and rules. This proposal only says where they sit (in a
   theme's tokens, but out of a seed's reach).
-- [0012](../../../.decisions/0012-additive-schemas.md): no JSON Schema changes.
-  The exported page's data and the snapshot page's query are written and read by
-  the same build, so renaming them is internal.
+- [0012](../../../.decisions/0012-additive-schemas.md), JSON Schemas evolve
+  additively within a major version: one published schema names a color mode
+  `theme`, `projections.screenshot`
+  (`packages/schemas/src/typebox/cli-viewer.ts:107,132`). Its `theme` stays a
+  required color mode for this major, and it gains an optional `colorMode` with
+  the same value (see [published JSON](#published-json)). The exported page's
+  data and the snapshot page's query are written and read by the same build, so
+  renaming them is internal.
 
 ## Inventory
 
@@ -85,26 +90,28 @@ unless marked #1693.
 
 Called `theme`, `Theme`, `colorMode`, `ColorMode` and "colour mode".
 
-| Where                                       | Name today                                                               | Values and default                   | Citation                                                                                                                                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `show` and `compare` images                 | `--theme`, Rust `Theme`                                                  | `light`, `dark`, `light,dark`; light | `packages/cli/src/commands/image.rs:23-28,171-183`; `docs/reference/cli.md:325,588`                                                                                          |
-| Image file names                            | `files.light.png`, `<id>.<theme>.png`                                    |                                      | `packages/cli/src/commands/image.rs:105-113`; `packages/integrations/github-action/src/lib.mjs:411-414`                                                                      |
-| Snapshot settings                           | `snapshot::Theme`                                                        | light or dark                        | `packages/cli/src/snapshot/settings.rs:12-25`                                                                                                                                |
-| Snapshot page query (CLI → bundled page)    | `?theme=light\|dark`                                                     | light                                | `packages/cli/src/snapshot.rs:237-241`; `packages/host/inspector/src/snapshot/settings.ts:16,44-45`                                                                          |
-| MCP `screenshot` tool                       | `theme`                                                                  | `dark`, else light                   | `packages/cli/src/tools/screenshot.rs:81-85`                                                                                                                                 |
-| VS Code language model screenshot tool      | `theme`                                                                  | `light`, `dark`; the view's          | `packages/integrations/vscode/package.json:1481-1488`                                                                                                                        |
-| Copilot canvas screenshot                   | forwarded key `theme`                                                    |                                      | `packages/integrations/copilot-canvas/extension.mjs:156`                                                                                                                     |
-| CLI service thumbnails                      | `/api/sweep/thumbnail?theme=`                                            | light, dark; light                   | `packages/cli/src/service/sweeps.rs:281-288`                                                                                                                                 |
-| Onboarding drawing                          | `snapshot::Theme::Light`, fixed                                          | light                                | `packages/cli/src/onboard/drawing.rs:160`                                                                                                                                    |
-| GitHub Action snapshots                     | none: always both, via `--theme light,dark`                              | both                                 | `action.yml:66-71`; `packages/integrations/github-action/src/lib.mjs:428-439,477-480`                                                                                        |
-| Pull request comment images                 | `<picture>` with `prefers-color-scheme`                                  | the reader's                         | `packages/integrations/github-action/src/pull-request/picture.mjs:25`                                                                                                        |
-| Renderer protocol                           | `ColorMode`, `RendererTheme.colorMode`                                   | light, dark                          | `packages/renderers/sdk/src/protocol/frame.ts:27,36-37`                                                                                                                      |
-| Host core                                   | `ColorMode`, `systemColorMode`, `viewOptions(…, colorMode, …)`           |                                      | `packages/host/core/src/theme.ts:17-20`; `packages/host/core/src/ui/view/options.ts:8`                                                                                       |
-| Embedding bridge `theme` message            | `colorMode`                                                              | light, dark                          | `packages/host/core/src/embedding/protocol.ts:40`; `docs/contracts/embedding-bridge.md:116,177`                                                                              |
-| Copilot app canvas, T3 Code, a framing page | `data-color-mode` on the root or body                                    |                                      | `packages/host/inspector/src/viewer/theme.ts:126-129`                                                                                                                        |
-| VS Code                                     | `VscodeThemeKind` → `vscodeColorMode`; body `vscode-light`/`vscode-dark` |                                      | `packages/host/vscode-ui/src/theme/kinds.ts:1-20`; `packages/integrations/vscode/src/webview/theme.ts:5-11`; `packages/integrations/vscode/src/viewing/recent-commits.ts:13` |
-| Reader's system                             | `prefers-color-scheme`                                                   |                                      | `packages/host/inspector/src/viewer/theme.ts:118,127`                                                                                                                        |
-| Storybook toolbar                           | "Theme"                                                                  | Light, Dark                          | `tools/storybook/.storybook/preview.tsx:5-16`                                                                                                                                |
+| Where                                                    | Name today                                                               | Values and default                   | Citation                                                                                                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `show` and `compare` images                              | `--theme`, Rust `Theme`                                                  | `light`, `dark`, `light,dark`; light | `packages/cli/src/commands/image.rs:23-28,171-183`; `docs/reference/cli.md:325,588`                                                                                          |
+| Image file names                                         | `files.light.png`, `<id>.<theme>.png`                                    |                                      | `packages/cli/src/commands/image.rs:105-113`; `packages/integrations/github-action/src/lib.mjs:411-414`                                                                      |
+| Snapshot settings                                        | `snapshot::Theme`                                                        | light or dark                        | `packages/cli/src/snapshot/settings.rs:12-25`                                                                                                                                |
+| Snapshot page query (CLI → bundled page)                 | `?theme=light\|dark`                                                     | light                                | `packages/cli/src/snapshot.rs:237-241`; `packages/host/inspector/src/snapshot/settings.ts:16,44-45`                                                                          |
+| `view screenshot` (renderer and `--page`)                | `--theme`, Rust `Theme`                                                  | `light`, `dark`; the page's          | `packages/cli/src/commands/view.rs:108-110`                                                                                                                                  |
+| `projections.screenshot` JSON (`view screenshot --json`) | `theme`, required                                                        | the color mode drawn                 | `packages/schemas/src/typebox/cli-viewer.ts:89-140`                                                                                                                          |
+| MCP `screenshot` tool                                    | `theme`                                                                  | `dark`, else light                   | `packages/cli/src/tools/screenshot.rs:81-85`                                                                                                                                 |
+| VS Code language model screenshot tool                   | `theme`                                                                  | `light`, `dark`; the view's          | `packages/integrations/vscode/package.json:1481-1488`                                                                                                                        |
+| Copilot canvas screenshot                                | forwarded key `theme`                                                    |                                      | `packages/integrations/copilot-canvas/extension.mjs:156`                                                                                                                     |
+| CLI service thumbnails                                   | `/api/sweep/thumbnail?theme=`                                            | light, dark; light                   | `packages/cli/src/service/sweeps.rs:281-288`                                                                                                                                 |
+| Onboarding drawing                                       | `snapshot::Theme::Light`, fixed                                          | light                                | `packages/cli/src/onboard/drawing.rs:160`                                                                                                                                    |
+| GitHub Action snapshots                                  | none: always both, via `--theme light,dark`                              | both                                 | `action.yml:66-71`; `packages/integrations/github-action/src/lib.mjs:428-439,477-480`                                                                                        |
+| Pull request comment images                              | `<picture>` with `prefers-color-scheme`                                  | the reader's                         | `packages/integrations/github-action/src/pull-request/picture.mjs:25`                                                                                                        |
+| Renderer protocol                                        | `ColorMode`, `RendererTheme.colorMode`                                   | light, dark                          | `packages/renderers/sdk/src/protocol/frame.ts:27,36-37`                                                                                                                      |
+| Host core                                                | `ColorMode`, `systemColorMode`, `viewOptions(…, colorMode, …)`           |                                      | `packages/host/core/src/theme.ts:17-20`; `packages/host/core/src/ui/view/options.ts:8`                                                                                       |
+| Embedding bridge `theme` message                         | `colorMode`                                                              | light, dark                          | `packages/host/core/src/embedding/protocol.ts:40`; `docs/contracts/embedding-bridge.md:116,177`                                                                              |
+| Copilot app canvas, T3 Code, a framing page              | `data-color-mode` on the root or body                                    |                                      | `packages/host/inspector/src/viewer/theme.ts:126-129`                                                                                                                        |
+| VS Code                                                  | `VscodeThemeKind` → `vscodeColorMode`; body `vscode-light`/`vscode-dark` |                                      | `packages/host/vscode-ui/src/theme/kinds.ts:1-20`; `packages/integrations/vscode/src/webview/theme.ts:5-11`; `packages/integrations/vscode/src/viewing/recent-commits.ts:13` |
+| Reader's system                                          | `prefers-color-scheme`                                                   |                                      | `packages/host/inspector/src/viewer/theme.ts:118,127`                                                                                                                        |
+| Storybook toolbar                                        | "Theme"                                                                  | Light, Dark                          | `tools/storybook/.storybook/preview.tsx:5-16`                                                                                                                                |
 
 ### 2. The reader's choice of color mode
 
@@ -341,7 +348,9 @@ Use these where two names seem to fit.
 | `show`, `compare` with `--html`                      | `--color-mode`                    | one mode: the color mode the page opens in, below the reader's choice, a live host and the link (see [precedence](#precedence)); both, the default, writes none | `light,dark`                                  | New                                                                |
 | `show`, `compare` (images and `--html`)              | `--theme`                         | a built-in theme's name, inline JSON or a JSON file (`./github` for a file named `github`)                                                                      | `projector`; `github` with `--pr-artifact`    | New for images; replaces #1693's mixed flag                        |
 | `view`, `view show`                                  | `--theme`                         | the same                                                                                                                                                        | the page's (its host theme, else `projector`) | Gains `projector` and `github`                                     |
-| `show`, `compare`                                    | `--theme light\|dark\|light,dark` | deprecated alias of `--color-mode`; warns and names `--color-mode`                                                                                              |                                               | Removed after one minor version (tracking issue)                   |
+| `view screenshot` (renderer and `--page`)            | `--color-mode`                    | `light` or `dark`                                                                                                                                               | the page's                                    | **Breaking** (renamed from `--theme`; alias for one minor version) |
+| `view screenshot` (renderer)                         | `--theme`                         | a theme, as on `show`                                                                                                                                           | the page's                                    | New                                                                |
+| `show`, `compare`, `view screenshot`                 | `--theme light\|dark\|light,dark` | deprecated alias of `--color-mode`; warns and names `--color-mode`                                                                                              |                                               | Removed after one minor version (tracking issue)                   |
 
 No built-in theme may be named `light`, `dark` or `system`, so the alias can't
 be mistaken for a theme while it lasts. Images take a theme and color modes
@@ -377,6 +386,16 @@ images.
 - **Exported page data** (written and read by one build): `ExportFile.theme`
   holds the page's theme, `{name}` or `{seed}`, plus its `colorModes`. That
   replaces today's `theme: 'github'` and #1693's `seed`.
+
+### Published JSON
+
+`projections.screenshot`, which `view screenshot --json` prints, gains an
+optional `colorMode` with the same value as `theme`, in both its rendered and
+`--page` forms. `theme` stays a required color mode for this major version of
+`cli/screenshot`, as [0012](../../../.decisions/0012-additive-schemas.md)
+requires, and its description says it is the color mode under its former name.
+The schema's next major removes it. Until then, the theme a screenshot draws in
+is never reported in a field named `theme`.
 
 ### Hosts and integrations
 
@@ -463,10 +482,13 @@ Each line is drafted for its changelog fragment's section.
    Deprecated alias for one minor version, with a removal issue.
    > - **`--color-mode` chooses light or dark, and `--theme` now chooses a
    >   theme** (#N). `projections show|compare --theme light,dark` is now
-   >   `--color-mode light,dark`. The old form still works in this release with
-   >   a warning, and will be removed (#M). `--theme` takes a theme for images
-   >   and `--html` pages alike: a built-in theme's name (`projector`, `github`,
-   >   `claude`, `chatgpt`, `t3code`), inline JSON or a JSON file.
+   >   `--color-mode light,dark`, and `projections view screenshot --theme dark`
+   >   is now `--color-mode dark`. The old form still works in this release with
+   >   a warning, and will be removed (#M). `projections.screenshot` JSON gains
+   >   `colorMode`; its `theme` field stays, holding the same color mode.
+   >   `--theme` takes a theme for images and `--html` pages alike: a built-in
+   >   theme's name (`projector`, `github`, `claude`, `chatgpt`, `t3code`),
+   >   inline JSON or a JSON file.
 2. **Agent tools' `theme` argument → `colorMode`** (`behaviour-changes`). Breaks
    at once, because agents read a tool's schema each session.
    > - **Screenshot tools take `colorMode`, not `theme`** (#N). The MCP
@@ -478,8 +500,9 @@ Each line is drafted for its changelog fragment's section.
    removal issue.
    > - **`/api/sweep/thumbnail` takes `color-mode`** (#N). `theme=` still works
    >   in this release and will be removed (#M).
-4. **Embedding bridge `theme.tokens` deprecated for `theme.colors`** (`viewer`,
-   and `behaviour-changes` when it's removed).
+4. **Embedding bridge `theme.tokens` deprecated for `theme.colors`**
+   (`behaviour-changes`, as every shipped deprecation is, and again when it's
+   removed).
    > - **The embedding bridge's `theme` message takes `colors`** (#N), keyed as
    >   a theme seed's mode is (`background`, `text`, `muted`, `border`,
    >   `accent`, `focus`), from artifacts whose `ready` lists `theme-colors`.
@@ -499,8 +522,10 @@ get a line under `viewer` or `authoring` when they land.
 
 ## Order of work
 
-1. Rename color modes: `--color-mode` with its alias, the tool arguments, the
-   thumbnail parameter, the Inspector's commands, Storybook and the docs.
+1. Rename color modes: `--color-mode` with its alias on `show`, `compare` and
+   `view screenshot`, `colorMode` in `projections.screenshot`, the tool
+   arguments, the thumbnail parameter, the Inspector's commands, Storybook and
+   the docs.
 2. Add the built-in theme registry, with `projector` and `github` as names.
 3. Rework #1693 on top: `--theme` for `--html` with the registry and seeds,
    `ExportFile.theme`, and `?theme=` names.
@@ -510,7 +535,8 @@ get a line under `viewer` or `authoring` when they land.
    and deprecate `tokens`.
 6. Add `--color-mode` for `--html` and `?color-mode=`.
 
-Steps 1 and 3 are what #1693 needs. The rest can follow in any order.
+Steps 1, 2 and 3, in that order, are what #1693 needs, since step 3 uses step
+2's registry. Steps 4, 5 and 6 can follow in any order.
 
 ## Non-goals
 

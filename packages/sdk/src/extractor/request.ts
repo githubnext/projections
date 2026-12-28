@@ -200,7 +200,7 @@ export class Request {
 
   /**
    * `subjectMatches()` for alternative globs an extractor discovers its subject with when its inputs don't name it,
-   * such as `**\/*.csproj` and `**\/*.fsproj`: whether any matches one of `files` (by default, the project's `files()`).
+   * such as one glob for `.csproj` files and one for `.fsproj` files: whether any matches one of `files` (by default, the project's `files()`).
    * Those that match are the anchors, so an alternative the revision doesn't use isn't recorded as missing; when none
    * matches, every one is. An alternative without a wildcard outside a declared scope isn't one this extractor can
    * check, so it is left out, and it is an error only when every one is.

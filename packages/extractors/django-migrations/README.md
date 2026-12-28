@@ -23,12 +23,12 @@ It reads files only, as text: no Django, project dependencies, settings or
 database, and no `--trust`. It needs Python 3.9 or newer on `PATH`, outside the
 repository, which runs its program (a revision without migrations needs none);
 nothing is installed for you
-([0067](https://github.com/githubnext/projections/pull/1844)). Every revision
-can be read, however old its dependencies, a pull request's base from Git
-objects included, and a sweep reads each revision in about the time it takes to
-list its files. [`django-schema`](../django-schema/README.md), which imports the
-project and reads Django's model registry, is the alternative for a project that
-wants exactly what Django builds at runtime, or has no migrations.
+([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+Every revision can be read, however old its dependencies, a pull request's base
+from Git objects included, and a sweep reads each revision in about the time it
+takes to list its files. [`django-schema`](../django-schema/README.md), which
+imports the project and reads Django's model registry, is the alternative for a
+project that wants exactly what Django builds at runtime, or has no migrations.
 
 - `inputs.apps`: globs of the app directories to read (the directories that hold
   a `migrations/` package); without it, every app. A reusable library names its
@@ -216,12 +216,12 @@ operation of your own, defined in the operations you give the state stage
 (`state_stage(swappable, operations)`) in place of the built-in's: it replays
 what the operation does, usually by standing for the Django operations that do
 the same to the schema. The extension is a custom extractor: a small Python
-program that runs the library's `main` with the default composition and your
+program that runs the library's `run` with the default composition and your
 state stage. It draws every table, column and key the built-in draws, under the
 same IDs, plus what your operations add:
 
 ```python
-from projections_django.migrations import STAGE_STATE, Operations, defaults, main, state_stage
+from projections_django.migrations import STAGE_STATE, Operations, defaults, run, state_stage
 
 
 def audit_trigger(state, op):
@@ -232,7 +232,7 @@ def audit_trigger(state, op):
 
 
 operations = Operations.django().define("shop.migrations.operations.CreateAuditTrigger", audit_trigger)
-main(lambda options: defaults(options).replace(STAGE_STATE, state_stage(options.swappable, operations)))
+run(lambda options: defaults(options).replace(STAGE_STATE, state_stage(options.swappable, operations)))
 ```
 
 ```json

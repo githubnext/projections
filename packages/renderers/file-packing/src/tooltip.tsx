@@ -11,6 +11,7 @@ export function Tooltip({
   circle,
   path,
   sizes,
+  change = sizes.change,
   category,
   flags = none,
   view,
@@ -19,6 +20,8 @@ export function Tooltip({
   circle: Circle
   path: string
   sizes: {now: string; change: string | undefined}
+  /** What changed, in words (`changeWords`); the size change by default. */
+  change?: string | undefined
   category: string | undefined
   /** The leaf's flags, as the legend names them. */
   flags?: readonly string[]
@@ -34,6 +37,7 @@ export function Tooltip({
       className="fp-tooltip"
       aria-hidden="true"
       data-placement={below ? 'below' : 'above'}
+      // eslint-disable-next-line logical/inline-styles -- layout coordinates: the tooltip follows the pointer over the packing
       style={{left: Math.max(tooltipHalfWidth, Math.min(area.width - tooltipHalfWidth, x)), top: y}}
     >
       <span className="fp-tooltip-path" {...identifier}>
@@ -44,7 +48,7 @@ export function Tooltip({
         {category ? `\u00a0· ${category}` : ''}
       </span>
       {flags.length > 0 && <span className="fp-tooltip-flags">Flagged {listWords(flags)}</span>}
-      {sizes.change && <span className="fp-tooltip-change">{sizes.change}</span>}
+      {change && <span className="fp-tooltip-change">{change}</span>}
     </div>
   )
 }

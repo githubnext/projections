@@ -1,6 +1,7 @@
 """Tests of the `projections` Python module: python3 -m unittest discover -s packages/cli/python/tests."""
 
 import contextlib
+import decimal
 import io
 import builtins
 import json
@@ -90,11 +91,14 @@ class ExtractionTest(unittest.TestCase):
         self.assertEqual([item["id"] for item in document["entities"]], ["a", "\U0001F600", "\uFF5E"])
 
     def test_takes_a_schema_and_optional_fields(self):
-        document = extraction(schema="architecture/v0", metadata={"authority": "declared"}, missing_inputs=["a.yaml"], volatile=None)
+        document = extraction(schema="architecture/v0", metadata={"authority": "declared"}, missing_inputs=["a.yaml"], volatile=None, presentation=None)
         self.assertEqual(document["schema"], "architecture/v0")
         self.assertEqual(document["metadata"], {"authority": "declared"})
         self.assertEqual(document["missingInputs"], ["a.yaml"])
         self.assertNotIn("volatile", document)
+        self.assertNotIn("presentation", document)
+        presentation = [{"field": "display"}, {"collection": "relationships", "kinds": ["calls"], "field": "caption"}]
+        self.assertEqual(extraction(presentation=presentation)["presentation"], presentation)
         self.assertEqual((document["entities"], document["relationships"]), ([], []))
 
     def test_explains_what_is_wrong(self):
@@ -149,10 +153,49 @@ class ResultTest(unittest.TestCase):
                 projections.result()
 
     def test_names_the_item_json_cannot_hold(self):
-        for value, message in [({1, 2}, "set"), (float("nan"), "Out of range")]:
+        cyclic = {}
+        cyclic["self"] = cyclic
+        listed = []
+        listed.append(listed)
+        for value, message in [({1, 2}, "set"), (float("nan"), "Out of range"), (cyclic, "Circular"), (listed, "Circular")]:
             with self.subTest(message=message), fresh_result() as stdout, self.assertRaisesRegex(ValueError, f'"b".*{message}'):
                 projections.result(entities=[{"id": "a", "kind": "k", "label": "A"}, {"id": "b", "kind": "k", "label": "B", "data": {"v": value}}])
             self.assertEqual(stdout.buffer.getvalue(), b"", "nothing is written")
+
+
+    def test_writes_a_doubles_exponent_form_whatever_the_decimal_context(self):
+        with fresh_result() as stdout, decimal.localcontext() as context:
+            context.prec = 6
+            projections.result(entities=[{"id": "a", "kind": "k", "label": "A", "data": {"v": float(2**63)}}])
+        written = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        self.assertEqual(written["entities"][0]["data"]["v"], {"exactNumber": "9.223372036854776e+18"})
+
+    def test_writes_a_number_subclass_by_its_value_not_its_display_text(self):
+        class Shown(int):
+            def __str__(self):
+                return "large"
+
+        class Drawn(float):
+            def __repr__(self):
+                return "large"
+
+            def is_integer(self):
+                return False
+
+            def __abs__(self):
+                return 0.0
+
+        with fresh_result() as stdout:
+            projections.result(entities=[{"id": "a", "kind": "k", "label": "A", "data": {"i": Shown(2**63), "f": Drawn(1e308)}}])
+        written = json.loads(stdout.buffer.getvalue().decode("utf-8"))["entities"][0]["data"]
+        self.assertEqual(written, {"i": {"exactNumber": "9223372036854775808"}, "f": {"exactNumber": "1e+308"}})
+
+    def test_reads_an_exact_number_whose_text_isnt_canonical_as_an_ordinary_object(self):
+        from projections._exact_numbers import _decoded
+
+        for text in ["n/a", "007", "+5", "1E+20", "1e20", "1e+05", ""]:
+            with self.subTest(text=text):
+                self.assertEqual(_decoded({"exactNumber": text}), {"exactNumber": text})
 
 
 class CanonicalTest(unittest.TestCase):
@@ -160,6 +203,54 @@ class CanonicalTest(unittest.TestCase):
         for value, named in [(10**400, "Infinity"), (-(10**400), "-Infinity")]:
             with self.subTest(named=named), self.assertRaisesRegex(ValueError, f"JSON numbers are finite, not {named}$"):
                 projections.canonical_json({"n": value})
+
+
+class WrittenTest(unittest.TestCase):
+    PARAMETERS = "/signatures/0/parameters"
+    FIRST = PARAMETERS + "/0"
+    SECOND = PARAMETERS + "/1"
+
+    def written(self):
+        return (
+            projections.Written()
+            .push("def ", kind="keyword")
+            .push("f", kind="name")
+            .push("(", self.PARAMETERS)
+            .push("a", self.FIRST, "parameter")
+            .push(": ", self.FIRST)
+            .push("str", self.FIRST + "/type", "type")
+            .push(", ", self.PARAMETERS, "separator")
+            .push("b", self.SECOND, "parameter")
+            .push("", self.SECOND)
+            .push(": ", self.SECOND)
+            .push("int", self.SECOND + "/type", "type")
+            .push(")", self.PARAMETERS)
+            .push(" -> ", "/signatures/0")
+            .push("bool", "/signatures/0/returns", "type")
+        )
+
+    def test_its_signature_is_its_fragments_text(self):
+        written = self.written()
+        self.assertEqual(written.signature, "def f(a: str, b: int) -> bool")
+        self.assertTrue(all(fragment["text"] for fragment in written.fragments), "empty text appends nothing")
+        self.assertEqual(written.fragments[:3], [
+            {"text": "def ", "kind": "keyword"},
+            {"text": "f", "kind": "name"},
+            {"text": "(", "of": self.PARAMETERS},
+        ])
+
+    def test_a_structures_text_is_its_fragments(self):
+        fragments = self.written().fragments
+        for of, expected in [
+            (None, "def f(a: str, b: int) -> bool"),
+            (self.SECOND, "b: int"),
+            (self.PARAMETERS, "(a: str, b: int)"),
+            ("/signatures/0", "(a: str, b: int) -> bool"),
+            # A pointer belongs to a structure segment by segment, never by a prefix of a segment.
+            ("/signatures/0/param", ""),
+        ]:
+            with self.subTest(of=of):
+                self.assertEqual(projections.written_text(fragments, of), expected)
 
 
 class FailureTest(unittest.TestCase):

@@ -1,0 +1,34 @@
+{
+  "name": "githubnext/projections-php",
+  "version": "0.13.0",
+  "description": "The Projections extractor SDK for PHP: write an extractor that reads a repository's revision and describes it as an extraction",
+  "type": "library",
+  "license": "MIT",
+  "homepage": "https://github.com/githubnext/projections/tree/main/packages/extractors/sdk-php",
+  "keywords": [
+    "projections",
+    "extractor",
+    "sdk"
+  ],
+  "support": {
+    "issues": "https://github.com/githubnext/projections/issues",
+    "source": "https://github.com/githubnext/projections"
+  },
+  "require": {
+    "php": ">=8.3",
+    "ext-json": "*",
+    "ext-pcre": "*"
+  },
+  "archive": {
+    "exclude": [
+      "/conformance",
+      "/scripts",
+      "/tests"
+    ]
+  },
+  "autoload": {
+    "psr-4": {
+      "GitHubNext\\Projections\\Extractor\\": "src/"
+    }
+  }
+}

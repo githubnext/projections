@@ -111,6 +111,13 @@ fail on it, and to say so:
 - **Drift is a notice.** A lock file compiled by a gh-aw newer than the pinned
   release gets a `newer-compiler` finding: fields that release added may show as
   unrecognized until the pin moves.
+- **Findings are facts with words.** Each finding states its facts beside its
+  English `message`: a `newer-compiler` finding its `compiledWith` and
+  `knownUpTo` releases, an `unrecognized` or `deprecated` one its `field` and
+  the `file` it is in (one finding per field), a lock finding its `file`. Its
+  `kind` and subject (`file`, `field`) identify it across revisions, so a
+  comparison shows a newer compiler as its release changing, not as one warning
+  resolved and another raised.
 
 To move to a new gh-aw release:
 
@@ -171,7 +178,7 @@ A convention of your own, such as showing the team that owns each workflow or
 flagging a workflow whose network reaches beyond your organization's allowlist,
 is a stage over the workflows the built-in reads. The extension is a custom
 extractor: a small Rust program that runs the
-[`agentic-workflows`](../agentic-workflows/README.md) library's `main` with the
+[`agentic-workflows`](../agentic-workflows/README.md) library's `run` with the
 default composition and your stage. It draws every workflow and group the
 built-in draws, under the same IDs, with what your stage adds:
 
@@ -188,7 +195,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [owners]))
+    projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [owners]))
 }
 ```
 

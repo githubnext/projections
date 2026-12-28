@@ -6,7 +6,7 @@ The public API of the `github.com/githubnext/projections/packages/extractors/sdk
 way it shows your modules' APIs; descriptions are the sources' doc comments. Start with
 [the guide](../../packages/extractors/sdk-go/README.md).
 
-> Package extractor writes Projections extractors in Go, so an extractor handles none of the protocol's JSON: `ReadRequest` reads the extractor request on stdin, with accessors such as `Request.Root` and `Request.Inputs`, and `Result` writes the extraction to stdout with the protocol's fields filled in and its items sorted. `Main` does both around your function. For extractors that write generated values, `NewBasis` records what a value was generated from, `BasisDigest` names it, and `LoadGenerations` reuses a value the runner's generation store already holds for the same declared path and basis, so equal inputs give byte-identical text.
+> Package extractor writes Projections extractors in Go, so an extractor handles none of the protocol's JSON: `ReadRequest` reads the extractor request on stdin, with accessors such as `Request.Root` and `Request.Inputs`, and `Result` writes the extraction to stdout with the protocol's fields filled in and its items sorted. `Run` does both around your function. For extractors that write generated values, `NewBasis` records what a value was generated from, `BasisDigest` names it, and `LoadGenerations` reuses a value the runner's generation store already holds for the same declared path and basis, so equal inputs give byte-identical text. An api/v0 extractor writes a declaration's signature and written form together with `Written`.
 
 ## Constants
 
@@ -246,7 +246,7 @@ func Fail(summary string, first *Diagnostic) error
 ```
 
 Fail is the error for an extractor that failed for summary, the first error being first (nil when it found none
-to name). Return it from the extract function: `Main` writes it as the failure report, so the runner names that
+to name). Return it from the extract function: `Run` writes it as the failure report, so the runner names that
 error rather than a line of stderr.
 
 ### `FailureReport`
@@ -264,7 +264,11 @@ func Generate[T any](g *Generations, path string, basis Basis, produce func() (T
 ```
 
 Generate is the stored value for path and basis when there is one that decodes into T; otherwise produce's,
-generated now.
+generated now. In an untyped value (any), a number is a float64, as encoding/json gives one, except a number past
+JavaScript's safe-integer range, which a writer only writes as an exact number: that is a json.Number of its text,
+or, for a double's text no float64 writes (1e+400), a value of its own type that marshals as that text; Write writes
+either back as it was. A typed field (an int64, a json.Number, a *big.Int) decodes as encoding/json
+decodes it.
 
 ### `LoadGenerations`
 
@@ -276,31 +280,15 @@ LoadGenerations reads the generation store's snapshot the request names (Request
 one: the first run, --regenerate, or a runner that keeps no store. It never fails a run over the store: an
 unreadable snapshot is empty, and a damaged line is skipped, so its value is generated again.
 
-### `Main`
+### `Log`
 
 ```go
-func Main(extract func(*Request) (Extraction, error))
+func Log(args ...any)
 ```
 
-Main runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
-warnings it reported (`Request.Finish`) and writes the extraction to stdout. When any of it fails it writes the
-failure report to stdout, so the runner names the failure rather than a line of stderr: the one extract returned
-(`Fail`), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
-"error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
-main function:
-
-```go
-func main() { extractor.Main(extract) }
-```
-
-### `MainWith`
-
-```go
-func MainWith(summaries Summaries, extract func(*Request) (Extraction, error))
-```
-
-MainWith is `Main`, its failure's summary as summaries says: `SummariesMessages` designates the error's message for
-output, and you then keep it free of a program's output and secrets.
+Log writes args to stderr, the run's log, as [fmt.Println] formats them. The way to write diagnostics: stdout isn't
+the extraction's any more, but stderr is always the log. A warning that should be shown with the projection is
+`Request.Warn`'s, which reports it in the extraction.
 
 ### `NewBasis`
 
@@ -348,8 +336,35 @@ terminal), it isn't a JSON object or it speaks another protocol version.
 func Result(e Extraction) (Extraction, error)
 ```
 
-Result writes the extraction to stdout and returns it as written: `Write` to os.Stdout. Call it once, with
-everything; a second call is an error.
+Result publishes the extraction, to the file the request names in `result` or else to stdout, and returns it as
+written (`Write`). Call it once, with everything; a second call is an error. An extraction larger than the runner
+reads is a `Fail` saying so, in the shared words.
+
+### `Run`
+
+```go
+func Run(extract func(*Request) (Extraction, error))
+```
+
+Run runs an extractor: it reads the request on stdin, calls extract, adds what the subject checks found and the
+warnings it reported (`Request.Finish`) and publishes the extraction (`Result`). When any of it fails it publishes the
+failure report instead, so the runner names the failure rather than a line of stderr: the one extract returned
+(`Fail`), else one whose summary is only the SDK's words ([failedOf]), never the error's message. Then it writes
+"error: " and the message to stderr, the run's log the summary points to, and exits with status 1. Call it from your
+main function:
+
+```go
+func main() { extractor.Run(extract) }
+```
+
+### `RunWith`
+
+```go
+func RunWith(summaries Summaries, extract func(*Request) (Extraction, error))
+```
+
+RunWith is `Run`, its failure's summary as summaries says: `SummariesMessages` designates the error's message for
+output, and you then keep it free of a program's output and secrets.
 
 ### `SHA256`
 
@@ -392,8 +407,19 @@ which. Without it, NewBasis keeps model verbatim; Verbatim() with no names hashe
 func Write(w io.Writer, e Extraction) (Extraction, error)
 ```
 
-Write writes the normalized extraction to w as JSON, and returns it. A value JSON can't hold (a non-finite number,
-a channel) is an error naming its item.
+Write writes the normalized extraction to w as JSON, and returns it as written. It is the extraction's writer: in
+its items' Data and its Metadata, a number past JavaScript's safe-integer range (an integer of any width, a
+*big.Int, an integer-valued float, or a json.Number) is an exact number, {"exactNumber": "<text>"}, a real map that
+looks like one is escaped with ~ ("Exact numbers" in the extractions contract). A value JSON can't hold (a non-finite number, a channel) is an error naming its item.
+
+### `WrittenText`
+
+```go
+func WrittenText(fragments []WrittenFragment, of string) string
+```
+
+WrittenText is a written form's text: every fragment's joined when of is empty, or else only the fragments that
+belong to the structure whose JSON Pointer is of (whose Of is that pointer or one inside it).
 
 ## Types
 
@@ -505,6 +531,7 @@ write it with `Result` or `Write`, which check it and sort its items in the Engi
 | `Metadata` | `Metadata map[string]any` | Metadata is data about the extraction as a whole. |
 | `MissingInputs` | `MissingInputs []string` | MissingInputs are declared inputs (files, folders or globs) the examined revision doesn't have. |
 | `Presence` | `Presence Presence` | Presence is whether the projection's subject exists at the revision; empty is unknown. `Request.Finish` fills it in from the subject checks. |
+| `Presentation` | `Presentation []Presentation` | Presentation declares top-level data fields the extractor supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges, so a difference in one is never a change. |
 | `Relationships` | `Relationships []Relationship` | Relationships are the extraction's relationships, in any order. |
 | `Schema` | `Schema string` | Schema is the domain schema, such as graph/v0 or architecture/v0; empty means DefaultSchema. |
 | `UnmarshalJSON` | `func (*Extraction) UnmarshalJSON(text []byte) error` | UnmarshalJSON reads an extraction, ignoring its protocolVersion. Numbers in its data and metadata are json.Number, so an integer beyond float64's precision is kept as written. |
@@ -533,7 +560,7 @@ type Failed struct
 ```
 
 Failed is an extractor's failure as it reports it: a summary of what went wrong and the first error it found,
-located when it knows where. Return one with `Fail`; `Main` writes it as the failure report.
+located when it knows where. Return one with `Fail`; `Run` writes it as the failure report.
 
 | Member | Signature | Description |
 |---|---|---|
@@ -617,6 +644,20 @@ LabelPart is one run of a label, in one format.
 | `Format` | `Format LabelFormat` | Format is what the run is. |
 | `Text` | `Text string` | Text is the run's text; never empty. |
 
+### `LinkFreeCopy`
+
+```go
+type LinkFreeCopy struct
+```
+
+LinkFreeCopy is a copy of the revision's files with no links in it, for an extractor whose definition declares
+`extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse
+links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Root` | `Root string` | Root is a private directory holding a copy of the files the extractor may read (the listed files within `scope`, and `buildOutputs`) at the same relative paths as under `root`, with only regular files and directories: every symlink, junction, other reparse point and special file is left out. |
+
 ### `Location`
 
 ```go
@@ -638,6 +679,25 @@ type Presence string
 
 Presence is whether what the projection describes, its subject (a workflow, a manifest, a schema file), exists
 at the examined revision. Empty is unknown: not reported.
+
+### `Presentation`
+
+```go
+type Presentation struct
+```
+
+Presentation is a `data` field the extractor supplies in its ecosystem's own idiom specifically for presentation,
+such as a declaration as its language writes it, which would be exhausting to model as structured data. The item's
+structured fields stay what a comparison judges, so a difference in it on a matched item is never a change when it is
+presentation for both versions, each marked by the schema or declared by its own extraction. Its value is still
+shown, validated, part of the digest and checked by reruns. Put facts in structured fields and keep presentation for
+display concerns; when unsure, model it as structured data.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Collection` | `Collection string` | Collection is defaults to `entities`. |
+| `Field` | `Field string` | Field is a top-level `data` key, whole: not a pointer. A field the extraction's schema defines for these kinds is the schema's to declare, and a field can't also be volatile, a generated value's basis or a tolerance's spread. |
+| `Kinds` | `Kinds []string` | Kinds is the kinds it applies to; absent for every kind. |
 
 ### `Projection`
 
@@ -689,6 +749,7 @@ Repository is where the examined revision is and what it is.
 | `DeclaredScope` | `DeclaredScope []string` | DeclaredScope is the scope as the definition declares it (or its built-in's inputs imply it), repository-relative, with its globs as written rather than resolved against this revision: `scope` names only the paths a glob matches here. Present only when it holds a glob; otherwise it is `scope`. The SDKs check a subject anchor against both, so one a glob declares is absent at a revision without it rather than outside the scope. |
 | `Files` | `Files *FileList` | Files is the examined revision's own files: what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones Git doesn't ignore), listed before any prepare step ran, so installed dependencies and generated files are never among them, whatever the mode. The SDKs' `files()` lists these, with `buildOutputs`, within `scope`. Files under `root` that aren't listed (prepare output) can still be read by path. Absent in `git-objects` mode, where the Git tree is the list. |
 | `Git` | `Git *GitObjects` | Git is in `git-objects` mode: the Git directory and the examined tree. |
+| `LinkFree` | `LinkFree *LinkFreeCopy` | LinkFree is a copy of the revision's files with no links in it, for an extractor whose definition declares `extractor.linkFree` for this operating system: read the revision's files here by path, without needing to refuse links yourself. Tools still run in `root`. Absent otherwise, and in `git-objects` mode. |
 | `Mode` | `Mode string` | Mode is how the revision is given: the user's checkout read in place, a reused workspace, a temporary materialization, or Git objects with nothing on disk. |
 | `Project` | `Project string` | Project is the definition's project: the directory holding its `.github/projections` or `.projections`, relative to `root` (and to the Git tree in `git-objects` mode), `/`-separated; empty for the repository's root. The definition's paths and inputs are relative to it, and the extractor runs there. Absent means the root. |
 | `Revision` | `Revision Revision` | Revision is the examined revision. |
@@ -712,8 +773,8 @@ Request is the document an extractor receives on stdin.
 | `DecodeInputs` | `func (*Request) DecodeInputs(v any) error` | DecodeInputs decodes the definition's inputs into v, a pointer to a struct or map, as encoding/json does. |
 | `Definition` | `func (*Request) Definition() map[string]any` | Definition is the projection's definition, never nil. |
 | `EstimateTokens` | `func (*Request) EstimateTokens(text string, family string) (TokenEstimate, error)` | EstimateTokens estimates how many tokens a language model counts in text, with the estimator version and family the definition's `tokens` names (a nonempty family overrides its family). A definition without `tokens` is an error: the version is never implicit, so an extraction's estimates are the same in every release. |
-| `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. |
-| `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: when none of the anchors it checked exists, or e reports its Presence as `Absent` itself, the anchors it lacks added to MissingInputs (once one exists, those checked beside it aren't missing), and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Main` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Main. |
+| `Files` | `func (*Request) Files() ([]string, error)` | Files is the project's files in the examined revision: project-relative, /-separated and in byte order, only those in Repository.Scope when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (Repository.BuildOutputs), even where Git ignores it. The runner lists them before any prepare step runs (Repository.Files), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Without the runner's list, a checkout is listed as Git lists it and a copy (materialized, which has no .git) whole. List the revision's files with this rather than walking the root or running git ls-files yourself, which fails in a copy. A commit the runner gives as Git objects (Repository.Mode `git-objects`), with nothing on disk, is listed from its tree, and `Request.ReadBytes` and `Request.ReadText` read its files from the same objects. |
+| `Finish` | `func (*Request) Finish(e Extraction) (Extraction, error)` | Finish is e with what the extractor found of its subject through `Request.SubjectExists` and `Request.SubjectMatches`: when none of the anchors it checked exists, or e reports its Presence as `Absent` itself, the anchors it lacks added to MissingInputs (once one exists, those checked beside it aren't missing), and, when it checked any and e doesn't report its Presence itself, Presence: `Absent` when none exists, else `Present`. It fails when none exists but e has items, as an absent subject has none. `Run` calls it, as the Rust SDK's serve calls Context::finish; call it yourself before `Result` when you don't use Run. |
 | `Generations` | `Generations *GenerationSnapshot` | Generations is earlier generated values to reuse for an equal basis. Absent when the store is empty or the run regenerates. |
 | `GrantedVariables` | `func (*Request) GrantedVariables() ([]string, error)` | GrantedVariables is the names of the environment variables the definition grants its tools (execution.environment). |
 | `ID` | `func (*Request) ID() string` | ID is the projection's ID. |
@@ -722,15 +783,33 @@ Request is the document an extractor receives on stdin.
 | `Project` | `func (*Request) Project() string` | Project is the definition's project, relative to the repository's root and /-separated; "" for the root. |
 | `Projection` | `Projection Projection` | Projection is the projection's ID and definition. |
 | `ProtocolVersion` | `ProtocolVersion int` | ProtocolVersion is the extractor protocol's version. |
+| `ReadBytes` | `func (*Request) ReadBytes(relative string, max int) ([]byte, error)` | ReadBytes is the bytes of relative, a file of the revision (a path in the project, `/`-separated), at most max. It is never read through a symlink, and only when it is one of the revision's own files (`Request.Files`, with the build outputs the definition declares): within the declared scope, and among its files (a file Git ignores in a checkout isn't one). A commit the runner gives as Git objects (Repository.Mode `git-objects`), with nothing on disk, is read from those objects, where a symbolic link is listed but never read and a submodule isn't a file. The error says why a path is refused, or why the file can't be read, such as holding more than max bytes. |
+| `ReadText` | `func (*Request) ReadText(relative string) (string, error)` | ReadText is relative, a UTF-8 file of the revision (a path in the project, at most 32 MiB), read as `Request.ReadBytes` reads it. A leading byte order mark is kept; a file that isn't UTF-8 is an error. |
 | `Repository` | `Repository Repository` | Repository is where the examined revision is and what it is. |
 | `RepositoryRoot` | `func (*Request) RepositoryRoot() (string, error)` | RepositoryRoot is the examined revision's root directory, Repository.Root. A request in git-objects mode has none, which is an error. |
 | `RequireTrust` | `func (*Request) RequireTrust() error` | RequireTrust fails unless the run is trusted (--trust): call it immediately before running ecosystem tools or repository code. `Request.Run` calls it unless told the tool runs no repository code. |
+| `Result` | `Result *ResultFile` | Result is where the extractor publishes its one document, the extraction or a failure report, instead of stdout, which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit it. |
 | `Root` | `func (*Request) Root() (string, error)` | Root is the project's directory in the examined revision: read its files here, and give evidence relative to it. |
 | `Run` | `func (*Request) Run(command ToolCommand) (ToolOutput, error)` | Run runs command's tool with its arguments, each passed as it is, never through a shell, and waits for it: after checking trust (unless SkipTrustCheck), in the project's directory unless Dir names another, with `ToolEnvironment` of the definition's grants and its own Env over them, and stdout bounded by `Request.MaxToolOutput`. When it fails the error is a `*ToolError`, which a failure's summary says only in the SDK's words, led by its Purpose. |
 | `SubjectExists` | `func (*Request) SubjectExists(path string) (bool, error)` | SubjectExists is whether path, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), is one of the project's `Request.Files` or a folder holding some. `Request.Finish` reports the subject's presence: `Absent` when no anchor checked exists (the extraction must then have no items, and names those anchors in MissingInputs), else `Present`, when anchors checked beside one that exists, such as a fallback location, aren't missing. Don't check inputs whose absence leaves the subject in place this way. |
 | `SubjectMatches` | `func (*Request) SubjectMatches(pattern string) (bool, error)` | SubjectMatches is `Request.SubjectExists` for a glob anchor: whether pattern (* within a folder, ** across folders, ? one character) matches one of the project's `Request.Files`. One that matches none is a missing input when no anchor exists. Like a path anchor, a pattern without a wildcard outside a declared scope is an error; one with a wildcard is matched within the scope. |
 | `Trusted` | `func (*Request) Trusted() bool` | Trusted is whether the run is trusted (--trust): call it before running repository code or ecosystem tools. |
 | `Warn` | `func (*Request) Warn(warning Diagnostic) error` | Warn reports warning about the examined revision without failing: `Request.Finish` puts it beside the extraction, among its warnings, which the runner records with the saved extraction's limitations, and it is written to stderr. At most `MaxWarnings` are kept. |
+
+### `ResultFile`
+
+```go
+type ResultFile struct
+```
+
+ResultFile is where the extractor publishes its one document, the extraction or a failure report, instead of stdout,
+which is then only log. Absent, it writes the document to stdout. The processes the extractor starts don't inherit
+it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `File` | `File string` | File is the absolute path of the file to publish the result to, in a private directory the runner made for this run: write `<file>.tmp`, close it and rename it to `file`, once. The file does not exist when the extractor starts. |
+| `MaxBytes` | `MaxBytes int` | MaxBytes is the most bytes the result may hold (the definition's `execution.maxOutputBytes`): over it, publish a failure report with the shared `resultTooLarge` message instead and exit 1. |
 
 ### `Revision`
 
@@ -885,3 +964,34 @@ both sides combine, the tighter winning.
 | `Kinds` | `Kinds []string` | Kinds is the kinds it applies to; absent for every kind. |
 | `Path` | `Path string` | Path is a JSON pointer under `/data/`, with RFC 6901 escapes; a `*` segment matches any object key or array index, so a key that is literally `*` cannot be addressed. |
 | `Tolerance` | `Tolerance *Tolerance` | Tolerance is how much a number may vary; absent for any difference. |
+
+### `Written`
+
+```go
+type Written struct
+```
+
+Written is a declaration's written form, built a fragment at a time, so `Written.Signature` and
+`Written.Fragments` (data.written) come from the same calls and always agree. Its zero value is empty and ready.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Fragments` | `func (*Written) Fragments() []WrittenFragment` | Fragments is a copy of the fragments so far, in order: data.written. |
+| `Push` | `func (*Written) Push(text string, of string, kind string) *Written` | Push appends text, belonging to the contract structure of (a JSON Pointer; empty for none) and of kind kind (empty for none). Empty text appends nothing. |
+| `Signature` | `func (*Written) Signature() string` | Signature is the declaration's text: the fragments' texts joined, data.signature. |
+
+### `WrittenFragment`
+
+```go
+type WrittenFragment struct
+```
+
+WrittenFragment is one fragment of a declaration's written form: its text, never empty; the JSON Pointer of the
+contract structure it belongs to, if any; and what it is, lexically (keyword, name, parameter, label, receiver,
+type, literal, operator or separator), if anything.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Kind` | `Kind string` |  |
+| `Of` | `Of string` |  |
+| `Text` | `Text string` |  |

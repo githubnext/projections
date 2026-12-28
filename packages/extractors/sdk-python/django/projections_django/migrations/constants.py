@@ -1,6 +1,6 @@
 """The library's names, limits and fixed texts."""
 
-#: The built-in this library is the core of, which `main` reports its failures under.
+#: The built-in this library is the core of, which `run` reports its failures under.
 EXTRACTOR = "django-migrations"
 
 #: The schema it writes.
@@ -91,3 +91,8 @@ EXACT_FLOAT_INTEGER = 1 << 53
 #: 64-bit one); others are read as a float.
 LITERAL_INTEGER_BITS = 128
 JSON_INTEGER_BITS = 64
+
+#: The range of an integer literal a drawn value (a default, an option) keeps exactly, which the SDK's writer writes as
+#: an exact number past JavaScript's safe-integer range. Every finite float is below 2^1024, so a literal past this
+#: range is no finite float either and is kept as its text.
+EXACT_INTEGER_BITS = 1025

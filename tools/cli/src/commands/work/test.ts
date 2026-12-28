@@ -14,7 +14,9 @@ import {changeSet, UsageError} from './change-set.ts'
 import {failedStepTailLines, lowMemoryBytes, millisecondsPerSecond, testFailureLimit, testNextCommands} from '../../constants.ts'
 import {present} from '../../lib/guards.ts'
 import {solutionIn} from '../../lib/dotnet.ts'
-import {javaBuild} from '../../lib/java.ts'
+import {elixirTestCommand} from '../../lib/elixir.ts'
+import {floorJdk, floorOutput, javaBuild} from '../../lib/java.ts'
+import {phpTests} from '../../lib/php.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -81,6 +83,21 @@ export function counts(printed: string): {passed?: number; failed?: number} {
     if (match[2] === 'passed') passed += Number(match[1])
     else if (match[2] === 'failed') failed += Number(match[1])
   }
+  // ExUnit's summary (mix test): `1 doctest, 12 tests, 0 failures, 11 excluded` (`(11 excluded)` from Elixir 1.19), its
+  // doctests counted beside its tests and those it didn't run (excluded, skipped) among them; from Elixir 1.20,
+  // `Result: 13 passed` or `Result: 12/13 passed`, of those that ran.
+  for (const match of output.matchAll(/^(?:(\d+) doctests?, )?(\d+) tests?, (\d+) failures?([^\r\n]*)/gmu)) {
+    seen = true
+    const failures = Number(match[3])
+    const notRun = [...(match[4] ?? '').matchAll(/\b(\d+) (?:excluded|skipped)\b/gu)].reduce((sum, item) => sum + Number(item[1]), 0)
+    passed += Number(match[1] ?? 0) + Number(match[2]) - failures - notRun
+    failed += failures
+  }
+  for (const match of output.matchAll(/^Result: (\d+)(?:\/(\d+))? passed\b/gmu)) {
+    seen = true
+    passed += Number(match[1])
+    failed += Number(match[2] ?? match[1]) - Number(match[1])
+  }
   // Microsoft.Testing.Platform's summary (dotnet test): `  succeeded: 4` and `  failed: 0`.
   for (const match of output.matchAll(/^\s+(succeeded|failed): (\d+)\s*$/gmu)) {
     seen = true
@@ -108,9 +125,34 @@ function goTest(unit: Unit, filter: string | undefined): Run {
   }
 }
 
-/** A Java project's tests, by its own JDK-only build (`java Build.java test`), those whose name holds `filter`. */
-function javaTest(unit: Unit, filter: string | undefined): Run {
-  return {target: unit.path, command: {argv: ['java', javaBuild, 'test', ...(filter === undefined ? [] : [filter])], cwd: unit.path}}
+/**
+ * A Java project's tests, by its own JDK-only build (`java Build.java test`), those whose name holds `filter`; and again
+ * on the floor JDK where CI installed it, where macOS and Windows refuse to read a revision on disk, as the libraries' tests then assert.
+ */
+function javaTests(unit: Unit, filter: string | undefined): Run[] {
+  const filtered = filter === undefined ? [] : [filter]
+  const floor = floorJdk()
+  return [
+    {target: unit.path, command: {argv: ['java', javaBuild, 'test', ...filtered], cwd: unit.path}},
+    ...(floor === undefined
+      ? []
+      : [
+          {
+            target: unit.path,
+            command: {argv: [join(floor, 'bin', 'java'), javaBuild, 'test', '--out', floorOutput, ...filtered], cwd: unit.path},
+          },
+        ]),
+  ]
+}
+
+/** A Mix project's tests (`mix test`), those whose full name is `filter`. */
+function elixirTest(unit: Unit, filter: string | undefined): Run {
+  return {target: unit.path, command: {...elixirTestCommand(filter), cwd: unit.path}}
+}
+
+/** A PHP project's tests, by its own runner (`php -n tests/run.php`), those whose name holds `filter`. */
+function phpTest(unit: Unit, filter: string | undefined): Run {
+  return {target: unit.path, command: {argv: ['php', '-n', phpTests, ...(filter === undefined ? [] : [filter])], cwd: unit.path}}
 }
 
 /** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
@@ -118,6 +160,9 @@ export const SDK_CONFORMANCE = 'sdk-conformance'
 
 /** The target that runs every built-in extractor's end-to-end cases (tools/scripts/extractor-cases.mjs). */
 export const EXTRACTOR_CASES = 'extractor-cases'
+
+/** The target that runs the upgrade test (tools/scripts/upgrade.mjs): the latest release's extractions, compared by this checkout. */
+export const UPGRADE = 'upgrade'
 
 /** The workspace whose build is the CLI the end-to-end cases run. */
 const CLI_WORKSPACE = 'packages/cli'
@@ -202,6 +247,20 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
       notes,
     }
   }
+  if (options.target === UPGRADE) {
+    // The runner's own tests, then the runner, on the CLI this checkout builds first; --filter picks one extractor.
+    const argv = ['node', 'tools/scripts/upgrade.mjs', ...(filter === undefined ? [] : ['--extractor', filter])]
+    return {
+      runs: [
+        {
+          target: UPGRADE,
+          command: {argv: ['node', '--test', 'tools/scripts/upgrade/verdicts.test.mjs', 'tools/scripts/upgrade/suite.test.mjs']},
+        },
+        {target: UPGRADE, command: {argv}, prepares: CLI_WORKSPACE},
+      ],
+      notes,
+    }
+  }
   if (options.target === EXTRACTOR_CASES) {
     // Every built-in extractor's end-to-end cases, through the built CLI: the runner's own tests first, then the runner.
     return {
@@ -260,7 +319,9 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     if (options.rust) runs.push({target: 'all crates', command: {argv: ['cargo', 'test', '--locked', '--workspace']}})
     runs.push(...units.filter(unit => unit.kinds.includes('go')).map(unit => goTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('dotnet')).map(unit => dotnetTest(root, unit, filter)))
-    runs.push(...units.filter(unit => unit.kinds.includes('java')).map(unit => javaTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('java')).flatMap(unit => javaTests(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('elixir')).map(unit => elixirTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('php')).map(unit => phpTest(unit, filter)))
     return {runs, notes}
   }
   const crates: string[] = []
@@ -268,7 +329,9 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   for (const unit of targets) {
     if (unit.kinds.includes('go') && !options.coverage) runs.push(goTest(unit, filter))
     if (unit.kinds.includes('dotnet') && !options.coverage) runs.push(dotnetTest(root, unit, filter))
-    if (unit.kinds.includes('java') && !options.coverage) runs.push(javaTest(unit, filter))
+    if (unit.kinds.includes('java') && !options.coverage) runs.push(...javaTests(unit, filter))
+    if (unit.kinds.includes('elixir') && !options.coverage) runs.push(elixirTest(unit, filter))
+    if (unit.kinds.includes('php') && !options.coverage) runs.push(phpTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,
@@ -298,9 +361,13 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   runs.push(...cases)
   if (
     options.coverage &&
-    targets.some(unit => unit.kinds.some(kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java'))
+    targets.some(unit =>
+      unit.kinds.some(
+        kind => kind === 'crate' || kind === 'go' || kind === 'dotnet' || kind === 'java' || kind === 'elixir' || kind === 'php',
+      ),
+    )
   ) {
-    notes.push('--coverage measures Node tests alone: Go, Rust, .NET and Java tests did not run.')
+    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java, Elixir and PHP tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}

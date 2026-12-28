@@ -41,6 +41,15 @@
       "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
     },
     {
+      "id": "mcp-int64-bound",
+      "title": "Notes MCP server: a limit takes int64's range",
+      "group": "Compatibility",
+      "description": "The notes server's search_notes tool raises its limit input's maximum from 50 to 9223372036854775807, an int64 bound past JavaScript's safe-integer range, which the extraction keeps exact in the tool's input schema. The tool's row shows the old and new bound exactly.",
+      "before": "fixtures/mcp-after.json",
+      "after": "fixtures/mcp-int64-after.json",
+      "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
+    },
+    {
       "id": "mcp-notes-compatibility",
       "title": "Notes MCP server 1.1",
       "group": "Compatibility",
@@ -71,6 +80,13 @@
       "before": "fixtures/payments-before.json",
       "after": "fixtures/payments-after.json",
       "comparator": "../../comparators/api-compatibility/api-compatibility.comparator.yaml"
+    },
+    {
+      "id": "parameter-changes",
+      "title": "Parameters added, removed, retyped and moved",
+      "description": "Hand-written declarations in five languages, each with its written form (fragments pointing at its contract's parameters) as extractors will write it: a parameter appended after the others, one removed from the middle, a type narrowed, a parameter moved to the front, a default value holding commas extended, a constructor parameter appended after a default that is a comma, a GraphQL argument renamed and retyped, and a Python constructor gaining keyword-only parameters after losing one. Each signature marks only the parameter, or the part of it, that changed, never the separator beside it.",
+      "before": "fixtures/parameters-before.json",
+      "after": "fixtures/parameters-after.json"
     },
     {
       "id": "http-client-major-release",

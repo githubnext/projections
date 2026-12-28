@@ -2,7 +2,10 @@ import {classifyChange, isChanged, isDrawn, type IconName} from '@githubnext/pro
 import {EntityCard, Icon, Prose, ValueChange, ValueList, type ValueItem} from '@githubnext/projections-renderer-kit/react'
 import type {ReactNode} from 'react'
 import {dataOf} from './sections.js'
-import {asText, facts, lockText, messagesOf} from './facts.js'
+import {asText, facts, lockText} from './facts.js'
+import {warningChanges} from './warnings.js'
+import {WarningText} from './warning-text.js'
+import {NamedChange} from './named-change.js'
 import type {Direction, Entry, Section, Side, WorkflowItem} from './model.js'
 import type {Frame} from './frame.js'
 import {inlineChange} from './constants.js'
@@ -50,9 +53,11 @@ const Words = ({children}: {children: string}) => (
  * An entry as lines of a section's list. In the diff, arriving or leaving entries take their sign and hue, and one
  * changed in place reads old → new: the same text at every emphasis, whose hue follows it. A side-by-side pane draws its
  * own revision's entries, each in its change's hue (one changed in place in the modified hue), with no signs and
- * nothing struck: the kit's `ValueList` draws a held pane so.
+ * nothing struck: the kit's `ValueList` draws a held pane so. A named value (`lock.compiler`) reads as its name once
+ * and its value old → new.
  */
 function items(entry: Entry, side: Side): ValueItem[] {
+  if (side === 'diff' && entry.named) return [{key: entry.key, label: <NamedChange {...entry.named} />}]
   if (side === 'diff' && entry.mark === 'modified' && entry.was !== undefined) {
     // Too long to read as old → new on one line: the old entry leaves and the new one arrives, a line each.
     if (entry.was.length + entry.text.length > inlineChange) {
@@ -66,10 +71,21 @@ function items(entry: Entry, side: Side): ValueItem[] {
   return [{key: entry.key, label: <Words>{entry.text}</Words>, change: entry.mark}]
 }
 
+/** A prose entry as a line of a `layout="lines"` list: in the diff, one reworded in place is a word diff of its two wordings. */
+export function proseItem(entry: Entry, side: Side): ValueItem {
+  if (side === 'diff' && entry.mark === 'modified' && entry.was !== undefined) {
+    return {key: entry.key, label: entry.text, was: entry.was, change: 'modified'}
+  }
+  return {key: entry.key, label: entry.text, change: entry.mark}
+}
+
 function SectionRow({section, strength, frame}: {section: Section; strength: number; frame: Frame}) {
   // What a section shows depends only on the revisions drawn, never on emphasis or the comparator.
   const shown = section.entries
   if (!shown.length && !always.has(section.spec.id)) return null
+  // Prose a person wrote (a description) reads as passages, after the section's other entries.
+  const listed = shown.filter(entry => !entry.prose)
+  const passages = shown.filter(entry => entry.prose)
   return (
     <div className="aw-section" data-section={section.spec.id}>
       <dt className="aw-section-title">
@@ -78,11 +94,13 @@ function SectionRow({section, strength, frame}: {section: Section; strength: num
         <Directions directions={section.directions} strength={strength} />
       </dt>
       <dd className="aw-section-body">
-        {shown.length ? (
-          <ValueList items={shown.flatMap(entry => items(entry, frame.side))} label={section.spec.title} layout="stack" />
-        ) : (
-          <span className="aw-muted">{section.spec.empty}</span>
+        {listed.length > 0 && (
+          <ValueList items={listed.flatMap(entry => items(entry, frame.side))} label={section.spec.title} layout="stack" />
         )}
+        {passages.length > 0 && (
+          <ValueList items={passages.map(entry => proseItem(entry, frame.side))} label={section.spec.title} layout="lines" />
+        )}
+        {!shown.length && <span className="aw-muted">{section.spec.empty}</span>}
       </dd>
     </div>
   )
@@ -129,30 +147,31 @@ function Meta({item, diff}: {item: WorkflowItem; diff: boolean}) {
 
 /**
  * The extractor's warnings about the presented revision: a stale lock file, unknown or renamed fields. The diff also
- * lists, in words, those the change resolved, which the after revision no longer has.
+ * lists, in words, those the change resolved, which the after revision no longer has, and draws one that still applies
+ * with a fact changed (a newer compiler's release) with that fact old → new.
  */
 function Notes({item, diff}: {item: WorkflowItem; diff: boolean}) {
-  const messages = messagesOf(item.entity)
-  const resolved = diff && item.before && item.after ? messagesOf(item.before).filter(message => !messages.includes(message)) : []
-  if (!messages.length && !resolved.length) return null
+  const warnings = warningChanges(diff && item.before && item.after ? item.before : undefined, item.entity)
+  if (!warnings.length) return null
   return (
     <ul className="aw-notes" aria-label="Warnings">
-      {messages.map(message => (
-        <li key={message} className="aw-note">
-          <Icon name="warning" className="aw-icon" />
-          <span>
-            <Prose>{message}</Prose>
-          </span>
-        </li>
-      ))}
-      {resolved.map(message => (
-        <li key={`resolved:${message}`} className="aw-note" data-resolved="">
-          <Icon name="info" className="aw-icon" />
-          <span>
-            Resolved: <Prose>{message}</Prose>
-          </span>
-        </li>
-      ))}
+      {warnings.map(({warning, change, was}) =>
+        change === 'removed' ? (
+          <li key={`resolved:${warning.key}`} className="aw-note" data-resolved="">
+            <Icon name="info" className="aw-icon" />
+            <span>
+              Resolved: <WarningText warning={warning} />
+            </span>
+          </li>
+        ) : (
+          <li key={warning.key} className="aw-note">
+            <Icon name="warning" className="aw-icon" />
+            <span>
+              <WarningText warning={warning} was={was} />
+            </span>
+          </li>
+        ),
+      )}
     </ul>
   )
 }

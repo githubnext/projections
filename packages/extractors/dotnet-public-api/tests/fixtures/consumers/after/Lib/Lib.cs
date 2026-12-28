@@ -5,6 +5,9 @@ using System.Collections.Generic;
 
 namespace Lib;
 
+public ref struct StackValue { public int F; }
+public struct StackResource { public void Dispose() { } }
+
 // Tuple element names: (x, y) here, (a, b) in A.
 public static class TupleMethodParameter { public static void M((int x, int y) p) { } }
 public class TupleConstructorParameter { public TupleConstructorParameter((int x, int y) p) { } }
@@ -63,6 +66,18 @@ public class GenericSlotKeep<T, B> { public T Get(T p) => p; }
 public class GenericGlobalRename<T> { public Item Get() => new Item(); }
 public class GenericGlobalCapture<Item> { public Item Get() => default; }
 
+// Generic parameters renamed so that a supertype or a constraint keeps its text but names another place: `A` moves
+// from the first position to the second. GenericBaseKeep and GenericConstraintKeep rename A in place, as the controls.
+public interface IGenericMarker<T> { }
+public class GenericBaseMove<T, A> : List<A> { }
+public class GenericInterfaceMove<T, A> : IGenericMarker<A> { }
+public class GenericConstraintMove<T, A> where A : IEquatable<A> { }
+public static class GenericMethodConstraintMove { public static void M<T, A>() where A : IEquatable<A> { } }
+public class GenericBaseKeep<T> : List<T> { }
+public class GenericConstraintKeep<T> where T : IComparable<T> { }
+// A constraint that reads `notnull` throughout: a generic parameter named notnull here, the keyword in A.
+public class GenericKeywordConstraintMove<@notnull, T> where T : @notnull { }
+
 // dynamic and object, swapped from A.
 public static class DynamicReturn { public static object M() => "text"; }
 public static unsafe class DynamicPointerParameter { public static void M(delegate*<dynamic, void> p) { } }
@@ -75,3 +90,9 @@ public abstract unsafe class ConventionOrderAbstract { public abstract void M(de
 
 // Control: long here, int in A.
 public static class ControlReturn { public static long M() => 1; }
+
+// `scoped` parameters: removed from ScopedRemoved, added to the others, which A declares without it.
+public static class ScopedRemoved { public static Span<int> Make(ref int x) => default; }
+public static class ScopedAdded { public static Span<int> Make(scoped ref int x) => default; }
+public abstract class ScopedAddedAbstract { public abstract Span<int> Make(scoped ref int x); }
+public interface IScopedAdded { Span<int> Make(scoped ref int x); }

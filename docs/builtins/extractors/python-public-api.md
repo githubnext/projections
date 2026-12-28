@@ -30,8 +30,10 @@ library.
 > from `projections_python.api` as its extractor command
 > ([from a built-in name](../../../packages/extractors/sdk-python/README.md#from-a-built-in-name)).
 > The name still runs, with a warning, until then, and `projections explore`
-> lists a project it finds for it as not proposed. The rest of this page
-> describes the extractor, which the distribution runs the same way.
+> lists a project it finds for it under "Not proposed", without the inputs and
+> needs a proposal would have: where this page says what explore proposes, take
+> it as what to set yourself. The rest of this page describes the extractor,
+> which the distribution runs the same way.
 
 ## When to use it
 

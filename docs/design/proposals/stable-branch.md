@@ -272,23 +272,33 @@ failing run, fix it on `main` and cut again from a newer good commit. Folding
 from fragments again would lose the wording the owner edited in the first
 section, so the new cut carries it over:
 `npm run tools -- version 0.14.0 --from <old V>` (a new option) keeps the old
-section as approved and adds entries only for fragments it doesn't already
-credit. The owner then reviews every difference from the approved section,
+section as approved and folds only the fragments the old version commit didn't
+fold. The owner then reviews every difference from the approved section,
 `git diff <old V> <new V> -- CHANGELOG.md`, which should be the added entries
 alone.
 
 ### What changes
 
+- **Which fragments a release folded.** Git already records it: the version
+  commit deletes exactly the fragments it folded, so they are
+  `git diff --diff-filter=D --name-only <cut> <V> -- changelog.d/`. The rules
+  below use that list, not the section's text: an entry may credit no pull
+  request (`credit: none`), and an intro fragment credits none.
 - **`tools/cli/src/lib/release-fragments.ts` and the `release-fragments` gate
   (`releaseFragmentsPlan` in `tools/cli/src/lib/gates.ts`).** Today a version
   change fails for any fragment left in `changelog.d/`. The new rule: a version
-  change fails for a leftover fragment only if the new version's section already
-  credits its pull request (each entry credits it as `(#N)`). Fragments that
-  merged after the cut belong to the next release, and pass. At `V` itself,
+  change fails for a leftover fragment only if the version commit folded a
+  fragment at the same path. Fragments that merged after the cut belong to the
+  next release, and pass. The gate finds the version commit as the merge
+  commit's second parent on `main`, or as the pull request's head commit that
+  changes the release version, and its cut as that commit's parent, so the CI
+  job fetches those two commits rather than a depth of two. At `V` itself,
   nothing is left over, as today.
 - **`tools version --from <commit>`**, a new option for cutting again: it starts
-  the section from that commit's approved section, rather than from the
-  fragments, and folds only the fragments the section doesn't credit yet.
+  the section from that version commit's approved section, rather than from the
+  fragments, and folds only the fragments at the new cut that it didn't fold (by
+  path; a fragment changed on `main` since the old cut is shown to the owner as
+  a difference).
 - **`tools version --tag`**, which the release's inputs job runs: also fails if
   `changelog.d/` at the tagged commit holds any fragment, so every fragment the
   cut held is in the tag's notes. It still only reads files.

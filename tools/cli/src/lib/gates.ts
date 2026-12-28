@@ -179,6 +179,13 @@ export const gates: Gate[] = [
     }),
   },
   {
+    name: 'removed-in-v1',
+    fast: true,
+    description:
+      'Every node a schema marks deprecated is in packages/schemas/removed-in-v1.json, with its v1 replacement and upgrade, and every entry names a node its v0 schema has (npm run check:removed-in-v1)',
+    plan: () => ({commands: [npm('run', '--silent', 'check:removed-in-v1')]}),
+  },
+  {
     name: 'tsdoc',
     description: 'Every public TypeScript symbol has a documentation comment (npm run check:tsdoc)',
     plan: context =>
@@ -297,7 +304,7 @@ export const gates: Gate[] = [
   {
     name: 'php',
     fast: true,
-    description: 'PHP projects parse, every file checked by php -l (npm run check:php)',
+    description: 'PHP projects parse, every file checked by php -l; the Composer archive packs and proves (npm run check:php)',
     plan: phpPlan,
   },
   {

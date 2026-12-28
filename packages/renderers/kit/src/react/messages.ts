@@ -50,29 +50,37 @@ export function messageNodes(pieces: readonly MessagePiece[]): ReactNode[] {
   })
 }
 
-/** A value a spoken message places (`spokenGaps`): it stands for an element drawn on its own. */
-const drawnValue = {drawn: true}
+/** The words of `id` in `messages` around `values`, if each appears once, in order; else undefined. */
+function gapsAround(source: string, values: readonly string[]): string[] | undefined {
+  // A value stands for an element drawn on its own: each its own marker, so the pieces say which is where.
+  const markers = values.map(name => ({name}))
+  const args = Object.fromEntries(values.map((name, index) => [name, markers[index]]))
+  const gaps: string[] = []
+  let gap = ''
+  const seen: unknown[] = []
+  for (const piece of formatMessageParts(source, kitMessagesLocale, args, {isolate: false})) {
+    if (piece.type === 'value') {
+      seen.push(piece.value)
+      gaps.push(gap)
+      gap = ''
+    } else gap += piece.value
+  }
+  const inOrder = seen.length === markers.length && seen.every((value, index) => value === markers[index])
+  return inOrder ? [...gaps, gap] : undefined
+}
 
 /**
  * The text of one of the kit's messages around values drawn on their own, for assistive technology: the text before
  * the first value, between each two, and after the last, as `formatKitMessageParts` says it, spoken and so without
- * isolates. A component puts each in a visually hidden span beside the values it draws, in the message's order.
+ * isolates. A component puts each in a visually hidden span beside the values it draws, in their order, so a message
+ * that doesn't say each of `values` once, in that order, says its English instead.
  */
 export function spokenGaps<Id extends KitMessageWithArguments>(
   id: Id,
   values: readonly (keyof KitMessageArguments[Id] & string)[],
   messages: KitMessages,
 ): string[] {
-  const args = Object.fromEntries(values.map(name => [name, drawnValue]))
-  const gaps: string[] = []
-  let gap = ''
-  for (const piece of formatMessageParts(messages[id], kitMessagesLocale, args, {isolate: false})) {
-    if (piece.type === 'value') {
-      gaps.push(gap)
-      gap = ''
-    } else gap += piece.value
-  }
-  return [...gaps, gap]
+  return gapsAround(messages[id], values) ?? gapsAround(kitMessages[id], values) ?? []
 }
 
 /**

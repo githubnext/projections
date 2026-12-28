@@ -1,7 +1,10 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {describeChange, kitMessages, shownStatusParts, statusLabels, statusLine, statusParts} from '../dist/index.js'
-import {spokenGaps, statusRoom} from '../dist/react/messages.js'
+import {createElement} from 'react'
+import {renderToStaticMarkup} from 'react-dom/server'
+import {ListChangeMark} from '../dist/react.js'
+import {KitMessagesContext, spokenGaps, statusRoom} from '../dist/react/messages.js'
 import {formatKitMessage, kitMessageIds, kitWord, kitMessageProblems, resolveKitMessages, takesArguments} from '../dist/messages.js'
 import {foldLabel} from '../dist/policy.js'
 import {massFoldLabel} from '../dist/mass-fold.js'
@@ -186,6 +189,11 @@ test('spoken words around values drawn on their own fall between them, without i
   assert.deepEqual(spokenGaps('value.added', ['value'], kitMessages), ['added ', ''])
   const messages = resolveKitMessages({'value.was-now': 'antes {$before}; ahora {$after}.'})
   assert.deepEqual(spokenGaps('value.was-now', ['before', 'after'], messages), ['antes ', '; ahora ', '.'])
+  // Said twice, or after the value drawn after it, a value would be misheard: the English is said instead.
+  const twice = resolveKitMessages({'value.was-now': 'was {$before} ({$before}), now {$after}', 'value.now': '{$after}, was'})
+  assert.deepEqual(spokenGaps('value.was-now', ['before', 'after'], twice), ['was ', ', now ', ''])
+  const reversed = resolveKitMessages({'value.was-now': 'now {$after}, was {$before}'})
+  assert.deepEqual(spokenGaps('value.was-now', ['before', 'after'], reversed), ['was ', ', now ', ''])
   // Spoken, not drawn: a graph card's name isn't isolated.
   assert.equal(formatKitMessage('graph.card', {action: 'inspect', kind: '', label: 'x'}, kitMessages, {isolate: false}), 'Inspect x')
 })
@@ -203,4 +211,13 @@ test("a replacement whose arguments aren't the English's keeps the English, and 
   assert.equal(formatKitMessage('graph.label', {count: 2}, messages), 'Grafo, 2 entidades')
   resolveKitMessages(overrides)
   assert.equal(errors.mock.callCount(), 2)
+})
+
+test("a list member's words go before its first part and after its last, however a line break splits it", () => {
+  const messages = resolveKitMessages({'value.added': '{$value} added'})
+  const mark = props =>
+    createElement(KitMessagesContext, {value: messages}, createElement(ListChangeMark, {change: 'added', ...props}, 'part'))
+  const spoken = html => [...html.matchAll(/class="sr-only">([^<]*)</gu)].map(match => match[1])
+  assert.deepEqual(spoken(renderToStaticMarkup(mark({end: false}))), [''])
+  assert.deepEqual(spoken(renderToStaticMarkup(mark({sign: false}))), [' added'])
 })

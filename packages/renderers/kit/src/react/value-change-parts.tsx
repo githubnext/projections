@@ -86,9 +86,21 @@ export function MemberChange({
 /**
  * An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
  * when removed, with its sign (its change's icon) so the change never rests on hue alone. `sign` false continues an item a line
- * break split, whose sign its first part showed.
+ * break split, whose sign its first part showed, and `end` false is a part a later one continues: the words assistive
+ * technology hears before the item (`value.added`, `value.removed`) go with its first part, and any after it with its
+ * last.
  */
-export function ListChangeMark({change, sign = true, children}: {change: 'added' | 'removed'; sign?: boolean; children: ReactNode}) {
+export function ListChangeMark({
+  change,
+  sign = true,
+  end = true,
+  children,
+}: {
+  change: 'added' | 'removed'
+  sign?: boolean
+  end?: boolean
+  children: ReactNode
+}) {
   const words = useValueWords()
   const Tag = change === 'removed' ? 'del' : 'ins'
   return (
@@ -100,7 +112,7 @@ export function ListChangeMark({change, sign = true, children}: {change: 'added'
         </>
       )}
       {children}
-      {sign && words[change][1] && <span className="sr-only">{words[change][1]}</span>}
+      {end && words[change][1] && <span className="sr-only">{words[change][1]}</span>}
     </Tag>
   )
 }

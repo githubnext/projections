@@ -8,6 +8,7 @@ import type {DiffCardText} from '../../diff-card/metrics.js'
 import type {FieldLine} from '../../diff/lines.js'
 import {fieldLineWords} from '../../diff/line-words.js'
 import {formatKitMessage, kitMessages, type KitMessages} from '../../messages.js'
+import {inKitWords} from '../messages.js'
 import type {KindLineText} from '../../card-text.js'
 import type {GraphCanvasProps} from './props.js'
 import {badgeText} from '../../graph-canvas/badges.js'
@@ -86,7 +87,8 @@ export function drawing(
     // A card holding changes (`holdsChanges`) isn't changed itself: its own word is unchanged, then what it holds.
     const generic = describeChange(props.holdsChanges?.(node.id) ? {...node, status: 'unchanged', renamed: false} : node, messages)
     const parts = statusOf(node)
-    const worded = parts && statusLine(parts, messages)?.label
+    // A status the kit worded says the renderer's word for it, as the card's drawn status does (`inKitWords`).
+    const worded = parts && statusLine(inKitWords(parts, messages), messages)?.label
     if (worded?.startsWith(`${generic} · `)) return [worded]
     return worded && worded !== generic ? [generic, worded] : [generic]
   }

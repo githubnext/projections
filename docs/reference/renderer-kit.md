@@ -9096,12 +9096,14 @@ Props of `LineLimitedText`.
 ### `ListChangeMark`
 
 ```ts
-ListChangeMark({ change, sign, children }: { change: "added" | "removed"; children: ReactNode; sign?: boolean }): Element
+ListChangeMark({ change, sign, end, children }: { change: "added" | "removed"; children: ReactNode; end?: boolean; sign?: boolean }): Element
 ```
 
 An item a list gained or lost, marked where it stands in its list (`listChange`): in its change's hue, struck through
 when removed, with its sign (its change's icon) so the change never rests on hue alone. `sign` false continues an item a line
-break split, whose sign its first part showed.
+break split, whose sign its first part showed, and `end` false is a part a later one continues: the words assistive
+technology hears before the item (`value.added`, `value.removed`) go with its first part, and any after it with its
+last.
 
 ### `MassFolding`
 

@@ -4,21 +4,23 @@ import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {transitionArrow} from '../../diff-card/transition.js'
 import {placeMetrics, type MetricSlot} from '../../card-metrics.js'
 import {toldApartFades} from '../../told-apart.js'
+import {mostlyShown} from '../../constants.js'
 import {useHeldPane} from '../shell/frame.js'
 import {CardIconGlyph} from './card-icon.js'
 import type {CardLinesLayout} from './card-lines.js'
 
 /**
- * Describe exactly the numbers on the card, including transitions the field list leaves out: as the comparison tells
- * a change's values apart in the diff (a presentation field's unmarked value too), in a held pane (`held`) and while
- * the card's step plays, and as each revision alone writes it before and after (`MetricSlot.wasAlone`).
+ * Describe exactly the numbers on the card, including transitions the field list leaves out: in the diff as the
+ * comparison tells a change's values apart (a presentation field's unmarked value too), and otherwise in the form drawn
+ * most: told apart once the change is mostly shown (`told`, see `toldShare`), else as each revision alone writes it
+ * (`MetricSlot.wasAlone`).
  */
-export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, local: number, held = false): string {
-  const told = diff || held || (local > 0 && local < 1)
+export function metricWords({slots}: CardLinesLayout['metrics'], diff: boolean, local: number, told = 0): string {
+  const apart = diff || told >= mostlyShown
   return slots
     .map(({was, now, wasAlone, nowAlone, changed, unit}) => {
       if (diff && changed) return `, ${was ?? 'absent'} to ${now ?? 'absent'} ${unit}`
-      const [before, after] = told ? [was, now] : [wasAlone, nowAlone]
+      const [before, after] = apart ? [was, now] : [wasAlone, nowAlone]
       const value = changed && !showsAfter(local) ? before : after
       const displayed = changed ? value : (after ?? before)
       return displayed === undefined ? '' : `, ${displayed} ${unit}`
@@ -75,10 +77,22 @@ const toldValue = (told: string, alone: string | undefined, held: boolean) => ({
 /**
  * The card's header metrics, each ending at its slot's right edge, the last at the card's right text inset (see
  * `placeMetrics`): the unit and icon hold still as the value changes with the card's own step. A changed value
- * crossfades through its texts (`toldApartFades`), so at Before and After it reads as that revision alone writes it; a
- * held pane shows its side's value as the comparison tells the two apart.
+ * crossfades through its texts (`toldApartFades`) as far as its change is shown (`told`), so wherever nothing is
+ * highlighted, as at Before and After, it reads as that revision alone writes it; a held pane shows its side's value as
+ * the comparison tells the two apart.
  */
-export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff: boolean; local: number}) {
+export function HeaderMetrics({
+  text,
+  diff,
+  local,
+  told = 0,
+}: {
+  text: CardLinesLayout
+  diff: boolean
+  local: number
+  /** How far changed values are written as told apart (`toldShare`). */
+  told?: number
+}) {
   const {metrics, textRight, kindY} = text
   const held = useHeldPane() !== undefined
   const {refs, widths} = useMeasuredWidths(metrics.slots, diff, held)
@@ -88,7 +102,8 @@ export function HeaderMetrics({text, diff, local}: {text: CardLinesLayout; diff:
     const changing = changed && diff
     const fade = now === undefined ? 1 - local : local
     const suffix = ` ${unit}`
-    const fades = both && changed && !diff ? toldApartFades(toldValue(was, wasAlone, held), toldValue(now, nowAlone, held), local) : []
+    const fades =
+      both && changed && !diff ? toldApartFades(toldValue(was, wasAlone, held), toldValue(now, nowAlone, held), local, told) : []
     // Any other value, as its revision alone writes it; a held pane writes it as the comparison does.
     const single = held ? (now ?? was) : (nowAlone ?? wasAlone)
     return (

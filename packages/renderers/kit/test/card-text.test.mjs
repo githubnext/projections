@@ -881,7 +881,7 @@ test('the diff never marks a presentation field shown as a badge, a header numbe
   )
 })
 
-test('a number told apart more precisely than its revision alone writes it reads as that revision at Before and After', async () => {
+test('a number told apart more precisely than its revision alone writes it reads as that revision wherever nothing is highlighted', async () => {
   const {createElement} = await import('react')
   const {renderToStaticMarkup} = await import('react-dom/server')
   const {metricLayout} = await import('../dist/card-metrics.js')
@@ -890,9 +890,9 @@ test('a number told apart more precisely than its revision alone writes it reads
   const written = {2893: {value: '2.893K', alone: '2.9K'}, 2890: {value: '2.89K', alone: '2.9K'}}
   const read = item => [{path: '/data/files', unit: 'files', ...written[item.data.files]}]
   const row = {before: one({data: {files: 2893}}).after, after: one({data: {files: 2890}}).after}
-  const shown = (diff, local) => {
+  const shown = (diff, local, told) => {
     const text = {metrics: metricLayout(row, read, diff, 1), textRight: 0, kindY: 0}
-    const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff, local}))
+    const markup = renderToStaticMarkup(createElement(HeaderMetrics, {text, diff, local, told}))
     return (
       [...markup.matchAll(/<text([^>]*)>(.*?)<\/text>/gu)]
         .filter(([, attributes]) => Number(/opacity="([^"]+)"/u.exec(attributes)?.[1] ?? 1) > 0)
@@ -900,15 +900,21 @@ test('a number told apart more precisely than its revision alone writes it reads
         .map(([, , inner]) => [...`>${inner}<`.matchAll(/>([^<]*)</gu)].map(([, part]) => part).join(''))
     )
   }
-  assert.deepEqual(shown(false, 0), ['2.9K files'])
-  assert.deepEqual(shown(false, 0.5), ['2.893K files', '2.89K files'])
-  assert.deepEqual(shown(false, 1), ['2.9K files'])
-  assert.deepEqual(shown(true, 1), ['2.893K → 2.89K files'])
-  // Its accessible words say what is drawn: in the diff, a presentation field's unmarked value as told apart too.
+  // Where nothing is highlighted, as at Before and After, each revision reads as it alone writes it.
+  assert.deepEqual(shown(false, 0, 0), ['2.9K files'])
+  assert.deepEqual(shown(false, 1, 0), ['2.9K files'])
+  // Highlighted, the two are told apart: while the card's step plays and in the hold after it.
+  assert.deepEqual(shown(false, 0.5, 1), ['2.893K files', '2.89K files'])
+  assert.deepEqual(shown(false, 1, 1), ['2.89K files'])
+  assert.deepEqual(shown(true, 1, 0), ['2.893K → 2.89K files'])
+  // Its accessible words say what is drawn most: in the diff, a presentation field's unmarked value as told apart too.
   const {metricWords} = await import('../dist/react/graph-canvas/header-metrics.js')
   const quiet = {slots: [{was: '2.893K', now: '2.89K', wasAlone: '2.9K', nowAlone: '2.9K', changed: false, unit: 'files'}]}
   assert.equal(metricWords(quiet, true, 1), ', 2.89K files')
   assert.equal(metricWords(quiet, false, 1), ', 2.9K files')
+  const changed = {slots: [{...quiet.slots[0], changed: true}]}
+  assert.equal(metricWords(changed, false, 1, 1), ', 2.89K files')
+  assert.equal(metricWords(changed, false, 1, 0), ', 2.9K files')
 })
 
 test('the graph renderer docs list exactly the card icons', () => {

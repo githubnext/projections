@@ -194,7 +194,18 @@ export function cardLinesLayout(node: TransitionNode, entity: Entity, drawing: D
   }
 }
 
-export function CardLines({node, text, reducedMotion = false}: {node: TransitionNode; text: CardLinesLayout; reducedMotion?: boolean}) {
+export function CardLines({
+  node,
+  text,
+  reducedMotion = false,
+  told = 0,
+}: {
+  node: TransitionNode
+  text: CardLinesLayout
+  reducedMotion?: boolean
+  /** How far the card's changed values are written as told apart (`toldShare`). */
+  told?: number
+}) {
   const {
     fileNode,
     textLeft,
@@ -217,7 +228,7 @@ export function CardLines({node, text, reducedMotion = false}: {node: Transition
   return (
     <>
       {!fileNode && <KindLine kind={kindLine} text={kindShown} note={note} context={noteContext} x={kindLeft} y={kindY} />}
-      <CardDetail node={node} text={text} reducedMotion={reducedMotion} />
+      <CardDetail node={node} text={text} reducedMotion={reducedMotion} told={told} />
       {relabeled ? (
         // The old name rises out as the new one rises in.
         (['before', 'after'] as const).map((side, index) => {

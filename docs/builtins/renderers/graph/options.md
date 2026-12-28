@@ -80,8 +80,8 @@ the canvas:
 - **Size by** shows one compact value (`12K`) beside the kind. The legend names
   its field. When a value changes by less than its rounding (2,893 to 2,890
   files), the card adds the digits that tell the two apart (`2.893K → 2.89K`) in
-  Diff and while its step plays, and reads `2.9K` at Before and After, as each
-  revision does on its own. To show units or several numbers, set
+  Diff and wherever the change is highlighted, and reads `2.9K` at Before and
+  After, as each revision does on its own. To show units or several numbers, set
   [`metrics`](../../../guides/architecture-card-facts.md#card-header-metrics)
   instead.
 - **Badges** renders a field's values as compact monospace pills beneath the

@@ -2,6 +2,9 @@
 // (`2.9K → 2.9K`, written `2.893K → 2.89K`), drawn so that at the comparison's endpoints it reads as each revision alone
 // writes it.
 
+/** A share, 0 to 1. */
+const clamp = (value: number): number => Math.min(Math.max(value, 0), 1)
+
 /** A value as its revision alone writes it, and as the comparison writes it to tell its two revisions apart. */
 export interface ToldValue {
   alone: string
@@ -15,22 +18,30 @@ export interface ToldFade {
 }
 
 /**
- * The texts a changed value crossfades through over its card's step (`local`, 0 to 1), each with its opacity: Before's
- * as it alone writes it, then Before's and After's as the comparison tells them apart, then After's alone, each stage
- * an equal share of the step. Where the comparison writes a value as its revision alone does, the stage is skipped, so
- * an ordinary change crossfades straight from Before's text to After's. Only the revision's own text shows at 0 and 1,
- * so the endpoints look as each revision does in an unchanged comparison. Every text is returned at every progress, most
- * at no opacity, so a slot can measure its widest.
+ * The texts a changed value crossfades through, each with its opacity: Before's as the card's step begins (`local` 0)
+ * and After's by its end (`local` 1), each written as the comparison tells the two apart as far as the change is shown
+ * (`told`, its emphasis, 0 to 1), and otherwise as its revision alone writes it. So a highlighted change never reads as
+ * none (`2.893K → 2.89K`), and where nothing is highlighted, such as at a comparison's endpoints, each revision reads as
+ * it does in an unchanged comparison (`2.9K`). Texts that are the same are drawn once, at their combined opacity, so an
+ * ordinary change, which each revision writes alike either way, crossfades straight from Before's text to After's.
+ * Every text is returned at every progress, some at no opacity, so a slot can measure its widest.
  */
-export function toldApartFades(was: ToldValue, now: ToldValue, local: number): ToldFade[] {
-  const texts = [was.alone, was.told, now.told, now.alone].filter((text, index, all) => index === 0 || text !== all[index - 1])
-  const stages = texts.length - 1
-  const at = Math.min(Math.max(local, 0), 1) * stages
-  const stage = Math.min(Math.floor(at), Math.max(0, stages - 1))
-  const share = at - stage
-  return texts.map((text, index) => {
-    if (index === stage) return {text, opacity: 1 - share}
-    else if (index === stage + 1) return {text, opacity: share}
-    else return {text, opacity: 0}
-  })
+export function toldApartFades(was: ToldValue, now: ToldValue, local: number, told: number): ToldFade[] {
+  const step = clamp(local)
+  const shown = clamp(told)
+  const weighted = [
+    {text: was.alone, opacity: (1 - step) * (1 - shown)},
+    {text: was.told, opacity: (1 - step) * shown},
+    {text: now.told, opacity: step * shown},
+    {text: now.alone, opacity: step * (1 - shown)},
+  ]
+  const fades = new Map<string, number>()
+  for (const {text, opacity} of weighted) fades.set(text, (fades.get(text) ?? 0) + opacity)
+  return [...fades].map(([text, opacity]) => ({text, opacity}))
 }
+
+/**
+ * How far a change's values are written as told apart: as far as it is shown (its emphasis), and wholly in a held pane,
+ * which compares the two revisions side by side.
+ */
+export const toldShare = (emphasis: number, held: boolean): number => (held ? 1 : clamp(emphasis))

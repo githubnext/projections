@@ -1239,7 +1239,7 @@
       "renderer": "graph",
       "id": "size-within-rounding",
       "title": "A card's number changes by less than its rounding",
-      "description": "Cards are sized by their files, and fixtures goes from 2,893 to 2,890 files, both 2.9K. While its step plays, the card writes the two values as precisely as it takes to tell them apart (2.893K to 2.89K); at Before and After it reads 2.9K, as each revision does on its own.",
+      "description": "Cards are sized by their files, and fixtures goes from 2,893 to 2,890 files, both 2.9K. While its change is highlighted, the card writes the two values as precisely as it takes to tell them apart (2.893K to 2.89K); at Before and After it reads 2.9K, as each revision does on its own.",
       "presentation": {
         "rendererOptions": {
           "sizeBy": "/data/files"
@@ -1296,7 +1296,7 @@
       "renderer": "graph",
       "id": "size-within-rounding-long-kind",
       "title": "A long kind beside a number that changes by less than its rounding",
-      "description": "The secret's kind is longer than the widest card holds beside its size, which goes from 2,893 to 2,890. At Before and After the kind is cut where each revision alone cuts it, beside 2.9K; while the step plays, the card makes room for 2.893K and 2.89K.",
+      "description": "The secret's kind is longer than the widest card holds beside its size, which goes from 2,893 to 2,890. At Before and After the kind is cut where each revision alone cuts it, beside 2.9K; while the change is highlighted, the card makes room for 2.893K and 2.89K.",
       "presentation": {
         "rendererOptions": {
           "sizeBy": "/data/size"

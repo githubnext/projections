@@ -83,6 +83,12 @@ export const tablePresentFrom = 0.01
  */
 export const emphasisThresholds = {drawn: 0.01, announced: 0.05, present: 0.001} as const
 
+/**
+ * How far a changed value must be written as told apart (`toldShare`) before a card's accessible name says it that way:
+ * from half, the told-apart text is the one drawn most.
+ */
+export const mostlyShown = 0.5
+
 // arrowhead.ts
 
 /**

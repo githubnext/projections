@@ -21,6 +21,8 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
 import {surfaceMark} from '../../surfaces.js'
+import {toldShare} from '../../told-apart.js'
+import {isDrawn} from '../../policy/emphasis.js'
 import {presenceScale, expanderGap} from '../../constants.js'
 import {fileIconLift, fileIconOrigin, expanderMetrics} from '../../constants/react.js'
 import {SizedCompactFace} from './compact-card.js'
@@ -47,9 +49,11 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const compact = props.compact?.(node) ?? false
   // The lines a fitting status takes: as the diff card laid them out, else as the card grew for them.
   const lines = card?.statusLines ?? props.statusLines?.get(node.id)
-  // Outside its step (at Before and After), a card's text is laid out around each revision's own detail, so a long kind
-  // is cut where an unchanged comparison cuts it; while the step plays, it keeps room for the comparison's wider one.
-  const own = !card && !held && (node.local <= 0 || node.local >= 1)
+  // Its changed values are written as told apart as far as its change is shown. Where nothing is drawn (at Before and
+  // After), its text is laid out around each revision's own detail, so a long kind is cut where an unchanged comparison
+  // cuts it; while the change is shown, it keeps room for the comparison's wider one.
+  const told = toldShare(emphasis, held)
+  const own = !card && !held && !isDrawn(emphasis)
   const text = cardLinesLayout(
     node,
     entity,
@@ -58,7 +62,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
     expander ? expanderMetrics.size + expanderGap : 0,
   )
   const {fileNode, top, labelY} = text
-  const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix, held)
+  const numbers = compact ? '' : metricWords(text.metrics, Boolean(card), mix, told)
   // Text cut short with an ellipsis, whole, for the tooltip: a diff card's long words, else the card's own text.
   const whole = card ? card.cut : text.whole
   const subtitle = props.subtitle?.(entity)
@@ -148,10 +152,10 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
           {card ? (
             <DiffCardLines card={card} top={top} left={-width / 2} fieldOffset={fieldOffset} />
           ) : (
-            <CardLines node={node} text={text} reducedMotion={props.reducedMotion} />
+            <CardLines node={node} text={text} reducedMotion={props.reducedMotion} told={told} />
           )}
           {!fileNode && <CardIcon node={node} icon={props.icon} diff={drawing.diff} x={text.textLeft} baseline={text.kindY} />}
-          {text.metrics.reserve > 0 && <HeaderMetrics text={text} diff={Boolean(card)} local={mix} />}
+          {text.metrics.reserve > 0 && <HeaderMetrics text={text} diff={Boolean(card)} local={mix} told={told} />}
           <CardSubtitle node={node} drawing={drawing} baseline={textBottom} />
           <CardBadges node={node} drawing={drawing} />
           {expander && (

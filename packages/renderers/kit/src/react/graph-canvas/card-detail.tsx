@@ -11,10 +11,21 @@ import type {CardLinesLayout} from './card-lines.js'
  * crossfade, except a version (`versionColumns`) shown whole, which rolls while the card's step runs
  * (`VersionRoll`), never wider than the wider revision; with reduced motion it crossfades too. A detail the comparison
  * writes more precisely than a revision alone does (`GraphCanvasProps.detailAlone`) crossfades through its texts
- * (`toldApartFades`), so at Before and After it reads as that revision alone writes it; a held pane writes it as the
- * comparison does.
+ * (`toldApartFades`) as far as its change is shown (`told`), so wherever nothing is highlighted, as at Before and
+ * After, it reads as that revision alone writes it; a held pane writes it as the comparison does.
  */
-export function CardDetail({node, text, reducedMotion}: {node: TransitionNode; text: CardLinesLayout; reducedMotion: boolean}) {
+export function CardDetail({
+  node,
+  text,
+  reducedMotion,
+  told,
+}: {
+  node: TransitionNode
+  text: CardLinesLayout
+  reducedMotion: boolean
+  /** How far the change's values are written as told apart (`toldShare`). */
+  told: number
+}) {
   const {textRight, kindY, details, shownDetails} = text
   const held = useHeldPane() !== undefined
   const aloneDetails = held ? shownDetails : text.aloneDetails
@@ -30,6 +41,7 @@ export function CardDetail({node, text, reducedMotion}: {node: TransitionNode; t
       {told: before, alone: aloneDetails[0] ?? before},
       {told: after, alone: aloneDetails[1] ?? after},
       node.local,
+      told,
     )
     // A detail's texts are its stages, which never reorder between frames.
     return fades.map(({text: shown, opacity}, at) => (

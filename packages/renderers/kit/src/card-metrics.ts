@@ -13,8 +13,9 @@ export interface CardMetric {
   value: number | string
   /**
    * The value as its revision alone writes it, where `value` is written more precisely to tell a changed item's two
-   * values apart (`2.9K` for `2.893K`): a card shows it at a comparison's endpoints, so they look as each revision does
-   * in an unchanged comparison, and `value` while its step plays, in a held pane and in the diff.
+   * values apart (`2.9K` for `2.893K`): a card shows it where its change isn't highlighted, as at a comparison's
+   * endpoints, so they look as each revision does in an unchanged comparison, and `value` as far as the change is
+   * highlighted, in a held pane and in the diff.
    */
   alone?: string
   /** Label following the value, written once for a transition. */

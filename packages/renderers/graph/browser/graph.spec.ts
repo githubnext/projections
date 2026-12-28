@@ -1,7 +1,7 @@
 import {expect, test} from '@playwright/test'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {harnessInspector, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
-import {checkFailures, checkScenario, openStage} from '@githubnext/projections-renderer-testing/playwright'
+import {checkFailures, checkScenario, openStage, openWorkbench} from '@githubnext/projections-renderer-testing/playwright'
 import {featureFlags, fileReflow, layeredWaves, massRemoval, wideFanOut} from '../../kit/browser/fixtures.js'
 import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
@@ -363,23 +363,43 @@ test('16 reports removed together fold into one card that presents them to the h
   await expect(focused.frame.locator(`.graph-node[data-entity-id="${fold}"]`)).toBeInViewport()
 })
 
-test('a number that changes by less than its rounding reads as each revision alone at the endpoints, and told apart mid-step', async ({
+test('a number that changes by less than its rounding reads as each revision alone at the endpoints, and told apart while highlighted', async ({
   page,
 }) => {
   const scenario = 'graph/size-within-rounding'
   const results = await checkScenario(page, harnessInspector(), scenario, {checks: ['neutral-endpoints']})
   expect(checkFailures(results)).toEqual([])
-  // 2,893 → 2,890 files: 2.9K at Before and After, as an unchanged comparison of either draws it, and while the card's
-  // step plays, as precisely as it takes to tell the two apart.
-  const renderer = await openStage(page, harnessInspector(), {scenario, progress: 0})
-  const detail = renderer.frame.locator('.graph-node[data-entity-id="fixtures"] .node-detail')
-  const shown = () =>
-    detail.evaluateAll(texts => texts.filter(text => Number(text.getAttribute('opacity') ?? 1) > 0).map(text => text.textContent))
-  await expect.poll(shown).toEqual(['2.9K'])
-  await renderer.seek(0.5)
-  expect(await shown()).toEqual(['2.893K', '2.89K'])
-  await renderer.seek(1)
-  expect(await shown()).toEqual(['2.9K'])
+  // 2,893 → 2,890 files, scrubbed on the Inspector's slider, holds included: 2.9K at Before and After, as an unchanged
+  // comparison of either draws it, and wherever the change is highlighted (its step, then the hold after it), the two
+  // told apart, so a highlighted change never reads as none.
+  await openWorkbench(page, harnessInspector(), {scenario})
+  await page.getByRole('radio', {name: 'Animated'}).click()
+  const slider = page.getByRole('slider', {name: 'Transition'})
+  const detail = page.frameLocator('.ph-frame-host iframe').first().locator('.graph-node[data-entity-id="fixtures"] .node-detail')
+  /** The texts the card draws, most opaque first. */
+  const drawn = () =>
+    detail.evaluateAll(texts =>
+      texts
+        .map(text => ({text: text.textContent, opacity: Number(text.getAttribute('opacity') ?? 1)}))
+        .filter(({opacity}) => opacity > 0)
+        .toSorted((a, b) => b.opacity - a.opacity)
+        .map(({text}) => text),
+    )
+  for (const [percent, endpoint] of [
+    [0, true],
+    [50, false],
+    [57, false],
+    [75, false],
+    [90, false],
+    [100, true],
+  ] as const) {
+    await slider.fill(String(percent))
+    if (endpoint) await expect.poll(drawn, `${percent}%`).toEqual(['2.9K'])
+    else
+      await expect
+        .poll(async () => ['2.893K', '2.89K'].includes((await drawn())[0] ?? ''), `${percent}%: ${(await drawn()).join(', ')}`)
+        .toBe(true)
+  }
   // A kind longer than the widest card holds beside the number, the size's or a named metric's, is cut where each
   // revision alone cuts it.
   for (const variant of ['long-kind', 'long-kind-metrics']) {

@@ -45,7 +45,7 @@ export interface Drawing {
   props: LaidOutGraphProps
   /**
    * `props` with each revision's detail as it alone writes it (`GraphCanvasProps.detailAlone`, else its `detail`): a
-   * card's text outside its step is laid out with it, as an unchanged comparison lays it out. Header metrics keep their
+   * card's text where its change isn't drawn (`isDrawn`) is laid out with it, as an unchanged comparison lays it out. Header metrics keep their
    * room: a card's width cap grows with it (`graphCardWidth`), so its kind has the room an unchanged comparison gives
    * it, and each slot shows its revision's own value there (`toldApartFades`).
    */

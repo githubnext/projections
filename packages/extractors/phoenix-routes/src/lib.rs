@@ -46,7 +46,7 @@ const IGNORED: [&str; 10] = [
 ];
 
 /// The built-in's program, which composes `Projections.Phoenix`'s `defaults`. Interim, as the bridge that runs it is
-/// (`.decisions/0101-elixir-extractors-bundled-until-hex.md`).
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAM: Program = Program {
     id: ID,
     libraries: &["elixir", "phoenix"],

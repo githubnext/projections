@@ -19,7 +19,7 @@ share, public so a team's own extractor reads Elixir the same way.
 
 It needs Elixir 1.16 or newer on Erlang/OTP 25 or newer, and nothing else. It
 isn't on Hex yet: until it is, the CLI bundles it to run the built-ins
-([0101](../../../../.decisions/0101-elixir-extractors-bundled-until-hex.md)),
+([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
 and an extractor adds it from this repository, as
 [the Ecto library's README](../ecto/README.md) shows.
 

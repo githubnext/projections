@@ -37,8 +37,8 @@ stages, run by its program
 This crate describes it and runs the program with
 [`elixir-support`](../elixir-support/README.md), until the Elixir extractors
 publish to hex.pm
-([0101](../../../.decisions/0101-elixir-extractors-bundled-until-hex.md)). A
-team's own routing macros are macros it adds to the library's router DSL in a
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+A team's own routing macros are macros it adds to the library's router DSL in a
 small custom extractor; see [Extending](#extending).
 
 ## Requirements

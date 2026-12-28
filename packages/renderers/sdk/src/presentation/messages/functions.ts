@@ -1,7 +1,7 @@
 // The `kit` namespace's MessageFormat 2 functions (decision 0095): a noun's form for a count, its gender and other
 // traits a language selects on, a list joined as a language joins one, and the case a word starts with.
 import {DefaultFunctions, getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
-import {nounLocale, serialListLength} from '../../constants.js'
+import {nounLocale, pairLength, serialListLength} from '../../constants.js'
 import {numberOf, plainOf, textOf} from './values.js'
 
 /** A noun's words and grammar, as a message reads them (see `MessageNoun`). */
@@ -170,7 +170,7 @@ function listPieces(items: readonly unknown[], locale: string, options: Intl.Lis
   const pieces = formatted(format, items)
   const last = pieces.findLastIndex(piece => piece.type === 'literal')
   if (serial || items.length < serialListLength || last < 0) return pieces
-  const pair = formatted(format, items.slice(-2)).find(piece => piece.type === 'literal')
+  const pair = formatted(format, items.slice(-pairLength)).find(piece => piece.type === 'literal')
   if (pair === undefined) return pieces
   else return pieces.with(last, pair)
 }

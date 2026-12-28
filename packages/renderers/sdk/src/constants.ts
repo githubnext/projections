@@ -145,6 +145,8 @@ export const nounLocale = 'en'
 
 /** How many items a list has before English puts a serial comma before its last (`:kit:list serial=false` drops it). */
 export const serialListLength = 3
+/** The items a list's last joining word stands between: its last two. */
+export const pairLength = 2
 
 // presentation/progress.ts
 

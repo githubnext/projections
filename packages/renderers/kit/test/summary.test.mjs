@@ -237,3 +237,17 @@ test('kinds a definition names alike stay together, so a subset follows the figu
     ],
   )
 })
+
+test("to a host that reads extended nouns, a figure in the definition's noun names it; to any other, only its words", () => {
+  const projection = {...base.projection, kinds: {service: {noun: {singular: 'service', plural: 'services'}}}}
+  const init = {...base, projection, mode: 'extraction', extraction: before}
+  const nouns = {calls: {singular: 'call', plural: 'calls'}}
+  const extended = rendererSummary({...init, extendedNouns: true}, nouns)
+  assert.deepEqual(extended.items[0].noun, {singular: 'service', plural: 'services', definition: '/presentation/kinds/service/noun'})
+  // The renderer's own noun is its words alone.
+  assert.deepEqual(extended.items[1].noun, {singular: 'call', plural: 'calls'})
+  assert.deepEqual(valid(extended), {type: 'summary', ...extended})
+  // A host before extended nouns gets the summary it always did, whole.
+  const legacy = rendererSummary(init, nouns)
+  assert.deepEqual(legacy.items[0].noun, {singular: 'service', plural: 'services'})
+})

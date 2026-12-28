@@ -1,6 +1,6 @@
 // Looking up and combining a renderer's summary nouns, for the summary helpers (summary.ts).
-import type {SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
-import type {RendererProjection} from '@githubnext/projections-renderer-sdk/protocol'
+import {definitionPointer, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import type {RendererProjection, SummaryItem} from '@githubnext/projections-renderer-sdk/protocol'
 
 /** One kind's entry in `nouns`: its collection's key (`entities:index`) first, then the bare kind. */
 export function nounEntry(nouns: SummaryNouns, kind: string, collection: 'entities' | 'relationships') {
@@ -24,4 +24,20 @@ export function definitionNouns(nouns: SummaryNouns | undefined, kinds: Renderer
     if (!defined || entry === false || (entry !== undefined && ('distinct' in entry || entry.summary === false))) return entry
     return {...entry, singular: defined.singular, plural: defined.plural}
   }
+}
+
+/**
+ * Count figures whose noun is the definition's (`presentation.kinds.<kind>.noun`, as `definitionNouns` worded them)
+ * with the pointer to it (`SummaryCountNoun.definition`), so a host that reads extended summary nouns words the figure
+ * in the viewer's language from the definition's catalogs. A figure in the renderer's own words keeps them.
+ */
+export function withNounReferences(items: SummaryItem[], kinds: RendererProjection['kinds']): SummaryItem[] {
+  if (!kinds) return items
+  return items.map(item => {
+    if (item.type !== 'count' || !item.noun || !Object.hasOwn(kinds, item.kind)) return item
+    const defined = kinds[item.kind]?.noun
+    if (defined?.singular !== item.noun.singular || defined.plural !== item.noun.plural) return item
+    const definition = definitionPointer(['presentation', 'kinds', item.kind, 'noun'])
+    return {...item, noun: {...item.noun, definition}}
+  })
 }

@@ -496,7 +496,7 @@ The size of a renderer's frame, its document's viewport (`innerWidth` by `innerH
 ### `HostEnvelope`
 
 ```ts
-type HostEnvelope = Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | Envelope & { height: number; type: "viewport"; width: number } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; type: "action" } | Envelope & { items: Array<AnnotationMark>; type: "annotations" } | Envelope & { options: RendererOptions; type: "options" } | Envelope & { type: "document" } & { renderer: string } & { error: string; html?: never } | Envelope & { type: "document" } & { renderer: string } & { error?: never; html: string } | Envelope & { type: "environment" } & RendererEnvironment | Envelope & { type: "filter" } & FilterPayload | Envelope & { type: "progress" } & ProgressPayload | Envelope & { type: "scroll" } & ScrollPosition
+type HostEnvelope = Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | Envelope & { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | Envelope & { height: number; type: "viewport"; width: number } | Envelope & { id: null | string; path?: string; type: "select" } | Envelope & { id: null | string; type: "hover" } | Envelope & { id: string; type: "action" } | Envelope & { items: Array<AnnotationMark>; type: "annotations" } | Envelope & { options: RendererOptions; type: "options" } | Envelope & { type: "document" } & { renderer: string } & { error: string; html?: never } | Envelope & { type: "document" } & { renderer: string } & { error?: never; html: string } | Envelope & { type: "environment" } & RendererEnvironment | Envelope & { type: "filter" } & FilterPayload | Envelope & { type: "progress" } & ProgressPayload | Envelope & { type: "scroll" } & ScrollPosition
 ```
 
 A host message as posted to the frame: the message with the protocol version and channel.
@@ -504,7 +504,7 @@ A host message as posted to the frame: the message with the protocol version and
 ### `HostMessage`
 
 ```ts
-type HostMessage = { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | { height: number; type: "viewport"; width: number } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; type: "action" } | { items: Array<AnnotationMark>; type: "annotations" } | { options: RendererOptions; type: "options" } | { type: "document" } & { renderer: string } & { error: string; html?: never } | { type: "document" } & { renderer: string } & { error?: never; html: string } | { type: "environment" } & RendererEnvironment | { type: "filter" } & FilterPayload | { type: "progress" } & ProgressPayload | { type: "scroll" } & ScrollPosition
+type HostMessage = { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { after: Extraction; before: Extraction; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | { generation?: number; paintSize?: true; type: "init" } & RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { extraction: Extraction; mode: "extraction" } | { height: number; type: "viewport"; width: number } | { id: null | string; path?: string; type: "select" } | { id: null | string; type: "hover" } | { id: string; type: "action" } | { items: Array<AnnotationMark>; type: "annotations" } | { options: RendererOptions; type: "options" } | { type: "document" } & { renderer: string } & { error: string; html?: never } | { type: "document" } & { renderer: string } & { error?: never; html: string } | { type: "environment" } & RendererEnvironment | { type: "filter" } & FilterPayload | { type: "progress" } & ProgressPayload | { type: "scroll" } & ScrollPosition
 ```
 
 Every message a host sends a renderer, without its envelope (`HostEnvelope`), as `parseHostMessage` accepts it.
@@ -655,7 +655,7 @@ The variants an icon can be drawn in: all of them for a drawn icon (`variantIcon
 ### `InitPayload`
 
 ```ts
-type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { after: X; before: X; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | RendererEnvironment & { focus?: RendererFocus; projection: RendererProjection } & { extraction: X; mode: "extraction" }
+type InitPayload<X extends Extraction = Extraction> = RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { after: X; before: X; comparison: Comparison; comparisonMode?: "animated" | "diff" | "side-by-side" | "swipe"; mode: "comparison"; review?: ComparisonReview } | RendererEnvironment & { extendedNouns?: true; focus?: RendererFocus; projection: RendererProjection } & { extraction: X; mode: "extraction" }
 ```
 
 What the host sends a renderer to present. `X` is the extraction type: a renderer that declares what it
@@ -1413,9 +1413,26 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
+| `noun` | `noun?: SummaryCountNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). To a host that reads extended summary nouns, it may name the definition's noun it is (`SummaryCountNoun.definition`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
+
+### `SummaryCountNoun`
+
+```ts
+interface SummaryCountNoun extends SummaryNoun
+```
+
+A count's noun as a renderer reports it: its words, and, to a host that reads extended summary nouns
+(`InitPayload.extendedNouns`), the definition's noun it is (`definition`, a JSON Pointer into the definition such as
+`/presentation/kinds/table/noun`), which the host words in the viewer's language from the definition's catalogs. The
+words stay the English fallback.
+
+| Member | Signature | Description |
+|---|---|---|
+| `definition` | `definition?: string` | The JSON Pointer to the definition's noun these words are, 2 to `frameMessageLimits.key` characters. |
+| `plural` | `plural: string` | The word for zero or several items, 1 to `rendererLimits.summaryNoun` characters. |
+| `singular` | `singular: string` | The word for exactly one item, 1 to `rendererLimits.summaryNoun` characters. |
 
 ### `SummaryFactItem`
 

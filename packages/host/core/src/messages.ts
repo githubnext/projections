@@ -12,6 +12,7 @@ import {
   formatMessageParts,
   messageWord,
   type MessageFormatting,
+  type MessageNoun,
   type MessageWord,
 } from '@githubnext/projections-renderer-sdk/presentation'
 import {hostMessagesLocale} from './constants.js'
@@ -277,6 +278,8 @@ text || {{Showing text; show the renderer}}
 text * {{Showing text; show the {$renderer} renderer}}
 * || {{Showing {$view}; show the renderer}}
 * * {{Showing {$view}; show the {$renderer} renderer}}`,
+  /** A figure's total in its noun, its form for the count: `1 table`, `12 tables`. */
+  'summary.count': '{$count :integer} {$noun :kit:noun count=$count}',
   /** What pressing a figure's toggle does, by the noun's plural (`things`): `Show only the tables`. */
   'summary.show-only': 'Show only the {$things :kit:noun}',
   /** What pressing a figure's toggle does, for a `kind` nothing names (empty without one): `Show only service`. */
@@ -339,6 +342,8 @@ export interface HostMessageArguments {
   'view.showing': {view: unknown}
   /** The view's kind, and the renderer's title (empty without one). */
   'view.showing-return': {view: string; renderer: string | MessageWord}
+  /** The figure's total, and its noun, whose form for the count `:kit:noun` says. */
+  'summary.count': {count: number; noun: MessageNoun}
   /** The noun's plural. */
   'summary.show-only': {things: string}
   /** The kind as written, empty without one. */

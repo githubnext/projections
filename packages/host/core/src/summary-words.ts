@@ -4,11 +4,19 @@ import type {SummaryFigure} from './summary.js'
 import {formatHostMessage, hostMessages, type HostMessages} from './messages.js'
 
 /**
- * `count` of a figure's items in its words: `3 tables`, or for a kind nothing names, the kind as written, `service (3)`
- * (`kindCountText`).
+ * `count` of a figure's items in its words, in the host's `messages` (its English by default): `3 tables`
+ * (`summary.count`), the noun's form for the count in its own language, or for a kind nothing names, the kind as
+ * written, `service (3)` (`kindCountText`, in `locale`'s digits).
  */
-export const figureText = (figure: Pick<SummaryFigure, 'noun' | 'kinds'>, count: number, locale?: string): string =>
-  summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
+export function figureText(
+  figure: Pick<SummaryFigure, 'noun' | 'kinds'>,
+  count: number,
+  locale?: string,
+  messages: HostMessages = hostMessages,
+): string {
+  if (figure.noun) return formatHostMessage('summary.count', {count, noun: figure.noun}, messages)
+  else return summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
+}
 
 /**
  * What pressing a filter toggle does, as its tooltip, in the host's `messages` (its English by default):

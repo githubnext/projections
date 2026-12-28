@@ -366,3 +366,22 @@ test('a kind without words never shares a figure with a kind whose declared plur
     ],
   )
 })
+
+test("a figure that names the definition's noun says its form for each count in the viewer's language", async () => {
+  const {definitionNouns} = await import('../dist/summary-nouns.js')
+  const {figureText} = await import('../dist/index.js')
+  const {initMessage} = await import('../dist/frame/replay.js')
+  const noun = {singular: 'workflow', plural: 'workflows', definition: '/presentation/kinds/workflow/noun'}
+  const catalogs = {
+    pl: {'/presentation/kinds/workflow/noun': {forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'}}},
+  }
+  const items = [{type: 'count', kind: 'workflow', count: 5, noun}]
+  const [polish] = definitionNouns(items, catalogs, 'pl-PL')
+  const say = count => figureText({noun: polish.noun, kinds: [{kind: 'workflow'}]}, count)
+  assert.deepEqual([say(1), say(2), say(5)], ['1 przepływ', '2 przepływy', '5 przepływów'])
+  // Without a catalog of the viewer's chain, and from a renderer before extended nouns, the renderer's English.
+  assert.equal(definitionNouns(items, catalogs, 'de')[0].noun, noun)
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234), '1,234 tables')
+  const init = {projection: {id: 'p', title: 'P', renderer: 'graph'}, mode: 'extraction', extraction: {}}
+  assert.equal(initMessage(init, undefined, 1).extendedNouns, true)
+})

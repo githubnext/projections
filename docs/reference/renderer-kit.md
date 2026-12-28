@@ -1775,7 +1775,8 @@ declaredKindNoun(kind: string, kinds?: RendererProjection["kinds"], nouns?: Summ
 
 A kind's declared words: the definition's noun (`presentation.kinds.<kind>.noun`), else the renderer's
 (`SummaryNouns`); `undefined` when neither declares one. What the kit draws counts a kind in them, never in words
-it derives (`kindCountText`).
+it derives (`kindCountText`). The definition's noun is given whole, with the forms, grammar and locale a catalog of
+the frame's language gave it (`localizedProjection`), so a message says its form for each count.
 
 ### `defaultBorderWidths`
 
@@ -6933,7 +6934,7 @@ order, are the renderer's. `type` is optional and defaults to `count`.
 | `count` | `count: number` | Items of the kind in the extraction, or in `after` for a comparison; a non-negative integer. |
 | `kind` | `kind: string` | The extraction kind counted, 1 to `rendererLimits.summaryKind` characters; each kind once per collection. |
 | `modified` | `modified?: number` | In a comparison, modified items of the kind (by their `after` item). |
-| `noun` | `noun?: SummaryNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). |
+| `noun` | `noun?: SummaryCountNoun` | The renderer's word for items of the kind; absent when nothing declares one, and hosts write the kind as written with its count, `service (3)` (`kindCountText`). To a host that reads extended summary nouns, it may name the definition's noun it is (`SummaryCountNoun.definition`). |
 | `removed` | `removed?: number` | In a comparison, removed items of the kind (by their `before` item). |
 | `type` | `type?: "count"` | Marks a count figure; the default when absent. |
 

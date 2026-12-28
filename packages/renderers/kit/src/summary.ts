@@ -13,7 +13,7 @@ import type {ComparisonModel} from './model.js'
 import {boundaryKinds, moduleGroups} from './layout/groups.js'
 import {compareIds, type LayoutEdge, type LayoutNode} from './layout/model.js'
 import {summaryEnvelopeBytes} from './constants.js'
-import {definitionNouns, nounEntry} from './summary-nouns.js'
+import {definitionNouns, nounEntry, withNounReferences} from './summary-nouns.js'
 
 /** What a renderer's summary facts are computed from (`MountOptions.facts`): the document and its control values. */
 export interface SummaryFactContext {
@@ -121,7 +121,11 @@ export function withDefinitionNouns<T extends SummaryItem>(items: T[], kinds: Re
  */
 export function rendererSummary(init: InitPayload, nouns?: SummaryNouns, facts: readonly SummaryFactItem[] = []): RendererSummary {
   // Tolerates a payload without `projection`, as tests and older hosts may build one.
-  const counts = summaryItems(init, definitionNouns(nouns, (init.projection as InitPayload['projection'] | undefined)?.kinds))
+  const kinds = (init.projection as InitPayload['projection'] | undefined)?.kinds
+  const worded = summaryItems(init, definitionNouns(nouns, kinds))
+  // To a host that reads them, each noun that is the definition's says so, unless that would crowd out the figures.
+  const referenced = init.extendedNouns === true ? withNounReferences(worded, kinds) : worded
+  const counts = JSON.stringify(referenced).length > summaryBudget ? worded : referenced
   const stated = boundedFacts(facts, JSON.stringify(counts).length)
   return {items: [...counts.slice(0, Math.max(0, rendererLimits.summaryItems - stated.length)), ...stated]}
 }

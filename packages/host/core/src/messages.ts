@@ -5,6 +5,7 @@
 // (`formatHostMessage`).
 import {
   formatMessage,
+  isLocaleTag,
   localeChain,
   messageArguments,
   messageResolver,
@@ -416,7 +417,9 @@ export function resolveHostMessages(
   if (!overrides && !catalogs) return hostMessages
   const replaced = wellFormed(overrides, 'overrides', hostMessagesLocale)
   const translated = Object.fromEntries(
-    Object.entries(catalogs ?? {}).map(([tag, catalog]) => [tag, wellFormed(catalog, `catalogs.${tag}`, tag)]),
+    Object.entries(catalogs ?? {}).flatMap(([tag, catalog]) =>
+      isLocaleTag(tag) ? [[tag, wellFormed(catalog, `catalogs.${tag}`, tag)]] : [],
+    ),
   )
   const resolve = messageResolver(localeChain(locale), [translated, {[hostMessagesLocale]: hostMessages}])
   const resolved: Record<HostMessageId, string> = {...hostMessages}

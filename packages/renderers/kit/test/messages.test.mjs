@@ -260,7 +260,10 @@ test("catalogs word the kit in the frame's language, each word in the locale it 
 
 test("a catalog's word without arguments is MessageFormat 2 too, said as formatted, and one that adds an argument keeps the English", t => {
   t.mock.method(console, 'error', () => undefined)
-  const catalogs = {fr: {'status.added': '{{Ajouté}}', 'status.removed': 'Supprimé {$oops}', 'table.change-heading': '{{Changement'}}
+  const catalogs = {
+    'not a tag!': {'status.added': 'Bad'},
+    fr: {'status.added': '{{Ajouté}}', 'status.removed': 'Supprimé {$oops}', 'table.change-heading': '{{Changement'},
+  }
   const messages = resolveKitMessages(undefined, {locale: 'fr', catalogs})
   assert.equal(messages['status.added'], 'Ajouté')
   assert.equal(messages['status.removed'], kitMessages['status.removed'])

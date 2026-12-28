@@ -70,6 +70,8 @@ test("a host's catalogs word the host in the viewer's chain, after any override,
       'notices.dismiss': '.input {$count :integer}\n.match $count\none {{Fermer l’avis}}\n* {{Fermer ces {$count} avis}}',
       'settings.label': 'Réglages {$oops}',
     },
+    // A key that isn't a locale is left out, as the resolver leaves it out.
+    'not a tag!': {'filter.label': 'Bad'},
   }
   const words = resolveHostMessages({'scope.changes': 'Delta'}, {locale: 'fr-CA', catalogs})
   // A word without arguments is MessageFormat 2 too, said as formatted.

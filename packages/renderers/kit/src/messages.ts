@@ -597,10 +597,9 @@ export function resolveKitMessages(
   if (!overrides && !sources.catalogs) return kitMessages
   const replaced = wellFormed(overrides ?? {}, 'MountOptions.messages')
   const catalogs = Object.fromEntries(
-    Object.entries(sources.catalogs ?? {}).map(([locale, catalog]) => [
-      locale,
-      translation(catalog, locale, `MountOptions.catalogs.${locale}`),
-    ]),
+    Object.entries(sources.catalogs ?? {}).flatMap(([locale, catalog]) =>
+      isLocaleTag(locale) ? [[locale, translation(catalog, locale, `MountOptions.catalogs.${locale}`)]] : [],
+    ),
   )
   const resolve = messageResolver(localeChain(sources.locale), [catalogs, {[kitMessagesLocale]: kitMessages}])
   const resolved: Record<KitMessageId, string> = {...kitMessages}

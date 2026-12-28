@@ -733,10 +733,20 @@ existing `api` renderer (#871's model, with these specifics):
   `"status": "inherited", "from": "RCTEventEmitter"`). So a method still
   implemented by netinfo's legacy class but missing from its spec subclass shows
   as exactly that, and one binding can't mask another's regression. Each
-  platform also has a summary derived from its entries: `implemented` when every
-  entry implements or inherits the member, `missing` when none does, `mixed`
-  when they disagree, and `unknown` when none is missing but one is unknown. The
-  comparison judges the entries; the summary is what the renderer shows first.
+  platform also has a summary derived from its entries by the first of these
+  rules that applies, so exactly one holds:
+  1. `unknown` when any entry is `unknown` (or, for a C++ module, the platform's
+     registration is), whatever the others say, so unresolved code is never
+     reported as missing;
+  2. `missing` when the platform has no entry at all, or every entry is
+     `missing`;
+  3. `implemented` when every entry implements or inherits the member;
+  4. `mixed` otherwise: some entries implement or inherit it and others are
+     `missing`.
+
+  The comparison judges the entries; the summary is what the renderer shows
+  first.
+
 - **Files and lines are only evidence**, so moving a class between files isn't a
   change. A platform-specific spec (`NativeFoo.ios.ts`) marks the other platform
   `not-in-spec` rather than `missing`.

@@ -83,13 +83,14 @@ func accessor(_ request: Request, _ name: String) throws -> JSONValue {
 
 func warnings(_ request: Request, _ testCase: JSONObject) throws {
     for warning in testCase.array("warnings") ?? [] {
-        try request.warn(Diagnostic(json: warning))
+        try request.warn(Diagnostic(json: warning, label: "A warning"))
     }
 }
 
 func failure(_ fail: [JSONValue]) throws -> ExtractorFailure {
     let summary = fail.first?.stringValue ?? ""
-    return Extractor.fail(summary, first: try fail.dropFirst().first.map { try Diagnostic(json: $0) })
+    return Extractor.fail(
+        summary, first: try fail.dropFirst().first.map { try Diagnostic(json: $0, label: "The first error") })
 }
 
 /// A round-trip case: a request or an extraction read into the SDK's types and written again.

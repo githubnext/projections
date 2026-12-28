@@ -2027,8 +2027,8 @@ A message as resolved (`resolveMessage`): its source, and the locale it was foun
 
 | Member | Signature | Description |
 |---|---|---|
-| `locale` | `locale: string` |  |
-| `source` | `source: string` |  |
+| `locale` | `locale: string` | The BCP 47 locale it was found in, which it is formatted in. |
+| `source` | `source: string` | The message's MessageFormat 2 source. |
 
 ### `reviewSentence`
 

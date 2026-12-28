@@ -11,7 +11,9 @@ export type MessageCatalogs = Readonly<Record<string, MessageCatalog>>
 
 /** A message as resolved (`resolveMessage`): its source, and the locale it was found in, which it is formatted in. */
 export interface ResolvedMessage {
+  /** The message's MessageFormat 2 source. */
   source: string
+  /** The BCP 47 locale it was found in, which it is formatted in. */
   locale: string
 }
 

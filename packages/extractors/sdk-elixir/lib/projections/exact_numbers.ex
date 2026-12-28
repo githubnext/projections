@@ -47,11 +47,15 @@ defmodule Projections.ExactNumbers do
 
   defp items(other), do: other
 
-  # Each value of `fields`, never `fields` itself: an item's data and the metadata aren't forms.
-  defp fields(fields) when is_map(fields) and not is_struct(fields),
+  @doc """
+  An item's `data` or the `metadata`, `fields`, as `written/1` writes it: each of its values, never `fields` itself,
+  which isn't a form.
+  """
+  @spec fields(term()) :: term()
+  def fields(fields) when is_map(fields) and not is_struct(fields),
     do: Map.new(fields, fn {key, value} -> {key, value(value)} end)
 
-  defp fields(other), do: other
+  def fields(other), do: other
 
   defp value(%Held{text: text}), do: %{@exact_number => text}
   defp value(value) when is_list(value), do: Enum.map(value, &value/1)
@@ -153,6 +157,10 @@ defmodule Projections.ExactNumbers do
     do: Map.new(value, fn {key, item} -> {key, decoded(item)} end)
 
   def decoded(value), do: value
+
+  @doc "The float nearest a held number, or nil when it is past a float's range (`1e+400`)."
+  @spec float(Held.t()) :: float() | nil
+  def float(%Held{text: text}), do: parse_float(text)
 
   # The float whose exponent form is `text`, or a held number of `text` when no float writes it.
   defp float_or_held(text) do

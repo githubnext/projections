@@ -121,6 +121,25 @@ defmodule Projections.TestingTest do
     assert Preservation.compose(fn -> joined end, fn -> joined end).added == []
   end
 
+  test "an extension that keeps a built-in's exact numbers preserves them" do
+    extraction = %{
+      "protocolVersion" => 0,
+      "schema" => "graph/v0",
+      "entities" => [
+        %{
+          "id" => "a",
+          "kind" => "k",
+          "label" => "A",
+          "data" => %{"max" => 9_223_372_036_854_775_807}
+        }
+      ],
+      "relationships" => [],
+      "metadata" => %{"limit" => 9_007_199_254_740_992, "ceiling" => 1.0e308}
+    }
+
+    assert Preservation.compose(fn -> extraction end, fn -> extraction end).added == []
+  end
+
   test "evidence positions accept integral JSON numbers within safe bounds" do
     extraction = %{
       "protocolVersion" => 0,

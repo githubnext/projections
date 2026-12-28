@@ -62,6 +62,18 @@ defmodule Projections.GeneratedValuesTest do
     assert float == 1.0e308
     assert IO.iodata_to_binary(Projections.JSON.encode!([held])) == "[1e+400]"
     assert Projections.JSON.to_term(%{"a" => held}) == %{"a" => held}
+
+    # The graph checks data as it is written, keeping the held number itself.
+    data = %{"limit" => held, "wide" => Integer.pow(10, 400)}
+
+    graph =
+      Graph.new()
+      |> Graph.entity(%{"id" => "a", "kind" => "k", "label" => "A", "data" => data})
+      |> Graph.entity(%{"id" => "b", "kind" => "k", "label" => "B"})
+      |> Graph.connect(%{"kind" => "caps", "from" => "a", "to" => "b", "data" => data})
+
+    assert graph.nodes["a"]["data"] == data
+    assert graph.edges["caps:a->b"]["data"] == data
   end
 
   test "a graph keeps items once by ID, in ID order, and keeps a team out of reserved namespaces" do

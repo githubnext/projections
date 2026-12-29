@@ -215,9 +215,10 @@ names follow PHP's idioms where they differ from the other SDKs':
   is refused. Comparing the opened file's inode with one found by path isn't
   enough, since both lookups follow a parent swapped before them. No other
   platform tells PHP where a file it opened is, so on macOS and Windows a read
-  from disk fails closed, as Java's does before Java 22
-  ([0060](../../../.decisions/0060-java-sdk-native-reads-from-java-22.md));
-  reads from Git objects work everywhere.
+  from disk reads the runner's copy with no links in it
+  ([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)), as
+  [reading the revision](#reading-the-revision) describes, and without that copy
+  fails closed; reads from Git objects work everywhere.
 
 ### Rejected alternatives
 

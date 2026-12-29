@@ -41,7 +41,10 @@ keywords:
   - RubyGems
   - SwiftPM
 paths:
+  - 'packages/extractors/sdk/**'
   - 'packages/extractors/sdk-*/**'
+  - 'packages/sdk/src/extractor/**'
+  - 'packages/cli/python/**'
   - '.sdks/**'
   - 'tools/sdkgen/**'
 links:

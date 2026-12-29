@@ -209,11 +209,6 @@ pub fn find_trusted(program: &str, root: &Path) -> Option<Vec<String>> {
     trusted_interpreter(program, &std::env::var_os("PATH")?, &own_environment(), root)
 }
 
-/// [`find_trusted`] on the search path `path`.
-pub fn find_trusted_on(program: &str, path: &OsStr, root: &Path) -> Option<Vec<String>> {
-    trusted_interpreter(program, path, &own_environment(), root)
-}
-
 /// [`find_trusted`] on the search path `path`, a launcher outside the checkout asked with `environment`.
 fn trusted_interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
     let other = if program == "python3" { "python" } else { "python3" };
@@ -301,9 +296,9 @@ fn interpreter(
 }
 
 /// Whether `prefix` runs Python 3 ([`is_python3`]), asked as `asking` says with `environment`, remembered for the life
-/// of the process by all of those, the exclusions and the file it starts as it is now (its size and modification
-/// time), so a probe with another environment (another `PYENV_VERSION`), asked another way, or of a file since
-/// replaced is asked again.
+/// of the process by all of those, the exclusions and the file it starts as it is now ([`file_identity`]), so a probe
+/// with another environment (another `PYENV_VERSION`), asked another way, or of a file since replaced is asked again.
+/// At most [`constants::MAX_INTERPRETER_ANSWERS`] are kept.
 fn answers_python3(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path], asking: Asking<'_>) -> bool {
     type Key = (
         Vec<String>,
@@ -318,12 +313,12 @@ fn answers_python3(prefix: &[String], environment: &BTreeMap<String, String>, ex
         Asking::In(directory) => Some(directory),
         Asking::Away | Asking::Report => None,
     };
-    let Ok(metadata) = std::fs::metadata(&prefix[0]) else {
+    let Some(identity) = file_identity(&prefix[0]) else {
         return false;
     };
     let key = (
         prefix.to_vec(),
-        (metadata.len(), metadata.modified().ok()),
+        identity,
         environment.clone(),
         excluded.iter().map(|path| path.to_path_buf()).collect(),
         asking.key(),
@@ -332,12 +327,23 @@ fn answers_python3(prefix: &[String], environment: &BTreeMap<String, String>, ex
         return *answered;
     }
     let answered = is_python3(prefix, environment, excluded, directory);
-    ANSWERED
-        .get_or_init(Answered::default)
-        .lock()
-        .expect("interpreter lock")
-        .insert(key, answered);
+    let mut answers = ANSWERED.get_or_init(Answered::default).lock().expect("interpreter lock");
+    // Each extraction's own temporary directories make its environment, and so its key, its own: kept to a bound in a
+    // long-lived host, at the cost of asking again.
+    if answers.len() >= constants::MAX_INTERPRETER_ANSWERS {
+        answers.clear();
+    }
+    answers.insert(key, answered);
     answered
+}
+
+/// A file as it is now: its size and modification time, which a file replaced at the same path changes.
+type FileIdentity = (u64, Option<std::time::SystemTime>);
+
+/// `file`'s [`FileIdentity`], following links; `None` when it can't be read.
+fn file_identity(file: &str) -> Option<FileIdentity> {
+    let metadata = std::fs::metadata(file).ok()?;
+    Some((metadata.len(), metadata.modified().ok()))
 }
 
 /// Whether `prefix` runs Python 3, by its `--version` (Python 3 prints it on
@@ -360,7 +366,13 @@ pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
 /// [`version`], asked with `environment`, and remembered by it too, and by the way it was asked ([`Asking::Report`]), so
 /// no probe asked another way (a trusted one where its command runs) is ever taken for it.
 fn version_with(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> Option<String> {
-    type Key = (Vec<String>, Vec<PathBuf>, BTreeMap<String, String>, (bool, Option<PathBuf>));
+    type Key = (
+        Vec<String>,
+        FileIdentity,
+        Vec<PathBuf>,
+        BTreeMap<String, String>,
+        (bool, Option<PathBuf>),
+    );
     type Reported = Mutex<HashMap<Key, Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
     // Only the file a lookup without trust would start, outside `excluded`: a path from another resolver may name one
@@ -370,6 +382,7 @@ fn version_with(prefix: &[String], environment: &BTreeMap<String, String>, exclu
     }
     let key = (
         prefix.to_vec(),
+        file_identity(&prefix[0])?,
         excluded.iter().map(|path| path.to_path_buf()).collect(),
         environment.clone(),
         Asking::Report.key(),
@@ -449,6 +462,8 @@ fn reported_version(
         .is_some_and(|mut stdout| stdout.read_to_string(&mut output).is_ok());
     (status.success() && read).then(|| output.trim().to_owned())
 }
+
+mod constants;
 
 #[cfg(test)]
 mod tests;

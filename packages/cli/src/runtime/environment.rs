@@ -178,7 +178,13 @@ impl Runner {
                     .iter()
                     .map(|step| step.run[0].clone())
                     .chain(environment.toolchain.iter().map(|command| command[0].clone()))
-                    .filter(|program| !found_for_step(program, &std::env::var_os("PATH").unwrap_or_default(), &root))
+                    .filter(|program| {
+                        // Found as a step's run, which is trusted, finds it, without running repository code.
+                        let path = std::env::var_os("PATH").unwrap_or_default();
+                        !super::process::has_directory(program)
+                            && super::trusted(program, &path).is_none()
+                            && !(crate::python::launches_python(program) && crate::python::find_trusted(program, &root).is_some())
+                    })
                     .collect::<BTreeSet<_>>()
                     .into_iter()
                     .collect();
@@ -352,20 +358,6 @@ impl Runner {
                 format!("{:x}", hasher.finalize())
             })
             .clone()
-    }
-}
-
-/// Whether a `prepare` step's or toolchain command's `program` is found as its run, which is trusted, finds it on the
-/// search path `path`, without running repository code: one with a directory is as written; a bare Python launcher
-/// only as a Python 3 ([`crate::python::find_trusted_on`]), since the step fails on another (a Python 2 alone); any
-/// other on `path` ([`super::trusted`]).
-fn found_for_step(program: &str, path: &std::ffi::OsStr, root: &std::path::Path) -> bool {
-    if super::process::has_directory(program) {
-        true
-    } else if crate::python::launches_python(program) {
-        crate::python::find_trusted_on(program, path, root).is_some()
-    } else {
-        super::trusted(program, path).is_some()
     }
 }
 

@@ -697,3 +697,21 @@ fn a_launch_with_another_environment_asks_the_interpreter_again() {
     assert!(launch(&written, &with("3"), Finding::Trusted, project.path()).is_ok());
     assert!(launch(&written, &with("2"), Finding::Trusted, project.path()).is_err());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_report_asks_again_once_the_interpreter_is_replaced_at_the_same_path() {
+    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let python = machine.path().join("python");
+    // Python 2 says its version on stderr.
+    crate::test_support::write_executable(&python, "#!/bin/sh\necho 'Python 2.7.18' >&2\n");
+    let path = machine.path().as_os_str();
+    let environment = BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]);
+    assert_eq!(trusted_interpreter("python", path, &environment, checkout.path()), None);
+    // Replaced by a Python 3 at the same path, in a host that runs on: found.
+    crate::test_support::write_executable(&python, "#!/bin/sh\necho 'Python 3.12.0'\n");
+    assert_eq!(
+        trusted_interpreter("python", path, &environment, checkout.path()),
+        Some(vec![python.to_string_lossy().into_owned()])
+    );
+}

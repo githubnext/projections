@@ -103,6 +103,7 @@ impl Views {
             trust: self.service.trusted(),
             hold_extractor: crate::runtime::hold::held(),
             offline: crate::network::offline(),
+            theme_names: true,
             screenshot_color_mode: true,
         };
         if let Err(error) = registry::write(&root, &record) {

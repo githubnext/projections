@@ -183,9 +183,8 @@ pub struct Png {
     /// The theme images and the --html page are drawn in, as the site that shows them: a built-in theme's name (`projector`,
     /// Projections' own; `github`, GitHub's; `claude`; `chatgpt`; `t3code`), or a theme seed, inline JSON or a JSON file
     /// (`./github` for a file named github), `{"light": {"background": …, "border": …}, "dark": {…}}`, as `view --theme`
-    /// takes one. The page takes it in the color modes it covers (the reader's light or dark preference still chooses
-    /// the mode), a theme in its URL's `?theme=` overrides it mode by mode, and a framing page's `theme` message overrides
-    /// both. A seed's fonts are family names the reader already has: the page loads none. The --pr-artifact page is
+    /// takes one. The page takes it in the color modes it covers, whichever mode it opens in (see --color-mode), a theme
+    /// in its URL's `?theme=` overrides it mode by mode, and a framing page's `theme` message overrides both. A seed's fonts are family names the reader already has: the page loads none. The --pr-artifact page is
     /// drawn in `github`. `light`, `dark` and `light,dark` are --color-mode's former form, deprecated [default: the
     /// page's own theme, projector]
     #[arg(long, value_name = "THEME", value_parser = theme_argument)]

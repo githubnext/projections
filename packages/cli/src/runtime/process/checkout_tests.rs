@@ -97,3 +97,15 @@ fn a_probe_without_trust_never_runs_in_a_temporary_directory_inside_the_reposito
     // One that can't be resolved is never used either.
     assert_eq!(away_from(scratch.path().join("absent"), &excluded), None);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_checkouts_git_directory_reached_through_a_link_is_its() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let (checkout, metadata) = (base.join("checkout"), base.join("metadata"));
+    git_directory_in(&metadata);
+    fs::create_dir_all(checkout.join("src")).unwrap();
+    std::os::unix::fs::symlink(metadata.join(".git"), checkout.join(".git")).unwrap();
+    assert_eq!(enclosing_checkout(&checkout.join("src")), checkout);
+}

@@ -432,8 +432,9 @@ CI runner or a laptop has, so a runaway extraction fails rather than the
 machine.
 
 The ceiling counts only that process, never the tools it starts, such as the Go,
-.NET or Node helpers some built-ins run, which their timeout bounds instead. A
-custom extractor isn't measured: it relies on its own limits.
+.NET, Node, Python or Ruby programs some built-ins run (the Rails built-ins read
+in Ruby), which their timeout bounds instead. A custom extractor isn't measured:
+it relies on its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the

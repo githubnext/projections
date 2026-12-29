@@ -97,13 +97,11 @@ Group 1 is the one this proposal is about, and it gets the larger change. Group
   and the reason it doesn't conflict is worth stating. Syntax first still needs
   the project's own `typescript`, and still fails without it. Where the
   dependencies are installed, it draws the same declarations under the same IDs
-  with the same contract facts (measured below); only some signature text
-  changes. Where they aren't, it gives a partial extraction in which every
-  declaration it couldn't read is marked, and `api-compatibility` classifies a
-  change to one `unknown`, never `compatible`. That is the honest `unknown` 0017
-  prefers to a confident silence. It never trades a correct answer for a
-  convenient one: an extraction that used to succeed is unchanged in what it
-  claims.
+  (measured below); some signature text changes, and some contract facts can
+  differ, which a comparison across the analyses can call `unknown`. Where they
+  aren't, it gives a partial extraction in which a declaration it couldn't read
+  is marked, and `api-compatibility` normally classifies a change to one
+  `unknown`. That is the honest `unknown` 0017 prefers to a confident silence.
 - [0018](../../.decisions/0018-integrations-as-extractors.md), integrations are
   extractors in their ecosystem's language: unchanged. The work stays in the
   TypeScript helper, with the project's own compiler.
@@ -121,10 +119,10 @@ Group 1 is the one this proposal is about, and it gets the larger change. Group
 - [0043](../../.decisions/0043-public-api-fidelity.md), a public API change is
   never silently invisible: kept whole. IDs stay unique or the extraction fails
   (two exports with one ID and different surfaces still fail, syntax first or
-  not); `contract.printed` is untouched. The principle's "fails only when an
-  entry point can't be found or parsed" is therefore "…or when 0043's identity
-  rule is broken". A type that didn't resolve is a new way for a change to be
-  invisible: the mark and its comparator rule exist so it isn't silent.
+  not); `contract.printed` is untouched. That is why the principle lists
+  conflicting IDs among what still fails extraction. A type that didn't resolve
+  is a new way for a change to be invisible: the mark and its comparator rule
+  exist so it isn't silent.
 - [0012](../../.decisions/0012-additive-schemas.md), additive schemas: the
   prototype's mark is `contract.native.unresolved`, inside the existing
   free-form `native` object, so no schema changes. Promoting it to a shared
@@ -206,14 +204,16 @@ and the default analysis are unchanged; syntax first is
   for an inferred type, the name its nearest enclosing declaration writes. An
   export whose target didn't resolve (`export {Client} from './generated'`) is
   drawn as a `re-export` of `<unresolved>`, marked with the module and name.
-- **Judged locally.** The extraction fails only on an entry point that doesn't
-  parse; a declaration in another file that doesn't parse is marked; every mark,
-  and every remaining compiler error, is a limitation and a warning
+- **Judged locally.** Unresolved types and type errors don't fail the
+  extraction; a missing or unparseable entry point, conflicting IDs and setup
+  failures still can. A declaration in another file that doesn't parse is
+  marked; every mark, and every remaining compiler error, is a limitation and a
+  warning
   ([`syntax-first.ts`](../../packages/sdk/src/extractors/typescript-public-api/syntax-first.ts)).
 - **Compatibility.** `api-compatibility` gains one rule, `unresolved`: when
-  either side of a modified declaration is marked, a breaking finding stands and
-  anything else becomes `unknown`, "Types it uses didn't resolve (…), so the
-  rules can't tell what changed", never `compatible`
+  either side of a modified declaration is marked, a break the declaration's own
+  syntax decides stands and anything else normally becomes `unknown`, "Types it
+  uses didn't resolve (…), so the rules can't tell what changed"
   ([comparator](../../packages/comparators/api-compatibility/api-compatibility.comparator.yaml),
   with a test case). The rules that came with the review (below) refine it.
 - **What isn't there, in either analysis.** Ambient types and modules a program
@@ -738,17 +738,18 @@ comparison knows which analysis read each side (below).
 
 Times are from a busy machine (an earlier run gave 0.97× to 1.10× on the same
 SDK revisions). IDs and `printed` still never differ. Nothing is breaking across
-the analyses: the bases the checker writes with their arguments are `unknown`
-now that a comparison knows which analysis read each side. The SDK's marks are
-the cost of the both-sides rules in this setup: the renderer kit imports the
-state machine library, which the lent checkout doesn't resolve for it, so every
-declaration whose type is inferred is marked with it (3 are marked when modules
-imported only by dependencies, and not by the package, are the only ones
-missing). The SDK at HEAD and v0.12.0 and the renderer kit still fail checked
-and extract syntax first, the kit in 0.9× to 1.5× checked's time to fail. With
-`--bare`, checked fails on all 15 revisions and syntax first extracts all 15;
-the state machine library marks 9 declarations whose types are inferred, as its
-own files import `react`, which isn't there.
+the analyses: a base that resolves is recorded as the checker gives it in both,
+so it compares `compatible` (`read-by-different-analyses`), and other contract
+differences are `unknown` now that a comparison knows which analysis read each
+side. The SDK's marks are the cost of the both-sides rules in this setup: the
+renderer kit imports the state machine library, which the lent checkout doesn't
+resolve for it, so every declaration whose type is inferred is marked with it (3
+are marked when modules imported only by dependencies, and not by the package,
+are the only ones missing). The SDK at HEAD and v0.12.0 and the renderer kit
+still fail checked and extract syntax first, the kit in 0.9× to 1.5× checked's
+time to fail. With `--bare`, checked fails on all 15 revisions and syntax first
+extracts all 15; the state machine library marks 9 declarations whose types are
+inferred, as its own files import `react`, which isn't there.
 
 ### Every known problem case
 
@@ -1037,10 +1038,9 @@ removed, added or breaking.
   [0048](../../.decisions/0048-deprecation-optional-before-1-0.md) says of any
   extractor's version change. Where only the presentation differs,
   `api-compatibility` calls them "only the presentation of the signature
-  changed", `compatible`; contract facts can differ too (160 of the SDK's 3,159
-  entities at v0.10.0), and those compare `unknown`. The alternative, keeping
-  the checker's text where the types resolve, would keep group 2a's bugs, and
-  isn't recommended.
+  changed", `compatible`. Contract facts can differ too, and contract
+  differences can produce `unknown`. The alternative, keeping the checker's text
+  where the types resolve, would keep group 2a's bugs, and isn't recommended.
 - **`printed` is unaffected**, and 0043's one-sided rule already covers it.
 - **The mark is not one-sided.** Unlike `printed`, `contract.native.unresolved`
   on one side only is a real difference (a type resolved on one side and not the
@@ -1122,9 +1122,9 @@ the checked analysis too: the expansion memory
 >   missing or unparseable entry point, conflicting IDs and setup failures still
 >   fail the extraction. Types are written as the source writes them, so the
 >   first comparison across this upgrade shows some signatures modified,
->   attributed to the extractor's new version; IDs don't change, and where
->   contract facts do, a comparison calls them `unknown`. To keep failing on any
->   type error, set `inputs.analysis` to `"checked"`.
+>   attributed to the extractor's new version; IDs don't change, and contract
+>   differences can produce `unknown`. To retain the checked analysis's existing
+>   failure policy, set `inputs.analysis` to `"checked"`.
 
 **What happens to `checked`.** It stays, as the input's other value: for a team
 that wants an extraction to fail when its API doesn't type-check, which is the

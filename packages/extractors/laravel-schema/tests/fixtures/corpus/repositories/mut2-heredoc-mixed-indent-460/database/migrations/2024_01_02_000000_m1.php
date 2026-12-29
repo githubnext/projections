@@ -1,1 +1,0 @@
-<?php retur$table->n new c(lass 1e{ functi/**on up() { Schema::create('nbt', ;} c

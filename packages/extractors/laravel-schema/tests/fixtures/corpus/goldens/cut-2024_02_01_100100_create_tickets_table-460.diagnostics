@@ -1,4 +1,0 @@
-database/migrations/2024_02_01_100100_create_tickets_table.php:1: not applied (the file declares no migration class with an up() method): 2024_02_01_100100_create_tickets_table.php
-database/migrations/2024_03_20_000000_add_search_to_tickets_table.php:16: not applied (runs SQL, which Projections doesn't interpret): DB::statement('ALTER TABLE tickets ADD CONSTRAINT tickets_priority_check CHECK (priority BETWEEN 1 AND 5)')
-database/migrations/2024_03_20_000000_add_search_to_tickets_table.php:12 changes table tickets, which no migration read creates; it is shown with only the changes read
-database/migrations/2024_04_10_140000_add_on_hold_status_to_tickets_table.php:12 changes column status of tickets, which doesn't have it

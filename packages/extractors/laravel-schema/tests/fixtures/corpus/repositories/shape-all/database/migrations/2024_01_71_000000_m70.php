@@ -1,1 +1,0 @@
-<?phpreturn new class { function up() {  Schema::create('cr', function ($t) {   $t->id();   DB::statement('x');  }); }};

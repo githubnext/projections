@@ -1,1 +1,0 @@
-A migration can't be read: save it as UTF-8, at most 32 MiB. First: database/migrations/2024_01_01_000000_m0.php: Cannot read UTF-8 extractor input database/migrations/2024_01_01_000000_m0.php: incomplete utf-8 byte sequence from index 6

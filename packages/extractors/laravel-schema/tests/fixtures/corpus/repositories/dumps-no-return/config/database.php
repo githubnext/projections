@@ -1,2 +1,0 @@
-<?php
-$x = ['default' => 'sqlite'];

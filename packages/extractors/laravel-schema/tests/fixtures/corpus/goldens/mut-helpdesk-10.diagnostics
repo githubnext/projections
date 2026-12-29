@@ -1,2 +1,0 @@
-database/migrations/2024_02_10_090000_create_tags_table.php:11: not applied (expected `;`, found `table` on line 11): $:table->id();
-database/migrations/2024_03_20_000000_add_search_to_tickets_table.php:16: not applied (runs SQL, which Projections doesn't interpret): DB::statement('ALTER TABLE tickets ADD CONSTRAINT tickets_priority_check CHECK (priority BETWEEN 1 AND 5)')

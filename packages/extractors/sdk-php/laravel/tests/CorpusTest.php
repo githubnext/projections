@@ -88,30 +88,50 @@ final class CorpusTest
     }
 
     /**
-     * A case made whole: its repository, an empty one, or a cut's, with its file cut off at the offset.
+     * The JSON Lines file `name` of the corpus, each line decoded, its objects as objects so an input's `{}` stays one.
      *
-     * @param array{string, int}|null $cut
+     * @return list<\stdClass>
      */
-    private static function root(?string $repository, ?array $cut): string
+    private static function lines(string $name): array
     {
-        if ($cut !== null) {
-            [$source, $offset] = $cut;
-            [$repository, $path] = explode('/', $source, 2);
-            $files = [];
-            $base = self::corpus("repositories/{$repository}");
-            $entries = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($base, \FilesystemIterator::SKIP_DOTS));
-            foreach ($entries as $entry) {
-                $relative = str_replace('\\', '/', substr($entry->getPathname(), strlen($base) + 1));
-                $files[$relative] = (string) file_get_contents($entry->getPathname());
-            }
-            $files[$path] = substr($files[$path], 0, $offset);
+        $lines = file(self::corpus($name), FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
 
-            return Requests::repository($files);
-        } elseif ($repository === null) {
-            return Requests::repository([]);
-        } else {
-            return self::corpus("repositories/{$repository}");
+        return array_map(static fn (string $line): \stdClass => json_decode($line, false, 512, JSON_THROW_ON_ERROR), $lines);
+    }
+
+    /**
+     * Each repository's files, by repository: each file's contents, as text or, when they aren't UTF-8, in base64.
+     *
+     * @return array<string, array<string, string>>
+     */
+    private static function repositories(): array
+    {
+        $repositories = [];
+        foreach (self::lines('repositories.jsonl') as $repository) {
+            $repositories[$repository->name] = array_map(
+                static fn (string|\stdClass $content): string => is_string($content) ? $content : (string) base64_decode($content->base64, true),
+                (array) $repository->files,
+            );
         }
+
+        return $repositories;
+    }
+
+    /**
+     * A case made whole in a directory of its own: its repository, an empty one, or its repository with the file it
+     * cuts off at the byte offset.
+     *
+     * @param array<string, array<string, string>> $repositories
+     */
+    private static function root(\stdClass $case, array $repositories): string
+    {
+        $files = $case->repository === null ? [] : $repositories[$case->repository];
+        if (isset($case->cut)) {
+            [$path, $offset] = $case->cut;
+            $files[$path] = substr($files[$path], 0, $offset);
+        }
+
+        return Requests::repository($files);
     }
 
     /**
@@ -181,58 +201,65 @@ final class CorpusTest
         return ['txt' => $text, 'warnings' => $warnings, 'diagnostics' => $at === false ? $log : substr($log, 0, $at === 0 ? 0 : $at + 1)];
     }
 
-    private static function golden(string $name, string $suffix): ?string
-    {
-        $path = self::corpus("goldens/{$name}.{$suffix}");
-
-        return is_file($path) ? (string) file_get_contents($path) : null;
-    }
-
     /**
-     * Runs every case (its name, root and inputs) with the built-in's program and the macros composition's, and checks
-     * each against its goldens: a case's `.macros` goldens, or its own when the composition wrote the same.
-     *
-     * @param array<string, array{string, object}> $cases
+     * Runs every case of the JSON Lines file `group` with the built-in's program and the macros composition's, and
+     * checks each run against the Rust library's output: the case's `macros` output, or its own when the composition
+     * wrote the same.
      */
-    private static function check(array $cases): void
+    private static function check(string $group): void
     {
-        $programs = ['' => dirname(__DIR__, 2) . '/cmd/laravel-schema/main.php', '.macros' => __DIR__ . '/corpus-macros.php'];
+        $programs = ['output' => dirname(__DIR__, 2) . '/cmd/laravel-schema/main.php', 'macros' => __DIR__ . '/corpus-macros.php'];
+        $repositories = self::repositories();
+        $cases = self::lines($group);
+        Assert::same(true, $cases !== [], "{$group} has cases");
         $jobs = [];
-        foreach ($cases as $name => [$root, $inputs]) {
+        $expected = [];
+        foreach ($cases as $case) {
+            $request = Requests::json(self::root($case, $repositories), $case->inputs);
             foreach ($programs as $variant => $program) {
-                $jobs["{$name}{$variant}"] = [$program, Requests::json($root, $inputs)];
+                $jobs["{$case->name} {$variant}"] = [$program, $request];
+                $expected["{$case->name} {$variant}"] = $case->{$variant} ?? $case->output;
             }
         }
-        foreach (self::processes($jobs) as $run => $result) {
-            $golden = self::golden($run, 'warnings') !== null ? $run : explode('.', $run, 2)[0];
+        $runs = self::processes($jobs);
+        Assert::same(count($expected), count($runs));
+        foreach ($runs as $run => $result) {
+            $golden = $expected[$run];
             $actual = self::written($result);
-            $json = self::golden($golden, 'json');
-            if ($json !== null) {
+            if (isset($golden->extraction)) {
                 Assert::same(true, isset($actual['json']), "{$run} fails: " . ($actual['txt'] ?? ''));
-                Assert::same(self::extraction($json), self::extraction($actual['json']), $run);
+                $want = json_encode($golden->extraction, JSON_THROW_ON_ERROR | JSON_PRESERVE_ZERO_FRACTION);
+                Assert::same(self::extraction($want), self::extraction($actual['json']), $run);
             } else {
-                Assert::same(self::golden($golden, 'txt'), $actual['txt'] ?? 'an extraction', $run);
+                Assert::same($golden->failure, $actual['txt'] ?? 'an extraction', $run);
             }
-            Assert::same(self::golden($golden, 'warnings'), $actual['warnings'], "{$run} warnings");
-            Assert::same(self::golden($golden, 'diagnostics') ?? '', $actual['diagnostics'], "{$run} diagnostics");
+            Assert::same($golden->warnings, $actual['warnings'], "{$run} warnings");
+            Assert::same($golden->log, $actual['diagnostics'], "{$run} log");
         }
     }
 
-    public function testEveryCaseExtractsAsTheRustLibraryDid(): void
+    public function testEveryFixtureExtractsAsTheRustLibraryDid(): void
     {
-        $cases = [];
-        foreach (json_decode((string) file_get_contents(self::corpus('cases.json')), false, 512, JSON_THROW_ON_ERROR)->cases as $case) {
-            $cases[$case->name] = [self::root($case->repository, null), $case->inputs];
-        }
-        self::check($cases);
+        self::check('fixtures.jsonl');
     }
 
-    public function testEveryCutOffFileExtractsAsTheRustLibraryDid(): void
+    public function testEveryMigrationShapeExtractsAsTheRustLibraryDid(): void
     {
-        $cases = [];
-        foreach (json_decode((string) file_get_contents(self::corpus('cuts.json')), true, 512, JSON_THROW_ON_ERROR) as $name => $cut) {
-            $cases[$name] = [self::root(null, $cut), new \stdClass()];
-        }
-        self::check($cases);
+        self::check('shapes.jsonl');
+    }
+
+    public function testEverySchemaDumpExtractsAsTheRustLibraryDid(): void
+    {
+        self::check('dumps.jsonl');
+    }
+
+    public function testEveryTruncatedFileExtractsAsTheRustLibraryDid(): void
+    {
+        self::check('truncations.jsonl');
+    }
+
+    public function testEveryMutatedFileExtractsAsTheRustLibraryDid(): void
+    {
+        self::check('mutations.jsonl');
     }
 }

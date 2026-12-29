@@ -1,1 +1,0 @@
-database/schema/mysql-schema.sql:1: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE n ( a int DEFAULT -1 , b numeric DEFAULT

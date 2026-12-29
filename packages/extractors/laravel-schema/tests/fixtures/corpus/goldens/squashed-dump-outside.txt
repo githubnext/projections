@@ -1,1 +1,0 @@
-The anchor "../x.sql" isn't within the project; name it relative to the project

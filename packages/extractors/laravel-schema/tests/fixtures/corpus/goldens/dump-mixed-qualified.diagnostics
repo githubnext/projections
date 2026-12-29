@@ -1,2 +1,0 @@
-database/schema/mysql-schema.sql:1: not applied (a table in a schema other than the dump's default, which Projections doesn't show): CREATE TABLE app . users ( id bigint )
-database/schema/mysql-schema.sql:3: not applied (a table in a schema other than the dump's default, which Projections doesn't show): ALTER TABLE app . users ADD PRIMARY KEY ( id )

@@ -1,5 +1,0 @@
-database/schema/mysql-schema.sql:1: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE IF NOT EXIST
-database/schema/mysql-schema.sql:2: not applied (a statement of the schema dump Projections doesn't read): ) migrations  ( id  integer primary key aunew class {toincrement not null,  migration  varchar not null,  batch  integer not null);
-CREATE TABLE IF NOT EXISTS  users  ( id
-database/schema/mysql-schema.sql:7: not applied (a statement of the schema dump Projections doesn't read): CREATE INDEX posts_user_id_index on posts ( user_id )
-database/schema/mysql-schema.sql:10: not applied (a statement of the schema dump Projections doesn't read): INSERT I null , user_id integer not null , foreign key (

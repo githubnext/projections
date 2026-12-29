@@ -1,1 +1,0 @@
-<?php return new class { functite('n } foreach (};;}(, function ($t#) {}); } foreach (};

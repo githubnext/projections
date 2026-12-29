@@ -1,3 +1,0 @@
-database/migrations/0001_01_01_000000_create_users_table.php:1: not applied (the file declares no migration class with an up() method): 0001_01_01_000000_create_users_table.php
-database/migrations/2024_03_20_000000_add_search_to_tickets_table.php:16: not applied (runs SQL, which Projections doesn't interpret): DB::statement('ALTER TABLE tickets ADD CONSTRAINT tickets_priority_check CHECK (priority BETWEEN 1 AND 5)')
-database/migrations/2024_03_15_080000_add_locale_to_users_table.php:12 changes table users, which no migration read creates; it is shown with only the changes read

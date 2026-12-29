@@ -87,11 +87,16 @@ export function assetNames({name}, version) {
   return {wheel: `${stem}-py3-none-any.whl`, sdist: `${stem}.tar.gz`}
 }
 
-/** The files Git tracks in `directory` (relative to the root), relative to it. */
-export function trackedFiles(directory) {
-  return run('git', ['ls-files', '-z', '--', '.'], {cwd: join(root, directory)})
+/**
+ * The files Git tracks in `directory` (relative to the root), relative to it, less those deleted from the working tree
+ * and not yet staged, which `git ls-files` still lists.
+ */
+export function trackedFiles(directory, repository = root) {
+  const cwd = join(repository, directory)
+  const deleted = new Set(run('git', ['ls-files', '-z', '--deleted', '--', '.'], {cwd}).split('\0'))
+  return run('git', ['ls-files', '-z', '--', '.'], {cwd})
     .split('\0')
-    .filter(Boolean)
+    .filter(file => file && !deleted.has(file))
     .toSorted()
 }
 

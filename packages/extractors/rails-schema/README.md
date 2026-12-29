@@ -51,6 +51,16 @@ A gem's or a team's own schema statements, and the foreign keys a team's naming
 implies, are stages it adds in a small custom extractor; see
 [Extending](#extending).
 
+In a
+[partial clone](../../../docs/runner/execution.md#partial-and-shallow-clones),
+the runner fetches the files a commit holds in the definition's scope before the
+program reads it, as for every extractor. The program reads them through the
+Ruby SDK, which, like every SDK, never fetches a file itself: if the runner's
+fetch fails, the extraction fails saying a Git object is missing from the tree,
+where the Rust reader fetched each file as it read it. Fetch the clone's files
+once (`git backfill`, or `git fetch --refetch --no-filter origin`) and run
+again.
+
 ## How schemas are read
 
 The library parses `db/schema.rb` with Prism, Ruby's own parser, and never runs
@@ -210,11 +220,15 @@ Schema.run { |options| Schema.defaults(options).replace(Schema::STAGE_SCHEMAS, S
   "id": "database",
   "extractor": {
     "command": ["bundle", "exec", "ruby", "tools/database/extract.rb"],
-    "sources": ["tools/database"]
+    "sources": ["tools/database", "Gemfile", "Gemfile.lock"]
   },
   "renderer": "database"
 }
 ```
+
+`bundle exec` loads the gems the project's `Gemfile` and `Gemfile.lock` name, so
+they're among the extractor's `sources`: a change to either changes the
+definition's digest, and `projections check` copies both.
 
 The [`githubnext-projections-rails` README](../sdk-ruby/rails/README.md)
 describes the core (the readers, the `Dsl` and what a declaration uses), the

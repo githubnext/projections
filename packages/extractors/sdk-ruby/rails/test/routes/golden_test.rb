@@ -14,7 +14,8 @@ class RoutesGoldenTest < Minitest::Test
   Routes = GitHubNext::Projections::Rails::Routes
 
   CASES_FILE = File.join(Fixtures::ROUTES_CORPUS, "cases.jsonl")
-  CASES = File.foreach(CASES_FILE).map { |line| JSON.parse(line) }
+  # Read as UTF-8 whatever the locale, as the corpus is written.
+  CASES = File.foreach(CASES_FILE, encoding: Encoding::UTF_8).map { |line| JSON.parse(line) }
 
   # The outputs a case holds.
   OUTPUTS = %w[extraction failure diagnostics].freeze

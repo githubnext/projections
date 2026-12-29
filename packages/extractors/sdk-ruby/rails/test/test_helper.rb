@@ -25,7 +25,7 @@ module Fixtures
   # The rails-routes corpus' repositories, by name: each a list of files, a path and its `text` (or its bytes, as
   # `base64`).
   def routes_repositories
-    @routes_repositories ||= File.foreach(File.join(ROUTES_CORPUS, "repositories.jsonl")).to_h do |line|
+    @routes_repositories ||= File.foreach(File.join(ROUTES_CORPUS, "repositories.jsonl"), encoding: Encoding::UTF_8).to_h do |line|
       repository = JSON.parse(line)
       [repository["name"], repository["files"]]
     end

@@ -16,7 +16,7 @@ class RoutesTest < Minitest::Test
   # Reads a file of the crate's fixtures, nil when it doesn't exist.
   READ = lambda do |relative|
     path = File.join(Fixtures::ROUTES, relative)
-    File.file?(path) ? File.read(path) : nil
+    File.file?(path) ? File.read(path, encoding: Encoding::UTF_8) : nil
   end
 
   NONE = ->(_) {}

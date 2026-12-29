@@ -8,18 +8,19 @@ module GitHubNext
         module Values
           # The largest and smallest integers a JSON integer holds here, a 64-bit integer's.
           INTEGERS = (-(2**63)..((2**63) - 1))
+          # A float as the Rust reader's `f64` parsing read one: decimal digits, a point and an exponent. A radix prefix
+          # in either case (`0x10`, `0X10`, `0b1`), which Ruby's `Float` reads, isn't one.
+          DECIMAL = /\A[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?\z/
 
           module_function
 
-          # A number as written, as JSON: an integer, a finite float (not one written in hexadecimal, binary or octal),
-          # or the text.
+          # A number as written, as JSON: an integer, a finite decimal float (`DECIMAL`), or the text.
           def number(text)
             return text.to_i if integer?(text)
+            return text unless text.match?(DECIMAL)
 
             float = Float(text, exception: false)
-            return float if float&.finite? && !text.match?(/[xbo]/)
-
-            text
+            float&.finite? ? float : text
           end
 
           # Whether `text` is a 64-bit integer, as written.

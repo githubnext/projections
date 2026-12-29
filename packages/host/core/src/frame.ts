@@ -146,7 +146,9 @@ export class RendererFrame {
     // A new init (refreshed documents, a new focus) keeps the environment the host set since, such as the theme tokens
     // that say what covers the frame, which the host doesn't send again while they're unchanged.
     const was = this.init
-    this.init = this.environment ? {...init, ...this.environment} : init
+    // Catalogs the init brings replace those the environment held (none, after one without them).
+    const brought = init.messages ? {messages: init.messages} : {}
+    this.init = this.environment ? {...init, ...this.environment, ...brought} : init
     this.progress = progress
     this.flow.reset()
     this.renderedProgress = undefined

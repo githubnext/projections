@@ -35,6 +35,8 @@ parser, so you customize it in the language your application is written in. Your
 CI job and your machine have Ruby already for a Rails application; Projections
 never installs it. Earlier releases needed no Ruby
 ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+`projections doctor` and `projections explore` say when the Ruby it would run is
+missing, older than 3.3 or only inside the repository.
 
 Keep in mind that it only sees what the routes file declares, not routes added
 at runtime (see [what it can't see](#what-it-cant-see)). Pair it with

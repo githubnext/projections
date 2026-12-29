@@ -96,6 +96,20 @@ mod tests {
         assert!(inside.contains("only inside the repository"), "{inside}");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn rails_routes_needs_the_same_ruby() {
+        let checkout = tempfile::tempdir().unwrap();
+        let definition = json!({"id": "routes", "extractor": "rails-routes", "renderer": "api", "inputs": {}});
+        let old = ruby("3.2");
+        let path = old.path().to_string_lossy().into_owned();
+        let need = super::unmet(checkout.path(), checkout.path(), &definition, Some(&path)).unwrap();
+        assert!(
+            need.starts_with("rails-routes runs its program with the machine's Ruby 3.3 or newer"),
+            "{need}"
+        );
+    }
+
     #[test]
     fn a_built_in_that_runs_no_ruby_needs_none() {
         let checkout = tempfile::tempdir().unwrap();

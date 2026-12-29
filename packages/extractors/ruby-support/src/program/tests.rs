@@ -232,6 +232,109 @@ end
 }
 
 #[test]
+fn a_commits_git_objects_are_read_with_a_git_outside_the_repository_never_one_it_holds() {
+    if !ruby_here() {
+        return;
+    }
+    let name = "planted-git";
+    let installed = Installed::new(
+        name,
+        r#"require "githubnext/projections"
+
+GitHubNext::Projections.run do |request|
+  entities = request.files.map { |name| {"id" => "file:#{name}", "kind" => "file", "label" => request.read_text(name)} }
+  {"entities" => entities, "relationships" => []}
+end
+"#,
+    );
+    let repository = installed.root.join("repository");
+    git(&repository, &["init", "-q"]);
+    git(&repository, &["add", "-A"]);
+    git(&repository, &["commit", "-qm", "one"]);
+    let tree = git(&repository, &["rev-parse", "HEAD^{tree}"]);
+    // A `git` the checkout holds, which says so if it ever runs: on Windows as a batch file too, which isn't `git.exe`.
+    let marker = installed.root.join("planted-git-ran");
+    let bin = repository.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let script = format!("#!/bin/sh\necho ran > '{}'\nexit 1\n", marker.display());
+    fs::write(bin.join("git"), &script).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(bin.join("git"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    for batch in ["git.bat", "git.cmd"] {
+        fs::write(bin.join(batch), format!("@echo ran > \"{}\"\r\nexit /b 1\r\n", marker.display())).unwrap();
+    }
+    let mut request = testing::request(&repository, echo(), false);
+    request["repository"] = json!({
+        "mode": "git-objects",
+        "git": {"directory": repository.join(".git"), "tree": tree},
+        "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
+    });
+    // The checkout's `bin` first on PATH, absolute and then relative (from this test's directory, the crate's), before
+    // the machine's own.
+    let relative = Path::new("../../../target/ruby-support-tests")
+        .join(format!("{}-{name}", std::process::id()))
+        .join("repository/bin");
+    let mut entries = vec![bin.clone(), relative];
+    entries.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    let path = std::env::join_paths(entries).unwrap().into_string().unwrap();
+    let mut environment: BTreeMap<String, String> = ["SystemRoot", "windir", "ComSpec", "PATHEXT"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok().map(|value| (name.to_owned(), value)))
+        .collect();
+    environment.insert("PATH".to_owned(), path);
+    let helpers = installed.root.join("collectors");
+    let cx = Context::new("echo", request)
+        .unwrap()
+        .with_environment(environment)
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    let extraction = run(&cx, &ECHO).unwrap();
+    // The machine's Git read the commit, and the checkout's never ran.
+    assert_eq!(extraction["entities"][0]["id"], "file:notes.txt");
+    assert_eq!(extraction["entities"][0]["label"], "notes\n");
+    assert!(!marker.exists(), "the checkout's git ran");
+}
+
+#[test]
+fn a_commits_git_objects_need_a_git_outside_the_repository() {
+    if !ruby_here() {
+        return;
+    }
+    let installed = Installed::new("no-git", "");
+    let repository = installed.root.join("repository");
+    git(&repository, &["init", "-q"]);
+    git(&repository, &["add", "-A"]);
+    git(&repository, &["commit", "-qm", "one"]);
+    let tree = git(&repository, &["rev-parse", "HEAD^{tree}"]);
+    let mut request = testing::request(&repository, echo(), false);
+    request["repository"] = json!({
+        "mode": "git-objects",
+        "git": {"directory": repository.join(".git"), "tree": tree},
+        "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
+    });
+    let ruby = machine_ruby(&installed.context(vec![], echo(), &[]), "echo", &installed.root).unwrap();
+    // Only Ruby's directory is on PATH, and a `git` the checkout holds.
+    let bin = repository.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    fs::write(bin.join(GIT), "").unwrap();
+    let path = std::env::join_paths([bin, ruby.parent().unwrap().to_path_buf()])
+        .unwrap()
+        .into_string()
+        .unwrap();
+    let cx = Context::new("echo", request)
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]));
+    if git_directory(&cx, cx.environment(&[]).get("PATH").map(String::as_str)).is_some() {
+        // Ruby's directory holds a Git of its own (Homebrew's `bin`, say), which is outside the repository.
+        return;
+    }
+    let error = format!("{:#}", program_environment(&cx).unwrap_err());
+    assert!(error.contains("needs git on PATH, outside the repository"), "{error}");
+}
+
+#[test]
 fn a_program_loads_nothing_the_repository_holds_even_when_granted() {
     if !ruby_here() {
         return;

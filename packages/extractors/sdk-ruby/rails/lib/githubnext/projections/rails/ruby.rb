@@ -2,6 +2,7 @@
 
 require "prism"
 require_relative "ruby/ast"
+require_relative "ruby/condition"
 require_relative "ruby/reader"
 require_relative "ruby/unbalanced"
 

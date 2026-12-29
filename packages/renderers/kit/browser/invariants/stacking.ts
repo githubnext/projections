@@ -92,23 +92,37 @@ export function stackingFailures(frames: readonly StackedFrame[], rest: (frame: 
     if (resting[index]) last = new Map(frame.cards.map(card => [keyOf(card), onScreen(frame, card)]))
     restsAfter[index] = last
   }
-  // Which of two moving cards is on top in the move under way, by pair: it never changes until the next frame at rest.
-  let onTop = new Map<string, string>()
-  for (const [index, frame] of frames.entries()) {
-    if (resting[index]) onTop = new Map()
-    const before = restsBefore[index],
+  const moving = (index: number, card: StackedCard) => {
+    const frame = frames[index],
+      before = restsBefore[index],
       after = restsAfter[index]
-    const moving = (card: StackedCard) =>
+    return (
+      frame !== undefined &&
       before?.has(keyOf(card)) === true &&
       after?.has(keyOf(card)) === true &&
       awayFrom(onScreen(frame, card), before.get(keyOf(card))) &&
       awayFrom(onScreen(frame, card), after.get(keyOf(card)))
+    )
+  }
+  // The frames between two at rest are one move: the cards that move at any point in it, by move.
+  const moveOf: number[] = []
+  const travelers: Set<string>[] = []
+  for (const [index, frame] of frames.entries()) {
+    if (resting[index] || !travelers.length) travelers.push(new Set())
+    moveOf.push(travelers.length - 1)
+    for (const card of frame.cards) if (!resting[index] && moving(index, card)) travelers.at(-1)?.add(keyOf(card))
+  }
+  // Which of two cards that move is on top in the move under way, by pair: it never changes until the next frame at rest.
+  let onTop = new Map<string, string>()
+  for (const [index, frame] of frames.entries()) {
+    if (resting[index]) onTop = new Map()
+    const moved = travelers[moveOf[index] ?? 0] ?? new Set<string>()
     for (const [i, a] of frame.cards.entries()) {
       for (const b of frame.cards.slice(i + 1)) {
         const [under, over] = a.order < b.order ? [a, b] : [b, a]
-        // Two moving cards keep their order for the whole move, whether or not they overlap yet, and after one lands.
-        const pair = JSON.stringify([keyOf(a), keyOf(b)].toSorted())
-        if (!resting[index] && ((moving(under) && moving(over)) || onTop.has(pair))) {
+        // Two cards that move keep their order for the whole move: before they meet, after one lands, or one after another.
+        if (!resting[index] && moved.has(keyOf(a)) && moved.has(keyOf(b))) {
+          const pair = JSON.stringify([keyOf(a), keyOf(b)].toSorted())
           const top = onTop.get(pair)
           if (top !== undefined && top !== keyOf(over)) {
             failures.push(`${labelOf(frame)}: ${under.id} and ${over.id} change places on top mid-move`)
@@ -117,7 +131,7 @@ export function stackingFailures(frames: readonly StackedFrame[], rest: (frame: 
         }
         if (a.foldTravel === true || b.foldTravel === true || !overlaps(a.box, b.box)) continue
         if (resting[index]) failures.push(`${labelOf(frame)}: cards overlap at rest: ${under.id} / ${over.id}`)
-        else if (!moving(over)) failures.push(`${labelOf(frame)}: ${over.id} is drawn over ${under.id} without moving`)
+        else if (!moving(index, over)) failures.push(`${labelOf(frame)}: ${over.id} is drawn over ${under.id} without moving`)
       }
     }
   }

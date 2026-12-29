@@ -9,18 +9,53 @@ const sigilClose = {'(': ')', '[': ']', '{': '}', '<': '>', '"': '"', "'": "'", 
 const blank = text => text.replaceAll(/[^\n]/gu, character => ' '.repeat(character.length))
 
 /**
- * The index past a literal opening at `at` with `quote` (a heredoc's three), escapes skipped. An interpolation's code is
- * blanked with the literal: what a string holds is never a module the code names.
+ * The index of the `}` closing an interpolation whose code starts at `at`, nested braces and literals skipped; the end of
+ * `source` when there is none.
  */
-function literalEnd(source, at, quote, escapes = true) {
+function interpolationEnd(source, at) {
+  let depth = 1
+  let end = at
+  while (end < source.length) {
+    const character = source[end]
+    if (character === '"' || character === "'") {
+      end = literal(source, end, character).end
+      continue
+    }
+    if (character === '{') depth++
+    if (character === '}' && --depth === 0) return end
+    end++
+  }
+  return source.length
+}
+
+/**
+ * The literal opening at `at` with `quote` (a heredoc's three): `{end, text}`, `end` the index past it, escapes skipped,
+ * and `text` it blanked to spaces, newlines kept, but for an interpolation's code (`#{...}`), which runs, so the modules
+ * it names are the code's: kept, as `elixirCode` reads it. `interpolates` is false for an uppercase sigil, and `escapes`
+ * for an uppercase sigil's quotes.
+ */
+function literal(source, at, quote, interpolates = true, escapes = interpolates) {
   const triple = (quote === '"' || quote === "'") && source.startsWith(quote.repeat(3), at)
   const close = triple ? quote.repeat(3) : quote
   let end = at + (triple ? 3 : 1)
+  let text = ' '.repeat(end - at)
   while (end < source.length && !source.startsWith(close, end)) {
-    if (source[end] === '\\' && escapes) end++
+    if (source[end] === '\\' && escapes) {
+      text += blank(source.slice(end, end + 2))
+      end += 2
+      continue
+    }
+    if (interpolates && source.startsWith('#{', end)) {
+      const stop = interpolationEnd(source, end + 2)
+      text += `  ${elixirCode(source.slice(end + 2, stop))}${stop < source.length ? ' ' : ''}`
+      end = Math.min(source.length, stop + 1)
+      continue
+    }
+    text += blank(source[end])
     end++
   }
-  return Math.min(source.length, end + close.length)
+  const finish = Math.min(source.length, end + close.length)
+  return {end: finish, text: (text + blank(source.slice(end, finish))).slice(0, finish - at)}
 }
 
 /** `source` with every comment and literal (strings, charlists, heredocs, sigils) blanked to spaces, newlines kept. */
@@ -39,8 +74,8 @@ export function elixirCode(source) {
     }
     // `?"` and `?'` are characters, not the start of a string.
     if ((character === '"' || character === "'") && previous !== '?') {
-      const end = literalEnd(source, at, character)
-      out += blank(source.slice(at, end))
+      const {end, text} = literal(source, at, character)
+      out += text
       at = end
       continue
     }
@@ -49,11 +84,12 @@ export function elixirCode(source) {
       const open = at + 1 + sigil[1].length
       const delimiter = sigil[2]
       const quoted = delimiter === '"' || delimiter === "'"
-      const end = quoted
-        ? literalEnd(source, open, delimiter, sigil[1] === sigil[1].toLowerCase())
-        : literalEnd(source.slice(0, open) + sigilClose[delimiter] + source.slice(open + 1), open, sigilClose[delimiter])
+      const interpolates = sigil[1] === sigil[1].toLowerCase()
+      // An open delimiter that isn't its close (`(`, `{`) is read as the close, so the literal ends at the first one.
+      const read = quoted ? source : source.slice(0, open) + sigilClose[delimiter] + source.slice(open + 1)
+      const {end, text} = literal(read, open, quoted ? delimiter : sigilClose[delimiter], interpolates, !quoted || interpolates)
       const modifiers = /^[A-Za-z0-9]*/u.exec(source.slice(end))[0]
-      out += blank(source.slice(at, end + modifiers.length))
+      out += blank(source.slice(at, open)) + text + blank(modifiers)
       at = end + modifiers.length
       continue
     }

@@ -150,6 +150,17 @@ class RoutesTest < Minitest::Test
     end
   end
 
+  # A guard a backslash continues onto the next line is read whole, as the Rust reader read it: both clauses reach the
+  # route's conditions and its signature, so a change to the second one shows.
+  def test_a_guard_continued_with_a_backslash_reaches_the_route_whole
+    source = %(Rails.application.routes.draw do\n  if ENV["BETA"] &&\\\n      ENV["REGION"] == "eu"\n) +
+             %(    get "/beta", to: "beta#show"\n  end\nend\n)
+    route = entities(source).find { |found| found["kind"] == "route" }
+    condition = %(if ENV["BETA"] &&\\\n      ENV["REGION"] == "eu")
+    assert_equal [condition], route["data"]["conditions"]
+    assert_equal "beta#show as beta #{condition}", route["data"]["signature"]
+  end
+
   # A word list's words part at any Unicode whitespace, a non-breaking or ideographic space included, as the Rust
   # reader's `split_whitespace` parted them, so the verbs give the same `GET|POST` route ID.
   def test_parts_word_lists_at_unicode_whitespace

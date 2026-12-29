@@ -218,9 +218,17 @@ it tries the name as written, then the other name, and finally the Windows
 `py -3` launcher, running the first one that reports Python 3. That way
 `["python3", "extract.py"]` works on macOS, Linux, and Windows machines that
 only have `python` or `py`, while skipping a `python` that points to Python 2.
-Any other program—including an explicit path like `.venv/bin/python`—runs as
-written, and commands inside a container (`--isolation container`) always run as
-written.
+On Windows, any other bare program name (no directory and no extension, such as
+`elixir`, `npm` or `npx`) is found on the command's `PATH` with its extension,
+trying `.com`, `.exe`, `.bat` and `.cmd` in that order in each directory, so a
+batch file such as `elixir.bat` or `npm.cmd` runs by the name a definition gives
+it on every platform. The search passes over relative directories on `PATH`, the
+examined repository and the directory the command runs in, so the repository
+can't plant a program the name finds. A batch file runs through Rust's own
+spawning, which starts it with `cmd.exe` and escapes each argument for it. Any
+other program—including an explicit path like `.venv/bin/python` or a name with
+an extension—runs as written, and commands inside a container
+(`--isolation container`) always run as written.
 
 Extractors may spawn child tools such as a language compiler. Those children
 remain under the extractor's supervision—a single process group on Unix or a Job

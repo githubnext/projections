@@ -153,8 +153,11 @@ impl Runner {
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
             "Invalid executable argv"
         );
-        // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called.
-        let argv = &crate::python::launch(argv, environment)?;
+        // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
+        // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
+        let launched = crate::python::launch(argv, environment)?;
+        let found = program::found_bare(&launched, environment, &[&self.repo, cwd]);
+        let argv: &[String] = &found;
         let mut group = Group::new()?;
         #[cfg(unix)]
         if let Some(directory) = bounds.running {
@@ -289,8 +292,11 @@ impl Runner {
             "Invalid argv"
         );
         let file = Arc::new(Mutex::new((fs::File::create(log)?, 0u64)));
-        // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called.
-        let argv = &crate::python::launch(argv, environment)?;
+        // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
+        // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
+        let launched = crate::python::launch(argv, environment)?;
+        let found = program::found_bare(&launched, environment, &[&self.repo, cwd]);
+        let argv: &[String] = &found;
         let mut group = Group::new()?;
         let mut command = Command::new(found_from(cwd, &argv[0]));
         command
@@ -426,22 +432,10 @@ pub fn which(program: &str) -> Option<PathBuf> {
     which_in(program, &std::env::var_os("PATH")?)
 }
 
-/// The executable `program` resolves to on the search path `path`, if any.
+/// The executable `program` resolves to on the search path `path`, if any: on Windows, a bare name with one of the
+/// extensions Windows runs a program by, in a pinned order ([`program::search`]).
 pub fn which_in(program: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
-    std::env::split_paths(path).find_map(|directory| {
-        let candidate = directory.join(program);
-        if candidate.is_file() {
-            return Some(candidate);
-        }
-        #[cfg(windows)]
-        for extension in ["exe", "cmd", "bat"] {
-            let candidate = directory.join(format!("{program}.{extension}"));
-            if candidate.is_file() {
-                return Some(candidate);
-            }
-        }
-        None
-    })
+    program::search(program, path, cfg!(windows), None)
 }
 
 struct ChildGuard(std::process::Child, bool, Group);

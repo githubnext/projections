@@ -53,3 +53,21 @@ fn a_config_value_is_read_as_git_reads_it() {
         assert_eq!(config_value(raw.as_bytes()), read.as_bytes(), "{raw}");
     }
 }
+
+#[test]
+fn a_worktrees_own_git_directory_has_every_checkout_of_its_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, one, two) = crate::programs::tests::linked_worktrees(&base);
+    let own = main.join(".git").join("worktrees").join("one");
+    let found = checkouts(&own);
+    for checkout in [&main, &one, &two] {
+        assert!(found.contains(checkout), "{} not in {found:?}", checkout.display());
+    }
+    // A bare repository's worktree's too: its sibling.
+    let (bare, one, two) = crate::programs::tests::bare_with_worktrees(&base.join("bare"));
+    let found = checkouts(&bare.join("worktrees").join("one"));
+    for checkout in [&one, &two] {
+        assert!(found.contains(checkout), "{} not in {found:?}", checkout.display());
+    }
+}

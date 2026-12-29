@@ -3,21 +3,18 @@
 
 use std::path::{Path, PathBuf};
 
-/// The checkouts of the Git directory `git`: the one holding the `.git` it is in or under (a submodule's is in its
-/// superproject's `.git/modules`), the one its `core.worktree` names (a submodule's own), and its linked worktrees
-/// (each `worktrees/<name>/gitdir` names the `.git` file at the top of one).
+/// The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too):
+/// the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its
+/// superproject's `.git/modules`), the one the common directory's `core.worktree` names (a submodule's own), and the
+/// common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one).
 pub fn checkouts(git: &Path) -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = git
-        .ancestors()
-        .find(|directory| directory.file_name().is_some_and(|name| name == ".git"))
-        .and_then(Path::parent)
-        .map(Path::to_path_buf)
-        .into_iter()
-        .collect();
-    if let Some(worktree) = std::fs::read(git.join("config")).ok().as_deref().and_then(core_worktree) {
-        found.push(git.join(worktree));
+    let common = super::common_directory(git);
+    let mut found: Vec<PathBuf> = holding(git).into_iter().collect();
+    found.extend(holding(&common).filter(|holder| !found.contains(holder)));
+    if let Some(worktree) = std::fs::read(common.join("config")).ok().as_deref().and_then(core_worktree) {
+        found.push(common.join(worktree));
     }
-    if let Ok(entries) = std::fs::read_dir(git.join("worktrees")) {
+    if let Ok(entries) = std::fs::read_dir(common.join("worktrees")) {
         found.extend(entries.flatten().filter_map(|entry| {
             let named = std::fs::read(entry.path().join("gitdir")).ok()?;
             entry
@@ -28,6 +25,14 @@ pub fn checkouts(git: &Path) -> Vec<PathBuf> {
         }));
     }
     found
+}
+
+/// The checkout holding the `.git` that `git` is, or is under.
+fn holding(git: &Path) -> Option<PathBuf> {
+    git.ancestors()
+        .find(|directory| directory.file_name().is_some_and(|name| name == ".git"))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
 }
 
 /// The `worktree` of the `[core]` section of a Git config's bytes, as Git writes it for a submodule.

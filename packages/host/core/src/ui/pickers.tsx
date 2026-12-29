@@ -8,6 +8,8 @@ import {cn} from './lib/utils.js'
 import {ToolbarPopover} from './toolbar-popover.js'
 import {revisionLabelName} from '../revision-label.js'
 import {pickerFocusMs} from '../constants.js'
+import {useHostMessages} from './messages.js'
+import {formatHostMessage} from '../messages.js'
 
 // Choosing another pair remounts the picker (the view is recomputed), so the control the person used gets focus back.
 let pendingFocus: {slot: 'before' | 'after' | 'swap'; until: number} | undefined
@@ -76,6 +78,7 @@ export function PairPicker({
   compact?: boolean
   className?: string
 }) {
+  const words = useHostMessages()
   const id = useId()
   const before = useRef<HTMLSelectElement>(null)
   const after = useRef<HTMLSelectElement>(null)
@@ -95,22 +98,22 @@ export function PairPicker({
   const fields = (
     <>
       <Label htmlFor={`${id}-before`} className={merged ? 'pj:text-xs pj:text-muted-foreground' : 'pj:sr-only'}>
-        Compare from
+        {words['revisions.compare-from']}
       </Label>
       <RevisionSelect
         short={short}
-        label={pair.before ? revisionLabelName(pair.before.label) : 'None'}
+        label={pair.before ? revisionLabelName(pair.before.label) : words['revisions.none']}
         ref={before}
         id={`${id}-before`}
         className={select}
-        title={`Compare from: ${pair.before?.label ?? 'nothing'}`}
+        title={formatHostMessage('revisions.compare-from-label', {label: pair.before?.label ?? ''}, words)}
         value={pair.before?.key ?? ''}
         onChange={event => {
           remember('before')
           pair.setBefore(event.target.value)
         }}
       >
-        <option value="">Nothing (show one revision)</option>
+        <option value="">{words['revisions.none-option']}</option>
         {pair.extractions.map(item => (
           <option key={item.key} value={item.key}>
             {item.label}
@@ -123,8 +126,8 @@ export function PairPicker({
         variant="ghost"
         size={merged ? 'sm' : 'icon-sm'}
         className={cn('pj:shrink-0 pj:text-muted-foreground pj:hover:text-foreground', merged && 'pj:self-start')}
-        aria-label="Swap"
-        title="Swap"
+        aria-label={words['revisions.swap']}
+        title={words['revisions.swap']}
         disabled={!pair.comparing}
         onClick={() => {
           remember('swap')
@@ -132,10 +135,10 @@ export function PairPicker({
         }}
       >
         <ArrowLeftRight data-icon="swap" />
-        {merged && <span>Swap</span>}
+        {merged && <span>{words['revisions.swap']}</span>}
       </Button>
       <Label htmlFor={`${id}-after`} className={merged ? 'pj:text-xs pj:text-muted-foreground' : 'pj:sr-only'}>
-        {comparing ? 'To' : 'Show'}
+        {comparing ? words['revisions.to'] : words['revisions.show']}
       </Label>
       <RevisionSelect
         short={short}
@@ -143,7 +146,7 @@ export function PairPicker({
         ref={after}
         id={`${id}-after`}
         className={select}
-        title={`${comparing ? 'To' : 'Show'}: ${pair.after.label}`}
+        title={formatHostMessage(comparing ? 'revisions.to-label' : 'revisions.show-label', {label: pair.after.label}, words)}
         value={pair.after.key}
         onChange={event => {
           remember('after')
@@ -159,11 +162,13 @@ export function PairPicker({
     </>
   )
   if (merged) {
-    const name = comparing ? `Revisions: ${pair.before!.label} → ${pair.after.label}` : `Revision: ${pair.after.label}`
+    const name = comparing
+      ? formatHostMessage('revisions.pair', {before: pair.before!.label, after: pair.after.label}, words)
+      : formatHostMessage('revisions.one', {label: pair.after.label}, words)
     return (
       <ToolbarPopover
         label={name}
-        title="Revisions"
+        title={words['revisions.label']}
         className={cn('ph-pair', className)}
         contentClassName="pj:w-72"
         trigger={
@@ -191,7 +196,7 @@ export function PairPicker({
         }
       >
         <fieldset className="pj:flex pj:min-w-0 pj:flex-col pj:gap-1.5">
-          <legend className="pj:sr-only">Revisions</legend>
+          <legend className="pj:sr-only">{words['revisions.label']}</legend>
           {fields}
         </fieldset>
       </ToolbarPopover>
@@ -199,7 +204,7 @@ export function PairPicker({
   }
   return (
     <fieldset className={cn('ph-pair pj:flex pj:min-w-0 pj:shrink-0 pj:items-center pj:gap-1', className)}>
-      <legend className="pj:sr-only">Revisions</legend>
+      <legend className="pj:sr-only">{words['revisions.label']}</legend>
       {fields}
     </fieldset>
   )

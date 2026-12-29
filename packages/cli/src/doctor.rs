@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 mod charts;
 pub(crate) mod dotnet;
 pub(crate) mod go;
+pub(crate) mod java;
 pub(crate) mod lockfiles;
 mod lookup;
 mod needs;
@@ -63,6 +64,7 @@ fn projection(
     items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
     items.extend(dotnet::nuget_need(root, definition).map(|(status, message)| item(status, "NuGet", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
+    items.extend(java::need(root, &project, definition).map(|message| item("fail", "Java", message)));
     items.extend(lockfiles::unsupported(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
         programs::missing(&project, definition, variable)

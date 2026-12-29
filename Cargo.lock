@@ -1659,6 +1659,7 @@ dependencies = [
  "projections-extractor-go-request-flows",
  "projections-extractor-go-support",
  "projections-extractor-graphql-schema",
+ "projections-extractor-java-support",
  "projections-extractor-jpa-schema",
  "projections-extractor-kubernetes-resources",
  "projections-extractor-laravel-routes",

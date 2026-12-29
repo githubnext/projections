@@ -201,12 +201,14 @@ fn read(definition: &Value) -> Result<Read> {
             Some(Diagnostic::new("inputs.sources must name at least one file, folder or glob")),
         ));
     }
-    if let Some(outside) = sources.iter().map(|selection| anchor(selection)).find(|anchor| leaves(anchor)) {
+    if let Some(outside) = sources.iter().find(|selection| leaves(selection)) {
+        // Named as the program would anchor it, or as written when nothing is left of it (`/`).
+        let named = Some(anchor(outside)).filter(|anchor| !anchor.is_empty()).unwrap_or(outside);
         return Err(fail(
             INVALID_SOURCES,
             Some(Diagnostic::new(format!(
                 "The anchor {} isn't within the project; name it relative to the project",
-                json!(outside)
+                json!(named)
             ))),
         ));
     }
@@ -222,10 +224,15 @@ fn anchor(selection: &str) -> &str {
     anchor.trim_end_matches('/')
 }
 
-/// Whether `anchor` may leave the project: it's absolute, or has a `..` segment, which the Java SDK refuses in any
-/// anchor, even one that comes back into the project.
-fn leaves(anchor: &str) -> bool {
-    anchor.starts_with('/') || anchor.split('/').any(|segment| segment == "..")
+/// Whether `selection` may leave the project: it's rooted (`/`, `\\`) or names a Windows drive (`C:`), or has a `..`
+/// segment, whichever separator ends it, which the Java SDK refuses in any anchor, even one that comes back into the
+/// project.
+fn leaves(selection: &str) -> bool {
+    let drive = selection
+        .as_bytes()
+        .get(..2)
+        .is_some_and(|start| start[0].is_ascii_alphabetic() && start[1] == b':');
+    selection.starts_with(['/', '\\']) || drive || selection.split(['/', '\\']).any(|segment| segment == "..")
 }
 
 /// The pre-exported schema at `snapshot`, as it is; none when the revision doesn't have it (before it was added), which

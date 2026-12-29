@@ -38,6 +38,10 @@ fn only_persistence_annotations_declare_entities() {
             "package shop\nimport javax.persistence.Entity\n@Entity class Line(val id: Long)\n",
         ),
         (
+            "Note.kt",
+            "import jakarta.persistence.*\n@[Table(name = \"notes\") Entity] class Note(@Id var id: Long? = null)",
+        ),
+        (
             "Order.java",
             "import jakarta.persistence.*;\n// a comment with a \" quote\n@Entity class Order { String s = \"@Id\"; char c = '\"'; }",
         ),

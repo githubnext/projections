@@ -137,19 +137,15 @@ fn repositories(cx: &Context) -> Repository {
         .filter_map(|key| repository[*key].as_str())
         .map(PathBuf::from)
         .collect();
-    let common = repository["git"]["directory"].as_str().map(PathBuf::from).or_else(|| {
-        directories
-            .iter()
-            .find_map(|directory| directory.ancestors().find_map(common_directory))
-    });
-    if let Some(common) = &common {
-        directories.extend(working_trees(common));
-    }
     directories.extend(std::env::current_dir());
-    Repository {
-        directories: directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect(),
-        common: common.and_then(|common| common.canonicalize().ok()),
-    }
+    Repository::of(directories, repository["git"]["directory"].as_str().map(PathBuf::from))
+}
+
+/// The `java` [`run_machine_program`] runs for a checkout at `directories` (its root and project), found on `path`: the
+/// first outside the repository, so `projections doctor` and `explore` ask the same one its version, and never one the
+/// repository holds.
+pub fn machine_java(path: Option<&str>, directories: &[PathBuf]) -> Result<PathBuf> {
+    resolve(JAVA, path, &Repository::of(directories.to_vec(), None))
 }
 
 /// What holds the examined repository: directories, canonical, and its common Git directory, canonical, when the
@@ -160,6 +156,23 @@ struct Repository {
 }
 
 impl Repository {
+    /// The repository holding `directories` (and every working tree of its Git directory) whose common Git directory is
+    /// `common`, else the one their `.git` leads to.
+    fn of(mut directories: Vec<PathBuf>, common: Option<PathBuf>) -> Self {
+        let common = common.or_else(|| {
+            directories
+                .iter()
+                .find_map(|directory| directory.ancestors().find_map(common_directory))
+        });
+        if let Some(common) = &common {
+            directories.extend(working_trees(common));
+        }
+        Repository {
+            directories: directories.iter().filter_map(|directory| directory.canonicalize().ok()).collect(),
+            common: common.and_then(|common| common.canonicalize().ok()),
+        }
+    }
+
     /// Whether `file` (as named, or resolved) is in one of its directories, or in a working tree of its Git
     /// directory: one of the file's directories holds a `.git` that leads there, whatever the working tree is called
     /// or wherever its Git directory is kept.

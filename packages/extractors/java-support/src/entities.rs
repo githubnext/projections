@@ -81,19 +81,44 @@ fn imports(tokens: &[&str]) -> Vec<Import> {
 }
 
 /// The names of the source's annotations, as written (`Entity`, `jakarta.persistence.Entity`), past a Kotlin use-site
-/// target (`@field:Column`).
+/// target (`@field:Column`), and each of a Kotlin group's (`@[Entity Table(name = "notes")]`).
 fn annotations(tokens: &[&str]) -> Vec<String> {
     let mut found = Vec::new();
     for (index, _) in tokens.iter().enumerate().filter(|(_, token)| **token == "@") {
-        let (mut name, next) = qualified(tokens, index + 1);
+        let (mut name, mut next) = qualified(tokens, index + 1);
         if tokens.get(next) == Some(&":") {
-            name = qualified(tokens, next + 1).0;
+            (name, next) = qualified(tokens, next + 1);
         }
-        if !name.is_empty() {
+        if name.is_empty() && tokens.get(next) == Some(&"[") {
+            found.extend(group(tokens, next + 1));
+        } else if !name.is_empty() {
             found.push(name);
         }
     }
     found
+}
+
+/// The names of the annotations in a Kotlin group whose `[` is just before `tokens[at]`, through its `]`: each name
+/// outside the parentheses of an annotation's arguments.
+fn group(tokens: &[&str], mut at: usize) -> Vec<String> {
+    let mut names = Vec::new();
+    let mut depth = 0usize;
+    while let Some(token) = tokens.get(at) {
+        match *token {
+            "]" if depth == 0 => break,
+            "(" => depth += 1,
+            ")" => depth = depth.saturating_sub(1),
+            _ if depth == 0 && identifier(token) => {
+                let (name, next) = qualified(tokens, at);
+                names.push(name);
+                at = next;
+                continue;
+            }
+            _ => {}
+        }
+        at += 1;
+    }
+    names
 }
 
 /// The dotted name starting at `tokens[at]`, and the index after it: empty when no name starts there.
@@ -119,76 +144,9 @@ fn identifier(token: &str) -> bool {
         .is_some_and(|first| first.is_alphabetic() || first == '_' || first == '$')
 }
 
-/// The source's names and punctuation, one character each, without its whitespace, comments and literals: Java's and
-/// Kotlin's comments (Kotlin's nest), strings, text blocks, raw strings and characters.
-fn tokens(source: &str, kotlin: bool) -> Vec<&str> {
-    let bytes = source.as_bytes();
-    let mut found = Vec::new();
-    let mut at = 0;
-    while at < bytes.len() {
-        let rest = &source[at..];
-        let character = rest.chars().next().unwrap_or_default();
-        if rest.starts_with("//") {
-            at += rest.find('\n').unwrap_or(rest.len());
-        } else if rest.starts_with("/*") {
-            at += block_comment(rest, kotlin);
-        } else if let Some(block) = rest.strip_prefix("\"\"\"") {
-            at += block.find("\"\"\"").map_or(rest.len(), |end| end + 6);
-        } else if character == '"' || character == '\'' {
-            at += quoted(rest, character);
-        } else if character.is_alphanumeric() || character == '_' || character == '$' {
-            let end = rest
-                .find(|next: char| !(next.is_alphanumeric() || next == '_' || next == '$'))
-                .unwrap_or(rest.len());
-            found.push(&rest[..end]);
-            at += end;
-        } else {
-            if !character.is_whitespace() {
-                found.push(&rest[..character.len_utf8()]);
-            }
-            at += character.len_utf8();
-        }
-    }
-    found
-}
+mod lex;
 
-/// The length of the block comment `rest` starts with, through its end, or the rest when it doesn't end: Kotlin's
-/// nest.
-fn block_comment(rest: &str, kotlin: bool) -> usize {
-    let mut depth = 0;
-    let mut at = 0;
-    while at < rest.len() {
-        if rest[at..].starts_with("/*") && (depth == 0 || kotlin) {
-            depth += 1;
-            at += 2;
-        } else if rest[at..].starts_with("*/") {
-            depth -= 1;
-            at += 2;
-            if depth == 0 {
-                return at;
-            }
-        } else {
-            at += rest[at..].chars().next().map_or(1, char::len_utf8);
-        }
-    }
-    rest.len()
-}
-
-/// The length of the string or character literal `rest` starts with, opened by `quote`, through its closing quote, or
-/// to the end of its line when it isn't closed.
-fn quoted(rest: &str, quote: char) -> usize {
-    let mut characters = rest.char_indices().skip(1);
-    while let Some((at, character)) = characters.next() {
-        if character == '\\' {
-            characters.next();
-        } else if character == quote {
-            return at + 1;
-        } else if character == '\n' {
-            return at;
-        }
-    }
-    rest.len()
-}
+use lex::tokens;
 
 #[cfg(test)]
 mod tests;

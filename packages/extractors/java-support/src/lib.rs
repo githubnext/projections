@@ -9,7 +9,7 @@
 pub mod entities;
 mod machine;
 
-pub use machine::{JAVA, run_machine_program};
+pub use machine::{JAVA, machine_java, run_machine_program};
 
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, exported, fail, parse_json, take_warnings, tool_failure};

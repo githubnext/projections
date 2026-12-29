@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "simple_folding"
+
 module GitHubNext
   module Projections
     module Rails
@@ -147,7 +149,7 @@ module GitHubNext
         private
 
         def rule(pattern, timeout: nil)
-          compiled(unicode(pattern), Regexp::IGNORECASE, timeout:)
+          compiled(unicode(SimpleFolding.pattern(pattern)), Regexp::IGNORECASE, timeout:)
         end
 
         # `source` compiled without the warning a Unicode word's overlapping properties give (a letter is alphabetic,
@@ -289,7 +291,9 @@ module GitHubNext
           return nil if source.match?(UNREADABLE)
 
           flags = pattern.text[((pattern.text.rindex("/") || -1) + 1)..].to_s
-          compiled(unicode(anchored(source)), flags.include?("i") ? Regexp::IGNORECASE : 0, timeout: RULE_TIMEOUT)
+          folded = flags.include?("i")
+          source = SimpleFolding.pattern(anchored(source)) if folded
+          compiled(unicode(source), folded ? Regexp::IGNORECASE : 0, timeout: RULE_TIMEOUT)
         rescue RegexpError
           nil
         end

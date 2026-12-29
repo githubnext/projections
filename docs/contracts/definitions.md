@@ -435,8 +435,8 @@ A catalog is a JSON object (its schema is
 [`definition-catalog/v0.json`](../reference/schemas/definition-catalog.md)).
 Each key that starts with `/` is a JSON Pointer to the text it words, with a `/`
 in a kind's or field's name written `~1` and a `~` written `~0`; each other key
-is a message ID of the kit, the renderer or the host, which the catalog rewords
-for this projection's views alone (in MessageFormat 2):
+is a message ID of the kit or the renderer, which the catalog rewords for this
+projection's views alone (in MessageFormat 2):
 
 ```json
 {

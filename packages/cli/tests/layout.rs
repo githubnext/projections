@@ -616,3 +616,38 @@ fn a_symlinked_catalog_or_catalogs_folder_is_refused() {
     let (list, _) = listed(root);
     assert!(only_invalid(&list).1.contains("must be a regular file, not a symlink"), "{list}");
 }
+
+#[test]
+fn a_translation_leaves_the_digest_of_an_extractor_whose_sources_hold_its_folder() {
+    let repo = repository();
+    let root = repo.path();
+    let folder = ".github/projections/probe";
+    write(
+        root,
+        &format!("{folder}/projection.json"),
+        &serde_json::json!({"id": "probe", "title": "Probe", "renderer": "graph",
+            "extractor": {"command": ["node", format!("{folder}/extract.mjs")], "sources": [folder]}})
+        .to_string(),
+    );
+    write(
+        root,
+        &format!("{folder}/extract.mjs"),
+        "process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}))\n",
+    );
+    write(root, &format!("{folder}/messages/es.json"), r#"{"/title": "Sonda"}"#);
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let digest = |root: &Path| -> Value {
+        let shown: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "probe", "--trust", "--json"])).0).unwrap();
+        shown["provenance"]["definitionDigest"].clone()
+    };
+    let before = digest(root);
+    write(root, &format!("{folder}/messages/es.json"), r#"{"/title": "Sonda de prueba"}"#);
+    assert_eq!(digest(root), before, "a translation changed the digest");
+    write(
+        root,
+        &format!("{folder}/extract.mjs"),
+        "// changed\nprocess.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}))\n",
+    );
+    assert_ne!(digest(root), before, "the extractor's own source no longer counts");
+}

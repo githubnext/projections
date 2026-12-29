@@ -109,7 +109,7 @@ const DefinitionText = Type.Union([NonBlank({maxLength: maxCatalogTextLength}), 
  * for a definition (`.github/projections/<id>/messages/<locale>.json`), by key. A key that starts with `/` is a JSON
  * Pointer to a definition's text (`/title`, `/description`, `/presentation/noun`, `/presentation/kinds/<kind>/noun`,
  * `/presentation/kinds/<kind>/fields/<field>/phrase`), worded as non-blank text or, for a noun, as a noun; any other key
- * is a message ID of the kit, a renderer or the host that the definition rewords for its own projection.
+ * is a message ID of the kit or a renderer that the definition rewords for its own projection.
  */
 export const DefinitionCatalogSchema = define(
   document,
@@ -117,7 +117,7 @@ export const DefinitionCatalogSchema = define(
   Type.Unsafe<Record<string, Static<typeof Entry>>>({
     type: 'object',
     description:
-      "One language's words for a projection definition (`messages/pt-BR.json` beside `projection.json`). A key that starts with `/` is a JSON Pointer to the definition's own text, worded as text or, for a noun, as a noun: `/title`, `/description`, `/presentation/noun`, a kind's `noun` or a field's `phrase`. Any other key is a message ID of the kit, a renderer or the host, reworded.",
+      "One language's words for a projection definition (`messages/pt-BR.json` beside `projection.json`). A key that starts with `/` is a JSON Pointer to the definition's own text, worded as text or, for a noun, as a noun: `/title`, `/description`, `/presentation/noun`, a kind's `noun` or a field's `phrase`. Any other key is a message ID of the kit or a renderer, reworded.",
     maxProperties: maxCatalogEntries,
     propertyNames: {minLength: 1, maxLength: maxCatalogKeyLength, pattern: '^([^/][\\s\\S]*|(/([^~/]|~[01])*)+)$'},
     patternProperties: {'^/': DefinitionText},

@@ -59,9 +59,13 @@ pub fn is_locale(tag: &str) -> bool {
     }
     parts.next_if(|script| script.len() == 4 && letters(script));
     parts.next_if(|region| (region.len() == 2 && letters(region)) || (region.len() == 3 && digits(region)));
+    // A variant said twice (`en-1996-1996`), in any case, isn't a tag `Intl.Locale` takes.
+    let mut variants = std::collections::HashSet::new();
     parts.all(|variant| {
         let first_digit = variant.bytes().next().is_some_and(|byte| byte.is_ascii_digit());
-        alphanumeric(variant) && ((5..=8).contains(&variant.len()) || (variant.len() == 4 && first_digit))
+        alphanumeric(variant)
+            && ((5..=8).contains(&variant.len()) || (variant.len() == 4 && first_digit))
+            && variants.insert(variant.to_ascii_lowercase())
     })
 }
 

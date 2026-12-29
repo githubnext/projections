@@ -258,22 +258,23 @@ impl Runner {
     /// means something else in another project), and, in sorted order, the
     /// repository path and bytes of every file under its extractor's and
     /// comparator's declared sources (not its renderer's: see
-    /// [`artifact::extraction_sources`]).
+    /// [`artifact::extraction_sources`]), but for its catalogs.
     pub(super) fn definition_digest(&self, definition: &Value, revision: &Revision) -> Result<String> {
         let mut files = BTreeSet::new();
+        // The definition's catalogs word it without changing what it extracts, so they never change its digest.
+        let catalogs = super::catalogs::catalogs_prefix(revision, definition);
         for source in artifact::extraction_sources(definition) {
             revision.require_materialized(&source, "Declared source")?;
-            let before = files.len();
+            let mut found = false;
             for filename in &revision.files {
                 if filename == &source || filename.starts_with(&format!("{source}/")) {
-                    files.insert(filename.clone());
+                    found = true;
+                    if !catalogs.as_deref().is_some_and(|prefix| filename.starts_with(prefix)) {
+                        files.insert(filename.clone());
+                    }
                 }
             }
-            ensure!(
-                files.len() > before || revision.files.iter().any(|name| name == &source),
-                "Declared source {source} does not exist in {}",
-                revision.repository["ref"]
-            );
+            ensure!(found, "Declared source {source} does not exist in {}", revision.repository["ref"]);
         }
         let files: Vec<String> = files.into_iter().collect();
         let contents = self.read_entries(revision, &files)?;

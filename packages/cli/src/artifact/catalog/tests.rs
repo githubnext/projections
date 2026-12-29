@@ -25,10 +25,22 @@ fn failure(catalog: Value) -> (String, String) {
 
 #[test]
 fn locales_are_bcp_47_tags() {
-    for tag in ["en", "pt-BR", "zh-Hant-TW", "es-419", "de-DE-1996", "sl-rozaj"] {
+    for tag in ["en", "pt-BR", "zh-Hant-TW", "es-419", "de-DE-1996", "sl-rozaj", "sl-rozaj-biske"] {
         assert!(is_locale(tag), "{tag}");
     }
-    for tag in ["", "e", "english", "pt_BR", "pt-", "pt-B", "en-US-x", "../fr", "fr.json"] {
+    for tag in [
+        "",
+        "e",
+        "english",
+        "pt_BR",
+        "pt-",
+        "pt-B",
+        "en-US-x",
+        "../fr",
+        "fr.json",
+        "en-1996-1996",
+        "sl-rozaj-ROZAJ",
+    ] {
         assert!(!is_locale(tag), "{tag}");
     }
 }

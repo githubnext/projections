@@ -15,13 +15,7 @@ impl Runner {
     /// never does. They are recorded with its extractions
     /// (`provenance.definitionCatalogs`), never in its digest.
     pub(super) fn definition_catalogs(&self, revision: &Revision, definition: &Value) -> Result<Option<Value>> {
-        let Some(id) = definition["id"].as_str() else {
-            return Ok(None);
-        };
-        let Some(directory) = definition_directories()
-            .into_iter()
-            .find(|directory| revision.files.binary_search(&layout::folder_definition(directory, id)).is_ok())
-        else {
+        let Some((directory, id)) = catalogs_home(revision, definition) else {
             return Ok(None);
         };
         let catalogs = self.read_catalogs(revision, &directory, id, definition)?;
@@ -117,9 +111,17 @@ impl Runner {
             return Ok(Map::new());
         }
         let paths: Vec<String> = files.iter().map(|(path, _)| path.clone()).collect();
-        let contents = self
-            .read_files(revision, &paths, artifact::MAX_CATALOG_BYTES)
-            .map_err(|error| failure(&folder, "", error))?;
+        let contents = self.read_files(revision, &paths, artifact::MAX_CATALOG_BYTES).map_err(|error| {
+            // Reported at the catalog that couldn't be read (too large, say), found by reading each on its own.
+            let path = paths
+                .iter()
+                .find(|path| {
+                    self.read_files(revision, std::slice::from_ref(*path), artifact::MAX_CATALOG_BYTES)
+                        .is_err()
+                })
+                .unwrap_or(&folder);
+            failure(path, "", error)
+        })?;
         // A catalog may word a built-in extractor's default noun and phrases, which every extraction records.
         let recorded = artifact::recorded_definition(definition);
         let mut catalogs = Map::new();
@@ -134,6 +136,25 @@ impl Runner {
         }
         Ok(catalogs)
     }
+}
+
+/// The definition directory and projection ID whose folder holds
+/// `definition`'s catalogs in `revision`, or `None` when it isn't a folder
+/// definition there.
+fn catalogs_home<'a>(revision: &Revision, definition: &'a Value) -> Option<(String, &'a str)> {
+    let id = definition["id"].as_str()?;
+    let directory = definition_directories()
+        .into_iter()
+        .find(|directory| revision.files.binary_search(&layout::folder_definition(directory, id)).is_ok())?;
+    Some((directory, id))
+}
+
+/// The prefix of every file in `definition`'s catalogs' directory in
+/// `revision` (`<folder>/messages/`), which its digest leaves out even when
+/// its extractor declares the folder as a source; `None` when it has no
+/// folder there.
+pub(super) fn catalogs_prefix(revision: &Revision, definition: &Value) -> Option<String> {
+    catalogs_home(revision, definition).map(|(directory, id)| format!("{}/", layout::catalog_directory(&directory, id)))
 }
 
 /// A definition's catalog that isn't valid ([`Runner::read_catalogs`]): its

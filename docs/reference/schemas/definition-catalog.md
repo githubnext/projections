@@ -2,7 +2,7 @@
 
 # Projections definition catalog
 
-One language's words for a projection definition (`messages/pt-BR.json` beside `projection.json`). A key that starts with `/` is a JSON Pointer to the definition's own text, worded as text or, for a noun, as a noun: `/title`, `/description`, `/presentation/noun`, a kind's `noun` or a field's `phrase`. Any other key is a message ID of the kit, a renderer or the host, reworded. The schema is published at its ID, `https://schemas.projections.githubnext.com/definition-catalog/v0.json`; it is generated from TypeBox
+One language's words for a projection definition (`messages/pt-BR.json` beside `projection.json`). A key that starts with `/` is a JSON Pointer to the definition's own text, worded as text or, for a noun, as a noun: `/title`, `/description`, `/presentation/noun`, a kind's `noun` or a field's `phrase`. Any other key is a message ID of the kit or a renderer, reworded. The schema is published at its ID, `https://schemas.projections.githubnext.com/definition-catalog/v0.json`; it is generated from TypeBox
 definitions into [`packages/schemas/schemas/definition-catalog/v0.json`](../../../packages/schemas/schemas/definition-catalog/v0.json).
 
 ## Document

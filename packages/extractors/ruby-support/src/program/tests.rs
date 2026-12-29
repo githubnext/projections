@@ -11,14 +11,15 @@ const ECHO: Program = Program {
     validate: |_| Ok(()),
 };
 
-/// A fresh directory under the workspace's target directory, canonical.
+/// A fresh directory under the workspace's target directory, canonical, without Windows' `\\?\` verbatim prefix,
+/// which Git can't take as a `--git-dir`, as the runner never gives one.
 pub(crate) fn scratch(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/ruby-support-tests")
         .join(format!("{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    root.canonicalize().unwrap()
+    projections_extractor_sdk::canonical(&root).unwrap()
 }
 
 fn copy(from: &Path, to: &Path) {
@@ -175,7 +176,11 @@ end
         "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
     });
     let helpers = installed.root.join("collectors");
-    let path = BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]);
+    // PATH, and on Windows the system's locations Git needs there, as the runner gives every extractor.
+    let path: BTreeMap<String, String> = ["PATH", "SystemRoot", "windir", "ComSpec", "PATHEXT"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok().map(|value| (name.to_owned(), value)))
+        .collect();
     let cx = Context::new("echo", request)
         .unwrap()
         .with_environment(path)

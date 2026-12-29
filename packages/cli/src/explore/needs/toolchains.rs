@@ -2,11 +2,12 @@
 //! `projections doctor` finds it for an adopted definition: a `dotnet` with an SDK the project's `global.json` accepts
 //! (and its target framework's runtime, when its build runs the application), the rustup toolchain its
 //! `rust-toolchain.toml` pins, a Python as new as the project's `requires-python` for one that parses with Python, a
-//! `go` as new as the Go module's `go.mod` requires for one that runs Go, and each program its extractor runs
+//! `go` as new as the Go module's `go.mod` requires for one that runs Go, a Ruby at least 3.3 outside the checkout for
+//! one whose program runs on Ruby, and each program its extractor runs
 //! (`terraform`, `helm`). Each is an `install` need, beside those the TypeScript
 //! proposals find.
 
-use crate::doctor::{dotnet, go, python, toolchains};
+use crate::doctor::{dotnet, go, python, ruby, toolchains};
 use serde_json::Value;
 use std::path::Path;
 
@@ -28,6 +29,7 @@ fn of(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -
     found.extend(dotnet::runtime_need(root, project, definition));
     found.extend(python::need(root, project, definition));
     found.extend(go::need(root, project, definition));
+    found.extend(ruby::need(root, project, definition));
     found.extend(crate::doctor::programs::missing(project, definition, variable));
     // rustup reads the pin from where Cargo runs: the manifest's directory, or above it.
     let manifest = definition["inputs"]["manifestPath"]

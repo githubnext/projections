@@ -17,6 +17,8 @@ pub(crate) fn missing(project: &Path, definition: &Value, variable: impl Fn(&str
         .filter(|program| seen.insert(program.program.clone()))
         // aspire-app-model's `dotnet` is the first outside the checkout, which its runtime check finds and reports.
         .filter(|program| !(program.program == "dotnet" && super::dotnet::checks_its_own_dotnet(extractor)))
+        // The Ruby built-ins' `ruby` is the first outside the checkout, at least Ruby 3.3, which the Ruby check finds.
+        .filter(|program| !super::ruby::checks_its_own_ruby(&program.program))
         .filter_map(|program| unmet(project, extractor, &program, super::toolchains::granted(definition, variable)))
         .collect()
 }

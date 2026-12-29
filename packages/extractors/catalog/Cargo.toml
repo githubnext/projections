@@ -55,6 +55,7 @@ projections-extractor-python-api = { path = "../python-api" }
 projections-extractor-python-public-api = { path = "../python-public-api" }
 projections-extractor-rails-routes = { path = "../rails-routes" }
 projections-extractor-rails-schema = { path = "../rails-schema" }
+projections-extractor-ruby-support = { path = "../ruby-support" }
 projections-extractor-renderer-scenarios = { path = "../renderer-scenarios" }
 projections-extractor-repository-map = { path = "../repository-map" }
 projections-extractor-rust-public-api = { path = "../rust-public-api" }

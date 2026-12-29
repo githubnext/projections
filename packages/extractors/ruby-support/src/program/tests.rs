@@ -93,6 +93,31 @@ fn ruby_here() -> bool {
 }
 
 #[test]
+fn a_ruby_is_ready_when_it_is_outside_the_repository_and_new_enough() {
+    let root = scratch("ready");
+    let bin = root.join("bin");
+    fs::create_dir_all(&bin).unwrap();
+    let ruby = bin.join(format!("{LAUNCHER}{}", std::env::consts::EXE_SUFFIX));
+    fs::write(&ruby, "").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&ruby, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let path = bin.to_string_lossy().into_owned();
+    let said = |printed: Option<&str>| ready(Some(&path), &[], |_| printed.map(str::to_owned));
+    assert_eq!(said(Some("3.3")).unwrap(), ruby);
+    assert_eq!(said(Some("3.4\n")).unwrap(), ruby);
+    assert_eq!(said(Some("3.2")).unwrap_err(), "ruby is Ruby 3.2");
+    assert_eq!(said(Some("")).unwrap_err(), "ruby didn't say its version");
+    assert_eq!(said(None).unwrap_err(), "ruby didn't run");
+    // One only inside the repository never runs, nor one off PATH.
+    let inside = ready(Some(&path), std::slice::from_ref(&root), |_| Some("3.3".to_owned())).unwrap_err();
+    assert!(inside.contains("only inside the repository"), "{inside}");
+    assert_eq!(ready(None, &[], |_| Some("3.3".to_owned())).unwrap_err(), "ruby isn't on PATH");
+}
+
+#[test]
 fn a_program_runs_with_the_machines_ruby_the_sdk_and_its_libraries() {
     if !ruby_here() {
         return;

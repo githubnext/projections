@@ -28,7 +28,7 @@ pub const EXTRACTORS_ASSET: &str = "helpers/ruby-extractors";
 pub const MINIMUM_RUBY: (u64, u64) = (3, 3);
 
 /// What asks Ruby its version, without RubyGems or `RUBYOPT`, so it loads nothing but itself.
-const VERSION_PROBE: [&str; 3] = ["--disable=gems,rubyopt", "-e", "print RUBY_VERSION.split('.').first(2).join('.')"];
+pub const VERSION_PROBE: [&str; 3] = ["--disable=gems,rubyopt", "-e", "print RUBY_VERSION.split('.').first(2).join('.')"];
 
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
@@ -174,34 +174,47 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     ))
 }
 
-/// The machine's Ruby, at least [`MINIMUM_RUBY`]: [`LAUNCHER`] on `PATH`, outside the examined repository.
+/// The machine's Ruby, at least [`MINIMUM_RUBY`]: [`LAUNCHER`] on `PATH`, outside the examined repository ([`ready`]).
 fn machine_ruby(cx: &Context, id: &str, directory: &Path) -> Result<PathBuf> {
     let environment = environment(cx)?;
     let path = environment.get("PATH").cloned();
     let (major, minimum) = MINIMUM_RUBY;
-    let requirement = |reason: String| {
+    let probe = |file: &Path| {
+        cx.tool(file.to_string_lossy())
+            .args(VERSION_PROBE)
+            .dir(directory)
+            .env_clear()
+            .envs(environment.clone())
+            .skip_trust_check()
+            .run_reporting()
+            .ok()
+            .map(|output| output.stdout)
+    };
+    ready(path.as_deref(), &interpreter::repositories(cx), probe).map_err(|reason| {
         fail(
             format!("{id} needs Ruby {major}.{minimum} or newer on PATH, which runs its program: install Ruby"),
             Some(Diagnostic::new(format!(
                 "`{id}` runs its program with the machine's Ruby {major}.{minimum} or newer, but {reason}; install Ruby on PATH, outside the repository"
             ))),
         )
-    };
-    let file = interpreter::resolve(LAUNCHER, path.as_deref(), &interpreter::repositories(cx))
-        .map_err(|error| requirement(format!("{error:#}")))?;
-    let probed = cx
-        .tool(file.to_string_lossy())
-        .args(VERSION_PROBE)
-        .dir(directory)
-        .env_clear()
-        .envs(environment)
-        .skip_trust_check()
-        .run_reporting();
-    match probed.map(|output| version(&output.stdout)) {
-        Ok(Some(found)) if found >= MINIMUM_RUBY => Ok(file),
-        Ok(Some((found_major, found_minor))) => Err(requirement(format!("{LAUNCHER} is Ruby {found_major}.{found_minor}"))),
-        Ok(None) => Err(requirement(format!("{LAUNCHER} didn't say its version"))),
-        Err(_) => Err(requirement(format!("{LAUNCHER} didn't run"))),
+    })
+}
+
+/// The Ruby a built-in's program runs with: [`LAUNCHER`], the first on `path` outside `repositories` (canonical
+/// directories), when it is at least [`MINIMUM_RUBY`]; else why not (`ruby is Ruby 3.2`). `probe` runs a Ruby with
+/// [`VERSION_PROBE`] and answers what it printed, `None` when it didn't run. The bridge runs its program with the Ruby
+/// this finds, and `projections doctor` and `explore` say what this does before an extraction would fail.
+pub fn ready(
+    path: Option<&str>,
+    repositories: &[PathBuf],
+    probe: impl FnOnce(&Path) -> Option<String>,
+) -> std::result::Result<PathBuf, String> {
+    let file = interpreter::resolve(LAUNCHER, path, repositories).map_err(|error| format!("{error:#}"))?;
+    match probe(&file).map(|output| version(&output)) {
+        Some(Some(found)) if found >= MINIMUM_RUBY => Ok(file),
+        Some(Some((major, minor))) => Err(format!("{LAUNCHER} is Ruby {major}.{minor}")),
+        Some(None) => Err(format!("{LAUNCHER} didn't say its version")),
+        None => Err(format!("{LAUNCHER} didn't run")),
     }
 }
 

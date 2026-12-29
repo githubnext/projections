@@ -44,16 +44,32 @@ function git(cwd: string, args: string[], stderr: 'inherit' | 'ignore' = 'inheri
   })
 }
 
+/** Whether a `.git` (a directory, or a worktree's or submodule's file) is at or above `directory`. */
+async function underGit(directory: string): Promise<boolean> {
+  const found = async (current: string): Promise<boolean> =>
+    lstat(path.join(current, '.git')).then(
+      () => true,
+      () => false,
+    )
+  for (let current = path.resolve(directory); ; current = path.dirname(current)) {
+    if (await found(current)) return true
+    else if (path.dirname(current) === current) return false
+  }
+}
+
 /**
  * Whether `top` is the top of a Git working tree: a checkout read in place. A
  * materialized revision is a plain directory, which isn't, so its files are walked.
+ * When the bridge found no Git and a `.git` is at or above `top`, this throws
+ * rather than walk a checkout's ignored files as if they were the revision's.
  */
 async function isCheckout(top: string): Promise<boolean> {
   let toplevel: string
   try {
     // Only Git's terminating newline: a directory's name may itself end in white space.
     toplevel = git(top, ['rev-parse', '--show-toplevel'], 'ignore').toString('utf8').replace(/\n$/u, '')
-  } catch {
+  } catch (error) {
+    if (process.env.PROJECTIONS_GIT === NO_GIT && (await underGit(top))) throw error
     return false
   }
   return (await realpath(toplevel)) === (await realpath(top))

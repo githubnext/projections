@@ -144,7 +144,7 @@ fn elsewhere_only_path_is_the_search_path_and_other_spellings_are_removed() {
     let base = scratch.path().canonicalize().unwrap();
     let machine = base.join("machine");
     program(&machine, GIT);
-    let mut environment = spelled("Path", &[machine.clone()]);
+    let mut environment = spelled("Path", std::slice::from_ref(&machine));
     let confined = child_path(&environment, &[GIT], &[], false).unwrap();
     assert_eq!(
         confined,
@@ -180,7 +180,7 @@ fn reading_git_objects_fails_plainly_without_a_git_outside_the_repository() {
     let root = scratch.path().canonicalize().unwrap().join("root");
     fs::create_dir_all(&root).unwrap();
     let cx = testing::context(&root, json!({"id": "echo", "extractor": "echo"}));
-    let mut environment = spelled("PATH", &[root.clone()]);
+    let mut environment = spelled("PATH", std::slice::from_ref(&root));
     assert_eq!(confine(&cx, &mut environment, &[GIT]).unwrap().found(GIT), None);
     assert_eq!(environment.get("PATH"), Some(&String::new()));
 }
@@ -195,7 +195,7 @@ fn the_git_found_is_given_by_its_path_over_any_the_definition_grants() {
     let planted = program(&repository, name);
     let git = program(&machine, name);
     // A definition granting the variable, in another spelling too, names the repository's Git: the one found wins.
-    let mut environment = spelled("PATH", &[machine.clone()]);
+    let mut environment = spelled("PATH", std::slice::from_ref(&machine));
     environment.insert(GIT_VARIABLE.to_owned(), planted.to_string_lossy().into_owned());
     environment.insert("projections_git".to_owned(), planted.to_string_lossy().into_owned());
     let confined = child_path(&environment, &[GIT], &[&repository], cfg!(windows)).unwrap();
@@ -203,14 +203,14 @@ fn the_git_found_is_given_by_its_path_over_any_the_definition_grants() {
     assert_eq!(environment.get(GIT_VARIABLE), Some(&git.to_string_lossy().into_owned()));
     assert!(!environment.contains_key("projections_git"), "{environment:?}");
     // With no Git found, the granted one is replaced by the value that says there is none, never passed on.
-    let mut environment = spelled("PATH", &[repository.clone()]);
+    let mut environment = spelled("PATH", std::slice::from_ref(&repository));
     environment.insert(GIT_VARIABLE.to_owned(), planted.to_string_lossy().into_owned());
     let confined = child_path(&environment, &[GIT], &[&repository], cfg!(windows)).unwrap();
     confined.apply(&mut environment);
     assert_eq!(environment.get(GIT_VARIABLE).map(String::as_str), Some(NO_GIT));
     assert_eq!(environment.get(NO_CURRENT_DIRECTORY), Some(&"1".to_owned()));
     // A program that runs no Git by name gets no variable, and a granted one is removed.
-    let mut environment = spelled("PATH", &[machine.clone()]);
+    let mut environment = spelled("PATH", std::slice::from_ref(&machine));
     environment.insert(GIT_VARIABLE.to_owned(), planted.to_string_lossy().into_owned());
     let confined = child_path(&environment, &["node"], &[&repository], cfg!(windows)).unwrap();
     confined.apply(&mut environment);

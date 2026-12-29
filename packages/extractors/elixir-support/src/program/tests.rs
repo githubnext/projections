@@ -241,7 +241,8 @@ fn an_elixir_too_old_says_what_it_found() {
 #[test]
 fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_inside_it() {
     let scratch = tempfile::tempdir().unwrap();
-    let base = scratch.path().canonicalize().unwrap();
+    // Without Windows' `\\?\` prefix, which Git refuses.
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
     let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
     fs::create_dir_all(&checkout).unwrap();
     fs::write(checkout.join("notes.txt"), "notes\n").unwrap();

@@ -125,3 +125,19 @@ test('with no Git found, listing a checkout refuses rather than run one by name'
   assert.notEqual(status, 0)
   assert.match(stderr, /git is needed on PATH, outside the repository: install Git/u)
 })
+
+test('with no Git found, a materialized revision in a checkout refuses rather than walk what Git ignores', async t => {
+  const checkout = await directory(t)
+  execFileSync('git', ['init', '--quiet'], {cwd: checkout})
+  const saved = process.env.PROJECTIONS_GIT
+  process.env.PROJECTIONS_GIT = '-'
+  try {
+    // The bridge says it found no Git outside the repository: the checkout's ignored out/ is never read as a source.
+    await assert.rejects(ids(checkout), /git is needed on PATH, outside the repository: install Git/u)
+    // A plain directory, with no .git at or above it, is walked as before.
+    assert.deepEqual(await ids(await directory(t)), [kept, built])
+  } finally {
+    if (saved === undefined) delete process.env.PROJECTIONS_GIT
+    else process.env.PROJECTIONS_GIT = saved
+  }
+})

@@ -114,6 +114,16 @@ import Testing
         #expect(throws: ExtractorInputError.self) { try request.readText("out/b.txt") }
     }
 
+    @Test func readsAnyFileWithinAScopeOfTheRepositorysRoot() throws {
+        let (request, root) = try revision(["in/a.txt", "out/b.txt"], scope: ["."])
+        defer { try? FileManager.default.removeItem(at: root) }
+        #if os(Windows)
+            #expect(throws: ExtractorInputError.self) { try request.readText("out/b.txt") }
+        #else
+            #expect(try request.readText("out/b.txt") == "out/b.txt")
+        #endif
+    }
+
     @Test func readsACommitFromItsGitObjects() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }

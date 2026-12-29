@@ -7,6 +7,7 @@
 //! `data`, which the extraction's writer then writes with its numbers exact. Everything else (options, inputs, stage
 //! names, an item's ID and label) is literal: [`literal_to_starlark`] and [`to_json`].
 
+use crate::constants::MAX_NESTING;
 use anyhow::{Result, anyhow, bail};
 use num_bigint::BigInt;
 use projections_extractor_sdk::numbers;
@@ -80,16 +81,16 @@ fn string_value<'v>(heap: Heap<'v>, json: &Json) -> Value<'v> {
 }
 
 /// `value` as literal JSON, failing, naming `what`, on a value JSON can't hold (a function, a dict with a non-string
-/// key).
+/// key, a list that contains itself or nests too deeply).
 pub fn to_json(value: Value<'_>, what: &str) -> Result<Json> {
-    value.to_json_value().map_err(|error| shapeless(what, &error))
+    walk(value, Form::Literal, &mut Vec::new()).map_err(|error| shapeless(what, &error))
 }
 
 /// `value` as an item's free-form `data` holds it, in the form [`numbers::parse`] reads, so the extraction's writer
 /// writes it as the script made it: an `int` past 64 bits as an exact number. Fails, naming `what`, on a value JSON
 /// can't hold.
 pub fn to_data(value: Value<'_>, what: &str) -> Result<Json> {
-    json_value(value).map_err(|error| shapeless(what, &error))
+    walk(value, Form::Parsed, &mut Vec::new()).map_err(|error| shapeless(what, &error))
 }
 
 /// That `what` isn't a value JSON holds.
@@ -97,18 +98,24 @@ fn shapeless(what: &str, error: &anyhow::Error) -> anyhow::Error {
     anyhow!("{what} must be JSON-shaped (None, bools, numbers, strings, lists and dicts with string keys): {error}")
 }
 
-/// `value` as JSON as [`numbers::parse`] would read it, so the extraction's writer writes it as the script made it.
-fn json_value(value: Value<'_>) -> Result<Json> {
-    parsed_value(value, &mut Vec::new())
+/// Which JSON a script's value becomes: as written, or in the form [`numbers::parse`] reads, which an item's `data`
+/// holds.
+#[derive(Clone, Copy, PartialEq)]
+enum Form {
+    Literal,
+    Parsed,
 }
 
-/// [`json_value`] of `value` inside the containers `enclosing`, failing on a container that holds itself, as a list a
-/// script appended to itself does, rather than recursing without end.
-fn parsed_value<'v>(value: Value<'v>, enclosing: &mut Vec<Value<'v>>) -> Result<Json> {
+/// `value`, inside the containers `enclosing`, as JSON in `form`. Fails on a container that holds itself, as a list a
+/// script appended to itself does, or that nests deeper than [`MAX_NESTING`], rather than recursing without end.
+fn walk<'v>(value: Value<'v>, form: Form, enclosing: &mut Vec<Value<'v>>) -> Result<Json> {
     if let Some(text) = value.unpack_str() {
-        // A string that starts with the integer mark gets a second one, as a document's would.
-        return Ok(numbers::parse(&Json::from(text).to_string())?);
-    } else if value.get_type() == "int" {
+        // In data, a string that starts with the integer mark gets a second one, as a document's would.
+        return match form {
+            Form::Literal => Ok(Json::from(text)),
+            Form::Parsed => Ok(numbers::parse(&Json::from(text).to_string())?),
+        };
+    } else if form == Form::Parsed && value.get_type() == "int" {
         // An `int`'s repr is its digits; `parse` keeps one past 64 bits exact.
         return Ok(numbers::parse(&value.to_repr())?);
     }
@@ -121,17 +128,19 @@ fn parsed_value<'v>(value: Value<'v>, enclosing: &mut Vec<Value<'v>>) -> Result<
     }
     if enclosing.iter().any(|outer| outer.ptr_eq(value)) {
         bail!("a {} contains itself", value.get_type());
+    } else if enclosing.len() >= MAX_NESTING {
+        bail!("lists and dicts nest more than {MAX_NESTING} deep");
     }
     enclosing.push(value);
     let json = if let Some(items) = items {
-        Json::Array(items.iter().map(|item| parsed_value(*item, enclosing)).collect::<Result<_>>()?)
+        Json::Array(items.iter().map(|item| walk(*item, form, enclosing)).collect::<Result<_>>()?)
     } else {
         let mut object = serde_json::Map::new();
         for (key, item) in dict.iter().flat_map(|dict| dict.iter().collect::<Vec<_>>()) {
             let Some(key) = key.unpack_str() else {
                 bail!("a dict key is {} ({}), not a string", key.to_repr(), key.get_type());
             };
-            object.insert(key.to_owned(), parsed_value(item, enclosing)?);
+            object.insert(key.to_owned(), walk(item, form, enclosing)?);
         }
         Json::Object(object)
     };

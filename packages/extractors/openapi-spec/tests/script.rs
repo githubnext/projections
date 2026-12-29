@@ -449,3 +449,40 @@ fn data_that_contains_itself_fails_at_its_line() {
     assert_eq!(located(&cyclic), (Some("extract.star"), Some(10), Some("script/runtime")));
     assert!(cyclic.message.contains("contains itself"), "{}", cyclic.message);
 }
+
+#[test]
+fn data_that_isnt_a_dict_or_nests_too_deeply_fails_at_its_line() {
+    let script = |data: &str| {
+        format!(
+            "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/add', add))\n\ndef add(context):\n    data = {data}\n    context.add({{'id': 'added', 'kind': 'added', 'label': 'added', 'data': data}})\n"
+        )
+    };
+    let (_, listed) = first(&script("[]"));
+    assert_eq!(located(&listed), (Some("extract.star"), Some(9), Some("script/runtime")));
+    assert!(listed.message.contains("data is a dict"), "{}", listed.message);
+    // Built in a loop, so no call nests: only the conversion's bound stops it.
+    let (_, deep) = first(&script("{}\n    for _ in range(10000):\n        data = {'inner': data}"));
+    assert!(deep.message.contains("nest more than 128 deep"), "{}", deep.message);
+}
+
+#[test]
+fn json_decode_and_encode_keep_an_integer_past_64_bits_exact() {
+    let source = r#"load("@projections/openapi", "openapi")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openapi.defaults(options).after(openapi.OPERATIONS, stage("acme/json", add))
+
+def add(context):
+    big = json.decode("18446744073709551616")
+    if json.encode(big + 1) != "18446744073709551617":
+        fail("json.encode lost digits: " + json.encode(big + 1))
+    context.add({"id": "big", "kind": "big", "label": "big", "data": {"next": big + 1}})
+"#;
+    let (extraction, _) = scripted(&extend_document(), source, json!({}));
+    let extraction = extraction.unwrap();
+    assert_eq!(
+        entity(&extraction, "big")["data"]["next"],
+        json!({"exactNumber": "18446744073709551617"})
+    );
+}

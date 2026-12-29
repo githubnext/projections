@@ -364,6 +364,10 @@ fn context_methods(builder: &mut MethodsBuilder) {
                 bail!("add's entity's keys are strings, not {}", key.to_repr());
             };
             let field = if key == "data" {
+                // An item's data is a dict, which the built-in's own stages add to.
+                if DictRef::from_value(value).is_none() {
+                    bail!("add's entity's data is a dict, not {} ({})", value.to_repr(), value.get_type());
+                }
                 to_data(value, "add's entity's data")?
             } else {
                 to_json(value, &format!("add's entity's {key}"))?

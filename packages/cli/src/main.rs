@@ -156,7 +156,7 @@ enum Commands {
         /// The cache base the embedded helpers are unpacked into
         #[arg(long)]
         cache_dir: Option<PathBuf>,
-        /// The runner already said the built-in is deprecated
+        /// The built-in's deprecation was said already
         #[arg(long)]
         warned: bool,
     },
@@ -248,7 +248,8 @@ fn main() -> std::process::ExitCode {
         warned,
     } = cli.command
     {
-        if !warned {
+        let said = std::env::var(projections_cli::extractors::SAID_VARIABLE).is_ok_and(|said| said == id);
+        if !warned && !said {
             projections_cli::extractors::say_deprecated(&id);
         }
         return projections_cli::extract::main(

@@ -1,6 +1,6 @@
 //! How the SDK's runner finds a tool named without a directory.
 
-use super::Lookup;
+use super::{Lookup, untrusted_name};
 use crate::programs::path_of;
 use std::collections::BTreeMap;
 use std::fs;
@@ -116,8 +116,15 @@ fn on_windows_without_trust_only_the_exe_runs_never_a_batch_file() {
     let found = untrusted.find_on("node", &work, &path(&[&planted, &machine]), true).unwrap();
     assert_eq!(found.program, exe);
     assert!(untrusted.find_on("node", &work, &path(&[&planted]), true).is_err());
-    // Nor one named as a batch file.
-    assert!(untrusted.find_on("node.cmd", &work, &path(&[&planted]), true).is_err());
+    // Nor one named as any other kind of file, though it is there: only the `.exe`.
+    program(&machine, "node.com");
+    for named in ["node.cmd", "node.com", "node.bat"] {
+        assert!(
+            untrusted.find_on(named, &work, &path(&[&planted, &machine]), true).is_err(),
+            "{named}"
+        );
+    }
+    assert_eq!(untrusted.find_on("node.exe", &work, &path(&[&machine]), true).unwrap().program, exe);
 }
 
 #[test]
@@ -229,4 +236,16 @@ fn a_tool_without_a_path_is_found_on_the_runners_and_an_empty_path_searches_noth
             .find_with("sh", &checkout, &separators, Some(&fallback), false)
             .is_err()
     );
+}
+
+#[test]
+fn on_windows_without_trust_a_named_tool_is_an_exe_in_any_case() {
+    assert_eq!(untrusted_name("node", true).as_deref(), Some("node.exe"));
+    for named in ["NODE.EXE", "node.Exe"] {
+        assert_eq!(untrusted_name(named, true).as_deref(), Some(named));
+    }
+    for refused in ["NODE.COM", "node.Cmd", "tool.bat"] {
+        assert_eq!(untrusted_name(refused, true), None, "{refused}");
+    }
+    assert_eq!(untrusted_name("node.com", false).as_deref(), Some("node.com"));
 }

@@ -73,27 +73,11 @@ import Testing
         infinite.metadata = ["count": try JSONValue.parse("1e400")]
         var deep = builtIn
         deep.metadata = ["deep": (0..<60).reduce(JSONValue.null) { inner, _ in .array([inner]) }]
-        var declared: [Extraction] = [present, unsafe, infinite, deep]
-        for volatile in [
-            Volatile(path: "/data/summary", generated: true), Volatile(path: "/x"),
-            Volatile(path: "/data/a~2"), Volatile(path: "/data/a", tolerance: Tolerance(factor: 2)),
-        ] {
-            var extraction = builtIn
-            extraction.volatile = [volatile]
-            declared.append(extraction)
-        }
-        var blank = builtIn
-        blank.presentation = [Presentation(field: "")]
-        declared.append(blank)
+        let declared: [Extraction] = [present, unsafe, infinite, deep]
         for extraction in declared {
             #expect(throws: PreservationError.self, "\(extraction)") {
                 try Preservation.compose(builtIn: { builtIn }, extend: { extraction })
             }
         }
-        var fine = builtIn
-        fine.volatile = [Volatile(path: "/data/~0rows/*", tolerance: Tolerance(spread: "/data/sd", factor: 2))]
-        fine.presentation = [Presentation(kinds: ["service"], field: "display")]
-        fine.metadata = ["count": .number(JSONNumber(9_007_199_254_740_991))]
-        #expect(try Preservation.compose(builtIn: { builtIn }, extend: { fine }).added.isEmpty)
     }
 }

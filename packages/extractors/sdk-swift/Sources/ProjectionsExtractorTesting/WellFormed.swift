@@ -10,10 +10,10 @@ enum WellFormed {
         "missingInputs", "presence", "metadata",
     ]
 
-    /// The fields each kind of item needs, and those it may have besides.
-    private static let itemFields: [String: (needs: [String], optional: Set<String>)] = [
-        "entities": (["id", "kind"], annotations),
-        "relationships": (["id", "kind", "from", "to"], annotations),
+    /// The fields each kind of item needs, and those it may have besides, in the order the Engine reads them.
+    private static let itemFields: [(collection: String, needs: [String], optional: Set<String>)] = [
+        ("entities", ["id", "kind"], annotations),
+        ("relationships", ["id", "kind", "from", "to"], annotations),
     ]
 
     private static let annotations: Set<String> = [
@@ -28,17 +28,28 @@ enum WellFormed {
     static let maxSafe = 9_007_199_254_740_991
 
     /// - Throws: ``PreservationError`` when `snapshot` isn't well formed.
+    ///
+    /// The checks run in the Engine's order, so the first problem reported is the one the Engine reports first.
     static func check(_ snapshot: JSONObject) throws {
-        try values(snapshot)
         if let unknown = snapshot.keys.filter({ !documentFields.contains($0) }).min() {
             throw malformed("an extraction has no field \(unknown)")
         }
-        for (collection, fields) in itemFields {
+        if let vocabularies = snapshot["vocabularies"], !uniqueTexts(vocabularies) {
+            throw malformed("/vocabularies must be distinct vocabulary names")
+        }
+        try values(snapshot)
+        let volatile = try declarations(snapshot)
+        try inputsAndPresence(snapshot)
+        for (collection, needs, optional) in itemFields {
             for (index, value) in (snapshot.array(collection) ?? []).enumerated() {
-                try item(value, collection, index, fields)
+                try item(value, collection, index, (needs, optional))
             }
         }
-        try self.fields(snapshot)
+        try presence(snapshot)
+        if let metadata = snapshot["metadata"], metadata.objectValue == nil {
+            throw malformed("/metadata must be an object")
+        }
+        try bases(snapshot, volatile)
     }
 
     private static func item(

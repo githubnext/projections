@@ -58,6 +58,29 @@ fn python_toolchain() -> bool {
     })
 }
 
+/// Whether a JDK 17 or newer is on PATH, which builds `jpa-schema`'s program and runs it: its `javac -version` names
+/// its feature release (`javac 21.0.13`, or `javac 1.8.0_402` for Java 8).
+fn jdk() -> bool {
+    let Ok(output) = Command::new("javac").arg("-version").output() else {
+        return false;
+    };
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let feature = said
+        .split_whitespace()
+        .skip_while(|word| *word != "javac")
+        .nth(1)
+        .and_then(|version| version.split(['.', '_', '-', '+']).next())
+        .and_then(|feature| feature.parse::<u32>().ok());
+    output.status.success() && feature.is_some_and(|feature| feature >= JAVA_FLOOR)
+}
+
+/// The oldest Java the Java built-ins' programs build and run on: the Java SDK's floor.
+const JAVA_FLOOR: u32 = 17;
+
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 /// Whether Node runs, for `mcp-server`'s fixture server.
@@ -264,7 +287,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("github-actions-jobs", json!({"workflowPath": "workflows/ci.yml"})),
         ("github-agentic-workflows", json!({"paths": ["agentic/.github/workflows/*.md"]})),
         ("prisma-schema", json!({"schema": "prisma/schema.prisma"})),
-        ("jpa-schema", json!({"sources": ["jpa"]})),
         ("django-migrations", json!({"apps": ["django/**"], "userModel": "accounts.User"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
@@ -328,6 +350,12 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     }
     if swift() {
         cases.push(("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})));
+    }
+    if jdk() {
+        assert!(support::java_programs(), "jpa-schema's program can't be built with the JDK on PATH");
+        cases.push(("jpa-schema", json!({"sources": ["jpa"]})));
+    } else {
+        eprintln!("jpa-schema is not compared: it needs a JDK 17 or newer on PATH, which builds and runs its program");
     }
     if go() {
         cases.push(("go-orm-schema", json!({"paths": ["go-orm"]})));
@@ -396,8 +424,8 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
         // A built-in that reads from a copy with no links in it declares so in the catalog; as a command, it declares
         // the same systems in its definition.
-        if !extractors::link_free(id).is_empty() {
-            command["extractor"]["linkFree"] = json!(extractors::link_free(id));
+        if !extractors::link_free(id, inputs).is_empty() {
+            command["extractor"]["linkFree"] = json!(extractors::link_free(id, inputs));
         }
         // The machine's variables the runner passes the built-in, its command is granted.
         let machine = extractors::machine_variables(id);
@@ -429,14 +457,16 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
     );
 
     let covered: BTreeSet<&str> = cases.iter().map(|(id, _)| *id).collect();
+    let java = jdk();
     let expected: BTreeSet<&str> = extractors::IDS
         .iter()
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
-        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
+        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di", "nestjs-routes"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| go() || *id != "go-orm-schema")
         .filter(|id| swift() || *id != "swift-public-api")
+        .filter(|id| java || *id != "jpa-schema")
         .filter(|id| node() || *id != "mcp-server")
         .filter(|id| aspire_program() || *id != "aspire-app-model")
         .collect();

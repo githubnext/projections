@@ -152,9 +152,12 @@
   },
   "conditions": {
     "rust": {
-      "description": "Rust: a Rust source, manifest, lockfile or toolchain, or any file of a crate",
+      "description": "Rust: a Rust source, manifest, lockfile or toolchain, any file of a crate, or the Elixir SDK and libraries, whose programs the Elixir built-ins' crates run",
       "when": {
-        "any": [{"changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml"]}, {"touches": "crates"}]
+        "any": [
+          {"changes": ["**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "rust-toolchain.toml", "packages/extractors/sdk-elixir/**"]},
+          {"touches": "crates"}
+        ]
       }
     },
     "java-os-specific": {
@@ -231,7 +234,7 @@
           {
             "contains": [
               "\\bcfg(?:_attr)?!?\\([^)]*?(?<![\\w\"-])(?:windows|unix)(?![\\w\"-])|\\btarget_(?:os|family)\\b\\s*=",
-              "\\b(?:process\\.platform|path\\.win32|os\\.EOL|runtime\\.GOOS|sys\\.platform|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|\\b(?:os\\.platform|platform\\.system)\\(\\)|^[ +-]?//go:build\\b"
+              "\\b(?:process\\.platform|path\\.win32|os\\.EOL|runtime\\.GOOS|sys\\.platform|RuntimeInformation\\.IsOSPlatform|OperatingSystem\\.Is(?:Windows|Linux|MacOS))\\b|\\bGem\\.win_platform\\?|\\b(?:os\\.platform|platform\\.system)\\(\\)|^[ +-]?//go:build\\b"
             ]
           },
           "osGuarded"
@@ -332,13 +335,14 @@
         },
         {
           "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, or the Elixir SDK's reads and tool runner: the checks (the Java, Swift, PHP and Elixir SDKs' tests among them), the Node suites and the installed CLI",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the checks (those SDKs' tests among them), the Node suites and the installed CLI",
           "when": {
             "any": [
               {"if": "os-specific"},
               {"if": "java-os-specific"},
               {"if": "swift-os-specific"},
-              {"changes": ["packages/extractors/sdk-elixir/**"]}
+              {"changes": ["packages/extractors/sdk-elixir/**"]},
+              {"contains": ["\\bGem\\.win_platform\\?"]}
             ]
           },
           "with": {"os": "macos-latest", "part": "checks node"}

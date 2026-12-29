@@ -27,6 +27,8 @@ fn a_container_mounts_its_result_directory_each_file_bounded_by_the_kernel() {
             memory: None,
             running: None,
             result: Some(&result),
+            workspace: None,
+            own: false,
         },
     };
     let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
@@ -61,6 +63,8 @@ fn a_container_mounts_the_java_sdk_and_puts_it_on_a_bare_javas_class_path() {
             memory: None,
             running: None,
             result: None,
+            workspace: None,
+            own: false,
         },
     };
     let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
@@ -140,6 +144,8 @@ fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_i
             memory: None,
             running: None,
             result: None,
+            workspace: None,
+            own: false,
         },
     };
     let created = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
@@ -191,6 +197,8 @@ fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_i
             memory: None,
             running: None,
             result: None,
+            workspace: None,
+            own: false,
         },
         ..unmounted
     };
@@ -210,4 +218,86 @@ fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_i
         "p",
     ];
     assert!(created.ends_with(&tail.map(str::to_owned)), "{created:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn under_trust_a_container_engine_the_revision_plants_on_path_is_never_started() {
+    use std::os::unix::fs::PermissionsExt;
+    let root = tempfile::tempdir().unwrap();
+    let bin = root.path().join("node_modules").join(".bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let ran = root.path().join("ran.txt");
+    std::fs::write(bin.join("docker"), format!("#!/bin/sh\necho ran > '{}'\n", ran.display())).unwrap();
+    std::fs::set_permissions(bin.join("docker"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    let (request, environment) = (serde_json::json!({}), BTreeMap::new());
+    let run = super::ContainerRun {
+        argv: &["node".to_owned(), "extract.mjs".to_owned()],
+        root: root.path(),
+        program: root.path(),
+        project: "",
+        request: &request,
+        timeout: 1000,
+        environment: &environment,
+        selected: &[],
+        python: None,
+        node: None,
+        java: None,
+        swift: None,
+        bounds: super::super::process::Bounds {
+            stdout: 1024,
+            drain: 1024,
+            log: None,
+            memory: None,
+            running: None,
+            result: None,
+            workspace: Some(root.path()),
+            own: false,
+        },
+    };
+    let created = super::ProcessOutput {
+        stdout: "0123456789ab".to_owned(),
+        stderr: String::new(),
+        printed: None,
+    };
+    // A trusted run whose host PATH holds only the revision's own `docker`.
+    let runner = crate::runtime::Runner::new(root.path().to_owned(), true);
+    let host = BTreeMap::from([("PATH".to_owned(), bin.to_string_lossy().into_owned())]);
+    let error = runner.attach("docker", "projections-test", &run, &created, &host).unwrap_err();
+    assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+    assert!(!ran.exists(), "the planted engine ran");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_container_engine_is_found_once_outside_the_checkout_and_the_revisions_workspace() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let (checkout, workspace, machine) = (
+        scratch.path().join("checkout"),
+        scratch.path().join("workspace"),
+        scratch.path().join("machine"),
+    );
+    for directory in [checkout.join("bin"), workspace.join("bin"), machine.clone()] {
+        std::fs::create_dir_all(&directory).unwrap();
+        std::fs::write(directory.join("docker"), "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(directory.join("docker"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let excluded: [&std::path::Path; 2] = [&checkout, &workspace];
+    // `create`, `image inspect`, `start` and `rm` all start this one file: never the original checkout's, even
+    // when the revision runs in a workspace of its own.
+    let path = std::env::join_paths([checkout.join("bin"), workspace.join("bin"), machine.clone()]).unwrap();
+    let engine = super::engine_program("docker", Some(&path), &excluded, false).unwrap();
+    assert_eq!(engine, machine.join("docker").to_string_lossy());
+    let planted = std::env::join_paths([checkout.join("bin"), workspace.join("bin")]).unwrap();
+    let error = super::engine_program("docker", Some(&planted), &excluded, false).unwrap_err();
+    assert!(error.is::<crate::runtime::StartFailure>(), "{error:#}");
+    // On Windows, only its `.exe`.
+    for name in ["docker.cmd", "docker.exe"] {
+        std::fs::write(machine.join(name), "").unwrap();
+        std::fs::set_permissions(machine.join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let machine_only = std::env::join_paths([machine.clone()]).unwrap();
+    let windows = super::engine_program("docker", Some(&machine_only), &excluded, true).unwrap();
+    assert_eq!(windows, machine.join("docker.exe").to_string_lossy());
 }

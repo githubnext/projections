@@ -69,6 +69,9 @@ exclude:
     - 'packages/extractors/sdk-elixir/lib/projections/token_weights.ex'
     - 'packages/extractors/sdk-elixir/lib/projections/schema/**'
     - 'packages/extractors/sdk-elixir/lib/projections/domains/**'
+    # The Elixir reader's character table, written by packages/extractors/elixir-support/tests/characters.rs, which is
+    # measured.
+    - 'packages/extractors/sdk-elixir/elixir/lib/projections/elixir/unicode.ex'
     - 'packages/extractors/sdk-php/src/Contract.php'
     - 'packages/extractors/sdk-php/src/Messages.php'
     - 'packages/extractors/sdk-php/src/TokenWeights.php'
@@ -127,10 +130,10 @@ variances:
         max: 515
   .github/ci-rules.json:
     kind: declarative
-    reason: "The CI planner's rules: each condition names the paths it covers and each matrix entry the conditions it runs for, one per line, so a new language's OS-dependent paths (the Java SDK's, then the Swift SDK's) add lines rather than logic."
+    reason: "The CI planner's rules: each condition names the paths it covers and each matrix entry the conditions it runs for, one per line, so a new language's OS-dependent paths (the Java SDK's, then the Swift and Ruby SDKs') add lines rather than logic."
     metrics:
       scc.code_lines:
-        max: 502
+        max: 506
   docs/contracts/extractors.md:
     kind: declarative
     reason: "The extractor contract, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."

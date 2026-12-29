@@ -72,10 +72,11 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
         selectable: boolean,
         staticMedium: boolean,
         messages: FrameMessages | undefined,
+        viewerLocale: string,
       ): RendererEnvironment => ({
         theme,
         reducedMotion,
-        locale: locale(),
+        locale: viewerLocale,
         ...(selectable ? {} : {selectable: false}),
         ...(staticMedium ? {medium: 'static' as const} : {}),
         ...(messages ? {messages} : {}),
@@ -141,7 +142,9 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       // A picture is never selectable (`viewSelectable`).
       const selectable = viewSelectable(options)
       const staticMedium = options.medium === 'static'
-      const messages = messagesOf(options.definitionCatalogs, locale())
+      // The viewer's locale, read once, so the environment and its catalogs are made again when it changes.
+      const viewerLocale = locale()
+      const messages = messagesOf(options.definitionCatalogs, viewerLocale)
       environment = {
         theme,
         reducedMotion,
@@ -164,7 +167,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
         progressOf(progress, comparing, highlighting, direction),
         diffProgressOf(touched, endpointHighlighting),
         endpointsOf(endpointHighlighting),
-        environmentOf(theme, reducedMotion, selectable, staticMedium, messages),
+        environmentOf(theme, reducedMotion, selectable, staticMedium, messages, viewerLocale),
         mode === 'diff' ? diffInitOf(...document, true) : pairedInit,
         pairedInit,
       )

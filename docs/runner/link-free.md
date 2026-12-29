@@ -42,10 +42,10 @@ file it opened from one a link led to
 ([0086](../../.decisions/0086-php-sdk-bundled-extensions-alone.md)), and
 `swift-public-api`, written in Swift, reads from one on Windows, where
 Foundation has no open that refuses a link
-([0090](../../.decisions/0090-swift-sdk-foundation-alone.md)). Elsewhere, and
-for a commit read from Git objects, nothing changes. The limits above hold: a
-copy over 50,000 files or the copy limit's bytes fails, saying to narrow it with
-`execution.scope`.
+([the Swift SDK](../../packages/extractors/sdk-swift/README.md#why-it-is-built-this-way)).
+Elsewhere, and for a commit read from Git objects, nothing changes. The limits
+above hold: a copy over 50,000 files or the copy limit's bytes fails, saying to
+narrow it with `execution.scope`.
 
 ## In the request
 

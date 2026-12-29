@@ -120,7 +120,7 @@ pub(super) fn swift_build<'a>(
     custom: bool,
     caches: &crate::toolchain_caches::Lease,
     temporary: Option<&super::temporary::Temporary>,
-) -> std::borrow::Cow<'a, [String]> {
+) -> anyhow::Result<std::borrow::Cow<'a, [String]>> {
     let cache = caches.extractor_cache().or(temporary.map(super::temporary::Temporary::path));
     crate::swift::built_in(argv, custom && crate::swift::runs_package(argv), cache)
 }

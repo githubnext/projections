@@ -53,7 +53,7 @@ links:
   - ".decisions/0102-built-ins-bundled-until-their-package-publishes.md"
   - ".decisions/0040-no-surprise-network-use.md"
   - docs/design/proposals/extractor-sdks.md
-  - ".decisions/0090-swift-sdk-foundation-alone.md"
+  - "packages/extractors/sdk-swift/README.md"
   - docs/maintainers/swift-mirror.md
 ---
 
@@ -95,31 +95,17 @@ step), with nothing of the SDK in the repository.
 ### Swift
 
 Until the Swift extractor SDK's mirror repository,
-`githubnext/projections-swift`, publishes it
-([the Swift mirror](../docs/maintainers/swift-mirror.md)), the CLI embeds the
-SDK's manifest and the targets it declares (`helpers/swift-sdk`; a source build
-copies its checkout's), unpacked into the per-user cache in a directory named
-`projections-swift`, the package identity the mirror's URL gives it. SwiftPM
-finds a dependency only through the manifest that declares one, so for a custom
-extractor whose command is the bare name `swift` with the subcommand `run`, the
-runner names that directory in `PROJECTIONS_SWIFT_SDK`, and the starter's
-`Package.swift` depends on it by path when it's set
-(`.package(name: "projections-swift", path:)`, named so that a directory of any
-name serves, read from `Context.environment`), else on the mirror by URL at the
-CLI's version (`.package(url:exact:)`). SwiftPM would otherwise build into the
-package's `.build`, inside the examined repository, so the runner also names a
-build directory in the projection's extractor cache (`--scratch-path`), unless
-the command names one or skips the build. An SDK the extractor's environment
-names in `PROJECTIONS_SWIFT_SDK` (a granted variable, or one its container image
-sets) comes first, and gets the same build directory. In a container, the
-bundled package is mounted read-only and the build goes to a tmpfs that may run
-what it holds.
+`githubnext/projections-swift`, publishes it, the CLI embeds the SDK's package.
+For a custom extractor run with `swift run`, the runner names the package's
+location in `PROJECTIONS_SWIFT_SDK`, and builds the extractor in the
+projection's extractor cache rather than in the examined repository. A package
+the extractor's environment names in `PROJECTIONS_SWIFT_SDK` comes first.
 
-`projections init --language swift` writes only the team's own source: a
-`Package.swift` and `Sources/Extract.swift`, which need Swift 6.4 or newer
-([0090](0090-swift-sdk-foundation-alone.md)), with nothing of the SDK in the
-repository. When the mirror publishes, the manifest's path branch goes, leaving
-the URL dependency, and the CLI stops embedding the package.
+`projections init --language swift` writes only the team's own source, with
+nothing of the SDK in the repository. Its `Package.swift` depends on the package
+`PROJECTIONS_SWIFT_SDK` names when that is set, and otherwise on the mirror at
+the CLI's version. When the mirror publishes, the path dependency goes and the
+CLI stops embedding the package.
 
 ### Python
 
@@ -158,10 +144,6 @@ ran. This record names that existing bundling as interim too.
   `packages/cli/src/java.rs`, the CLI's `helpers/java-sdk` and `publish.mjs`'s
   `publishJavaSdk`; for Swift, `packages/cli/src/swift.rs` and the CLI's
   `helpers/swift-sdk`), so it can be deleted when its SDK publishes.
-- A Swift starter built outside the runner (from Xcode, say) resolves the SDK
-  from the mirror, so it builds that way only once the mirror publishes. Until
-  then, the runner's build works, as does setting `PROJECTIONS_SWIFT_SDK` to a
-  copy of the SDK.
 
 ## Rejected alternatives
 

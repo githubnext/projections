@@ -90,6 +90,12 @@ import Testing
         #expect(!AnchorGlob(glob).matches("x/y/b"))
     }
 
+    @Test func takesTheRepositorysRootAsAScopeHoldingEveryPath() {
+        #expect(Subject.inScope([""], "a/b.txt"))
+        #expect(Subject.inScope(["a"], "a/b.txt"))
+        #expect(!Subject.inScope(["a"], "ab/c.txt"))
+    }
+
     @Test func refusesAnAnchorOutsideTheProject() throws {
         // A separator followed by a combining mark is one character to Swift, but still a separator to the file system.
         for anchor in ["/etc", "../x", "a/../../b", " ", "../\u{301}x"] {

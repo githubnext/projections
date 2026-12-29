@@ -41,7 +41,7 @@ pub const SDK_ROOT: &str = "SDKROOT";
 /// The program that builds and runs a built-in's program, found on `PATH`.
 pub const SWIFT: &str = "swift";
 
-/// The oldest Swift the SDK and the built-ins' package build with (`.decisions/0090-swift-sdk-foundation-alone.md`).
+/// The oldest Swift the SDK and the built-ins' package build with (`packages/extractors/sdk-swift/README.md#why-it-is-built-this-way`).
 pub const MINIMUM_SWIFT: (u64, u64) = (6, 4);
 
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.

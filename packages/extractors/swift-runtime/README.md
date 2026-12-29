@@ -51,7 +51,7 @@ schema and `validate`.
 
 - Swift 6.4 or newer on `PATH`, outside the examined repository: the first
   `swift` there builds and runs the program
-  ([0090](../../../.decisions/0090-swift-sdk-foundation-alone.md)). One the
+  ([the Swift SDK](../sdk-swift/README.md#why-it-is-built-this-way)). One the
   repository holds or links to is passed over, since the repository controls
   what it runs. Nothing is installed.
 - Nothing else. A distribution of Projections ships the SDK's package
@@ -67,7 +67,7 @@ What a library runs in the project, such as `swift-public-api`'s
 Building first-party code with the built-in's own runtime isn't a program the
 built-in starts for its input, so reading saved symbol graphs needs no
 `--trust`. On Windows the Swift SDK can't read a checkout without following
-links ([0090](../../../.decisions/0090-swift-sdk-foundation-alone.md)), so
+links ([the Swift SDK](../sdk-swift/README.md#why-it-is-built-this-way)), so
 `swift-public-api` declares Windows in the catalog's `LINK_FREE`, and the runner
 gives it a copy with no links in it there
 ([0072](../../../.decisions/0072-runner-gives-a-link-free-copy.md)).

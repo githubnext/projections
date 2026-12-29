@@ -452,7 +452,7 @@ pub fn packages(id: &str) -> Packages {
 /// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
 /// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
 /// can't tell a file it opened from one a link led to (`.decisions/0086-php-sdk-bundled-extensions-alone.md`); one in
-/// Swift on Windows, where Foundation has no open that refuses a link (`.decisions/0090-swift-sdk-foundation-alone.md`).
+/// Swift on Windows, where Foundation has no open that refuses a link (`packages/extractors/sdk-swift/README.md#why-it-is-built-this-way`).
 const LINK_FREE: &[(&str, &[&str])] = &[("swift-public-api", &["windows"])];
 
 /// The operating systems on which the built-in extractor `id` reads the revision's files from a copy with no links in

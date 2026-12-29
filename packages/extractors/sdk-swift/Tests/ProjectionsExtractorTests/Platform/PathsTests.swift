@@ -134,9 +134,11 @@ import Testing
                 atPath: copy.appendingPathComponent("left-out.txt").path, withDestinationPath: "src/b.txt")
             #expect(throws: ExtractorInputError.self) { try request.readText("left-out.txt") }
         #endif
-        let (relative, other) = try revision(["a.txt"], linkFree: "copy")
-        defer { try? FileManager.default.removeItem(at: other) }
-        #expect(throws: ProtocolError.self) { try relative.readText("a.txt") }
+        for invalid in ["copy", ""] {
+            let (relative, other) = try revision(["a.txt"], linkFree: invalid)
+            defer { try? FileManager.default.removeItem(at: other) }
+            #expect(throws: ProtocolError.self, "\(invalid)") { try relative.readText("a.txt") }
+        }
     }
 
     @Test func readsOnlyWithinTheDeclaredScope() throws {
@@ -147,6 +149,16 @@ import Testing
             #expect(try request.readText("in/a.txt") == "in/a.txt")
         #endif
         #expect(throws: ExtractorInputError.self) { try request.readText("out/b.txt") }
+    }
+
+    @Test func readsAnyFileWithinAScopeOfTheRepositorysRoot() throws {
+        let (request, root) = try revision(["in/a.txt", "out/b.txt"], scope: ["."])
+        defer { try? FileManager.default.removeItem(at: root) }
+        #if os(Windows)
+            #expect(throws: ExtractorInputError.self) { try request.readText("out/b.txt") }
+        #else
+            #expect(try request.readText("out/b.txt") == "out/b.txt")
+        #endif
     }
 
     @Test func readsACommitFromItsGitObjects() throws {

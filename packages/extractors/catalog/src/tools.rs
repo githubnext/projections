@@ -56,6 +56,12 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_go_orm_schema::programs,
         reaches_nothing,
     ),
+    // Its program is a prebuilt jar of first-party code, which reads the revision's files and fetches nothing.
+    (
+        projections_extractor_jpa_schema::ID,
+        projections_extractor_jpa_schema::programs,
+        reaches_nothing,
+    ),
     (
         projections_extractor_swift_package_dependencies::ID,
         projections_extractor_swift_package_dependencies::programs,
@@ -80,6 +86,16 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
     (
         projections_extractor_django_migrations::ID,
         projections_extractor_django_migrations::programs,
+        reaches_nothing,
+    ),
+    (
+        projections_extractor_ecto_schema::ID,
+        projections_extractor_ecto_schema::programs,
+        reaches_nothing,
+    ),
+    (
+        projections_extractor_phoenix_routes::ID,
+        projections_extractor_phoenix_routes::programs,
         reaches_nothing,
     ),
     // Importing the project runs whatever it does on import, which rarely reaches the network: offline, it gets the

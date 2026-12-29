@@ -76,20 +76,26 @@ test('an argument that is data is isolated, and words of the message, numbers an
   assert.match(formatMessage('{$count :integer}', 'ar', {count: 2}), /[\u2066\u2067\u2068]/u)
 })
 
-test("a message's pieces keep its element arguments in their places, without isolates around them", () => {
+test("a message's pieces keep its element arguments in their places, each isolated as any argument is", () => {
   const code = {element: 'code'}
   assert.deepEqual(formatMessageParts('{$names :kit:list serial=false} exist', 'en', {names: [code, code, '3 more']}), [
+    {type: 'text', value: '\u2068'},
     {type: 'value', value: code},
-    {type: 'text', value: ', '},
+    {type: 'text', value: '\u2069, \u2068'},
     {type: 'value', value: code},
-    {type: 'text', value: ' and 3 more exist'},
+    {type: 'text', value: '\u2069 and 3 more exist'},
   ])
   assert.deepEqual(formatMessageParts('was {$before}, now {$after}', 'en', {before: code, after: code}), [
-    {type: 'text', value: 'was '},
+    {type: 'text', value: 'was \u2068'},
     {type: 'value', value: code},
-    {type: 'text', value: ', now '},
+    {type: 'text', value: '\u2069, now \u2068'},
     {type: 'value', value: code},
+    {type: 'text', value: '\u2069'},
   ])
+  // A word in a list is its text.
+  assert.equal(formatMessage('{$names :kit:list}', 'en', {names: [messageWord('Alpha', 'en'), 'Beta']}), 'Alpha and Beta')
+  // A boolean argument drops the serial comma as the literal does.
+  assert.equal(formatMessage('{$names :kit:list serial=$serial}', 'en', {names: ['a', 'b', 'c'], serial: false}), 'a, b and c')
 })
 
 test("a message's pieces say what its text says: a cased word, and an argument it lacks as its placeholder", t => {

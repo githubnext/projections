@@ -4,6 +4,7 @@
 
 use super::msbuild::Msbuild;
 use super::{BUILTINS, Version, built, executable, host_list};
+use projections_extractor_catalog::candidacy::python_interpreter as interpreter;
 use serde_json::Value;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -12,11 +13,31 @@ use std::path::{Path, PathBuf};
 /// OpenAPI document, unless `OpenApiGenerateDocuments` is false.
 const OPENAPI_AT_BUILD: &str = "Microsoft.Extensions.ApiDescription.Server";
 
-/// What `aspire-app-model`, whose program only reads files, needs installed: the .NET [`PROGRAM_RUNTIME`] runtime, on the
-/// `dotnet` on PATH outside the checkout `root`, which runs its program. `None` when it is there, or when there is no
-/// such `dotnet` to ask (a missing one is reported as a missing program).
-fn reading_need(root: &Path) -> Option<String> {
-    reading_runtime_missing(&executable(root, &Value::Null)?.ok()?)
+/// What `aspire-app-model`, whose program only reads files, needs installed: the .NET [`PROGRAM_RUNTIME`] runtime, on
+/// the `dotnet` its bridge runs, the first on PATH outside the checkout `root` and the project at `project`. `None` when
+/// that one has it.
+fn reading_need(root: &Path, project: &Path) -> Option<String> {
+    reading_need_on(root, project, std::env::var("PATH").ok().as_deref())
+}
+
+/// [`reading_need`], with the search path `path`.
+fn reading_need_on(root: &Path, project: &Path, path: Option<&str>) -> Option<String> {
+    let repositories: Vec<PathBuf> = [root, project]
+        .iter()
+        .filter_map(|directory| directory.canonicalize().ok())
+        .collect();
+    match interpreter::resolve("dotnet", path, &repositories) {
+        Ok(dotnet) => reading_runtime_missing(&dotnet),
+        Err(error) => Some(format!(
+            "{READING} runs on the .NET {PROGRAM_RUNTIME} runtime on PATH, outside the repository, but {error:#}: install the .NET {PROGRAM_RUNTIME} runtime (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)"
+        )),
+    }
+}
+
+/// Whether the runtime check, rather than the check of the programs a built-in runs, finds `extractor`'s `dotnet`: as its
+/// bridge finds it, outside the checkout ([`reading_need`]).
+pub(crate) fn checks_its_own_dotnet(extractor: &str) -> bool {
+    extractor == READING
 }
 
 /// Whether `definition` is `aspire-app-model`'s on a checkout whose `files` hold no C# file: then it is absent without
@@ -83,7 +104,7 @@ fn program_runtime_missing(installed: &[(String, String)]) -> Option<String> {
 pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
     let id = definition["extractor"].as_str()?;
     if id == READING {
-        return reading_need(root);
+        return reading_need(root, project);
     }
     if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::requires_trust(definition) {
         return None;
@@ -299,6 +320,36 @@ mod tests {
         let ten = tempfile::tempdir().unwrap();
         let ten = fake_dotnet(ten.path(), "8.0.400", &["Microsoft.NETCore.App 10.0.1"]);
         assert_eq!(super::reading_runtime_missing(&ten), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_reading_programs_dotnet_is_the_first_on_path_outside_the_checkout() {
+        let checkout = tempfile::tempdir().unwrap();
+        let root = checkout.path();
+        let local = root.join("tools");
+        std::fs::create_dir_all(&local).unwrap();
+        fake_dotnet(&local, "8.0.400", &["Microsoft.NETCore.App 10.0.1"]);
+        let eight = tempfile::tempdir().unwrap();
+        fake_dotnet(eight.path(), "8.0.400", &["Microsoft.NETCore.App 8.0.12"]);
+        let ten = tempfile::tempdir().unwrap();
+        fake_dotnet(ten.path(), "8.0.400", &["Microsoft.NETCore.App 10.0.1"]);
+        let need = |directories: &[&std::path::Path]| {
+            let path = std::env::join_paths(directories).unwrap();
+            super::reading_need_on(root, root, path.to_str())
+        };
+        // The checkout's own, first on PATH, never runs: one outside it does, and is the one asked.
+        let missing = need(&[&local]).unwrap();
+        assert!(missing.contains("only inside the repository"), "{missing}");
+        assert!(
+            need(&[&local, eight.path()])
+                .unwrap()
+                .contains("has only Microsoft.NETCore.App 8.0.12")
+        );
+        assert_eq!(need(&[&local, ten.path()]), None);
+        assert!(need(&[]).unwrap().contains("dotnet isn't on PATH"));
+        assert!(super::checks_its_own_dotnet("aspire-app-model"));
+        assert!(!super::checks_its_own_dotnet("dotnet-di"));
     }
 
     #[cfg(unix)]

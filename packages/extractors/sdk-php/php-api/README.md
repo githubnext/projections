@@ -25,9 +25,8 @@ PublicApi::run(static fn (Options $options) => PublicApi::defaults($options)->af
 
 It needs PHP 8.3 or newer and the extensions every PHP build has, as the
 [PHP extractor SDK](../README.md), `githubnext/projections-php`, which it uses,
-does ([0086](../../../../.decisions/0086-php-sdk-bundled-extensions-alone.md)).
-Neither is on Packagist yet: until they are, the CLI bundles both to run the
-built-in
+does ([why](../README.md#why-it-is-built-this-way)). Neither is on Packagist
+yet: until they are, the CLI bundles both to run the built-in
 ([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 Without Composer, require the SDK's `autoload.php` and then this directory's,
 which loads the library's classes from `src/` as Composer's autoloader does.

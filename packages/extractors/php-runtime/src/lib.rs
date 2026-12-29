@@ -17,7 +17,8 @@ use std::path::{Path, PathBuf};
 /// helper directory: `packages/extractors/sdk-php`'s `autoload.php`, `src`, `cmd` and each library's directory.
 pub const EXTRACTORS_ASSET: &str = "helpers/php-extractors";
 
-/// The PHP the program runs on: the oldest the PHP SDK supports (`.decisions/0086-php-sdk-bundled-extensions-alone.md`).
+/// The PHP the program runs on: the oldest the PHP SDK supports (`packages/extractors/sdk-php/README.md`, "Why it is
+/// built this way").
 pub const MINIMUM_PHP: (u64, u64) = (8, 3);
 
 /// The machine's PHP, by name on `PATH`.

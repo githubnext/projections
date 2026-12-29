@@ -408,3 +408,44 @@ def pipeline(options, inputs):
         .unwrap();
     assert_eq!(attribute(operation, "marker"), Some(marked));
 }
+
+#[test]
+fn what_a_script_adds_reads_back_as_written_and_its_data_keeps_any_integer() {
+    let marked = "\u{E000}123";
+    let source = r#"load("@projections/openapi", "openapi")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    marker = inputs["marker"]
+    def add(context):
+        operation = context.declarations(kind = "operation")[0]["id"]
+        context.add({"id": marker, "kind": "marker", "label": marker, "data": {"big": int("1" + "0" * 400)}})
+        context.attribute(operation, marker, "ok")
+    def read(context):
+        added = [entity for entity in context.declarations(kind = "marker")]
+        if added[0]["id"] != marker or context.declaration(marker)["label"] != marker:
+            fail("an added ID or label changed: " + repr(added[0]["id"]))
+    return openapi.defaults(options).after(openapi.OPERATIONS, stage("acme/add", add), stage("acme/read", read))
+"#;
+    let (extraction, _) = scripted(&extend_document(), source, json!({"marker": marked}));
+    let extraction = extraction.unwrap();
+    let added = entity(&extraction, marked);
+    assert_eq!(added["data"]["big"], json!({"exactNumber": format!("1{}", "0".repeat(400))}));
+    // The attribute's name, too, is written as the script gave it.
+    let named: Vec<_> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| attribute(entity, marked))
+        .collect();
+    assert_eq!(named, ["ok"]);
+}
+
+#[test]
+fn data_that_contains_itself_fails_at_its_line() {
+    let (_, cyclic) = first(
+        "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/cycle', cycle))\n\ndef cycle(context):\n    data = []\n    data.append(data)\n    context.add({'id': 'cycle', 'kind': 'cycle', 'label': 'cycle', 'data': {'items': data}})\n",
+    );
+    assert_eq!(located(&cyclic), (Some("extract.star"), Some(10), Some("script/runtime")));
+    assert!(cyclic.message.contains("contains itself"), "{}", cyclic.message);
+}

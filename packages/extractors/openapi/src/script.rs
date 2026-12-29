@@ -16,13 +16,13 @@ use allocative::Allocative;
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Diagnostic, relationship};
 use projections_extractor_starlark::{
-    Binding, Composed, Runtime, builtin_stage, compose, new_pipeline, parsed, to_data, to_json, to_starlark,
+    Binding, Composed, Runtime, builtin_stage, compose, item_to_starlark, new_pipeline, parsed, to_data, to_json, to_starlark,
 };
 use starlark::any::ProvidesStaticType;
 use starlark::environment::{GlobalsBuilder, Methods, MethodsBuilder};
 use starlark::eval::Evaluator;
 use starlark::values::dict::DictRef;
-use starlark::values::list::UnpackList;
+use starlark::values::list::{AllocList, UnpackList};
 use starlark::values::none::{NoneOr, NoneType};
 use starlark::values::{Heap, NoSerialize, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
 use starlark::{starlark_module, starlark_simple_value};
@@ -276,14 +276,14 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let heap = eval.heap();
         let host = host(eval)?;
         let kind = kind.into_option();
-        let entities: Vec<Json> = host
+        let entities: Vec<Value<'v>> = host
             .api
             .entities()
             .into_iter()
             .filter(|entity| kind.is_none_or(|kind| entity["kind"] == kind))
-            .cloned()
+            .map(|entity| item_to_starlark(heap, entity))
             .collect();
-        Ok(to_starlark(heap, &Json::Array(entities)))
+        Ok(heap.alloc(AllocList(entities)))
     }
 
     /// The declaration `id`, as a dict (a copy), or `None`.
@@ -294,8 +294,8 @@ fn context_methods(builder: &mut MethodsBuilder) {
     ) -> anyhow::Result<Value<'v>> {
         let heap = eval.heap();
         let host = host(eval)?;
-        let entity = host.api.entities().into_iter().find(|entity| entity["id"] == id).cloned();
-        Ok(to_starlark(heap, &entity.unwrap_or(Json::Null)))
+        let entity = host.api.entities().into_iter().find(|entity| entity["id"] == id);
+        Ok(item_to_starlark(heap, entity.unwrap_or(&Json::Null)))
     }
 
     /// The object of the document the declaration `id` was read from (an operation, a parameter, a schema, a
@@ -338,9 +338,10 @@ fn context_methods(builder: &mut MethodsBuilder) {
         if name.is_empty() {
             bail!("An attribute's name is a nonempty string");
         }
-        // An attribute's value is data, which holds strings as a parsed document's are.
-        let value = parsed(&Json::from(value));
-        host.api.attribute(id, name, value.as_str().unwrap_or_default());
+        // An attribute is data, which holds strings as a parsed document's are: its name and value both.
+        let (name, value) = (parsed(&Json::from(name)), parsed(&Json::from(value)));
+        host.api
+            .attribute(id, name.as_str().unwrap_or_default(), value.as_str().unwrap_or_default());
         Ok(NoneType)
     }
 
@@ -354,14 +355,23 @@ fn context_methods(builder: &mut MethodsBuilder) {
         eval: &mut Evaluator<'v, '_, '_>,
     ) -> anyhow::Result<NoneType> {
         // Its `data` is free-form data, which the writer writes with its numbers exact; the rest is literal.
-        let data = DictRef::from_value(entity)
-            .and_then(|fields| fields.get_str("data"))
-            .map(|data| to_data(data, "add's entity's data"))
-            .transpose()?;
-        let mut entity = to_json(entity, "add's entity")?;
-        if let (Some(data), Some(fields)) = (data, entity.as_object_mut()) {
-            fields.insert("data".into(), data);
+        let Some(dict) = DictRef::from_value(entity) else {
+            bail!("add takes a dict: {{\"id\": ..., \"kind\": ..., \"label\": ...}}");
+        };
+        let mut fields = serde_json::Map::new();
+        for (key, value) in dict.iter() {
+            let Some(key) = key.unpack_str() else {
+                bail!("add's entity's keys are strings, not {}", key.to_repr());
+            };
+            let field = if key == "data" {
+                to_data(value, "add's entity's data")?
+            } else {
+                to_json(value, &format!("add's entity's {key}"))?
+            };
+            fields.insert(key.to_owned(), field);
         }
+        drop(dict);
+        let mut entity = Json::Object(fields);
         let evidence = script_evidence(eval)?;
         let host = host(eval)?;
         let Some(fields) = entity.as_object_mut() else {

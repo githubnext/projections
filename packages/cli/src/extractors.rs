@@ -47,11 +47,8 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
         "No built-in extractor is registered for {id}"
     );
     let mut argv = vec![runner.executable()?.to_string_lossy().into_owned(), ENTRYPOINT.into(), id.into()];
-    // Said here, where its process's stderr is only recorded, so its process needn't.
-    if deprecation(id).is_some() {
-        say_deprecated(id);
-        argv.push(WARNED.into());
-    }
+    // Said here, where its process's stderr is only recorded; the runner tells the process so ([`name_said`]).
+    say_deprecated(id);
     // The extractor process receives only the declared environment, so this
     // executable tells its own entrypoint where its helpers are.
     if let Some(directory) = crate::assets::collector_override()? {
@@ -64,7 +61,7 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
     Ok(argv)
 }
 
-/// The flag the runner passes a deprecated built-in's process, having said it is deprecated itself.
+/// The flag that tells the entrypoint, run by hand, that its built-in's deprecation was said already.
 pub const WARNED: &str = "--warned";
 
 /// The options of the extractor entrypoint, its own and the CLI's global ones, that take the next argument as their value.
@@ -112,38 +109,17 @@ fn built_in(definition: &Value) -> Option<&str> {
     entrypoint(&command).map(|(_, id)| id)
 }
 
-/// Tells a command that runs a deprecated built-in through this executable's entrypoint that the runner said it's
-/// deprecated ([`warn_deprecated`]), so a failure that replays its stderr doesn't say it twice. Only when its program is
-/// `this` executable, which knows the flag, and then the command runs it by its path: another `projections`, such as an
-/// older release, is left as written.
-pub fn mark_warned(argv: &mut Vec<String>, this: &Path) {
-    let command: Vec<&str> = argv.iter().map(String::as_str).collect();
-    if let Some((_, id)) = entrypoint(&command)
-        && deprecation(id).is_some()
-        && !command.contains(&WARNED)
-        && is_this(command[0], this)
-    {
-        // Last, as [`command`] adds it, so what reports a run reads the ID where the command wrote it; but before a `--`,
-        // after which it would be an argument.
-        let at = argv.iter().position(|argument| argument == "--").unwrap_or(argv.len());
-        argv.insert(at, WARNED.into());
-        // And run this executable by its path, as found: the process may start elsewhere, where a `PATH` entry
-        // relative to its directory finds another `projections`.
-        argv[0] = this.to_string_lossy().into_owned();
-    }
-}
+/// The variable the runner sets, to the built-in's ID, for an extractor process that runs a deprecated built-in, by
+/// name or through the entrypoint, having said it is deprecated itself ([`warn_deprecated`]); the entrypoint then
+/// doesn't say it again, as a failure that replays its stderr would show. A variable, not a flag, so that another
+/// `projections`, such as an older release or a container's, runs as it would without it.
+pub const SAID_VARIABLE: &str = "PROJECTIONS_DEPRECATION_SAID";
 
-/// Whether `program`, a path or a name found on `PATH` (with Windows' executable extensions), is the executable at
-/// `this`.
-fn is_this(program: &str, this: &Path) -> bool {
-    let path = Path::new(program);
-    let found = if path.components().count() > 1 {
-        Some(path.to_path_buf())
-    } else {
-        crate::runtime::which(program)
-    };
-    let canonical = |path: &Path| path.canonicalize().ok();
-    found.is_some_and(|found| canonical(&found).is_some_and(|found| canonical(this) == Some(found)))
+/// Sets [`SAID_VARIABLE`] in `environment` when `definition` runs a deprecated built-in.
+pub fn name_said(definition: &Value, environment: &mut std::collections::BTreeMap<String, String>) {
+    if let Some(id) = built_in(definition).filter(|id| deprecation(id).is_some()) {
+        environment.insert(SAID_VARIABLE.into(), id.into());
+    }
 }
 
 /// Says once per process, when `definition` runs a built-in whose extractor moved to its ecosystem's registry, that
@@ -234,39 +210,21 @@ mod tests {
     }
 
     #[test]
-    fn the_runner_marks_an_entrypoint_command_for_a_deprecated_name_once_and_only_its_own() {
-        let this = std::env::current_exe().unwrap();
-        let program = this.to_string_lossy().into_owned();
-        let marked = |command: &[&str], this: &std::path::Path| {
-            let mut argv: Vec<String> = command.iter().map(|argument| (*argument).to_owned()).collect();
-            super::mark_warned(&mut argv, this);
-            argv
+    fn the_runner_names_a_deprecated_built_in_it_said_for_its_process() {
+        let said = |definition: serde_json::Value| {
+            let mut environment = std::collections::BTreeMap::new();
+            super::name_said(&definition, &mut environment);
+            environment.get(super::SAID_VARIABLE).cloned()
         };
-        // Its program must be named `projections` to be the entrypoint at all; a test binary isn't, so one is made.
-        let directory = tempfile::tempdir().unwrap();
-        let projections = directory.path().join(if cfg!(windows) { "projections.exe" } else { "projections" });
-        std::fs::copy(&this, &projections).unwrap();
-        let own = projections.to_string_lossy().into_owned();
         // Any built-in the ledger lists; none while it lists none.
         if let Some(id) = super::IDS.iter().find(|id| super::deprecation(id).is_some()) {
+            assert_eq!(said(json!({"extractor": id})).as_deref(), Some(*id));
             assert_eq!(
-                marked(&[&own, "-C", "app", "__extract", id], &projections),
-                [own.as_str(), "-C", "app", "__extract", id, "--warned"]
+                said(json!({"extractor": {"command": ["projections", "__extract", id]}})).as_deref(),
+                Some(*id)
             );
-            assert_eq!(
-                marked(&[&own, "__extract", "--warned", id], &projections),
-                [own.as_str(), "__extract", "--warned", id]
-            );
-            assert_eq!(
-                marked(&[&own, "__extract", "--", id], &projections),
-                [own.as_str(), "__extract", "--warned", "--", id]
-            );
-            // Another `projections`, such as an older release, may not know the flag.
-            assert_eq!(marked(&[&own, "__extract", id], &this), [own.as_str(), "__extract", id]);
         }
-        assert_eq!(
-            marked(&[&program, "__extract", "workspace-dependencies"], &this),
-            [program.as_str(), "__extract", "workspace-dependencies"]
-        );
+        assert_eq!(said(json!({"extractor": "workspace-dependencies"})), None);
+        assert_eq!(said(json!({"extractor": {"command": ["node", "extract.mjs"]}})), None);
     }
 }

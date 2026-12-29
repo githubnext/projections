@@ -8,10 +8,15 @@ use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-/// Whether the Ruby check, rather than the check of the programs a built-in runs, finds `program`: the bridge's Ruby,
-/// found outside the checkout and checked for its version ([`need`]).
-pub(crate) fn checks_its_own_ruby(program: &str) -> bool {
-    program == ruby_program::LAUNCHER
+/// The built-ins whose program the Ruby bridge runs. Interim, while the CLI bundles them
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+const BRIDGED: [&str; 1] = ["rails-schema"];
+
+/// Whether the Ruby check, rather than the check of the programs a built-in runs, finds `extractor`'s `program`: a
+/// bridged built-in's Ruby, found outside the checkout and checked for its version ([`need`]). Any other extractor's
+/// `ruby` (a `command-output` command's) is a program like any other.
+pub(crate) fn checks_its_own_ruby(extractor: &str, program: &str) -> bool {
+    BRIDGED.contains(&extractor) && program == ruby_program::LAUNCHER
 }
 
 /// Why the Ruby `definition`'s built-in runs its program with (the project at `project`, in the checkout at `root`)
@@ -22,13 +27,13 @@ pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<St
 
 /// [`need`], with the search path `path`.
 fn unmet(root: &Path, project: &Path, definition: &Value, path: Option<&str>) -> Option<String> {
+    let extractor = definition["extractor"].as_str().unwrap_or_default();
     let runs_ruby = crate::extractors::programs(definition)
         .iter()
-        .any(|program| checks_its_own_ruby(&program.program));
+        .any(|program| checks_its_own_ruby(extractor, &program.program));
     if !runs_ruby {
         return None;
     }
-    let extractor = definition["extractor"].as_str().unwrap_or_default();
     let repositories: Vec<PathBuf> = [root, project]
         .iter()
         .filter_map(|directory| directory.canonicalize().ok())
@@ -117,5 +122,19 @@ mod tests {
         assert_eq!(super::unmet(checkout.path(), checkout.path(), &snapshot, None), None);
         let files = json!({"id": "files", "extractor": "repository-map", "renderer": "graph"});
         assert_eq!(super::unmet(checkout.path(), checkout.path(), &files, None), None);
+    }
+
+    // Another extractor's `ruby` (a command it runs) is checked as any program is, not as the bridge's Ruby.
+    #[cfg(unix)]
+    #[test]
+    fn another_extractors_ruby_is_a_program_like_any_other() {
+        let checkout = tempfile::tempdir().unwrap();
+        let command = json!({"id": "out", "extractor": "command-output", "renderer": "graph",
+            "inputs": {"commands": [{"command": ["ruby", "tools/report.rb"]}]}});
+        let old = ruby("3.2");
+        let path = old.path().to_string_lossy().into_owned();
+        assert_eq!(super::unmet(checkout.path(), checkout.path(), &command, Some(&path)), None);
+        assert!(!super::checks_its_own_ruby("command-output", "ruby"));
+        assert!(super::checks_its_own_ruby("rails-schema", "ruby"));
     }
 }

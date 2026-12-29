@@ -31,14 +31,16 @@ module GitHubNext
         # it when `insensitive` (a trailing `/i`), and within an inline `(?i:…)` group or after `(?i)`, until `(?-i)`
         # or the group's end, as the Rust reader's regular expressions read those flags. There each letter outside a
         # class is its own class, and a class that may hold a character folding to several matches it one for one;
-        # escapes, group headers and counts stay as written, and so does every case-sensitive part.
+        # escapes, group headers and counts stay as written, and so does every case-sensitive part. A `\x` or `\u`
+        # escape is the code point it names throughout (`RegexpTokens.code_points`), so an escaped letter folds as the
+        # letter does.
         def pattern(source, insensitive: true)
           result = +""
           outer = []
           index = 0
           while index < source.length
             length = RegexpTokens.length(source, index)
-            token = source[index, length]
+            token = RegexpTokens.code_points(source[index, length])
             result << (insensitive ? folded(token) : token)
             insensitive = scoped(token, insensitive, outer)
             index += length

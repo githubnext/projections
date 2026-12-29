@@ -364,6 +364,7 @@ mod tests {
                 running: None,
                 result: Some(&result),
                 workspace: None,
+                own: false,
             },
         };
         let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
@@ -398,6 +399,7 @@ mod tests {
                 running: None,
                 result: None,
                 workspace: None,
+                own: false,
             },
         };
         let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();

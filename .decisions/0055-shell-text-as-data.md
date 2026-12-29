@@ -89,22 +89,26 @@ in a summary.
   - Definitions hold argv (`command`, `prepare` steps, a renderer's `build`),
     run directly. A definition may itself run `sh -c`; Projections passes that
     script on and doesn't read it.
-  - On Windows, a bare program name (`elixir`, `npm`) the runner starts (an
-    extractor command, a `prepare` step, a toolchain command, the bare-`python`
-    launcher's interpreter, a renderer build, or the runner's own `git`), and
-    the programs `projections doctor` looks for, is found on `PATH` with its
-    extension, in a pinned order (`.com`, `.exe`, `.bat`, `.cmd`). It is never
-    found in the examined repository, the workspace of the revision it runs on,
-    the directory it runs in or a relative directory, and it starts by its
-    absolute path or not at all. A batch file runs through Rust's own spawning,
-    which starts it with the system's `cmd.exe` and escapes each argument for
-    it. It runs with `NoDefaultCurrentDirectoryInExePath` set and a `PATH`
-    without relative directories or ones in those places, so the bare commands
-    it runs are never found in the working directory or a `PATH` directory
-    inside the repository. A file such a command reaches through a link in a
-    kept directory isn't checked, so `projections doctor`, which runs no
-    repository code, never starts a batch file. Projections never builds that
-    command line.
+  - A program the runner starts by a name without a directory is found by the
+    run's trust, because under `--trust` the repository already runs its own
+    code ([0016](0016-like-a-test-runner.md),
+    [0098](0098-programs-need-trust-per-input.md)). Without `--trust` (built-in
+    extractors, `projections doctor` and explore, the runner's own `git`), on
+    every platform it is never found in a relative directory on `PATH`, the
+    examined repository, the revision's workspace or the directory it runs in,
+    and it starts by its absolute path or not at all; `doctor` asks an
+    interpreter its version from the temporary directory and never starts a
+    batch file. Under `--trust` (custom commands, `prepare` steps, renderer
+    builds) it is the plain `PATH` search, so an in-repository `.venv/bin` or
+    `node_modules/.bin` on `PATH` is found, but never the implicit working
+    directory. On Windows a bare name (`elixir`, `npm`) is found either way with
+    its extension, in a pinned order (`.com`, `.exe`, `.bat`, `.cmd`), never in
+    a relative directory. A batch file runs through Rust's own spawning, which
+    starts it with the system's `cmd.exe` and escapes each argument for it, with
+    `NoDefaultCurrentDirectoryInExePath` set and a `PATH` without relative
+    directories (and without `--trust`, the repository's), so the bare commands
+    it runs are never found in the working directory. Projections never builds
+    that command line.
   - Explore and `init` never read a script's text to propose a command. Scripts
     are proposed by name only, as in #1471.
   - Tests may run a command line on purpose, to check what an SDK says of one.

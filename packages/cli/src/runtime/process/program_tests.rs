@@ -2,7 +2,7 @@
 //! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
 //! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{batch_environment_on, is_bare, located_on, resolve_bare, search};
+use super::{Finding, batch_environment_on, is_bare, located_on, resolve_bare, search};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -98,7 +98,7 @@ fn the_inherited_pathext_never_changes_which_file_a_bare_name_finds() {
     ]);
     let argv = vec!["tool".to_owned()];
     assert_eq!(
-        *resolve_bare(&argv, &environment, &[], true).unwrap(),
+        *resolve_bare(&argv, &environment, Finding::Untrusted(&[]), true).unwrap(),
         [exe.to_string_lossy().into_owned()]
     );
 }
@@ -124,19 +124,42 @@ fn a_program_in_the_repository_or_the_working_directory_is_never_found_and_never
 
     let argv = vec!["tool".to_owned(), "x".to_owned()];
     let environment = |path: &std::ffi::OsString| BTreeMap::from([("Path".to_owned(), path.to_string_lossy().into_owned())]);
-    let found = resolve_bare(&argv, &environment(&search_path), &excluded, true).unwrap();
+    let found = resolve_bare(&argv, &environment(&search_path), Finding::Untrusted(&excluded), true).unwrap();
     assert_eq!(*found, [installed.to_string_lossy().into_owned(), "x".to_owned()]);
     // With only the planted ones, it fails, saying why, rather than leave the name to the system's own lookup.
     let planted_only = path(&[&repository.join("bin"), &working]);
-    let error = resolve_bare(&argv, &environment(&planted_only), &excluded, true).unwrap_err();
+    let error = resolve_bare(&argv, &environment(&planted_only), Finding::Untrusted(&excluded), true).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
     assert!(error.to_string().contains("only inside the examined repository"), "{error}");
     // With none at all, it says that.
-    let error = located_on("absent", Some(&search_path), &excluded, true).unwrap_err();
+    let error = located_on("absent", Some(&search_path), Finding::Untrusted(&excluded), true).unwrap_err();
     assert!(error.to_string().contains("absent isn't on PATH"), "{error}");
-    // Elsewhere than Windows, and for a name with a directory or an extension, the argv is as given.
-    assert_eq!(*resolve_bare(&argv, &environment(&search_path), &excluded, false).unwrap(), *argv);
-    assert_eq!(located_on("tool.cmd", Some(&search_path), &excluded, true).unwrap(), "tool.cmd");
+    // Without --trust, a name with an extension is found outside them too.
+    assert_eq!(
+        located_on("tool.cmd", Some(&search_path), Finding::Untrusted(&excluded), true).unwrap(),
+        installed.to_string_lossy()
+    );
+    // Under --trust, where the repository already runs its own code, the repository's own is found; elsewhere than
+    // Windows, and for a name with an extension, the argv is as given.
+    let in_repository = repository.join("bin").join("tool.exe").to_string_lossy().into_owned();
+    assert_eq!(
+        *resolve_bare(&argv, &environment(&search_path), Finding::Trusted, true).unwrap(),
+        [in_repository, "x".to_owned()]
+    );
+    assert_eq!(
+        *resolve_bare(&argv, &environment(&search_path), Finding::Trusted, false).unwrap(),
+        *argv
+    );
+    assert_eq!(
+        located_on("tool.cmd", Some(&search_path), Finding::Trusted, true).unwrap(),
+        "tool.cmd"
+    );
+    // Never in a relative directory, even then.
+    let error = located_on("tool", Some(&path(&[Path::new("bin")])), Finding::Trusted, true).unwrap_err();
+    assert!(
+        error.to_string().contains("only in a relative directory") || error.to_string().contains("isn't on PATH"),
+        "{error}"
+    );
 }
 
 #[cfg(unix)]

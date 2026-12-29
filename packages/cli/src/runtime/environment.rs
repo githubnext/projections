@@ -179,10 +179,11 @@ impl Runner {
                     .map(|step| step.run[0].clone())
                     .chain(environment.toolchain.iter().map(|command| command[0].clone()))
                     .filter(|program| {
-                        // Found as a step's run finds it: on Windows, never in the checkout.
+                        // Found as a step's run, which is trusted, finds it. A bare Python is asked, so it is found as
+                        // without trust: this report runs no repository code.
                         let path = std::env::var_os("PATH").unwrap_or_default();
                         !super::process::has_directory(program)
-                            && super::spawned(program, &path, &[&root]).is_none()
+                            && super::trusted(program, &path).is_none()
                             && !(crate::python::launches_python(program) && crate::python::find(program, &root).is_some())
                     })
                     .collect::<BTreeSet<_>>()

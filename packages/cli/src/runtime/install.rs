@@ -124,7 +124,6 @@ impl Install {
     pub(super) fn unavailable(
         &self,
         path: Option<&std::ffi::OsStr>,
-        excluded: &[&Path],
         keys: &std::collections::BTreeMap<String, String>,
         records: &crate::environment::Records,
     ) -> Option<String> {
@@ -135,8 +134,8 @@ impl Install {
             .iter()
             .zip(&self.declared)
             .skip_while(|(step, _)| !due(step))
-            // Found as the step's run finds it ([`super::spawned`]): on Windows, never in `excluded` (the repository).
-            .find(|(step, _)| path.is_none_or(|path| super::spawned(&step.run[0], path, excluded).is_none()))
+            // Found as the step's run, which is trusted, finds it ([`super::trusted`]).
+            .find(|(step, _)| path.is_none_or(|path| super::trusted(&step.run[0], path).is_none()))
             .map(|(step, declared)| {
                 let program = Path::new(&step.run[0])
                     .file_stem()

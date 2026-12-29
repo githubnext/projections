@@ -34,7 +34,8 @@ pub(crate) fn is_bare(program: &str) -> bool {
 /// The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
 /// [`WINDOWS_EXTENSIONS`] in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is.
 /// On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe`
-/// (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first. With `excluded` (the examined repository and the
+/// (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the
+/// system's lookup passes over too. With `excluded` (the examined repository and the
 /// directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose
 /// directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and
 /// when one of `excluded` can't be resolved, nothing is found.
@@ -56,6 +57,7 @@ pub(in crate::runtime) fn search(program: &str, path: &std::ffi::OsStr, windows:
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .find(|candidate| {
             candidate.is_file()
+                && (windows || executable(candidate))
                 && !(windows && shadowed(candidate))
                 && roots
                     .as_ref()
@@ -63,11 +65,28 @@ pub(in crate::runtime) fn search(program: &str, path: &std::ffi::OsStr, windows:
         })
 }
 
-/// Whether `file`, found earlier, is still one the runner would start outside `excluded` ([`search`]): a file Rust
-/// would start as it is, whose location is outside `excluded`. Elsewhere than Windows, always.
+/// Whether this process may start `file` by its execute bits, on Unix; elsewhere, always.
+fn executable(file: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        file.metadata().is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = file;
+        true
+    }
+}
+
+/// Whether `file`, found earlier, is still one the runner would start outside `excluded` without `--trust` ([`search`]):
+/// an absolute path to a file Rust would start as it is, whose location is outside `excluded`.
 pub(crate) fn admissible(file: &Path, excluded: &[&Path]) -> bool {
-    !cfg!(windows)
-        || (file.is_absolute() && file.is_file() && !shadowed(file) && roots(excluded).is_some_and(|roots| outside(file, &roots)))
+    file.is_absolute()
+        && file.is_file()
+        && executable(file)
+        && !(cfg!(windows) && shadowed(file))
+        && roots(excluded).is_some_and(|roots| outside(file, &roots))
 }
 
 /// Each of `excluded` as given and with its links resolved, so a path is matched however it's named; `None` when one
@@ -111,60 +130,108 @@ pub(in crate::runtime) fn path_of(environment: &std::collections::BTreeMap<Strin
         .map(|(_, path)| std::ffi::OsString::from(path))
 }
 
-/// The program a process starts for `program`, which runs with the search path `path` and must never run a program in
-/// `excluded` (the examined repository and the directory it runs in): on Windows, a bare name is found on `path` with
-/// its extension, outside `excluded` and relative directories ([`search`]), as an absolute path, and fails, saying why,
-/// when no such file is there, so the system's own lookup never runs; any other name is as given, for the system's
-/// lookup, as before.
-pub(crate) fn located(program: &str, path: Option<&std::ffi::OsStr>, excluded: &[&Path]) -> std::io::Result<String> {
-    located_on(program, path, excluded, cfg!(windows))
+/// Where a program a process runs may be found, by whether the run is trusted.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Finding<'a> {
+    /// Without `--trust` (`projections doctor` and explore, an extraction without it, the runner's own `git`), on every
+    /// platform: never in a relative directory on `PATH` or in one of these (the examined repository, the revision's
+    /// workspace, the directory it runs in), and by its absolute path, so the repository can't choose what runs.
+    Untrusted(&'a [&'a Path]),
+    /// Under `--trust`, where the repository already runs its own code: the plain `PATH` search, so an in-repository
+    /// `.venv/bin` or `node_modules/.bin` on `PATH` is found, but never the directory it runs in unless `PATH` names it.
+    /// On Windows a bare name is found with [`WINDOWS_EXTENSIONS`], never in a relative directory, by its absolute path.
+    Trusted,
+}
+
+impl<'a> Finding<'a> {
+    /// The directories a program is never found in, beside relative ones.
+    pub(crate) fn excluded(self) -> &'a [&'a Path] {
+        match self {
+            Finding::Untrusted(excluded) => excluded,
+            Finding::Trusted => &[],
+        }
+    }
+}
+
+/// Whether `program` is found on a search path rather than started as written: a name with no directory, and on
+/// `windows` no drive (`C:tool`).
+fn on_path(program: &str, windows: bool) -> bool {
+    !program.is_empty() && !has_directory(program) && !(windows && program.contains(':'))
+}
+
+/// The program a process starts for `program`, which runs with the search path `path`, as `finding` allows
+/// ([`Finding`]): found on `path` ([`search`]) as an absolute path, failing, saying why, when no such file is there, so
+/// the system's own lookup never runs. Under `--trust`, only a bare name on Windows is found so; any other is as given,
+/// for the system's lookup, as before.
+pub(crate) fn located(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_>) -> std::io::Result<String> {
+    located_on(program, path, finding, cfg!(windows))
 }
 
 /// [`located`] as `windows` would, or not.
-fn located_on(program: &str, path: Option<&std::ffi::OsStr>, excluded: &[&Path], windows: bool) -> std::io::Result<String> {
-    if !(windows && is_bare(program)) {
+fn located_on(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_>, windows: bool) -> std::io::Result<String> {
+    let searched = match finding {
+        Finding::Untrusted(_) => on_path(program, windows),
+        Finding::Trusted => windows && is_bare(program),
+    };
+    if !searched {
         return Ok(program.to_owned());
     }
     let path = path.unwrap_or_default();
-    if let Some(found) = search(program, path, true, Some(excluded)) {
+    if let Some(found) = search(program, path, windows, Some(finding.excluded())) {
         return Ok(found.to_string_lossy().into_owned());
     }
-    let message = if search(program, path, true, None).is_some() {
-        format!(
-            "{program} is on PATH only inside the examined repository, in the directory it runs in or in a relative directory, which the runner never starts a program from: install it elsewhere on PATH"
-        )
-    } else {
-        format!("{program} isn't on PATH, as {program}.com, .exe, .bat or .cmd")
+    let message = match (search(program, path, windows, None).is_some(), finding) {
+        (true, Finding::Untrusted(_)) => format!(
+            "{program} is on PATH only inside the examined repository, in the directory it runs in or in a relative directory, which the runner never starts a program from without --trust: install it elsewhere on PATH"
+        ),
+        (true, Finding::Trusted) => format!(
+            "{program} is on PATH only in a relative directory, which the runner never starts a program from: name the directory by its absolute path"
+        ),
+        (false, _) if windows && is_bare(program) => format!("{program} isn't on PATH, as {program}.com, .exe, .bat or .cmd"),
+        (false, _) => format!("{program} isn't on PATH"),
     };
     Err(std::io::Error::new(std::io::ErrorKind::NotFound, message))
 }
 
-/// [`search`] for a program a process the runner starts runs, outside `excluded` on Windows ([`located`]); elsewhere
-/// the system's own `PATH` lookup, as before.
+/// [`search`] for a program a process runs without `--trust`, on every platform: outside `excluded` and relative
+/// directories, by its absolute path ([`Finding::Untrusted`]).
 pub(crate) fn spawned(program: &str, path: &std::ffi::OsStr, excluded: &[&Path]) -> Option<PathBuf> {
-    search(program, path, cfg!(windows), cfg!(windows).then_some(excluded))
+    search(program, path, cfg!(windows), Some(excluded))
 }
 
-/// `argv` with its program [`located`] on the `PATH` of `environment`, outside `excluded`.
+/// [`search`] for a program a trusted process runs ([`Finding::Trusted`]): on Windows, a bare name with its extension,
+/// outside relative directories; anything else as the system's own lookup finds it.
+pub(crate) fn trusted(program: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+    if cfg!(windows) && is_bare(program) {
+        search(program, path, true, Some(&[]))
+    } else {
+        search(program, path, cfg!(windows), None)
+    }
+}
+
+/// `argv` with its program [`located`] on the `PATH` of `environment`, as `finding` allows.
 pub(in crate::runtime) fn found_bare<'a>(
     argv: &'a [String],
     environment: &std::collections::BTreeMap<String, String>,
-    excluded: &[&Path],
+    finding: Finding<'_>,
 ) -> std::io::Result<std::borrow::Cow<'a, [String]>> {
-    resolve_bare(argv, environment, excluded, cfg!(windows))
+    resolve_bare(argv, environment, finding, cfg!(windows))
 }
 
 /// [`found_bare`] as `windows` would, or not.
 fn resolve_bare<'a>(
     argv: &'a [String],
     environment: &std::collections::BTreeMap<String, String>,
-    excluded: &[&Path],
+    finding: Finding<'_>,
     windows: bool,
 ) -> std::io::Result<std::borrow::Cow<'a, [String]>> {
-    let Some(program) = argv.first().filter(|program| windows && is_bare(program)) else {
+    let Some(program) = argv.first() else {
         return Ok(std::borrow::Cow::Borrowed(argv));
     };
-    let found = located_on(program, path_of(environment).as_deref(), excluded, windows)?;
+    let found = located_on(program, path_of(environment).as_deref(), finding, windows)?;
+    if found == *program {
+        return Ok(std::borrow::Cow::Borrowed(argv));
+    }
     Ok(std::iter::once(found).chain(argv[1..].iter().cloned()).collect::<Vec<_>>().into())
 }
 

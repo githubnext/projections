@@ -156,15 +156,19 @@ pub fn launches_python(program: &str) -> bool {
 /// `environment`, trying the name as written, then the other name, then the
 /// `py -3` launcher. The same definition then runs on macOS and Linux, where
 /// Python 3 is usually `python3`, and on Windows, where it is usually `python`
-/// or `py`. On Windows, as every program the runner starts, the interpreter is never one in `excluded` (the examined
-/// repository and the directory it runs in) or a relative directory ([`crate::runtime::spawned`]). Any other argv is
-/// returned as it is.
-pub fn launch<'a>(argv: &'a [String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> Result<Cow<'a, [String]>> {
+/// or `py`. As every program the runner starts, the interpreter is found as `finding` allows
+/// ([`crate::runtime::Finding`]): without `--trust`, never in the examined repository, the directory it runs in or a
+/// relative directory. Any other argv is returned as it is.
+pub(crate) fn launch<'a>(
+    argv: &'a [String],
+    environment: &BTreeMap<String, String>,
+    finding: crate::runtime::Finding<'_>,
+) -> Result<Cow<'a, [String]>> {
     let Some(program) = argv.first().filter(|program| launches_python(program)) else {
         return Ok(Cow::Borrowed(argv));
     };
     let path = environment.get("PATH").map(OsString::from).unwrap_or_default();
-    let prefix = interpreter(program, &path, environment, Some(excluded), true).with_context(|| {
+    let prefix = interpreter(program, &path, environment, finding, true).with_context(|| {
         format!(
             "{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; install Python 3 or name the interpreter by its path"
         )
@@ -175,13 +179,19 @@ pub fn launch<'a>(argv: &'a [String], environment: &BTreeMap<String, String>, ex
 /// The Python 3 a bare `program` (see [`launches_python`]) runs as with this
 /// process's own `PATH`, for reports such as `projections doctor`: the
 /// interpreter or launcher's path, and its argument (`-3` for `py`). It is the
-/// one an extraction in the checkout at `root` would run: on Windows, never one
-/// in the checkout or a relative directory ([`crate::runtime::spawned`]). A
+/// one an extraction without `--trust` in the checkout at `root` would run: never
+/// one in the checkout or a relative directory ([`crate::runtime::spawned`]). A
 /// batch-file launcher (a version manager's `python.bat` shim) is never run to
 /// ask its version ([`crate::runtime::runs_as_batch`]), so the first one found
 /// counts without it.
 pub fn find(program: &str, root: &Path) -> Option<Vec<String>> {
-    interpreter(program, &std::env::var_os("PATH")?, &own_environment(), Some(&[root]), false)
+    interpreter(
+        program,
+        &std::env::var_os("PATH")?,
+        &own_environment(),
+        crate::runtime::Finding::Untrusted(&[root]),
+        false,
+    )
 }
 
 /// This process's `PATH` and `SystemRoot`, which a launcher needs to start, for reports such as `projections doctor`.
@@ -192,16 +202,20 @@ fn own_environment() -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The argv prefix that runs Python 3 for `program` on `path`, outside `excluded` when the runner starts it (else as
-/// `which_in` finds it, for reports), remembered for the life of the process. Unless `batch`, a batch-file launcher is
-/// taken as it is found, without running it to ask its version.
+/// The argv prefix that runs Python 3 for `program` on `path`, found as `finding` allows, by its absolute path,
+/// remembered for the life of the process. Unless `batch`, a batch-file launcher is taken as it is found, without
+/// running it to ask its version.
 fn interpreter(
     program: &str,
     path: &OsStr,
     environment: &BTreeMap<String, String>,
-    excluded: Option<&[&Path]>,
+    finding: crate::runtime::Finding<'_>,
     batch: bool,
 ) -> Option<Vec<String>> {
+    let excluded = match finding {
+        crate::runtime::Finding::Untrusted(excluded) => Some(excluded),
+        crate::runtime::Finding::Trusted => None,
+    };
     type Found = Mutex<HashMap<(String, OsString, Option<Vec<PathBuf>>, bool), Option<Vec<String>>>>;
     static FOUND: OnceLock<Found> = OnceLock::new();
     let key = (
@@ -232,13 +246,13 @@ fn interpreter(
         .find_map(|(name, argument)| {
             let executable = match excluded {
                 Some(excluded) => crate::runtime::spawned(name, path, excluded)?,
-                None => crate::runtime::which_in(name, path)?,
+                None => std::path::absolute(crate::runtime::trusted(name, path)?).ok()?,
             };
             let prefix: Vec<String> = std::iter::once(executable.to_string_lossy().into_owned())
                 .chain(argument.map(str::to_owned))
                 .collect();
             let unasked = !batch && crate::runtime::runs_as_batch(&prefix[0]);
-            (unasked || is_python3(&prefix, environment, excluded.unwrap_or_default())).then_some(prefix)
+            (unasked || is_python3(&prefix, environment, finding.excluded())).then_some(prefix)
         });
     FOUND
         .get_or_init(Found::default)
@@ -259,8 +273,8 @@ fn is_python3(prefix: &[String], environment: &BTreeMap<String, String>, exclude
 
 /// The version an interpreter `prefix` (as [`find`] returns it, or an interpreter's path) reports with this process's
 /// `PATH`, as it prints it (`Python 3.12.3`), remembered for the life of the process; `None` when it doesn't run, or is
-/// a batch-file launcher, which a report never runs ([`crate::runtime::runs_as_batch`]). On Windows, nothing it starts
-/// is found in `excluded` (the checkout and the project) either ([`reported_version`]).
+/// a batch-file launcher, which a report never runs ([`crate::runtime::runs_as_batch`]), or isn't named by its absolute
+/// path ([`reported_version`]).
 pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
     type Reported = Mutex<HashMap<(Vec<String>, Vec<PathBuf>), Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
@@ -280,19 +294,20 @@ pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
     reported
 }
 
-/// What `prefix --version` prints on stdout, trimmed, when it exits successfully within a few seconds. On Windows it runs
-/// in the temporary directory, never the checkout, and a batch-file launcher (a version manager's `python.bat` shim)
-/// runs without that directory or one in `excluded` on its own search ([`crate::runtime::batch_environment`]). Elsewhere
-/// it runs where this process does, so an interpreter found through a relative `PATH` entry still starts.
+/// What `prefix --version` prints on stdout, trimmed, when it exits successfully within a few seconds; `None` for a
+/// `prefix` whose program isn't an absolute path, which every lookup here gives. It runs in the temporary directory,
+/// never the checkout, so a version manager's shim never reads the repository's version file (`.python-version`,
+/// `.tool-versions`), and a batch-file launcher (a `python.bat` shim) runs without that directory or one in `excluded`
+/// on its own search ([`crate::runtime::batch_environment`]).
 fn reported_version(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> Option<String> {
-    let temporary = std::env::temp_dir();
-    let mut command = Command::new(&prefix[0]);
-    let mut excluded = excluded.to_vec();
-    if cfg!(windows) {
-        command.current_dir(&temporary);
-        excluded.push(&temporary);
+    if !Path::new(&prefix[0]).is_absolute() {
+        return None;
     }
-    let Ok(mut child) = command
+    let temporary = std::env::temp_dir();
+    let mut excluded = excluded.to_vec();
+    excluded.push(&temporary);
+    let Ok(mut child) = Command::new(&prefix[0])
+        .current_dir(&temporary)
         .args(&prefix[1..])
         .arg("--version")
         .env_clear()

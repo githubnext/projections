@@ -24,7 +24,7 @@ mod permitted;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
 pub(super) use program::has_directory;
-pub(crate) use program::{admissible, batch_environment, is_bare, located, runs_as_batch, spawned};
+pub(crate) use program::{Finding, admissible, batch_environment, is_bare, located, runs_as_batch, spawned, trusted};
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -53,6 +53,8 @@ pub(super) struct Bounds<'a> {
     /// The root of the revision's workspace the process runs in, when that isn't the checkout: on Windows, a bare
     /// program is never found there either.
     pub(super) workspace: Option<&'a Path>,
+    /// Whether the process is the runner's own (its `git`), found as without `--trust` whatever the run's trust.
+    pub(super) own: bool,
 }
 
 impl Bounds<'_> {
@@ -66,6 +68,7 @@ impl Bounds<'_> {
             running: None,
             result: None,
             workspace: None,
+            own: false,
         }
     }
 }
@@ -126,6 +129,16 @@ impl Runner {
         Ok(ProcessOutput { stdout, stderr, printed })
     }
 
+    /// How a process this runner starts finds its program: as under `--trust` when the run has it and the process isn't
+    /// the runner's `own`, else never in `excluded` ([`Finding`]).
+    fn finding<'a>(&self, excluded: &'a [&'a Path], own: bool) -> Finding<'a> {
+        if self.trust && !own {
+            Finding::Trusted
+        } else {
+            Finding::Untrusted(excluded)
+        }
+    }
+
     fn run_bytes(
         &self,
         argv: &[String],
@@ -135,7 +148,11 @@ impl Runner {
         environment: &BTreeMap<String, String>,
         maximum: usize,
     ) -> Result<(Vec<u8>, Vec<u8>)> {
-        self.run_within(argv, cwd, input, timeout_ms, environment, &Bounds::stdout(maximum))
+        let bounds = Bounds {
+            own: true,
+            ..Bounds::stdout(maximum)
+        };
+        self.run_within(argv, cwd, input, timeout_ms, environment, &bounds)
             .map(|(stdout, stderr, _)| (stdout, stderr))
     }
 
@@ -158,13 +175,13 @@ impl Runner {
             !argv.is_empty() && !argv[0].is_empty() && argv.iter().all(|part| !part.contains('\0')),
             "Invalid executable argv"
         );
-        // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
-        // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
+        // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called, and any other
+        // name without a directory is found on PATH as the run's trust allows ([`Finding`]). The runner's own `git`
+        // is found as without trust, even before the checkout's root is known.
         let excluded: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
-        // The runner's own `git` too, even before the checkout's root is known: it is found outside the directory it
-        // runs in, and outside every relative directory on PATH.
-        let launched = crate::python::launch(argv, environment, &excluded)?;
-        let found = program::found_bare(&launched, environment, &excluded).map_err(|error| super::StartFailure {
+        let finding = self.finding(&excluded, bounds.own);
+        let launched = crate::python::launch(argv, environment, finding)?;
+        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;
@@ -180,7 +197,7 @@ impl Runner {
             .current_dir(cwd)
             .env_clear()
             .envs(environment)
-            .envs(batch_environment(&argv[0], environment, &excluded))
+            .envs(batch_environment(&argv[0], environment, finding.excluded()))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -307,11 +324,11 @@ impl Runner {
             "Invalid argv"
         );
         let file = Arc::new(Mutex::new((fs::File::create(log)?, 0u64)));
-        // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
-        // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
+        // As for an extractor ([`Runner::run_within`]).
         let excluded: [&Path; 3] = [&self.repo, workspace, cwd];
-        let launched = crate::python::launch(argv, environment, &excluded)?;
-        let found = program::found_bare(&launched, environment, &excluded).map_err(|error| super::StartFailure {
+        let finding = self.finding(&excluded, false);
+        let launched = crate::python::launch(argv, environment, finding)?;
+        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;
@@ -323,7 +340,7 @@ impl Runner {
             .current_dir(cwd)
             .env_clear()
             .envs(environment)
-            .envs(batch_environment(&argv[0], environment, &excluded))
+            .envs(batch_environment(&argv[0], environment, finding.excluded()))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

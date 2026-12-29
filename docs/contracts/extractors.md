@@ -218,23 +218,23 @@ it tries the name as written, then the other name, and finally the Windows
 `py -3` launcher, running the first one that reports Python 3. That way
 `["python3", "extract.py"]` works on macOS, Linux, and Windows machines that
 only have `python` or `py`, while skipping a `python` that points to Python 2.
-On Windows, any other bare program name (no directory or extension, such as
-`npm`) is found on the command's `PATH` with its extension, trying `.com`,
-`.exe`, `.bat` and `.cmd` in that order, so `elixir.bat` or `npm.cmd` runs by
-the name a definition gives it on every platform. The search passes over
-relative directories on `PATH`, the examined repository, the revision's
-workspace and the directory the command runs in, and when no other file matches,
-the command doesn't start. The same holds for the interpreter a bare `python3`
-or `python` finds, `prepare` steps and renderer builds. A batch file runs
-through Rust's own spawning, which starts it with `cmd.exe` and escapes each
-argument for it. It runs with `NoDefaultCurrentDirectoryInExePath` set and a
-`PATH` without relative directories or ones in the repository, so the commands
-it runs by a bare name (an npm shim's `node`) are never found in the directory
-it runs in or a `PATH` directory in the repository; a file they reach through a
-link elsewhere isn't checked, so `projections doctor`, which runs no repository
-code, never starts a batch file. Any other program—including an explicit path
-like `.venv/bin/python` or a name with an extension—runs as written, and
-commands inside a container (`--isolation container`) always run as written.
+Any other program is found on `PATH` by the run's trust. Under `--trust`, where
+the repository already runs its own code (custom commands, `prepare` steps,
+renderer builds), it is the plain `PATH` search, so an activated `.venv/bin` or
+`node_modules/.bin` in the repository is found, but never the directory the
+command runs in unless `PATH` names it. Without `--trust` (built-ins,
+`projections doctor`, the runner's own `git`), a name without a directory is
+found on every platform outside relative `PATH` directories, the examined
+repository, the revision's workspace and the command's directory, by its
+absolute path, or the command doesn't start. On Windows a bare name such as
+`npm` is found either way with `.com`, `.exe`, `.bat` and `.cmd` in that order,
+never in a relative directory. A bare `python3` or `python`'s interpreter is
+found the same way; `doctor` asks it its version from the temporary directory,
+and never runs a batch file. A batch file runs through Rust's spawning, which
+escapes each argument for `cmd.exe`, with `NoDefaultCurrentDirectoryInExePath`
+set and relative directories (and without trust, the repository's) left off its
+`PATH`. An explicit path like `.venv/bin/python` runs as written, and commands
+inside a container (`--isolation container`) always run as written.
 
 Extractors may spawn child tools such as a language compiler. Those children
 remain under the extractor's supervision—a single process group on Unix or a Job

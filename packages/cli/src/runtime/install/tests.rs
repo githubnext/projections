@@ -117,23 +117,21 @@ fn a_generated_step_names_its_package_manager_bare_for_its_run_to_find() {
 
 #[test]
 #[cfg(windows)]
-fn a_package_manager_only_the_repository_holds_is_unavailable() {
+fn a_package_manager_in_the_repository_on_path_is_available_but_one_in_a_relative_directory_isnt() {
     let files = [("package-lock.json", "{}"), ("index.ts", "")];
     let definition = json!({"extractor": "typescript-public-api", "inputs": {"entrypoints": ["index.ts"]}});
     let install = install(&files, definition, &["package-lock.json"]).unwrap();
     let repository = tempfile::tempdir().unwrap();
-    let machine = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(repository.path().join("bin")).unwrap();
     std::fs::write(repository.path().join("bin").join("npm.cmd"), "").unwrap();
     let state = tempfile::tempdir().unwrap();
     let records = crate::environment::Records::new(state.path().to_path_buf());
     let keys = std::collections::BTreeMap::from([(install.environment.prepare[0].id.clone(), "new".to_owned())]);
-    let planted = std::env::join_paths([repository.path().join("bin")]).unwrap();
-    let excluded: [&Path; 1] = [repository.path()];
-    assert!(install.unavailable(Some(&planted), &excluded, &keys, &records).is_some());
-    std::fs::write(machine.path().join("npm.cmd"), "").unwrap();
-    let both = std::env::join_paths([repository.path().join("bin"), machine.path().to_path_buf()]).unwrap();
-    assert_eq!(install.unavailable(Some(&both), &excluded, &keys, &records), None);
+    // An install runs under --trust, where the repository already runs its own code.
+    let inside = std::env::join_paths([repository.path().join("bin")]).unwrap();
+    assert_eq!(install.unavailable(Some(&inside), &keys, &records), None);
+    let relative = std::ffi::OsString::from("bin");
+    assert!(install.unavailable(Some(&relative), &keys, &records).is_some());
 }
 
 #[test]
@@ -168,12 +166,17 @@ fn every_step_from_the_first_due_one_needs_its_package_manager() {
     .unwrap();
     let records = crate::environment::Records::new(state.path().to_path_buf());
     let bin = tempfile::tempdir().unwrap();
-    std::fs::write(bin.path().join("npm"), "").unwrap();
+    let executable = |name: &str| {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(bin.path().join(name), "").unwrap();
+        std::fs::set_permissions(bin.path().join(name), std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    executable("npm");
     // `yarn` is current, but runs after `npm`, which is due: it needs yarn, which isn't there.
-    let missing = install.unavailable(Some(bin.path().as_os_str()), &[], &keys, &records).unwrap();
+    let missing = install.unavailable(Some(bin.path().as_os_str()), &keys, &records).unwrap();
     assert!(missing.contains("yarn"), "{missing}");
-    std::fs::write(bin.path().join("yarn"), "").unwrap();
-    assert_eq!(install.unavailable(Some(bin.path().as_os_str()), &[], &keys, &records), None);
+    executable("yarn");
+    assert_eq!(install.unavailable(Some(bin.path().as_os_str()), &keys, &records), None);
 }
 
 /// A root workspace install that runs after a nested one may rewrite the nested `node_modules`: only the last

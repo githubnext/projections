@@ -13,11 +13,11 @@ pub(super) fn kill_forcefully(pid: u32) {
     kill(pid);
 }
 
-/// The program `name` names, found as the runner finds any program it starts ([`crate::runtime::located`]): on Windows
-/// a bare `npm` or `pnpm`, a `.cmd` script, is found on `path` with its extension, never in `excluded` (the repository
-/// and the build's directory) or a relative directory.
-pub(crate) fn program(name: &str, path: Option<&std::ffi::OsStr>, excluded: &[&std::path::Path]) -> std::io::Result<String> {
-    crate::runtime::located(name, path, excluded)
+/// The program `name` names, found as the runner finds any program a trusted run starts (a build is repository code,
+/// which runs only under `--trust`; [`crate::runtime::Finding::Trusted`]): on Windows a bare `npm` or `pnpm`, a `.cmd`
+/// script, is found on `path` with its extension, never in a relative directory.
+pub(crate) fn program(name: &str, path: Option<&std::ffi::OsStr>) -> std::io::Result<String> {
+    crate::runtime::located(name, path, crate::runtime::Finding::Trusted)
 }
 
 pub(super) fn kill(pid: u32) {
@@ -41,17 +41,18 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn a_builds_bare_program_is_found_as_the_runner_finds_any_never_in_the_repository() {
+    fn a_builds_bare_program_is_found_on_path_with_its_extension_in_the_repository_too() {
         let scratch = tempfile::tempdir().unwrap();
         let (root, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
-        fs::create_dir_all(root.join("bin")).unwrap();
+        fs::create_dir_all(root.join("node_modules").join(".bin")).unwrap();
         fs::create_dir_all(&machine).unwrap();
-        fs::write(root.join("bin").join("npm.cmd"), "").unwrap();
+        fs::write(root.join("node_modules").join(".bin").join("npm.cmd"), "").unwrap();
         fs::write(machine.join("npm.cmd"), "").unwrap();
-        let both = std::env::join_paths([root.join("bin"), machine.clone()]).unwrap();
-        let found = program("npm", Some(&both), &[&root]).unwrap();
-        assert_eq!(found, machine.join("npm.cmd").to_string_lossy());
-        let planted = std::env::join_paths([root.join("bin")]).unwrap();
-        assert!(program("npm", Some(&planted), &[&root]).is_err());
+        // A build is trusted: the repository's own `node_modules\.bin` on PATH is found first.
+        let both = std::env::join_paths([root.join("node_modules").join(".bin"), machine.clone()]).unwrap();
+        let found = program("npm", Some(&both)).unwrap();
+        assert_eq!(found, root.join("node_modules").join(".bin").join("npm.cmd").to_string_lossy());
+        // Never a relative directory.
+        assert!(program("npm", Some(std::ffi::OsStr::new("node_modules"))).is_err());
     }
 }

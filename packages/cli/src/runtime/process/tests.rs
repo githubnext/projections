@@ -54,6 +54,7 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         running: None,
         result: None,
         workspace: None,
+        own: false,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)

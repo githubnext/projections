@@ -151,6 +151,10 @@ fn cases() -> Vec<(&'static str, Value)> {
             with(json!({"zeta": 1, "beta": 2, "Alpha": 3})),
         ),
         (
+            "the-first-unknown-field-in-code-point-order-not-utf-16-order",
+            with(json!({"\u{10000}": 1, "\u{FF61}": 2})),
+        ),
+        (
             "an-entity-with-an-unknown-field",
             with_entity(json!({"owner": "platform"}), json!({})),
         ),
@@ -182,6 +186,14 @@ fn cases() -> Vec<(&'static str, Value)> {
         (
             "a-number-beyond-the-safe-integers-before-an-unknown-field",
             located(json!({"line": MAX_SAFE_INTEGER + 1}), json!({"zeta": 1})),
+        ),
+        (
+            "a-number-in-data-beyond-the-safe-integers-is-written-exactly",
+            with_entity(json!({"data": {"size": MAX_SAFE_INTEGER + 1}}), json!({})),
+        ),
+        (
+            "a-number-in-metadata-beyond-the-safe-integers-is-written-exactly",
+            with(json!({"metadata": {"count": -MAX_SAFE_INTEGER - 1}})),
         ),
         // Nesting.
         ("nesting-of-51-levels", nesting(MAX_DEPTH + 1, false)),
@@ -275,10 +287,66 @@ fn cases() -> Vec<(&'static str, Value)> {
     ]
 }
 
-/// The Engine's first diagnostic for `extraction`, read from its JSON text as the runner reads one: `None` when it is
-/// well formed.
-fn engine(extraction: &Value) -> Option<Diagnostic> {
-    let text = serde_json::to_string(extraction).expect("a value serializes");
+/// The document fields each case writes first, in this order, so that its unknown fields are in neither code point nor
+/// UTF-16 order as a harness receives them. Every other field follows, in code point order.
+const FIRST_FIELDS: &[(&str, &[&str])] = &[
+    ("the-first-unknown-field-in-code-point-order", &["zeta", "beta", "Alpha"]),
+    (
+        "the-first-unknown-field-in-code-point-order-not-utf-16-order",
+        // U+10000 comes first in UTF-16 order (its high surrogate, 0xD800, is below 0xFF61), U+FF61 in code point order.
+        &["\u{10000}", "\u{FF61}"],
+    ),
+];
+
+/// `extraction`'s JSON text, with the case's [`FIRST_FIELDS`] first.
+fn text(id: &str, extraction: &Value) -> String {
+    let first = FIRST_FIELDS
+        .iter()
+        .find(|(case, _)| *case == id)
+        .map_or(&[][..], |(_, fields)| *fields);
+    let fields = extraction.as_object().expect("an extraction is an object");
+    let rest = fields.keys().map(String::as_str).filter(|key| !first.contains(key));
+    let members: Vec<String> = first
+        .iter()
+        .copied()
+        .chain(rest)
+        .map(|key| format!("{}:{}", json!(key), fields[key]))
+        .collect();
+    format!("{{{}}}", members.join(","))
+}
+
+/// `value` as an SDK writes it: each integer past the safe integers in free-form data, an item's `data` or the
+/// `metadata`, written exactly, `{"exactNumber": "<its text>"}` (decision 0064).
+fn written(extraction: &Value) -> Value {
+    fn exact(value: &mut Value) {
+        match value {
+            // An integer past the safe integers; JSON reads one too large for an i64 as a u64.
+            Value::Number(number)
+                if number
+                    .as_i64()
+                    .map_or(number.is_u64(), |integer| integer.unsigned_abs() > MAX_SAFE_INTEGER as u64) =>
+            {
+                *value = json!({"exactNumber": number.to_string()});
+            }
+            Value::Array(values) => values.iter_mut().for_each(exact),
+            Value::Object(fields) => fields.values_mut().for_each(exact),
+            _ => {}
+        }
+    }
+    let mut written = extraction.clone();
+    for collection in ["entities", "relationships"] {
+        for item in written[collection].as_array_mut().into_iter().flatten() {
+            item.get_mut("data").into_iter().for_each(exact);
+        }
+    }
+    written.get_mut("metadata").into_iter().for_each(exact);
+    written
+}
+
+/// The Engine's first diagnostic for the case `id`'s extraction, as an SDK writes it, read from its JSON text as the
+/// runner reads one: `None` when it is well formed.
+fn engine(id: &str, extraction: &Value) -> Option<Diagnostic> {
+    let text = text(id, &written(extraction));
     let failure = match parse_json(&text) {
         Ok(value) => normalize(&value, "").err()?,
         Err(failure) => failure,
@@ -364,7 +432,7 @@ fn message(diagnostic: &Diagnostic, extraction: &Value) -> String {
 
 /// One case as the fixture holds it.
 fn case(id: &str, extraction: Value) -> Value {
-    match engine(&extraction) {
+    match engine(id, &extraction) {
         None => json!({"id": id, "extraction": extraction, "expected": {"wellFormed": true}}),
         Some(diagnostic) => {
             let error = message(&diagnostic, &extraction);
@@ -377,7 +445,11 @@ fn case(id: &str, extraction: Value) -> Value {
 fn fixture() -> String {
     let lines: Vec<String> = cases()
         .into_iter()
-        .map(|(id, extraction)| format!("    {}", case(id, extraction)))
+        .map(|(id, extraction)| {
+            // The extraction as the case writes it, its first fields first.
+            let line = case(id, extraction.clone()).to_string();
+            format!("    {}", line.replacen(&extraction.to_string(), &text(id, &extraction), 1))
+        })
         .collect();
     let description = "The well-formed family of the extractor SDK conformance suite: an extraction (`extraction`) read as the \
         SDK's harness reads one, checked against the structure every harness promises: its fields and its items' fields, \

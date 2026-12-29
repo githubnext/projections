@@ -11,7 +11,7 @@ type Stage = pipeline::Stage<Plain<Vec<String>>>;
 /// How many characters of what a failed tool wrote a failures case's `quote` keeps.
 const QUOTED_CHARS: usize = 60;
 type Pipeline = pipeline::Pipeline<Plain<Vec<String>>>;
-use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with, testing};
+use projections_extractor_sdk::{Context, Diagnostic, Summaries, contract, fail, schema, serve, serve_with};
 use serde_json::{Map, Value, json};
 use std::cell::RefCell;
 use std::io::{Read, Write};

@@ -165,8 +165,10 @@ export type {
   EmbeddingAnnotation,
   EmbeddingCapability,
   EmbeddingRect,
+  EmbeddingThemeColorKey,
+  EmbeddingThemeColors,
 } from './embedding/protocol.js'
-export {embeddingTheme, embeddingThemeTokens} from './embedding/theme.js'
+export {embeddingTheme, embeddingThemeColors, embeddingThemeTokens} from './embedding/theme.js'
 export type {EmbeddingTheme} from './embedding/theme.js'
 export * as embeddingLimits from './embedding/constants.js'
 export type {ProjectionStageProps} from './stage.js'
@@ -241,7 +243,7 @@ export type {ThemeSeed, ThemeSeedColors, ThemeSeedResult} from './theme-seed.js'
 export {githubThemeSeed, githubThemeTokens} from './github-theme.js'
 export {builtInThemeNames, builtInThemes, isBuiltInThemeName} from './built-in-themes.js'
 export type {BuiltInTheme, BuiltInThemeName} from './built-in-themes.js'
-export {builtInThemeTokens, parseThemeChoiceText, themeChoiceModes} from './theme-choice.js'
+export {builtInThemeTokens, parseThemeChoiceText, themeChoiceFamilies, themeChoiceModes} from './theme-choice.js'
 export type {ThemeChoice, ThemeChoiceModes, ThemeChoiceResult} from './theme-choice.js'
 export {
   rendererContentSecurityPolicy,

@@ -103,8 +103,9 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
 
 ## Implications
 
-- Each ecosystem, its built-ins, its library and namespace, where the library
-  publishes, the runtime the program runs with, and where the CLI embeds it:
+- Each ecosystem the CLI still bundles, its built-ins, its library and
+  namespace, where the library publishes, the runtime the program runs with, and
+  where the CLI embeds it:
   - **Python**: `django-schema`, `django-migrations` and `python-public-api`;
     `githubnext-projections-django` (`projections_django`) and
     `githubnext-projections-python` (`projections_python`); PyPI; Python 3.9 or

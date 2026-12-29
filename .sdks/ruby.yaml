@@ -6,6 +6,7 @@ title: Ruby
 root: packages/extractors/sdk-ruby
 packages: [packages/extractors/sdk-ruby/lib]
 published: githubnext-projections
+manifest: packages/extractors/sdk-ruby/lib/githubnext/projections/version.rb
 driver:
   run: {argv: [ruby, packages/extractors/sdk-ruby/conformance/driver.rb]}
 tiers: [core]

@@ -37,6 +37,18 @@ class FailureSummaryTest < Minitest::Test
     end
   end
 
+  def test_a_command_line_kernel_system_ran_is_never_shared_when_its_message_grew_after_a_wrapper_quoted_it
+    error = begin
+      system("exit 3 # s3cr3t-token", exception: true)
+    rescue RuntimeError => failed
+      failed
+    end
+    wrapper = raised("Cannot fetch: #{error.message}", error)
+    error.message << " (retried)"
+
+    assert_equal "Cannot fetch: A command exited with exit code 3", Summary.of(wrapper, :messages)
+  end
+
   def test_shared_messages_say_each_once_outermost_first
     error = raised("Cannot read the schema: the file is empty", raised("the file is empty"))
 

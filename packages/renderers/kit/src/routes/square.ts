@@ -7,7 +7,7 @@
  */
 import type {Point} from '../edge-arrows.js'
 import {roundedSpline} from '../layout/geometry.js'
-import {interpolateSpline, type Spline} from '../splines.js'
+import type {Spline} from '../splines.js'
 import {smoothRoute} from './smooth.js'
 import {axisOf, courseOf, draws, unit} from './course.js'
 import {endsWithLeadIn, squareSpline} from './square-drawing.js'
@@ -27,10 +27,7 @@ export interface SquareRoute {
   draw: (corners: readonly Point[], lead?: number) => Spline
   /** How long the arrowhead's straight lead-in at its end is: the kit's `arrowHeadReach`, or none. */
   lead: number
-  /**
-   * Which of the kit's drawings (`smoothRoute` or `roundedSpline`) draws the route itself at rest, or `blended` for a
-   * frame of a move between two routes drawn differently (`drawBetween`).
-   */
+  /** Which of the kit's drawings (`smoothRoute` or `roundedSpline`) draws the route itself at rest. */
   drawing: string
 }
 
@@ -91,13 +88,6 @@ function readSquare(route: Spline): SquareRoute | undefined {
   return undefined
 }
 
-/**
- * What a frame blended from two drawings (`drawBetween`) is drawn with: that blend, as far through as its frame was. A
- * move that starts from such a frame (one that reverses a move under way) blends it into where it goes, rather than
- * holding the blend and landing on the route at rest only at its end.
- */
-const blendedDrawing = 'blended'
-
 /** The drawings that draw a narrow jog as one gentle wave (`smoothRoute`), whose moving frames draw it so too. */
 const waving = new Set(['smooth', 'smooth-unled'])
 
@@ -134,14 +124,12 @@ function squareOf(
 
 /**
  * A frame `mix` of the way through a move from square route `a` to square route `b`, its corners where they are now
- * (`corners`): drawn as both draw their jogs at rest when they draw them alike (`drawAs`), the arrowhead's lead-in
- * growing or shrinking with the move, else `a`'s frame blended into `b`'s (always, from or to a frame that was itself
- * blended), so the move leaves as `a` rests and lands as `b` does.
+ * (`corners`), the arrowhead's lead-in growing or shrinking with the move: its jogs drawn as both routes draw them at rest
+ * when they draw them alike (`drawAs`), so the move leaves as `a` rests and lands as `b` does; else the kit's standard
+ * way, every jog in quarter turns.
  */
 export function drawBetween(a: SquareRoute, b: SquareRoute, corners: readonly Point[], mix: number): Spline {
   const lead = a.lead + (b.lead - a.lead) * mix
-  const blended = a.drawing === blendedDrawing || b.drawing === blendedDrawing
-  if (!blended && waving.has(a.drawing) === waving.has(b.drawing)) return a.draw(corners, lead)
-  const blend = (moved: readonly Point[]) => interpolateSpline(a.draw(moved), b.draw(moved), mix)
-  return squareOf(corners, blendedDrawing, lead, blend).draw(corners)
+  if (waving.has(a.drawing) === waving.has(b.drawing)) return a.draw(corners, lead)
+  return squareOf(corners, 'standard', lead, (moved, at) => drawAs('standard', moved, at)).draw(corners)
 }

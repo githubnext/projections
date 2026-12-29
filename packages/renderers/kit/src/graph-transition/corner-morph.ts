@@ -94,8 +94,7 @@ export function cornerMorphs(a: Spline, b: Spline): RouteMorphing[] {
     found.push({
       at: (mix: number) => {
         if (mix <= 0) return a
-        // Drawn as both routes rest, or the one's drawing blended into the other's (its lead-in with it): the same
-        // whichever way the move runs.
+        // Drawn as both routes rest, its lead-in growing or shrinking with the move: the same whichever way it runs.
         return mix >= 1 ? b : drawBetween(squareA, squareB, at(mix), mix)
       },
       travel,

@@ -392,12 +392,16 @@ module GitHubNext
           raise ExtractorFailedError, Messages.say(:result_too_large, bytes: text.bytesize, maxBytes: target[:max_bytes])
         end
 
-        @written = true
+        # Stdout is claimed before it's written, since bytes may reach it before a failure and a report can't follow
+        # them. A result file is published whole or not at all, so it's claimed once it is: a failure to publish it
+        # leaves the file to the failure report.
+        @written = true unless target
         Publishing.publish(target, text, io)
+        @written = true
         finished
       end
 
-      # Whether `write` published the extraction.
+      # Whether `write` published the extraction, or began writing it to stdout.
       def written?
         @written
       end

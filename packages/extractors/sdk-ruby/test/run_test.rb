@@ -74,6 +74,25 @@ class RunTest < Minitest::Test
     end
   end
 
+  def test_a_result_file_that_could_not_be_published_is_left_to_the_failure_report
+    Dir.mktmpdir do |results|
+      file = File.join(results, "extraction.json")
+      # A folder that isn't empty where the file goes: the rename onto it fails.
+      FileUtils.mkdir_p(File.join(file, "taken"))
+      request = Fixtures.request(@root, result: {"file" => file, "maxBytes" => 1000})
+
+      assert_raises(SystemCallError) { request.write({}) }
+      refute_predicate request, :written?
+      assert_equal ["extraction.json"], Dir.children(results)
+
+      FileUtils.remove_entry(file)
+      request.write({})
+
+      assert_predicate request, :written?
+      assert_equal "graph/v0", Projections::Json.parse(File.read(file))["schema"]
+    end
+  end
+
   def test_an_extraction_written_twice_fails
     status, stdout, = Fixtures.run(@root) do |request|
       request.write({}, StringIO.new)

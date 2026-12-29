@@ -3331,7 +3331,7 @@
   },
   "packages/renderers/kit/browser/invariants/frame.ts": {
     "@typescript-eslint/no-non-null-assertion": {
-      "count": 24
+      "count": 20
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 4

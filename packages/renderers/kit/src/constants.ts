@@ -402,6 +402,9 @@ export const glideKeyframes = 24
 /** The fewest frames a renderer's own view change is drawn in: a slow frame advances it by at most this share of it. */
 export const viewMorphLeastFrames = 8
 
+/** Layout units a view change carries a card for it to be moving (`movingCards`): less is rounding. */
+export const movingCardLeast = 0.5
+
 // graph-transition/collisions.ts
 
 /** How far two boxes may overlap, in layout units, before they collide: touching faces don't. */

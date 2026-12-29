@@ -1,7 +1,7 @@
 import {expect, test, type Frame, type Page} from '@playwright/test'
 import {openStage} from '@githubnext/projections-renderer-testing/playwright'
 import type {FilterPayload} from '@githubnext/projections-renderer-sdk/protocol'
-import {harnessInspector} from '@githubnext/projections-renderer-harness/playwright'
+import {controlFrames, frameMs, harnessInspector, viewChangeSteps as steps} from '@githubnext/projections-renderer-harness/playwright'
 
 /**
  * Switching a graph between the Changes scope and All moves the drawing from one layout to the other on the kit's view
@@ -12,16 +12,10 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
  */
 
 declare global {
-  /** Drives the renderer frame's animation frames by hand (see `controlFrames`). */
-  var frameClock: {manual: (on: boolean) => void; step: (ms: number) => void} | undefined
   /** What the drawing committed while a scope was laid out (the busy-scope test). */
   var scopeStates: {scope: string | null; busy: boolean; viewBox: string | null}[] | undefined
 }
 
-/** One animation frame, ms. */
-const frameMs = 16
-/** Steps read per switch once the new layout has arrived: more than the longest change takes (`viewChangeLongestMs`). */
-const steps = 70
 /** Least opacity read as visible, and most opacity a card or relationship may appear or vanish at. */
 const visible = 0.2
 /** How many times its even share of its whole path a step may move an element (the clock eases, see `viewChangeMix`). */
@@ -40,46 +34,6 @@ const arrivalSteps = 6
 const arrivalShare = 0.35
 /** Most of its fastest step a card may move in its last step: it comes to a stop rather than landing at speed. */
 const landingShare = 0.1
-
-/** Replaces the renderer frame's `requestAnimationFrame` with one stepped from the test when `manual`. */
-async function controlFrames(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    if (globalThis.window === globalThis.top) return
-    const native = globalThis.requestAnimationFrame.bind(globalThis)
-    const nativeCancel = globalThis.cancelAnimationFrame.bind(globalThis)
-    let manual = false
-    let now = 0
-    let next = 0
-    const queue = new Map<number, FrameRequestCallback>()
-    globalThis.frameClock = {
-      manual(on) {
-        manual = on
-        now = performance.now()
-        if (on) return
-        // What waited for a frame while the clock was held gets the next real one.
-        const callbacks = [...queue.values()]
-        queue.clear()
-        for (const callback of callbacks) native(callback)
-      },
-      step(ms) {
-        now += ms
-        const callbacks = [...queue.values()]
-        queue.clear()
-        for (const callback of callbacks) callback(now)
-      },
-    }
-    globalThis.requestAnimationFrame = callback => {
-      if (!manual) return native(callback)
-      next += 1
-      queue.set(next, callback)
-      return -next
-    }
-    globalThis.cancelAnimationFrame = handle => {
-      if (handle < 0) queue.delete(-handle)
-      else nativeCancel(handle)
-    }
-  })
-}
 
 interface Drawn {
   x: number

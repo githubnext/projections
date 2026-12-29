@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+const {stackingFailures} = await import('../browser/invariants/scrub.ts')
+
+/** A card `size` px square at `x`, `y`, painted `order`th. */
+const card = (id, x, y, order, size = 10) => ({id, order, box: {left: x, top: y, right: x + size, bottom: y + size}})
+/** The frames at either end are at rest; those between are one move. */
+const ends = (frame, index, frames) => index === 0 || index === frames.length - 1
+
+/** `mover` slides from x 0 to 40 across a card resting at x 20, painted `order` against its 1. */
+const passing = order =>
+  [0, 10, 20, 30, 40].map((x, index) => ({progress: index / 4, cards: [card('mover', x, 0, order), card('resting', 20, 0, 1)]}))
+
+test('a moving card drawn over the card it crosses passes; drawn under it, it fails', () => {
+  const over = passing(2)
+  assert.deepEqual(
+    stackingFailures(over, (frame, index) => ends(frame, index, over)),
+    [],
+  )
+  const under = passing(0)
+  assert.deepEqual(
+    stackingFailures(under, (frame, index) => ends(frame, index, under)),
+    ['0.5: resting is drawn over mover without moving'],
+  )
+})
+
+test('cards that overlap at rest fail, and so do two that overlap while neither moves', () => {
+  const frames = [0, 0.5, 1].map(progress => ({progress, cards: [card('a', 0, 0, 0), card('b', 5, 0, 1)]}))
+  assert.deepEqual(
+    stackingFailures(frames, (frame, index) => ends(frame, index, frames)),
+    ['0: cards overlap at rest: a / b', '0.5: b is drawn over a without moving', '1: cards overlap at rest: a / b'],
+  )
+})
+
+test('a card that grows in place is not moving', () => {
+  const frames = [10, 20, 10].map((size, index) => ({
+    progress: index / 2,
+    cards: [card('growing', 0, 0, 1, size), card('neighbor', 12, 0, 0)],
+  }))
+  assert.deepEqual(
+    stackingFailures(frames, (frame, index) => ends(frame, index, frames)),
+    ['0.5: growing is drawn over neighbor without moving'],
+  )
+})
+
+test('two moving cards keep their stacking order for the whole move', () => {
+  // Both cross, `a` left to right and `b` right to left, and swap which is on top halfway.
+  const frames = [0, 15, 18, 22, 25, 40].map((x, index) => ({
+    progress: index / 5,
+    label: `step ${index}`,
+    cards: [card('a', x, 0, index < 3 ? 1 : 0), card('b', 40 - x, 0, index < 3 ? 0 : 1)],
+  }))
+  assert.deepEqual(
+    stackingFailures(frames, (frame, index) => ends(frame, index, frames)),
+    ['step 3: a and b change places on top mid-move'],
+  )
+})
+
+test('a card opening out of a fold is exempt, and only it', () => {
+  const frames = [0, 0.5, 1].map(progress => ({
+    progress,
+    cards: [card('resting', 0, 0, 1), {...card('opening', 5, 0, 0), foldTravel: progress === 0.5}],
+  }))
+  assert.deepEqual(
+    stackingFailures(frames, (frame, index) => index !== 1),
+    ['0: cards overlap at rest: opening / resting', '1: cards overlap at rest: opening / resting'],
+  )
+})

@@ -39,10 +39,10 @@ system gets the same copy there, without any declaration in its definition: the
 built-in itself says which systems need it, and its page says so. The built-ins
 written in PHP read from a copy on macOS and Windows, where PHP can't tell a
 file it opened from one a link led to
-([0086](../../.decisions/0086-php-sdk-bundled-extensions-alone.md)). On Linux,
-and for a commit read from Git objects, nothing changes. The limits above hold:
-a copy over 50,000 files or the copy limit's bytes fails, saying to narrow it
-with `execution.scope`.
+([the PHP SDK](../../packages/extractors/sdk-php/README.md#reading-the-revision)).
+On Linux, and for a commit read from Git objects, nothing changes. The limits
+above hold: a copy over 50,000 files or the copy limit's bytes fails, saying to
+narrow it with `execution.scope`.
 
 ## In the request
 
@@ -53,6 +53,9 @@ the extractor may read (the listed files within `repository.scope`, and
 revision's files there by path, which no link can redirect; run tools in
 `repository.root`. It's absent when the definition doesn't name the runner's
 operating system, and in `git-objects` mode, where nothing is on disk. The Java
-SDK's `Request.readBytes` and `Request.readText`, and the PHP SDK's
-`Request::readBytes` and `Request::readText`, read from it when it's present
-([the request](../contracts/extractors.md)).
+SDK's `Request.readBytes` and `Request.readText`, the PHP SDK's
+`Request::readBytes` and `Request::readText`, and the TypeScript SDK's
+`request.readBytes` and `request.readText` read from it when it's present
+([the request](../contracts/extractors.md)). On Windows the TypeScript SDK can't
+otherwise rule out a junction another process swaps in during a read, so a
+TypeScript extractor that reads files there declares `linkFree: ["windows"]`.

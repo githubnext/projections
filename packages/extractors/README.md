@@ -23,7 +23,7 @@ first.
 | `sdk-elixir/` | The public [Elixir extractor SDK](sdk-elixir/README.md), for custom extractors written in Elixir, with Elixir and OTP alone |
 | `sdk-php/` | The public [PHP extractor SDK](sdk-php/README.md), for custom extractors written in PHP, with PHP's bundled extensions alone |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
-| `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
+| `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema`, and what runs `aspire-app-model`'s program ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
@@ -116,7 +116,7 @@ verifies it on every use (see
 | `helpers/go` | `sdk-go`, the Go SDK module, whose programs the Go built-ins run; it uses only the Go standard library |
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
-| `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish to PyPI ([0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)) |
+| `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/java-programs` | The Java built-ins' programs (`projections-spring-di.jar`, first-party code only: the Java SDK, `projections-spring`, whose resources hold the helper's Java source the project's own JDK compiles, and the entry), built by `sdk-java/scripts/publish.mjs` and run with the project's own JDK |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 
@@ -150,6 +150,7 @@ The table below says what each needs in this release.
 | `go-request-flows` | Go 1.24+; it type-checks the module and never runs it ([Go request flows](go-request-flows/README.md), [Go support](go-support/README.md)) |
 | `rust-public-api` | The project's Cargo with a nightly toolchain for rustdoc JSON format 61 ([Rust public API](rust-public-api/README.md)) |
 | `dotnet-public-api`, `dotnet-di`, `efcore-schema` | .NET SDK 8.0.100+; the slim helper ships prebuilt and uses the SDK's Roslyn and the application's own dependency injection and EF Core ([.NET support](dotnet-support/README.md)) |
+| `aspire-app-model` | The .NET 10 runtime (no SDK) on `PATH`, outside the repository, which runs its prebuilt program, except at a revision without C#: it reads the AppHost's C# and project files as text and never builds or runs them, so it needs no `--trust` ([Aspire app model](aspire-app-model/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
 | `django-migrations` | Python 3.9 or newer on `PATH`, outside the repository, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project, so it needs no `--trust` ([Django migrations](django-migrations/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `spring-di` | A JDK 17+ with `javac`, which runs its prebuilt program and compiles the helper, and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md), [Java support](java-support/README.md)) |

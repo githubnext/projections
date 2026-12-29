@@ -1,4 +1,4 @@
-//! Interim (`.decisions/0061-python-extractors-bundled-until-pypi.md`): the bridge from a Rust built-in to its Python
+//! Interim (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`): the bridge from a Rust built-in to its Python
 //! extractor, deleted when the Python extractors publish to PyPI and move out of the CLI.
 //!
 //! A Python built-in is a program (`packages/extractors/sdk-python/cmd/<id>/main.py`) composing its library's defaults,
@@ -208,6 +208,15 @@ fn machine_python(cx: &Context, id: &str, directory: &Path) -> Result<(PathBuf, 
 fn version(output: &str) -> Option<(u64, u64)> {
     let (major, minor) = output.trim().split_once('.')?;
     Some((major.parse().ok()?, minor.parse().ok()?))
+}
+
+/// The machine's `program` (`dotnet`): the first on the extractor's `PATH` outside the examined repository, as the
+/// Python built-ins' interpreter is found ([`interpreter::resolve`]), so a program the repository holds, which it
+/// controls, never runs without trust. The .NET built-ins that only read files run their program on the `dotnet` this
+/// finds. Interim, as the bridges that use it are.
+pub fn machine_program(cx: &Context, program: &str) -> Result<PathBuf> {
+    let environment = cx.environment(&cx.granted()?);
+    interpreter::resolve(program, environment.get("PATH").map(String::as_str), &repositories(cx))
 }
 
 /// The directories holding the examined repository, canonical: its root and the working checkout, where there are any

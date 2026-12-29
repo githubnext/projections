@@ -107,9 +107,9 @@ Central is approved: every release attaches
 CLI's version, which a team unzips and adds as a file repository
 ([installing](../../packages/extractors/sdk-java/README.md#installing)). Its
 artifacts depend on the JDK alone, from Java 17
-([decision 0058](../../.decisions/0058-java-sdk-jdk-alone.md)). The `java` gate
-packs and proves the repository on every change, and the release proof does it
-again on the attached zip.
+([why](../../packages/extractors/sdk-java/README.md#why-it-is-built-this-way)).
+The `java` gate packs and proves the repository on every change, and the release
+proof does it again on the attached zip.
 
 ## The PHP extractor SDK
 
@@ -120,7 +120,7 @@ mirror repository: every release attaches
 Composer `artifact` repository, or unzips and adds as a `path` repository
 ([installing](../../packages/extractors/sdk-php/README.md#installing)). It
 depends on PHP 8.3 and its bundled extensions alone
-([decision 0086](../../.decisions/0086-php-sdk-bundled-extensions-alone.md)).
+([why](../../packages/extractors/sdk-php/README.md#why-it-is-built-this-way)).
 The `php` gate packs and proves the archive on every change, and the release
 proof does it again on the attached zip
 ([Packagist publishing](../maintainers/packagist-publishing.md)).
@@ -129,7 +129,7 @@ proof does it again on the attached zip
 
 The Elixir extractor SDK is the Hex package `githubnext_projections`, at the
 CLI's version, which depends on Elixir and OTP alone, from Elixir 1.16
-([decision 0087](../../.decisions/0087-elixir-sdk-elixir-and-otp-alone.md)).
+([why](../../packages/extractors/sdk-elixir/README.md#why-it-is-built-this-way)).
 Until publishing to hex.pm is configured
 ([Hex publishing](../maintainers/hex-publishing.md)), every release attaches
 `githubnext_projections-<version>.tar`, the package tarball Hex would publish,
@@ -137,3 +137,18 @@ and a team adds the package from the repository at the release's tag
 ([installing](../../packages/extractors/sdk-elixir/README.md#installing)). The
 `elixir` gate packs and proves the tarball on every change, and the release
 proof does it again on the attached one.
+
+## The Python extractor SDK and libraries
+
+The Python extractor SDK is the distribution `githubnext-projections`, imported
+as `projections`, and the Python built-ins' libraries are
+`githubnext-projections-django` and `githubnext-projections-python`, each at the
+CLI's version, needing Python 3.9 or newer; each library requires the SDK at
+exactly its version. Until publishing to PyPI is configured
+([PyPI publishing](../maintainers/pypi-publishing.md)), every release attaches a
+wheel and an sdist of each, with a `.sha256` and the release's attestation, and
+a team installs the wheels with pip from a directory of its own
+([installing](../../packages/cli/python/README.md#install-it-from-a-release)).
+The `python-dists` gate builds and proves them on every change to them, and the
+release proof does it again, installing the wheels it attaches into a fresh
+virtual environment and running extractors from them.

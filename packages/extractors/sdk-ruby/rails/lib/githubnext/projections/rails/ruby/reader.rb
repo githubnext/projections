@@ -78,7 +78,7 @@ module GitHubNext
           def conditional(node)
             keyword = node.is_a?(Prism::IfNode) ? node.if_keyword_loc : node.keyword_loc
             Conditional.new(
-              condition: condition(node.predicate.location.slice), negated: node.is_a?(Prism::UnlessNode),
+              condition: Condition.text(node.predicate.location.slice), negated: node.is_a?(Prism::UnlessNode),
               line: keyword.start_line, then_body: statements(node.statements), else_body: otherwise(node)
             )
           end
@@ -93,21 +93,6 @@ module GitHubNext
             when Prism::ElseNode then statements(branch.statements)
             else [conditional(branch)]
             end
-          end
-
-          # A condition's text as written on its line: to the end of the line, but for what brackets hold and a line a
-          # backslash continues (`a &&\` then `b` on the next), whose break and indentation stay in the text, as the
-          # Rust reader kept them.
-          def condition(text)
-            depth = 0
-            text.each_char.with_index do |character, index|
-              case character
-              when "(", "[", "{" then depth += 1
-              when ")", "]", "}" then depth -= 1 if depth.positive?
-              when "\n" then return text[...index].rstrip if depth.zero? && text[index - 1] != "\\"
-              end
-            end
-            text
           end
 
           def expr(kind, node, value: nil, interpolated: false, text: node.location.slice)

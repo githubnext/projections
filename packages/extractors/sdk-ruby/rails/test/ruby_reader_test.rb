@@ -16,6 +16,9 @@ class RubyReaderTest < Minitest::Test
     assert_equal %(ENV["A"] &&\\\n    ENV["B"]), condition(%(if ENV["A"] &&\\\n    ENV["B"]\n  x\nend\n))
     assert_equal %(ENV["A"] &&\\\n   ENV["B"]), condition(%(x if ENV["A"] &&\\\n   ENV["B"]\n))
     assert_equal %(f(a,\n  b)), condition(%(if f(a,\n  b)\n  x\nend\n))
+    # A group's quoted text is text: a `)` in a string closes nothing, so the argument list runs on to its own `)`.
+    assert_equal %Q{enabled?(")",\n  ENV["FEATURE"])}, condition(%Q{if enabled?(")",\n  ENV["FEATURE"])\n  x\nend\n})
+    assert_equal %(ENV["A"]), condition(%Q{if ENV["A"] # (\n  x\nend\n})
     # Without a backslash the line ends it, as it ended the Rust reader's, though Ruby reads on past a trailing `&&`.
     assert_equal %(ENV["A"] &&), condition(%(if ENV["A"] &&\n    ENV["B"]\n  x\nend\n))
   end

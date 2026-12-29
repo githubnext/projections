@@ -376,7 +376,7 @@ export interface ProjectionNoun extends Static<typeof ProjectionNounSchema> {}
 /**
  * One language's words for a projection definition, `.github/projections/<id>/messages/<locale>.json`, by key: a JSON
  * Pointer to the definition's own text (`/title`, `/presentation/kinds/secret/noun`), worded as text or, for a noun, as
- * a `DefinitionCatalogNoun`; or a message ID of the kit, a renderer or the host that the definition rewords for its
+ * a `DefinitionCatalogNoun`; or a message ID of the kit or a renderer that the definition rewords for its
  * projection. The CLI records a definition's catalogs with its extractions (`Provenance.definitionCatalogs`).
  */
 export type DefinitionCatalog = Static<typeof DefinitionCatalogSchema>

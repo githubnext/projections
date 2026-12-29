@@ -134,6 +134,13 @@ fn recorded_catalogs_are_checked_by_locale() {
     let definition = definition();
     assert!(validate_catalogs(&json!({"es": {"/title": "Dependencias"}}), &definition).is_ok());
     assert!(validate_catalogs(&json!({"es_ES": {"/title": "Dependencias"}}), &definition).is_err());
+    assert!(
+        validate_catalogs(
+            &json!({"es": {"/title": "Dependencias"}, "ES": {"/title": "Dependencias"}}),
+            &definition
+        )
+        .is_err()
+    );
     let error = validate_catalogs(&json!({"es": {"/description": "x"}}), &definition).unwrap_err();
     assert!(
         format!("{error:#}").starts_with("provenance.definitionCatalogs.es/~1description: "),

@@ -597,6 +597,22 @@ fn a_catalog_that_does_not_fit_its_definition_makes_it_invalid() {
     }
 }
 
+#[test]
+fn a_catalog_that_is_not_utf_8_makes_its_definition_invalid() {
+    let repo = translated(&[]);
+    let root = repo.path();
+    fs::create_dir_all(root.join(".github/projections/map/messages")).unwrap();
+    fs::write(
+        root.join(".github/projections/map/messages/fr.json"),
+        b"{\"/title\": \"Carte \xff\"}",
+    )
+    .unwrap();
+    let (list, _) = listed(root);
+    let (id, said) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(said.contains("isn't UTF-8 text"), "{said}");
+}
+
 #[cfg(unix)]
 #[test]
 fn a_symlinked_catalog_or_catalogs_folder_is_refused() {

@@ -1,7 +1,7 @@
 //! A definition's catalogs (decision 0115): one language's words for a projection, in
 //! `messages/<locale>.json` beside its `projection.json`, keyed by a JSON Pointer to the definition's own text (its
-//! title, description, nouns and field phrases) or by a message ID of the kit, a renderer or the host that it rewords
-//! for its own projection. The CLI checks them against the definition and records them with its extractions
+//! title, description, nouns and field phrases) or by a message ID of the kit or a renderer that it rewords for its own
+//! projection. The CLI checks them against the definition and records them with its extractions
 //! (`provenance.definitionCatalogs`), outside the definition digest: words never change a comparison.
 //!
 //! The bounds are the schemas' (`packages/schemas/src/constants.ts`), which `definition-catalog/v0.json` holds and a
@@ -282,6 +282,10 @@ pub fn validate_catalogs(value: &Value, definition: &Value) -> Result<Value> {
         ensure!(
             is_locale(locale),
             "provenance.definitionCatalogs has {locale:?}, which isn't a BCP 47 locale tag"
+        );
+        ensure!(
+            !checked.keys().any(|known| known.eq_ignore_ascii_case(locale)),
+            "provenance.definitionCatalogs has two catalogs of the locale {locale:?}: keep one"
         );
         let catalog = validate_catalog(catalog, definition)
             .map_err(|error| anyhow!("provenance.definitionCatalogs.{locale}{}: {error:#}", error_at(&error)))?;

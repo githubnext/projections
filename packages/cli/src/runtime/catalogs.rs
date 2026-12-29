@@ -126,7 +126,10 @@ impl Runner {
         let recorded = artifact::recorded_definition(definition);
         let mut catalogs = Map::new();
         for ((path, locale), raw) in files.into_iter().zip(contents) {
-            let text = String::from_utf8_lossy(&raw).into_owned();
+            let text = match String::from_utf8(raw) {
+                Ok(text) => text,
+                Err(_) => return Err(failure(&path, "", anyhow!("{path} isn't UTF-8 text"))),
+            };
             match artifact::parse(&text).and_then(|value| artifact::validate_catalog(&value, &recorded)) {
                 Ok(catalog) => {
                     catalogs.insert(locale, catalog);

@@ -2,7 +2,7 @@
 //! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
 //! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{Finding, batch_environment_on, enclosing_checkout, is_bare, located_on, own_program, resolve_bare, search, within};
+use super::{Finding, away_from, batch_environment_on, enclosing_checkout, is_bare, located_on, own_program, resolve_bare, search, within};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -543,4 +543,17 @@ fn git_is_first_found_outside_the_checkout_a_subdirectory_is_in() {
     std::fs::create_dir_all(worktree.join("src")).unwrap();
     std::fs::write(worktree.join(".git"), "gitdir: elsewhere\n").unwrap();
     assert_eq!(enclosing_checkout(&worktree.join("src")), worktree);
+}
+
+#[test]
+fn a_probe_without_trust_never_runs_in_a_temporary_directory_inside_the_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, outside) = (scratch.path().join("repository"), scratch.path().join("outside"));
+    fs::create_dir_all(repository.join("tmp")).unwrap();
+    fs::create_dir_all(&outside).unwrap();
+    let excluded: [&Path; 1] = [&repository];
+    assert_eq!(away_from(repository.join("tmp"), &excluded), None);
+    assert_eq!(away_from(outside.clone(), &excluded), Some(outside));
+    // One that can't be resolved is never used either.
+    assert_eq!(away_from(scratch.path().join("absent"), &excluded), None);
 }

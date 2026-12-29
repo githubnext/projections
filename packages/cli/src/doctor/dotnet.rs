@@ -201,11 +201,12 @@ fn run_host(dotnet: &Path, flag: &str, root: &Path) -> Option<String> {
         .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
         .collect();
     let batch = crate::runtime::batch_environment(&dotnet.to_string_lossy(), &environment, &[root]);
+    // Away from any checkout, so no global.json is in the way: in a temporary directory outside it, or not at all.
+    let away = crate::runtime::away(&[root])?;
     super::lookup::asked(
         Command::new(dotnet)
             .arg(flag)
-            // Away from any checkout, so no global.json is in the way.
-            .current_dir(std::env::temp_dir())
+            .current_dir(away)
             .env_clear()
             .envs(environment)
             .envs(batch)

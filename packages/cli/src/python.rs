@@ -344,13 +344,15 @@ fn reported_version(
     if !Path::new(&prefix[0]).is_absolute() {
         return None;
     }
-    let temporary = std::env::temp_dir();
+    // Without trust, only from a temporary directory outside the repository, or not at all.
+    let temporary = match directory {
+        Some(_) => None,
+        None => Some(crate::runtime::away(excluded)?),
+    };
     let mut excluded = excluded.to_vec();
-    if directory.is_none() {
-        excluded.push(&temporary);
-    }
+    excluded.extend(temporary.as_deref());
     let Ok(mut child) = Command::new(&prefix[0])
-        .current_dir(directory.unwrap_or(&temporary))
+        .current_dir(directory.or(temporary.as_deref())?)
         .args(&prefix[1..])
         .arg("--version")
         .env_clear()

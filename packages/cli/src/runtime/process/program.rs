@@ -134,6 +134,28 @@ fn within(path: &Path, root: &Path, windows: bool) -> bool {
     path.len() >= root.len() && path[..root.len()] == root[..]
 }
 
+/// The directory a probe without trust runs in: the temporary directory, when it is outside every one of `excluded`
+/// ([`away_from`]); `None`, to skip the probe, when it isn't, since a version manager reads its configuration there.
+pub(crate) fn away(excluded: &[&Path]) -> Option<PathBuf> {
+    away_from(std::env::temp_dir(), excluded)
+}
+
+/// [`away`] with `temporary` as the temporary directory.
+fn away_from(temporary: PathBuf, excluded: &[&Path]) -> Option<PathBuf> {
+    beyond(&temporary, excluded).then_some(temporary)
+}
+
+/// Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either
+/// can't be resolved.
+fn beyond(directory: &Path, excluded: &[&Path]) -> bool {
+    let (Some(roots), Ok(resolved)) = (roots(excluded), directory.canonicalize()) else {
+        return false;
+    };
+    [directory, resolved.as_path()]
+        .iter()
+        .all(|path| !roots.iter().any(|root| within(path, root, cfg!(windows))))
+}
+
 /// Whether Rust would start another file than `file`, an absolute path: for one that doesn't end in `.exe`, Rust first
 /// tries the path with `.exe` appended, and takes it if anything is there (a directory or a dangling link too), when it
 /// then fails to start.

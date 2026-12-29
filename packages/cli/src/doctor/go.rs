@@ -187,10 +187,12 @@ fn version(go: &Path, root: &Path) -> Option<String> {
         .collect();
     // Were a batch-file `go` ever asked, it would run without the working directory or the checkout in its own search.
     let batch = crate::runtime::batch_environment(&go.to_string_lossy(), &environment, &[root]);
+    // Away from the checkout, in a temporary directory outside it, or not at all.
+    let away = crate::runtime::away(&[root])?;
     let reported = super::lookup::asked(
         Command::new(go)
             .args(["env", "GOVERSION"])
-            .current_dir(std::env::temp_dir())
+            .current_dir(away)
             .env_clear()
             .envs(environment)
             .envs(batch)

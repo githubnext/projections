@@ -20,12 +20,12 @@ enum WellFormed {
         "label", "labelFormat", "labelParts", "data", "previousIds", "evidence", "confidence",
     ]
 
-    private static let labelFormats: Set<String> = ["code", "text"]
+    static let labelFormats: Set<String> = ["code", "text"]
 
     private static let confidence: Set<String> = ["authoritative", "derived", "inferred"]
 
     /// The largest number a position may be: JavaScript's safe integers, as the schema bounds them.
-    private static let maxSafe = 9_007_199_254_740_991
+    static let maxSafe = 9_007_199_254_740_991
 
     /// - Throws: ``PreservationError`` when `snapshot` isn't well formed.
     static func check(_ snapshot: JSONObject) throws {
@@ -37,6 +37,7 @@ enum WellFormed {
                 try item(value, collection, index, fields)
             }
         }
+        try self.fields(snapshot)
     }
 
     private static func item(
@@ -85,42 +86,23 @@ enum WellFormed {
         return label.map { joined.utf8.elementsEqual($0.utf8) } ?? false
     }
 
-    private static func evidence(_ value: JSONValue, _ at: String) throws {
-        guard let evidence = value.arrayValue else { throw malformed("\(at) must be an array") }
-        for (index, each) in evidence.enumerated() {
-            let whereAt = "\(at)/\(index)"
-            guard let fields = each.objectValue, Set(fields.keys).isSubset(of: ["kind", "source", "location"]),
-                text(fields["kind"]), text(fields["source"])
-            else {
-                throw malformed(
-                    "\(whereAt) must be an object with a kind and a source, and nothing else but a location")
-            }
-            guard let location = fields["location"] else { continue }
-            guard let place = location.objectValue, Set(place.keys).isSubset(of: ["line", "column"]),
-                position(place["line"]), place["column"] == nil || position(place["column"])
-            else {
-                throw malformed("\(whereAt)/location must be an object with a line, and a column, from 1")
-            }
-        }
-    }
-
-    private static func text(_ value: JSONValue?) -> Bool {
+    static func text(_ value: JSONValue?) -> Bool {
         guard let text = value?.stringValue else { return false }
         return !text.unicodeScalars.allSatisfy(\.properties.isWhitespace)
     }
 
-    private static func uniqueTexts(_ value: JSONValue) -> Bool {
+    static func uniqueTexts(_ value: JSONValue) -> Bool {
         guard let values = value.arrayValue, values.allSatisfy({ text($0) }) else { return false }
         let bytes = values.compactMap(\.stringValue).map { Array($0.utf8) }
         return Set(bytes).count == bytes.count
     }
 
-    private static func position(_ value: JSONValue?) -> Bool {
+    static func position(_ value: JSONValue?) -> Bool {
         guard let whole = value?.numberValue?.intValue else { return false }
         return whole >= 1 && whole <= maxSafe
     }
 
-    private static func malformed(_ detail: String) -> PreservationError {
+    static func malformed(_ detail: String) -> PreservationError {
         PreservationError("Extraction is not well formed: \(detail)")
     }
 }

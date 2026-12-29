@@ -47,6 +47,9 @@ pub(crate) struct GitObjects {
     /// Held while the tree is listed, so threads that first need it together share one `git ls-tree`; a listing that
     /// fails is not kept, so the next one lists the tree again.
     listing: Mutex<()>,
+    /// How many times it ran `git ls-tree`, which its tests count.
+    #[cfg(test)]
+    listings: std::sync::atomic::AtomicUsize,
     batch: Mutex<Option<Batch>>,
     /// The sizes looked up so far ([`GitObjects::size`]), on a `git cat-file --batch-check` of their own.
     sizes: Mutex<(Option<Batch>, BTreeMap<String, u64>)>,
@@ -118,6 +121,8 @@ impl GitObjects {
             tree: tree.to_owned(),
             entries: OnceLock::new(),
             listing: Mutex::new(()),
+            #[cfg(test)]
+            listings: std::sync::atomic::AtomicUsize::new(0),
             batch: Mutex::new(None),
             sizes: Mutex::new((None, BTreeMap::new())),
         })
@@ -134,6 +139,8 @@ impl GitObjects {
         if let Some(entries) = self.entries.get() {
             return Ok(entries);
         }
+        #[cfg(test)]
+        self.listings.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let listing = git_output(git(
             Some(&self.directory),
             None,
@@ -357,6 +364,50 @@ pub(crate) fn listed_files(listing: &Path) -> Result<Vec<String>> {
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+    use std::process::Command;
+    use std::sync::Barrier;
+    use std::sync::atomic::Ordering;
+
+    /// Runs `git` in `root` and answers what it printed.
+    fn git(root: &Path, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(args)
+            .current_dir(root)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    }
+
+    #[test]
+    fn threads_that_first_read_git_objects_together_share_one_listing() {
+        let root = tempfile::tempdir().unwrap();
+        git(root.path(), &["init", "-q"]);
+        std::fs::write(root.path().join("a.txt"), "alpha").unwrap();
+        git(root.path(), &["add", "-A"]);
+        git(root.path(), &["commit", "-qm", "one"]);
+        let tree = git(root.path(), &["rev-parse", "HEAD^{tree}"]);
+        let objects = super::GitObjects::open(&root.path().join(".git"), &tree).unwrap();
+        const READERS: usize = 8;
+        let start = Barrier::new(READERS);
+        std::thread::scope(|scope| {
+            let readers: Vec<_> = (0..READERS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        objects.files().unwrap()
+                    })
+                })
+                .collect();
+            for reader in readers {
+                assert_eq!(reader.join().unwrap(), ["a.txt"]);
+            }
+        });
+        assert_eq!(objects.listings.load(Ordering::SeqCst), 1);
+    }
+
     #[test]
     fn what_a_failed_git_wrote_is_no_part_of_the_failure_reported() {
         // Git names the directory it can't read on stderr, so a canary in its name is what Git wrote.

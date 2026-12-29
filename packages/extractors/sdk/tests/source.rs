@@ -67,18 +67,6 @@ fn git_objects_are_listed_only_when_first_needed() {
 }
 
 #[test]
-fn threads_that_first_read_git_objects_together_share_one_listing() {
-    let (root, tree) = repository();
-    let cx = objects(root.path(), &tree, None);
-    std::thread::scope(|scope| {
-        let readers: Vec<_> = (0..4).map(|_| scope.spawn(|| cx.read_source("a.txt").unwrap())).collect();
-        for reader in readers {
-            assert_eq!(reader.join().unwrap(), "alpha");
-        }
-    });
-}
-
-#[test]
 fn git_objects_list_and_read_the_tree_with_nothing_on_disk() {
     let (root, tree) = repository();
     // Changing the working tree changes nothing: the tree is read from objects.

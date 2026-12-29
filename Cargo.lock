@@ -2110,6 +2110,7 @@ dependencies = [
  "anyhow",
  "projections-engine",
  "projections-extractor-php-runtime",
+ "projections-extractor-php-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",

@@ -5,7 +5,8 @@
 
 mod common;
 
-use projections_extractor_laravel_schema::{collect, programs, requires_trust};
+use projections_extractor_laravel_schema::{ID, collect, programs, requires_trust};
+use projections_extractor_php_runtime::Program;
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction};
 use serde_json::{Value, json};
@@ -410,6 +411,37 @@ fn it_runs_the_machines_php_and_needs_no_trust() {
     let named: Vec<String> = programs(&json!({})).into_iter().map(|program| program.program).collect();
     assert_eq!(named, ["php"]);
     assert!(!requires_trust(&json!({"application": "apps/helpdesk"})));
+}
+
+/// A revision whose only migrations are a test fixture's application, which the library's discovery leaves out, is
+/// absent without PHP, as the program, run with PHP, says it is.
+#[test]
+fn a_fixture_application_alone_is_absent_without_php_as_its_program_says() {
+    let repository = tempfile::tempdir().unwrap();
+    let root = projections_extractor_sdk::canonical(repository.path()).unwrap();
+    let app = root.join("tests/fixtures/app");
+    std::fs::create_dir_all(app.join("database/migrations")).unwrap();
+    std::fs::write(app.join("composer.json"), r#"{"require": {"laravel/framework": "^11.0"}}"#).unwrap();
+    std::fs::write(
+        app.join("database/migrations/2024_01_01_000000_create_users.php"),
+        "<?php\nreturn new class { public function up(): void { Schema::create('users', function ($table) { $table->id(); }); } };\n",
+    )
+    .unwrap();
+    let empty_path = std::collections::BTreeMap::from([("PATH".to_owned(), String::new())]);
+    let without_php = testing::extract(&common::context(&root, json!({})).with_environment(empty_path), collect).unwrap();
+    assert_eq!(without_php["presence"], "absent", "{without_php}");
+    // The library's own program, which the crate skips here, given the same inputs.
+    let program = Program {
+        id: ID,
+        libraries: &["laravel"],
+        schema: "database/v0",
+        validate: |_| Ok(()),
+    };
+    let with_php = testing::extract(&common::context(&root, json!({})), |cx| {
+        projections_extractor_php_runtime::run(cx, &program)
+    })
+    .unwrap();
+    assert_eq!(without_php, with_php);
 }
 
 /// A revision with no migration or dump is absent without PHP, as the program says it is.

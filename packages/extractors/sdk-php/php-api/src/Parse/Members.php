@@ -92,7 +92,8 @@ trait Members
     private function classConstants(ClassLike $class, int $start, array $attributes, Modifiers $modifiers): void
     {
         $line = $this->line();
-        // A type before the first name types every constant declared with it (`const string A = 'a', B = 'b'`).
+        // A type before the first name types every constant declared with it (`const string A = 'a', B = 'b'`). Each
+        // has modifiers of its own, so a stage that changes one's changes no other's.
         $sharedType = null;
         foreach (self::split($this->until([';'])) as $part) {
             $at = self::position($part, '=') ?? throw new ParseException($line, 'a constant has no value');
@@ -105,7 +106,7 @@ trait Members
                 $sharedType = Printer::type($writtenType);
             }
             $declared = $this->declared($start, $name, $attributes);
-            $class->members[] = new ClassConstant($declared, $modifiers, $sharedType, Printer::expression(array_slice($part, $at + 1)));
+            $class->members[] = new ClassConstant($declared, clone $modifiers, $sharedType, Printer::expression(array_slice($part, $at + 1)));
         }
         $this->expect(';');
     }
@@ -131,7 +132,7 @@ trait Members
             $declared = $this->declared($start, $variable, $attributes);
             $default = $this->eat('=') ? Printer::expression($this->until([',', ';', '{'])) : null;
             $hooks = $this->at('{') ? $this->hooks() : null;
-            $class->members[] = new Property($declared, $modifiers, $writtenType === [] ? null : Printer::type($writtenType), $default, $hooks, false);
+            $class->members[] = new Property($declared, clone $modifiers, $writtenType === [] ? null : Printer::type($writtenType), $default, $hooks, false);
             if ($this->eat(',')) {
                 continue;
             } elseif ($this->peek(0)?->kind !== TokenKind::Variable) {
@@ -158,7 +159,7 @@ trait Members
             if ($parameter->promotion !== null) {
                 $properties[] = new Property(
                     new Declared($parameter->name, $parameter->line, clone $parameter->doc, $parameter->attributes),
-                    $parameter->promotion,
+                    clone $parameter->promotion,
                     $parameter->writtenType,
                     null,
                     null,

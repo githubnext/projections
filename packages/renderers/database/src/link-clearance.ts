@@ -3,18 +3,21 @@
 import {boxAround, boxTravel, lerpBox, lerpPoint, morphStaysClear} from '@githubnext/projections-renderer-kit'
 import {linkRoute} from './link-geometry.js'
 import {blendAt, drawnRoute, morphAt, type LinkMorph} from './link-morph.js'
-import type {SchemaLayout} from './schema.js'
+import type {SchemaLayout, SchemaPoint} from './schema.js'
 
 /**
  * Whether every frame of a morph keeps the link out of every table both stages lay out (a table only one stage has is
  * hidden while the cards move), its ports where the tables are: the kit's `morphStaysClear`, with the link drawn as
- * this renderer draws it. Its own two tables are the link's ends (`ends`).
+ * this renderer draws it. Its own two tables are the link's ends (`ends`). A step morphs a link's routes as laid out,
+ * each drawn through `drawnRoute` (a bracket at its track in its gap); a view change morphs two frames' links, whose
+ * points are already drawn so, and draws the morph's points as they are (`drawn`): the check reads them as drawn.
  */
 export function linkMorphStaysClear(
   morph: LinkMorph,
   layouts: readonly [Pick<SchemaLayout, 'tables'>, Pick<SchemaLayout, 'tables'>],
   self: boolean,
   ends: readonly string[],
+  drawn = false,
 ): boolean {
   const [a, b] = layouts
   const cards = [...a.tables].flatMap(([id, box]) => {
@@ -35,10 +38,13 @@ export function linkMorphStaysClear(
   const bracket = !self && mode === 'columns' && sides[0] === sides[1]
   const loop = self || bracket
   const portsAt = (mix: number) => [lerpPoint(morph.from.start, morph.to.start, mix), lerpPoint(morph.from.end, morph.to.end, mix)] as const
+  // The waypoints drawn between a frame's ports: as the morph gives them, or through `drawnRoute`.
+  const between = (route: readonly SchemaPoint[], tracks: readonly number[], start: SchemaPoint, end: SchemaPoint) =>
+    drawn ? route : drawnRoute(route, mode, loop, start, end, bracket ? (tracks[0] ?? 0) : undefined)
   const routeAt = (mix: number) => {
     const [start, end] = portsAt(mix)
     const {route, tracks} = morphAt(morph, mix, start, end)
-    const points = [start, ...drawnRoute(route, mode, loop, start, end, bracket ? (tracks[0] ?? 0) : undefined), end]
+    const points = [start, ...between(route, tracks, start, end), end]
     return linkRoute({points, sides, tracks, shape: mode === 'stack' || loop ? 'orthogonal' : 'curved'})
   }
   // Every point of the padded drawing moves monotonically between its two stages (a lerp, or a growing crossing's
@@ -46,7 +52,7 @@ export function linkMorphStaysClear(
   const paddedAt = (mix: number) => {
     const [start, end] = portsAt(mix)
     const blend = blendAt(morph, mix, start, end)
-    return [start, ...drawnRoute(blend.route, mode, loop, start, end, bracket ? (blend.tracks[0] ?? 0) : undefined), end]
+    return [start, ...between(blend.route, blend.tracks, start, end), end]
   }
   const [first, last] = [paddedAt(0), paddedAt(1)]
   const travel = Math.max(

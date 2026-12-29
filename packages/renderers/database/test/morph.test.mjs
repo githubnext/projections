@@ -540,3 +540,134 @@ test("a row's key marker only one view draws fades with the switch, never appear
     }
   }
 })
+
+test("a bracket is checked for clearance where it's drawn: one a card moves across is redrawn, not drawn through it", async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
+  const {sampleSpline} = await import('@githubnext/projections-renderer-kit')
+  const card = (id, x, y, width, height) => ({
+    change: {id},
+    entity: {id, kind: 'table', label: id},
+    box: {x, y, width, height},
+    header: 30,
+    status: 0,
+    opacity: 1,
+    columns: [],
+  })
+  // orders and customers in one column, the key between them a bracket out right of them, its upright drawn at x 260
+  // (its gap's track): `drawnRoute` would put it at 234.5 again. `mover` slides down across x 250 to 270.
+  const layout = y => ({
+    mode: 'columns',
+    width: 600,
+    height: 600,
+    tables: [card('orders', 0, 0, 200, 80), card('customers', 0, 200, 200, 80), card('mover', 250, y, 20, 40)],
+    links: [
+      {
+        key: 'orders → customers',
+        relationship: 'orders → customers',
+        dependent: 'orders',
+        principal: 'customers',
+        type: 'many-to-one',
+        shape: 'orthogonal',
+        points: [
+          {x: 200, y: 40},
+          {x: 260, y: 40},
+          {x: 260, y: 240},
+          {x: 200, y: 240},
+        ],
+        sides: ['right', 'right'],
+        tracks: [0],
+        opacity: 1,
+        status: 'unchanged',
+      },
+    ],
+    tags: [],
+    groups: [],
+    stage: {from: 0, to: 0, mix: 0},
+  })
+  for (const [a, b] of [
+    [layout(-100), layout(400)],
+    [layout(400), layout(-100)],
+  ]) {
+    for (let index = 0; index <= 400; index++) {
+      const drawn = morphSchemaFrame(a, b, index / 400)
+      const [link] = drawn.links
+      const mover = drawn.tables.find(table => table.change.id === 'mover')
+      if (!link || link.opacity <= 0.01 || !mover) continue
+      const {x, y, width, height} = mover.box
+      const inside = point => point.x > x + 1 && point.x < x + width - 1 && point.y > y + 1 && point.y < y + height - 1
+      assert.ok(!sampleSpline(linkRoute(link)).some(inside), `drawn through mover at ${index / 400}`)
+    }
+  }
+})
+
+test('a switch taken back mid-move keeps the card it drew on top there, so two cards never change places on top', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const {moveFailures} = await import('./stacking.mjs')
+  const card = (id, y) => ({
+    change: {id},
+    entity: {id, kind: 'table', label: id},
+    box: {x: 0, y, width: 200, height: 60},
+    header: 30,
+    status: 0,
+    opacity: 1,
+    columns: [],
+  })
+  const layout = (a, b, c) => ({
+    mode: 'stack',
+    width: 300,
+    height: 600,
+    tables: [card('a', a), card('b', b), card('c', c)],
+    links: [],
+    tags: [],
+    groups: [],
+    stage: {from: 0, to: 0, mix: 0},
+  })
+  // a crosses b and c on its way down, so it is drawn on top; taken back halfway, while a and b overlap.
+  const [from, to] = [layout(0, 200, 400), layout(200, 0, 100)]
+  // Taken back where a and b are nearest, overlapping.
+  const gap = mix => {
+    const [one, other] = morphSchemaFrame(from, to, mix).tables
+    return Math.abs(one.box.y - other.box.y)
+  }
+  const back = Array.from({length: 1001}, (_, index) => index / 1000).reduce((best, mix) => (gap(mix) < gap(best) ? mix : best))
+  const frames = []
+  for (let index = 0; index <= 100; index++) frames.push([`there ${index / 100}`, morphSchemaFrame(from, to, (back * index) / 100)])
+  const interrupted = frames.at(-1)[1]
+  const [a, b] = interrupted.tables
+  assert.ok(Math.abs(a.box.y - b.box.y) < 60, 'a and b overlap where it is taken back')
+  assert.equal(a.raised, true)
+  for (let index = 1; index <= 100; index++) frames.push([`back ${index / 100}`, morphSchemaFrame(interrupted, from, index / 100)])
+  assert.deepEqual(moveFailures(frames), [])
+})
+
+test('a switch taken back mid-fade starts a key marker from how present it was drawn, in either fade', async () => {
+  const {morphSchemaFrame, morphPhases} = await import('../node_modules/.cache/test/morph.js')
+  const marker = {key: 'constraint:orders/fk', label: 'FK', title: 'Foreign key'}
+  const plain = frame()
+  const marked = {...frame(), tables: [{...frame().tables[0], columns: [{...column, marker}]}]}
+  const shown = drawn => {
+    const row = drawn.tables[0].columns[0]
+    return row.marker ? (row.markerOpacity ?? 1) : 0
+  }
+  // Halfway through the marker's fade: out as the switch leaves, or in as it arrives.
+  for (const [from, to, fade] of [
+    [marked, plain, 'out'],
+    [plain, marked, 'in'],
+  ]) {
+    const phases = morphPhases(from, to)
+    const total = phases.leave + phases.move + phases.arrive
+    const at = fade === 'out' ? phases.leave / 2 : phases.leave + phases.move + phases.arrive / 2
+    const interrupted = morphSchemaFrame(from, to, at / total)
+    const drawn = shown(interrupted)
+    assert.ok(drawn > 0.1 && drawn < 0.9, `fading ${fade}: ${drawn}`)
+    // Back to where it came from, and on to the other view: no frame of either starts it whole or gone.
+    for (const next of [from, to]) {
+      const first = shown(morphSchemaFrame(interrupted, next, 0))
+      assert.ok(
+        Math.abs(first - drawn) < 0.05,
+        `fading ${fade}, then toward ${next === marked ? 'marked' : 'plain'}: ${first} after ${drawn}`,
+      )
+    }
+  }
+})

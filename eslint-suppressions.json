@@ -2677,7 +2677,7 @@
       "count": 3
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
-      "count": 2
+      "count": 1
     },
     "ternaries/no-returned-after-if": {
       "count": 1

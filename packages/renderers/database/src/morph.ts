@@ -68,7 +68,9 @@ function movesOverlap(a: [SchemaBox, SchemaBox], b: [SchemaBox, SchemaBox]): boo
  * Cards both frames draw whose moves would cross another's: a narrower scope can order a namespace's cards otherwise (its
  * keys aren't all there), and two cards swapping places would pass through each other. Each such card glides over the
  * other drawn on top, with its links (decision 0114), so every crossing has a card in transit on top. Of two that would
- * cross, the one that crosses most others is raised, else the one that moves farther, else the later ID.
+ * cross, the one that crosses most others is raised, else the one that moves farther, else the later ID. A card the frame
+ * it starts from draws on top (a move taken back mid-way) stays on top, so taking a move back never changes which of two
+ * cards covers the other: only crossings none of those covers raise another.
  */
 function crossingCards(from: SchemaFrame, to: SchemaFrame): Set<string> {
   const before = new Map(from.tables.map(table => [table.change.id, table.box]))
@@ -77,8 +79,11 @@ function crossingCards(from: SchemaFrame, to: SchemaFrame): Set<string> {
     return was ? [{id: table.change.id, was, box: table.box, distance: Math.hypot(table.box.x - was.x, table.box.y - was.y)}] : []
   })
   const cross = (one: (typeof moving)[number], other: (typeof moving)[number]) => movesOverlap([one.was, one.box], [other.was, other.box])
-  let open = moving.flatMap((one, index) => moving.slice(index + 1).flatMap(other => (cross(one, other) ? [[one, other]] : [])))
-  const raised = new Set<string>()
+  const drawn = new Set(moving.map(card => card.id))
+  const raised = new Set(from.tables.filter(table => table.raised === true && drawn.has(table.change.id)).map(table => table.change.id))
+  let open = moving
+    .flatMap((one, index) => moving.slice(index + 1).flatMap(other => (cross(one, other) ? [[one, other]] : [])))
+    .filter(pair => !pair.some(card => raised.has(card.id)))
   while (open.length) {
     const count = new Map<string, number>()
     for (const pair of open) for (const card of pair) count.set(card.id, (count.get(card.id) ?? 0) + 1)
@@ -144,7 +149,7 @@ function morphPlan(given: SchemaFrame, target: SchemaFrame): MorphPlan {
     const alike = drawnAlike(before, link)
     const morph = alike ? linkMorph(old, fresh) : (linkMorph(old, fresh) ?? handOverMorph(old, fresh))
     const ends = [link.dependent, link.principal]
-    const clear = morph !== undefined && linkMorphStaysClear(morph, still ? passing : moving, link.dependent === link.principal, ends)
+    const clear = morph !== undefined && linkMorphStaysClear(morph, still ? passing : moving, link.dependent === link.principal, ends, true)
     // Drawn alike, its waypoints move with the cards; otherwise one route morphs into the other. Either way only while
     // every frame of it keeps clear of the moving cards: a route above a card and one below it would cross it.
     if (!clear) redrawn.add(link.key)
@@ -212,19 +217,22 @@ function withoutMarker(row: FrameColumn): FrameColumn {
 
 const sameMarker = (a: FrameColumn['marker'], b: FrameColumn['marker']) => a?.key === b?.key && a?.label === b?.label
 
+/** A marker drawn as present as `opacity`: wholly unless less. */
+const markerAt = (marker: NonNullable<FrameColumn['marker']>, opacity: number): Pick<FrameColumn, 'marker' | 'markerOpacity'> =>
+  opacity < 1 ? {marker, markerOpacity: opacity} : {marker}
+
 /**
- * A row's key marker while a view change moves it, as what only one frame draws is: one only the old frame draws fades
- * out before anything moves, one only the new frame draws fades in once all have moved, so a key row that leaves and the
- * marker that stands for it in the new view are never drawn at once, and neither appears or goes in one frame.
+ * A row's key marker while a view change moves it (`old`'s row to `now`'s), as what only one frame draws is: one only
+ * the old frame draws fades out before anything moves, one only the new frame draws fades in once all have moved, so a
+ * key row that leaves and the marker that stands for it in the new view are never drawn at once, and neither appears or
+ * goes in one frame. Each starts from how present the frame it moves from drew it (a change taken back mid-fade), and
+ * one both draw blends between the two as the cards move.
  */
-function markerSwap(
-  old: FrameColumn['marker'],
-  now: FrameColumn['marker'],
-  phase: MorphPhase,
-): Pick<FrameColumn, 'marker' | 'markerOpacity'> {
-  if (sameMarker(old, now)) return now ? {marker: now} : {}
-  else if (old && phase.leave > 0) return {marker: old, markerOpacity: phase.leave}
-  else if (now && phase.arrive > 0) return {marker: now, markerOpacity: phase.arrive}
+function markerSwap(old: FrameColumn, now: FrameColumn, phase: MorphPhase): Pick<FrameColumn, 'marker' | 'markerOpacity'> {
+  const [was, will] = [old.markerOpacity ?? 1, now.markerOpacity ?? 1]
+  if (sameMarker(old.marker, now.marker)) return now.marker ? markerAt(now.marker, lerp(was, will, phase.move)) : {}
+  else if (old.marker && phase.leave > 0) return markerAt(old.marker, was * phase.leave)
+  else if (now.marker && phase.arrive > 0) return markerAt(now.marker, will * phase.arrive)
   else return {}
 }
 
@@ -241,7 +249,7 @@ function morphColumns(from: readonly FrameColumn[], to: readonly FrameColumn[], 
         top: lerp(old.top, row.top, phase.move),
         height: lerp(old.height, row.height, phase.move),
         opacity: lerp(old.opacity, row.opacity, phase.move),
-        ...markerSwap(old.marker, row.marker, phase),
+        ...markerSwap(old, row, phase),
       }
     }),
     ...from.filter(row => !after.has(row.change.id)).map(row => ({...row, opacity: row.opacity * phase.leave})),

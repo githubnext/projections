@@ -126,3 +126,26 @@ fn paths_are_split_into_command_lines_within_the_budget_in_order() {
     let paths = ["a", long.as_str(), "b"];
     assert_eq!(path_chunks(&paths, budget), [&paths[..1], &paths[1..2], &paths[2..]]);
 }
+
+#[test]
+fn a_failure_names_a_bare_program_as_written_not_as_the_file_found_for_it() {
+    let (repository, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::write(machine.path().join("tool"), "#!/bin/sh\nexit 1\n").unwrap();
+        std::fs::set_permissions(machine.path().join("tool"), std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    #[cfg(windows)]
+    std::fs::write(machine.path().join("tool.cmd"), "@exit /b 1\r\n").unwrap();
+    let mut environment = BTreeMap::from([("PATH".to_owned(), machine.path().to_string_lossy().into_owned())]);
+    if let Ok(root) = std::env::var("SystemRoot") {
+        environment.insert("SystemRoot".to_owned(), root);
+    }
+    let runner = Runner::new(repository.path().to_path_buf(), false);
+    let error = runner
+        .run_argv(&["tool".to_owned()], repository.path(), None, 30_000, &environment)
+        .unwrap_err();
+    let message = format!("{error:#}");
+    assert!(message.starts_with("tool exited with "), "{message}");
+}

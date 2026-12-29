@@ -182,6 +182,9 @@ impl Runner {
         let finding = self.finding(&excluded, bounds.own);
         let own = program::own_program(argv, bounds.own, cfg!(windows));
         let launched = crate::python::launch(&own, environment, finding, cwd)?;
+        // Named in a failure as written, not as the file found for it (`node` or `git`, never `node.exe`): a bare
+        // Python as the interpreter it runs as, as before.
+        let shown = program_name(if bounds.own { argv } else { &launched });
         let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
@@ -236,11 +239,11 @@ impl Runner {
                 failure = Some(anyhow!(super::constants::CANCELLED));
             }
             if start.elapsed() > Duration::from_millis(timeout_ms) {
-                failure = Some(anyhow!("{} timed out after {timeout_ms} ms", program_name(argv)));
+                failure = Some(anyhow!("{shown} timed out after {timeout_ms} ms"));
                 timed_out = true;
             }
             if failure.is_none() {
-                failure = watch.check(&child.0, || program_name(argv));
+                failure = watch.check(&child.0, || shown.clone());
             }
             failure = failure.or(overrun.check(argv));
             if let Some(status) = child.0.try_wait()? {
@@ -265,7 +268,7 @@ impl Runner {
         // Once the process and every one it started have ended, nothing writes its result any more.
         let succeeded = status.success() && failure.is_none();
         let (printed, unpublished) =
-            super::result_file::settle(bounds.result, &mut read, bounds.log, (stopped, succeeded), || program_name(argv));
+            super::result_file::settle(bounds.result, &mut read, bounds.log, (stopped, succeeded), || shown.clone());
         if let Some(error) = unpublished {
             failure.get_or_insert(error);
         }
@@ -280,7 +283,7 @@ impl Runner {
             failure.get_or_insert(anyhow!(error));
         }
         if !status.success() {
-            failure.get_or_insert(anyhow!("{} exited with {status}", program_name(argv)));
+            failure.get_or_insert(anyhow!("{shown} exited with {status}"));
         }
         if let Some(error) = failure {
             return Err(ProcessFailure {

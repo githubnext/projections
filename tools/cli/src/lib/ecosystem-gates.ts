@@ -57,7 +57,7 @@ export const ecosystemGates: Gate[] = [
   {
     name: 'ruby',
     fast: true,
-    description: 'Ruby projects parse, and their libraries load, without a warning (npm run check:ruby)',
+    description: 'Ruby projects parse, and their libraries load, without a warning; the gem builds and proves (npm run check:ruby)',
     plan: rubyPlan,
   },
   {

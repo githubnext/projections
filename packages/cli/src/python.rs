@@ -311,7 +311,9 @@ fn is_python3(prefix: &[String], environment: &BTreeMap<String, String>, exclude
 pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
     type Reported = Mutex<HashMap<(Vec<String>, Vec<PathBuf>), Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
-    if crate::runtime::runs_as_batch(&prefix[0]) {
+    // Only the file a lookup without trust would start, outside `excluded`: a path from another resolver may name one
+    // Windows would start another file for (`python` beside `python.exe`).
+    if crate::runtime::runs_as_batch(&prefix[0]) || !crate::runtime::admissible(Path::new(&prefix[0]), excluded) {
         return None;
     }
     let key = (prefix.to_vec(), excluded.iter().map(|path| path.to_path_buf()).collect());

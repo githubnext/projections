@@ -23,8 +23,8 @@ mod paths;
 mod permitted;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
-pub(super) use program::has_directory;
 pub(crate) use program::{Finding, admissible, batch_environment, is_bare, located, runs_as_batch, spawned, trusted};
+pub(super) use program::{enclosing_checkout, has_directory};
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;

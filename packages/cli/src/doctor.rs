@@ -21,7 +21,7 @@ pub(crate) mod python;
 mod renderer;
 pub(crate) mod toolchains;
 
-use lookup::find_program;
+use lookup::find_trusted;
 
 fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
     json!({"status": status, "title": title, "message": message.into()})
@@ -172,7 +172,7 @@ fn extractor_program(root: &Path, project: &Path, program: &str) -> Result<PathB
                 format!("{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; Projections never installs it")
             });
     }
-    find_program(project, root, program).ok_or_else(|| {
+    find_trusted(project, program).ok_or_else(|| {
         format!("{program} is not on PATH; the extractor runs with this project's own toolchain, which Projections never installs")
     })
 }

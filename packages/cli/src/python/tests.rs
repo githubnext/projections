@@ -502,3 +502,50 @@ fn an_interpreters_version_is_asked_away_from_any_repository() {
     let temporary = std::env::temp_dir().canonicalize().unwrap();
     assert_eq!(reported, format!("Python 3.12.0 in {}", temporary.display()));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_trusted_probe_runs_where_the_command_runs_and_an_untrusted_launch_never_reuses_it() {
+    let (machine, project) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let asked = machine.path().join("asked.txt");
+    // A shim that notes where each version probe runs.
+    crate::test_support::write_executable(
+        &machine.path().join("python3"),
+        &format!("#!/bin/sh\npwd -P >> '{}'\necho Python 3.12.0\n", asked.display()),
+    );
+    let environment = BTreeMap::from([("PATH".to_owned(), machine.path().to_string_lossy().into_owned())]);
+    let written = argv(&["python3", "x.py"]);
+    let shim = machine.path().join("python3").to_string_lossy().into_owned();
+    // Under --trust it is asked where the command runs.
+    assert_eq!(
+        *launch(&written, &environment, Finding::Trusted, project.path()).unwrap(),
+        [shim.clone(), "x.py".into()]
+    );
+    // Without it, with the same PATH and working directory, it is asked again, away from the project.
+    let untrusted = launch(&written, &environment, Finding::Untrusted(&[project.path()]), project.path()).unwrap();
+    assert_eq!(*untrusted, [shim, "x.py".into()]);
+    let directories = std::fs::read_to_string(&asked).unwrap();
+    let temporary = std::env::temp_dir().canonicalize().unwrap();
+    assert_eq!(
+        directories.lines().collect::<Vec<_>>(),
+        [
+            project.path().canonicalize().unwrap().to_string_lossy(),
+            temporary.to_string_lossy()
+        ]
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_report_never_asks_an_interpreter_in_the_checkout_or_one_it_cant_start() {
+    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let ran = machine.path().join("ran.txt");
+    let script = format!("#!/bin/sh\necho ran > '{}'\necho Python 3.12.0\n", ran.display());
+    let inside = checkout.path().join("python3");
+    crate::test_support::write_executable(&inside, &script);
+    assert_eq!(version(&[inside.to_string_lossy().into_owned()], &[checkout.path()]), None);
+    let unrunnable = machine.path().join("python3");
+    std::fs::write(&unrunnable, &script).unwrap();
+    assert_eq!(version(&[unrunnable.to_string_lossy().into_owned()], &[checkout.path()]), None);
+    assert!(!ran.exists(), "an interpreter ran");
+}

@@ -98,14 +98,16 @@ in a summary.
     directory on `PATH`, the examined repository, the revision's workspace or
     the directory it runs in, and it starts by its absolute path or not at all;
     `doctor` asks an interpreter its version from the temporary directory and
-    never starts a batch file. Under `--trust` (custom commands, `prepare`
-    steps, renderer builds) it is the plain `PATH` search, so an in-repository
-    `.venv/bin` or `node_modules/.bin` on `PATH` is found, by its absolute path,
-    but never in a relative or empty `PATH` entry, which would be the implicit
-    working directory. On Windows a bare name (`elixir`, `npm`) is found either
-    way with its extension, in a pinned order (`.com`, `.exe`, `.bat`, `.cmd`).
-    The runner's own `git` and container engine are found only as `.exe`, never
-    a batch file. A batch file runs through Rust's own spawning, which starts it
+    never starts a batch file. `doctor` reports a program a trusted run starts
+    (a custom extractor's, a renderer build's) as that run will find it, without
+    starting it. Under `--trust` (custom commands, `prepare` steps, renderer
+    builds) it is the plain `PATH` search, so an in-repository `.venv/bin` or
+    `node_modules/.bin` on `PATH` is found, by its absolute path, but never in a
+    relative or empty `PATH` entry, which would be the implicit working
+    directory. On Windows a bare name (`elixir`, `npm`) is found either way with
+    its extension, in a pinned order (`.com`, `.exe`, `.bat`, `.cmd`). The
+    runner's own `git` and container engine are found only as `.exe`, never a
+    batch file. A batch file runs through Rust's own spawning, which starts it
     with the system's `cmd.exe` and escapes each argument for it, with
     `NoDefaultCurrentDirectoryInExePath` set and a `PATH` without relative
     directories (and without `--trust`, the repository's), so the bare commands

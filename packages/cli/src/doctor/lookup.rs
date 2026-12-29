@@ -39,11 +39,15 @@ pub(super) fn asked(command: &mut Command) -> Option<String> {
     status.success().then_some(output)
 }
 
-/// `program` resolved without running it: a path from `directory`, or the
-/// first match on `PATH` outside the checkout at `checkout`, `directory` and
-/// relative directories ([`search`]).
-pub(super) fn find_program(directory: &Path, checkout: &Path, program: &str) -> Option<PathBuf> {
-    search(directory, checkout, program, Path::is_file)
+/// The file a command that runs only under `--trust` (a custom extractor, a renderer build) would start for `program`,
+/// without running it: a path from `directory`, or a name as a trusted run finds it on `PATH`, the checkout's own
+/// directories included ([`crate::runtime::trusted`]). Nothing runs, so a report needs no trust to say it.
+pub(super) fn find_trusted(directory: &Path, program: &str) -> Option<PathBuf> {
+    if program.contains('/') || program.contains('\\') {
+        let path = directory.join(program);
+        return path.is_file().then_some(path);
+    }
+    crate::runtime::trusted(program, &std::env::var_os("PATH")?)
 }
 
 /// A bare `name` on the search path `path` as a built-in extractor's own runtime starts it, never in the checkout at `root`: on Windows,
@@ -59,7 +63,8 @@ pub(super) fn built_in_program(name: &str, path: &std::ffi::OsStr, root: &Path) 
     crate::runtime::spawned(&name, path, &[root])
 }
 
-/// `program` resolved as a process starts it: like [`find_program`], but only a file it may execute (on Unix, one with
+/// `program` resolved as a process without `--trust` starts it, never in the checkout at `checkout`, `directory` or a
+/// relative directory ([`search`]), and only a file it may execute (on Unix, one with
 /// an execute bit set), as a launch skips any other on `PATH` and fails on a path to one.
 pub(super) fn find_executable(directory: &Path, checkout: &Path, program: &str) -> Option<PathBuf> {
     search(directory, checkout, program, executable)

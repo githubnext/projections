@@ -65,12 +65,17 @@ pub(in crate::runtime) fn search(program: &str, path: &std::ffi::OsStr, windows:
         })
 }
 
-/// Whether this process may start `file` by its execute bits, on Unix; elsewhere, always.
+/// Whether this process may start `file`, on Unix, as the system's lookup asks (`access(X_OK)`), so a file only another
+/// user may run is passed over; elsewhere, always.
 fn executable(file: &Path) -> bool {
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        file.metadata().is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
+        use std::os::unix::ffi::OsStrExt;
+        let Ok(name) = std::ffi::CString::new(file.as_os_str().as_bytes()) else {
+            return false;
+        };
+        // SAFETY: `name` is a NUL-terminated path that outlives the call, which only reads it.
+        file.is_file() && unsafe { libc::access(name.as_ptr(), libc::X_OK) } == 0
     }
     #[cfg(not(unix))]
     {
@@ -312,13 +317,22 @@ pub(crate) fn runs_as_batch(program: &str) -> bool {
     cfg!(windows) && is_batch(program)
 }
 
-/// Whether `program` is a batch file as Windows reads its name: its extension `.bat` or `.cmd`, with the trailing dots
-/// and spaces Windows drops from a file name (`tool.cmd.`) dropped first.
+/// Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file
+/// named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped
+/// first.
 fn is_batch(program: &str) -> bool {
-    let trimmed = program.trim_end_matches(['.', ' ']);
-    Path::new(trimmed)
-        .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case("bat") || extension.eq_ignore_ascii_case("cmd"))
+    let trimmed = program.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    trimmed.ends_with(".bat") || trimmed.ends_with(".cmd")
+}
+
+/// The nearest directory at or above `path` that holds a `.git` (a checkout's directory or file), as Git would find the
+/// checkout; `path` itself when there is none.
+pub(in crate::runtime) fn enclosing_checkout(path: &Path) -> PathBuf {
+    let start = projections_extractor_sdk::canonical(path).unwrap_or_else(|_| path.to_path_buf());
+    start
+        .ancestors()
+        .find(|directory| std::fs::symlink_metadata(directory.join(".git")).is_ok())
+        .map_or_else(|| path.to_path_buf(), Path::to_path_buf)
 }
 
 #[cfg(test)]

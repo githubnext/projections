@@ -543,7 +543,9 @@ impl Runner {
     /// any subdirectory. A bare repository or a path Git doesn't recognize is used
     /// as given, and `repository_root` reports what is wrong with it.
     pub fn at_checkout(path: PathBuf, trust: bool) -> Self {
-        let probe = Self::new(path.clone(), false);
+        // Git, found as without trust, is never one in the checkout `path` is in, which isn't known until Git says: the
+        // nearest directory holding a `.git` stands for it.
+        let probe = Self::new(process::enclosing_checkout(&path), false);
         let root = projections_extractor_sdk::canonical(&path)
             .ok()
             .and_then(|start| {

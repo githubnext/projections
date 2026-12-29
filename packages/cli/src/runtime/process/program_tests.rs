@@ -2,7 +2,7 @@
 //! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
 //! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{Finding, batch_environment_on, is_bare, located_on, own_program, resolve_bare, search, within};
+use super::{Finding, batch_environment_on, enclosing_checkout, is_bare, located_on, own_program, resolve_bare, search, within};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -228,11 +228,14 @@ fn a_batch_file_runs_without_the_working_directory_or_the_repository_in_its_own_
         ("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()),
         ("Path".to_owned(), machine.to_string_lossy().into_owned()),
     ];
-    // Windows drops trailing dots and spaces from a file name, so `tool.cmd.` is a batch file too.
-    for program in ["npm.cmd", "elixir.BAT", "tool.cmd.", "tool.bat. "] {
+    // Windows drops trailing dots and spaces from a file name, so `tool.cmd.` is a batch file too; and Rust reads the
+    // name's suffix, so a file named only `.cmd` is one, though it has no extension.
+    for program in ["npm.cmd", "elixir.BAT", "tool.cmd.", "tool.bat. ", r"C:\bin\.cmd", ".Bat"] {
         assert_eq!(batch_environment_on(program, &environment, &excluded, true), expected, "{program}");
     }
-    assert!(batch_environment_on("node.exe", &environment, &excluded, true).is_empty());
+    for program in ["node.exe", "cmd", "tool.cmdx", "tool_cmd"] {
+        assert!(batch_environment_on(program, &environment, &excluded, true).is_empty(), "{program}");
+    }
     assert!(batch_environment_on("npm.cmd", &environment, &excluded, false).is_empty());
 }
 
@@ -508,4 +511,36 @@ fn a_trusted_launch_never_runs_a_program_an_empty_path_entry_finds_where_it_runs
             .is_err()
     );
     assert!(!ran.exists(), "the planted tool ran");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_file_only_another_user_may_run_is_passed_over() {
+    use std::os::unix::fs::PermissionsExt;
+    // Root may run any file with an execute bit, as the system's lookup knows.
+    if unsafe { libc::geteuid() } == 0 {
+        return;
+    }
+    let scratch = tempfile::tempdir().unwrap();
+    let (first, second) = (scratch.path().join("first"), scratch.path().join("second"));
+    let others = file(&first, "tool");
+    fs::set_permissions(&others, fs::Permissions::from_mode(0o601)).unwrap();
+    let runnable = file(&second, "tool");
+    fs::set_permissions(&runnable, fs::Permissions::from_mode(0o700)).unwrap();
+    assert_eq!(search("tool", &path(&[&first, &second]), false, Some(&[])), Some(runnable));
+}
+
+#[test]
+fn git_is_first_found_outside_the_checkout_a_subdirectory_is_in() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap().join("checkout");
+    std::fs::create_dir_all(root.join(".git")).unwrap();
+    std::fs::create_dir_all(root.join("packages").join("app")).unwrap();
+    assert_eq!(enclosing_checkout(&root.join("packages").join("app")), root);
+    assert_eq!(enclosing_checkout(&root), root);
+    // A checkout's `.git` may be a file (a worktree, a submodule).
+    let worktree = scratch.path().canonicalize().unwrap().join("worktree");
+    std::fs::create_dir_all(worktree.join("src")).unwrap();
+    std::fs::write(worktree.join(".git"), "gitdir: elsewhere\n").unwrap();
+    assert_eq!(enclosing_checkout(&worktree.join("src")), worktree);
 }

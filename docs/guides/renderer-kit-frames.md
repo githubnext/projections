@@ -64,4 +64,13 @@ same for its own.
 | `graph-footer`  | The footer strip, over the stage's foot, where the drawing scrolls under it.                       |
 | `graph-drawing` | The drawing.                                                                                       |
 
+**Cards in transit**, top to bottom:
+
+| Layer           | Why                                                                                                           |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| `transit-heads` | The arrowheads of a card in transit's links, over it and the cards it passes, so each tip lies on its border. |
+| `transit-card`  | A card an animation carries over others, over the cards that stay (decision 0114).                            |
+| `transit-links` | A card in transit's links, over the cards that stay, so they go with it where it passes over them.            |
+| `resting-cards` | The cards that stay where they are, with their links and arrowheads, in document order.                       |
+
 <!-- layers:end -->

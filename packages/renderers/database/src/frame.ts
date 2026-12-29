@@ -28,6 +28,8 @@ export interface FrameColumn {
   roleSource?: string
   /** A column's key marker, and the change of the constraint it stands for. */
   marker?: SchemaMarker & {change?: EntityChange<Entity>}
+  /** How present its marker is while a view change swaps it for another or none (`morphColumns`): wholly, unless set. */
+  markerOpacity?: number
   /** A key row's marker, columns and name. */
   key?: SchemaKeyRow
   /** The version a viewer reads at this point (switches halfway through the column's own step). */
@@ -47,6 +49,12 @@ export interface FrameTable {
   status: number
   opacity: number
   columns: FrameColumn[]
+  /**
+   * Drawn on top of the cards that stay, with its links, while it moves (decision 0114): a card that changes namespace,
+   * or one a view change carries across another's path. In `paintOrder`, after them, in a stacking order that holds for
+   * the whole move.
+   */
+  raised?: boolean
 }
 export interface FrameLink extends SchemaLink {
   /** Curved links run between ranks; orthogonal links follow a gutter lane or loop back to their own card. */

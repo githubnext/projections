@@ -22,10 +22,14 @@ export interface MorphPhase {
   arrive: number
 }
 
-/** The IDs of what a frame draws: its cards, their rows, its links, tags and namespace boxes. */
+/** The IDs of what a frame draws: its cards, their rows and the rows' key markers, its links, tags and namespace boxes. */
 function drawnIds(frame: SchemaFrame): Set<string> {
   return new Set([
-    ...frame.tables.flatMap(table => [`card ${table.change.id}`, ...table.columns.map(row => `row ${row.change.id}`)]),
+    ...frame.tables.flatMap(table => [
+      `card ${table.change.id}`,
+      ...table.columns.map(row => `row ${row.change.id}`),
+      ...table.columns.flatMap(row => (row.marker ? [`marker ${row.change.id} ${row.marker.key ?? ''} ${row.marker.label}`] : [])),
+    ]),
     ...frame.links.map(link => `link ${link.relationship}`),
     ...frame.tags.map(tag => `tag ${tag.change.id}`),
     ...(frame.groups ?? []).map(group => `group ${group.name}`),
@@ -62,9 +66,9 @@ function movesOverlap(a: [SchemaBox, SchemaBox], b: [SchemaBox, SchemaBox]): boo
 
 /**
  * Cards both frames draw whose moves would cross another's: a narrower scope can order a namespace's cards otherwise (its
- * keys aren't all there), and two cards swapping places would pass through each other. Each such card jumps, as a row
- * that changes order does: it fades out where it was before anything moves, and in where it goes once all have moved.
- * Of two that would cross, the one that crosses most others jumps, else the one that moves farther, else the later ID.
+ * keys aren't all there), and two cards swapping places would pass through each other. Each such card glides over the
+ * other drawn on top, with its links (decision 0114), so every crossing has a card in transit on top. Of two that would
+ * cross, the one that crosses most others is raised, else the one that moves farther, else the later ID.
  */
 function crossingCards(from: SchemaFrame, to: SchemaFrame): Set<string> {
   const before = new Map(from.tables.map(table => [table.change.id, table.box]))
@@ -74,26 +78,26 @@ function crossingCards(from: SchemaFrame, to: SchemaFrame): Set<string> {
   })
   const cross = (one: (typeof moving)[number], other: (typeof moving)[number]) => movesOverlap([one.was, one.box], [other.was, other.box])
   let open = moving.flatMap((one, index) => moving.slice(index + 1).flatMap(other => (cross(one, other) ? [[one, other]] : [])))
-  const jumpers = new Set<string>()
+  const raised = new Set<string>()
   while (open.length) {
     const count = new Map<string, number>()
     for (const pair of open) for (const card of pair) count.set(card.id, (count.get(card.id) ?? 0) + 1)
     const crossings = (card: (typeof moving)[number]) => count.get(card.id) ?? 0
-    const [jumper] = open.flat().toSorted((a, b) => crossings(b) - crossings(a) || b.distance - a.distance || compareIds(b.id, a.id))
-    if (!jumper) break
-    jumpers.add(jumper.id)
-    open = open.filter(pair => !pair.includes(jumper))
+    const [crosser] = open.flat().toSorted((a, b) => crossings(b) - crossings(a) || b.distance - a.distance || compareIds(b.id, a.id))
+    if (!crosser) break
+    raised.add(crosser.id)
+    open = open.filter(pair => !pair.includes(crosser))
   }
-  return jumpers
+  return raised
 }
 
 /**
- * What a move between two frames needs, worked out once per pair of frames: the cards that jump, each link and the one
+ * What a move between two frames needs, worked out once per pair of frames: the cards drawn on top, each link and the one
  * it was, the links whose route changes and how each morphs (`morphs`, by key), the links drawn another way in each
  * frame that can't morph (`redrawn`), and each phase's length.
  */
 interface MorphPlan {
-  jumpers: Set<string>
+  raised: Set<string>
   previous: Map<string, FrameLink>
   morphs: Map<string, LinkMorph>
   redrawn: Set<string>
@@ -103,8 +107,8 @@ interface MorphPlan {
 const plans = new WeakMap<SchemaFrame, WeakMap<SchemaFrame, MorphPlan>>()
 
 /**
- * The move from `from` to `to` (`MorphPlan`): a fade only when something leaves or arrives, a card jumps or a link is
- * redrawn. A link routed another way in each frame on the same sides morphs from one route into the other as a step's
+ * The move from `from` to `to` (`MorphPlan`): a fade only when something leaves or arrives or a link is redrawn. A card
+ * whose move would cross another's glides on top of it (`crossingCards`). A link routed another way in each frame on the same sides morphs from one route into the other as a step's
  * does (`linkMorph`): crossings both have move with the cards and one only one has grows out of an end, so it stays
  * drawn, attached to its rows, throughout. Routes that cross ranks the other doesn't at both ends hand over: the old
  * one's crossings shrink into the dependent's end as the new one's grow out of the principal's (`handOverMorph`). Carrying either route to where the cards are mid-move would stray far from
@@ -119,14 +123,14 @@ function morphPlan(given: SchemaFrame, target: SchemaFrame): MorphPlan {
   const found = known.get(to)
   if (found) return found
   const [was, now] = [drawnIds(from), drawnIds(to)]
-  const jumpers = crossingCards(from, to)
+  const raised = crossingCards(from, to)
   const previous = linkPairs(from, to)
   const morphs = new Map<string, LinkMorph>()
   const redrawn = new Set<string>()
   // The cards that move from one frame's place to the other's: a morph keeps clear of them throughout, as a step's does
-  // (`linkMorphStaysClear`), else the link is redrawn. A card that jumps fades rather than moving through the others.
+  // (`linkMorphStaysClear`), else the link is redrawn. A card drawn on top passes over them, covering the link where they meet.
   const placesOf = (frame: SchemaFrame) =>
-    new Map(frame.tables.filter(table => !jumpers.has(table.change.id)).map(table => [table.change.id, table.box]))
+    new Map(frame.tables.filter(table => !raised.has(table.change.id)).map(table => [table.change.id, table.box]))
   const moving = [{tables: placesOf(from)}, {tables: placesOf(to)}] as const
   // A link that stays where it is is clear of every card that stays too (both frames route it clear of them), so it
   // keeps clear only of the cards that move past it.
@@ -146,11 +150,11 @@ function morphPlan(given: SchemaFrame, target: SchemaFrame): MorphPlan {
     if (!clear) redrawn.add(link.key)
     else if (!alike) morphs.set(link.key, morph)
   }
-  const fades = jumpers.size > 0 || redrawn.size > 0
+  const fades = redrawn.size > 0
   const leaves = fades || [...was].some(id => !now.has(id))
   const arrives = fades || [...now].some(id => !was.has(id))
   const plan = {
-    jumpers,
+    raised,
     previous,
     morphs,
     redrawn,
@@ -200,6 +204,30 @@ function places(tables: readonly FrameTable[]): Places {
  * than the card has room for it; one leaving fades out where it was, as the card closes, rather than going at once as
  * the card's edge passes it (an edge can cross a whole row in a frame).
  */
+/** A row without its key marker. */
+function withoutMarker(row: FrameColumn): FrameColumn {
+  const {marker: _, markerOpacity: __, ...rest} = row
+  return rest
+}
+
+const sameMarker = (a: FrameColumn['marker'], b: FrameColumn['marker']) => a?.key === b?.key && a?.label === b?.label
+
+/**
+ * A row's key marker while a view change moves it, as what only one frame draws is: one only the old frame draws fades
+ * out before anything moves, one only the new frame draws fades in once all have moved, so a key row that leaves and the
+ * marker that stands for it in the new view are never drawn at once, and neither appears or goes in one frame.
+ */
+function markerSwap(
+  old: FrameColumn['marker'],
+  now: FrameColumn['marker'],
+  phase: MorphPhase,
+): Pick<FrameColumn, 'marker' | 'markerOpacity'> {
+  if (sameMarker(old, now)) return now ? {marker: now} : {}
+  else if (old && phase.leave > 0) return {marker: old, markerOpacity: phase.leave}
+  else if (now && phase.arrive > 0) return {marker: now, markerOpacity: phase.arrive}
+  else return {}
+}
+
 function morphColumns(from: readonly FrameColumn[], to: readonly FrameColumn[], phase: MorphPhase, height: number): FrameColumn[] {
   const before = new Map(from.map(row => [row.change.id, row]))
   const after = new Set(to.map(row => row.change.id))
@@ -209,10 +237,11 @@ function morphColumns(from: readonly FrameColumn[], to: readonly FrameColumn[], 
       const old = before.get(row.change.id)
       if (!old) return {...row, opacity: row.opacity * phase.arrive * room(row)}
       return {
-        ...row,
+        ...withoutMarker(row),
         top: lerp(old.top, row.top, phase.move),
         height: lerp(old.height, row.height, phase.move),
         opacity: lerp(old.opacity, row.opacity, phase.move),
+        ...markerSwap(old.marker, row.marker, phase),
       }
     }),
     ...from.filter(row => !after.has(row.change.id)).map(row => ({...row, opacity: row.opacity * phase.leave})),
@@ -230,12 +259,6 @@ function closing(box: SchemaBox, was: SchemaBox, from: readonly FrameColumn[], t
   // No taller than the card was drawn as the move starts: a move that starts mid-move holds what was still drawn.
   const foot = Math.min(was.height, Math.max(0, ...leavingRows.map(row => row.top + row.height)))
   return foot > box.height ? {...box, height: box.height + (foot - box.height) * leave} : box
-}
-
-/** A card that jumps (`crossingCards`): where it was as it fades out, then where it goes as it fades in. */
-function jumped(old: FrameTable, table: FrameTable, phase: MorphPhase): FrameTable {
-  if (phase.arrive > 0) return {...table, opacity: table.opacity * phase.arrive}
-  return {...old, opacity: old.opacity * phase.leave}
 }
 
 /** Tags between two frames: those both draw blend, those only one draws fade in or out in their slots. */
@@ -263,16 +286,13 @@ export function morphSchemaFrame(given: SchemaFrame, target: SchemaFrame, mix: n
   const [from, to] = [drawnOf(given), drawnOf(target)]
   const phase = morphPhase(from, to, mix)
   const move = phase.move
-  const {jumpers, previous, morphs, redrawn} = morphPlan(from, to)
-  // How present a card that jumps is: fading out where it was, then in where it goes (`crossingCards`).
-  const jumping = phase.arrive > 0 ? phase.arrive : phase.leave
+  const {raised, previous, morphs, redrawn} = morphPlan(from, to)
   const before = new Map(from.tables.map(table => [table.change.id, table]))
   const after = new Set(to.tables.map(table => table.change.id))
   const tables: FrameTable[] = [
     ...to.tables.map(table => {
       const old = before.get(table.change.id)
       if (!old) return {...table, opacity: table.opacity * phase.arrive}
-      if (jumpers.has(table.change.id)) return jumped(old, table, phase)
       const box = closing(lerpBox(old.box, table.box, move), old.box, old.columns, table.columns, phase.leave)
       return {
         ...table,
@@ -280,6 +300,8 @@ export function morphSchemaFrame(given: SchemaFrame, target: SchemaFrame, mix: n
         header: lerp(old.header, table.header, move),
         opacity: lerp(old.opacity, table.opacity, move),
         columns: morphColumns(old.columns, table.columns, phase, box.height),
+        // Its move would cross another card's: it glides on top (`crossingCards`).
+        ...(raised.has(table.change.id) ? {raised: true} : {}),
       }
     }),
     ...from.tables.filter(table => !after.has(table.change.id)).map(table => ({...table, opacity: table.opacity * phase.leave})),
@@ -312,24 +334,22 @@ export function morphSchemaFrame(given: SchemaFrame, target: SchemaFrame, mix: n
     return [start, ...interior, end]
   }
   const taken = new Set([...previous.values()].map(link => link.key))
-  // A link to a card that jumps is as present as the card.
-  const endPresence = (link: FrameLink) => (jumpers.has(link.dependent) || jumpers.has(link.principal) ? jumping : 1)
   const links: FrameLink[] = [
     ...to.links.map(link => {
       const was = previous.get(link.key)
       const [startTo, endTo] = ends(link, placed.to)
-      if (!was) return {...link, points: carried(link, startTo, endTo), opacity: link.opacity * Math.min(phase.arrive, endPresence(link))}
+      if (!was) return {...link, points: carried(link, startTo, endTo), opacity: link.opacity * phase.arrive}
       const [startFrom, endFrom] = ends(was, placed.from)
       if (redrawn.has(link.key)) {
         // Drawn another way (`morphPlan`): on its new route as it fades in, else its old one as it fades out.
         if (phase.arrive > 0) {
-          return {...link, points: carried(link, startTo, endTo), opacity: link.opacity * Math.min(phase.arrive, endPresence(link))}
+          return {...link, points: carried(link, startTo, endTo), opacity: link.opacity * phase.arrive}
         } else {
           return {
             ...was,
             key: link.key,
             points: carried(was, startFrom, endFrom),
-            opacity: was.opacity * Math.min(phase.leave, endPresence(link)),
+            opacity: was.opacity * phase.leave,
           }
         }
       }
@@ -338,7 +358,7 @@ export function morphSchemaFrame(given: SchemaFrame, target: SchemaFrame, mix: n
         // Routed another way on the same sides: one route morphs into the other between its ends where they are now.
         const [start, end] = [lerpPoint(startFrom, startTo, move), lerpPoint(endFrom, endTo, move)]
         const {route, tracks} = morphAt(morph, move, start, end)
-        return {...link, points: [start, ...route, end], tracks, opacity: lerp(was.opacity, link.opacity, move) * endPresence(link)}
+        return {...link, points: [start, ...route, end], tracks, opacity: lerp(was.opacity, link.opacity, move)}
       }
       // Drawn alike: each end and waypoint between where it was and where it goes, with the rows it joins.
       const points = [
@@ -348,13 +368,13 @@ export function morphSchemaFrame(given: SchemaFrame, target: SchemaFrame, mix: n
       ]
       const tracks =
         was.tracks.length === link.tracks.length ? link.tracks.map((track, index) => lerp(was.tracks[index]!, track, move)) : link.tracks
-      return {...link, points, tracks, opacity: lerp(was.opacity, link.opacity, move) * endPresence(link)}
+      return {...link, points, tracks, opacity: lerp(was.opacity, link.opacity, move)}
     }),
     ...from.links
       .filter(link => !taken.has(link.key))
       .map(link => {
         const [start, end] = ends(link, placed.from)
-        return {...link, points: carried(link, start, end), opacity: link.opacity * Math.min(phase.leave, endPresence(link))}
+        return {...link, points: carried(link, start, end), opacity: link.opacity * phase.leave}
       }),
   ]
   const groups = morphGroups(from.groups, to.groups, phase, tables)

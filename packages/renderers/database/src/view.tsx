@@ -28,12 +28,13 @@ import {useTextMeasure} from './measure.js'
 import {withoutStatus} from './text.js'
 import {admittedTagIds, DatabaseTags, tagLimit} from './tags.js'
 import {changesStart, focusStart, tablesStart} from './diff-start.js'
-import {Link, LinkHead, linkCrossings, RaisedLink, raisedLinks} from './links-view.js'
+import {Link, LinkHeads, linkCrossings, RaisedLink, raisedLinks} from './links-view.js'
+import {layered} from './stacking.js'
 import {linkNamer} from './link-names.js'
 import {Table} from './table.js'
 import {GroupHeadings, GroupOutlines} from './groups-view.js'
 import {schemaDrawn} from './drawn.js'
-import type {SchemaFrame} from './frame.js'
+import type {FrameLink, SchemaFrame} from './frame.js'
 import type {SchemaBox} from './schema.js'
 import {morphMs, morphPhase, morphSchemaFrame} from './morph.js'
 import {frameHeight, useNaturalHeight, useStageBox, useViewSize} from './view-size.js'
@@ -300,6 +301,14 @@ function Schema({
   }, [props.selectedId])
   const empty = !model.entities.length
   const linkName = linkNamer(frame)
+  const {resting, transit} = layered(frame)
+  const lines = (union ?? transition!).lines
+  const card = (table: SchemaFrame['tables'][number]) => (
+    <Table key={table.change.id} table={table} props={props} diff={diff} wrap={lines} grouped={grouped} />
+  )
+  // A relationship drawn as several column links is one tab stop, on its first link.
+  const firstOf = (link: FrameLink) =>
+    frame.links.findIndex(other => other.relationship === link.relationship) === frame.links.indexOf(link)
   return (
     <div
       className="database-view pk-stage"
@@ -334,42 +343,57 @@ function Schema({
               <div className="database-canvas" ref={canvas} style={{width: frame.width, height: frame.height, ...kept}}>
                 <GroupOutlines groups={frame.groups ?? []} width={frame.width} height={frame.height} />
                 <svg className="database-links" width={frame.width} height={frame.height} role="group" aria-label="Relationships">
-                  {frame.links.map((link, index) => (
+                  {resting.links.map(link => (
                     <Link
                       key={link.key}
                       link={link}
                       props={props}
                       name={linkName(link)}
-                      focusable={frame.links.findIndex(other => other.relationship === link.relationship) === index}
+                      focusable={firstOf(link)}
                       diff={diff}
                       crosses={crossings.get(link.key) ?? []}
                     />
                   ))}
                   <g aria-hidden="true">
-                    {raisedLinks(frame.links, props).map(link => (
+                    {raisedLinks(resting.links, props).map(link => (
                       <RaisedLink key={link.key} link={link} props={props} />
                     ))}
                   </g>
                 </svg>
                 <GroupHeadings groups={frame.groups ?? []} width={frame.width} height={frame.height} />
-                {frame.tables.map(table => (
-                  <Table
-                    key={table.change.id}
-                    table={table}
-                    props={props}
-                    diff={diff}
-                    wrap={(union ?? transition!).lines}
-                    grouped={grouped}
-                  />
-                ))}
-                <svg className="database-links database-arrowheads" width={frame.width} height={frame.height} aria-hidden="true">
-                  {/* A many-to-many relationship has no principal to point at. */}
-                  {frame.links
-                    .filter(link => link.type !== 'many-to-many')
-                    .map(link => (
-                      <LinkHead key={link.key} link={link} props={props} />
+                {frame.tables.map(card)}
+                <LinkHeads links={resting.links} props={props} width={frame.width} height={frame.height} />
+                {/* Cards in transit and their links, over the cards that stay (decision 0114): each layer's z-index puts
+                  it there, so the cards keep their order in the document. */}
+                {transit.links.length > 0 && (
+                  <svg
+                    className="database-links database-transit-links"
+                    width={frame.width}
+                    height={frame.height}
+                    role="group"
+                    aria-label="Relationships in transit"
+                  >
+                    {transit.links.map(link => (
+                      <Link
+                        key={link.key}
+                        link={link}
+                        props={props}
+                        name={linkName(link)}
+                        focusable={firstOf(link)}
+                        diff={diff}
+                        crosses={crossings.get(link.key) ?? []}
+                      />
                     ))}
-                </svg>
+                    <g aria-hidden="true">
+                      {raisedLinks(transit.links, props).map(link => (
+                        <RaisedLink key={link.key} link={link} props={props} />
+                      ))}
+                    </g>
+                  </svg>
+                )}
+                {transit.links.length > 0 && (
+                  <LinkHeads links={transit.links} props={props} width={frame.width} height={frame.height} transit />
+                )}
               </div>
             )}
             {/* While the schema moves, the tags glide with its foot (`SchemaFrame.tagsTop`), offset with it by the kept view. */}

@@ -86,9 +86,11 @@ shares the namespaces' order, and a box moves and fades with its cards. A schema
 with one namespace, or none, draws exactly as it would without them. A box is a
 container: it never takes a change color (decision 0025).
 
-A table that keeps its ID and changes namespace fades out of its box, the other
-cards close its gap and open one in the other box, and it fades in there, as a
-row that changes order does: it never glides over the cards between the boxes.
+A table that keeps its ID and changes namespace glides from its place in one box
+to its place in the other, as the other cards close its gap and open one for it.
+On its way it is drawn on top of the cards it passes, its links with it, in a
+stacking order that holds for the whole move (decision 0114); at rest no two
+cards overlap. Neither box reaches across to it while it travels.
 
 In its box, a card's name leaves out the namespace the heading already says:
 `warehouses` in the catalog box, not `catalog.warehouses`. Its title and
@@ -153,11 +155,11 @@ is laid out with All's plan (its layout mode and card width) and its order of
 namespaces, so a card is as wide in each scope and the switch only moves cards:
 what only the old scope draws fades out where it is, then the cards both draw
 move, then what only the new scope draws fades in. A card whose move would cross
-another's fades out and back in instead of moving. A link routed another way in
-each scope morphs from one route into the other as its cards move, attached at
-both ends, as in a step; one that leaves another side of its card in the new
-scope fades out and back in. The stage keeps its scale, and the card in view,
-across the switch.
+another's glides over it, drawn on top with its links (decision 0114). A link
+routed another way in each scope morphs from one route into the other as its
+cards move, attached at both ends, as in a step; one that leaves another side of
+its card in the new scope fades out and back in. The stage keeps its scale, and
+the card in view, across the switch.
 
 Change status is text in reserved space, never color alone, reserved at all
 times so nothing moves when it appears: each table header ends in a status cell

@@ -195,12 +195,15 @@ function KeyRow({card, row, keyRow}: {card: Card; row: FrameColumn; keyRow: NonN
 function Marker({
   card,
   marker,
+  opacity,
   tint,
   emphasis,
   part = false,
 }: {
   card: Card
   marker: FrameColumn['marker']
+  /** How present it is while a view change swaps it (`FrameColumn.markerOpacity`). */
+  opacity?: number | undefined
   tint: number
   emphasis: number
   /** The key's change is its column's: drawn as a part of the row's change, in its text color, not a change of its own. */
@@ -217,7 +220,7 @@ function Marker({
         ? {'data-entity-id': marker.key, ...placingAliases(props.model, card.change.id, marker.key), onClick: select(props, marker.key)}
         : {})}
       data-change={part ? undefined : changed}
-      style={{'--emphasis': tint} as CSSProperties}
+      style={{'--emphasis': tint, ...(opacity === undefined ? {} : {opacity})} as CSSProperties}
     >
       {marker && (
         <>
@@ -336,7 +339,7 @@ function MassFoldRow({card, row}: {card: Card; row: FrameColumn}) {
 function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
   const selectControl = useSelectControl()
   const {props, rowBadges, wrap, text} = card
-  const {change: column, entity: version, top, height, opacity, marker, lines, slots, roleSource} = row
+  const {change: column, entity: version, top, height, opacity, marker, markerOpacity, lines, slots, roleSource} = row
   const fits = oneLine(slots?.[0] ?? height)
   const selected = props.selectedId === column.id
   const type = columnType(version)
@@ -376,7 +379,7 @@ function ColumnRow({card, row}: {card: Card; row: FrameColumn}) {
       {content(
         card,
         <>
-          <Marker card={card} marker={marker} tint={markerTint} emphasis={markerEmphasis} part={withColumn} />
+          <Marker card={card} marker={marker} opacity={markerOpacity} tint={markerTint} emphasis={markerEmphasis} part={withColumn} />
           {/* Name and type whole: on one line when the card has room, else each wraps and the type goes under the name. */}
           <RowText fits={fits}>
             <button type="button" className={`entity-link${text}`} {...selectControl(selected)} {...identifier}>
@@ -488,6 +491,7 @@ function MassFoldCard({table, props, diff}: {table: SchemaFrame['tables'][number
       className={`database-table pk-frame database-mass-fold${props.selectedId === change.id ? ' selected' : ''}`}
       aria-label={entity.label}
       data-entity-id={change.id}
+      {...(table.raised === true ? {'data-in-transit': ''} : {})}
       {...useFoldAttributes(entity)}
       style={{left: box.x, top: box.y, width: box.width, height: box.height, opacity, ...(diff ? {'--emphasis': emphasis} : {})}}
       {...(diff ? changeMark(change) : {})}
@@ -566,6 +570,7 @@ function SchemaCard({table, props, diff, wrap, grouped}: TableProps) {
       className={`${classes}${props.selectedId === change.id ? ' selected' : ''}`}
       aria-label={cardName(entity, grouped)}
       data-entity-id={change.id}
+      {...(table.raised === true ? {'data-in-transit': ''} : {})}
       style={{
         left: box.x,
         top: box.y,

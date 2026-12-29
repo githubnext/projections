@@ -107,7 +107,8 @@ test("a link's shaft runs into its arrowhead in one straight piece, however shor
   assert.deepEqual(pieces, [])
 })
 
-test('a card whose move would pass through another fades out and back in, however fast it moves past it', async () => {
+test('a card whose move would pass through another glides over it on top, however fast it moves past it', async () => {
+  const {moveFailures} = await import('./stacking.mjs')
   const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
   const card = (id, y) => ({
     change: {id},
@@ -130,16 +131,28 @@ test('a card whose move would pass through another fades out and back in, howeve
   })
   // `fast` crosses `still` within the first thirty-second of its move: between any samples sixteen to a move would take.
   const [from, to] = [layout([card('fast', 0), card('still', 100)]), layout([card('fast', 3200), card('still', 100)])]
-  const overlaps = (a, b) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
   for (const [a, b] of [
     [from, to],
     [to, from],
   ]) {
+    const frames = []
     for (let index = 0; index <= 4000; index++) {
-      const drawn = morphSchemaFrame(a, b, index / 4000).tables.filter(table => table.opacity > 0)
-      const [one, other] = drawn
-      if (one && other) assert.ok(!overlaps(one.box, other.box), `${one.change.id} over ${other.change.id} at ${index / 4000}`)
+      const drawn = morphSchemaFrame(a, b, index / 4000)
+      frames.push([String(index / 4000), drawn])
+      // Drawn whole throughout, raised over `still` for the move: it travels, never fading out and back in.
+      const fast = drawn.tables.find(table => table.change.id === 'fast')
+      assert.equal(fast?.opacity, 1, `fast drawn whole at ${index / 4000}`)
+      if (index < 4000) assert.equal(fast.raised, true, `fast on top at ${index / 4000}`)
     }
+    // Sampled finely enough to see it cross `still` (decision 0114): over it only on top, while it moves.
+    assert.ok(
+      frames.some(([, drawn]) => {
+        const [one, other] = drawn.tables
+        return one.box.y < other.box.y + other.box.height && other.box.y < one.box.y + one.box.height
+      }),
+      'crosses still',
+    )
+    assert.deepEqual(moveFailures(frames), [])
   }
 })
 
@@ -497,4 +510,33 @@ test('a switch taken back mid-move moves its tags from the frame as it was drawn
   const given = {...frame(), tags: [tag('pgcrypto', 0), tag('citext')]}
   const to = {...frame(), tags: [tag('citext'), tag('uuid')]}
   for (const mix of [0, 0.3, 0.6, 0.9]) assert.equal(morphSchemaFrame(given, to, mix).tagMove.origin, given, `at ${mix}`)
+})
+
+test("a row's key marker only one view draws fades with the switch, never appearing or going in one frame", async () => {
+  const {morphSchemaFrame, morphPhases} = await import('../node_modules/.cache/test/morph.js')
+  const marker = {key: 'constraint:orders/fk', label: 'FK', title: 'Foreign key'}
+  const plain = frame()
+  const marked = {...frame(), tables: [{...frame().tables[0], columns: [{...column, marker}]}]}
+  for (const [from, to, way] of [
+    [plain, marked, 'appears'],
+    [marked, plain, 'goes'],
+  ]) {
+    const phases = morphPhases(from, to)
+    assert.ok(way === 'appears' ? phases.arrive > 0 : phases.leave > 0, `${way}: the switch fades it`)
+    const total = phases.leave + phases.move + phases.arrive
+    const at = ms => morphSchemaFrame(from, to, ms / total).tables[0].columns[0]
+    const shown = ms => {
+      const row = at(ms)
+      return row.marker ? (row.markerOpacity ?? 1) : 0
+    }
+    if (way === 'appears') {
+      assert.equal(shown(phases.leave + phases.move / 2), 0, 'not drawn while the cards move')
+      const arriving = shown(phases.leave + phases.move + phases.arrive / 2)
+      assert.ok(arriving > 0 && arriving < 1, `fading in as the switch arrives: ${arriving}`)
+    } else {
+      const leaving = shown(phases.leave / 2)
+      assert.ok(leaving > 0 && leaving < 1, `fading out as the switch leaves: ${leaving}`)
+      assert.equal(shown(phases.leave + phases.move / 2), 0, 'gone while the cards move')
+    }
+  }
 })

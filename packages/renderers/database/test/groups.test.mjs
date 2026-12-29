@@ -11,6 +11,8 @@ import {createDatabaseDiff} from '../node_modules/.cache/test/diff.js'
 import {groupMetrics} from '../node_modules/.cache/test/constants.js'
 import {DatabaseRenderer} from '../node_modules/.cache/test/view.js'
 import {before, after} from './fixtures.mjs'
+import {moveFailures} from './stacking.mjs'
+import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 
 const engine = createNativeEngine()
 const fixture = name => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8'))
@@ -166,8 +168,10 @@ function fastestCard(earlier, later) {
 
 // reference: a namespace of its own; catalog: the next box up; fulfillment: past billing's neighbours, the far box.
 for (const to of ['reference', 'catalog', 'fulfillment']) {
-  test(`a table that keeps its ID and moves to ${to} fades out of one box and into the other, never over another card, both ways`, async () => {
+  test(`a table that keeps its ID and moves to ${to} glides from one box to the other, drawn on top with its links, both ways`, async () => {
+    const {layered} = await import('../node_modules/.cache/test/stacking.js')
     const moved = movedInPlace(to)
+    const mover = 'table:billing.tax_rates'
     for (const available of [390, 1600]) {
       for (const [a, b] of [
         [commerceBefore, moved],
@@ -175,25 +179,39 @@ for (const to of ['reference', 'catalog', 'fulfillment']) {
       ]) {
         const [source, destination] = a === commerceBefore ? ['billing', to] : [to, 'billing']
         const transition = await transitionOf(a, b, available)
+        assert.equal(transition.models.length, 2, 'the move is one step')
+        const where = progress => `${available}px, ${source} to ${destination}, ${progress}`
+        const frames = []
         let previous
         let previousCards
-        let hidden = false
         for (let index = 0; index <= 1000; index++) {
           const progress = index / 1000
           const frame = transition(progress)
+          frames.push([where(progress), frame])
           const visible = frame.tables.filter(table => table.opacity > 0)
-          for (const [i, one] of visible.entries()) {
-            for (const other of visible.slice(i + 1)) {
-              assert.ok(!overlaps(one.box, other.box), `${one.change.id} over ${other.change.id} at ${available}px, ${progress}`)
-            }
-          }
           const groups = new Map(frame.groups.map(group => [group.name, group]))
-          // Drawn in its source's box until it fades out, then in its destination's.
-          const card = visible.find(table => table.change.id === 'table:billing.tax_rates')
-          if (!card) hidden = true
-          else {
-            const name = hidden ? destination : source
-            assert.ok(groups.get(name) && inside(card.box, groups.get(name).box), `outside ${name} at ${available}px, ${progress}`)
+          // Wholly present all the way: it travels, never fading out and back in.
+          const card = visible.find(table => table.change.id === mover)
+          assert.equal(card?.opacity, 1, `drawn whole at ${where(progress)}`)
+          // At rest (either end, or held there), in its box; moving, in transit over the others with its links (decision
+          // 0114).
+          const {from: start, to: next, mix} = frame.stage
+          if (mix <= 0 || mix >= 1 || start === next) {
+            const name = progress < 0.5 ? source : destination
+            assert.ok(groups.get(name) && inside(card.box, groups.get(name).box), `outside ${name} at ${where(progress)}`)
+          } else {
+            const {transit} = layered(frame)
+            assert.deepEqual(
+              transit.tables.map(table => table.change.id),
+              [mover],
+              `on top at ${where(progress)}`,
+            )
+            const own = frame.links.filter(link => link.dependent === mover || link.principal === mover).map(link => link.key)
+            assert.deepEqual(
+              transit.links.map(link => link.key),
+              own,
+              `its links on top with it at ${where(progress)}`,
+            )
           }
           const cards = new Map(visible.map(table => [table.change.id, table.box]))
           if (previous) {
@@ -212,7 +230,8 @@ for (const to of ['reference', 'catalog', 'fulfillment']) {
           previous = groups
           previousCards = cards
         }
-        assert.ok(hidden, `the moving table fades out on its way at ${available}px`)
+        // Cards keep apart at rest, and pass over one another only on top while they move.
+        assert.deepEqual(moveFailures(frames), [])
       }
     }
   })
@@ -427,7 +446,7 @@ test("a card in a namespace's box is sized for its name without the namespace, h
   }
 })
 
-test("a table that changes namespace in the step that drops one of its columns is named for the box it's drawn in, in every frame", async () => {
+test('a table that changes namespace in the step that drops one of its columns is named for the box it leaves, then the one it reaches', async () => {
   const country = 'column:table%3Abilling.tax_rates/country'
   const moved = movedInPlace('fulfillment')
   const dropped = {
@@ -440,12 +459,18 @@ test("a table that changes namespace in the step that drops one of its columns i
     [dropped, commerceBefore],
   ]) {
     const transition = await transitionOf(a, b, 1600)
+    const id = 'table:billing.tax_rates'
     for (let index = 0; index <= 400; index++) {
       const frame = transition(index / 400)
-      const card = frame.tables.find(table => table.change.id === 'table:billing.tax_rates')
-      if (!card) continue
-      const holding = frame.groups.filter(group => inside(card.box, group.box)).map(group => group.name)
-      assert.deepEqual(holding, [namespaceOf(card.entity)], `at ${index / 400}`)
+      const card = frame.tables.find(table => table.change.id === id)
+      // In transit it is in neither box (drawn on top): named for the one it leaves until the crossover, then the other.
+      const {from, to, mix} = frame.stage
+      const named = transition.models[showsAfter(mix) ? to : from].namespaces.get(id) ?? ''
+      assert.equal(namespaceOf(card.entity), named, `at ${index / 400}`)
+      if (index === 0 || index === 400) {
+        const holding = frame.groups.filter(group => inside(card.box, group.box)).map(group => group.name)
+        assert.deepEqual(holding, [named], `at ${index / 400}`)
+      }
     }
   }
 })
@@ -529,7 +554,7 @@ test('a narrower scope keeps the namespaces in the order of every item, though i
   }
 })
 
-test('switching scope to hide or reveal a whole namespace never draws a box over another, or over a card it does not hold, either way', async () => {
+test('switching scope to hide or reveal a whole namespace never draws a box over another, or over a card that stays it does not hold, either way', async () => {
   const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
   const {transitionNamespaces} = await import('../node_modules/.cache/test/namespace-order.js')
   const all = comparisonModel(commerceBefore, commerceAfter, await engine.compare(commerceBefore, commerceAfter))
@@ -544,16 +569,14 @@ test('switching scope to hide or reveal a whole namespace never draws a box over
         [whole, scoped],
         [scoped, whole],
       ]) {
+        const frames = []
         for (let index = 0; index <= 400; index++) {
           const frame = morphSchemaFrame(from, to, index / 400)
           const where = `hiding ${hidden} at ${available}px, ${from === whole ? 'All to scope' : 'scope to All'}, ${index / 400}`
-          const cards = frame.tables.filter(table => table.opacity > 0)
+          frames.push([where, frame])
+          // A card in transit passes over boxes and cards drawn on top (decision 0114); the cards that stay keep clear.
+          const cards = frame.tables.filter(table => table.opacity > 0 && table.raised !== true)
           const boxes = frame.groups.filter(group => group.opacity > 0)
-          for (const [i, one] of cards.entries()) {
-            for (const other of cards.slice(i + 1)) {
-              assert.ok(!overlaps(one.box, other.box), `${one.change.id} over ${other.change.id}, ${where}`)
-            }
-          }
           for (const [i, one] of boxes.entries()) {
             for (const other of boxes.slice(i + 1)) {
               assert.ok(!overlaps(one.box, other.box), `${one.name}'s box over ${other.name}'s, ${where}`)
@@ -563,6 +586,7 @@ test('switching scope to hide or reveal a whole namespace never draws a box over
             }
           }
         }
+        assert.deepEqual(moveFailures(frames), [])
       }
     }
   }

@@ -25,4 +25,14 @@
   --pk-layer-graph-footer: 1;
   /* The drawing. */
   --pk-layer-graph-drawing: 0;
+
+  /* Cards in transit, top to bottom; resting-cards at 0. */
+  /* The arrowheads of a card in transit's links, over it and the cards it passes, so each tip lies on its border. */
+  --pk-layer-transit-heads: 3;
+  /* A card an animation carries over others, over the cards that stay (decision 0114). */
+  --pk-layer-transit-card: 2;
+  /* A card in transit's links, over the cards that stay, so they go with it where it passes over them. */
+  --pk-layer-transit-links: 1;
+  /* The cards that stay where they are, with their links and arrowheads, in document order. */
+  --pk-layer-resting-cards: 0;
 }

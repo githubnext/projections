@@ -47,6 +47,21 @@
   background: var(--raised);
   border: var(--projections-border-width) solid var(--divider);
 }
+/*
+ * Cards in transit (decision 0114): while a card moves over others (a table that changes namespace, or one a scope
+ * switch carries across another's path), its links are drawn over the cards that stay, it over them, and its arrowheads
+ * over it. Layered by z-index, so the document keeps its order and each card its element; each card's frame makes its
+ * own stacking context (`isolation`), so nothing inside a card that stays reaches over one in transit.
+ */
+.pk .database-canvas > .database-transit-links {
+  z-index: var(--pk-layer-transit-links);
+}
+.pk .database-table.pk-frame[data-in-transit] {
+  z-index: var(--pk-layer-transit-card);
+}
+.pk .database-canvas > .database-transit-heads {
+  z-index: var(--pk-layer-transit-heads);
+}
 :is(.database-table, .database-measure-card) header {
   position: static;
   height: 38px;

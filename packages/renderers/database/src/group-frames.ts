@@ -7,8 +7,7 @@ import type {FrameGroup, SchemaFrame} from './frame.js'
 import type {MorphPhase} from './morph.js'
 import {lerp, lerpBox} from './fading.js'
 import {groupMetrics, groupReach} from './constants.js'
-import {cardsMoved, footroom, headroom, movesNamespace, namespaceOf} from './groups.js'
-import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
+import {footroom, headroom, movesNamespace, namespaceOf} from './groups.js'
 
 /** A card drawn in a frame: its box and how present it is. */
 interface DrawnCard {
@@ -39,11 +38,11 @@ const namespaceIn = (model: SchemaModel | undefined, card: string) =>
   model?.tables.includes(card) ? (model.namespaces.get(card) ?? '') : undefined
 
 /**
- * The namespaces between two stages' layouts, each between its boxes as its cards move (`cardsMoved`), or at its box in
- * the stage that has one. A box is as present as its namespace's cards in each stage, blended as the stage moves, so it
- * arrives and leaves with them. A card that changes namespace is its source's until the crossover and its destination's
- * after: it fades out of one box and into the other (`frameTables`), so neither box ever reaches across to it. Each box
- * reaches round each of its namespace's cards (`encloseMembers`).
+ * The namespaces between two stages' layouts, each between its boxes as its cards move, or at its box in the stage that
+ * has one. A box is as present as its namespace's cards in each stage, blended as the stage moves, so it arrives and
+ * leaves with them. A card that changes namespace is in transit, drawn on top (`frameTables`): each stage's box holds
+ * its place there, so the box it leaves closes round the gap and the box it reaches opens one, and neither reaches
+ * across to it. Each box reaches round each of the other cards it holds (`encloseMembers`).
  */
 export function frameGroups(
   layouts: readonly SchemaLayout[],
@@ -54,26 +53,18 @@ export function frameGroups(
   const a = layouts[from]?.groups ?? new Map<string, SchemaBox>(),
     b = layouts[to]?.groups ?? new Map<string, SchemaBox>()
   const [before, after] = [models[from], models[to]]
-  const moved = cardsMoved(before, after, mix)
-  // A card that changes namespace is drawn in its source's until the crossover, and in its destination's after.
-  const drawnIn = (card: string) => namespaceIn(showsAfter(mix) ? after : before, card)
-  // The namespace a card is in at this frame, in `model`'s stage: one that changes namespace, the one it's drawn in.
-  const namespaceAt = (model: SchemaModel | undefined, card: string) =>
-    movesNamespace(before, after, card) ? drawnIn(card) : model?.namespaces.get(card)
   const presence = (model: SchemaModel | undefined, name: string) =>
-    Math.max(0, ...tables.filter(table => namespaceAt(model, table.change.id) === name).map(table => table.opacity))
+    Math.max(0, ...tables.filter(table => namespaceIn(model, table.change.id) === name).map(table => table.opacity))
   return [...new Set([...a.keys(), ...b.keys()])].toSorted(compareIds).flatMap(name => {
     const was = a.get(name),
       now = b.get(name)
-    const between = was && now ? lerpBox(was, now, moved) : (was ?? now)
+    const between = was && now ? lerpBox(was, now, mix) : (was ?? now)
     const opacity = lerp(a.has(name) ? presence(before, name) : 0, b.has(name) ? presence(after, name) : 0, mix)
     if (!between || opacity <= 0) return []
-    // The namespace's cards: one the stages agree is its, or that only one of them draws, and one that changes namespace
-    // while it is drawn in this one.
+    // The namespace's cards: one the stages agree is its, or that only one of them draws. One in transit is neither's.
     const members = tables.filter(table => {
       const id = table.change.id
-      if (movesNamespace(before, after, id)) return drawnIn(id) === name
-      return (namespaceIn(before, id) ?? namespaceIn(after, id)) === name
+      return !movesNamespace(before, after, id) && (namespaceIn(before, id) ?? namespaceIn(after, id)) === name
     })
     return [{name, box: encloseMembers(between, name, members), opacity}]
   })

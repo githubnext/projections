@@ -4,7 +4,7 @@ import {lerp, smooth, VISIBLE} from './fading.js'
 import type {FrameLink, FrameTable} from './frame.js'
 import {sideX, turnRoom, type LinkShape} from './links.js'
 import {isBracket} from './brackets.js'
-import {cardsMoved, movesNamespace} from './groups.js'
+import {movesNamespace} from './groups.js'
 import {drawnRoute, linkMorph, morphAt, type LinkMorph} from './link-morph.js'
 import {linkMorphStaysClear} from './link-clearance.js'
 import type {SchemaLayout, SchemaPoint} from './schema.js'
@@ -38,8 +38,8 @@ function morphBetween(staged: Staged, key: string, from: number, to: number, sel
     const morph = a && b ? linkMorph(a, b) : undefined
     const link = staged.models[from]?.links.find(item => item.key === key)
     const ends = link ? [link.dependent, link.principal] : []
-    // A card that changes namespace doesn't slide between its boxes: it fades out before the others move and in after
-    // (`cardsMoved`), so a morph keeps clear of where it is drawn, not of a path it never takes.
+    // A card that changes namespace passes over the others drawn on top, its links with it (decision 0114), so a morph
+    // of another link need not keep clear of it: the card covers the link where they meet.
     const [before, after] = [staged.models[from], staged.models[to]]
     const settled = (layout: SchemaLayout) => ({
       tables: new Map([...layout.tables].filter(([card]) => !movesNamespace(before, after, card))),
@@ -100,8 +100,6 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
   const {boxes, tops, headers, columnOpacity} = placed
   const linkOf = (index: number, key: string) => models[index]!.links.find(link => link.key === key)
   const tableOpacity = new Map(tables.map(table => [table.change.id, table.opacity]))
-  // Links' waypoints move with the cards (`cardsMoved`).
-  const moving = {...stage, mix: cardsMoved(models[from], models[to], stage.mix)}
   const links: FrameLink[] = []
   for (const key of linkKeys) {
     const link = linkOf(to, key) ?? linkOf(from, key) ?? nearest(staged, from, index => linkOf(index, key))!
@@ -127,7 +125,7 @@ export function frameLinks(staged: Staged, t: number, stage: Stage, tables: read
       headers.get(link.principal)!,
     )
     const self = link.dependent === link.principal
-    const drawing = linkDrawingAt(staged, key, self, moving)
+    const drawing = linkDrawingAt(staged, key, self, stage)
     let linkOpacity = opacity * (drawing?.presence ?? 0)
     if (!drawing || linkOpacity <= VISIBLE) continue
     const sides = drawing.sides

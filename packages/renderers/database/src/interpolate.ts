@@ -10,8 +10,8 @@ import {columnKey, type fades} from './stages.js'
 import {roleSource} from './role-lines.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {slideSpan, slideStart} from './constants.js'
-import {cardBetween, jumperOpacity, rowHeight, rowRoom} from './jumps.js'
-import {cardsMoved, movesNamespace} from './groups.js'
+import {jumperOpacity, rowHeight, rowRoom} from './jumps.js'
+import {movesNamespace} from './groups.js'
 
 /** Everything a frame is interpolated from: the stages, their layouts and drawings, and every item's fade. */
 export interface Staged extends ReturnType<typeof fades> {
@@ -50,17 +50,13 @@ export interface Placed {
   columnOpacity: Map<string, number>
 }
 
-/**
- * A card's rows at this frame; rows that change order fade out, the others close and open gaps, then they fade in. A
- * card that changes namespace (`jumping`) is drawn whole at one stage's place or the other's (`frameTables`), so its rows
- * are that stage's, where that stage has them: a row only the other stage has waits for the card to be drawn there.
- */
+/** A card's rows at this frame; rows that change order fade out, the others close and open gaps, then they fade in. */
 function frameColumns(
   staged: Staged,
   id: string,
   t: number,
   {from, to, mix}: Stage,
-  card: {header: number; height: number; jumping: boolean},
+  card: {header: number; height: number},
   placed: Placed,
 ): FrameColumn[] {
   const {header} = card
@@ -83,9 +79,7 @@ function frameColumns(
     const a = layouts[from]!.offsets.get(column),
       b = layouts[to]!.offsets.get(column)
     // A row in both stages slides (or, changing order, jumps at the crossover); one in a single stage stays where it is.
-    const drawnTop = showsAfter(mix) ? b : a
     const rowTop = () => {
-      if (card.jumping) return drawnTop ?? b ?? a ?? header
       if (a === undefined || b === undefined) return b ?? a ?? header
       if (jumper) return showsAfter(mix) ? b : a
       return lerp(a, b, slide)
@@ -94,11 +88,9 @@ function frameColumns(
     placed.tops.set(column, top)
     const ha = layouts[from]!.heights.get(column),
       hb = layouts[to]!.heights.get(column)
-    const drawnHeight = showsAfter(mix) ? hb : ha
-    const height = rowHeight(ha, hb, card.jumping ? drawnHeight : undefined, mix)
-    // A row only one stage has is never more present than its card has room for it, so it never shows clipped; on a card
-    // that changes namespace, a row the stage it is drawn at doesn't have isn't drawn.
-    const room = rowRoom(a !== undefined && b !== undefined, card, top, height, drawnTop !== undefined)
+    const height = rowHeight(ha, hb, mix)
+    // A row only one stage has is never more present than its card has room for it, so it never shows clipped.
+    const room = rowRoom(a !== undefined && b !== undefined, card, top, height)
     const rowOpacity = columnFade.get(columnKey(id, column))!(t) * room * jumperOpacity(jumper, mix)
     placed.columnOpacity.set(column, rowOpacity)
     if (rowOpacity <= VISIBLE) continue
@@ -126,39 +118,39 @@ function frameColumns(
 }
 
 /**
- * Every visible card at this frame, between its two stages' boxes, with its rows. A card that changes namespace fades
- * out of its box and into the other at the crossover, while the others slide between (`cardsMoved`).
+ * Every visible card at this frame, between its two stages' boxes, with its rows. A card that changes namespace glides
+ * from its place in one box to its place in the other, over the cards between, drawn on top of them with its links
+ * (`raised`, decision 0114).
  */
 export function frameTables(staged: Staged, t: number, stage: Stage, placed: Placed): FrameTable[] {
   const {layouts, models, rows, tableIds, tableFade, timeline} = staged
   const {from, to, mix} = stage
-  const moved = cardsMoved(models[from], models[to], mix)
-  // The stage a card that changes namespace is drawn at: its source's until the crossover, its destination's after.
+  // The stage a card that changes namespace is named for: its source's until the crossover, its destination's after.
   const drawnStage = showsAfter(mix) ? to : from
   const tables: FrameTable[] = []
   for (const id of tableIds) {
     const jumper = movesNamespace(models[from], models[to], id)
     const a = layouts[from]!.tables.get(id),
       b = layouts[to]!.tables.get(id)
-    const between = <T>(x: T, y: T, blend: (x: T, y: T, t: number) => T) => cardBetween(x, y, blend, jumper ? undefined : moved, mix)
-    const box = a && b ? between(a, b, lerpBox) : (a ?? b ?? nearest(staged, from, index => layouts[index]!.tables.get(id))!)
+    const box = a && b ? lerpBox(a, b, mix) : (a ?? b ?? nearest(staged, from, index => layouts[index]!.tables.get(id))!)
     placed.boxes.set(id, box)
     const ha = layouts[from]!.headers.get(id),
       hb = layouts[to]!.headers.get(id)
     const header =
       ha !== undefined && hb !== undefined
-        ? between(ha, hb, lerp)
+        ? lerp(ha, hb, mix)
         : (ha ?? hb ?? nearest(staged, from, index => layouts[index]!.headers.get(id)) ?? schemaMetrics.header)
     placed.headers.set(id, header)
-    const opacity = tableFade.get(id)!(t) * jumperOpacity(jumper, mix)
+    const opacity = tableFade.get(id)!(t)
     if (opacity <= VISIBLE) continue
     const change = rows.get(id)!
-    const columns = frameColumns(staged, id, t, stage, {header, height: box.height, jumping: jumper}, placed)
+    const columns = frameColumns(staged, id, t, stage, {header, height: box.height}, placed)
     const status = layouts[to]!.statuses.get(id) ?? layouts[from]!.statuses.get(id) ?? 0
-    // A card that changes namespace is the version of the stage it is drawn at, so its name and namespace match its box.
+    // A card that changes namespace is the version of the stage it is named for, so its name and namespace match the box
+    // it leaves, then the one it reaches.
     const version = current(change, timeline.local(id, t))
     const entity = jumper ? (staged.states[drawnStage]?.entities.get(id) ?? version) : version
-    tables.push({change, entity, box, header, status, opacity, columns})
+    tables.push({change, entity, box, header, status, opacity, columns, ...(jumper ? {raised: true} : {})})
   }
   return tables
 }

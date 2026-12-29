@@ -1,4 +1,0 @@
-database/migrations/2024_01_01_000000_m0.php:2: not applied (unexpected `)` on line 2): $t->string('d', 1.);
-database/migrations/2024_01_01_000000_m0.php:2: not applied (expected `)`, found `e` on line 2): $t->string('f', 1e);
-database/migrations/2024_01_01_000000_m0.php:2: not applied (expected `)`, found `.3` on line 2): $t->string('g', 1.2.3);
-database/migrations/2024_01_01_000000_m0.php:2: not applied (expected `)`, found `ZZ` on line 2): $t->string('h', 0xZZ);

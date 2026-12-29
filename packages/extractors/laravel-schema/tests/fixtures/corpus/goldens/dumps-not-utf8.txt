@@ -1,1 +1,0 @@
-An application's config/database.php can't be read: save it as UTF-8, at most 32 MiB, or select a schema dump with inputs.dump. First: config/database.php: Cannot read UTF-8 extractor input config/database.php: invalid utf-8 sequence of 1 bytes from index 28

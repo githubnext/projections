@@ -1,1 +1,0 @@
-database/migrations/2024_01_01_000000_m0.php:2: not applied (nested too deeply to read): if (true) {if (true) {if (true) {if (true) {if (true) {Schema::create('di', function ($t) {});}}}}}

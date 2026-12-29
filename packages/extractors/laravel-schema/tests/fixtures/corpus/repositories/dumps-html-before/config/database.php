@@ -1,1 +1,0 @@
-<html><?php return ['default' => 'sqlite'];

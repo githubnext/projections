@@ -1,1 +1,0 @@
-Database column "column:t8/FOREI" data.type must be a nonempty string without NULs

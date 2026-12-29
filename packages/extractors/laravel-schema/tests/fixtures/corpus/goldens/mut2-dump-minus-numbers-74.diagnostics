@@ -1,4 +1,0 @@
-database/schema/mysql-schema.sql:1: not applied (a statement of the schema dump Projections doesn't read): CREA$table - > TE TABLE n ( a int DEFAUL
-database/schema/mysql-schema.sql:2: not applied (a statement of the schema dump Projections doesn't read): ) 1 , b numeric DEFAULT -1.5.3 , c int DEFAULT 1..2
-database/schema/mysql-schema.sql:3: not applied (a statement of the schema dump Projections doesn't read): ) AULT
-database/migrations/2024_01_01_000000_m0.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_01_000000_m0.php:4: unterminated heredoc <<<EOT): 2024_01_01_000000_m0

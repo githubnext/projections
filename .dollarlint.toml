@@ -60,12 +60,10 @@ exclude = [
   # Composer manifests and the list of cut-off files, as the PHP library's corpus test compares them.
   "packages/extractors/php-public-api/tests/fixtures/corpus/*.json",
   "packages/extractors/php-public-api/tests/fixtures/corpus/goldens/*.json",
-  # laravel-schema's differential corpus (its README): the Rust library's captured extractions, the cases and the list
-  # of cut-off files, as the PHP library's corpus test compares them, and the JSON its repositories hold, malformed on
-  # purpose among them.
-  "packages/extractors/laravel-schema/tests/fixtures/corpus/*.json",
-  "packages/extractors/laravel-schema/tests/fixtures/corpus/goldens/*.json",
-  "packages/extractors/laravel-schema/tests/fixtures/corpus/repositories/**/*.json",
+  # laravel-schema's differential corpus (its README), packed as JSON Lines: its repositories, malformed JSON among their
+  # files, and its cases with the Rust library's output, as the PHP library's corpus test reads them. No schema
+  # describes a line, and the test parses every one.
+  "packages/extractors/laravel-schema/tests/fixtures/corpus/*.jsonl",
   # Laravel applications' Composer manifests as the laravel-schema and laravel-routes extractor tests read them.
   # SchemaStore's catalog points composer.json at getcomposer.org, outside the allowed domains below; the extractors
   # read only whether `require` names laravel/framework.

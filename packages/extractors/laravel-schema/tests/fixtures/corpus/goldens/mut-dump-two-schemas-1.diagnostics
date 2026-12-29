@@ -1,3 +1,0 @@
-database/schema/mysql-schema.sql:1: not applied (a table in a schema other than the dump's default, which Projections doesn't show): CREATE TABLE a . users ( id bigint )
-database/schema/mysql-schema.sql:2: not applied (a table in a schema other than the dump's default, which Projections doesn't show): CREATE TABLE b . users 1 e ( id bigint )
-database/schema/mysql-schema.sql:4: not applied (a table in a schema other than the dump's default, which Projections doesn't show): CREATE TABLE a . users ( id bigint )

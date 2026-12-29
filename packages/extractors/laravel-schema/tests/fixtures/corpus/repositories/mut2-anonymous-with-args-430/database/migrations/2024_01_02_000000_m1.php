@@ -1,1 +1,0 @@
-<?= 1 ?><?ph{p r;} rn new class { function up() { 1eSchema::create('?>se', function ($t) {}); } };

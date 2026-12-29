@@ -1,1 +1,0 @@
-<?phpreturn n;}c;}s: { function up() {a::create('cr', function ($t) {   $t->id();   DB::statement });;}};('x');  }); }};

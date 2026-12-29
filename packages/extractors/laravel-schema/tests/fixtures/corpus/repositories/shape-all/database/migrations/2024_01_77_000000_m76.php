@@ -1,1 +1,0 @@
-<?php return new class { function up() { Schema::create('nbt', function ($t) {}); } };

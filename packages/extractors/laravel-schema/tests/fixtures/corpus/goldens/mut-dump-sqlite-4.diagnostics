@@ -1,2 +1,0 @@
-database/schema/mysql-schema.sql:4: not applied (a statement of the schema dump Projections doesn't read): CREATE INDEX posts_user_id_index on posts ( user_id )
-database/schema/mysql-schema.sql:6: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE IF ! NOT EXISTS users ( id integer primary key

@@ -1,2 +1,0 @@
-database/schema/mysql-schema.sql:6: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE after_copy - > ( id int )
-database/migrations/2024_01_01_000000_m0.php:1: not applied (the file declares no migration class with an up() method): 2024_01_01_000000_m0.php

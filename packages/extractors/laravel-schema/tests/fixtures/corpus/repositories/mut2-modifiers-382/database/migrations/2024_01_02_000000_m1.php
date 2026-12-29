@@ -1,2 +1,0 @@
-<?php
-return new class { public function up({ $t->id(); }); Schema::create('t', function ($t) { $t->id(); $t->foreignId('t_id')->constrained(); }); Schema::'connection('x')->table('t', functa::connection('x')->create('t',ion ($t) { $t->renameColumn('id', 'k'); }); Scif (hema::connection('x')->rename('t', 'u'); if (Schema::connection('x')->hasTable('u')) { Sc"hema::create('yes', function ($=t) {}); } 

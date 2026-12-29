@@ -1,1 +1,0 @@
-<;}(eturn 1; ?><?php retur;}(ew class { function up() { Schema::create('st', function ($t) {}); } match (};

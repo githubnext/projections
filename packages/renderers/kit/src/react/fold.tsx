@@ -5,11 +5,11 @@ import {foldList, keptBeyondScope, type ChangesScope, type Folded} from '../scop
 import {useScopeKept} from './shell/scope.js'
 import {surfaceMark} from '../surfaces.js'
 import {listedMark} from '../counts.js'
-import {formatKitMessage, kitWord, type KitMessages} from '../messages.js'
+import {formatKitMessage, kitMessageWord, kitWord, type KitMessages} from '../messages.js'
 import {useKitMessages} from './messages.js'
 import {useDrawnItem} from './drawn-report.js'
 import {Interactive, useMedium} from './shell/frame.js'
-import {keyed, type NounData} from '@githubnext/projections-renderer-sdk/presentation'
+import {keyed, type MessageWord, type NounData} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/interactions'
 
@@ -127,7 +127,7 @@ export function Fold({
         className="pk-fold-button"
         onClick={onToggle}
         aria-expanded={open}
-        title={open ? label : formatKitMessage('fold.show', {label: kitWord(label)}, messages)}
+        title={open ? label : formatKitMessage('fold.show', {label: labelWord(label, said, noun, messages)}, messages)}
         data-projections-control=""
       >
         <FoldGlyph open={open} />
@@ -203,6 +203,15 @@ export function bandWords(kinds: ReadonlySet<string>, noun: (kind: string) => Su
   if (kind === undefined || others.length) return {noun: 'items'}
   const words = noun(kind)
   return words ? {noun: words.plural, singular: words.singular, nounData: words} : {kind}
+}
+
+/**
+ * A closed fold's `label` as an argument of `fold.show`: a word of the locale its message was found in (`fold.unchanged`
+ * or `fold.unchanged-kind`), or the kit's English for a label the renderer `said`.
+ */
+function labelWord(label: string, said: string | undefined, noun: string | undefined, messages: KitMessages): MessageWord {
+  if (said !== undefined) return kitWord(label)
+  else return kitMessageWord(label, messages, noun === undefined ? 'fold.unchanged-kind' : 'fold.unchanged')
 }
 
 /**

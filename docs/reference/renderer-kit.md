@@ -537,7 +537,7 @@ as the window still fits it whole from its own corner) is a candidate on each ax
 at the ends of changed relationships shows no change; one with a changed card in it does. Of equally full ones, the
 one where the most cards start (their top left corner in it: cards wider than the window, as on a phone, start in
 view though none is whole), then the first along the layers (down a layout of `orientation` `'vertical'`, across one
-of `'horizontal'`), then across them. A view that opens on part of its content (a diff's changes) opens there.
+of `'horizontal'`), then across them. A view that opens on part of its content (the changes a focus asks for) opens there.
 
 ### `CardAccent`
 
@@ -2864,11 +2864,12 @@ the opening view then looks for these in turn, so it opens on the nearest drawn 
 ### `focusedIds`
 
 ```ts
-focusedIds(model: ComparisonModel | undefined, focus: RendererFocus | undefined, diff: boolean): Set<string> | undefined
+focusedIds(model: ComparisonModel | undefined, focus: RendererFocus | undefined): Set<string> | undefined
 ```
 
-The selection IDs a focus request names, in a model: its item, or every changed entity and relationship. Undefined
-when it names none (`all`, or no request); in diff mode without a request, the changes.
+The selection IDs a focus request names, in a model: its item, or a comparison's changed entities and relationships
+when it asks for its changes (`on: 'changes'`). Undefined when it names none (no request, `all`, or only `fit`), so
+the view opens at its start: a diff, or the host's Changes scope, never moves it on its own.
 
 ### `focusStart`
 
@@ -2876,10 +2877,10 @@ when it names none (`all`, or no request); in diff mode without a request, the c
 focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { top?: number; x: number; y: number }, margin: number, align: "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
 ```
 
-The opening on part of the content, `focus.cards` (a diff's changes, or what a host focuses on): `contentStart`'s on
+The opening on part of the content, `focus.cards` (what a host's focus names: an item, or a comparison's changes): `contentStart`'s on
 them, with its `inset`, `margin` and `align`, where the view holds them all from there; else the corner of the window
 of the view's size that holds the most of them whole, the most of `focus.changed` first (`busiestWindow`, by
-`orientation`), as the graph canvas opens on its changes. So changes spread wider or taller than the view (a column
+`orientation`). So changes a focus asks for, spread wider or taller than the view (a column
 of jobs beside the trigger that starts them, on a phone) open on the most of them, not on the corner of all of them,
 which can be empty canvas.
 
@@ -4806,8 +4807,8 @@ The smallest text, in CSS px, a zoomable canvas (a scroll container marked
 `data-zoom`) opens with. It opens fitted, everything in view, unless that
 draws its smallest text below this: then it opens zoomed until that text is
 this size, at the content's start (its top left, or the top centre of a
-centred layout), and the person scrolls and pans the rest; a diff, or a host's
-focus (`RendererFocus`), opens on its changes instead. Fit to view still
+centred layout), and the person scrolls and pans the rest; a host's focus
+(`RendererFocus`) opens on what it names instead. Fit to view still
 shows everything, however small. The kit's `useStageZoom` applies it and the
 built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
 always fitting was adopted, after fitting drew the largest graphs' text at
@@ -8603,7 +8604,7 @@ and lays out again only when that changes.
 | `environment` | `environment: RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `filtered?: boolean \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
 | `focus` | `focus?: undefined \| { ids: ReadonlySet<string>; label: string }` | Entity rows to bring forward, for example what depends on the selection: other cards and relationships recede. `label` says what is highlighted, for people who don't see the graph, in a strip that floats over the stage's foot. Passing `focus`, as `undefined` while nothing is focused, keeps room for that strip from the start, so a focus never refits the graph. |
-| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
+| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`); undefined when it asks for none, and the view opens at its start. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `groupIdenticalChanges` | `groupIdenticalChanges?: boolean \| undefined` | Whether the Changes scope draws each group of identical changes as one card that counts them and opens in place (`identicalChangeGroups`, drawn by `foldIdenticalChanges`): the same change to items of one kind, such as one middleware call added to 40 routes. Every member is still a change of its own: the card presents them all to the host (`aliases`), and opening it draws each one. `true` by default; `false` draws every change on its own card. |
 | `highlighting` | `highlighting: number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
 | `holdsChanges` | `holdsChanges?: ((id: string) => boolean) \| undefined` | Cards that hold changes drawn on them rather than changing themselves, such as an unchanged card presenting changed items folded into it (`aliases`): drawn neutral (`pk-holds-changes`), as a boundary holding changed cards is, so change colors never nest. Its status words still say what it holds (`describeStatus`). |
@@ -8637,6 +8638,7 @@ and lays out again only when that changes.
 | `schedule` | `schedule: Array<ScheduledStep>` | The comparison's steps on the progress axis for the direction this transition presents (see `DirectionLatch`). Empty for extractions. |
 | `scope` | `scope: ScopeView \| undefined` | The Changes scope, while the host shows a comparison's changes and their context (`changesScope`): its `shown` items, with the parts the person opened (`expand`). A list folds the rest (`useFolds`, `Fold`); a canvas that declares `MountOptions.scope` `subset` receives a `model` of only what is shown and lays that out. Nothing is faded: what is shown is drawn at full strength, and what isn't takes no room. Undefined while every item is shown. |
 | `selectedId` | `selectedId: null \| string` | The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. |
+| `selectionVersion` | `selectionVersion: number` | Increments for every host `select` message, so a renderer can tell the host selected again: the same item, or one it left and came back to before the renderer drew in between. `selectedId` alone can't say so, since React draws selections that arrive together once, with the last. |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `source` | `source?: unknown` | What `model` is a view of, when a renderer derives it (for example with groups expanded or collapsed): while a new model of the same document is laid out, the current layout stays on screen, and keyboard focus with it, instead of the loading state. |
@@ -9307,7 +9309,7 @@ Everything a kit renderer component receives for one host state.
 | `emphasis` | `emphasis: EmphasisOf` | A change's emphasis now: 0 until its comparison step begins, then the host's highlighting; in a held pane, the host's highlighting for a change on its side and 0 for the other side's (see `stepEmphasis`). Pass the row ID as the second argument when the object passed has none. |
 | `environment` | `environment: RendererEnvironment` | The host's current theme, motion preference, locale and pane: `init`'s, or a later `environment`'s. |
 | `filtered` | `filtered?: boolean \| undefined` | Whether the host has said what it shows (its filter, and with it the scope). Until it does, every item is drawn, provisionally: a canvas that moves between layouts of the scope doesn't move from that one, so the first scope the host chooses is drawn at once rather than pared down to. Undefined where no host filter is wired (treat it as said). |
-| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
+| `focusRequest` | `focusRequest: RendererFocus \| undefined` | Where the host wants the opening view (`InitPayload.focus`); undefined when it asks for none, and the view opens at its start. The shell scrolls the first focused item of a list into view itself; a renderer that places its own view (`useStageZoom`) frames what it names. |
 | `highlighting` | `highlighting: number` | Host-chosen change emphasis, exactly 0 at both endpoints and for extractions. Use `emphasis(row)` for a change's own emphasis: it is scoped to the change's step. |
 | `hoveredId` | `hoveredId: null \| string` | The entity the host says is hovered, in this frame or another pane, or `null`. The shell already marks its elements with `data-projections-hovered`; use this only for richer hover presentation. |
 | `init` | `init: InitPayload<RendererExtraction<T>>` | The host's `init` message as received: the extraction, or both revisions and their comparison. |
@@ -9329,6 +9331,7 @@ Everything a kit renderer component receives for one host state.
 | `schedule` | `schedule: Array<ScheduledStep>` | The comparison's steps on the progress axis for the direction this transition presents (see `DirectionLatch`). Empty for extractions. |
 | `scope` | `scope: ScopeView \| undefined` | The Changes scope, while the host shows a comparison's changes and their context (`changesScope`): its `shown` items, with the parts the person opened (`expand`). A list folds the rest (`useFolds`, `Fold`); a canvas that declares `MountOptions.scope` `subset` receives a `model` of only what is shown and lays that out. Nothing is faded: what is shown is drawn at full strength, and what isn't takes no room. Undefined while every item is shown. |
 | `selectedId` | `selectedId: null \| string` | The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. |
+| `selectionVersion` | `selectionVersion: number` | Increments for every host `select` message, so a renderer can tell the host selected again: the same item, or one it left and came back to before the renderer drew in between. `selectedId` alone can't say so, since React draws selections that arrive together once, with the last. |
 | `setControl` | `setControl: (id: string, value: ControlValue) => void` | Sets a declared control from the renderer's own content, as the person changed it there (a sortable column header): the host applies it as if they had set it in its settings, remembers it and sends it back in `controls`. The new value shows at once. |
 | `sign` | `sign: EmphasisOf` | How far a change's sign has grown in now, 0 to 1, for `Chip`'s `sign`: 0 at both endpoints and before its step, rising on the same clock as `emphasis` but whatever the host's highlighting, so turning highlighting off never resizes a chip; 1 in the diff, 0 in a held pane (see `stepSigns`). |
 | `viewport` | `viewport: undefined \| { height: number; width: number }` | The frame's width and the host window's height, CSS px, as the host last reported them; undefined until then. |

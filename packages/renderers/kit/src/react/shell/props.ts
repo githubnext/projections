@@ -61,9 +61,9 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
    */
   pane: 'before' | 'after' | undefined
   /**
-   * Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows
-   * changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into
-   * view itself; a renderer that places its own view (`useStageZoom`) frames what it names.
+   * Where the host wants the opening view (`InitPayload.focus`); undefined when it asks for none, and the view opens
+   * at its start. The shell scrolls the first focused item of a list into view itself; a renderer that places its own
+   * view (`useStageZoom`) frames what it names.
    */
   focusRequest: RendererFocus | undefined
   /**
@@ -122,6 +122,12 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   rendererName: string
   /** The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. */
   selectedId: string | null
+  /**
+   * Increments for every host `select` message, so a renderer can tell the host selected again: the same item, or one
+   * it left and came back to before the renderer drew in between. `selectedId` alone can't say so, since React draws
+   * selections that arrive together once, with the last.
+   */
+  selectionVersion: number
   /**
    * The entity the host says is hovered, in this frame or another pane, or
    * `null`. The shell already marks its elements with

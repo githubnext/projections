@@ -117,3 +117,8 @@ test("a message's arguments are what it takes, not what it declares, and a malfo
   assert.deepEqual([...messageArguments('Removed')], [])
   assert.throws(() => messageArguments('{oops'), /Missing/u)
 })
+
+test("a list's element items take no isolates in words that are spoken", () => {
+  const code = {element: 'code'}
+  assert.deepEqual(formatMessageParts('{$items :kit:list}', 'en', {items: [code]}, {isolate: false}), [{type: 'value', value: code}])
+})

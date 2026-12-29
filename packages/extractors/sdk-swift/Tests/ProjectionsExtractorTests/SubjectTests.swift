@@ -90,6 +90,25 @@ import Testing
         #expect(!AnchorGlob(glob).matches("x/y/b"))
     }
 
+    @Test func matchesDeeplyNestedAlternativesAsTheRunnersMatcherDoes() {
+        // Alternatives that write nothing, nested however deeply, are left out, without a deep tree or a deep stack.
+        let depth = 200_000
+        let empty = String(repeating: "{", count: depth) + String(repeating: "}", count: depth) + "x"
+        let started = Date()
+        #expect(ScopeGlob.withinDeclared([empty], "x"))
+        #expect(!ScopeGlob.withinDeclared([empty], "y"))
+        #expect(Date().timeIntervalSince(started) < 10)
+        // Ones that write something compile 124 deep, as the runner's do; one deeper matches only itself, as a path.
+        let nested = { (depth: Int) in
+            String(repeating: "{a,", count: depth) + "x" + String(repeating: "}", count: depth)
+        }
+        #expect(ScopeGlob.withinDeclared([nested(124)], "a"))
+        #expect(ScopeGlob.withinDeclared([nested(124)], "x"))
+        #expect(ScopeGlob.matcher(nested(125)) == nil)
+        #expect(!ScopeGlob.withinDeclared([nested(125)], "a"))
+        #expect(ScopeGlob.withinDeclared([nested(125)], nested(125)))
+    }
+
     @Test func takesTheRepositorysRootAsAScopeHoldingEveryPath() {
         #expect(Subject.inScope([""], "a/b.txt"))
         #expect(Subject.inScope(["a"], "a/b.txt"))

@@ -264,3 +264,18 @@ fn a_main_checkout_whose_git_links_elsewhere_is_still_kept_out() {
     let searched = path(&[&main.join("bin"), &base.join("machine")]);
     assert_eq!(search("git.exe", &searched, true, Some(&[&one])), Some(installed));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_checkout_whose_git_links_into_another_keeps_that_one_out_too() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (top, other) = (base.join("top"), base.join("other"));
+    git_directory_in(&other);
+    fs::create_dir_all(&top).unwrap();
+    std::os::unix::fs::symlink(other.join(".git"), top.join(".git")).unwrap();
+    file(&other.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&other.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&top])), Some(installed));
+}

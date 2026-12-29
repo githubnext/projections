@@ -145,9 +145,14 @@ fn repository_places(top: &Path) -> Vec<PathBuf> {
     let Some(git) = git else {
         return Vec::new();
     };
-    // As named, not resolved: a `.git` that links to metadata elsewhere still names the checkout it is in.
+    // As named and resolved both: a `.git` that links to metadata elsewhere names the checkout it is in, and the one
+    // its metadata is in is the repository's too.
     let common = common_directory(&git);
     let mut places = checkouts(&common);
+    if let Ok(resolved) = common.canonicalize() {
+        places.extend(checkouts(&resolved));
+        places.push(resolved);
+    }
     places.push(common);
     places
 }

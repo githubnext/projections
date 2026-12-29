@@ -97,8 +97,12 @@ an extension test on it before the release attaches it
   `Context::subject_found` do. `exists?` reads a path lexically: it may leave
   the project (`../shared` from a nested project) but never the repository, it
   follows no link (one at any component of the path raises
-  `ExtractorInputError`), and a path outside the declared scope raises
-  `ExtractorInputError` rather than being absent.
+  `ExtractorInputError`), a path under a file (where a later revision has a
+  folder) is absent, and a path outside the declared scope raises
+  `ExtractorInputError` rather than being absent, unless a glob the definition
+  declares holds it (`repository.declaredScope`, as the Rust SDK's
+  `Context::subject_exists` reads it): it is then absent from a revision whose
+  files lack it.
 - `Pipeline` and `Stage`: named stages over a shared context, which a team
   composes with its own (`before`, `after`, `replace`, `without`); a stage's
   failure is a `StageFailedError`. `Context` holds a library's analysis and the

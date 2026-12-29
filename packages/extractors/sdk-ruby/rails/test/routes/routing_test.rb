@@ -95,6 +95,21 @@ class RoutingTest < Minitest::Test
     end
   end
 
+  # A routes file a declared scope's glob holds is absent at a revision whose files lack it, as at a comparison's base
+  # before it was added, and one under a file where a later revision has a folder is absent too.
+  def test_a_declared_routes_file_the_revision_lacks_is_absent
+    Fixtures.routes_repository("empty") do |root|
+      repository = {"scope" => [".projections-scope-matches-nothing"], "declaredScope" => ["**/config/routes.rb"]}
+      base = extraction(root, {"routes" => "web/config/routes.rb"}, repository:)
+      assert_equal "absent", base["presence"]
+      assert_equal ["web/config/routes.rb"], base["missingInputs"]
+      File.write(File.join(root, "config"), "a file where a later revision has a folder\n")
+      older = extraction(root, {"routes" => "config/routes.rb"})
+      assert_equal "absent", older["presence"]
+      assert_equal ["config/routes.rb"], older["missingInputs"]
+    end
+  end
+
   # A routes file out of the repository, through a link on its way, or out of the declared scope fails, as the Rust
   # built-in failed: it isn't one the extractor may read.
   def test_a_routes_file_it_may_not_read_fails

@@ -1,5 +1,5 @@
-// The gates of the code ecosystems the repository builds beside npm and Cargo: Go, .NET, Java, Swift, Elixir, PHP and
-// Python's distributions, in the order `gates` runs them.
+// The gates of the code ecosystems the repository builds beside npm and Cargo: Go, .NET, Java, Swift, Elixir, PHP, Ruby
+// and Python's distributions, in the order `gates` runs them.
 import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
 import {elixirPlan} from './elixir.ts'
 import type {Gate} from './gates.ts'
@@ -8,6 +8,7 @@ import {TOOLS} from './invocation.ts'
 import {javaPlan} from './java.ts'
 import {phpPlan} from './php.ts'
 import {pythonDistsPlan} from './python-dists.ts'
+import {rubyPlan} from './ruby.ts'
 import {swiftGate} from './swift.ts'
 
 /** The ecosystems' gates. */
@@ -52,6 +53,12 @@ export const ecosystemGates: Gate[] = [
     fast: true,
     description: 'PHP projects parse, every file checked by php -l; the Composer archive packs and proves (npm run check:php)',
     plan: phpPlan,
+  },
+  {
+    name: 'ruby',
+    fast: true,
+    description: 'Ruby projects parse, and their libraries load, without a warning (npm run check:ruby)',
+    plan: rubyPlan,
   },
   {
     name: 'python-dists',

@@ -9,7 +9,8 @@ import Testing
         try graph.add(Entity(id: "table:b", kind: "table", label: "B"))
         try graph.add(Entity(id: "table:a", kind: "table", label: "A"))
         try graph.add(Entity(id: "table:a", kind: "table", label: "again"))
-        #expect(throws: ProtocolError.self) { try graph.add(Entity(id: "table:c", kind: "table", label: " ")) }
+        #expect(throws: ProtocolError.self) { try graph.add(Entity(id: " ", kind: "table", label: "C")) }
+        try graph.add(Entity(id: "table:blank", kind: "table", label: " "))
         try graph.draw(Entity(id: "acme:cache", kind: "cache", label: "Cache"))
         // A key that starts with a combining mark: the colon before it still separates the namespace.
         var marked = Graph()
@@ -22,7 +23,7 @@ import Testing
             try graph.connect(Relationship(id: id, kind: "uses", from: "x", to: "y"))
         }
         let extraction = graph.extraction()
-        #expect(extraction.entities.map(\.id) == ["acme:cache", "table:a", "table:b"])
+        #expect(extraction.entities.map(\.id) == ["acme:cache", "table:a", "table:b", "table:blank"])
         #expect(extraction.entities[1].label == "A")
     }
 
@@ -44,6 +45,25 @@ import Testing
             try Preservation.compose(builtIn: { builtIn }, extend: { changed })
         } throws: { error in
             (error as? PreservationError)?.message == "The extension changed built-in item api"
+        }
+    }
+
+    @Test func refusesAnExtensionWhoseItemsTheSchemaRulesOut() throws {
+        let builtIn = Extraction(entities: [Entity(id: "api", kind: "service", label: "API")])
+        var unknown = Entity(id: "acme:b", kind: "cache", label: "B")
+        unknown.unknownFields["colour"] = "red"
+        let added: [Entity] = [
+            Entity(id: "acme:a", kind: "cache", label: "A", confidence: Confidence(rawValue: "typo")),
+            Entity(
+                id: "acme:a", kind: "cache", label: "A",
+                evidence: [Evidence(kind: "file", source: "a.swift", location: Location(line: 0))]),
+            unknown,
+        ]
+        for entity in added {
+            #expect(throws: PreservationError.self, "\(entity)") {
+                try Preservation.compose(
+                    builtIn: { builtIn }, extend: { Extraction(entities: builtIn.entities + [entity]) })
+            }
         }
     }
 }

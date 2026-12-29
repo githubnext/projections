@@ -29,11 +29,12 @@ public struct Graph: Sendable {
 
     /// Adds `entity`, kept once: one already drawn with its ID stays as it was.
     ///
-    /// - Throws: ``ProtocolError`` when it has no ID, kind or label, or a relationship has its ID.
+    /// - Throws: ``ProtocolError`` when it has no ID or kind, or a relationship has its ID. Its label may be blank, as
+    ///   the extraction schema allows.
     @discardableResult
     public mutating func add(_ entity: Entity) throws -> String {
-        guard !entity.id.isBlank, !entity.kind.isBlank, !entity.label.isBlank else {
-            throw ProtocolError("An entity needs an ID, a kind and a label")
+        guard !entity.id.isBlank, !entity.kind.isBlank else {
+            throw ProtocolError("An entity needs an ID and a kind")
         }
         if relationships[ExactString(entity.id)] != nil {
             throw ProtocolError("An entity and a relationship share the ID \(Words.quoted(entity.id))")

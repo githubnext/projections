@@ -117,10 +117,11 @@ module GitHubNext
       # revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
       def files
         scope = repository["scope"]
+        # Indexed, as a scope a glob expanded can hold an entry per file: each path is looked up by itself and its folders.
+        entries = scope&.to_h { |entry| [entry, true] }
         prefix = project.empty? ? "" : "#{project}/"
         names = revision_names.select do |path|
-          path.start_with?(prefix) &&
-            (scope.nil? || scope.any? { |entry| path == entry || path.start_with?("#{entry}/") })
+          path.start_with?(prefix) && (entries.nil? || ScopeGlob.within_entries?(entries, path))
         end
         names.map { |path| path.delete_prefix(prefix) }.uniq.sort
       end

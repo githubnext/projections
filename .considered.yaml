@@ -273,6 +273,12 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 410
+  tools/cli/src/lib/gates.ts:
+    kind: declarative
+    reason: "The check gates, in the order `tools check` runs them: one declarative entry each, a name, a description and the plan a module of its own makes (each SDK's in its own file), so a gate an SDK adds is a few lines here."
+    metrics:
+      scc.code_lines:
+        max: 507
   tools/scripts/reference-docs/agents.mjs:
     kind: declarative
     reason: "The agent prompt files' task steps: each step is one string, written verbatim as one list item of docs/agents/*.md. oxfmt can't wrap a string."

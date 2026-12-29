@@ -22,7 +22,7 @@ repository's MIT license, at the release version, in lockstep with the CLI:
 `npm run tools -- version <version>` writes and `tools version --tag` checks
 (see [releasing](releasing.md)). It needs Ruby 3.3 or later and depends on
 Fiddle alone, which every Ruby installs
-([0088](../../.decisions/0088-ruby-sdk-standard-library-alone.md)).
+([why it is built this way](../../packages/extractors/sdk-ruby/README.md#why-it-is-built-this-way)).
 
 Building is deterministic: `scripts/release-asset.mjs` runs RubyGems' own
 `gem build --strict` with `SOURCE_DATE_EPOCH` set to the commit's time, so every

@@ -641,7 +641,7 @@
         "swift": {"gap":"not yet: the generated-values tier comes next"},
         "elixir": ["Basis.new()"],
         "php": ["Basis::of()"],
-        "ruby": {"gap":"not yet: the generated-values tier comes next"}
+        "ruby": ["Projections.basis"]
       }
     },
     {
@@ -656,7 +656,7 @@
         "swift": {"gap":"not yet: the generated-values tier comes next"},
         "elixir": ["Basis.digest()"],
         "php": ["Basis::digest()"],
-        "ruby": {"gap":"not yet: the generated-values tier comes next"}
+        "ruby": ["Projections.basis_digest"]
       }
     },
     {
@@ -671,7 +671,7 @@
         "swift": {"gap":"not yet: the generated-values tier comes next"},
         "elixir": ["Generations.read()"],
         "php": ["Generations::read()"],
-        "ruby": {"gap":"not yet: the generated-values tier comes next"}
+        "ruby": ["Generations.read"]
       }
     },
     {
@@ -686,7 +686,7 @@
         "swift": {"gap":"not yet: the generated-values tier comes next"},
         "elixir": ["Generations.generate()"],
         "php": ["Generations::generate()"],
-        "ruby": {"gap":"not yet: the generated-values tier comes next"}
+        "ruby": ["Generations#generate"]
       }
     },
     {
@@ -701,7 +701,7 @@
         "swift": {"gap":"not yet: the generated-values tier comes next"},
         "elixir": ["CanonicalJSON.encode!()"],
         "php": ["CanonicalJson::encode()"],
-        "ruby": {"gap":"not yet: the generated-values tier comes next"}
+        "ruby": ["Projections.canonical_json"]
       }
     },
     {"concept":"The basis limits","constants":["maxBasisParts","maxBasisPartBytes"]},
@@ -762,7 +762,7 @@
         "swift": {"gap":"not yet: the pipeline tier comes next"},
         "elixir": ["Preservation.compose()"],
         "php": ["Preservation::compose()"],
-        "ruby": {"gap":"not yet: the pipeline tier comes next"}
+        "ruby": ["Testing.compose"]
       }
     },
     {
@@ -853,7 +853,7 @@
         "swift": {"gap":"not yet: the tokens tier comes next"},
         "elixir": ["Request.estimate_tokens()"],
         "php": ["Request::estimateTokens()"],
-        "ruby": {"gap":"not yet: the tokens tier comes next"}
+        "ruby": ["Request#estimate_tokens"]
       }
     },
     {
@@ -868,7 +868,7 @@
         "swift": {"gap":"not yet: the tokens tier comes next"},
         "elixir": ["Tokens.estimate()"],
         "php": ["Tokens::estimate()"],
-        "ruby": {"gap":"not yet: the tokens tier comes next"}
+        "ruby": ["Projections.estimate_tokens"]
       }
     },
     {
@@ -883,7 +883,7 @@
         "swift": {"gap":"not yet: the tokens tier comes next"},
         "elixir": ["Tokens.estimators()"],
         "php": ["Tokens::estimators()"],
-        "ruby": {"gap":"not yet: the tokens tier comes next"}
+        "ruby": ["TOKEN_ESTIMATORS"]
       }
     }
   ],

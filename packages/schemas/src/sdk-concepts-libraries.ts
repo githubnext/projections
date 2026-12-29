@@ -6,7 +6,6 @@ import type {SdkConcept} from './sdk.js'
 const scriptFail = {gap: '`fail()` writes it and exits'}
 const swiftGenerated = {gap: 'not yet: the generated-values tier comes next'}
 const swiftTokens = {gap: 'not yet: the tokens tier comes next'}
-const rubyGenerated = {gap: 'not yet: the generated-values tier comes next'}
 
 /** The shared concepts past the request and its extraction, and each SDK's names for them. */
 export const libraryConcepts: readonly SdkConcept[] = [
@@ -37,7 +36,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Basis.new()'],
       php: ['Basis::of()'],
-      ruby: rubyGenerated,
+      ruby: ['Projections.basis'],
     },
   },
   {
@@ -52,7 +51,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Basis.digest()'],
       php: ['Basis::digest()'],
-      ruby: rubyGenerated,
+      ruby: ['Projections.basis_digest'],
     },
   },
   {
@@ -67,7 +66,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Generations.read()'],
       php: ['Generations::read()'],
-      ruby: rubyGenerated,
+      ruby: ['Generations.read'],
     },
   },
   {
@@ -82,7 +81,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Generations.generate()'],
       php: ['Generations::generate()'],
-      ruby: rubyGenerated,
+      ruby: ['Generations#generate'],
     },
   },
   {
@@ -97,7 +96,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['CanonicalJSON.encode!()'],
       php: ['CanonicalJson::encode()'],
-      ruby: rubyGenerated,
+      ruby: ['Projections.canonical_json'],
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
@@ -158,7 +157,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: {gap: 'not yet: the pipeline tier comes next'},
       elixir: ['Preservation.compose()'],
       php: ['Preservation::compose()'],
-      ruby: {gap: 'not yet: the pipeline tier comes next'},
+      ruby: ['Testing.compose'],
     },
   },
   {
@@ -249,7 +248,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftTokens,
       elixir: ['Request.estimate_tokens()'],
       php: ['Request::estimateTokens()'],
-      ruby: {gap: 'not yet: the tokens tier comes next'},
+      ruby: ['Request#estimate_tokens'],
     },
   },
   {
@@ -264,7 +263,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftTokens,
       elixir: ['Tokens.estimate()'],
       php: ['Tokens::estimate()'],
-      ruby: {gap: 'not yet: the tokens tier comes next'},
+      ruby: ['Projections.estimate_tokens'],
     },
   },
   {
@@ -279,7 +278,7 @@ export const libraryConcepts: readonly SdkConcept[] = [
       swift: swiftTokens,
       elixir: ['Tokens.estimators()'],
       php: ['Tokens::estimators()'],
-      ruby: {gap: 'not yet: the tokens tier comes next'},
+      ruby: ['TOKEN_ESTIMATORS'],
     },
   },
 ]

@@ -17,6 +17,7 @@ import {
   cardChanges,
   metricFields,
   shownMetrics,
+  eitherUnionForm,
   parallelKinds,
   pointerField,
   unknownIconFacts,
@@ -522,6 +523,11 @@ test('an unchanged card stays compact when it shares a changed metric', async ()
     assert.match(marked.unionForm(changed), /as precisely as it takes to tell its two values apart/u)
     assert.equal(marked.unionForm(unchanged), undefined)
   }
+  // A presentation's own union form still applies, row by row, to the cards a header number doesn't mark.
+  const shared = shown => (shown.after?.id === 'docs' ? 'listed in both' : undefined)
+  const either = eitherUnionForm(facts.unionForm, shared)
+  assert.match(either(changed), /tell its two values apart/u)
+  assert.equal(either(unchanged), 'listed in both')
 })
 
 test("a field naming icons picks each card's icon; an unknown name draws none and the summary warns of it", async () => {

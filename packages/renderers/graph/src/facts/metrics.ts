@@ -106,3 +106,13 @@ export function headerNumbers(model: ComparisonModel, fields: readonly MetricFie
     })
   return {sizeField: undefined, header: {metrics, unionForm: numberUnionForm(columns.map(({read}) => read))}}
 }
+
+/** Each row's reason from `told` (a header number told apart), else from `shared` (the presentation's own cards). */
+export function eitherUnionForm<Row>(
+  told: ((row: Row) => string | undefined) | undefined,
+  shared: ((row: Row) => string | undefined) | undefined,
+): ((row: Row) => string | undefined) | undefined {
+  if (!told) return shared
+  if (!shared) return told
+  return (row: Row) => told(row) ?? shared(row)
+}

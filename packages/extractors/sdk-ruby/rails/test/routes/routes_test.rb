@@ -134,6 +134,14 @@ class RoutesTest < Minitest::Test
     refute entities[3].key?("labelParts") || entities[3].key?("labelFormat")
   end
 
+  # A word list's words part at any Unicode whitespace, a non-breaking or ideographic space included, as the Rust
+  # reader's `split_whitespace` parted them, so the verbs give the same `GET|POST` route ID.
+  def test_parts_word_lists_at_unicode_whitespace
+    source = %(Rails.application.routes.draw do\n  match "/contact", to: "pages#contact", via: %i[get\u00a0post]\n) +
+             %(  match "/help", to: "pages#help", via: %w[get\u3000post]\nend\n)
+    assert_equal ["route:web:/contact GET|POST", "route:web:/help GET|POST"], entities(source).map { |found| found["id"] }
+  end
+
   def test_draws_route_files_from_the_routes_folder
     read = ->(path) { path == "web/config/routes/admin.rb" ? %(namespace :admin do\n  resources :users, only: :index\nend\n) : nil }
     evaluated = Routes.evaluated(application(%(Rails.application.routes.draw do\n  draw :admin\nend\n), read))

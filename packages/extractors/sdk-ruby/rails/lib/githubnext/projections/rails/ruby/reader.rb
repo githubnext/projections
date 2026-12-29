@@ -321,7 +321,8 @@ module GitHubNext
             value = unescape(content, raw:, close: CLOSING.fetch(open, open), open:)
             kind = opening.match?(/\A%[iI]/) ? :symbol : :str
             line = node.location.start_line
-            items = value.split.map { |item| Expr.new(kind:, value: item, line:, text: item) }
+            # Words part at any Unicode whitespace (a non-breaking space too), as the Rust reader's `split_whitespace` did.
+            items = value.scan(/[^[:space:]]+/).map { |item| Expr.new(kind:, value: item, line:, text: item) }
             expr(:array, node, value: items)
           end
 

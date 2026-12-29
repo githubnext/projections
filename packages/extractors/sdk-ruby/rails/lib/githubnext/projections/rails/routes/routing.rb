@@ -62,7 +62,8 @@ module GitHubNext
           # routes file evaluated (none without the evaluate stage).
           def draw
             @files.take(@evaluated.length).zip(@evaluated).each do |file, evaluated|
-              @entities.concat(Routes.route_entities(file.root.delete_suffix("/"), evaluated))
+              # The application's directory names its IDs without trailing slashes (`web` for `web//config/routes.rb`).
+              @entities.concat(Routes.route_entities(file.root.sub(%r{/+\z}, ""), evaluated))
             end
             self
           end

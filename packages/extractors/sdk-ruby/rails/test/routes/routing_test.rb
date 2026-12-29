@@ -72,7 +72,7 @@ class RoutingTest < Minitest::Test
       Dir.mktmpdir do |outside|
         { "web/config/routes.rb" => %(get "home", to: "home#show"), "shared/config/routes.rb" => %(get "shared", to: "shared#show"),
           "#{outside}/config/routes.rb" => %(get "secret", to: "secret#show") }.each do |path, route|
-          file = path.start_with?("/") ? path : File.join(root, path)
+          file = File.expand_path(path, root)
           FileUtils.mkdir_p(File.dirname(file))
           File.write(file, "Rails.application.routes.draw do\n  #{route}\nend\n")
         end
@@ -93,6 +93,21 @@ class RoutingTest < Minitest::Test
       assert_equal "../shared/config/routes.rb", drawn["entities"][0]["evidence"][0]["source"]
       absent = extraction(root, {"routes" => "../shared/gone/config/routes.rb"}, repository: {"project" => "web"})
       assert_equal "absent", absent["presence"]
+    end
+  end
+
+  # A routes file named with repeated slashes identifies its application as written once: `web//config/routes.rb` is
+  # `web`'s, as the Rust built-in named it, cited as written. (The files it draws are named from its spelling,
+  # `web//config/routes/support.rb`, which the revision doesn't list, so they stay unresolved, as they did in Rust.)
+  def test_a_routes_file_named_with_repeated_slashes_keeps_its_applications_ids
+    Fixtures.routes_repository("monorepo") do |root|
+      plain = extraction(root, {"routes" => "web/config/routes.rb"})["entities"].map { |entity| entity["id"] }
+      doubled = extraction(root, {"routes" => "web//config/routes.rb"})
+      ids = doubled["entities"].map { |entity| entity["id"] }
+      assert_equal ["web"], ids.map { |id| id.split(":")[1] }.uniq
+      assert_equal ["unresolved:web:web//config/routes.rb:draw :support"], ids - plain
+      assert_equal ["web//config/routes.rb"], doubled["metadata"]["applications"].map { |application| application["routes"] }
+      assert_equal "web//config/routes.rb", doubled["entities"].find { |entity| entity["kind"] == "route" }["evidence"][0]["source"]
     end
   end
 

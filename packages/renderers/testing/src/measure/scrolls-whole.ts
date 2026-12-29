@@ -13,11 +13,11 @@ type Shifts = [number, number]
 
 /**
  * Whether a box scrolls on an axis from its end rather than its start (right to left, or a reversed flex box), so its
- * offsets run from minus its range up to 0.
+ * offsets run from minus its range up to 0. Right to left in a reversed row, the two cancel: it scrolls from its start.
  */
 function fromEnd(style: CSSStyleDeclaration, axis: Axis): boolean {
   const flex = style.display.endsWith('flex')
-  if (axis === 'across') return style.direction === 'rtl' || (flex && style.flexDirection === 'row-reverse')
+  if (axis === 'across') return (style.direction === 'rtl') !== (flex && style.flexDirection === 'row-reverse')
   else return flex && style.flexDirection === 'column-reverse'
 }
 

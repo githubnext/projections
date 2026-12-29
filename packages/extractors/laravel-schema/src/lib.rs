@@ -9,6 +9,7 @@
 
 use anyhow::Result;
 use projections_extractor_php_runtime::{PHP, Program};
+use projections_extractor_php_support::laravel;
 use projections_extractor_sdk::{Context, Descriptor, Trust, database_extraction};
 use serde_json::{Value, json};
 
@@ -26,9 +27,12 @@ const PROGRAM: Program = Program {
     validate,
 };
 
-/// The globs the library finds an application's migrations and schema dumps with when its inputs name none: a revision
-/// that matches neither has no tables.
+/// The subject's anchors when the inputs name none: the globs of the migrations and schema dumps the library reads,
+/// each missing in a revision where it reads none.
 const ANCHORS: [&str; 2] = ["**/database/migrations/*.php", "**/database/schema/*-schema.sql"];
+
+/// The most the library reads of a file it reads as text (`Files::MAX_BYTES`), a `composer.json` among them.
+const MAX_MANIFEST_BYTES: usize = 32 * 1024 * 1024;
 
 /// What the library's extraction says it doesn't show (`LaravelSchema`'s `Schema::LIMITATIONS`), for a revision with no
 /// tables, which this writes without running it. A test checks they are the library's.
@@ -127,24 +131,37 @@ pub fn collect(cx: &Context) -> Result<Value> {
     projections_extractor_php_runtime::run(cx, &PROGRAM)
 }
 
-/// Whether the revision has none of the migrations and dumps the library finds when the inputs name none (the subject's
-/// anchors, recorded as the library records them). Inputs that name an application, paths or a dump are the program's
-/// to check and read.
+/// Whether the revision has none of the migrations and dumps the library reads when the inputs name none: the
+/// applications it finds (`Applications::find`, which `laravel::applications` agrees with), each one's migrations
+/// directly in `database/migrations` outside ignored directories, and its `database/schema/*-schema.sql` dumps. Absent,
+/// the subject's anchors are recorded as the library records them, against the files it would read: none. Inputs that
+/// name an application, paths or a dump are the program's to check and read.
 fn without_migrations(cx: &Context) -> Result<bool> {
     let inputs = &cx.definition()["inputs"];
     if ["application", "paths", "dump"].iter().any(|name| inputs.get(name).is_some()) {
         return Ok(false);
     }
-    // Every migration and dump the library reads matches an anchor; when one does, the program reads them.
     let files = cx.files()?.to_vec();
-    for anchor in ANCHORS {
-        let glob = projections_extractor_sdk::glob(anchor)?;
-        if files.iter().any(|file| glob.is_match(file)) {
+    let read = |path: &str| {
+        cx.read_bytes(path, MAX_MANIFEST_BYTES)
+            .ok()
+            .and_then(|bytes| String::from_utf8(bytes).ok())
+    };
+    for root in laravel::applications(&files, &read) {
+        let read_by_library = |file: &String| {
+            let migration = file
+                .strip_prefix(&format!("{root}database/migrations/"))
+                .is_some_and(|name| !name.contains('/') && name.ends_with(".php") && name.contains('_'));
+            let dump = file
+                .strip_prefix(&format!("{root}database/schema/"))
+                .is_some_and(|name| !name.contains('/') && name.ends_with("-schema.sql"));
+            (migration && !laravel::ignored(&file[root.len()..])) || dump
+        };
+        if files.iter().any(read_by_library) {
             return Ok(false);
         }
     }
-    // Absent, as the library records it: each anchor missing.
-    Ok(!cx.subject_matches_any(&ANCHORS, &files)?)
+    Ok(!cx.subject_matches_any(&ANCHORS, &[])?)
 }
 
 /// That the extraction is a database one, each column with its type, as `database/v0` requires.

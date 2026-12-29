@@ -10,11 +10,12 @@ description: "Shared support for the PHP extractors: a reader for PHP source and
 by `projections explore`, which finds Laravel applications with it; it registers
 no extractor itself. The [`laravel-schema`](../laravel-schema/README.md)
 built-in reads PHP with its port in PHP,
-[`githubnext/projections-laravel`](../sdk-php/laravel/README.md). It reads the
-PHP that Laravel's route files, migrations, service providers and a library's
-classes are written in without running PHP, so extraction needs no PHP,
-Composer, `vendor/` directory or database and works on any revision, however old
-its dependencies.
+[`githubnext/projections-laravel`](../sdk-php/laravel/README.md), and finds
+applications with this crate only to tell, without PHP, a revision that has
+none. It reads the PHP that Laravel's route files, migrations, service providers
+and a library's classes are written in without running PHP, so extraction needs
+no PHP, Composer, `vendor/` directory or database and works on any revision,
+however old its dependencies.
 
 ```rust
 let statements = projections_extractor_php_support::parse(source, "routes/web.php")?;

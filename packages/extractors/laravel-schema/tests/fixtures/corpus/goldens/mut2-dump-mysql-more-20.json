@@ -1,0 +1,562 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "table:everything",
+      "kind": "table",
+      "label": "everything"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:everything",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": 0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/i",
+      "kind": "column",
+      "label": "i"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "unsignedInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/i2",
+      "kind": "column",
+      "label": "i2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "mediumInteger",
+        "default": -3,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "mediumInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/mi",
+      "kind": "column",
+      "label": "mi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "ti  tinyint(1) not null default '0',\n   ti2  tinyint(1) unsigned default '1',\n   ti3  tinyint default '2',\n   bo  boolean default true,\n   vc  varchar(191) character set utf8mb4 collate utf8mb4_bin not null comment 'a ''quoted'' comment',\n   nvc  nvarchar(10),\n   c  char(36) not null,\n   t  text,\n   tt  tinytext,\n   mt  mediumtext,\n   lt  longtext,\n   ts  timestamp null default current_timestamp on update current_timestamp,\n   ts2  timestamp(6) null default null,\n   dt  datetime(3) default null,\n   tm  time default null,\n   d  date default '2024-01-01',\n   y  year default null,\n   dec  decimal(10,2) not null default '0.00',\n   dbl  double default '1.5',\n   dbl2  double(8,2) default null,\n   fl  float default '3',\n   fl2  float(10,3) default '2.5e3',\n   e  enum('a','b''c','d\\'e') default 'a',\n   s  set('x','y') default null,\n   j  json default null,\n   bin  binary(16) default null,\n   vb  varbinary(255),\n   bl  blob,\n   lb  longblob,\n   mb  mediumblob,\n   tb  tinyblob,\n   g  geometry not null /*!80003 srid 4326 */,\n   pt  point,\n   pg  polygon,\n   ls  linestring,\n   gen  int generated always as (( i  + 1)) virtual,\n   weird type  mystery(1, 'a', b) default x'00',\n   bit  bit(1) default b'1',\n   neg  int default -1,\n   expr  varchar(10) default (uuid()),\n   neste  int default ((1 + (2))),\n   ч  int default '٣',\n   Ünï  varchar(5) default 'é',\n  primary key ( id ),\n  unique key  everything_c_unique  ( c ),\n  unique  bare_unique  ( i ),\n  key  everything_i_index  ( i ) using btree,\n  key  everything_vc_index  ( vc (10)),\n  key ( si ),\n  index  idx2  ( mi ,  si  desc),\n  fulltext key  everything_t_fulltext  ( t ),\n  spatial key  everything_g_spatialindex  ( g ),\n  key  ÜnÏ_idx  ( Ünï ),\n  constraint  everything_i_foreign  foreign key ( i ) references  other  ( id ) on delete set null on update no action,\n  constraint  fk2   add check ( i foreign key  fk2name  ( si ) references  db . other  ( id ),\n  constraint  ünï_idx  foreign key ( Ünï ) references  other  ( name ),\n  constraint  chk  check (( i  > 0)),\n  foreign key ( mi ) references other(id) on delete restrict,\n  check (1 = 1)\n) engine=innodb auto_=utf8mb4_unicode_ci comment='everything ''table''';\ncreate table  other  ( id  bigint unsigned not null auto_increment primary key,  name  varchar(10) unique key) comment 'no equals';\ncreate table  pk_two  ( a  int,  b  int, primary key ( a ,  b )) comment=;\ncreate table  empty_table  ();\ncreate table  ΣΑΣ  ( ΟΔΟΣ  int unique,  Σ  int primary key, constraint foreign key ( ΟΔher  ( name ),\n  constraint  chk  check (( i  > 0)),\n  foreign key ΟΣ",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "ti  tinyint(1) not null default '0',\n   ti2  tinyint(1) unsigned default '1',\n   ti3  tinyint default '2',\n   bo  boolean default true,\n   vc  varchar(191) character set utf8mb4 collate utf8mb4_bin not null comment 'a ''quoted'' comment',\n   nvc  nvarchar(10),\n   c  char(36) not null,\n   t  text,\n   tt  tinytext,\n   mt  mediumtext,\n   lt  longtext,\n   ts  timestamp null default current_timestamp on update current_timestamp,\n   ts2  timestamp(6) null default null,\n   dt  datetime(3) default null,\n   tm  time default null,\n   d  date default '2024-01-01',\n   y  year default null,\n   dec  decimal(10,2) not null default '0.00',\n   dbl  double default '1.5',\n   dbl2  double(8,2) default null,\n   fl  float default '3',\n   fl2  float(10,3) default '2.5e3',\n   e  enum('a','b''c','d\\'e') default 'a',\n   s  set('x','y') default null,\n   j  json default null,\n   bin  binary(16) default null,\n   vb  varbinary(255),\n   bl  blob,\n   lb  longblob,\n   mb  mediumblob,\n   tb  tinyblob,\n   g  geometry not null /*!80003 srid 4326 */,\n   pt  point,\n   pg  polygon,\n   ls  linestring,\n   gen  int generated always as (( i  + 1)) virtual,\n   weird type  mystery(1, 'a', b) default x'00',\n   bit  bit(1) default b'1',\n   neg  int default -1,\n   expr  varchar(10) default (uuid()),\n   neste  int default ((1 + (2))),\n   ч  int default '٣',\n   Ünï  varchar(5) default 'é',\n  primary key ( id ),\n  unique key  everything_c_unique  ( c ),\n  unique  bare_unique  ( i ),\n  key  everything_i_index  ( i ) using btree,\n  key  everything_vc_index  ( vc (10)),\n  key ( si ),\n  index  idx2  ( mi ,  si  desc),\n  fulltext key  everything_t_fulltext  ( t ),\n  spatial key  everything_g_spatialindex  ( g ),\n  key  ÜnÏ_idx  ( Ünï ),\n  constraint  everything_i_foreign  foreign key ( i ) references  other  ( id ) on delete set null on update no action,\n  constraint  fk2   add check ( i foreign key  fk2name  ( si ) references  db . other  ( id ),\n  constraint  ünï_idx  foreign key ( Ünï ) references  other  ( name ),\n  constraint  chk  check (( i  > 0)),\n  foreign key ( mi ) references other(id) on delete restrict,\n  check (1 = 1)\n) engine=innodb auto_=utf8mb4_unicode_ci comment='everything ''table''';\ncreate table  other  ( id  bigint unsigned not null auto_increment primary key,  name  varchar(10) unique key) comment 'no equals';\ncreate table  pk_two  ( a  int,  b  int, primary key ( a ,  b )) comment=;\ncreate table  empty_table  ();\ncreate table  ΣΑΣ  ( ΟΔΟΣ  int unique,  Σ  int primary key, constraint foreign key ( ΟΔher  ( name ),\n  constraint  chk  check (( i  > 0)),\n  foreign key ΟΣ",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/int%20DEFAULT%20'7'%2C%0A%20%20",
+      "kind": "column",
+      "label": "int DEFAULT '7',\n  "
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i"
+        ],
+        "databaseName": "late_idx",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/late_idx",
+      "kind": "constraint",
+      "label": "late_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "si"
+        ],
+        "databaseName": "everything_si_unique",
+        "table": "table:everything",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 102
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/unique/everything_si_unique",
+      "kind": "constraint",
+      "label": "everything_si_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "d"
+        ],
+        "databaseName": "ci",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/ci",
+      "kind": "constraint",
+      "label": "ci"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "algorithm": "hash",
+        "columns": [
+          "d"
+        ],
+        "databaseName": "ci2",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/ci2",
+      "kind": "constraint",
+      "label": "ci2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "d"
+        ],
+        "databaseName": "ci4",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/ci4",
+      "kind": "constraint",
+      "label": "ci4"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "dump": "database/schema/mysql-schema.sql",
+        "migrations": [
+          {
+            "applied": false,
+            "migration": "2024_01_01_000000_m0",
+            "source": "database/migrations/2024_01_01_000000_m0.php"
+          }
+        ],
+        "path": ""
+      }
+    ],
+    "authority": "Laravel schema dump and migrations, applied by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The schema a new database has after the migrations in database/migrations (and inputs.paths), applied in file-name order without PHP or a database; migrations a package or a service provider's loadMigrationsFrom adds are read only when inputs.paths names their directory.",
+      "Types are Laravel's Blueprint types with the arguments Laravel gives them (string(255), decimal(8, 2)), not a database's SQL types; Schema::defaultStringLength set in a service provider isn't read, and a schema dump's SQL types are mapped back to Blueprint types.",
+      "Conditions on what the schema has (Schema::hasTable, hasColumn, hasColumns, hasIndex) are evaluated; any other condition, a loop, raw SQL (DB::statement), a computed name and a method Projections doesn't know are listed in metadata.unresolved, and statements that change rows rather than the schema in metadata.skipped.",
+      "foreignId()->constrained() references the table its column names, pluralized with English rules; foreignIdFor() a model's default table and key, not a $table or $primaryKey the model overrides.",
+      "A table no migration read creates (a package's) is shown with only the changes the migrations read make to it, marked external.",
+      "Migrations run against another connection (Schema::connection, $connection) are shown with that connection in their tables' IDs.",
+      "14 statements were not applied; metadata.unresolved lists each."
+    ],
+    "skipped": [],
+    "unresolved": [
+      {
+        "line": 77,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE TABLE bad_table ( CREATE TABLE migrations ( id int )"
+      },
+      {
+        "line": 79,
+        "reason": "a table in a schema other than the dump's default, which Projections doesn't show",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE TABLE db . qualified ( id int )"
+      },
+      {
+        "line": 84,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "INSERT INTO other VALUES ( 1 , x )"
+      },
+      {
+        "line": 85,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "INSERT migrations VALUES ( 5 , no_into , 1 )"
+      },
+      {
+        "line": 94,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE PROCEDURE p ( ) BEGIN SELECT 1"
+      },
+      {
+        "line": 94,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "END"
+      },
+      {
+        "line": 96,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE VIEW v AS select 1 AS 1"
+      },
+      {
+        "line": 100,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTERALTER TABLE everything ADD CONSTRAINT late_fk FOREIGN KEY ( i ) REFERENCES"
+      },
+      {
+        "line": 104,
+        "reason": "a table constraint Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE everything ADD CHECK ( i > 0 )"
+      },
+      {
+        "line": 105,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE everything DROP COLUMN t"
+      },
+      {
+        "line": 107,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE nope , ADD INDEX ( i )"
+      },
+      {
+        "line": 108,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER VIEW v AS select 2"
+      },
+      {
+        "line": 109,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER x"
+      },
+      {
+        "line": 112,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE UNIQUE INDEX ci3 ON nope ( d )"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/id",
+      "kind": "contains",
+      "to": "column:everything/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/i",
+      "kind": "contains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/i2",
+      "kind": "contains",
+      "to": "column:everything/i2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/mi",
+      "kind": "contains",
+      "to": "column:everything/mi"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/int%20DEFAULT%20'7'%2C%0A%20%20",
+      "kind": "contains",
+      "to": "column:everything/int%20DEFAULT%20'7'%2C%0A%20%20"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/late_idx",
+      "kind": "contains",
+      "to": "constraint:everything/index/late_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/late_idx",
+      "id": "constrains:constraint:everything/index/late_idx->column:everything/i",
+      "kind": "constrains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 102
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/unique/everything_si_unique",
+      "kind": "contains",
+      "to": "constraint:everything/unique/everything_si_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/ci",
+      "kind": "contains",
+      "to": "constraint:everything/index/ci"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/ci2",
+      "kind": "contains",
+      "to": "constraint:everything/index/ci2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/ci4",
+      "kind": "contains",
+      "to": "constraint:everything/index/ci4"
+    }
+  ],
+  "schema": "database/v0"
+}

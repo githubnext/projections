@@ -1,0 +1,458 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "table:n",
+      "kind": "table",
+      "label": "n"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "decimal",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "decimal(10, 0x2)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/a",
+      "kind": "column",
+      "label": "a"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "string(1e2)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/b",
+      "kind": "column",
+      "label": "b"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "string(07)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/c",
+      "kind": "column",
+      "label": "c"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "float(0b11)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/e",
+      "kind": "column",
+      "label": "e"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "string(1e+5)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/i",
+      "kind": "column",
+      "label": "i"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "string(1E-0)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/j",
+      "kind": "column",
+      "label": "j"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "string(0X1f)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/k",
+      "kind": "column",
+      "label": "k"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "string(0B1)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/l",
+      "kind": "column",
+      "label": "l"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:n",
+        "type": "string(0O7)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:n/m",
+      "kind": "column",
+      "label": "m"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "dump": null,
+        "migrations": [
+          {
+            "applied": true,
+            "migration": "2024_01_01_000000_m0",
+            "source": "database/migrations/2024_01_01_000000_m0.php"
+          }
+        ],
+        "path": ""
+      }
+    ],
+    "authority": "Laravel migrations, applied by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The schema a new database has after the migrations in database/migrations (and inputs.paths), applied in file-name order without PHP or a database; migrations a package or a service provider's loadMigrationsFrom adds are read only when inputs.paths names their directory.",
+      "Types are Laravel's Blueprint types with the arguments Laravel gives them (string(255), decimal(8, 2)), not a database's SQL types; Schema::defaultStringLength set in a service provider isn't read, and a schema dump's SQL types are mapped back to Blueprint types.",
+      "Conditions on what the schema has (Schema::hasTable, hasColumn, hasColumns, hasIndex) are evaluated; any other condition, a loop, raw SQL (DB::statement), a computed name and a method Projections doesn't know are listed in metadata.unresolved, and statements that change rows rather than the schema in metadata.skipped.",
+      "foreignId()->constrained() references the table its column names, pluralized with English rules; foreignIdFor() a model's default table and key, not a $table or $primaryKey the model overrides.",
+      "A table no migration read creates (a package's) is shown with only the changes the migrations read make to it, marked external.",
+      "Migrations run against another connection (Schema::connection, $connection) are shown with that connection in their tables' IDs.",
+      "4 statements were not applied; metadata.unresolved lists each."
+    ],
+    "skipped": [],
+    "unresolved": [
+      {
+        "line": 2,
+        "reason": "unexpected `)` on line 2",
+        "source": "database/migrations/2024_01_01_000000_m0.php",
+        "text": "$t->string('d', 1.);"
+      },
+      {
+        "line": 2,
+        "reason": "expected `)`, found `e` on line 2",
+        "source": "database/migrations/2024_01_01_000000_m0.php",
+        "text": "$t->string('f', 1e);"
+      },
+      {
+        "line": 2,
+        "reason": "expected `)`, found `.3` on line 2",
+        "source": "database/migrations/2024_01_01_000000_m0.php",
+        "text": "$t->string('g', 1.2.3);"
+      },
+      {
+        "line": 2,
+        "reason": "expected `)`, found `ZZ` on line 2",
+        "source": "database/migrations/2024_01_01_000000_m0.php",
+        "text": "$t->string('h', 0xZZ);"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/a",
+      "kind": "contains",
+      "to": "column:n/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/b",
+      "kind": "contains",
+      "to": "column:n/b"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/c",
+      "kind": "contains",
+      "to": "column:n/c"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/e",
+      "kind": "contains",
+      "to": "column:n/e"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/i",
+      "kind": "contains",
+      "to": "column:n/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/j",
+      "kind": "contains",
+      "to": "column:n/j"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/k",
+      "kind": "contains",
+      "to": "column:n/k"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/l",
+      "kind": "contains",
+      "to": "column:n/l"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:n",
+      "id": "contains:table:n->column:n/m",
+      "kind": "contains",
+      "to": "column:n/m"
+    }
+  ],
+  "schema": "database/v0"
+}

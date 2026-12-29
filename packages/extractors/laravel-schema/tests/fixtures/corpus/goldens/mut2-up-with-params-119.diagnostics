@@ -1,0 +1,3 @@
+database/migrations/2024_01_01_000000_m0.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_01_000000_m0.php:4: unterminated heredoc <<<EOT): 2024_01_01_000000_m0
+database/migrations/2024_01_02_000000_m1.php:2: not applied (expected `:` after a case): switch ($x) { case 1 Schema::create('bc', function ($t) {}); }
+database/migrations/2024_01_02_000000_m1.php:2: not applied (expected `)`, found `;` on line 3): Schema::create('bc2', function ($t

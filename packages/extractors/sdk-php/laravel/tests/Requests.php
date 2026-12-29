@@ -111,21 +111,21 @@ final class Requests
     }
 
     /**
-     * What the built-in's program reports for `root` with `inputs`, run as an extractor process runs it: its exit
-     * status, what it publishes (the extraction, or the failure report) and its log.
+     * What the built-in's program, or `compose` run as one, reports for `root` with `inputs`, run as an extractor
+     * process runs it: its exit status, what it publishes (the extraction, or the failure report) and its log.
      *
-     * @param array<string, mixed> $inputs
+     * @param array<string, mixed>|object $inputs
      *
      * @return array{int, \stdClass, string}
      */
-    public static function run(string $root, array $inputs = []): array
+    public static function run(string $root, array|object $inputs = [], ?callable $compose = null): array
     {
         $stdin = fopen('php://memory', 'w+');
         fwrite($stdin, self::json($root, $inputs));
         rewind($stdin);
         $stdout = fopen('php://memory', 'w+');
         $stderr = fopen('php://memory', 'w+');
-        $status = Extractor::runWith(static fn (Request $request): array => LaravelSchema::extract($request, LaravelSchema::defaults(...)), $stdin, $stdout, $stderr);
+        $status = Extractor::runWith(static fn (Request $request): array => LaravelSchema::extract($request, $compose ?? LaravelSchema::defaults(...)), $stdin, $stdout, $stderr);
         rewind($stdout);
         rewind($stderr);
 
@@ -143,7 +143,7 @@ final class Requests
      *
      * @param array<string, mixed>|object $inputs
      */
-    private static function json(string $root, array|object $inputs): string
+    public static function json(string $root, array|object $inputs): string
     {
         $root = realpath($root) ?: throw new \InvalidArgumentException("No fixture directory {$root}");
         $files = self::walked($root);

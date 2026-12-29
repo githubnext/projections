@@ -1,0 +1,14 @@
+database/schema/mysql-schema.sql:77: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE bad_table ( CREATE TABLE migrations ( id int )
+database/schema/mysql-schema.sql:79: not applied (a table in a schema other than the dump's default, which Projections doesn't show): CREATE TABLE db . qualified ( id int )
+database/schema/mysql-schema.sql:84: not applied (a statement of the schema dump Projections doesn't read): INSERT INTO other VALUES ( 1 , x )
+database/schema/mysql-schema.sql:85: not applied (a statement of the schema dump Projections doesn't read): INSERT migrations VALUES ( 5 , no_into , 1 )
+database/schema/mysql-schema.sql:94: not applied (a statement of the schema dump Projections doesn't read): CREATE PROCEDURE p ( ) BEGIN SELECT 1
+database/schema/mysql-schema.sql:94: not applied (a statement of the schema dump Projections doesn't read): END
+database/schema/mysql-schema.sql:96: not applied (a statement of the schema dump Projections doesn't read): CREATE VIEW v AS select 1 AS 1
+database/schema/mysql-schema.sql:100: not applied (a statement of the schema dump Projections doesn't read): ALTERALTER TABLE everything ADD CONSTRAINT late_fk FOREIGN KEY ( i ) REFERENCES
+database/schema/mysql-schema.sql:104: not applied (a table constraint Projections doesn't read): ALTER TABLE everything ADD CHECK ( i > 0 )
+database/schema/mysql-schema.sql:105: not applied (a statement of the schema dump Projections doesn't read): ALTER TABLE everything DROP COLUMN t
+database/schema/mysql-schema.sql:107: not applied (a statement of the schema dump Projections doesn't read): ALTER TABLE nope , ADD INDEX ( i )
+database/schema/mysql-schema.sql:108: not applied (a statement of the schema dump Projections doesn't read): ALTER VIEW v AS select 2
+database/schema/mysql-schema.sql:109: not applied (a statement of the schema dump Projections doesn't read): ALTER x
+database/schema/mysql-schema.sql:112: not applied (a statement of the schema dump Projections doesn't read): CREATE UNIQUE INDEX ci3 ON nope ( d )

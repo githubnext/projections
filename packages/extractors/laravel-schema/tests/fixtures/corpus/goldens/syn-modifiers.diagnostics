@@ -1,0 +1,3 @@
+database/migrations/2024_01_01_000000_m0.php:107: not applied (the column type is computed): $table->string('z3')->type($x)
+database/migrations/2024_01_01_000000_m0.php:108: not applied (a column modifier Projections doesn't apply): $table->string('z4')->unknownModifier()
+database/migrations/2024_01_01_000000_m0.php:117 changes column missing_col of posts, which doesn't have it

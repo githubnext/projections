@@ -1,0 +1,2 @@
+database/migrations/2024_01_01_000000_m0.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_01_000000_m0.php:2: unterminated string): 2024_01_01_000000_m0
+database/migrations/2024_01_02_000000_m1.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_02_000000_m1.php:7: unterminated string): 2024_01_02_000000_m1

@@ -1,0 +1,3 @@
+database/schema/mysql-schema.sql:10: not applied (a statement of the schema dump Projections doesn't read): INSERT I0000_create_users_table ,1);
+INSERT INTO migrations V
+database/migrations/2024_01_01_000000_m0.php:1: not applied (the file declares no migration class with an up() method): 2024_01_01_000000_m0.php

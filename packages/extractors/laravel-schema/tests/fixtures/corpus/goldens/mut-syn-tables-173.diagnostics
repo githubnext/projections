@@ -1,0 +1,64 @@
+database/migrations/2024_01_01_000000_m0.php:42: not applied (the table option is computed): $table->collation = $x
+database/migrations/2024_01_01_000000_m0.php:48: not applied (the table option is computed): $table->charset($y)
+database/migrations/2024_01_01_000000_m0.php:51: not applied (a Blueprint method Projections doesn't apply): $table->unknownCommand()
+database/migrations/2024_01_01_000000_m0.php:52: not applied (not a Blueprint call): $other->string('x')
+database/migrations/2024_01_01_000000_m0.php:53: not applied (not a Blueprint call): $table->foo->bar()
+database/migrations/2024_01_01_000000_m0.php:54: not applied (not a Blueprint call): foo()
+database/migrations/2024_01_01_000000_m0.php:55: not applied (not a Blueprint call): $table['x'] = 1
+database/migrations/2024_01_01_000000_m0.php:57: not applied (not a Blueprint call): $t->string('via_alias')
+database/migrations/2024_01_01_000000_m0.php:61: not applied (an argument is computed): $table->string($name)
+database/migrations/2024_01_01_000000_m0.php:68: not applied (the new name is computed): $table->rename($x)
+database/migrations/2024_01_01_000000_m0.php:75: not applied (the table name is computed): Schema::dropIfExists($x)
+database/migrations/2024_01_01_000000_m0.php:76: not applied (the table name is computed): Schema::drop()
+database/migrations/2024_01_01_000000_m0.php:80: not applied (the table name is computed): Schema::rename($a, 'f')
+database/migrations/2024_01_01_000000_m0.php:82: not applied (the table name is computed): Schema::rename('g')
+database/migrations/2024_01_01_000000_m0.php:83: not applied (the table name is computed): Schema::rename(...$r)
+database/migrations/2024_01_01_000000_m0.php:85: not applied (the table or column names are computed): Schema::dropColumns($t, 'z')
+database/migrations/2024_01_01_000000_m0.php:87: not applied (the table name is computed): Schema::create($x, function (Blueprint $table) { $table->id(); })
+database/migrations/2024_01_01_000000_m0.php:88: not applied (the Blueprint callback isn't a closure): Schema::create('h', $callback)
+database/migrations/2024_01_01_000000_m0.php:89: not applied (the Blueprint callback isn't a closure): Schema::create('h2', function () { })
+database/migrations/2024_01_01_000000_m0.php:94: not applied (its arguments are spread): Schema::create(...$args)
+database/migrations/2024_01_01_000000_m0.php:95: not applied (its arguments are spread): Schema::create('h7', function ($t) { $t->id(); }, 'extra')
+database/migrations/2024_01_01_000000_m0.php:106: not applied (not a schema builder call): Schema::connection($c)->create('x', function (Blueprint $table) { $table->id(); })
+database/migrations/2024_01_01_000000_m0.php:108: not applied (not a schema builder call): Schema::connection('a')->connection('b')->create('x', function ($t) {})
+database/migrations/2024_01_01_000000_m0.php:116: not applied (the callback isn't a closure): Schema::withoutForeignKeyConstraints($cb)
+database/migrations/2024_01_01_000000_m0.php:120: not applied (the length is computed): Schema::defaultStringLength($n)
+database/migrations/2024_01_01_000000_m0.php:121: not applied (the length is computed): Schema::defaultStringLength('abc')
+database/migrations/2024_01_01_000000_m0.php:122: not applied (the length is computed): Schema::defaultStringLength(-1)
+database/migrations/2024_01_01_000000_m0.php:123: not applied (the length is computed): Schema::defaultStringLength(4294967296)
+database/migrations/2024_01_01_000000_m0.php:127: not applied (the length is computed): Schema::defaultStringLength(' 7')
+database/migrations/2024_01_01_000000_m0.php:128: not applied (the length is computed): Schema::defaultStringLength(1.5)
+database/migrations/2024_01_01_000000_m0.php:131: not applied (the length is computed): Schema::defaultStringLength(0x10)
+database/migrations/2024_01_01_000000_m0.php:138: not applied (a Schema builder method Projections doesn't apply): Schema::unknownFacadeMethod()
+database/migrations/2024_01_01_000000_m0.php:140: not applied (not a schema builder call): \Schema::create('rooted', function (Blueprint $table) { $table->id(); })
+database/migrations/2024_01_01_000000_m0.php:142: not applied (runs SQL, which Projections doesn't interpret): DB::statement('ALTER TABLE x')
+database/migrations/2024_01_01_000000_m0.php:147: not applied (runs SQL, which Projections doesn't interpret): DB::unprepared('x')
+database/migrations/2024_01_01_000000_m0.php:149: not applied (not a schema builder call): \DB::statement('y')
+database/migrations/2024_01_01_000000_m0.php:156: not applied (not a schema builder call): (new Seeder)->run()
+database/migrations/2024_01_01_000000_m0.php:158: not applied (calls a method with arguments): $this->withArgs(1)
+database/migrations/2024_01_01_000000_m0.php:159: not applied (calls a method with arguments): $this->missing()
+database/migrations/2024_01_01_000000_m0.php:30: not applied (calls a method with arguments): $this->recursive()
+database/migrations/2024_01_01_000000_m0.php:162: not applied (not a schema builder call): $this->createIndexes()->more()
+database/migrations/2024_01_01_000000_m0.php:168: not applied (not a schema builder call): foo()
+database/migrations/2024_01_01_000000_m0.php:169: not applied (not a schema builder call): new Foo()
+database/migrations/2024_01_01_000000_m0.php:170: not applied (not a schema builder call): $obj->method()
+database/migrations/2024_01_01_000000_m0.php:173: not applied (not a schema builder call): static::thing()
+database/migrations/2024_01_01_000000_m0.php:175: not applied (not a schema builder call): throw new Exception('x')
+database/migrations/2024_01_01_000000_m0.php:176: not applied (not a schema builder call): $f()
+database/migrations/2024_01_01_000000_m0.php:177: not applied (not a schema builder call): $f->g()()
+database/migrations/2024_01_01_000000_m0.php:178: not applied (not a schema builder call): 'string'
+database/migrations/2024_01_01_000000_m0.php:66 creates table a, which already exists; the new definition replaces it
+database/migrations/2024_01_01_000000_m0.php:73 drops table never, which no migration read creates
+database/migrations/2024_01_01_000000_m0.php:77 drops table b, which no migration read creates
+database/migrations/2024_01_01_000000_m0.php:78 changes table c, which no migration read creates; it is shown with only the changes read
+database/migrations/2024_01_01_000000_m0.php:79 changes table nonexistent, which no migration read creates; it is shown with only the changes read
+database/migrations/2024_01_01_000000_m0.php:86 changes table newtable, which no migration read creates; it is shown with only the changes read
+database/migrations/2024_01_01_000000_m0.php:110 changes table nothing, which no migration read creates; it is shown with only the changes read
+database/migrations/2024_01_01_000000_m0.php:20 changes table a, which no migration read creates; it is shown with only the changes read
+database/migrations/2024_01_01_000000_m0.php:29 creates table rec_, which already exists; the new definition replaces it
+database/migrations/2024_01_01_000000_m0.php:29 creates table rec_, which already exists; the new definition replaces it
+database/migrations/2024_01_01_000000_m0.php:29 creates table rec_, which already exists; the new definition replaces it
+database/migrations/2024_01_01_000000_m0.php:29 creates table rec_, which already exists; the new definition replaces it
+database/migrations/2024_01_01_000000_m0.php:29 creates table rec_, which already exists; the new definition replaces it
+database/migrations/2024_01_01_000000_m0.php:29 creates table rec_, which already exists; the new definition replaces it
+database/migrations/2024_01_01_000000_m0.php:29 creates table rec_, which already exists; the new definition replaces it

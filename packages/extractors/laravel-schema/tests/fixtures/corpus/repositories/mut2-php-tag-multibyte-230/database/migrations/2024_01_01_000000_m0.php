@@ -1,0 +1,1 @@
+<?éé<?php return new c lass { function up() { S} }ma::crenew cla {ate('mb', function ($t) {}); } }

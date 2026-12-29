@@ -1,0 +1,1 @@
+<?= 1 ?><?php return new class { function $( ) { Schemeate('se', f(unc$( n ($

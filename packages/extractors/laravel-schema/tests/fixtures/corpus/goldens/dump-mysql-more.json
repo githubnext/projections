@@ -1,0 +1,3838 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "Everything 'table'",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 5
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "table:everything",
+      "kind": "table",
+      "label": "everything"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:everything",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": 0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/i",
+      "kind": "column",
+      "label": "i"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "unsignedInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/i2",
+      "kind": "column",
+      "label": "i2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "mediumInteger",
+        "default": -3,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "mediumInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/mi",
+      "kind": "column",
+      "label": "mi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "smallInteger",
+        "default": 7,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "smallInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/si",
+      "kind": "column",
+      "label": "si"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "boolean",
+        "default": false,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "boolean",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/ti",
+      "kind": "column",
+      "label": "ti"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "tinyInteger",
+        "default": 1,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "unsignedTinyInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/ti2",
+      "kind": "column",
+      "label": "ti2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "tinyInteger",
+        "default": 2,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "tinyInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/ti3",
+      "kind": "column",
+      "label": "ti3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "boolean",
+        "default": true,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "boolean",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/bo",
+      "kind": "column",
+      "label": "bo"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "comment": "a 'quoted' comment",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "string(191)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/vc",
+      "kind": "column",
+      "label": "vc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "string(10)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/nvc",
+      "kind": "column",
+      "label": "nvc"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "char",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "char(36)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/c",
+      "kind": "column",
+      "label": "c"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "text",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "text",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/t",
+      "kind": "column",
+      "label": "t"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "tinyText",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "tinyText",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/tt",
+      "kind": "column",
+      "label": "tt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "mediumText",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "mediumText",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/mt",
+      "kind": "column",
+      "label": "mt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "longText",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "longText",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/lt",
+      "kind": "column",
+      "label": "lt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": "CURRENT_TIMESTAMP",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": true,
+        "onUpdate": "CURRENT_TIMESTAMP",
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/ts",
+      "kind": "column",
+      "label": "ts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "timestamp(6)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/ts2",
+      "kind": "column",
+      "label": "ts2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "dateTime",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "dateTime(3)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/dt",
+      "kind": "column",
+      "label": "dt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "time",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "time",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/tm",
+      "kind": "column",
+      "label": "tm"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "date",
+        "default": "2024-01-01",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "date",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/d",
+      "kind": "column",
+      "label": "d"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "year",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "year",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/y",
+      "kind": "column",
+      "label": "y"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "decimal",
+        "default": 0.0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "decimal(10, 2)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/dec",
+      "kind": "column",
+      "label": "dec"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "double",
+        "default": 1.5,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "double",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/dbl",
+      "kind": "column",
+      "label": "dbl"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "double",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "double",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/dbl2",
+      "kind": "column",
+      "label": "dbl2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 3,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/fl",
+      "kind": "column",
+      "label": "fl"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 2500.0,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "float(10, 3)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/fl2",
+      "kind": "column",
+      "label": "fl2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "enum",
+        "default": "a",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "enum('a', 'b''c', 'd''e')",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/e",
+      "kind": "column",
+      "label": "e"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "set",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "set('x', 'y')",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/s",
+      "kind": "column",
+      "label": "s"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "json",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "json",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/j",
+      "kind": "column",
+      "label": "j"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "binary",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "binary",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/bin",
+      "kind": "column",
+      "label": "bin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "binary",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "binary",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/vb",
+      "kind": "column",
+      "label": "vb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "binary",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "binary",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/bl",
+      "kind": "column",
+      "label": "bl"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "binary",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "binary",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/lb",
+      "kind": "column",
+      "label": "lb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "binary",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "binary",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/mb",
+      "kind": "column",
+      "label": "mb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "binary",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "binary",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 41
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/tb",
+      "kind": "column",
+      "label": "tb"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "geometry",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "geometry",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/g",
+      "kind": "column",
+      "label": "g"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "geometry",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "geometry",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/pt",
+      "kind": "column",
+      "label": "pt"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "geometry",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "geometry",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/pg",
+      "kind": "column",
+      "label": "pg"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "geometry",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "geometry",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/ls",
+      "kind": "column",
+      "label": "ls"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/gen",
+      "kind": "column",
+      "label": "gen"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "mystery",
+        "default": "x 00",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "mystery(1, 'a', b)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/weird%20type",
+      "kind": "column",
+      "label": "weird type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bit",
+        "default": "b 1",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "bit(1)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/bit",
+      "kind": "column",
+      "label": "bit"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": -1,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/neg",
+      "kind": "column",
+      "label": "neg"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "(uuid())",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "string(10)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/expr",
+      "kind": "column",
+      "label": "expr"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": "((1 +(2)))",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/neste",
+      "kind": "column",
+      "label": "neste"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": "٣",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/%D1%87",
+      "kind": "column",
+      "label": "ч"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "é",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:everything",
+        "type": "string(5)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:everything/%C3%9Cn%C3%AF",
+      "kind": "column",
+      "label": "Ünï"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "c"
+        ],
+        "databaseName": "everything_c_unique",
+        "table": "table:everything",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/unique/everything_c_unique",
+      "kind": "constraint",
+      "label": "everything_c_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i"
+        ],
+        "databaseName": "bare_unique",
+        "table": "table:everything",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/unique/bare_unique",
+      "kind": "constraint",
+      "label": "bare_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i"
+        ],
+        "databaseName": "everything_i_index",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/everything_i_index",
+      "kind": "constraint",
+      "label": "everything_i_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "vc"
+        ],
+        "databaseName": "everything_vc_index",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/everything_vc_index",
+      "kind": "constraint",
+      "label": "everything_vc_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "si"
+        ],
+        "databaseName": "everything_si_index",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/everything_si_index",
+      "kind": "constraint",
+      "label": "everything_si_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "mi",
+          "si"
+        ],
+        "databaseName": "idx2",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/idx2",
+      "kind": "constraint",
+      "label": "idx2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "t"
+        ],
+        "databaseName": "everything_t_fulltext",
+        "table": "table:everything",
+        "type": "fulltext"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/fulltext/everything_t_fulltext",
+      "kind": "constraint",
+      "label": "everything_t_fulltext"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "g"
+        ],
+        "databaseName": "everything_g_spatialindex",
+        "table": "table:everything",
+        "type": "spatial"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/spatial/everything_g_spatialindex",
+      "kind": "constraint",
+      "label": "everything_g_spatialindex"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i"
+        ],
+        "databaseName": "late_idx",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/late_idx",
+      "kind": "constraint",
+      "label": "late_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "si"
+        ],
+        "databaseName": "everything_si_unique",
+        "table": "table:everything",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/unique/everything_si_unique",
+      "kind": "constraint",
+      "label": "everything_si_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "d"
+        ],
+        "databaseName": "ci",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/ci",
+      "kind": "constraint",
+      "label": "ci"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "algorithm": "hash",
+        "columns": [
+          "d"
+        ],
+        "databaseName": "ci2",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/ci2",
+      "kind": "constraint",
+      "label": "ci2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "d"
+        ],
+        "databaseName": "ci4",
+        "table": "table:everything",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/index/ci4",
+      "kind": "constraint",
+      "label": "ci4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i"
+        ],
+        "databaseName": "everything_i_foreign",
+        "onDelete": "set null",
+        "onUpdate": "no action",
+        "references": [
+          "id"
+        ],
+        "table": "table:everything",
+        "target": "table:other",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/foreign-key/everything_i_foreign",
+      "kind": "constraint",
+      "label": "everything_i_foreign"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "Ünï"
+        ],
+        "databaseName": "ünï_idx",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "name"
+        ],
+        "table": "table:everything",
+        "target": "table:other",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/foreign-key/%C3%BCn%C3%AF_idx",
+      "kind": "constraint",
+      "label": "ünï_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "mi"
+        ],
+        "databaseName": "everything_mi_foreign",
+        "onDelete": "restrict",
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:everything",
+        "target": "table:other",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/foreign-key/everything_mi_foreign",
+      "kind": "constraint",
+      "label": "everything_mi_foreign"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "i"
+        ],
+        "databaseName": "late_fk",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:everything",
+        "target": "table:other",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:everything/foreign-key/late_fk",
+      "kind": "constraint",
+      "label": "late_fk"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "comment": "no equals",
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "table:other",
+      "kind": "table",
+      "label": "other"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:other",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:other/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:other",
+        "type": "string(10)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:other/name",
+      "kind": "column",
+      "label": "name"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "name"
+        ],
+        "databaseName": "other_name_unique",
+        "table": "table:other",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:other/unique/other_name_unique",
+      "kind": "constraint",
+      "label": "other_name_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "table:pk_two",
+      "kind": "table",
+      "label": "pk_two"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": true,
+        "table": "table:pk_two",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:pk_two/a",
+      "kind": "column",
+      "label": "a"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": true,
+        "table": "table:pk_two",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:pk_two/b",
+      "kind": "column",
+      "label": "b"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "a",
+          "b"
+        ],
+        "databaseName": "pk_two_a_b_primary",
+        "table": "table:pk_two",
+        "type": "primary-key"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:pk_two/primary-key/primary",
+      "kind": "constraint",
+      "label": "pk_two_a_b_primary"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "table:empty_table",
+      "kind": "table",
+      "label": "empty_table"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "table:%CE%A3%CE%91%CE%A3",
+      "kind": "table",
+      "label": "ΣΑΣ"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:%CE%A3%CE%91%CE%A3",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:%CE%A3%CE%91%CE%A3/%CE%9F%CE%94%CE%9F%CE%A3",
+      "kind": "column",
+      "label": "ΟΔΟΣ"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": true,
+        "table": "table:%CE%A3%CE%91%CE%A3",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:%CE%A3%CE%91%CE%A3/%CE%A3",
+      "kind": "column",
+      "label": "Σ"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ΟΔΟΣ"
+        ],
+        "databaseName": "σας_οδος_unique",
+        "table": "table:%CE%A3%CE%91%CE%A3",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:%CE%A3%CE%91%CE%A3/unique/%CF%83%CE%B1%CF%82_%CE%BF%CE%B4%CE%BF%CF%82_unique",
+      "kind": "constraint",
+      "label": "σας_οδος_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "ΟΔΟΣ"
+        ],
+        "databaseName": "FOREIGN",
+        "table": "table:%CE%A3%CE%91%CE%A3",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "constraint:%CE%A3%CE%91%CE%A3/index/FOREIGN",
+      "kind": "constraint",
+      "label": "FOREIGN"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "dump": "database/schema/mysql-schema.sql",
+        "migrations": [
+          {
+            "applied": false,
+            "migration": "2024_01_01_000000_m0",
+            "source": "database/migrations/2024_01_01_000000_m0.php"
+          },
+          {
+            "applied": false,
+            "migration": "2024_02_01_100000_create_teams_table",
+            "source": "database/migrations/2024_02_01_100000_create_teams_table.php"
+          }
+        ],
+        "path": ""
+      }
+    ],
+    "authority": "Laravel schema dump and migrations, applied by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The schema a new database has after the migrations in database/migrations (and inputs.paths), applied in file-name order without PHP or a database; migrations a package or a service provider's loadMigrationsFrom adds are read only when inputs.paths names their directory.",
+      "Types are Laravel's Blueprint types with the arguments Laravel gives them (string(255), decimal(8, 2)), not a database's SQL types; Schema::defaultStringLength set in a service provider isn't read, and a schema dump's SQL types are mapped back to Blueprint types.",
+      "Conditions on what the schema has (Schema::hasTable, hasColumn, hasColumns, hasIndex) are evaluated; any other condition, a loop, raw SQL (DB::statement), a computed name and a method Projections doesn't know are listed in metadata.unresolved, and statements that change rows rather than the schema in metadata.skipped.",
+      "foreignId()->constrained() references the table its column names, pluralized with English rules; foreignIdFor() a model's default table and key, not a $table or $primaryKey the model overrides.",
+      "A table no migration read creates (a package's) is shown with only the changes the migrations read make to it, marked external.",
+      "Migrations run against another connection (Schema::connection, $connection) are shown with that connection in their tables' IDs.",
+      "17 statements were not applied; metadata.unresolved lists each."
+    ],
+    "skipped": [],
+    "unresolved": [
+      {
+        "line": 65,
+        "reason": "a foreign key to a table in a schema other than the dump's default, which Projections doesn't show",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CONSTRAINT fk2 FOREIGN KEY fk2name ( si ) REFERENCES db . other"
+      },
+      {
+        "line": 67,
+        "reason": "a table constraint Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CONSTRAINT chk CHECK ( ( i > 0 ) )"
+      },
+      {
+        "line": 69,
+        "reason": "a table constraint Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CHECK ( 1 = 1 )"
+      },
+      {
+        "line": 75,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE TABLE bad_table ( CREATE TABLE migrations ( id int )"
+      },
+      {
+        "line": 77,
+        "reason": "a table in a schema other than the dump's default, which Projections doesn't show",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE TABLE db . qualified ( id int )"
+      },
+      {
+        "line": 82,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "INSERT INTO other VALUES ( 1 , x )"
+      },
+      {
+        "line": 83,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "INSERT migrations VALUES ( 5 , no_into , 1 )"
+      },
+      {
+        "line": 92,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE PROCEDURE p ( ) BEGIN SELECT 1"
+      },
+      {
+        "line": 92,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "END"
+      },
+      {
+        "line": 94,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE VIEW v AS select 1 AS 1"
+      },
+      {
+        "line": 98,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE everything ADD COLUMN late int"
+      },
+      {
+        "line": 103,
+        "reason": "a table constraint Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE everything ADD CHECK ( i > 0 )"
+      },
+      {
+        "line": 104,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE everything DROP COLUMN t"
+      },
+      {
+        "line": 106,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE nope ADD INDEX ( i )"
+      },
+      {
+        "line": 107,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER VIEW v AS select 2"
+      },
+      {
+        "line": 108,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER x"
+      },
+      {
+        "line": 111,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CREATE UNIQUE INDEX ci3 ON nope ( d )"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 6
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/id",
+      "kind": "contains",
+      "to": "column:everything/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 7
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/i",
+      "kind": "contains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 8
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/i2",
+      "kind": "contains",
+      "to": "column:everything/i2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 9
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/mi",
+      "kind": "contains",
+      "to": "column:everything/mi"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 10
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/si",
+      "kind": "contains",
+      "to": "column:everything/si"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 11
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/ti",
+      "kind": "contains",
+      "to": "column:everything/ti"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 12
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/ti2",
+      "kind": "contains",
+      "to": "column:everything/ti2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 13
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/ti3",
+      "kind": "contains",
+      "to": "column:everything/ti3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/bo",
+      "kind": "contains",
+      "to": "column:everything/bo"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/vc",
+      "kind": "contains",
+      "to": "column:everything/vc"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 16
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/nvc",
+      "kind": "contains",
+      "to": "column:everything/nvc"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/c",
+      "kind": "contains",
+      "to": "column:everything/c"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/t",
+      "kind": "contains",
+      "to": "column:everything/t"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/tt",
+      "kind": "contains",
+      "to": "column:everything/tt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/mt",
+      "kind": "contains",
+      "to": "column:everything/mt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 21
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/lt",
+      "kind": "contains",
+      "to": "column:everything/lt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/ts",
+      "kind": "contains",
+      "to": "column:everything/ts"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/ts2",
+      "kind": "contains",
+      "to": "column:everything/ts2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/dt",
+      "kind": "contains",
+      "to": "column:everything/dt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/tm",
+      "kind": "contains",
+      "to": "column:everything/tm"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/d",
+      "kind": "contains",
+      "to": "column:everything/d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/y",
+      "kind": "contains",
+      "to": "column:everything/y"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/dec",
+      "kind": "contains",
+      "to": "column:everything/dec"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/dbl",
+      "kind": "contains",
+      "to": "column:everything/dbl"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/dbl2",
+      "kind": "contains",
+      "to": "column:everything/dbl2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/fl",
+      "kind": "contains",
+      "to": "column:everything/fl"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/fl2",
+      "kind": "contains",
+      "to": "column:everything/fl2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/e",
+      "kind": "contains",
+      "to": "column:everything/e"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/s",
+      "kind": "contains",
+      "to": "column:everything/s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/j",
+      "kind": "contains",
+      "to": "column:everything/j"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/bin",
+      "kind": "contains",
+      "to": "column:everything/bin"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/vb",
+      "kind": "contains",
+      "to": "column:everything/vb"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/bl",
+      "kind": "contains",
+      "to": "column:everything/bl"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/lb",
+      "kind": "contains",
+      "to": "column:everything/lb"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/mb",
+      "kind": "contains",
+      "to": "column:everything/mb"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 41
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/tb",
+      "kind": "contains",
+      "to": "column:everything/tb"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/g",
+      "kind": "contains",
+      "to": "column:everything/g"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/pt",
+      "kind": "contains",
+      "to": "column:everything/pt"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/pg",
+      "kind": "contains",
+      "to": "column:everything/pg"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/ls",
+      "kind": "contains",
+      "to": "column:everything/ls"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/gen",
+      "kind": "contains",
+      "to": "column:everything/gen"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/weird%20type",
+      "kind": "contains",
+      "to": "column:everything/weird%20type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/bit",
+      "kind": "contains",
+      "to": "column:everything/bit"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/neg",
+      "kind": "contains",
+      "to": "column:everything/neg"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/expr",
+      "kind": "contains",
+      "to": "column:everything/expr"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/neste",
+      "kind": "contains",
+      "to": "column:everything/neste"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/%D1%87",
+      "kind": "contains",
+      "to": "column:everything/%D1%87"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->column:everything/%C3%9Cn%C3%AF",
+      "kind": "contains",
+      "to": "column:everything/%C3%9Cn%C3%AF"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/unique/everything_c_unique",
+      "kind": "contains",
+      "to": "constraint:everything/unique/everything_c_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/unique/everything_c_unique",
+      "id": "constrains:constraint:everything/unique/everything_c_unique->column:everything/c",
+      "kind": "constrains",
+      "to": "column:everything/c"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/unique/bare_unique",
+      "kind": "contains",
+      "to": "constraint:everything/unique/bare_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/unique/bare_unique",
+      "id": "constrains:constraint:everything/unique/bare_unique->column:everything/i",
+      "kind": "constrains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/everything_i_index",
+      "kind": "contains",
+      "to": "constraint:everything/index/everything_i_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/everything_i_index",
+      "id": "constrains:constraint:everything/index/everything_i_index->column:everything/i",
+      "kind": "constrains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/everything_vc_index",
+      "kind": "contains",
+      "to": "constraint:everything/index/everything_vc_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/everything_vc_index",
+      "id": "constrains:constraint:everything/index/everything_vc_index->column:everything/vc",
+      "kind": "constrains",
+      "to": "column:everything/vc"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/everything_si_index",
+      "kind": "contains",
+      "to": "constraint:everything/index/everything_si_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/everything_si_index",
+      "id": "constrains:constraint:everything/index/everything_si_index->column:everything/si",
+      "kind": "constrains",
+      "to": "column:everything/si"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/idx2",
+      "kind": "contains",
+      "to": "constraint:everything/index/idx2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/idx2",
+      "id": "constrains:constraint:everything/index/idx2->column:everything/mi",
+      "kind": "constrains",
+      "to": "column:everything/mi"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/idx2",
+      "id": "constrains:constraint:everything/index/idx2->column:everything/si",
+      "kind": "constrains",
+      "to": "column:everything/si"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/fulltext/everything_t_fulltext",
+      "kind": "contains",
+      "to": "constraint:everything/fulltext/everything_t_fulltext"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/fulltext/everything_t_fulltext",
+      "id": "constrains:constraint:everything/fulltext/everything_t_fulltext->column:everything/t",
+      "kind": "constrains",
+      "to": "column:everything/t"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/spatial/everything_g_spatialindex",
+      "kind": "contains",
+      "to": "constraint:everything/spatial/everything_g_spatialindex"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/spatial/everything_g_spatialindex",
+      "id": "constrains:constraint:everything/spatial/everything_g_spatialindex->column:everything/g",
+      "kind": "constrains",
+      "to": "column:everything/g"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/late_idx",
+      "kind": "contains",
+      "to": "constraint:everything/index/late_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/late_idx",
+      "id": "constrains:constraint:everything/index/late_idx->column:everything/i",
+      "kind": "constrains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/unique/everything_si_unique",
+      "kind": "contains",
+      "to": "constraint:everything/unique/everything_si_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/unique/everything_si_unique",
+      "id": "constrains:constraint:everything/unique/everything_si_unique->column:everything/si",
+      "kind": "constrains",
+      "to": "column:everything/si"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/ci",
+      "kind": "contains",
+      "to": "constraint:everything/index/ci"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/ci",
+      "id": "constrains:constraint:everything/index/ci->column:everything/d",
+      "kind": "constrains",
+      "to": "column:everything/d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/ci2",
+      "kind": "contains",
+      "to": "constraint:everything/index/ci2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/ci2",
+      "id": "constrains:constraint:everything/index/ci2->column:everything/d",
+      "kind": "constrains",
+      "to": "column:everything/d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/index/ci4",
+      "kind": "contains",
+      "to": "constraint:everything/index/ci4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/index/ci4",
+      "id": "constrains:constraint:everything/index/ci4->column:everything/d",
+      "kind": "constrains",
+      "to": "column:everything/d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/foreign-key/everything_i_foreign",
+      "kind": "contains",
+      "to": "constraint:everything/foreign-key/everything_i_foreign"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/everything_i_foreign",
+      "id": "references:constraint:everything/foreign-key/everything_i_foreign->table:other",
+      "kind": "references",
+      "to": "table:other"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/everything_i_foreign",
+      "id": "constrains:constraint:everything/foreign-key/everything_i_foreign->column:everything/i",
+      "kind": "constrains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "column:everything/i",
+      "id": "foreign-key:column:everything/i->column:other/id",
+      "kind": "foreign-key",
+      "to": "column:other/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/foreign-key/%C3%BCn%C3%AF_idx",
+      "kind": "contains",
+      "to": "constraint:everything/foreign-key/%C3%BCn%C3%AF_idx"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/%C3%BCn%C3%AF_idx",
+      "id": "references:constraint:everything/foreign-key/%C3%BCn%C3%AF_idx->table:other",
+      "kind": "references",
+      "to": "table:other"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/%C3%BCn%C3%AF_idx",
+      "id": "constrains:constraint:everything/foreign-key/%C3%BCn%C3%AF_idx->column:everything/%C3%9Cn%C3%AF",
+      "kind": "constrains",
+      "to": "column:everything/%C3%9Cn%C3%AF"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "column:everything/%C3%9Cn%C3%AF",
+      "id": "foreign-key:column:everything/%C3%9Cn%C3%AF->column:other/name",
+      "kind": "foreign-key",
+      "to": "column:other/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/foreign-key/everything_mi_foreign",
+      "kind": "contains",
+      "to": "constraint:everything/foreign-key/everything_mi_foreign"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/everything_mi_foreign",
+      "id": "references:constraint:everything/foreign-key/everything_mi_foreign->table:other",
+      "kind": "references",
+      "to": "table:other"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/everything_mi_foreign",
+      "id": "constrains:constraint:everything/foreign-key/everything_mi_foreign->column:everything/mi",
+      "kind": "constrains",
+      "to": "column:everything/mi"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "column:everything/mi",
+      "id": "foreign-key:column:everything/mi->column:other/id",
+      "kind": "foreign-key",
+      "to": "column:other/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:everything",
+      "id": "contains:table:everything->constraint:everything/foreign-key/late_fk",
+      "kind": "contains",
+      "to": "constraint:everything/foreign-key/late_fk"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/late_fk",
+      "id": "references:constraint:everything/foreign-key/late_fk->table:other",
+      "kind": "references",
+      "to": "table:other"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:everything/foreign-key/late_fk",
+      "id": "constrains:constraint:everything/foreign-key/late_fk->column:everything/i",
+      "kind": "constrains",
+      "to": "column:everything/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:other",
+      "id": "contains:table:other->column:other/id",
+      "kind": "contains",
+      "to": "column:other/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:other",
+      "id": "contains:table:other->column:other/name",
+      "kind": "contains",
+      "to": "column:other/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:other",
+      "id": "contains:table:other->constraint:other/unique/other_name_unique",
+      "kind": "contains",
+      "to": "constraint:other/unique/other_name_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:other/unique/other_name_unique",
+      "id": "constrains:constraint:other/unique/other_name_unique->column:other/name",
+      "kind": "constrains",
+      "to": "column:other/name"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:pk_two",
+      "id": "contains:table:pk_two->column:pk_two/a",
+      "kind": "contains",
+      "to": "column:pk_two/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:pk_two",
+      "id": "contains:table:pk_two->column:pk_two/b",
+      "kind": "contains",
+      "to": "column:pk_two/b"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:pk_two",
+      "id": "contains:table:pk_two->constraint:pk_two/primary-key/primary",
+      "kind": "contains",
+      "to": "constraint:pk_two/primary-key/primary"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:pk_two/primary-key/primary",
+      "id": "constrains:constraint:pk_two/primary-key/primary->column:pk_two/a",
+      "kind": "constrains",
+      "to": "column:pk_two/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:pk_two/primary-key/primary",
+      "id": "constrains:constraint:pk_two/primary-key/primary->column:pk_two/b",
+      "kind": "constrains",
+      "to": "column:pk_two/b"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:%CE%A3%CE%91%CE%A3",
+      "id": "contains:table:%CE%A3%CE%91%CE%A3->column:%CE%A3%CE%91%CE%A3/%CE%9F%CE%94%CE%9F%CE%A3",
+      "kind": "contains",
+      "to": "column:%CE%A3%CE%91%CE%A3/%CE%9F%CE%94%CE%9F%CE%A3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:%CE%A3%CE%91%CE%A3",
+      "id": "contains:table:%CE%A3%CE%91%CE%A3->column:%CE%A3%CE%91%CE%A3/%CE%A3",
+      "kind": "contains",
+      "to": "column:%CE%A3%CE%91%CE%A3/%CE%A3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:%CE%A3%CE%91%CE%A3",
+      "id": "contains:table:%CE%A3%CE%91%CE%A3->constraint:%CE%A3%CE%91%CE%A3/unique/%CF%83%CE%B1%CF%82_%CE%BF%CE%B4%CE%BF%CF%82_unique",
+      "kind": "contains",
+      "to": "constraint:%CE%A3%CE%91%CE%A3/unique/%CF%83%CE%B1%CF%82_%CE%BF%CE%B4%CE%BF%CF%82_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:%CE%A3%CE%91%CE%A3/unique/%CF%83%CE%B1%CF%82_%CE%BF%CE%B4%CE%BF%CF%82_unique",
+      "id": "constrains:constraint:%CE%A3%CE%91%CE%A3/unique/%CF%83%CE%B1%CF%82_%CE%BF%CE%B4%CE%BF%CF%82_unique->column:%CE%A3%CE%91%CE%A3/%CE%9F%CE%94%CE%9F%CE%A3",
+      "kind": "constrains",
+      "to": "column:%CE%A3%CE%91%CE%A3/%CE%9F%CE%94%CE%9F%CE%A3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:%CE%A3%CE%91%CE%A3",
+      "id": "contains:table:%CE%A3%CE%91%CE%A3->constraint:%CE%A3%CE%91%CE%A3/index/FOREIGN",
+      "kind": "contains",
+      "to": "constraint:%CE%A3%CE%91%CE%A3/index/FOREIGN"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "constraint:%CE%A3%CE%91%CE%A3/index/FOREIGN",
+      "id": "constrains:constraint:%CE%A3%CE%91%CE%A3/index/FOREIGN->column:%CE%A3%CE%91%CE%A3/%CE%9F%CE%94%CE%9F%CE%A3",
+      "kind": "constrains",
+      "to": "column:%CE%A3%CE%91%CE%A3/%CE%9F%CE%94%CE%9F%CE%A3"
+    }
+  ],
+  "schema": "database/v0"
+}

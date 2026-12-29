@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Tests;
 
+use GitHubNext\Projections\Extractor\ExtractorFailedException;
 use GitHubNext\Projections\Extractor\Tests\Assert;
 use GitHubNext\Projections\Laravel\Php\Chain;
 use GitHubNext\Projections\Laravel\Php\Names;
@@ -75,10 +76,10 @@ final class SchemaTest
 
     /**
      * A migration cut off right after an `if`'s condition, `depth` `if`s deep, with `tail` after it, which the Rust
-     * reader panicked on (index out of bounds) reading the missing body: the apply stage fails, and the log says the
-     * index the reader looked past, the token count.
+     * reader panicked on (index out of bounds) reading the missing body: the extraction fails, saying the file ends
+     * before the body of the `if` and the line it is on, in its summary and on the log's error line.
      */
-    private static function cutOffAfterACondition(int $depth, string $tail, int $tokens): void
+    private static function cutOffAfterACondition(int $depth, string $tail): void
     {
         $migration = "<?php\nreturn new class { function up() { if (true)" . str_repeat(' {if (true)', $depth - 1) . $tail;
         $root = Requests::repository([
@@ -87,27 +88,50 @@ final class SchemaTest
             'database/migrations/2024_01_01_000000_m0.php' => $migration,
         ]);
         [$status, $report, $log] = Requests::run($root);
+        $message = 'database/migrations/2024_01_01_000000_m0.php ends before the body of the `if` on line 2';
         Assert::same(1, $status, $log);
-        Assert::json('{"summary":"The stage `laravel-schema/apply` failed with OutOfBoundsException"}', $report->failure);
-        $error = "error: OutOfBoundsException: index out of bounds: the len is {$tokens} but the index is {$tokens} in ";
-        Assert::same(true, str_contains($log, $error), $log);
+        Assert::json(json_encode(['summary' => $message]), $report->failure);
+        $error = "error: GitHubNext\\Projections\\Extractor\\ExtractorFailedException: {$message} in ";
+        Assert::same(true, str_starts_with($log, $error), $log);
     }
 
     /** 49 `if`s deep, cut right after the last one's `)`. */
-    public function testAnIfCutOffAfterItsConditionFailsTheApplyStage(): void
+    public function testAnIfCutOffAfterItsConditionFailsSayingSo(): void
     {
-        self::cutOffAfterACondition(49, '', 253);
+        self::cutOffAfterACondition(49, '');
     }
 
     /** 60 `if`s deep, cut after the last one's `)` and a space. */
-    public function testAnIfCutOffAfterItsConditionAndASpaceFailsTheApplyStage(): void
+    public function testAnIfCutOffAfterItsConditionAndASpaceFailsSayingSo(): void
     {
-        self::cutOffAfterACondition(60, ' ', 308);
+        self::cutOffAfterACondition(60, ' ');
     }
 
     /** 109 `if`s deep, nearer the reader's nesting limit, cut after the last one's `)` and a space. */
-    public function testAnIfCutOffDeepInsideOthersFailsTheApplyStage(): void
+    public function testAnIfCutOffDeepInsideOthersFailsSayingSo(): void
     {
-        self::cutOffAfterACondition(109, ' ', 553);
+        self::cutOffAfterACondition(109, ' ');
+    }
+
+    /** Every control structure the reader can be cut off inside fails naming it, where a body should start. */
+    public function testEveryControlStructureCutOffBeforeItsBodyFailsNamingIt(): void
+    {
+        $cuts = [
+            'if ($a)' => ['if', 1],
+            "if (\$a) {}\nelseif (\$b)" => ['elseif', 2],
+            "if (\$a) {}\nelse if (\$b)" => ['else if', 2],
+            "if (\$a) {}\nelse" => ['else', 2],
+            'while ($a)' => ['while', 1],
+            'for (;;)' => ['for', 1],
+            'foreach ($a as $b)' => ['foreach', 1],
+            'do' => ['do', 1],
+            'try' => ['try', 1],
+            "try {}\ncatch (Exception \$e)" => ['catch', 2],
+            'try {} finally' => ['finally', 1],
+        ];
+        foreach ($cuts as $source => [$construct, $line]) {
+            $error = Assert::throws(ExtractorFailedException::class, '…', static fn () => Parser::parse("<?php {$source}", 'm.php'));
+            Assert::same("m.php ends before the body of the `{$construct}` on line {$line}", $error->getMessage(), $source);
+        }
     }
 }

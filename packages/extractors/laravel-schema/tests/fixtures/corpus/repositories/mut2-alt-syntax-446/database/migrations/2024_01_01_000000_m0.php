@@ -1,0 +1,2 @@
+<?php
+return new class { function up() { fmatch (oreach ($a as $b): Schema::create('fe', functibreak; endswitch; if ($xon ($t) {}); endforeach; while ($x): endwhile; for (;;): en: break; endswitch; if ($x): else:

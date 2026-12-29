@@ -1,0 +1,1 @@
+)<?éé<?php return new Schema::class { function;} (` return new Schema::class { function) { Schema::create('mb', function ($t) {;} ;} };

@@ -1,0 +1,6 @@
+database/migrations/2024_01_01_000000_m0.php:2: not applied (not a schema builder call): Route::if()
+database/migrations/2024_01_01_000000_m0.php:2: not applied (a Schema builder method Projections doesn't apply): Schema::list()
+database/migrations/2024_01_01_000000_m0.php:2: not applied (a Blueprint method Projections doesn't apply): $t->if()
+database/migrations/2024_01_01_000000_m0.php:2: not applied (a Blueprint method Projections doesn't apply): $t->class('c')
+database/migrations/2024_01_01_000000_m0.php:2: not applied (a Blueprint method Projections doesn't apply): $t->new('n')
+database/migrations/2024_01_01_000000_m0.php:2: not applied (a Blueprint method Projections doesn't apply): $t->array('a')

@@ -1,0 +1,5674 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 14
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "table:posts",
+      "kind": "table",
+      "label": "posts"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/m2_id",
+      "kind": "column",
+      "label": "m2_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/m2_type",
+      "kind": "column",
+      "label": "m2_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/o",
+      "kind": "column",
+      "label": "o"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/id",
+      "kind": "column",
+      "label": "id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(50)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 116
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/a",
+      "kind": "column",
+      "label": "a"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "x",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(100)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/remember_token",
+      "kind": "column",
+      "label": "remember_token"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 83
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/n",
+      "kind": "column",
+      "label": "n"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/b",
+      "kind": "column",
+      "label": "b"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 120
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/ac",
+      "kind": "column",
+      "label": "ac"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 119
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/ab",
+      "kind": "column",
+      "label": "ab"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/b2",
+      "kind": "column",
+      "label": "b2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/b3",
+      "kind": "column",
+      "label": "b3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "x",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/c",
+      "kind": "column",
+      "label": "c"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/created_at",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/updated_at",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 124
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/d",
+      "kind": "column",
+      "label": "d"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 1.5,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e",
+      "kind": "column",
+      "label": "e"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 1000.0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e2",
+      "kind": "column",
+      "label": "e2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 1e-7,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e3",
+      "kind": "column",
+      "label": "e3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 0.1,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e4",
+      "kind": "column",
+      "label": "e4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 123456789.12345679,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e5",
+      "kind": "column",
+      "label": "e5"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": -5,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e6",
+      "kind": "column",
+      "label": "e6"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": "0x1F",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e7",
+      "kind": "column",
+      "label": "e7"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": 1000,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e8",
+      "kind": "column",
+      "label": "e8"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": {
+          "exactNumber": "9007199254740993"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "bigInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e9",
+      "kind": "column",
+      "label": "e9"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": {
+          "exactNumber": "1e+20"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "bigInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e10",
+      "kind": "column",
+      "label": "e10"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": {
+          "exactNumber": "9223372036854775807"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "bigInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e11",
+      "kind": "column",
+      "label": "e11"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": {
+          "exactNumber": "-9223372036854775808"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "bigInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e12",
+      "kind": "column",
+      "label": "e12"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": null,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e13",
+      "kind": "column",
+      "label": "e13"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": "0b101",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e14",
+      "kind": "column",
+      "label": "e14"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": "0o17",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e15",
+      "kind": "column",
+      "label": "e15"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": 17,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e16",
+      "kind": "column",
+      "label": "e16"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 0.5,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e17",
+      "kind": "column",
+      "label": "e17"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": -0.0005,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e18",
+      "kind": "column",
+      "label": "e18"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": "--5",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e19",
+      "kind": "column",
+      "label": "e19"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": "+5",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 41
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e20",
+      "kind": "column",
+      "label": "e20"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 1.0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e21",
+      "kind": "column",
+      "label": "e21"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": {
+          "exactNumber": "1e+20"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e22",
+      "kind": "column",
+      "label": "e22"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": {
+          "exactNumber": "2.5e+20"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e23",
+      "kind": "column",
+      "label": "e23"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 5e-324,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e24",
+      "kind": "column",
+      "label": "e24"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": {
+          "exactNumber": "1.7976931348623157e+308"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e25",
+      "kind": "column",
+      "label": "e25"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 0.30000000000000004,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e26",
+      "kind": "column",
+      "label": "e26"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": -0.0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e27",
+      "kind": "column",
+      "label": "e27"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e28",
+      "kind": "column",
+      "label": "e28"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 0.0,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e29",
+      "kind": "column",
+      "label": "e29"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": {
+          "exactNumber": "9.007199254740992e+15"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e30",
+      "kind": "column",
+      "label": "e30"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": {
+          "exactNumber": "1e+16"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e31",
+      "kind": "column",
+      "label": "e31"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": 1.23,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e32",
+      "kind": "column",
+      "label": "e32"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "float",
+        "default": null,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "float",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e33",
+      "kind": "column",
+      "label": "e33"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": 9007199254740991,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e34",
+      "kind": "column",
+      "label": "e34"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": {
+          "exactNumber": "-9007199254740992"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e35",
+      "kind": "column",
+      "label": "e35"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": {
+          "exactNumber": "1.8446744073709552e+19"
+        },
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e36",
+      "kind": "column",
+      "label": "e36"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": 12.34,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/e37",
+      "kind": "column",
+      "label": "e37"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "boolean",
+        "default": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "boolean",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/f",
+      "kind": "column",
+      "label": "f"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "boolean",
+        "default": false,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "boolean",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/f2",
+      "kind": "column",
+      "label": "f2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/g",
+      "kind": "column",
+      "label": "g"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "json",
+        "default": "[1, 2]",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "json",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/h",
+      "kind": "column",
+      "label": "h"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "json",
+        "default": "['a' => 'b', 'c' => [true, null]]",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "json",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/h2",
+      "kind": "column",
+      "label": "h2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "json",
+        "default": "new ArrayObject()",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "json",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/h3",
+      "kind": "column",
+      "label": "h3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "json",
+        "default": "['q\\'uote' => 'back\\\\slash', 2 => -1.5]",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "json",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/h4",
+      "kind": "column",
+      "label": "h4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": "CURRENT_TIMESTAMP",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/i",
+      "kind": "column",
+      "label": "i"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": "now()",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/i2",
+      "kind": "column",
+      "label": "i2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": "DB::raw($sql)",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/i3",
+      "kind": "column",
+      "label": "i3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": "x",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 69
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/i4",
+      "kind": "column",
+      "label": "i4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": "new \\Illuminate\\Database\\Query\\Expression('y')",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/i5",
+      "kind": "column",
+      "label": "i5"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "Status::Draft",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/j",
+      "kind": "column",
+      "label": "j"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "Status::Draft->value",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/j2",
+      "kind": "column",
+      "label": "j2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "\"interp $missing\"",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k",
+      "kind": "column",
+      "label": "k"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "ab",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k2",
+      "kind": "column",
+      "label": "k2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "database/migrations",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 75
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k3",
+      "kind": "column",
+      "label": "k3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "Foo",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k4",
+      "kind": "column",
+      "label": "k4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "it's",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 77
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k5",
+      "kind": "column",
+      "label": "k5"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "tab\there\n",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k6",
+      "kind": "column",
+      "label": "k6"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k7",
+      "kind": "column",
+      "label": "k7"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": "named",
+        "hasDefault": true,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 80
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/k8",
+      "kind": "column",
+      "label": "k8"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": "CURRENT_TIMESTAMP",
+        "defaultExpression": true,
+        "hasDefault": true,
+        "nullable": false,
+        "onUpdate": "CURRENT_TIMESTAMP",
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 81
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/l",
+      "kind": "column",
+      "label": "l"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": true,
+        "blueprintType": "integer",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "unsignedInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/m",
+      "kind": "column",
+      "label": "m"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": true,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 85
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/p",
+      "kind": "column",
+      "label": "p"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/q",
+      "kind": "column",
+      "label": "q"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/q2",
+      "kind": "column",
+      "label": "q2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/q3",
+      "kind": "column",
+      "label": "q3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/q4",
+      "kind": "column",
+      "label": "q4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/q5",
+      "kind": "column",
+      "label": "q5"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/q6",
+      "kind": "column",
+      "label": "q6"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/r",
+      "kind": "column",
+      "label": "r"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/r2",
+      "kind": "column",
+      "label": "r2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "text",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "text",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/s",
+      "kind": "column",
+      "label": "s"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "geometry",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "geometry",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/t",
+      "kind": "column",
+      "label": "t"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "comment": "a comment",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/u",
+      "kind": "column",
+      "label": "u"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "comment": "$computed",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 97
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/u2",
+      "kind": "column",
+      "label": "u2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "comment": null,
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 98
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/u3",
+      "kind": "column",
+      "label": "u3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "comment": "5",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/u4",
+      "kind": "column",
+      "label": "u4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "comment": "['x']",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/u5",
+      "kind": "column",
+      "label": "u5"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "charset": "utf8",
+        "collation": "utf8_bin",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/v",
+      "kind": "column",
+      "label": "v"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "generatedAs": "y",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "storedAs": "x",
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false,
+        "virtualAs": "a || b"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 102
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/w",
+      "kind": "column",
+      "label": "w"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "integer",
+        "default": null,
+        "from": "5",
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "integer",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/x",
+      "kind": "column",
+      "label": "x"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "geometry",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "srid": "4326",
+        "table": "table:posts",
+        "type": "geometry",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/y",
+      "kind": "column",
+      "label": "y"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "always": true,
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "invisible": true,
+        "nullable": false,
+        "persisted": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/z",
+      "kind": "column",
+      "label": "z"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "text",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "text",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/z2",
+      "kind": "column",
+      "label": "z2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/z3",
+      "kind": "column",
+      "label": "z3"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 108
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/z4",
+      "kind": "column",
+      "label": "z4"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "comment": "c",
+        "default": "q",
+        "hasDefault": true,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/z5",
+      "kind": "column",
+      "label": "z5"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/commentable_type",
+      "kind": "column",
+      "label": "commentable_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/commentable_id",
+      "kind": "column",
+      "label": "commentable_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/indexed_type",
+      "kind": "column",
+      "label": "indexed_type"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/indexed_id",
+      "kind": "column",
+      "label": "indexed_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp(6)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/created_at #2",
+      "kind": "column",
+      "label": "created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "timestamp",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "timestamp(6)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/updated_at #2",
+      "kind": "column",
+      "label": "updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": true,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 117
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/missing_col",
+      "kind": "column",
+      "label": "missing_col"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 118
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/aa",
+      "kind": "column",
+      "label": "aa"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:posts",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 123
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:posts/ad",
+      "kind": "column",
+      "label": "ad"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "q"
+        ],
+        "databaseName": "posts_q_unique",
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/unique/posts_q_unique",
+      "kind": "constraint",
+      "label": "posts_q_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "q2"
+        ],
+        "databaseName": "named_unique",
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/unique/named_unique",
+      "kind": "constraint",
+      "label": "named_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "q4"
+        ],
+        "databaseName": "posts_q4_unique",
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/unique/posts_q4_unique",
+      "kind": "constraint",
+      "label": "posts_q4_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "q5"
+        ],
+        "databaseName": "posts_q5_unique",
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/unique/posts_q5_unique",
+      "kind": "constraint",
+      "label": "posts_q5_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "q6"
+        ],
+        "databaseName": "posts_q6_unique",
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/unique/posts_q6_unique",
+      "kind": "constraint",
+      "label": "posts_q6_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "r"
+        ],
+        "databaseName": "posts_r_index",
+        "table": "table:posts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/index/posts_r_index",
+      "kind": "constraint",
+      "label": "posts_r_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "r2"
+        ],
+        "databaseName": "idx_r2",
+        "table": "table:posts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/index/idx_r2",
+      "kind": "constraint",
+      "label": "idx_r2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "s"
+        ],
+        "databaseName": "posts_s_fulltext",
+        "table": "table:posts",
+        "type": "fulltext"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/fulltext/posts_s_fulltext",
+      "kind": "constraint",
+      "label": "posts_s_fulltext"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "t"
+        ],
+        "databaseName": "posts_t_spatialindex",
+        "table": "table:posts",
+        "type": "spatial"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/spatial/posts_t_spatialindex",
+      "kind": "constraint",
+      "label": "posts_t_spatialindex"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "z5"
+        ],
+        "databaseName": "posts_z5_index",
+        "table": "table:posts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/index/posts_z5_index",
+      "kind": "constraint",
+      "label": "posts_z5_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "z5"
+        ],
+        "databaseName": "posts_z5_unique",
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/unique/posts_z5_unique",
+      "kind": "constraint",
+      "label": "posts_z5_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "commentable_type",
+          "commentable_id"
+        ],
+        "databaseName": "posts_commentable_type_commentable_id_index",
+        "table": "table:posts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/index/posts_commentable_type_commentable_id_index",
+      "kind": "constraint",
+      "label": "posts_commentable_type_commentable_id_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "indexed_type",
+          "indexed_id"
+        ],
+        "databaseName": "posts_indexed_type_indexed_id_index",
+        "table": "table:posts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/index/posts_indexed_type_indexed_id_index",
+      "kind": "constraint",
+      "label": "posts_indexed_type_indexed_id_index"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "indexed_type",
+          "indexed_id"
+        ],
+        "databaseName": "morph_u",
+        "table": "table:posts",
+        "type": "unique"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/unique/morph_u",
+      "kind": "constraint",
+      "label": "morph_u"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "m2_type",
+          "m2_id"
+        ],
+        "databaseName": "posts_m2_type_m2_id_index",
+        "table": "table:posts",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:posts/index/posts_m2_type_m2_id_index",
+      "kind": "constraint",
+      "label": "posts_m2_type_m2_id_index"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "dump": null,
+        "migrations": [
+          {
+            "applied": true,
+            "migration": "2024_01_01_000000_m0",
+            "source": "database/migrations/2024_01_01_000000_m0.php"
+          }
+        ],
+        "path": ""
+      }
+    ],
+    "authority": "Laravel migrations, applied by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The schema a new database has after the migrations in database/migrations (and inputs.paths), applied in file-name order without PHP or a database; migrations a package or a service provider's loadMigrationsFrom adds are read only when inputs.paths names their directory.",
+      "Types are Laravel's Blueprint types with the arguments Laravel gives them (string(255), decimal(8, 2)), not a database's SQL types; Schema::defaultStringLength set in a service provider isn't read, and a schema dump's SQL types are mapped back to Blueprint types.",
+      "Conditions on what the schema has (Schema::hasTable, hasColumn, hasColumns, hasIndex) are evaluated; any other condition, a loop, raw SQL (DB::statement), a computed name and a method Projections doesn't know are listed in metadata.unresolved, and statements that change rows rather than the schema in metadata.skipped.",
+      "foreignId()->constrained() references the table its column names, pluralized with English rules; foreignIdFor() a model's default table and key, not a $table or $primaryKey the model overrides.",
+      "A table no migration read creates (a package's) is shown with only the changes the migrations read make to it, marked external.",
+      "Migrations run against another connection (Schema::connection, $connection) are shown with that connection in their tables' IDs.",
+      "2 statements were not applied; metadata.unresolved lists each."
+    ],
+    "skipped": [],
+    "unresolved": [
+      {
+        "line": 107,
+        "reason": "the column type is computed",
+        "source": "database/migrations/2024_01_01_000000_m0.php",
+        "text": "$table->string('z3')->type($x)"
+      },
+      {
+        "line": 108,
+        "reason": "a column modifier Projections doesn't apply",
+        "source": "database/migrations/2024_01_01_000000_m0.php",
+        "text": "$table->string('z4')->unknownModifier()"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/m2_id",
+      "kind": "contains",
+      "to": "column:posts/m2_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/m2_type",
+      "kind": "contains",
+      "to": "column:posts/m2_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 84
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/o",
+      "kind": "contains",
+      "to": "column:posts/o"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 15
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/id",
+      "kind": "contains",
+      "to": "column:posts/id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 116
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/a",
+      "kind": "contains",
+      "to": "column:posts/a"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 113
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/remember_token",
+      "kind": "contains",
+      "to": "column:posts/remember_token"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 83
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/n",
+      "kind": "contains",
+      "to": "column:posts/n"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 17
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/b",
+      "kind": "contains",
+      "to": "column:posts/b"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 120
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/ac",
+      "kind": "contains",
+      "to": "column:posts/ac"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 119
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/ab",
+      "kind": "contains",
+      "to": "column:posts/ab"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 18
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/b2",
+      "kind": "contains",
+      "to": "column:posts/b2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 19
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/b3",
+      "kind": "contains",
+      "to": "column:posts/b3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 20
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/c",
+      "kind": "contains",
+      "to": "column:posts/c"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/created_at",
+      "kind": "contains",
+      "to": "column:posts/created_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 121
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/updated_at",
+      "kind": "contains",
+      "to": "column:posts/updated_at"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 124
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/d",
+      "kind": "contains",
+      "to": "column:posts/d"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 22
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e",
+      "kind": "contains",
+      "to": "column:posts/e"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 23
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e2",
+      "kind": "contains",
+      "to": "column:posts/e2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 24
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e3",
+      "kind": "contains",
+      "to": "column:posts/e3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 25
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e4",
+      "kind": "contains",
+      "to": "column:posts/e4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 26
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e5",
+      "kind": "contains",
+      "to": "column:posts/e5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 27
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e6",
+      "kind": "contains",
+      "to": "column:posts/e6"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 28
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e7",
+      "kind": "contains",
+      "to": "column:posts/e7"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 29
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e8",
+      "kind": "contains",
+      "to": "column:posts/e8"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 30
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e9",
+      "kind": "contains",
+      "to": "column:posts/e9"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 31
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e10",
+      "kind": "contains",
+      "to": "column:posts/e10"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 32
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e11",
+      "kind": "contains",
+      "to": "column:posts/e11"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 33
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e12",
+      "kind": "contains",
+      "to": "column:posts/e12"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 34
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e13",
+      "kind": "contains",
+      "to": "column:posts/e13"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 35
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e14",
+      "kind": "contains",
+      "to": "column:posts/e14"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 36
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e15",
+      "kind": "contains",
+      "to": "column:posts/e15"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 37
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e16",
+      "kind": "contains",
+      "to": "column:posts/e16"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 38
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e17",
+      "kind": "contains",
+      "to": "column:posts/e17"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 39
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e18",
+      "kind": "contains",
+      "to": "column:posts/e18"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 40
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e19",
+      "kind": "contains",
+      "to": "column:posts/e19"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 41
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e20",
+      "kind": "contains",
+      "to": "column:posts/e20"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 42
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e21",
+      "kind": "contains",
+      "to": "column:posts/e21"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 43
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e22",
+      "kind": "contains",
+      "to": "column:posts/e22"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 44
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e23",
+      "kind": "contains",
+      "to": "column:posts/e23"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 45
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e24",
+      "kind": "contains",
+      "to": "column:posts/e24"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 46
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e25",
+      "kind": "contains",
+      "to": "column:posts/e25"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 47
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e26",
+      "kind": "contains",
+      "to": "column:posts/e26"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 48
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e27",
+      "kind": "contains",
+      "to": "column:posts/e27"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 49
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e28",
+      "kind": "contains",
+      "to": "column:posts/e28"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 50
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e29",
+      "kind": "contains",
+      "to": "column:posts/e29"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 51
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e30",
+      "kind": "contains",
+      "to": "column:posts/e30"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 52
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e31",
+      "kind": "contains",
+      "to": "column:posts/e31"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 53
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e32",
+      "kind": "contains",
+      "to": "column:posts/e32"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 54
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e33",
+      "kind": "contains",
+      "to": "column:posts/e33"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 55
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e34",
+      "kind": "contains",
+      "to": "column:posts/e34"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 56
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e35",
+      "kind": "contains",
+      "to": "column:posts/e35"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 57
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e36",
+      "kind": "contains",
+      "to": "column:posts/e36"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 58
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/e37",
+      "kind": "contains",
+      "to": "column:posts/e37"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 59
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/f",
+      "kind": "contains",
+      "to": "column:posts/f"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 60
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/f2",
+      "kind": "contains",
+      "to": "column:posts/f2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 61
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/g",
+      "kind": "contains",
+      "to": "column:posts/g"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 62
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/h",
+      "kind": "contains",
+      "to": "column:posts/h"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 63
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/h2",
+      "kind": "contains",
+      "to": "column:posts/h2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 64
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/h3",
+      "kind": "contains",
+      "to": "column:posts/h3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 65
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/h4",
+      "kind": "contains",
+      "to": "column:posts/h4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 66
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/i",
+      "kind": "contains",
+      "to": "column:posts/i"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 67
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/i2",
+      "kind": "contains",
+      "to": "column:posts/i2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 68
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/i3",
+      "kind": "contains",
+      "to": "column:posts/i3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 69
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/i4",
+      "kind": "contains",
+      "to": "column:posts/i4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 70
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/i5",
+      "kind": "contains",
+      "to": "column:posts/i5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 71
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/j",
+      "kind": "contains",
+      "to": "column:posts/j"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 72
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/j2",
+      "kind": "contains",
+      "to": "column:posts/j2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 73
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k",
+      "kind": "contains",
+      "to": "column:posts/k"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 74
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k2",
+      "kind": "contains",
+      "to": "column:posts/k2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 75
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k3",
+      "kind": "contains",
+      "to": "column:posts/k3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 76
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k4",
+      "kind": "contains",
+      "to": "column:posts/k4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 77
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k5",
+      "kind": "contains",
+      "to": "column:posts/k5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 78
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k6",
+      "kind": "contains",
+      "to": "column:posts/k6"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 79
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k7",
+      "kind": "contains",
+      "to": "column:posts/k7"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 80
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/k8",
+      "kind": "contains",
+      "to": "column:posts/k8"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 81
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/l",
+      "kind": "contains",
+      "to": "column:posts/l"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 82
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/m",
+      "kind": "contains",
+      "to": "column:posts/m"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 85
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/p",
+      "kind": "contains",
+      "to": "column:posts/p"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/q",
+      "kind": "contains",
+      "to": "column:posts/q"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/q2",
+      "kind": "contains",
+      "to": "column:posts/q2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 88
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/q3",
+      "kind": "contains",
+      "to": "column:posts/q3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/q4",
+      "kind": "contains",
+      "to": "column:posts/q4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/q5",
+      "kind": "contains",
+      "to": "column:posts/q5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/q6",
+      "kind": "contains",
+      "to": "column:posts/q6"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/r",
+      "kind": "contains",
+      "to": "column:posts/r"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/r2",
+      "kind": "contains",
+      "to": "column:posts/r2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/s",
+      "kind": "contains",
+      "to": "column:posts/s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/t",
+      "kind": "contains",
+      "to": "column:posts/t"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 96
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/u",
+      "kind": "contains",
+      "to": "column:posts/u"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 97
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/u2",
+      "kind": "contains",
+      "to": "column:posts/u2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 98
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/u3",
+      "kind": "contains",
+      "to": "column:posts/u3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 99
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/u4",
+      "kind": "contains",
+      "to": "column:posts/u4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 100
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/u5",
+      "kind": "contains",
+      "to": "column:posts/u5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 101
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/v",
+      "kind": "contains",
+      "to": "column:posts/v"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 102
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/w",
+      "kind": "contains",
+      "to": "column:posts/w"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 103
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/x",
+      "kind": "contains",
+      "to": "column:posts/x"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 104
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/y",
+      "kind": "contains",
+      "to": "column:posts/y"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 105
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/z",
+      "kind": "contains",
+      "to": "column:posts/z"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 106
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/z2",
+      "kind": "contains",
+      "to": "column:posts/z2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 107
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/z3",
+      "kind": "contains",
+      "to": "column:posts/z3"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 108
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/z4",
+      "kind": "contains",
+      "to": "column:posts/z4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/z5",
+      "kind": "contains",
+      "to": "column:posts/z5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/commentable_type",
+      "kind": "contains",
+      "to": "column:posts/commentable_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/commentable_id",
+      "kind": "contains",
+      "to": "column:posts/commentable_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/indexed_type",
+      "kind": "contains",
+      "to": "column:posts/indexed_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/indexed_id",
+      "kind": "contains",
+      "to": "column:posts/indexed_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/created_at #2",
+      "kind": "contains",
+      "to": "column:posts/created_at #2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 112
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/updated_at #2",
+      "kind": "contains",
+      "to": "column:posts/updated_at #2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 117
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/missing_col",
+      "kind": "contains",
+      "to": "column:posts/missing_col"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 118
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/aa",
+      "kind": "contains",
+      "to": "column:posts/aa"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 123
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->column:posts/ad",
+      "kind": "contains",
+      "to": "column:posts/ad"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/unique/posts_q_unique",
+      "kind": "contains",
+      "to": "constraint:posts/unique/posts_q_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 86
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/posts_q_unique",
+      "id": "constrains:constraint:posts/unique/posts_q_unique->column:posts/q",
+      "kind": "constrains",
+      "to": "column:posts/q"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/unique/named_unique",
+      "kind": "contains",
+      "to": "constraint:posts/unique/named_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 87
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/named_unique",
+      "id": "constrains:constraint:posts/unique/named_unique->column:posts/q2",
+      "kind": "constrains",
+      "to": "column:posts/q2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/unique/posts_q4_unique",
+      "kind": "contains",
+      "to": "constraint:posts/unique/posts_q4_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 89
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/posts_q4_unique",
+      "id": "constrains:constraint:posts/unique/posts_q4_unique->column:posts/q4",
+      "kind": "constrains",
+      "to": "column:posts/q4"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/unique/posts_q5_unique",
+      "kind": "contains",
+      "to": "constraint:posts/unique/posts_q5_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 90
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/posts_q5_unique",
+      "id": "constrains:constraint:posts/unique/posts_q5_unique->column:posts/q5",
+      "kind": "constrains",
+      "to": "column:posts/q5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/unique/posts_q6_unique",
+      "kind": "contains",
+      "to": "constraint:posts/unique/posts_q6_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 91
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/posts_q6_unique",
+      "id": "constrains:constraint:posts/unique/posts_q6_unique->column:posts/q6",
+      "kind": "constrains",
+      "to": "column:posts/q6"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/index/posts_r_index",
+      "kind": "contains",
+      "to": "constraint:posts/index/posts_r_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 92
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_r_index",
+      "id": "constrains:constraint:posts/index/posts_r_index->column:posts/r",
+      "kind": "constrains",
+      "to": "column:posts/r"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/index/idx_r2",
+      "kind": "contains",
+      "to": "constraint:posts/index/idx_r2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 93
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/idx_r2",
+      "id": "constrains:constraint:posts/index/idx_r2->column:posts/r2",
+      "kind": "constrains",
+      "to": "column:posts/r2"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/fulltext/posts_s_fulltext",
+      "kind": "contains",
+      "to": "constraint:posts/fulltext/posts_s_fulltext"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 94
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/fulltext/posts_s_fulltext",
+      "id": "constrains:constraint:posts/fulltext/posts_s_fulltext->column:posts/s",
+      "kind": "constrains",
+      "to": "column:posts/s"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/spatial/posts_t_spatialindex",
+      "kind": "contains",
+      "to": "constraint:posts/spatial/posts_t_spatialindex"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 95
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/spatial/posts_t_spatialindex",
+      "id": "constrains:constraint:posts/spatial/posts_t_spatialindex->column:posts/t",
+      "kind": "constrains",
+      "to": "column:posts/t"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/index/posts_z5_index",
+      "kind": "contains",
+      "to": "constraint:posts/index/posts_z5_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_z5_index",
+      "id": "constrains:constraint:posts/index/posts_z5_index->column:posts/z5",
+      "kind": "constrains",
+      "to": "column:posts/z5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/unique/posts_z5_unique",
+      "kind": "contains",
+      "to": "constraint:posts/unique/posts_z5_unique"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 109
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/posts_z5_unique",
+      "id": "constrains:constraint:posts/unique/posts_z5_unique->column:posts/z5",
+      "kind": "constrains",
+      "to": "column:posts/z5"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/index/posts_commentable_type_commentable_id_index",
+      "kind": "contains",
+      "to": "constraint:posts/index/posts_commentable_type_commentable_id_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_commentable_type_commentable_id_index",
+      "id": "constrains:constraint:posts/index/posts_commentable_type_commentable_id_index->column:posts/commentable_type",
+      "kind": "constrains",
+      "to": "column:posts/commentable_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 110
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_commentable_type_commentable_id_index",
+      "id": "constrains:constraint:posts/index/posts_commentable_type_commentable_id_index->column:posts/commentable_id",
+      "kind": "constrains",
+      "to": "column:posts/commentable_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/index/posts_indexed_type_indexed_id_index",
+      "kind": "contains",
+      "to": "constraint:posts/index/posts_indexed_type_indexed_id_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_indexed_type_indexed_id_index",
+      "id": "constrains:constraint:posts/index/posts_indexed_type_indexed_id_index->column:posts/indexed_type",
+      "kind": "constrains",
+      "to": "column:posts/indexed_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_indexed_type_indexed_id_index",
+      "id": "constrains:constraint:posts/index/posts_indexed_type_indexed_id_index->column:posts/indexed_id",
+      "kind": "constrains",
+      "to": "column:posts/indexed_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/unique/morph_u",
+      "kind": "contains",
+      "to": "constraint:posts/unique/morph_u"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/morph_u",
+      "id": "constrains:constraint:posts/unique/morph_u->column:posts/indexed_type",
+      "kind": "constrains",
+      "to": "column:posts/indexed_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 111
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/unique/morph_u",
+      "id": "constrains:constraint:posts/unique/morph_u->column:posts/indexed_id",
+      "kind": "constrains",
+      "to": "column:posts/indexed_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:posts",
+      "id": "contains:table:posts->constraint:posts/index/posts_m2_type_m2_id_index",
+      "kind": "contains",
+      "to": "constraint:posts/index/posts_m2_type_m2_id_index"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_m2_type_m2_id_index",
+      "id": "constrains:constraint:posts/index/posts_m2_type_m2_id_index->column:posts/m2_type",
+      "kind": "constrains",
+      "to": "column:posts/m2_type"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 122
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:posts/index/posts_m2_type_m2_id_index",
+      "id": "constrains:constraint:posts/index/posts_m2_type_m2_id_index->column:posts/m2_id",
+      "kind": "constrains",
+      "to": "column:posts/m2_id"
+    }
+  ],
+  "schema": "database/v0"
+}

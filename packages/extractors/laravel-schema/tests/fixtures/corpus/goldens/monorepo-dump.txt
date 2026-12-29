@@ -1,0 +1,1 @@
+inputs.dump names one application's schema dump, but the repository has several: select it with inputs.application. First: The repository's Laravel applications are apps/helpdesk, apps/squashed

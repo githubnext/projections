@@ -65,6 +65,37 @@ class PathsTest < Minitest::Test
     assert_match(/\ACannot open #{Regexp.escape(File.join(@root, 'swapped/secret.rb'))}/, error.message)
   end
 
+  # A swap at each point of the read itself: before the directory is opened, and between opening it and its file. The
+  # first fails the read; the second still reads the directory that was opened, now moved. Neither reads outside.
+  def test_a_directory_swapped_for_a_link_during_the_read_is_never_read_through
+    skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
+    require "minitest/mock"
+    posix = Projections.const_get(:NoFollow).const_get(:Posix)
+    original = posix.method(:beneath)
+    [[1, nil], [2, "own"]].each do |at, read|
+      FileUtils.rm_rf([File.join(@root, "swapped"), File.join(@root, "moved")])
+      FileUtils.mkdir_p(File.join(@root, "swapped"))
+      File.binwrite(File.join(@root, "swapped/secret.rb"), "own")
+      calls = 0
+      swap = lambda do |directory, name, path|
+        calls += 1
+        if calls == at
+          File.rename(File.join(@root, "swapped"), File.join(@root, "moved"))
+          File.symlink(@outside, File.join(@root, "swapped"))
+        end
+        original.call(directory, name, path)
+      end
+      reading = -> { posix.stub(:beneath, swap) { Projections.const_get(:Paths).read_beneath(@root, "swapped/secret.rb") } }
+
+      if read
+        assert_equal read, reading.call, "swapped at open #{at}"
+      else
+        assert_raises(IOError, "swapped at open #{at}") { reading.call }
+      end
+      assert_equal at, calls
+    end
+  end
+
   def test_a_junction_is_never_read_through
     skip "a junction is Windows'" unless Gem.win_platform?
     junction(File.join(@root, "linked"), @outside)

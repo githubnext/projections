@@ -167,6 +167,33 @@ test('a selection with . or .. segments is read lexically, out of the project bu
   const missing = await nested('src/./gone.ts')
   assert.equal(missing.presence, 'absent')
   assert.deepEqual(missing.missingInputs, ['src/./gone.ts'])
+  // A file the declared scope's globs cover, which this revision doesn't have, is absent, as an anchor there is.
+  const scoped = await isolated(async () =>
+    extraction(
+      await extract(
+        new Request({
+          protocolVersion: 0,
+          projection: {
+            id: 'routes',
+            definition: {id: 'routes', extractor: 'nestjs-routes', renderer: 'api', inputs: {sources: 'src/./gone.ts'}},
+          },
+          repository: {
+            mode: 'materialized',
+            root,
+            project: 'api',
+            scope: ['api/src/orders.controller.ts'],
+            declaredScope: ['api/src/**/*.ts'],
+            revision: {kind: 'commit', ref: 'HEAD', commit: 'c', dirty: false},
+          },
+          capabilities: {trusted: false, network: false},
+        }),
+        defaults,
+        {warn: ignore},
+      ),
+    ),
+  )
+  assert.equal(scoped.presence, 'absent')
+  assert.deepEqual(scoped.missingInputs, ['src/./gone.ts'])
   // Out of the repository, it fails as an anchor out of the project does.
   const refused = await failure(() => nested('../../outside'))
   assert.match(refused.message, /The anchor "\.\.\/\.\.\/outside" isn't within the project/u)

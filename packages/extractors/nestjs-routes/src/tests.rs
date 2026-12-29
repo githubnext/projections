@@ -83,6 +83,32 @@ fn a_revision_without_what_the_sources_name_is_absent_as_the_library_writes_it()
 }
 
 #[test]
+fn a_missing_selection_the_declared_scope_covers_is_absent_without_node() {
+    // The scope this revision expands to lacks the controller the declared glob covers: one before it was added.
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join("src")).unwrap();
+    std::fs::write(root.path().join("src/main.ts"), "export const port = 3000;\n").unwrap();
+    for selection in ["src/orders.controller.ts", "src/./orders.controller.ts"] {
+        let request = json!({
+            "protocolVersion": 0,
+            "projection": {"id": "routes", "definition": {"id": "routes", "extractor": "nestjs-routes", "inputs": {"sources": selection}}},
+            "repository": {
+                "mode": "materialized",
+                "root": root.path(),
+                "scope": ["src/main.ts"],
+                "declaredScope": ["src/**/*.ts"],
+                "revision": {"kind": "commit", "ref": "HEAD", "commit": "c", "dirty": false},
+            },
+            "capabilities": {"trusted": false, "network": false},
+        });
+        let cx = Context::new(ID, request).unwrap();
+        let extraction = testing::extract(&cx, |cx| Ok(without_selection(cx)?.unwrap())).unwrap();
+        assert_eq!(extraction["presence"], "absent", "{selection}");
+        assert_eq!(extraction["missingInputs"], json!([selection]), "{selection}");
+    }
+}
+
+#[test]
 fn invalid_inputs_fail_as_the_library_fails_them() {
     for (inputs, golden) in [
         (json!({"globalPrefix": 7}), "prefix-not-text.txt"),

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {check} from './check-built-ins.mjs'
 import {stageFindings} from './check-built-ins/stages.mjs'
-import {swiftCode, swiftImports} from './check-built-ins/swift-code.mjs'
+import {swiftCode, swiftFunctions, swiftImports, swiftTestCases} from './check-built-ins/swift-code.mjs'
 
 /** An in-memory repository of `files` (path to text). */
 function repository(files) {
@@ -168,6 +168,16 @@ test("Swift code keeps its offsets past astral characters, and its interpolation
   assert.equal(code.indexOf('let b'), source.indexOf('let b'))
   assert.ok(code.includes('request.inputs') && code.includes('g(z)') && code.includes('raw'))
   assert.ok(!code.includes('x ') && !code.includes('y,') && !code.includes('not') && !code.includes(' w'))
+})
+
+test('Swift test cases keep their @Test whatever traits it has, and a disabled one is none', () => {
+  const code = swiftCode(
+    '@Test(.tags(.integration)) func tagged() {}\n@Test(.enabled(if: true)) func enabled() {}\n@Test(.tags(.x), .disabled("later")) func later() {}\n@Test func plain() {}\n',
+  )
+  assert.deepEqual(
+    swiftTestCases(swiftFunctions(code)).map(({name}) => name),
+    ['tagged', 'enabled', 'plain'],
+  )
 })
 
 test("Swift code skips an interpolation's comments, and reads imports after attributes and access levels", () => {

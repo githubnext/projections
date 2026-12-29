@@ -122,11 +122,20 @@ export function swiftCode(source) {
   return code
 }
 
+/** An attribute's arguments, `(…)`, with parentheses nested three deep in them, as Swift Testing's traits are (`@Test(.tags(.integration))`). */
+const ARGUMENTS = String.raw`\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`
+
+/** An attribute and its arguments, if any. */
+const ATTRIBUTE = String.raw`@[\w.]+(?:${ARGUMENTS})?`
+
 /** The modules `code` imports: `{module, testable}`, a declaration on a line of its own, after any attributes (`@testable`, `@preconcurrency`) and access level. */
 export const swiftImports = code =>
   [
     ...code.matchAll(
-      /^\s*((?:@[\w.]+(?:\([^)]*\))?\s+|(?:public|package|internal|fileprivate|private)\s+)*)import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?(\w+)/gmu,
+      new RegExp(
+        String.raw`^\s*((?:${ATTRIBUTE}\s+|(?:public|package|internal|fileprivate|private)\s+)*)import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?(\w+)`,
+        'gmu',
+      ),
     ),
   ].map(([, prefix, module]) => ({module, testable: /@testable\b/u.test(prefix)}))
 
@@ -134,14 +143,20 @@ export const swiftImports = code =>
 export function swiftFunctions(code) {
   return [
     ...code.matchAll(
-      /((?:@[\w.]+(?:\([^)]*\))?\s+)*)(?:(?:public|internal|private|fileprivate|static|final|override|mutating)\s+)*func\s+(\w+)/gu,
+      new RegExp(
+        String.raw`((?:${ATTRIBUTE}\s+)*)(?:(?:public|internal|private|fileprivate|static|final|override|mutating)\s+)*func\s+(\w+)`,
+        'gu',
+      ),
     ),
   ].map(match => ({...functionAt(code, match, match[2], match.index + match[0].length), attributes: match[1]}))
 }
 
 /** The test cases among `functions`: Swift Testing's `@Test`, not disabled. */
 export const swiftTestCases = functions =>
-  functions.filter(({attributes}) => /@Test\b/u.test(attributes) && !/@Test\s*\([^)]*\.disabled\b/u.test(attributes))
+  functions.filter(({attributes}) => {
+    const test = new RegExp(String.raw`@Test\b\s*(${ARGUMENTS})?`, 'u').exec(attributes)
+    return test !== null && !/\.disabled\b/u.test(test[1] ?? '')
+  })
 
 /** The types `code` declares, by name. */
 export const swiftTypes = code => [...code.matchAll(/\b(?:struct|class|enum|actor|protocol)\s+(\w+)/gu)].map(([, name]) => name)

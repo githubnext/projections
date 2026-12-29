@@ -40,6 +40,16 @@ This crate describes it and runs the program with
 helpers are methods it adds to the library's routing DSL in a small custom
 extractor; see [Extending](#extending).
 
+In a
+[partial clone](../../../docs/runner/execution.md#partial-and-shallow-clones),
+the runner fetches the files a commit holds in the definition's scope before the
+program reads it, as for every extractor. The program reads them through the
+Ruby SDK, which, like every SDK, never fetches a file itself: if the runner's
+fetch fails, the extraction fails saying a Git object is missing from the tree,
+where the Rust reader fetched each file as it read it. Fetch the clone's files
+once (`git backfill`, or `git fetch --refetch --no-filter origin`) and run
+again.
+
 ## How routes are read
 
 Projections evaluates the routing DSL itself, reading `config/routes.rb` with

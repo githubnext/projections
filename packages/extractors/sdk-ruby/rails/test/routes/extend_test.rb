@@ -148,6 +148,21 @@ class RoutesExtendTest < Minitest::Test
     assert_equal [%w[path "api"], %w[as "api"]], copy.pairs.map { |key, value| [key, value.text] }
   end
 
+  # Each call in a `with_options` block is given values of its own: a method that changes an inherited value in place
+  # (its string, or a list's) leaves the block's, and so the next call's, as written.
+  def test_each_call_in_with_options_gets_its_own_inherited_values
+    given = []
+    dsl = Routes::Dsl.rails.define("api_version") do |_mapper, _expr, _call, options|
+      given << [options.name("path").dup, options.names("only").dup]
+      options.name("path") << "-changed"
+      options.get("only").value << options.get("only").value.first
+    end
+    Routes::Mapper.new("config/routes.rb", GitHubNext::Projections::Rails::Inflections.new, false, ->(_) {}, dsl).run(
+      GitHubNext::Projections::Rails::Ruby.parse(%(with_options path: "v1", only: [:index] do\n  api_version 1\n  api_version 2\nend\n), "config/routes.rb")
+    )
+    assert_equal [["v1", %w[index]], ["v1", %w[index]]], given
+  end
+
   # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
   # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
   def test_a_helper_is_called_with_the_call_and_its_options

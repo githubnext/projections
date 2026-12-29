@@ -92,9 +92,10 @@ module GitHubNext
             options = method.named? ? Keywords.named(call) : Keywords.of(call)
             return unresolved(expr.text, expr.line, "Its options are computed") unless options
 
-            # `with_options`: the call's own options win over the block's.
+            # `with_options`: the call's own options win over the block's, each call given values of its own (their
+            # strings and lists too), so a method changing one in place changes neither the block's nor the next call's.
             @merged.reverse_each do |merged|
-              merged.pairs.each { |key, value| options.push(key, value) unless options.has?(key) }
+              merged.pairs.each { |key, value| options.push(key, Marshal.load(Marshal.dump(value))) unless options.has?(key) }
             end
             method.call(self, expr, call, options)
             nil

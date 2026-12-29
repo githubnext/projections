@@ -5,7 +5,7 @@ import {foldList, keptBeyondScope, type ChangesScope, type Folded} from '../scop
 import {useScopeKept} from './shell/scope.js'
 import {surfaceMark} from '../surfaces.js'
 import {listedMark} from '../counts.js'
-import {formatKitMessage, kitMessageWord, kitWord, type KitMessages} from '../messages.js'
+import {formatKitMessage, kitMessageWord, type KitMessages} from '../messages.js'
 import {useKitMessages} from './messages.js'
 import {useDrawnItem} from './drawn-report.js'
 import {Interactive, useMedium} from './shell/frame.js'
@@ -197,10 +197,11 @@ export function bandWords(kinds: ReadonlySet<string>, noun: (kind: string) => Su
 
 /**
  * A closed fold's `label` as an argument of `fold.show`: a word of the locale its message was found in (`fold.unchanged`
- * or `fold.unchanged-kind`), or the kit's English for a label the renderer `said`.
+ * or `fold.unchanged-kind`), or, for a label the renderer `said`, text of a language the kit doesn't know (a
+ * translated `useMessage`), isolated as data.
  */
-function labelWord(label: string, said: string | undefined, noun: string | undefined, messages: KitMessages): MessageWord {
-  if (said !== undefined) return kitWord(label)
+function labelWord(label: string, said: string | undefined, noun: string | undefined, messages: KitMessages): MessageWord | string {
+  if (said !== undefined) return label
   else return kitMessageWord(label, messages, noun === undefined ? 'fold.unchanged-kind' : 'fold.unchanged')
 }
 
@@ -228,9 +229,12 @@ function foldWords(
   )
 }
 
-/** What a fold says of a run in its own words (`label`): as given, and open, `Hide 95 more tools` (`fold.hide`). */
+/**
+ * What a fold says of a run in its own words (`label`): as given, and open, `Hide 95 more tools` (`fold.hide`), the
+ * renderer's words isolated as data, whatever their language.
+ */
 function saidWords(said: string, open: boolean, messages: KitMessages): string {
-  return open ? formatKitMessage('fold.hide', {label: kitWord(said)}, messages) : said
+  return open ? formatKitMessage('fold.hide', {label: said}, messages) : said
 }
 
 function warnUnchangedNoun(noun: string) {

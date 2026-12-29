@@ -51,3 +51,9 @@ test('a catalog keyed with extensions is found by its base locale and formats in
   assert.equal(found.locale, 'en-u-nu-arab')
   assert.equal(formatMessage(found.source, found.locale, {count: 1234}), '\u0661\u066c\u0662\u0663\u0664 items')
 })
+
+test("a noun says its form by its own locale's plural rules, not the message's", () => {
+  // French says one for 0, English other.
+  const noun = {singular: 'flux', plural: 'flux pluriel', locale: 'fr'}
+  assert.equal(formatMessage('{$count :integer} {$noun :kit:noun count=$count}', 'en', {count: 0, noun}), '0 flux')
+})

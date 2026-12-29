@@ -132,6 +132,11 @@ test('an Elixir entry names only public modules of the SDK and its library, defi
     run({[program]: 'alias Projections.Shop.{Hidden, Public}\nHidden.x()\nProjections.Shop.run(&Projections.Shop.defaults/1)\n'}),
     'names Projections.Shop.Hidden, which is neither',
   )
+  // An interpolation's code runs, so a module it names is named, though a string holds it.
+  includes(
+    run({[program]: 'IO.puts("#{Projections.Shop.Hidden.x()}")\nProjections.Shop.run(&Projections.Shop.defaults/1)\n'}),
+    'names Projections.Shop.Hidden, which is neither',
+  )
   // A module named in a comment or a string isn't named, and the standard library's are the entry's to use.
   assert.deepEqual(
     run({[program]: '# Projections.Words\nIO.puts("Projections.Shop.Hidden")\nProjections.Shop.run(&Projections.Shop.defaults/1)\n'}),
@@ -187,6 +192,15 @@ test("an Elixir library's stages each have a factory, and only its options modul
       'defmodule Projections.Shop.More do\n  @moduledoc "More 🙂"\n\n  def tables(request), do: Projections.Request.inputs(request)\nend\n',
   })
   assert.match(stageFindings(astral, library).options[0] ?? '', /more\.ex:4 reads the definition's inputs/u)
+  // A map pattern on the request's string keys reads them too; the same text in a string doesn't.
+  const pattern = repository({
+    ...files,
+    [`${library}/lib/projections/shop/more.ex`]:
+      'defmodule Projections.Shop.More do\n  @moduledoc "More."\n\n  def read(%{"inputs" => inputs}), do: inputs\n  def say, do: "\\"inputs\\" => x"\nend\n',
+  })
+  const found = stageFindings(pattern, library).options
+  assert.deepEqual(found.length, 1, found.join('\n'))
+  assert.match(found[0], /more\.ex:4 reads the definition's inputs/u)
 })
 
 test('Elixir code is read without its comments and literals, and a module is public unless its @moduledoc is false', () => {
@@ -195,6 +209,14 @@ test('Elixir code is read without its comments and literals, and a module is pub
   assert.match(code, /\?#/u)
   assert.equal(code.split('\n').length, 6)
   assert.equal(elixirCode('x = "🙂"\ny').length, 'x = "🙂"\ny'.length)
+  // An interpolation's code is kept, its literal text and delimiters blanked, every offset kept; a nested string's too.
+  const interpolated = 'x = "a #{Projections.X.y("b #{Projections.Z}")} c" <> ~s(#{Projections.W}) <> ~S(#{Projections.V})'
+  const kept = elixirCode(interpolated)
+  assert.equal(kept.length, interpolated.length)
+  assert.match(kept, /Projections\.X\.y\(/u)
+  assert.match(kept, /Projections\.Z/u)
+  assert.match(kept, /Projections\.W/u)
+  assert.doesNotMatch(kept, /Projections\.V|"| a | c /u)
   assert.deepEqual(elixirModules('defmodule A do\n  @moduledoc false\n  defmodule B do\n    @moduledoc "B."\n  end\nend\n'), [
     {name: 'A', public: false},
     {name: 'A.B', public: true},

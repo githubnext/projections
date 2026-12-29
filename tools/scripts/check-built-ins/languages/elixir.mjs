@@ -147,10 +147,12 @@ export const elixir = {
       }
       if (optionsModule(file.slice(library.length + '/lib/'.length), 'ex')) continue
       const entries = functions.filter(({name, kind}) => name === 'run' && kind === 'def')
-      // Read in the source, a string key included, but only where the match starts in code, not a comment.
+      // Read in the source, a string key included, but only where the match ends in code (the `]`, the `=>`), not in a
+      // comment or a string: a key's quotes are blanked in `code` either way.
       for (const read of source.matchAll(/\bRequest\.inputs\b|\[\s*"inputs"\s*\]|"inputs"\s*=>/gu)) {
         const inEntry = entries.some(({index, text}) => read.index >= index && read.index < index + text.length)
-        if (code[read.index] !== source[read.index] || inEntry) continue
+        const last = read.index + read[0].length - 1
+        if (code[last] !== source[last] || inEntry) continue
         reads.push({file, line: lineAt(source, read.index), text: read[0].trim()})
       }
     }

@@ -92,17 +92,22 @@ export function stackingFailures(frames: readonly StackedFrame[], rest: (frame: 
     if (resting[index]) last = new Map(frame.cards.map(card => [keyOf(card), onScreen(frame, card)]))
     restsAfter[index] = last
   }
+  // Where each frame draws each card on screen, by key.
+  const placed = frames.map(frame => new Map(frame.cards.map(card => [keyOf(card), onScreen(frame, card)])))
+  // A card present at both ends of the move is moving when it is away from both, or on its way: carried since the frame
+  // before or until the frame after (a card passing back through where it rests is still moving).
   const moving = (index: number, card: StackedCard) => {
-    const frame = frames[index],
+    const key = keyOf(card),
+      box = placed[index]?.get(key),
       before = restsBefore[index],
       after = restsAfter[index]
-    return (
-      frame !== undefined &&
-      before?.has(keyOf(card)) === true &&
-      after?.has(keyOf(card)) === true &&
-      awayFrom(onScreen(frame, card), before.get(keyOf(card))) &&
-      awayFrom(onScreen(frame, card), after.get(keyOf(card)))
-    )
+    const near = (other: number, at: Box) => {
+      const there = placed[other]?.get(key)
+      return there !== undefined && awayFrom(at, there)
+    }
+    if (box === undefined || before?.has(key) !== true || after?.has(key) !== true) return false
+    else if (awayFrom(box, before.get(key)) && awayFrom(box, after.get(key))) return true
+    else return near(index - 1, box) || near(index + 1, box)
   }
   // The frames between two at rest are one move: the cards that move at any point in it, by move.
   const moveOf: number[] = []

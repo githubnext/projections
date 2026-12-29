@@ -4,14 +4,17 @@ import {movingCards} from '../../graph-canvas/view-change.js'
 
 /**
  * The cards a move from `from` to `to` draws over the rest, bottom first (decision 0114): those it carries elsewhere
- * (`movingCards`), under those a move it replaces drew on top (`under`) and both views still draw, which stay on top in
+ * (`movingCards`), in the order `from` draws them, under those a move it replaces drew on top (`under`) and both views still draw, which stay on top in
  * their order, so a move laid out again partway never changes which card is drawn over which.
  */
 export function raisedCards(from: GraphFrame, to: GraphFrame, under: readonly string[]): readonly string[] {
   const drawn = new Set(from.nodes.map(node => node.id).filter(id => to.nodes.some(node => node.id === id)))
   const kept = under.filter(id => drawn.has(id))
   const still = new Set(kept)
-  return [...[...movingCards(from, to)].filter(id => !still.has(id)), ...kept]
+  // Those it starts carrying, in the order they're drawn in now, so none passes another as it's raised.
+  const carried = movingCards(from, to)
+  const starting = from.nodes.map(node => node.id).filter(id => carried.has(id) && !still.has(id))
+  return [...starting, ...kept]
 }
 
 /**

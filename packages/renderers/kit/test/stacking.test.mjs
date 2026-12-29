@@ -162,4 +162,8 @@ test('a move laid out again partway keeps the cards it drew on top over a card t
   const from = frame([node('starting', 200), node('landed', 0), node('going', 50)])
   const to = frame([node('starting', 250), node('landed', 0), node('going', 100)])
   assert.deepEqual(raisedCards(from, to, ['landed', 'going']), ['starting', 'landed', 'going'])
+  // Cards it starts carrying keep the order they're drawn in now, whatever order the new layout lists them in.
+  const now = frame([node('a', 0), node('b', 20), node('going', 40)])
+  const next = frame([node('b', 100), node('a', 120), node('going', 140)])
+  assert.deepEqual(raisedCards(now, next, ['going']), ['a', 'b', 'going'])
 })

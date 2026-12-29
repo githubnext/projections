@@ -3,8 +3,28 @@ import {readFileSync} from 'node:fs'
 import type {Extraction} from '@githubnext/projections-schemas'
 import {compare, extraction as schemaExtraction, openRenderer} from '@githubnext/projections-renderer-harness/playwright'
 import {architectureModules, capabilityUnits, emptiedBoundaries} from '../../kit/browser/fixtures.js'
-import {scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
+import {scopeSwitchSuite, scrubSuite, selectionSuite} from '../../kit/browser/suite.js'
 import {paneStatusSuite, statusSuite} from '../../kit/browser/status.js'
+
+/** The graph package's scenarios, read as the suites are declared. */
+const scenariosFile: unknown = JSON.parse(readFileSync(new URL('../scenarios.json', import.meta.url), 'utf8'))
+/** Whether a scenario's revision is an extraction written inline. */
+const isExtraction = (value: unknown): value is Extraction =>
+  typeof value === 'object' && value !== null && 'schema' in value && 'entities' in value && 'relationships' in value
+/** The two revisions of the graph package's scenario `id`, each written inline. */
+function scenario(id: string): {before: Extraction; after: Extraction} {
+  const scenarios: unknown[] =
+    typeof scenariosFile === 'object' && scenariosFile !== null && 'scenarios' in scenariosFile && Array.isArray(scenariosFile.scenarios)
+      ? scenariosFile.scenarios
+      : []
+  const found = scenarios.find(entry => typeof entry === 'object' && entry !== null && 'id' in entry && entry.id === id)
+  const revision = (side: 'before' | 'after') => {
+    const value: unknown = typeof found === 'object' && found !== null && side in found ? Reflect.get(found, side) : undefined
+    if (!isExtraction(value)) throw new Error(`scenario ${id} has no inline ${side}`)
+    return value
+  }
+  return {before: revision('before'), after: revision('after')}
+}
 
 /** An extraction in this renderer's fixtures, read as the suites are declared. */
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/${name}.json`, import.meta.url), 'utf8')) as Extraction
@@ -32,6 +52,9 @@ scrubSuite([
   // A template's #if branch is deleted: its siblings keep their IDs and are modified.
   {name: 'aspire branches', renderer: 'architecture', before: fixture('aspire-branches-before'), after: fixture('aspire-branches-after')},
 ])
+// The architecture example: storage leaves the application module for one of its own, and switching scope slid the
+// application's cards under the new module's (decision 0114).
+scopeSwitchSuite([{name: 'storage module split', scenario: 'storage-module', renderer: 'architecture', ...scenario('storage-module')}])
 selectionSuite(architectureModules(), 'worker')
 statusSuite(architectureModules())
 paneStatusSuite(architectureModules())

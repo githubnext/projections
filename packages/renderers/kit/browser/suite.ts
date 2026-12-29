@@ -130,22 +130,47 @@ const settle = (root: Locator) =>
       }),
   )
 
+/** Where a frame draws its cards on screen, to the pixel, and in what order: equal for two frames that look the same. */
+const drawnAs = (frame: StackedFrame | undefined) => {
+  const {left, top} = frame?.offset ?? {left: 0, top: 0}
+  return JSON.stringify(
+    frame?.cards.map(card => [
+      card.key ?? card.id,
+      card.order,
+      Math.round(card.box.left + left),
+      Math.round(card.box.top + top),
+      Math.round(card.box.right + left),
+      Math.round(card.box.bottom + top),
+    ]),
+  )
+}
+
+/** The comparison modes a scope switch is checked in: the animation, and the diff's union of both revisions. */
+const comparisonModes = ['animated', 'diff'] as const
+
 /**
- * Switching scope, Changes to All and back, at either end of the comparison: every frame of the view change, stepped
+ * Switching scope, Changes to All and back, at either end of the animated comparison and in the diff: every frame of the view change, stepped
  * by hand from the frame at rest before it to the one at rest after, keeps cards apart at rest and passes a card over
  * another only while it moves, drawn on top, in an order fixed for the move (decision 0114). Run on Chromium: the
  * frames are stepped one at a time.
  */
 export function scopeSwitchSuite(pairs: readonly FixturePair[]) {
-  for (const pair of pairs) {
-    test(`${pair.name}: a card passes over others on a scope switch only while it moves, drawn on top`, async ({page}, info) => {
+  for (const [pair, mode] of pairs.flatMap(each => comparisonModes.map(comparison => [each, comparison] as const))) {
+    test(`${pair.name}: a card passes over others on a scope switch only while it moves, drawn on top (${mode})`, async ({page}, info) => {
       test.skip(!info.project.name.startsWith('chromium'), 'Steps the animation clock frame by frame: one engine is enough.')
       test.setTimeout(180_000)
       await controlFrames(page)
-      const renderer = await openRenderer(page, {renderer: pair.renderer, before: pair.before, after: pair.after, progress: 0})
+      const renderer = await openRenderer(page, {
+        renderer: pair.renderer,
+        before: pair.before,
+        after: pair.after,
+        progress: 0,
+        comparisonMode: mode,
+      })
       const root = renderer.frame.locator('.pk')
       const failures: string[] = []
-      for (const progress of [0, 1]) {
+      // The diff draws one frame, the union of both revisions, whatever the progress.
+      for (const progress of mode === 'diff' ? [1] : [0, 1]) {
         await renderer.seek(progress)
         await renderer.filter(changesScope)
         await scopeDrawn(root, changesScope)
@@ -168,7 +193,9 @@ export function scopeSwitchSuite(pairs: readonly FixturePair[]) {
           await sent
           await settle(root)
           frames.push({...(await root.evaluate(measureFrame)), label: label(viewChangeSteps + 1)})
-          failures.push(...stackingFailures(frames, (_, index) => index === 0 || index === frames.length - 1))
+          // At rest: the frame before the switch, and every frame once the drawing has landed where it settles.
+          const settled = drawnAs(frames.at(-1))
+          failures.push(...stackingFailures(frames, (frame, index) => index === 0 || drawnAs(frame) === settled))
         }
       }
       expect(failures).toEqual([])

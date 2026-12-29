@@ -223,7 +223,13 @@ fn files_only_extractors_leave_repository_urls_inert() {
         // repository with the sources on stdin. django-migrations runs its program with the same Python, isolated, and the
         // program reads the migrations as text through the SDK and runs nothing else. That one tool run is each one's
         // exception, in the isolation check too.
-        if matches!(extractor.id, "python-public-api" | "django-migrations") {
+        // ecto-schema and phoenix-routes run their programs with the machine's Elixir, which compiles the SDK and their
+        // libraries in memory and reads the sources as text through the SDK, from the runner's copy with no links in it,
+        // and runs nothing else.
+        if matches!(
+            extractor.id,
+            "python-public-api" | "django-migrations" | "ecto-schema" | "phoenix-routes"
+        ) {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
@@ -239,6 +245,12 @@ fn files_only_extractors_leave_repository_urls_inert() {
         // outside the repository, with no trust and no network. That one tool run is its exception; its native test runs
         // it.
         if extractor.id == "nestjs-routes" || extractor.id == "aspire-app-model" {
+            continue;
+        }
+        // jpa-schema reads every source through its program, a prebuilt jar of the Java SDK and its library, which uses
+        // only the JDK's standard library and is run with the machine's Java outside the repository, with none of the
+        // user's Java options. That one tool run is its exception; the CLI's first-party comparison runs it.
+        if extractor.id == "jpa-schema" {
             continue;
         }
         let subject_root = scratch.path().join(extractor.id);
@@ -385,7 +397,7 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
 
 #[test]
 fn every_link_free_built_in_names_operating_systems_once() {
-    for (id, systems) in LINK_FREE {
+    for (id, systems, _) in LINK_FREE {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
         assert!(!systems.is_empty(), "{id} names no operating system");
         for (index, system) in systems.iter().enumerate() {
@@ -393,9 +405,12 @@ fn every_link_free_built_in_names_operating_systems_once() {
             assert!(!systems[..index].contains(system), "{id} names {system} twice");
         }
     }
-    assert!(link_free("no-such-extractor").is_empty());
+    assert!(link_free("no-such-extractor", &json!({})).is_empty());
+    // jpa-schema reads a snapshot in Rust, with no copy.
+    assert_eq!(link_free("jpa-schema", &json!({})), ["macos", "windows"]);
+    assert!(link_free("jpa-schema", &json!({"snapshot": "schema.json"})).is_empty());
     // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
-    assert_eq!(link_free("nestjs-routes"), ["windows"]);
+    assert_eq!(link_free("nestjs-routes", &json!({})), ["windows"]);
 }
 
 #[test]

@@ -66,6 +66,12 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_swift_public_api::programs,
         projections_extractor_swift_public_api::network,
     ),
+    // Its program only reads files, so it reaches nothing.
+    (
+        projections_extractor_aspire_app_model::ID,
+        projections_extractor_aspire_app_model::programs,
+        reaches_nothing,
+    ),
     (
         projections_extractor_python_public_api::ID,
         projections_extractor_python_public_api::programs,
@@ -125,6 +131,12 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
     (
         projections_extractor_nestjs_di::ID,
         projections_extractor_nestjs_di::programs,
+        reaches_nothing,
+    ),
+    // Node.js alone, running the built-in's own library over the revision's files.
+    (
+        projections_extractor_nestjs_routes::ID,
+        projections_extractor_nestjs_routes::programs,
         reaches_nothing,
     ),
     (

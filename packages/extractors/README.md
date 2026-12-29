@@ -22,9 +22,10 @@ first.
 | `sdk-java/` | The public [Java extractor SDK](sdk-java/README.md), for custom extractors written in Java, built with the JDK alone |
 | `sdk-elixir/` | The public [Elixir extractor SDK](sdk-elixir/README.md), for custom extractors written in Elixir, with Elixir and OTP alone |
 | `sdk-php/` | The public [PHP extractor SDK](sdk-php/README.md), for custom extractors written in PHP, with PHP's bundled extensions alone |
+| `sdk-ruby/` | The public [Ruby extractor SDK](sdk-ruby/README.md), the `githubnext-projections` gem, for custom extractors written in Ruby, with Ruby's standard library alone |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
-| `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema` ([.NET support](dotnet-support/README.md)) |
-| `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di` and `nestjs-di`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
+| `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema`, and what runs `aspire-app-model`'s program ([.NET support](dotnet-support/README.md)) |
+| `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di`, `nestjs-di` and `nestjs-routes`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
@@ -131,11 +132,12 @@ Built-ins for a code ecosystem are moving, one at a time, to extractors in that
 ecosystem's language, on its SDK, including those that read source statically
 and need nothing today. From the release that moves one, it needs that
 ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`, Go
-1.24 or newer for `go-orm-schema`, a JDK 17 or newer for `jpa-schema` and
-Node.js for `prisma-schema`. Projections assumes the runtime is already there,
-on CI machines and dev boxes, and never installs it. A moved built-in that still
-only reads files still needs no `--trust`. It's a deliberate trade: a team
-customizes the extractor in the language it already writes
+1.24 or newer for `go-orm-schema`, a JDK 17 or newer for `jpa-schema`, and
+Node.js for `prisma-schema` (Node.js 20 or newer for `nestjs-routes`).
+Projections assumes the runtime is already there, on CI machines and dev boxes,
+and never installs it. A moved built-in that still only reads files still needs
+no `--trust`. It's a deliberate trade: a team customizes the extractor in the
+language it already writes
 ([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 The table below says what each needs in this release.
 
@@ -150,6 +152,7 @@ The table below says what each needs in this release.
 | `go-request-flows` | Go 1.24+; it type-checks the module and never runs it ([Go request flows](go-request-flows/README.md), [Go support](go-support/README.md)) |
 | `rust-public-api` | The project's Cargo with a nightly toolchain for rustdoc JSON format 61 ([Rust public API](rust-public-api/README.md)) |
 | `dotnet-public-api`, `dotnet-di`, `efcore-schema` | .NET SDK 8.0.100+; the slim helper ships prebuilt and uses the SDK's Roslyn and the application's own dependency injection and EF Core ([.NET support](dotnet-support/README.md)) |
+| `aspire-app-model` | The .NET 10 runtime (no SDK) on `PATH`, outside the repository, which runs its prebuilt program, except at a revision without C#: it reads the AppHost's C# and project files as text and never builds or runs them, so it needs no `--trust` ([Aspire app model](aspire-app-model/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
 | `django-migrations` | Python 3.9 or newer on `PATH`, outside the repository, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project, so it needs no `--trust` ([Django migrations](django-migrations/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `spring-di` | A JDK 17+ with `javac`, which runs its prebuilt program and compiles the helper, and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md), [Java support](java-support/README.md)) |
@@ -160,7 +163,7 @@ The table below says what each needs in this release.
 | `bundler-dependencies`, `go-dependencies`, `mix-dependencies` | Nothing: they read `Gemfile.lock`, `go.mod`, or `mix.lock` and `mix.exs`, with no Ruby, Go or Elixir and no network ([Bundler](bundler-dependencies/README.md), [Go](go-dependencies/README.md), [Mix](mix-dependencies/README.md)) |
 | `composer-dependencies` | Nothing: it reads every `composer.json` and the `composer.lock` beside it, with no PHP, Composer or network ([Composer](composer-dependencies/README.md)) |
 | `phoenix-routes`, `ecto-schema` | Nothing: they read the router, schema modules and migrations, with no Elixir, Mix or database ([Phoenix routes](phoenix-routes/README.md), [Ecto schema](ecto-schema/README.md)) |
-| `nestjs-routes` | Nothing: it reads the controllers' TypeScript source, with no Node, TypeScript compiler or `node_modules` ([NestJS routes](nestjs-routes/README.md)) |
+| `nestjs-routes` | Node.js 20+: it reads the controllers' TypeScript source as files, with no TypeScript compiler, `node_modules` or `--trust` ([NestJS routes](nestjs-routes/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
 | `drizzle-schema` | Nothing. It reads committed drizzle-kit snapshots ([Drizzle schema](drizzle-schema/README.md)) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
@@ -186,8 +189,8 @@ compiling the application with its dependencies
 ([Phoenix routes](phoenix-routes/README.md),
 [Ecto schema](ecto-schema/README.md)). `nestjs-routes` reads a NestJS
 application's controllers' decorators the same way, with a TypeScript scanner of
-its own, instead of booting the application, which is the only place NestJS
-computes its routes ([NestJS routes](nestjs-routes/README.md)).
+its own run in Node.js, instead of booting the application, which is the only
+place NestJS computes its routes ([NestJS routes](nestjs-routes/README.md)).
 `django-migrations` likewise reads a Django project's committed migrations
 itself, as text, replaying their operations without importing them, so it needs
 neither the project's environment nor trust, only the machine's Python

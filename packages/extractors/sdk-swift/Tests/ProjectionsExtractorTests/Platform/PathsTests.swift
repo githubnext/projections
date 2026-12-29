@@ -5,9 +5,10 @@ import Testing
 
 @Suite(.watched) struct PathsTests {
     /// A revision on disk holding `files` (each with its own path as its text), listed by the runner as `listed`.
-    func revision(_ files: [String], listed: [String]? = nil, scope: [String]? = nil, project: String = "") throws -> (
-        Request, URL
-    ) {
+    func revision(
+        _ files: [String], listed: [String]? = nil, scope: [String]? = nil, project: String = "",
+        buildOutputs: [String]? = nil
+    ) throws -> (Request, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for file in files {
             let path = root.appendingPathComponent(file)
@@ -21,6 +22,9 @@ import Testing
         var repository = request.object("repository") ?? [:]
         repository["files"] = ["file": .string(listing.path)]
         repository["project"] = .string(project)
+        if let buildOutputs {
+            repository["buildOutputs"] = .array(buildOutputs.map(JSONValue.string))
+        }
         if let scope {
             repository["scope"] = .array(scope.map(JSONValue.string))
         }
@@ -51,6 +55,19 @@ import Testing
         #expect(try request.resolvePath("src").hasSuffix("src"))
         #expect(throws: ExtractorInputError.self) { try request.resolvePath("gone") }
         #expect(try request.resolvePath("gone", allowMissing: true).hasSuffix("gone"))
+    }
+
+    @Test func readsTheBuildOutputsTheDefinitionDeclaresWithinItsScope() throws {
+        let (request, root) = try revision(
+            ["a.txt", "dist/gen.txt", "other/out.txt"], listed: ["a.txt"], scope: ["a.txt", "dist"],
+            buildOutputs: ["dist/gen.txt", "other/out.txt"])
+        defer { try? FileManager.default.removeItem(at: root) }
+        #if os(Windows)
+            #expect(throws: ExtractorInputError.self) { try request.readText("dist/gen.txt") }
+        #else
+            #expect(try request.readText("dist/gen.txt") == "dist/gen.txt")
+        #endif
+        #expect(throws: ExtractorInputError.self) { try request.readText("other/out.txt") }
     }
 
     @Test func namesTheFileItRefusesAsTheExtractorGaveIt() throws {

@@ -31,6 +31,11 @@
             #expect(output.standardOutput == "here\n")
         }
 
+        @Test func findsAToolWhoseNameHasASeparatorAsAPath() {
+            let found = ToolPath.resolved("a/\u{301}b", environment: ["PATH": "/bin"], directory: "/work")
+            #expect(found == "/work/a/\u{301}b")
+        }
+
         @Test func saysHowAToolEndedAndNeverWhatItWasGiven() {
             #expect {
                 try request.run(ToolCommand("sh", ["-c", "echo s3cr3t >&2; exit 3"], purpose: "Reading\n  it"))

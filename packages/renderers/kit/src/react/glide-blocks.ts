@@ -169,12 +169,12 @@ export function restoreAttributes(
 }
 
 /**
- * Where the old view drew `element` (`boxes`), for a ghost to place its copy there; none for a run of text
- * (`display: inline`), which is no box: placed, its lines would become one block, so it flows as it did.
+ * Where the old view drew a block (`was`), for a ghost to place its copy (`copy`, drawn in the ghost) there; none for a
+ * run of text (`display: inline`), which is no box: placed, its lines would become one block, so it flows as it did.
  */
-export function boxToPlace(element: Element, boxes: ReadonlyMap<Element, GlideBox>): GlideBox | undefined {
-  if (getComputedStyle(element).display === 'inline') return undefined
-  return boxes.get(element)
+export function boxToPlace(copy: Element, was: GlideBox | undefined): GlideBox | undefined {
+  if (getComputedStyle(copy).display === 'inline') return undefined
+  return was
 }
 
 /**
@@ -185,4 +185,16 @@ export function seatCopy(copy: Element, holder: Element, standIn: Element | unde
   if (standIn?.parentNode) standIn.replaceWith(copy)
   else if (made?.parentNode) made.before(copy)
   else holder.appendChild(copy)
+}
+
+/**
+ * Lists each block among `found` that the measure looked inside and that holds no block of its own (only text) as
+ * holding none (`children`), so a block the new view adds to it is known to be new. Not an SVG drawing, a subtree that
+ * moves itself or a block it took whole (`whole`), whose blocks it never looked for.
+ */
+export function holdingNone(found: readonly Block[], whole: ReadonlySet<Element>, children: Map<Element, Element[]>): void {
+  for (const {element} of found) {
+    if (children.has(element) || element instanceof SVGElement || element.hasAttribute(ownViewChangeAttribute)) continue
+    if (!whole.has(element)) children.set(element, [])
+  }
 }

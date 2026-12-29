@@ -8,7 +8,7 @@ import {glideMixes, waitingFrames} from '../glide-reveal.js'
 import {glideStarts} from '../glide-cover.js'
 import {viewMorphLeastFrames} from '../constants.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
-import {heldWhole, pageBlocks, unmeasured} from './glide-blocks.js'
+import {heldWhole, holdingNone, pageBlocks, unmeasured} from './glide-blocks.js'
 import {drawGhosts, layerOf} from './scope-ghosts.js'
 import {dropReturning, glides, leaving, stopMoves} from './glide-stop.js'
 import {holdAnchor} from './glide-anchor.js'
@@ -121,6 +121,7 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     ids.set(element, element.getAttribute('data-entity-id'))
     for (const id of presents(element)) folds.set(id, drawn)
   }
+  holdingNone(found, page.whole, children)
   attributes.set(
     root,
     [...root.attributes].map(({name, value}) => [name, value] as const),

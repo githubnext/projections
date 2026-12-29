@@ -32,7 +32,7 @@ function coverPage() {
     const script = chunks.flatMap(chunk => (chunk.type === 'chunk' ? [chunk.code] : [])).join('\n')
     // Held, a frame callback waits for good: the test then plays the glide's animations itself.
     const hold = `const nativeFrame = requestAnimationFrame.bind(globalThis); globalThis.requestAnimationFrame = callback => (globalThis.holdFrames ? 0 : nativeFrame(callback))`
-    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block } .card { overflow: clip; margin-block-end: 12px } .next { overflow: clip; margin-block-start: 20px } .footed { display: flex; flex-direction: column; overflow: clip } .foot { margin-block-start: auto } .pinned { position: relative; overflow: clip; padding-block-end: 30px } .pin-box { position: absolute; inset: 0; display: flex; flex-direction: column } .pin { margin-block-start: auto } .list > :nth-child(even) { background: rgb(200, 200, 200) }`
+    const style = `.list { margin: 0; padding: 0 } .row { display: block; list-style: none; width: 300px; height: 30px; font: 16px/30px monospace } .fitted[data-tall], .grower[data-tall] { height: 60px } .note { margin: 0; font: 16px/20px monospace } .word { display: inline-block } .card { overflow: clip; margin-block-end: 12px } .next { overflow: clip; margin-block-start: 20px } .footed { display: flex; flex-direction: column; overflow: clip } .foot { margin-block-start: auto } .pinned { position: relative; overflow: clip; padding-block-end: 30px } .pin-box { position: absolute; inset: 0; display: flex; flex-direction: column } .pin { margin-block-start: auto } .list > :nth-child(even) { background: rgb(200, 200, 200) }`
     return `<!doctype html><html><head><style>${style}</style><script>${hold}</script></head><body style="margin:0"><div id="root"></div><script>${script.replaceAll('</script', '<\\/script')}</script></body></html>`
   })()
   return built
@@ -234,10 +234,11 @@ test('a glide draws again at most as many rewrapping blocks as it draws leaving,
   // As many notes below the view as the limit, and the one in view: one too many.
   await page.evaluate(far => globalThis.scopeCover.render(false, far), glideGhostLimit)
   await switchHeld(page, true, glideGhostLimit)
-  // Drawn copies only: a ghost's holder keeps hidden stand-ins for the blocks beside it.
+  // Drawn copies only (a ghost's holder keeps hidden stand-ins for the blocks beside it), of notes drawn again, not the
+  // one only All draws, which leaves.
   const inView = await page.evaluate(() =>
     [...document.querySelectorAll('[data-projections-glide-ghosts] .note')].flatMap(note =>
-      note.getClientRects().length ? [note.getBoundingClientRect().top < innerHeight] : [],
+      note.getClientRects().length && !note.textContent.includes('omega') ? [note.getBoundingClientRect().top < innerHeight] : [],
     ),
   )
   expect(inView.length, 'as many as the limit are drawn again').toBe(glideGhostLimit)
@@ -325,7 +326,7 @@ test('the rows both views draw stay inside the card that clips them at every mom
     const outside = await eachMoment(page, () => {
       const card = document.querySelector('.page > .card')?.getBoundingClientRect()
       if (!card) return ['no card']
-      return ['first', 'fitted', 'second', 'third'].flatMap(id => {
+      return ['first', 'fitted', 'second', 'third', 'grower'].flatMap(id => {
         const row = document.querySelector(`.page [data-entity-id="${id}"]`)?.getBoundingClientRect()
         return row && (row.top < card.top - 1 || row.bottom > card.bottom + 1)
           ? [`${id} past the card by ${Math.round(row.bottom - card.bottom)} px`]
@@ -414,4 +415,25 @@ test('a switch that only repaints a row still blends its color, though nothing m
   expect(colors[0], 'not yet as the new view paints it').not.toBe('rgb(10, 20, 30)')
   expect(colors.at(-1), 'as the new view paints it').toBe('rgb(10, 20, 30)')
   expect(new Set(colors).size, 'blending between them').toBeGreaterThan(moments / 4)
+})
+
+test("a note that gains a word as it rewraps leaves without it, and keeps an inline style's !important through the switch", async ({
+  page,
+}) => {
+  await page.evaluate(() => {
+    const card = document.querySelector('.page > .card')
+    if (card instanceof HTMLElement) card.style.setProperty('margin-block-end', '12px', 'important')
+  })
+  await switchHeld(page, true)
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) animation.finish()
+    globalThis.holdFrames = false
+  })
+  await switchHeld(page, false)
+  const [first] = await readGlide(page)
+  expect(new Set(first?.runs.map(run => run.text)).has('twelve'), 'the word only All draws, as the switch starts').toBe(false)
+  const priority = await page.evaluate(() =>
+    document.querySelector<HTMLElement>('.page > .card')?.style.getPropertyPriority('margin-block-end'),
+  )
+  expect(priority, "the card's own margin, still important").toBe('important')
 })

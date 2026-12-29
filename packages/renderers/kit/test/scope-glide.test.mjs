@@ -6,6 +6,7 @@ import {bandClips, denseMixes, rewrapPresence, shownBands, withTurn} from '../di
 import {viewChangeDuration} from '../dist/graph-canvas/view-change.js'
 import {glideKeyframes} from '../dist/constants.js'
 import {leaving as ghostLeaving} from '../dist/react/glide-rewrap.js'
+import {collapsed, frameKeyframes} from '../dist/frame-margins.js'
 
 // A page's view change: a list whose second item the new view shows above its third, and what each block does.
 
@@ -251,4 +252,33 @@ test("a rewrapped block's old wrap is covered on the glide's own frames, evenly 
     departureFrames(was, now, 500).map(frame => frame.mix),
     'what covers it runs on the frames every block moves on',
   )
+})
+
+test('a frame drawn at an eased height keeps what follows it where it goes at every moment, its margin collapsed as the page collapses it', () => {
+  // As a player draws the keyframes: each value eased straight from one keyframe to the next.
+  const played = (frames, offset, key) => {
+    const next = frames.findIndex(frame => frame.offset > offset)
+    if (next < 0) return frames.at(-1)[key]
+    const [a, b] = [frames[next - 1] ?? frames[0], frames[next]]
+    if (b.offset === a.offset) return b[key]
+    return a[key] + ((b[key] - a[key]) * (offset - a.offset)) / (b.offset - a.offset)
+  }
+  const heights = (from, to) => glideMixes(500).map(mix => to + (from - to) * (1 - mix))
+  for (const [from, to] of [
+    [220, 100],
+    [100, 220],
+  ]) {
+    for (const next of [20, -6, undefined]) {
+      const own = 12
+      const frames = frameKeyframes(heights(from, to), to, own, next)
+      // Where the next block starts, from this one's top: its height, and the room its margin leaves.
+      const room = (height, margin) => height + (next === undefined ? margin : collapsed(margin, next))
+      const settled = room(to, own)
+      for (let step = 0; step <= 4000; step += 1) {
+        const offset = step / 4000
+        const at = room(played(frames, offset, 'height'), played(frames, offset, 'margin'))
+        assert.ok(Math.abs(at - settled) < 1e-6, `${from} to ${to}, next ${next}: what follows moves ${at - settled} px at ${offset}`)
+      }
+    }
+  }
 })

@@ -3,7 +3,8 @@
 // new height from the first frame, which would cut off the rows still on their way (a list scrolled to its end that
 // the new scope shortens, whose rows start below the frame's new bottom).
 import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
-import {glideKeyframes, glideLeastMovePx} from '../constants.js'
+import {glideLeastMovePx} from '../constants.js'
+import {frameKeyframes, type FrameKeyframe} from '../frame-margins.js'
 import {glideMixes} from '../glide-reveal.js'
 import type {GlideItem} from '../scope-glide.js'
 import {layoutSize} from './layout-size.js'
@@ -13,21 +14,8 @@ import {frameGlideSteadyPx} from '../constants/glide-cover.js'
 /** A kit frame whose box the glide eases from its old height to its new one, measured before anything is drawn. */
 export interface FrameGlide {
   element: HTMLElement
-  /** Its border box's height, in its own layout's px, at each of the glide's frames (`glideMixes`). */
-  heights: number[]
-  /** Its `margin-block-end` at each of those frames: what keeps where everything after it goes. */
-  margins: number[]
-}
-
-/** The margin two adjoining margins collapse to: the larger positive one plus the more negative one. */
-const collapsed = (a: number, b: number) => Math.max(a, b, 0) + Math.min(a, b, 0)
-
-/** The end margin that, collapsed with the next block's start margin (`next`, if it adjoins), leaves `gap` between them. */
-function marginFor(gap: number, next: number | undefined): number {
-  if (next === undefined) return gap
-  else if (next >= 0 && gap < next) return gap - next
-  else if (next < 0 && gap >= next) return gap - next
-  else return gap
+  /** Its border box's height and its end margin, in its own layout's px, through the glide (`frameKeyframes`). */
+  keyframes: FrameKeyframe[]
 }
 
 /** The next block after `element` in the flow it sits in, unless the two lay out side by side (a flex or grid parent). */
@@ -65,18 +53,20 @@ function witnesses(element: Element, held: readonly Element[]): () => number[] {
 function holdsStill(element: HTMLElement, held: readonly Element[], height: number, margin: number): boolean {
   const read = witnesses(element, held)
   const before = read()
-  const {style} = element
-  const kept = [style.height, style.boxSizing, style.marginBlockEnd] as const
-  Object.assign(style, {height: `${height}px`, boxSizing: 'border-box', marginBlockEnd: `${margin}px`})
+  // Its own style attribute, whole, so each declaration comes back as it was, `!important` included.
+  const kept = element.getAttribute('style')
+  Object.assign(element.style, {height: `${height}px`, boxSizing: 'border-box', marginBlockEnd: `${margin}px`})
   const during = read()
-  ;[style.height, style.boxSizing, style.marginBlockEnd] = kept
+  if (kept === null) element.removeAttribute('style')
+  else element.setAttribute('style', kept)
   return before.every((top, index) => Math.abs(top - (during[index] ?? top)) <= frameGlideSteadyPx)
 }
 
 /**
  * The kit frames among `items` that clip what they hold and that the new view draws a different height, with how tall
  * each is drawn at each frame of a glide `duration` ms long: its bottom moves from where it was to where it goes as
- * what it holds does, on the same clock, so whatever sits inside it at both ends stays inside it throughout. Its end
+ * what it holds does, on the same clock, and never above the foot of a block in it both views draw, so whatever sits
+ * inside it stays inside it throughout. Its end
  * margin takes up the difference, collapsed as the page collapses it, so where everything after it goes stays as the
  * new view lays it out; a frame whose height would move what it holds or what follows it is left as it is. A frame
  * around a table that eases its own box (`tables`) is left to that.
@@ -96,25 +86,34 @@ export function frameGlides(items: readonly GlideItem<Element>[], tables: readon
     const own = Number.parseFloat(style.marginBlockEnd) || 0
     const {next, collapses} = adjoining(key)
     const start = next && collapses ? Number.parseFloat(getComputedStyle(next).marginBlockStart) || 0 : undefined
-    const gap = start === undefined ? own : collapsed(own, start)
-    const heights = mixes.map(mix => (now.height + (was.height - now.height) * (1 - mix)) / scale)
-    const margins = heights.map(drawn => marginFor(gap - (drawn - height), start))
-    const held = items.flatMap(item => (item.key !== key && key.contains(item.key) ? [item.key] : []))
-    if (!holdsStill(key, held, heights[0] ?? height, margins[0] ?? own)) return []
-    return [{element: key, heights, margins}]
+    const held = items.filter(item => item.key !== key && key.contains(item.key))
+    // Never shorter than reaches the foot of each block in it both views draw, as it glides (one the new view draws
+    // taller starts taller where it was), above its bottom border.
+    const border = Number.parseFloat(style.borderBlockEndWidth) || 0
+    const heights = mixes.map(mix => {
+      const top = now.y + (was.y - now.y) * (1 - mix)
+      const feet = held.map(item => item.now.y + item.now.height + ((item.was ?? item.now).y - item.now.y) * (1 - mix))
+      const eased = now.height + (was.height - now.height) * (1 - mix)
+      return Math.max(eased, ...feet.map(foot => foot - top + border * scale)) / scale
+    })
+    const keyframes = frameKeyframes(heights, height, own, start)
+    const [first] = keyframes
+    const blocks = held.map(item => item.key)
+    if (!first || !holdsStill(key, blocks, first.height, first.margin)) return []
+    return [{element: key, keyframes}]
   })
 }
 
 /** Draws each frame (`frames`) at its eased height, with its eased end margin, over `duration` ms. */
 export function frameGlideAnimations(frames: readonly FrameGlide[], duration: number): Animation[] {
   const timing = {duration, id: viewChangeAnimationId}
-  return frames.map(({element, heights, margins}) =>
+  return frames.map(({element, keyframes}) =>
     element.animate(
-      heights.map((drawn, index) => ({
-        offset: index / glideKeyframes,
+      keyframes.map(({offset, height, margin}) => ({
+        offset,
         boxSizing: 'border-box',
-        height: `${drawn}px`,
-        marginBlockEnd: `${margins[index] ?? 0}px`,
+        height: `${height}px`,
+        marginBlockEnd: `${margin}px`,
       })),
       timing,
     ),

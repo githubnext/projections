@@ -159,6 +159,8 @@ function View({scoped, far, bare}: {scoped: boolean; far: number; bare: boolean}
         ...(scoped ? [] : arriving.map(row)),
         row('second'),
         row('third'),
+        // Last in the card, and taller in All, so it reaches past where the card was as the switch starts.
+        h('li', {key: 'grower', className: 'row grower', 'data-entity-id': 'grower', 'data-tall': scoped ? undefined : ''}, 'Row grower'),
       ),
     ),
     // A second card just after the first, whose start margin collapses with the first's end margin.
@@ -183,6 +185,24 @@ function View({scoped, far, bare}: {scoped: boolean; far: number; bare: boolean}
     ),
     h(Note, {key: 'stacked', scoped}),
     h(LosingNote, {key: 'losing', scoped}),
+    // Only text in Changes; in All, a word of its own as well, and wrapped onto more lines.
+    h(
+      'p',
+      {key: 'gaining', className: 'note', style: {width: scoped ? 360 : 140}},
+      'seven eight nine ten',
+      ...(scoped ? [] : [' ', h('span', {key: 'twelve'}, 'twelve')]),
+    ),
+    // Only in All: a note whose value is a run of text that wraps, drawn leaving.
+    ...(scoped
+      ? []
+      : [
+          h(
+            'p',
+            {key: 'leaving-run', className: 'note', style: {width: 180}},
+            h('span', null, 'first '),
+            h('span', null, 'omega sigma lambda kappa iota theta'),
+          ),
+        ]),
     h(RunNote, {key: 'run', scoped}),
     ...(far ? [h('div', {key: 'gap', style: {height: farBelow}})] : []),
     ...Array.from({length: far}, (_, index) => h(Note, {key: `far-${index}`, scoped})),

@@ -300,8 +300,9 @@ function placeChildren(ghost: HTMLElement | SVGElement, element: Element, captur
   const unit = {x: ground.scale.x * Math.hypot(drawn.a, drawn.b), y: ground.scale.y * Math.hypot(drawn.c, drawn.d)}
   const copies = [...ghost.children]
   return [...element.children].flatMap((original, index): Placed[] => {
-    const box = boxToPlace(original, captured.boxes)
     const child = copies[index]
+    // The copy, drawn as the old view drew it: the original of a block that left the page computes no style.
+    const box = child && boxToPlace(child, captured.boxes.get(original))
     if (!box || !placeable(child)) return []
     const [start, end] = [local(box.x, box.y), local(box.x + box.width, box.y + box.height)]
     Object.assign(child.style, {

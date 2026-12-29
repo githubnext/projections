@@ -11,6 +11,27 @@ class InflectionsTest < Minitest::Test
   Projections = GitHubNext::Projections
   Schema = Projections::Rails::Schema
 
+  # A case-insensitive rule folds each character by itself, as the Rust reader's `(?i)` did (Unicode's simple case
+  # folding), never a run of them as one, as Ruby's `/i` does: "strasse" doesn't match "straße", nor "ß" "ss", nor
+  # `s{2}` "ß", while "STRASSE" still matches "strasse" and "ẞ" "ß". (The Rust reader is gone, so this states what its
+  # regular expressions did.)
+  def test_a_case_insensitive_rule_folds_each_character_by_itself_as_the_rust_reader_did
+    source = <<~RUBY
+      ActiveSupport::Inflector.inflections(:en) do |inflect|
+        inflect.singular(/^strasse$/i, "street")
+        inflect.singular(/^(gru)ß$/i, '\\1sz')
+        inflect.singular(/^ba{2}s{2}$/i, "bass")
+      end
+    RUBY
+    inflections = Projections::Rails::Inflections.new.read(Projections::Rails::Ruby.parse(source, "inflections.rb"))
+    assert_empty inflections.unread
+    assert_equal %w[straße street street], %w[straße strasse STRASSE].map { |word| inflections.singularize(word) }
+    assert_equal %w[grusz GRUsz gruss], %w[gruß GRUẞ gruss].map { |word| inflections.singularize(word) }
+    assert_equal %w[baß bass], %w[baß BAASS].map { |word| inflections.singularize(word) }
+    # Rails' own rules too: `(ss)\z` keeps "ss" but not "ß", which `s\z` doesn't end with either.
+    assert_equal %w[glass straße], %w[glass straße].map { |word| Projections::Rails::Inflections.new.singularize(word) }
+  end
+
   def test_an_inflection_rule_that_takes_too_long_fails_the_extraction_naming_it
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p([File.join(root, "config/initializers"), File.join(root, "db")])

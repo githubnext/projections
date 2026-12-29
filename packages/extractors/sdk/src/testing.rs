@@ -23,6 +23,30 @@ pub fn tool_environment() -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The variable naming the toolchains whose absence fails a test that needs one rather than skipping it,
+/// comma-separated (`python,php,node`), as the CI jobs that install them set it.
+pub const REQUIRE_TOOLCHAINS: &str = "PROJECTIONS_REQUIRE_TOOLCHAINS";
+
+/// Whether [`REQUIRE_TOOLCHAINS`] names `toolchain`: a test that needs it then panics, saying why, when it is missing or
+/// too old, rather than skip and pass.
+pub fn toolchain_required(toolchain: &str) -> bool {
+    std::env::var(REQUIRE_TOOLCHAINS)
+        .unwrap_or_default()
+        .split(',')
+        .any(|name| name.trim() == toolchain)
+}
+
+/// Skips a test that needs `toolchain`, saying `why` on stderr, or, when [`toolchain_required`] says it must run,
+/// panics with `why`.
+///
+/// # Panics
+///
+/// When [`REQUIRE_TOOLCHAINS`] names `toolchain`.
+pub fn skip_without(toolchain: &str, why: &str) {
+    assert!(!toolchain_required(toolchain), "{REQUIRE_TOOLCHAINS} names {toolchain}, but {why}");
+    eprintln!("skipped: {why}");
+}
+
 /// The request a runner sends for `definition` examining `root`, with `root` as
 /// the working checkout.
 pub fn request(root: &Path, definition: Value, trusted: bool) -> Value {

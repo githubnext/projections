@@ -9,7 +9,10 @@ fn a_commit_read_from_git_objects_runs_the_helper_with_no_directory_on_disk() {
     let path = std::env::var_os("PATH").unwrap_or_default();
     let node = std::env::split_paths(&path).any(|directory| directory.join("node").is_file());
     if !helper.is_file() || !node {
-        eprintln!("skipped: the helper isn't built ({}) or Node.js isn't on PATH", helper.display());
+        projections_extractor_sdk::testing::skip_without(
+            "node",
+            &format!("the helper isn't built ({}) or Node.js isn't on PATH", helper.display()),
+        );
         return;
     }
     let root = tempfile::tempdir().unwrap();
@@ -61,7 +64,10 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
     let machine = std::env::var_os("PATH").unwrap_or_default();
     let node = std::env::split_paths(&machine).any(|directory| directory.join(NODE).is_file());
     if !helper.is_file() || !node {
-        eprintln!("skipped: the helper isn't built ({}) or Node.js isn't on PATH", helper.display());
+        projections_extractor_sdk::testing::skip_without(
+            "node",
+            &format!("the helper isn't built ({}) or Node.js isn't on PATH", helper.display()),
+        );
         return;
     }
     let scratch = tempfile::tempdir().unwrap();
@@ -123,7 +129,10 @@ fn a_git_the_checkout_holds_at_the_project_root_never_runs_without_trust() {
     let machine = std::env::var_os("PATH").unwrap_or_default();
     let node = std::env::split_paths(&machine).any(|directory| directory.join(format!("{NODE}{}", std::env::consts::EXE_SUFFIX)).is_file());
     if !helper.is_file() || !node {
-        eprintln!("skipped: the helper isn't built ({}) or Node.js isn't on PATH", helper.display());
+        projections_extractor_sdk::testing::skip_without(
+            "node",
+            &format!("the helper isn't built ({}) or Node.js isn't on PATH", helper.display()),
+        );
         return;
     }
     let scratch = tempfile::tempdir().unwrap();
@@ -392,7 +401,10 @@ fn with_no_git_found_the_helper_refuses_to_list_a_checkout_rather_than_run_one_b
         .map(|directory| directory.join(format!("{NODE}{}", std::env::consts::EXE_SUFFIX)))
         .find(|file| file.is_file());
     let (true, Some(node)) = (helper.is_file(), node) else {
-        eprintln!("skipped: the helper isn't built ({}) or Node.js isn't on PATH", helper.display());
+        projections_extractor_sdk::testing::skip_without(
+            "node",
+            &format!("the helper isn't built ({}) or Node.js isn't on PATH", helper.display()),
+        );
         return;
     };
     let scratch = tempfile::tempdir().unwrap();

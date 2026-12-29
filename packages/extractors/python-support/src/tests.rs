@@ -70,22 +70,25 @@ impl Installed {
     }
 }
 
-/// Whether this machine has a Python new enough to run a program, as the built-ins need.
+/// Whether this machine has a Python new enough to run a program, as the built-ins need. Without one, the test skips,
+/// or fails where `PROJECTIONS_REQUIRE_TOOLCHAINS` names `python` ([`testing::skip_without`]).
 fn python_here() -> bool {
     let installed = Installed::new("");
     let cx = installed.context(vec![]);
     let environment = cx.environment(&[]);
     let path = environment.get("PATH").cloned();
-    machine_python(&cx, "echo", installed.scratch.path(), path.as_deref(), &environment).is_ok()
+    match machine_python(&cx, "echo", installed.scratch.path(), path.as_deref(), &environment) {
+        Ok(_) => true,
+        Err(error) => {
+            testing::skip_without("python", &format!("{error:#}"));
+            false
+        }
+    }
 }
 
 #[test]
 fn a_program_runs_with_the_machines_python_the_sdk_and_its_libraries() {
     if !python_here() {
-        eprintln!(
-            "no Python {}.{} or newer is on PATH, so a program isn't run",
-            MINIMUM_PYTHON.0, MINIMUM_PYTHON.1
-        );
         return;
     }
     let installed = Installed::new(

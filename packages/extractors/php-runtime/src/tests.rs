@@ -102,7 +102,7 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
             Ok(extraction) => extraction,
             // Without the machine's PHP 8.3 or newer, the program can't run here.
             Err(error) if format!("{error:#}").contains("needs PHP") => {
-                eprintln!("skipped: {error:#}");
+                testing::skip_without("php", &format!("{error:#}"));
                 return;
             }
             Err(error) => panic!("{error:#}"),
@@ -153,7 +153,7 @@ fn with_no_git_found_the_program_is_told_so_and_refuses_one_by_name() {
     fs::create_dir_all(&root).unwrap();
     let machine = std::env::var("PATH").unwrap_or_default();
     let Ok(php) = projections_extractor_python_support::resolve(PHP, Some(&machine), &[]) else {
-        eprintln!("skipped: no PHP on PATH");
+        testing::skip_without("php", "no PHP is on PATH");
         return;
     };
     // A directory whose only program is PHP, for a PATH holding no Git.
@@ -185,7 +185,7 @@ fn with_no_git_found_the_program_is_told_so_and_refuses_one_by_name() {
     let extraction = match run(&cx, &ECHO) {
         Ok(extraction) => extraction,
         Err(error) if format!("{error:#}").contains("needs PHP") => {
-            eprintln!("skipped: {error:#}");
+            testing::skip_without("php", &format!("{error:#}"));
             return;
         }
         Err(error) => panic!("{error:#}"),

@@ -2697,9 +2697,12 @@ dependencies = [
 name = "projections-extractor-graphql"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
 ]
 
 [[package]]
@@ -2778,18 +2781,7 @@ version = "0.14.0"
 dependencies = [
  "anyhow",
  "projections-engine",
- "projections-extractor-laravel-routing",
- "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "projections-extractor-laravel-routing"
-version = "0.14.0"
-dependencies = [
- "anyhow",
- "projections-extractor-php-support",
+ "projections-extractor-php-runtime",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -3225,6 +3217,7 @@ dependencies = [
  "projections-engine",
  "projections-tokens",
  "regex",
+ "regex-syntax",
  "serde",
  "serde_json",
  "tempfile",

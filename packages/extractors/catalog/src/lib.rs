@@ -463,6 +463,7 @@ const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
     (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
     ("php-public-api", &["macos", "windows"], always),
     ("laravel-schema", &["macos", "windows"], always),
+    ("laravel-routes", &["macos", "windows"], always),
     (
         projections_extractor_jpa_schema::ID,
         &["macos", "windows"],
@@ -669,6 +670,11 @@ const SCRIPTED: &[Scripted] = &[
         id: projections_extractor_sql_schema::ID,
         module: projections_extractor_sql_schema::SCRIPT_MODULE,
         collect: projections_extractor_sql_schema::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_graphql_schema::ID,
+        module: projections_extractor_graphql_schema::SCRIPT_MODULE,
+        collect: projections_extractor_graphql_schema::collect_script,
     },
 ];
 

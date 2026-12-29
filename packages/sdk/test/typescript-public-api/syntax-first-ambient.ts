@@ -286,7 +286,8 @@ export const AMBIENT_COMPARISONS: readonly Comparison[] = [
   {
     id: 'read-by-different-analyses',
     // Joe Feser's first review point: checked records `B`'s base as `A<B>`, syntax first as written, `A`.
-    title: 'An unchanged class read checked, then syntax first: unknown, not breaking; a member removed is removed',
+    title:
+      "An unchanged class read checked, then syntax first: its base's text differs, compatible, not breaking; a member removed is removed",
     before: {
       'package.json': manifest('@fixture/classes'),
       'tsconfig.json': tsconfig(),

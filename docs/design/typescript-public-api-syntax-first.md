@@ -391,15 +391,15 @@ next; the script takes a targets file for them.
 
 Eight TypeScript repositories were measured with the script above, each at six
 recent commits and one older release, with their dependencies installed and with
-nothing installed: vite, astro, NestJS (two packages), hono, Primer React, zod,
-excalidraw and SvelteKit. Where both analyses extracted (48 runs), the IDs were
-identical every time and `contract.printed` never differed. Signatures differed
-for 4.8% to 13.1% of entities (zod the most), mostly shorter: a name the source
-writes for its expansion, such as `keyof Plugin` for a 60-member union or
-`ErrorHttpStatusCode` for a union of enum members. Syntax first extracted every
-revision of vite, astro, NestJS, hono, Primer, zod and SvelteKit (from its
-source entry points) in both modes. Without dependencies the checked analysis
-extracted only zod, which has none.
+nothing installed: vite, astro, NestJS (two packages), hono, a React component
+library, zod, excalidraw and SvelteKit. Where both analyses extracted (48 runs),
+the IDs were identical every time and `contract.printed` never differed.
+Signatures differed for 4.8% to 13.1% of entities (zod the most), mostly
+shorter: a name the source writes for its expansion, such as `keyof Plugin` for
+a 60-member union or `ErrorHttpStatusCode` for a union of enum members. Syntax
+first extracted every revision of vite, astro, NestJS, hono, the component
+library, zod and SvelteKit (from its source entry points) in both modes. Without
+dependencies the checked analysis extracted only zod, which has none.
 
 The runs found defects in the prototype, each now fixed and covered by a
 synthetic fixture:
@@ -414,8 +414,8 @@ synthetic fixture:
 | A renamed import written by its canonical name was captured by a type parameter (`RouteId extends RouteId \| null`) | Where the canonical name is shadowed, it is qualified by its module (second run, below) | `import-alias-beside-a-type-parameter` |
 | An inferred implicit `any` was marked (NestJS `isUUID`), and a JSDoc `@overload`'s return was read from its `@return` tag (SvelteKit `error`, `fail`) | Written `any` and unmarked; the checker gives JSDoc signatures | `inferred-implicit-any-and-jsdoc-overloads` |
 | `export *` from a module that didn't resolve drew nothing and wasn't marked (astro `./zod`: 6,304 entities to 2) | Drawn as one marked entity, `* from "zod/v4"` | `unresolved-star-export` |
-| An interface whose base resolves but is built from one that didn't lost its members unmarked (Primer: 308 members) | Marked with every unresolved type its bases reach, at any distance | `unresolved-base-at-a-distance` |
-| A base that didn't resolve invented `[key: string \| number \| symbol]` index signatures (21 entities in Primer) | Not drawn | same |
+| An interface whose base resolves but is built from one that didn't lost its members unmarked (the component library: 308 members) | Marked with every unresolved type its bases reach, at any distance | `unresolved-base-at-a-distance` |
+| A base that didn't resolve invented `[key: string \| number \| symbol]` index signatures (21 entities in the component library) | Not drawn | same |
 | Nested unexported types took exponential time (excalidraw did not finish) | Expansions are remembered (below) | `nested-unexported-types`, `mutually-recursive-unexported-types` |
 | A stage failure was reported as the compiler's errors, which don't fail syntax first | Reported as itself | |
 
@@ -760,11 +760,11 @@ fixture
 [`syntax-first-review.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-review.ts),
 [`syntax-first-ambient.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-ambient.ts))
 compares through `api-compatibility` and gives what checked gives with
-everything installed, or `unknown`; it failed before the fix. Of the 91
-comparisons in `syntax-first-hunt.ts`, 79 failed when run against `afae7bb7`,
-before these fixes; the 12 that passed cover cases fixed before it. All 140
-syntax-first tests pass at `e6101184`. `unknown` is never a wrong verdict: it
-says the rules can't tell, and names why.
+everything installed, or `unknown`; it failed before the fix. Of 91 comparison
+tests across the suite, 79 failed when run against `afae7bb7`, before these
+fixes; the 12 that passed cover cases fixed before it. All 140 syntax-first
+tests pass at `e6101184`. `unknown` is never a wrong verdict: it says the rules
+can't tell, and names why.
 
 **Joe Feser's review** (thanks to [@joefeser](https://github.com/joefeser), who
 found these with cases of his own):
@@ -838,7 +838,7 @@ a missing ambient declaration could add to being `unknown`; a declaration an
 augmentation adds recording so; and an export whose target didn't resolve being
 `unknown` when the same unread module could explain it.
 
-What the later cases share is something missing on both sides while the source
+Several later cases involved something missing on both sides while the source
 changes in a way that interacts with it. How often that happens on real revision
 pairs isn't measured yet (see [Open questions](#open-questions)).
 
@@ -1035,10 +1035,12 @@ removed, added or breaking.
   comparison across the extractor version that switches shows them modified,
   attributed to the version change, as
   [0048](../../.decisions/0048-deprecation-optional-before-1-0.md) says of any
-  extractor's version change; their contracts are unchanged, so
+  extractor's version change. Where only the presentation differs,
   `api-compatibility` calls them "only the presentation of the signature
-  changed", `compatible`. The alternative, keeping the checker's text where the
-  types resolve, would keep group 2a's bugs, and isn't recommended.
+  changed", `compatible`; contract facts can differ too (160 of the SDK's 3,159
+  entities at v0.10.0), and those compare `unknown`. The alternative, keeping
+  the checker's text where the types resolve, would keep group 2a's bugs, and
+  isn't recommended.
 - **`printed` is unaffected**, and 0043's one-sided rule already covers it.
 - **The mark is not one-sided.** Unlike `printed`, `contract.native.unresolved`
   on one side only is a real difference (a type resolved on one side and not the
@@ -1080,8 +1082,8 @@ sketched under Migration.
   (`contract.native.unresolved`) with a limitation, instead of failing the
   extraction. A missing or unparseable entry point, conflicting IDs and setup
   failures still can.
-- Signatures change once, mostly shorter, as written: 4.8% to 13.1% of a
-  repository's entities. IDs and `printed` don't change.
+- Signatures change once, mostly shorter, as written: in the eight-repository
+  sample, 4.8% to 13.1% of entities. IDs and `printed` don't change.
 - `api-compatibility` normally classifies a modified declaration marked on
   either side as `unknown`; a break its own syntax decides still stands, except
   where its type is computed or inferred. Additions and removals keep their
@@ -1116,12 +1118,13 @@ the checked analysis too: the expansion memory
 >   extraction couldn't read, because a dependency isn't installed, code isn't
 >   generated or the code doesn't type-check, is marked
 >   (`contract.native.unresolved`) and listed in the extraction's limitations,
->   and `api-compatibility` classifies a change to it as `unknown`; the
->   extraction fails only when an entry point can't be found or parsed. Types
->   are written as the source writes them, so the first comparison across this
->   upgrade shows some signatures modified, attributed to the extractor's new
->   version; their contracts and IDs are unchanged. To keep failing on any type
->   error, set `inputs.analysis` to `"checked"`.
+>   and `api-compatibility` normally classifies a change to it as `unknown`. A
+>   missing or unparseable entry point, conflicting IDs and setup failures still
+>   fail the extraction. Types are written as the source writes them, so the
+>   first comparison across this upgrade shows some signatures modified,
+>   attributed to the extractor's new version; IDs don't change, and where
+>   contract facts do, a comparison calls them `unknown`. To keep failing on any
+>   type error, set `inputs.analysis` to `"checked"`.
 
 **What happens to `checked`.** It stays, as the input's other value: for a team
 that wants an extraction to fail when its API doesn't type-check, which is the

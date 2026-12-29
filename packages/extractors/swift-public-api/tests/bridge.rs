@@ -23,6 +23,11 @@ fn golden(name: &str) -> String {
 /// The extraction of the compatibility fixture with `inputs`, as the runner gives it: with this process's `PATH`, where
 /// the machine's Swift is, and tools that run.
 fn extract(inputs: Value) -> anyhow::Result<Value> {
+    extract_with(inputs, &std::env::var("PATH").unwrap_or_default())
+}
+
+/// The extraction of the compatibility fixture with `inputs`, with `path` as its `PATH`.
+fn extract_with(inputs: Value, path: &str) -> anyhow::Result<Value> {
     let root = fixtures().join("compatibility").canonicalize().unwrap();
     let definition = json!({"id": "api", "extractor": "swift-public-api", "inputs": inputs});
     let mut request = testing::request(&root, definition, false);
@@ -32,7 +37,7 @@ fn extract(inputs: Value) -> anyhow::Result<Value> {
     }
     let cx = Context::new("swift-public-api", request)
         .unwrap()
-        .with_environment(BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]))
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_owned())]))
         .with_files(repository_files(&root).unwrap());
     testing::extract(&cx, collect)
 }
@@ -47,6 +52,10 @@ fn a_revision_without_the_graphs_or_the_package_needs_no_swift() {
     assert_eq!(pretty(&missing), golden("graphs-missing.json"));
     let manifest = extract(json!({"packagePath": "Packages/Ledger"})).unwrap();
     assert_eq!(pretty(&manifest), golden("manifest-missing.json"));
+    // Null stands for a defaulted input's default: the revision's root, which holds no package, so no Swift runs.
+    let defaulted = extract_with(json!({"packagePath": null, "swiftPath": null}), "").unwrap();
+    assert_eq!(defaulted["presence"], "absent");
+    assert_eq!(defaulted["missingInputs"], json!(["Package.swift"]));
 }
 
 #[test]

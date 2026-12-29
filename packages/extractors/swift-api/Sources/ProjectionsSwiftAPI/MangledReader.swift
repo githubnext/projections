@@ -90,7 +90,7 @@ extension Mangled {
                     at += 1
                     break
                 }
-                guard let length = natural(), length > 0, at + length <= text.count,
+                guard let length = natural(), length > 0, length <= text.count - at,
                     let literal = String(validating: text[at..<at + length], as: UTF8.self)
                 else { return nil }
                 at += length
@@ -110,7 +110,7 @@ extension Mangled {
             if peek() == UInt8(ascii: "_") {
                 at += 1
             }
-            guard at + length <= text.count, String(validating: text[at..<at + length], as: UTF8.self) != nil else {
+            guard length <= text.count - at, String(validating: text[at..<at + length], as: UTF8.self) != nil else {
                 return nil
             }
             let encoded = Array(text[at..<at + length])

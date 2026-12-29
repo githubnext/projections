@@ -59,6 +59,9 @@ import Testing
         #expect(declared("s:6DepKit007Caf_d!aV6FacadeE4nameSSvp") == nil)
         // A substitution's number beyond any read, however large, says nothing.
         #expect(declared("s:1XA9223372036854775807_") == nil)
+        // So does an identifier's length, Punycode's too, past the text's end.
+        #expect(declared("s:9223372036854775807") == nil)
+        #expect(declared("s:009223372036854775807") == nil)
         // A substitution names an identifier read before: `Ledger.Ledger`, extended in Facade.
         #expect(declared("s:6LedgerAAC6FacadeE4nameSSvp") == "Facade")
         // And past a constrained extension's generic signature, to an extension nested in it.

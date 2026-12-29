@@ -2,8 +2,8 @@
 // newlines kept), and what a file declares, imports and runs as tests, from text, without a toolchain.
 import {functionAt} from './bodies.mjs'
 
-/** Spaces for `text`, its newlines kept: what a comment or a literal's text leaves of itself in code. */
-const blank = text => text.replaceAll(/[^\n]/gu, ' ')
+/** Spaces for `text`, its newlines and length in UTF-16 code units kept: what a comment or a literal's text leaves of itself in code. */
+const blank = text => text.replaceAll(/[^\n]/gu, character => ' '.repeat(character.length))
 
 /** The index just past the block comment opening at `at`: Swift's nest. */
 function commentEnd(source, at) {
@@ -33,15 +33,57 @@ function literalAt(source, at) {
   return {open: '#'.repeat(hashes) + quotes, close: quotes + '#'.repeat(hashes), hashes}
 }
 
-/** The index just past the literal opening at `at` with `literal`'s delimiters. An escape never closes one. */
+/** The escape that starts an escape sequence or an interpolation in `literal`: `\\`, after as many `#`s as it has. */
+const escapeOf = literal => `\\${'#'.repeat(literal.hashes)}`
+
+/** The index just past the literal opening at `at` with `literal`'s delimiters. An escape never closes one, nor does
+ * what an interpolation holds. */
 function literalEnd(source, at, literal) {
-  const escape = `\\${'#'.repeat(literal.hashes)}`
-  for (let index = at + literal.open.length; index < source.length; index++) {
-    if (source.startsWith(escape, index)) index += escape.length
-    else if (source.startsWith(literal.close, index)) return index + literal.close.length
+  const escape = escapeOf(literal)
+  for (let index = at + literal.open.length; index < source.length;) {
+    if (source.startsWith(escape, index)) {
+      index += escape.length
+      index = source[index] === '(' ? interpolationEnd(source, index) : index + 1
+    } else if (source.startsWith(literal.close, index)) return index + literal.close.length
     else if (!literal.close.startsWith('"""') && source[index] === '\n') return index + 1
+    else index++
   }
   return source.length
+}
+
+/** The index just past the interpolation whose `(` is at `at`: its parentheses balanced, its own literals skipped. */
+function interpolationEnd(source, at) {
+  let depth = 0
+  for (let index = at; index < source.length;) {
+    const literal = literalAt(source, index)
+    if (literal) {
+      index = literalEnd(source, index, literal)
+      continue
+    }
+    if (source[index] === '(') depth++
+    else if (source[index] === ')' && --depth === 0) return index + 1
+    index++
+  }
+  return source.length
+}
+
+/** The literal opening at `at` and ending at `end` as code: its delimiters and its interpolations' expressions kept,
+ * the rest of its text blanked. */
+function literalCode(source, at, literal, end) {
+  const escape = escapeOf(literal)
+  const inner = Math.max(at + literal.open.length, end - literal.close.length)
+  let code = literal.open
+  let text = at + literal.open.length
+  for (let index = text; index < inner;) {
+    if (source.startsWith(escape, index) && source[index + escape.length] === '(') {
+      const open = index + escape.length
+      const stop = Math.min(interpolationEnd(source, open), inner)
+      code += blank(source.slice(text, open)) + swiftCode(source.slice(open, stop))
+      index = stop
+      text = stop
+    } else index += source.startsWith(escape, index) ? escape.length + 1 : 1
+  }
+  return code + blank(source.slice(text, inner)) + source.slice(inner, end)
 }
 
 /** `source` with its comments and literals' text blanked out: a literal keeps its delimiters, so it is still one. */
@@ -61,8 +103,7 @@ export function swiftCode(source) {
       at = stop
     } else if (literal) {
       const end = literalEnd(source, at, literal)
-      const inner = Math.max(at + literal.open.length, end - literal.close.length)
-      code += literal.open + blank(source.slice(at + literal.open.length, inner)) + source.slice(inner, end)
+      code += literalCode(source, at, literal, end)
       at = end
     } else {
       code += source[at]

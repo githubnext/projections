@@ -160,3 +160,12 @@ test("Swift code is read without its comments and literals, and its imports' mod
     ['Real'],
   )
 })
+
+test("Swift code keeps its offsets past astral characters, and its interpolations' expressions", () => {
+  const source = 'let a = 1 // 😀\nlet b = "x \\(request.inputs) \\(f("y, \\(g(z))")) w"\nlet c = #"\\#(raw) \\(not)"#\n'
+  const code = swiftCode(source)
+  assert.equal(code.length, source.length)
+  assert.equal(code.indexOf('let b'), source.indexOf('let b'))
+  assert.ok(code.includes('request.inputs') && code.includes('g(z)') && code.includes('raw'))
+  assert.ok(!code.includes('x ') && !code.includes('y,') && !code.includes('not') && !code.includes(' w'))
+})

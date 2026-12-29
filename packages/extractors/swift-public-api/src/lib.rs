@@ -117,7 +117,12 @@ pub fn collect(cx: &Context) -> Result<Value> {
 /// refuses, is the program's to say.
 fn without_subject(cx: &Context) -> Result<bool> {
     let inputs = &cx.definition()["inputs"];
-    let valid = |name: &str| inputs.get(name).is_none_or(|value| !value.is_null() && text(value, name).is_ok());
+    // `packagePath` and `swiftPath` have defaults, which null stands for, as the library reads them.
+    let valid = |name: &str| {
+        inputs.get(name).is_none_or(|value| {
+            (value.is_null() && ["packagePath", "swiftPath"].contains(&name)) || (!value.is_null() && text(value, name).is_ok())
+        })
+    };
     let modules = inputs.get("modules").is_none_or(|modules| {
         modules
             .as_array()

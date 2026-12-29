@@ -134,7 +134,7 @@ in `extractor.linkFree`
 ([#1853](https://github.com/githubnext/projections/pull/1853)):
 
 ```json
-"extractor": {"command": ["mix", "run", "extract.exs"], "access": "files", "linkFree": ["linux", "macos", "windows"]}
+"extractor": {"command": ["elixir", "tools/extract/extract.exs"], "access": "files", "linkFree": ["linux", "macos", "windows"], "sources": ["tools/extract"]}
 ```
 
 Without the copy, `Projections.Request.read_file/3` refuses rather than risks

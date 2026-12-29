@@ -153,7 +153,7 @@ end)
 {
   "id": "database",
   "extractor": {
-    "command": ["mix", "run", "extract.exs"],
+    "command": ["elixir", "tools/database/extract.exs"],
     "access": "files",
     "linkFree": ["linux", "macos", "windows"],
     "sources": ["tools/database"]
@@ -162,10 +162,12 @@ end)
 }
 ```
 
-The [library's README](../sdk-elixir/ecto/README.md) says how to add it to the
-script's Mix project, and describes the core (the `Reader`, the `Dsl` and what a
-macro uses: `expand`, `Within`, `Column`), the stages, and the complete example
-its extension conformance test runs.
+The script is `tools/database/extract.exs`, which the machine's `elixir` runs
+from the project root. The [library's README](../sdk-elixir/ecto/README.md) says
+how it installs the library, from a checkout of the release's tag and offline,
+and describes the core (the `Reader`, the `Dsl` and what a macro uses: `expand`,
+`Within`, `Column`), the stages, and the complete example its extension
+conformance test runs.
 
 ## Tests
 

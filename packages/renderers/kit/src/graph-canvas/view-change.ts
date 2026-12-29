@@ -164,7 +164,7 @@ export function movingCards(from: GraphFrame, to: GraphFrame): ReadonlySet<strin
  *
  * - A card both draw moves and resizes. One the move carries elsewhere (`raised`, bottom first: `movingCards` unless
  *   given) is drawn over the cards that stay, in that order for the whole move, so it passes over any it crosses
- *   rather than under them (decision 0114).
+ *   rather than under them (decision 0114). So is one an earlier move raised that this one fades out.
  * - A card only `to` draws fades in where it goes, over the second half; one only `from` draws fades out where it was,
  *   over the first. Either is drawn under the cards both draw.
  * - A card that a fold stands for (`folds`, a card's ID to its fold card's, in either view) opens out of the fold's card
@@ -225,9 +225,9 @@ export function morphFrames(
   // from where it goes never covers a card the person is reading on its way. One both draw that the move carries
   // elsewhere passes over the rest (decision 0114).
   const nodes = [
-    ...moving.filter(node => !persists(node.id)),
+    ...moving.filter(node => !persists(node.id) && !carried.has(node.id)),
     ...moving.filter(node => persists(node.id) && !carried.has(node.id)),
-    ...moving.filter(node => persists(node.id) && carried.has(node.id)).toSorted((a, b) => (atop.get(a.id) ?? 0) - (atop.get(b.id) ?? 0)),
+    ...moving.filter(node => carried.has(node.id)).toSorted((a, b) => (atop.get(a.id) ?? 0) - (atop.get(b.id) ?? 0)),
   ]
   const drawn = new Map(nodes.map(node => [node.id, node]))
   const blocksBefore = new Map(from.blocks.map(block => [block.key, block]))

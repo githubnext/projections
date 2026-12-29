@@ -167,3 +167,19 @@ test('a move laid out again partway keeps the cards it drew on top over a card t
   const next = frame([node('b', 100), node('a', 120), node('going', 140)])
   assert.deepEqual(raisedCards(now, next, ['going']), ['a', 'b', 'going'])
 })
+
+test('a raised card that a move laid out again partway leaves out stays on top while it fades', async () => {
+  const {raisedCards} = await import('../dist/react/graph-canvas/moving-cards.js')
+  const {morphFrames} = await import('../dist/graph-canvas/view-change.js')
+  const node = (id, x) => ({id, x, y: 0, width: 10, height: 10, opacity: 1})
+  const frame = nodes => ({nodes, edges: [], junctions: [], blocks: [], width: 300, height: 10})
+  // `leaving` was raised crossing `resting`; the new layout leaves it out, so it fades where it is.
+  const from = frame([node('resting', 50), node('leaving', 45)])
+  const to = frame([node('resting', 50)])
+  const raised = raisedCards(from, to, ['leaving'])
+  assert.deepEqual(raised, ['leaving'])
+  assert.deepEqual(
+    morphFrames(from, to, 0.1, new Map(), raised).nodes.map(drawn => drawn.id),
+    ['resting', 'leaving'],
+  )
+})

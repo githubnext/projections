@@ -34,6 +34,15 @@ impl Runner {
 
     /// Whether `definition`'s built-in extractor only reads the revision's files, served from Git objects, with no
     /// container to run in: it needs nothing prepared.
+    /// Whether the extraction depends only on the revision's files, the definition (a script among its sources) and the
+    /// producer: a [`Runner::files_only`] built-in, or one composed by a script that reads only files. Unlike
+    /// `files_only`, it doesn't choose where the extractor runs: a script is materialized from its revision, never read
+    /// from Git objects.
+    fn reads_only_files(&self, definition: &Value) -> bool {
+        self.files_only(definition)
+            || self.isolation.is_none() && extractors::script(definition).is_some() && crate::environment::reads_files(definition)
+    }
+
     fn files_only(&self, definition: &Value) -> bool {
         self.isolation.is_none()
             && definition["extractor"]
@@ -75,9 +84,10 @@ impl Runner {
         let skips = self.skips_preparation(program, definition, files_only)?;
         // Nor one lent the working tree's installed packages, whatever its determinism: what it loads from them is
         // nothing the key holds. One that holds the extractor fixed runs over them ([`Runner::may_lend`]).
-        let cacheable = self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit());
+        let reads_only_files = self.reads_only_files(definition);
+        let cacheable = self.cache.is_some() && !observed && !outside && !skips && (reads_only_files || examined.is_commit());
         let key = (cacheable && !self.may_lend(examined, program, definition)?)
-            .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
+            .then(|| self.cache_key(examined, program, definition, &definition_digest, reads_only_files))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own

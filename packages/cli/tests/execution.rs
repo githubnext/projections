@@ -4111,6 +4111,12 @@ fn a_built_in_composed_by_a_script_runs_with_trust_and_its_script_is_part_of_the
     let committed = runner.show("api", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
     assert_eq!(operations(&committed).len(), 1, "{:?}", operations(&committed));
     assert_eq!(committed["provenance"]["extractor"]["id"], "openapi-spec");
+    // The CLI that ran it is the producer, as for the built-in alone.
+    assert!(
+        committed["provenance"]["extractor"]["release"].is_string(),
+        "{}",
+        committed["provenance"]
+    );
     assert_eq!(committed["provenance"]["execution"]["determinism"], "pure");
     let in_place = runner.show("api", "working-tree", None).unwrap();
     assert_eq!(committed["extraction"], in_place["extraction"]);
@@ -4146,5 +4152,35 @@ fn a_symlinked_script_is_refused_so_its_target_cant_change_behind_the_digest() {
     for revision in [head.as_str(), "working-tree"] {
         let error = format!("{:#}", runner.show("api", revision, None).unwrap_err());
         assert!(error.contains("must be a regular file"), "{revision}: {error}");
+    }
+}
+
+#[test]
+fn a_scripted_built_in_is_cached_like_the_built_in_with_installed_packages_beside_it() {
+    let root = scripted_repository("False");
+    fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
+    let head = commit(root.path());
+    // Ignored installed packages, which a custom extractor would be lent and the cache would then pass over.
+    fs::create_dir_all(root.path().join("node_modules/left-pad")).unwrap();
+    fs::write(root.path().join("node_modules/left-pad/package.json"), r#"{"name": "left-pad"}"#).unwrap();
+    // Another commit checked out, so the first is read away from the checkout.
+    fs::write(root.path().join("notes.txt"), "later").unwrap();
+    commit(root.path());
+    let cache = tempfile::tempdir().unwrap();
+    let cached = || {
+        crate::support::runner(root.path().into(), true)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_in(cache.path())
+            .unwrap()
+    };
+    for revision in [head.as_str(), "working-tree"] {
+        let runner = cached();
+        runner
+            .show("api", revision, None)
+            .unwrap_or_else(|error| panic!("{revision}: {error:#}"));
+        // The first may be a hit already: a pure extraction is keyed by its scope, which the later commit leaves as it was.
+        let hits = runner.cache_hits();
+        runner.show("api", revision, None).unwrap();
+        assert_eq!(runner.cache_hits(), hits + 1, "{revision}: the second run is a hit");
     }
 }

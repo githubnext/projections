@@ -92,12 +92,16 @@ module GitHubNext
             Schema.database_extraction(extraction)
           end
 
-          # Whether the declared input `path` (a file or folder an input names) exists at the examined revision; one
-          # that doesn't is a missing input.
+          # Whether the declared input `path` (a file or folder an input names) exists at the examined revision, read
+          # across it with `Request#exists?` (it may leave the project, never the repository, nor go through a link or
+          # out of a declared scope); one that doesn't is a missing input. One it can't check is neither, as the Rust
+          # built-in had it: not read, and not missing.
           def input_exists?(path)
-            exists = listed?(path)
+            exists = @request.exists?(path)
             missing_input(path) unless exists
             exists
+          rescue ArgumentError, ExtractorInputError
+            false
           end
 
           # Records a declared input the examined revision lacks.
@@ -106,17 +110,6 @@ module GitHubNext
           end
 
           private
-
-          def listed?(path)
-            name = @request.repository_path(path).delete_prefix(prefix)
-            @request.files.any? { |file| file == name || file.start_with?("#{name}/") }
-          rescue ArgumentError, ExtractorInputError
-            false
-          end
-
-          def prefix
-            @request.project.empty? ? "" : "#{@request.project}/"
-          end
 
           def read_source(path, summary)
             @request.read_text(path)

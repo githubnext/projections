@@ -3505,6 +3505,7 @@ One group of identical changes as it is drawn: a card standing for its members.
 | `items` | `items: ReadonlyArray<string>` | The entity rows the card stands for: the members, or for a group of relationships their varying ends. |
 | `kind` | `kind: string` | The kind of the items the card stands for, which the card takes. |
 | `label` | `label: string` | The card's label (`identicalGroupLabel`): `5 jobs modified`, `40 routes`; open, `Hide 5 modified jobs`. |
+| `labelLocale` | `labelLocale?: string` | The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is nested in (`fold.show`) isolates it where their directions differ. |
 | `memberKind` | `memberKind: string` | The members' own kind: the relationships' for a group of relationships, else the card's. |
 | `open` | `open: boolean` | Whether it is open: what it stands for drawn on its own, and the card the way to fold it again. |
 | `presents` | `presents: ReadonlyArray<string>` | Every row the card presents while closed, for its `data-entity-aliases`: its items, members and their links. |
@@ -4538,6 +4539,7 @@ One fold of sibling items removed or added together.
 | `items` | `items: ReadonlyArray<string>` | The sibling entity rows it folds, in the model's order. |
 | `kind` | `kind: string` | The folded items' kind, which the card takes. |
 | `label` | `label: string` | The card's label: `48 tables removed`, or open, `Hide 48 removed tables`. |
+| `labelLocale` | `labelLocale?: string` | The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is nested in (`fold.show`) isolates it where their directions differ. |
 | `open` | `open: boolean` | Whether it is open: its items drawn on their own, and the card the way to fold them again. |
 | `presents` | `presents: ReadonlyArray<string>` | Every row the card presents while closed: the siblings, the parts they contain and the relationships among them or to them, for the card's `data-entity-aliases`. |
 | `status` | `status: MassStatus` | Whether its items were removed or added: the card's status, and so its style. |

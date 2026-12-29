@@ -286,7 +286,7 @@ text * {{Showing text; show the {$renderer} renderer}}
   'summary.show-only-kind': `.input {$kind :string}
 .match $kind
 || {{Show only these items}}
-* {{Show only {$kind :kit:noun}}}`,
+* {{Show only {$kind}}}`,
   /** What pressing one of a figure's change counts (`delta`) does: `Show only the tables added`. */
   'summary.show-only-delta': `.input {$delta :string}
 .match $delta
@@ -302,10 +302,10 @@ modified {{Show only the {$things :kit:noun} modified}}
 || removed {{Show only these items removed}}
 || modified {{Show only these items modified}}
 || * {{Show only these items {$delta}}}
-* added {{Show only {$kind :kit:noun} added}}
-* removed {{Show only {$kind :kit:noun} removed}}
-* modified {{Show only {$kind :kit:noun} modified}}
-* * {{Show only {$kind :kit:noun} {$delta}}}`,
+* added {{Show only {$kind} added}}
+* removed {{Show only {$kind} removed}}
+* modified {{Show only {$kind} modified}}
+* * {{Show only {$kind} {$delta}}}`,
 } as const
 
 /** A stable ID of one of the host's fixed words (`hostMessages`). */

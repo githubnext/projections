@@ -80,13 +80,14 @@ const isolateStart: MessagePiece = {type: 'text', value: '\u2068'}
 const isolateEnd: MessagePiece = {type: 'text', value: '\u2069'}
 
 /** A formatted part's pieces: a list's items and literals, an argument given as anything but text as itself, else text. */
-function partPieces(part: MessagePart<string>): MessagePiece[] {
+function partPieces(part: MessagePart<string>, isolate: boolean): MessagePiece[] {
   const parts = 'parts' in part && Array.isArray(part.parts) ? part.parts : undefined
   if (part.type === 'kit:list' && parts) {
-    // An element among the items is data, isolated as any other argument is.
+    // An element among the items is data, isolated as any other argument is, unless the words are spoken.
+    const around = (value: MessagePiece): MessagePiece[] => (isolate ? [isolateStart, value, isolateEnd] : [value])
     return parts.flatMap((piece): MessagePiece[] =>
       piece.type === 'element' && typeof piece.value === 'object' && piece.value !== null
-        ? [isolateStart, {type: 'value', value: piece.value}, isolateEnd]
+        ? around({type: 'value', value: piece.value})
         : [{type: 'text', value: textOf(piece.value)}],
     )
   }
@@ -111,7 +112,7 @@ export function formatMessageParts(
   const parts = formatter(source, locale, formatting).formatToParts({...args}, warnOnce(source))
   const pieces: MessagePiece[] = []
   for (const part of parts) {
-    for (const piece of partPieces(part)) {
+    for (const piece of partPieces(part, formatting.isolate !== false)) {
       const last = pieces.at(-1)
       if (piece.type === 'text' && last?.type === 'text') pieces[pieces.length - 1] = {type: 'text', value: last.value + piece.value}
       else pieces.push(piece)

@@ -65,6 +65,14 @@ function firstWellFormed<T>(
   return kept
 }
 
+/**
+ * Whether `entry` is a message ID's blank wording, which its owner decides about (a blank `legend.entity-kinds` leaves
+ * the legend untitled): a definition's own text, under a pointer, is never blank.
+ */
+function blankMessage(key: string, entry: unknown): entry is string {
+  return !key.startsWith('/') && typeof entry === 'string' && entry.trim().length === 0 && entry.length <= frameMessageLimits.text
+}
+
 /** Whether `value` is text a catalog may hold: not blank, and at most `frameMessageLimits.text` code points. */
 function catalogText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && Array.from(value).length <= frameMessageLimits.text
@@ -131,7 +139,7 @@ function parseCatalog(value: unknown): FrameCatalog | undefined {
     .slice(0, frameMessageLimits.entries)
     .flatMap(([key, entry]): [string, string | CatalogNoun][] => {
       if (!key || key.length > frameMessageLimits.key) return []
-      if (catalogText(entry)) return [[key, entry]]
+      if (catalogText(entry) || blankMessage(key, entry)) return [[key, entry]]
       const noun = parseNoun(entry)
       if (noun) return [[key, noun]]
       else return []

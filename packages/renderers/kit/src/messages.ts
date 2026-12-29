@@ -402,6 +402,15 @@ export function kitWord(text: string): MessageWord {
   return messageWord(text, kitMessagesLocale)
 }
 
+/**
+ * `text`, formatted from the kit's message `id` in `messages`, as an argument of another of its messages (a fold's count
+ * in `Hide {$label}`): a word of the locale that message was found in (`localeOf`), so a translated count inside an
+ * English fallback is isolated as another language's words.
+ */
+export function kitMessageWord(text: string, messages: KitMessages, id: KitMessageId): MessageWord {
+  return messageWord(text, localeOf(messages, id))
+}
+
 /** The ID of one of the kit's messages with arguments (`KitMessageArguments`). */
 export type KitMessageWithArguments = keyof KitMessageArguments
 

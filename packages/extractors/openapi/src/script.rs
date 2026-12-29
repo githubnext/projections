@@ -16,7 +16,7 @@ use allocative::Allocative;
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Diagnostic, relationship};
 use projections_extractor_starlark::{
-    Binding, Composed, Runtime, builtin_stage, compose, item_to_starlark, new_pipeline, parsed, to_data, to_json, to_starlark,
+    Binding, Composed, Runtime, builtin_stage, compose, fields_to_starlark, new_pipeline, parsed, to_data, to_json, to_starlark,
 };
 use starlark::any::ProvidesStaticType;
 use starlark::environment::{GlobalsBuilder, Methods, MethodsBuilder};
@@ -188,6 +188,7 @@ struct Host<'a> {
 trait State {
     fn entities(&self) -> Vec<&Json>;
     fn object(&self, id: &str) -> Option<Option<&Json>>;
+    fn security(&self, entity: &Json) -> Option<Json>;
     fn remove(&mut self, id: &str);
     fn attribute(&mut self, id: &str, name: &str, value: &str);
     fn add(&mut self, entity: Json);
@@ -205,6 +206,15 @@ impl State for Api<'_> {
             .iter()
             .find(|declaration| declaration.id() == id)
             .map(|declaration| declaration.object)
+    }
+
+    fn security(&self, entity: &Json) -> Option<Json> {
+        if entity["kind"] != "operation" && entity["kind"] != "webhook" {
+            return None;
+        }
+        let object = self.object(entity["id"].as_str()?)??;
+        let declared = object.get("security").or_else(|| self.document.root.get("security"));
+        Some(declared.cloned().unwrap_or(Json::Null))
     }
 
     fn remove(&mut self, id: &str) {
@@ -266,6 +276,21 @@ fn known(state: &dyn State, id: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// A declaration as `declarations()` and `declaration(id)` give it: a copy of its entity, its `data` as the document
+/// wrote it. An operation's or webhook's also carries `security`, what it requires as OpenAPI writes it (its own
+/// `security`, else the document's, or `None` when neither declares one), so a script needn't parse the `security`
+/// attribute's text.
+fn declaration_value<'v>(heap: Heap<'v>, state: &dyn State, entity: &Json) -> Value<'v> {
+    match state.security(entity) {
+        Some(security) => {
+            let mut entity = entity.clone();
+            entity["security"] = security;
+            fields_to_starlark(heap, &entity, &["data", "security"])
+        }
+        None => fields_to_starlark(heap, entity, &["data"]),
+    }
+}
+
 #[starlark_module]
 fn context_methods(builder: &mut MethodsBuilder) {
     /// The declarations read so far, in order, as dicts (copies): each an `api/v0` entity. With `kind`, only those of
@@ -283,7 +308,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
             .entities()
             .into_iter()
             .filter(|entity| kind.is_none_or(|kind| entity["kind"] == kind))
-            .map(|entity| item_to_starlark(heap, entity))
+            .map(|entity| declaration_value(heap, &*host.api, entity))
             .collect();
         Ok(heap.alloc(AllocList(entities)))
     }
@@ -297,7 +322,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let heap = eval.heap();
         let host = host(eval)?;
         let entity = host.api.entities().into_iter().find(|entity| entity["id"] == id);
-        Ok(item_to_starlark(heap, entity.unwrap_or(&Json::Null)))
+        Ok(declaration_value(heap, &*host.api, entity.unwrap_or(&Json::Null)))
     }
 
     /// The object of the document the declaration `id` was read from (an operation, a parameter, a schema, a

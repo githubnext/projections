@@ -536,3 +536,63 @@ fn a_shim_that_runs_a_versioned_interpreter_by_name_finds_it_after_gits_director
         .with_helpers(move || Ok(Some(helpers.clone())));
     assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
 }
+
+#[test]
+fn an_interpreter_in_a_checkout_the_request_doesnt_name_is_passed_over_from_inside_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
+    fs::create_dir_all(&checkout).unwrap();
+    fs::write(checkout.join("notes.txt"), "notes\n").unwrap();
+    let git = |args: &[&std::ffi::OsStr]| {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&checkout)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    // `git init --separate-git-dir`, with no `core.worktree` naming the checkout: the request names only `metadata`.
+    git(&["init".as_ref(), "-q".as_ref(), "--separate-git-dir".as_ref(), metadata.as_os_str()]);
+    git(&["add".as_ref(), "-A".as_ref()]);
+    let tree = git(&["write-tree".as_ref()]);
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "echo", "definition": {"id": "echo", "extractor": "echo"}},
+        "repository": {
+            "mode": "git-objects",
+            "git": {"directory": metadata, "tree": tree},
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
+        },
+        "capabilities": {"trusted": false, "network": false}
+    });
+    let cx = Context::new("echo", request).unwrap();
+    // Python and PHP in the checkout's `bin` (a virtual environment's, say), ahead of the machine's on PATH.
+    for interpreter in ["python3", "php"] {
+        for directory in [checkout.join("bin"), machine.clone()] {
+            fs::create_dir_all(&directory).unwrap();
+            let file = directory.join(format!("{interpreter}{}", std::env::consts::EXE_SUFFIX));
+            fs::write(&file, "").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+    }
+    let path = std::env::join_paths([checkout.join("bin"), machine.clone()])
+        .unwrap()
+        .into_string()
+        .unwrap();
+    // From inside the checkout, as the runner starts an extractor, both are passed over for the machine's.
+    let inside = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&checkout));
+    for interpreter in ["python3", "php"] {
+        let found = resolve(interpreter, Some(&path), &inside).unwrap();
+        assert_eq!(found.parent(), Some(machine.as_path()), "{interpreter}");
+    }
+    // Run from elsewhere, nothing names the checkout.
+    let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
+    let found = resolve("python3", Some(&path), &elsewhere).unwrap();
+    assert_eq!(found.parent(), Some(checkout.join("bin").as_path()));
+}

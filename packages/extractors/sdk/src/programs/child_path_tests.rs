@@ -1,6 +1,7 @@
 //! The search path a bridge's program runs other programs by name from.
 
-use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, child_path, confine, excluded_from};
+use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, child_path, confine};
+use crate::programs::repository_directories_from;
 use crate::{Failed, Summaries, testing};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -260,13 +261,13 @@ fn a_checkout_whose_git_directory_is_elsewhere_is_excluded_from_where_the_run_is
     let git = program(&machine, GIT);
     let environment = spelled("PATH", &[checkout.join("bin"), machine.clone()]);
     // Run from inside the checkout, it is excluded, though the request doesn't name it.
-    let directories = excluded_from(&cx, Some(&checkout.join("bin")));
+    let directories = repository_directories_from(&cx, Some(&checkout.join("bin")));
     let excluded: Vec<&Path> = directories.iter().map(PathBuf::as_path).collect();
     let confined = child_path(&environment, &[GIT], &excluded, false).unwrap();
     assert_eq!(confined.found(GIT), Some(git.as_path()));
     assert_eq!(confined.value, joined(&[&machine]));
     // Run from elsewhere, nothing names it: the checkout's `bin` is a directory like any other.
-    let directories = excluded_from(&cx, Some(&machine));
+    let directories = repository_directories_from(&cx, Some(&machine));
     let excluded: Vec<&Path> = directories.iter().map(PathBuf::as_path).collect();
     let confined = child_path(&environment, &[GIT], &excluded, false).unwrap();
     assert_eq!(confined.found(GIT), Some(planted.as_path()));

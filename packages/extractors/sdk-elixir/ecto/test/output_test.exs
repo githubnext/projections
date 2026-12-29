@@ -191,31 +191,10 @@ defmodule Projections.Ecto.OutputTest do
     assert first == "inputs.paths must stay inside the project, and `lib/../../shared` leaves it"
   end
 
-  # Making a link on Windows can need a privilege the run lacks; the skipping doesn't depend on the system.
+  # Making a link on Windows can need a privilege the run lacks; the failure doesn't depend on the system.
   @tag skip: match?({:win32, _}, :os.type()) && "links need a privilege on Windows"
-  test "a link the runner's copy leaves out is skipped, and the files it holds are read", %{
-    tmp_dir: scratch
-  } do
-    # The revision holds a schema and a migration as links; the runner's copy with no links in it leaves them out.
-    revision = Path.join(scratch, "revision")
-    copy = Path.join(scratch, "copy")
-    # The links name files outside the repository by absolute path: none is left behind in it.
-    on_exit(fn -> File.rm_rf!(scratch) end)
-
-    for root <- [revision, copy] do
-      write(
-        root,
-        "lib/shop/user.ex",
-        ~s(defmodule Shop.User do\n  use Ecto.Schema\n  schema "users" do\n    field :email, :string\n  end\nend\n)
-      )
-
-      write(
-        root,
-        "priv/repo/migrations/20250101000000_create_users.exs",
-        "defmodule Shop.Repo.Migrations.CreateUsers do\n  use Ecto.Migration\n  def change do\n    create table(:users) do\n      add :email, :string\n    end\n  end\nend\n"
-      )
-    end
-
+  test "a source or migration that is a link fails the extraction, as the runner's copy leaves it out",
+       %{tmp_dir: scratch} do
     elsewhere = Path.join(scratch, "elsewhere")
 
     write(
@@ -224,19 +203,30 @@ defmodule Projections.Ecto.OutputTest do
       ~s(defmodule Shop.Order do\n  use Ecto.Schema\n  schema "orders" do\n  end\nend\n)
     )
 
-    write(elsewhere, "create_orders.exs", "defmodule Shop.Repo.Migrations.CreateOrders do\nend\n")
-    File.ln_s!(Path.join(elsewhere, "order.ex"), Path.join(revision, "lib/shop/order.ex"))
+    # The links name files outside the repository by absolute path: none is left behind in it.
+    on_exit(fn -> File.rm_rf!(scratch) end)
 
-    File.ln_s!(
-      Path.join(elsewhere, "create_orders.exs"),
-      Path.join(revision, "priv/repo/migrations/20250102000000_create_orders.exs")
-    )
+    for linked <- ["lib/shop/order.ex", "priv/repo/migrations/20250102000000_create_orders.exs"] do
+      # The revision holds the file as a link; the runner's copy with no links in it leaves it out.
+      revision = Path.join(scratch, "revision-#{Path.basename(linked)}")
+      copy = Path.join(scratch, "copy-#{Path.basename(linked)}")
 
-    {status, written, _logged} = run(revision, %{}, copy)
-    assert status == 0, inspect(written)
-    tables = for %{"kind" => "table", "label" => label} <- written["entities"], do: label
-    assert tables == ["users"]
-    assert written["metadata"]["migrations"] == 1
+      write(
+        copy,
+        "lib/shop/user.ex",
+        ~s(defmodule Shop.User do\n  use Ecto.Schema\n  schema "users" do\n  end\nend\n)
+      )
+
+      File.cp_r!(copy, revision)
+      File.mkdir_p!(Path.dirname(Path.join(revision, linked)))
+      File.ln_s!(Path.join(elsewhere, "order.ex"), Path.join(revision, linked))
+
+      {status, written, _logged} = run(revision, %{}, copy)
+      assert status != 0
+      %{"failure" => %{"summary" => summary, "first" => %{"message" => first}}} = written
+      assert summary =~ "An Elixir source can't be read"
+      assert first == "Not a regular file: #{linked}"
+    end
   end
 
   defp write(root, path, text) do

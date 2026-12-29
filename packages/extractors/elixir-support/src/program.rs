@@ -218,6 +218,11 @@ fn environment(cx: &Context) -> Result<(BTreeMap<String, String>, Option<String>
         )
     })?;
     environment.insert("PATH".into(), searched);
+    // Windows tries a program's extensions in the order its child finds them by, the one the lookups here use.
+    if cfg!(windows) {
+        environment.retain(|name, _| !name.eq_ignore_ascii_case("PATHEXT"));
+        environment.insert("PATHEXT".into(), launcher::WINDOWS_EXTENSIONS.join(";"));
+    }
     Ok((environment, path))
 }
 

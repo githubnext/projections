@@ -85,7 +85,6 @@ defmodule Projections.Ecto.Database do
       request
       |> Request.files()
       |> Enum.filter(&(chosen.(&1) or (in_lib?(&1) and not ignored?(&1))))
-      |> Enum.reject(&Reads.left_out?(request, &1))
       |> Enum.reduce(database, fn path, database ->
         text = Reads.read!(request, path)
         schema = chosen.(path) and SchemaStart.declares?(text)
@@ -147,7 +146,6 @@ defmodule Projections.Ecto.Database do
           do: String.ends_with?(file, ".exs") and Enum.any?(directories, &under?(file, &1)),
           else: migration?(file) and not ignored_outside_priv?(file)
       end)
-      |> Enum.reject(&Reads.left_out?(request, &1))
       # Migrations run in their timestamps' order, which their names start with.
       |> Enum.sort_by(&{&1 |> String.split("/") |> List.last(), &1})
 

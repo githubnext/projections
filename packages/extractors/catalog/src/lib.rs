@@ -8,6 +8,7 @@ pub use inputs::{Problems, check_inputs};
 pub use projections_extractor_sdk::{Program, Trust};
 /// The Swift built-ins' build directories in the per-user cache, which `projections cache prune` trims.
 pub use projections_extractor_swift_runtime::{Pruned as SwiftBuildsPruned, prune as prune_swift_builds};
+pub use projections_extractor_starlark::Script;
 
 mod inputs;
 mod phrases;
@@ -459,6 +460,7 @@ pub fn packages(id: &str) -> Packages {
 const LINK_FREE: &[(&str, &[&str])] = &[
     ("nestjs-routes", &["windows"]),
     (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"]),
+    (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"]),
     ("swift-public-api", &["windows"]),
 ];
 
@@ -641,6 +643,40 @@ pub fn scip_document_root<'a>(
 pub fn collect(id: &str, cx: &Context) -> Result<Value> {
     let extractor = find(id).with_context(|| format!("No built-in extractor is registered for {id}"))?;
     (extractor.collect)(cx).with_context(|| format!("Extractor {id}"))
+}
+
+/// A built-in extractor that offers Starlark scripts (experimental, decision 0100): the module a script loads, and how
+/// it runs one.
+struct Scripted {
+    id: &'static str,
+    module: &'static str,
+    collect: fn(&Context, &Script) -> Result<Value>,
+}
+
+/// The built-in extractors that offer scripts.
+const SCRIPTED: &[Scripted] = &[Scripted {
+    id: projections_extractor_openapi_spec::ID,
+    module: projections_extractor_openapi_spec::SCRIPT_MODULE,
+    collect: projections_extractor_openapi_spec::collect_script,
+}];
+
+/// The IDs of the built-in extractors that offer scripts.
+pub fn scripted() -> impl Iterator<Item = &'static str> {
+    SCRIPTED.iter().map(|scripted| scripted.id)
+}
+
+/// The module a script for the built-in extractor `id` loads, when it offers scripts.
+pub fn script_module(id: &str) -> Option<&'static str> {
+    SCRIPTED.iter().find(|scripted| scripted.id == id).map(|scripted| scripted.module)
+}
+
+/// Runs the built-in extractor `id` with the pipeline `script` composes for it.
+pub fn collect_script(id: &str, cx: &Context, script: &Script) -> Result<Value> {
+    let scripted = SCRIPTED
+        .iter()
+        .find(|scripted| scripted.id == id)
+        .with_context(|| format!("The built-in extractor {id} doesn't offer scripts"))?;
+    (scripted.collect)(cx, script).with_context(|| format!("Extractor {id}"))
 }
 
 /// Whether `id` names a built-in extractor.

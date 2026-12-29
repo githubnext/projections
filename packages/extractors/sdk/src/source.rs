@@ -369,12 +369,15 @@ mod tests {
     use std::sync::Barrier;
     use std::sync::atomic::Ordering;
 
-    /// Runs `git` in `root` and answers what it printed.
+    /// Runs `git` in `root` and answers what it printed, without the machine's system or global configuration (an
+    /// `excludesFile` there could leave the fixture uncommitted).
     fn git(root: &Path, args: &[&str]) -> String {
         let output = Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
             .args(args)
             .current_dir(root)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
             .output()
             .unwrap();
         assert!(output.status.success(), "{output:?}");

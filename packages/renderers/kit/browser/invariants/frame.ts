@@ -13,9 +13,23 @@ export interface FrameMeasurement {
     id: string
     opacity: number
     box: {left: number; top: number; right: number; bottom: number}
+    /** Where it is painted among the cards: a card with a higher `order` is drawn over one with a lower. */
+    order: number
+    /** A view change carries it out of a fold's card or into one (`data-fold-travel`): see `StackedCard.foldTravel`. */
+    foldTravel: boolean
     /** The other items it presents (`data-entity-aliases`), such as the cards a fold stands for. */
     presents: string[]
   }[]
+  /**
+   * Whether its cards nest by design (file packing's circles, files in folders), so they're exempt from keeping apart:
+   * `stackingFailures` checks the rest.
+   */
+  nests: boolean
+  /**
+   * Where the diagram's corner is in the view that shows it (the graph's scroller), CSS px: a card's place on screen is
+   * its `box` moved by this. A view change that redraws the diagram larger or scrolls it moves this, not what is seen.
+   */
+  offset: {left: number; top: number}
   /** Fully visible compound boundaries (architecture modules). */
   groups: string[]
   /** Change decoration still drawn: emphasis overlays, status marks and badges, change marks and was/now text colors. */
@@ -36,8 +50,10 @@ export function measureFrame(root: Element): FrameMeasurement {
   }
   // A view opened above its fit scrolls; positions are taken from the diagram's corner so scrolling never moves them.
   const origin = svg?.getBoundingClientRect() ?? {left: 0, top: 0}
+  const view = root.querySelector('.graph-scroll')?.getBoundingClientRect() ?? origin
+  // In document order, which is paint order for an SVG drawing's cards.
   const cards = [...root.querySelectorAll<HTMLElement | SVGGElement>('.graph-node:not(.graph-group), .hierarchy-row, .fp-node')]
-    .map(node => {
+    .map((node, order) => {
       const surface = node.querySelector('.node-surface, .fp-surface') ?? node
       const rect = surface.getBoundingClientRect()
       return {
@@ -49,20 +65,15 @@ export function measureFrame(root: Element): FrameMeasurement {
           .slice(1, -1),
         opacity: opacityOf(node),
         box: {left: rect.left - origin.left, top: rect.top - origin.top, right: rect.right - origin.left, bottom: rect.bottom - origin.top},
+        order,
+        foldTravel: node.hasAttribute('data-fold-travel'),
       }
     })
     .filter(card => card.opacity > 0.01)
-  // Packed circles nest by design (files in folders); cards and rows must never overlap while visible.
-  if (!root.querySelector('svg.fp-packing')) {
-    for (let i = 0; i < cards.length; i++) {
-      for (let j = i + 1; j < cards.length; j++) {
-        const a = cards[i]!.box,
-          b = cards[j]!.box
-        if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) {
-          issues.push(`cards overlap: ${cards[i]!.id} / ${cards[j]!.id}`)
-        }
-      }
-    }
+  // Packed circles nest by design (files in folders). Whether cards and rows overlap depends on which of them move, which
+  // takes more than one frame to tell: `stackingFailures` checks it across a move's frames.
+  const nests = root.querySelector('svg.fp-packing') !== null
+  if (!nests) {
     // A boundary and anything else visible either nest or keep apart: boundaries never pass through each other or a card.
     // Blocks' trays too: a tray holds its own cards and keeps apart from everything else.
     const boundaries = [...root.querySelectorAll<SVGGElement>('.graph-group, .graph-block')]
@@ -191,6 +202,8 @@ export function measureFrame(root: Element): FrameMeasurement {
     progress: Number((root as HTMLElement).dataset.progress),
     viewBox: svg?.getAttribute('viewBox') ?? undefined,
     cards,
+    nests,
+    offset: {left: origin.left - view.left, top: origin.top - view.top},
     groups,
     decorated,
     issues,

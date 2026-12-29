@@ -68,13 +68,18 @@ markup in a `react.css` one.
 `browser/` holds Playwright helpers for graph-family renderers on the shared
 [harness](../harness/README.md): `fixtures.ts` (before/after pairs per
 renderer), `invariants/` (`measureFrame`, run inside the renderer document,
-`scrubFailures`, and `arrowContacts`/`contactIssues`: every head's painted tip,
-stroke included, against its target's painted border, within half a CSS pixel)
-and `suite.ts` (`scrubSuite`: 1% steps there and back plus 0.25% steps through
-the first step, with arrowhead contact at every frame; `selectionSuite`). The
-harness's `arrowheads.spec.ts` checks contact for every graph, DI and database
-scenario, animated and in diff mode, at device pixel ratios 1 and 2. Each
-renderer's `browser/*.spec.ts` uses them.
+`scrubFailures`, `stackingFailures`, and `arrowContacts`/`contactIssues`: every
+head's painted tip, stroke included, against its target's painted border, within
+half a CSS pixel) and `suite.ts` (`scrubSuite`: 1% steps there and back plus
+0.25% steps through the first step, with arrowhead contact at every frame;
+`scopeSwitchSuite`, which `scrubSuite` runs too: each switch between Changes and
+All at either end, frame by frame; `selectionSuite`). `stackingFailures` takes
+one or more moves' frames and which are at rest, and holds decision 0114: no two
+cards overlap at rest, and in a move a card is drawn over another only while it
+moves, in an order fixed for the move. Any renderer with its own frames can call
+it. The harness's `arrowheads.spec.ts` checks contact for every graph, DI and
+database scenario, animated and in diff mode, at device pixel ratios 1 and 2.
+Each renderer's `browser/*.spec.ts` uses them.
 
 The kit's own `browser/badges.spec.ts`, which the harness runs, measures every
 badge icon (`badgeIconNames`) in pixels as `Icon` (a CSS mask) and `SvgIcon` (an

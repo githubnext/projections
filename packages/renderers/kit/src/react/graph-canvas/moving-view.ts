@@ -1,5 +1,5 @@
 // How a new view of the same document moves from the old one: the frames between them, and where the activated card was.
-import {useEffect, useLayoutEffect, useState, type RefObject} from 'react'
+import {useEffect, useLayoutEffect, useMemo, useState, type RefObject} from 'react'
 import {useMachine} from '@githubnext/projections-machine/react'
 import type {GraphFrame, GraphTransition} from '../../graph-transition.js'
 import type {Point} from '../../edge-arrows.js'
@@ -7,6 +7,7 @@ import {farthestTravel, morphFrames, shiftFrame, viewChangeDuration, viewChangeM
 import type {Bounds} from './framing.js'
 import type {GraphAnchor} from './props.js'
 import {keptCard, keptThrough} from './kept-cards.js'
+import {foldTravelers, raisedCards} from './moving-cards.js'
 import type {HeldScale} from '../../zoom.js'
 import {noCardsInView, useCardsInView} from './cards-in-view.js'
 import {viewMorphLeastFrames} from '../../constants.js'
@@ -67,6 +68,9 @@ export function drawnMidMove(last: Drawn, folds: ReadonlyMap<string, string>): D
   return {...last, folds: new Map([...folds, ...last.folds])}
 }
 
+/** No card moving: a view at rest. */
+const noneMoving: ReadonlySet<string> = new Set()
+
 /** A move from one view's frame to another's: the frame it starts from, the layout it ends on, how far along it is. */
 interface Morph {
   from: GraphFrame
@@ -76,6 +80,8 @@ interface Morph {
   folds: ReadonlyMap<string, string>
   /** How long it takes, ms: longer the farther its farthest card travels (see `viewChangeDuration`). */
   ms: number
+  /** The cards it carries elsewhere, drawn over the rest, bottom first (see `raisedCards`). */
+  raised: readonly string[]
 }
 
 /**
@@ -112,14 +118,26 @@ export function useViewChange(
   const [wait, send] = useMachine(relayoutWaitMachine, {state: relayoutWaitStart})
   // The frame drawn last: its target, or a step of the move to it.
   const previous =
-    last && (morph?.to === last.transition && morph.mix < 1 ? morphFrames(morph.from, last.target, morph.mix, morph.folds) : last.target)
+    last &&
+    (morph?.to === last.transition && morph.mix < 1
+      ? morphFrames(morph.from, last.target, morph.mix, morph.folds, morph.raised)
+      : last.target)
   const relaid = last !== undefined && previous !== undefined && last.transition !== transition
   // The folds of both views: a card opens out of the old view's fold, or folds into the new one's.
   const bothFolds = (drawn: Drawn) => (drawn.folds.size ? new Map([...drawn.folds, ...folds]) : folds)
   // A move from `from` to the new view at the scale drawn, as long as its farthest card's travel takes.
   const moveFrom = (from: GraphFrame, drawn: Drawn): Morph => {
     const opened = bothFolds(drawn)
-    return {from, to: transition, mix: 0, folds: opened, ms: viewChangeDuration(farthestTravel(from, target, opened, drawn.scale))}
+    // A move that replaces one under way keeps what that one drew on top there, so no card changes places mid-move.
+    const under = morph && morph.mix < 1 ? morph.raised : []
+    return {
+      from,
+      to: transition,
+      mix: 0,
+      folds: opened,
+      ms: viewChangeDuration(farthestTravel(from, target, opened, drawn.scale)),
+      raised: raisedCards(from, target, under),
+    }
   }
   // Moves from the old view with the card `from` was staying where `to` is now (both, for a new scope): that card stays
   // put on screen while the rest move. Whether the card is in both frames.
@@ -191,8 +209,16 @@ export function useViewChange(
       if (stale) send({type: 'asked'})
     }
   }, [moving, stale, transition, send])
-  const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds) : target
+  const frame = moving ? morphFrames(morph.from, target, morph.mix, morph.folds, morph.raised) : target
   const moved = morph?.from
+  // The cards the move carries elsewhere, drawn over the rest with their links (decision 0114): fixed for the move.
+  const raised = morph?.raised
+  const carried = useMemo(() => (moving && raised ? new Set(raised) : noneMoving), [moving, raised])
+  const opened = morph?.folds
+  const folding = useMemo(
+    () => (moving && moved && opened ? foldTravelers(moved, target, opened) : noneMoving),
+    [moving, moved, target, opened],
+  )
   const duration = morph?.ms
   useCardsInView(scrollerRef, scopeKey, transition, target, moving, setInView)
   useEffect(() => {
@@ -214,5 +240,14 @@ export function useViewChange(
     request = view.requestAnimationFrame(tick)
     return () => view.cancelAnimationFrame(request)
   }, [moved, duration, scrollerRef])
-  return {frame, hold: held, overflow: moving, change, leaving: moving ? morph.from : undefined, mix: moving ? morph.mix : 1}
+  return {
+    frame,
+    hold: held,
+    overflow: moving,
+    change,
+    leaving: moving ? morph.from : undefined,
+    mix: moving ? morph.mix : 1,
+    moving: carried,
+    folding,
+  }
 }

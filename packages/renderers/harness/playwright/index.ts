@@ -16,6 +16,7 @@ import {
 } from '@githubnext/projections-renderer-testing/playwright'
 
 export {samples}
+export {controlFrames, frameMs, viewChangeSteps} from './frame-clock.js'
 export type {
   StageEnvironment as HarnessEnvironment,
   StageLoad as HarnessLoad,

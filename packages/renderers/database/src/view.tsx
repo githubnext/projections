@@ -233,14 +233,14 @@ function Schema({
     room && natural !== undefined && natural !== 0 && room.width > 0 && room.height > 0
       ? fitScale({width, height: natural}, room, {padding: 0}).scale
       : 1
-  // Unless fitting would draw its smallest text below the kit's opening floor: then it opens at that, at its top left
-  // (a diff on its first change), and scrolls.
+  // Unless fitting would draw its smallest text below the kit's opening floor: then it opens at that, at its top left,
+  // and scrolls.
   const floor = useOpeningFloor(content, tagSource)
-  // A diff opens on its first change: a schema whose changes are far down (a new tag below the tables) still shows one.
-  // Another comparison in the same frame is a new start, so the view opens on its changes, not where the last one was.
-  // Read from the drawing when the view is placed; each comparison (tagSource) starts afresh.
-  // Any other view, or a diff without a change, opens on its first table: stacked at a narrow width, a large schema's top left is the gutter its links
-  // run in, which can be wider than the view.
+  // It opens on its first table, a diff included: stacked at a narrow width, a large schema's top left is the gutter its
+  // links run in, which can be wider than the view. Only the host's focus moves it: on one item (`--entity`, a folded
+  // item's on its fold, `useMassFolds`), or on a comparison's first change (`on: 'changes'`), so a change far from the
+  // top is in view. Read from the drawing when the view is placed; each comparison (tagSource) starts afresh, not where
+  // the last one was.
   const opening = useRef<{tables: SchemaBox[]; bounds: SchemaBox}>({tables: [], bounds: {x: 0, y: 0, width: 0, height: 0}})
   useLayoutEffect(() => {
     opening.current = {
@@ -248,15 +248,15 @@ function Schema({
       bounds: {x: 0, y: 0, width, height: natural ?? frame.height},
     }
   })
-  // The host's `--entity` (a folded item's on its fold, `useMassFolds`) opens on that item.
   const focus = props.focusRequest?.id
+  const changes = props.focusRequest?.on === 'changes'
   const start = useMemo(
     (): ScrollStart => place =>
       (focus === undefined ? undefined : focusStart(view.current, content.current, focus, place)) ??
-      (diff ? changesStart(view.current, content.current, place.scale) : undefined) ??
+      (changes ? changesStart(view.current, content.current, place.scale) : undefined) ??
       tablesStart(view.current, opening.current.tables, opening.current.bounds)(place),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- each comparison (tagSource) starts afresh
-    [diff, tagSource, focus],
+    [changes, tagSource, focus],
   )
   // A switch between Changes and All keeps the scale it drew while the schema moves to the new layout (the kit's
   // `useHeldScale`), so the stage doesn't refit at every size the picture passes through: it moves as one.

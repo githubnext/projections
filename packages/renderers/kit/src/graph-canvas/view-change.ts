@@ -11,6 +11,7 @@ import {followEndpoints} from '../follow-endpoints.js'
 import {showsAfter} from '@githubnext/projections-renderer-sdk/crossover'
 import {
   firstFrameMix,
+  movingCardLeast,
   viewChangeArrives,
   viewChangeBaseMs,
   viewChangeLeft,
@@ -121,9 +122,47 @@ export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {fro
 }
 
 /**
+ * How far a card is carried along one axis between two boxes' edges (`start` and `end` each side): both edges moving
+ * the same way, by the lesser. A card that only grows or shrinks is carried nowhere.
+ */
+function carriedAlong(was: readonly [number, number], now: readonly [number, number]): number {
+  const start = now[0] - was[0],
+    end = now[1] - was[1]
+  if (Math.sign(start) !== Math.sign(end)) return 0
+  return Math.min(Math.abs(start), Math.abs(end))
+}
+
+/**
+ * The cards a move from `from` to `to` carries from one place to another (decision 0114): drawn by both, and carried,
+ * not only resized, by more than `movingCardLeast` on either axis. Fixed for the whole move, so the order they're drawn
+ * in (`morphFrames`) never changes while it plays.
+ */
+export function movingCards(from: GraphFrame, to: GraphFrame): ReadonlySet<string> {
+  const before = new Map(from.nodes.map(node => [node.id, node]))
+  const edges = (node: TransitionNode, axis: 'x' | 'y') => {
+    const center = node[axis],
+      half = (axis === 'x' ? node.width : node.height) / 2
+    return [center - half, center + half] as const
+  }
+  return new Set(
+    to.nodes
+      .filter(node => {
+        const was = before.get(node.id)
+        return (
+          was !== undefined &&
+          Math.max(carriedAlong(edges(was, 'x'), edges(node, 'x')), carriedAlong(edges(was, 'y'), edges(node, 'y'))) > movingCardLeast
+        )
+      })
+      .map(node => node.id),
+  )
+}
+
+/**
  * The frame `mix` (0 to 1) of the way from `from` to `to`, every part on that one clock:
  *
- * - A card both draw moves and resizes.
+ * - A card both draw moves and resizes. One the move carries elsewhere (`raised`, bottom first: `movingCards` unless
+ *   given) is drawn over the cards that stay, in that order for the whole move, so it passes over any it crosses
+ *   rather than under them (decision 0114).
  * - A card only `to` draws fades in where it goes, over the second half; one only `from` draws fades out where it was,
  *   over the first. Either is drawn under the cards both draw.
  * - A card that a fold stands for (`folds`, a card's ID to its fold card's, in either view) opens out of the fold's card
@@ -134,7 +173,13 @@ export function followRoute(points: Spline, was: {from: Box; to: Box}, now: {fro
  *   cards wherever they are now (see `followRoute`), and fades with the card that brings or takes it, or, between two
  *   cards both views draw, at the end it arrives or the start it leaves.
  */
-export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds: ReadonlyMap<string, string> = noFolds): GraphFrame {
+export function morphFrames(
+  from: GraphFrame,
+  to: GraphFrame,
+  mix: number,
+  folds: ReadonlyMap<string, string> = noFolds,
+  raised: readonly string[] = [...movingCards(from, to)],
+): GraphFrame {
   if (mix >= 1) return to
   const before = new Map(from.nodes.map(node => [node.id, node]))
   const after = new Map(to.nodes.map(node => [node.id, node]))
@@ -172,9 +217,16 @@ export function morphFrames(from: GraphFrame, to: GraphFrame, mix: number, folds
       }),
   ].filter(node => isShown(node.opacity))
   const persists = (id: string) => before.has(id) && after.has(id)
+  const carried = new Set(raised)
+  const atop = new Map(raised.map((id, index) => [id, index]))
   // A card only one view draws passes under those both draw, in the drawing's order, so one opening out of a fold far
-  // from where it goes never covers a card the person is reading on its way.
-  const nodes = [...moving.filter(node => !persists(node.id)), ...moving.filter(node => persists(node.id))]
+  // from where it goes never covers a card the person is reading on its way. One both draw that the move carries
+  // elsewhere passes over the rest (decision 0114).
+  const nodes = [
+    ...moving.filter(node => !persists(node.id)),
+    ...moving.filter(node => persists(node.id) && !carried.has(node.id)),
+    ...moving.filter(node => persists(node.id) && carried.has(node.id)).toSorted((a, b) => (atop.get(a.id) ?? 0) - (atop.get(b.id) ?? 0)),
+  ]
   const drawn = new Map(nodes.map(node => [node.id, node]))
   const blocksBefore = new Map(from.blocks.map(block => [block.key, block]))
   const kept = new Set(to.blocks.map(block => block.key))

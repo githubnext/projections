@@ -21,13 +21,18 @@ import {entityAliasesAttribute} from '@githubnext/projections-renderer-sdk/inter
 import {isMassFold} from '../../mass-fold.js'
 import {isIdenticalGroup} from '../../change-groups/model.js'
 import {surfaceMark} from '../../surfaces.js'
+import {unionFormMark} from '../../shared-scale.js'
 import {presenceScale, expanderGap} from '../../constants.js'
 import {fileIconLift, fileIconOrigin, expanderMetrics} from '../../constants/react.js'
 import {SizedCompactFace} from './compact-card.js'
 import {rowIcons} from '../../card-icons.js'
 export {expanderMetrics} from '../../constants/react.js'
 
-export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Drawing}) {
+/**
+ * One card. `foldTravel`: a view change carries it out of a fold's card or into one (`foldTravelers`), marked
+ * `data-fold-travel` for the browser checks.
+ */
+export function EntityCard({node, drawing, foldTravel = false}: {node: TransitionNode; drawing: Drawing; foldTravel?: boolean}) {
   const {props, inset, label, mark, select, receded} = drawing
   const {selectedId, onSelect} = props
   const mix = revisionMix(node, props.progress)
@@ -37,6 +42,7 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
   const card = props.cards?.get(node.id)
   const synthetic = props.synthetic?.(node.id) ?? false
   const aliases = synthetic ? undefined : props.aliases?.(node.id)
+  const unionForm = props.unionForm?.(node)
   // A fold of mass changes presents its items to the host, as an entity element, and opens them, as a synthetic card.
   // In a still image nothing opens: the card shows what it stands for, as a picture (`useStillActions`).
   const still = useMedium() === 'static'
@@ -65,6 +71,8 @@ export function EntityCard({node, drawing}: {node: TransitionNode; drawing: Draw
       {...(synthetic ? {'data-graph-synthetic': node.id, 'data-projections-ring-item': ''} : {'data-entity-id': node.id})}
       {...(aliases && aliases.length > 0 ? {[entityAliasesAttribute]: JSON.stringify(aliases)} : {})}
       {...surfaceMark('card')}
+      {...(unionForm ? unionFormMark(unionForm) : {})}
+      {...(foldTravel ? {'data-fold-travel': ''} : {})}
       {...(opens && !synthetic ? {'data-fold': action?.expanded === true ? 'open' : 'closed', 'data-projections-action': ''} : {})}
       transform={`translate(${node.x} ${node.y}) scale(${presenceScale.least + node.opacity * presenceScale.growth})`}
       {...mark(node, emphasis)}

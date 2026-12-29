@@ -274,6 +274,20 @@ fn an_absent_revision_and_an_invalid_input_need_no_elixir() {
         let error = format!("{:#}", testing::extract(&cx, collect).unwrap_err());
         assert!(error.starts_with("inputs.router doesn't name router files"), "{router}: {error}");
     }
+    // A declared scope whose glob holds the router, which this revision lacks, so the expanded scope is empty.
+    let root = scratch.path().canonicalize().unwrap();
+    let definition = json!({"id": "routes", "extractor": ID, "inputs": {"router": "lib/missing_web/router.ex"}});
+    let mut request = testing::request(&root, definition, false);
+    request["repository"]["linkFree"] = json!({"root": root});
+    request["repository"]["scope"] = json!([]);
+    request["repository"]["declaredScope"] = json!(["lib/missing_web/**"]);
+    let cx = Context::new(ID, request)
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), String::new())]))
+        .with_files(vec![]);
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(extraction["missingInputs"], json!(["lib/missing_web/router.ex"]));
     let cx = context(
         scratch.path(),
         json!({"router": ["lib/shop_web/router.ex", "lib/../../web/router.ex"]}),

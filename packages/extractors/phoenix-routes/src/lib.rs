@@ -127,16 +127,18 @@ fn without_routers(cx: &Context) -> Result<Option<Value>> {
 }
 
 /// The extraction of a revision that has none of the routers `router` declares, as the library writes it: each is a
-/// missing input, named by its path in the project (`Projections.Elixir.Paths.normalize/1`). `None` when one may exist,
-/// or the revision can't say without the program.
+/// missing input, named by its path in the project (`Projections.Elixir.Paths.normalize/1`). `None` when one exists.
+/// Each is checked as the subject, as the library checks it, in the scope as expanded or as declared.
 fn without_declared(cx: &Context, router: &[String]) -> Result<Option<Value>> {
     let anchors: Vec<String> = router.iter().map(|path| normalized(path)).collect();
-    if anchors.iter().any(|anchor| cx.exists(anchor).unwrap_or(true)) {
+    let mut found = false;
+    for anchor in &anchors {
+        found |= cx.subject_exists(anchor)?;
+    }
+    if found {
         return Ok(None);
     }
-    // Records each anchor's absence, as the library does.
     for anchor in &anchors {
-        cx.subject_exists(anchor)?;
         cx.missing_input(anchor);
     }
     empty().map(Some)

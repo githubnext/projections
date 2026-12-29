@@ -147,12 +147,14 @@ function textKindBreaks(text: string, kind: TextKind): Map<number, number>
 
 // The one line rule: lines at most `room` wide. `measure` is given a range of `text` by
 // its offsets, so text of mixed runs (a label's sans and mono, `labelRunLines`) measures
-// each range in its own run's font.
+// each range in its own run's font, and any text a cut inserts (an ellipsis) before or
+// after it, in the font of the run it adjoins and kerned against it, so a cut line is
+// measured as it is drawn.
 function textKindLines(
   text: string,
   kind: TextKind,
   room: number,
-  measure: (start: number, end: number) => number,
+  measure: (start: number, end: number, inserted?: {before?: string; after?: string}) => number,
   options?: {balance?: boolean; lines?: number},
 ): string[]
 
@@ -249,21 +251,24 @@ measures with a generated table instead of counting characters:
   loaded, so PNG baselines and layouts don't depend on timing.
 - Characters the bundled fonts don't have (CJK, Thai, emoji: `fonts.py` keeps
   Latin and the punctuation and symbols the product draws) are drawn in the
-  system's fallback font, whose widths no table can know. The measure gives each
-  one a fallback advance by its class: a wide character (East Asian Wide or
-  Fullwidth, or an emoji presented as one) 1.25 em, any other the font's widest
-  advance, each a constant. Both are at least as wide as the system fonts draw
-  them, so a label with them may leave slack but never runs past its card. The
-  width test's corpus includes such labels (`Deploy 🚀 target`, a CJK name, a
-  Thai word), and checks that the measure is never narrower than what fontkit
-  shapes with a common fallback font; the drawn-SVG-text check catches any
-  system font wider still.
+  system's fallback font, whose widths no table can know. Before a picture is
+  laid out, the kit finds them in its labels, waits for the fonts that draw them
+  (`document.fonts.load` with those characters), and measures each run of them
+  on a canvas in the SVG text's own font stack. The layout then runs once with
+  those widths, so nothing is drawn twice. Where nothing can measure them (Node
+  tests, a worker without `OffscreenCanvas`), each takes a fallback width by its
+  class: 1.25 em for a wide character (East Asian Wide or Fullwidth, or an emoji
+  presented as one), else the font's widest advance. The width test's corpus
+  includes such labels (`Deploy 🚀 target`, a CJK name, a Thai word), and the
+  drawn-SVG-text check holds them to their cards in the browser.
 - Size: Projector Sans has about 5,400 kerning pairs per weight (45 KB, 18 KB
   gzipped); Projector Mono has none (under 1 KB). Pairs could be stored by class
   to shrink it further.
-- A theme that sets another font family keeps the table's widths, which are
-  close for most sans fonts; measuring the theme's own font with canvas after
-  `document.fonts.ready` is an opt-in for hosts that need it.
+- SVG text is always drawn in Projector Sans and Projector Mono. The kit's SVG
+  text styles name the bundled faces themselves rather than the theme's
+  `font-family` tokens, so a host that sets its own fonts (the GitHub theme on a
+  pull request's Artifacts tab, the Copilot canvas theme) changes HTML text
+  only, and the table's widths stay the widths drawn.
 
 In the prototype, compact cards sized this way leave 6 to 8 px between every
 label and its expander (6 px is the designed gap; the rest is rounding to an
@@ -293,7 +298,7 @@ Every kit caller that counts characters today, and changes to widths:
   `constants.ts`).
 - Not the renderer checks' HTML measures: `measure/overflow.ts` reads drawn
   boxes and `measure/text-bounds.ts` drawn ink, so a mismatch between the table
-  and the font (a theme font, a feature the table missed) is caught in HTML.
+  and the font (a fallback font, a feature the table missed) is caught in HTML.
   They skip SVG (`text-bounds.ts` excludes it, and `overflow.ts` skips non-HTML
   elements and checks horizontal overflow only against the viewport), so the
   measuring change adds a check of drawn SVG text: each label's ink, from
@@ -341,8 +346,10 @@ In order, each a pull request of its own:
    wider than its whole line, so a necessary last resort passes and an avoidable
    split still fails. No API change.
 2. **Measuring** (0082): the generated table, `textWidth`, every caller above
-   moved off character counts, the drawn-SVG-text check, and graph baselines
-   regenerated.
+   moved off character counts, SVG text styles pinned to the bundled faces
+   (`graph.css`, `edge-labels.css` and the other SVG text rules, off
+   `--projections-font-family`), the fallback measurement that layout waits for,
+   the drawn-SVG-text check, and graph baselines regenerated.
 3. **Kinds** (0078): `textKindBreaks` and `textKindLines` replace `textBreaks`,
    `textSegments` and `wrapText` (kept as `name`-kind wrappers for one minor
    version); `BreakableText` becomes `DataText` (the old name kept as an alias)
@@ -419,5 +426,3 @@ could reasonably be read two ways.
 5. **Tinting a pattern's syntax** (groups, alternation, quantifiers muted
    against literals) helps read a long regex. It needs a parser too, and must
    stay muted inside a change's hue (0025).
-6. **Theme fonts.** Whether any host sets its own font family for pictures. If
-   none does, the canvas opt-in in 0082 can wait.

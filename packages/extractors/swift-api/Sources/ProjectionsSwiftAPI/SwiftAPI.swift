@@ -16,10 +16,11 @@ import ProjectionsExtractor
 /// a composition as an extractor.
 ///
 /// ```swift
+/// import ProjectionsExtractor
 /// import ProjectionsSwiftAPI
 ///
 /// // Declarations whose names start with an underscore are the package's own, though public.
-/// let underscored = Stage<Database>("underscored") { database in
+/// let underscored = Stage<SwiftAPI.Database>("underscored") { database in
 ///     SwiftAPI.retainSymbols(&database.graphs) { !SwiftAPI.declaredName($0).hasPrefix("_") }
 /// }
 /// SwiftAPI.run { try SwiftAPI.defaults($0).before(SwiftAPI.stageDeclarations, underscored) }

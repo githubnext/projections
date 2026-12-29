@@ -113,6 +113,13 @@ until the script writes it back through a method.
 A method given an ID no declaration has fails, so a misspelled ID can't pass
 silently.
 
+What a script writes is JSON: `None`, bools, `int`s of any size, finite
+`float`s, strings, lists and dicts with string keys, nested at most 48 deep. An
+added declaration's `data` is a dict. Anything else, such as a `struct`,
+`float("inf")` or a list that contains itself, fails at the script's line rather
+than being written differently. An ID is never shared: `add` and `relate` fail
+on one a declaration or relationship already has.
+
 ## What a script can't do
 
 A script is deterministic: the same script, inputs and revision give the same

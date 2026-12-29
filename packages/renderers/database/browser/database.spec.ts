@@ -1041,14 +1041,18 @@ for (const width of [1440, 390]) {
         const all = [...document.querySelectorAll<HTMLElement>('.database-table')]
         // Painted by z-index, then in document order.
         const rank = (card: HTMLElement) => (Number(getComputedStyle(card).zIndex) || 0) * all.length + all.indexOf(card)
+        // Where the drawing places each card (from the canvas's corner): the kept view's offset, a scroll or a host's
+        // resize moves the whole picture, not a card, so it never reads as a card leaving its place.
+        const corner = document.querySelector('.database-canvas')?.getBoundingClientRect() ?? {left: 0, top: 0}
         for (const card of all) {
           const opacity = Number(getComputedStyle(card).opacity)
           const box = card.getBoundingClientRect()
           if (opacity > 0.01) {
+            const [x, y] = [box.left - corner.left, box.top - corner.top]
             stack.push({
               id: card.dataset.entityId ?? '',
               order: rank(card),
-              box: {left: box.left, top: box.top, right: box.right, bottom: box.bottom},
+              box: {left: x, top: y, right: x + box.width, bottom: y + box.height},
             })
           }
           if (opacity < 0.99) continue

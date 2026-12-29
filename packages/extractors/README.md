@@ -28,7 +28,7 @@ first.
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di`, `nestjs-di` and `nestjs-routes`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
 | `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s and `rails-routes`'), and ActiveSupport's inflections, which the Laravel built-ins' support uses ([Ruby support](ruby-support/README.md)) |
-| `elixir-support/` | The reader for Elixir source that `phoenix-routes` and `ecto-schema` share ([Elixir support](elixir-support/README.md)) |
+| `elixir-support/` | Interim: the bridge that runs the Elixir built-ins' programs ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 
 Built-in extractors are deterministic: the same revision produces the same
@@ -120,7 +120,8 @@ verifies it on every use (see
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/ruby-sdk` | `sdk-ruby/lib`, the Ruby SDK's library, which the Ruby built-ins' programs require |
 | `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s and `rails-routes`', which use only Ruby's standard library and Prism), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
-| `helpers/java-programs` | The Java built-ins' programs (`projections-spring-di.jar`, first-party code only: the Java SDK, `projections-spring`, whose resources hold the helper's Java source the project's own JDK compiles, and the entry), built by `sdk-java/scripts/publish.mjs` and run with the project's own JDK |
+| `helpers/elixir-extractors` | `sdk-elixir`'s sources the Elixir built-ins' programs run with, which the machine's Elixir compiles in memory: the SDK's (`lib`), the programs (`cmd`) and the libraries' (`elixir/lib`, the reader of Elixir source, and `ecto/lib` and `phoenix/lib`, the built-ins'), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
+| `helpers/java-programs` | The Java built-ins' programs, first-party code only, built by `sdk-java/scripts/publish.mjs`: `projections-spring-di.jar` (the Java SDK, `projections-spring`, whose resources hold the helper's source, and the entry), run with the project's own JDK, and `projections-jpa-schema.jar` (the Java SDK, `jpa` and the entry), run with the machine's Java |
 | `helpers/node/extractor.mjs` | `typescript-support/dist/extractor.mjs` (one bundled file) |
 
 ## Runtime requirements
@@ -133,13 +134,14 @@ with an explicit error, never a fallback.
 Built-ins for a code ecosystem are moving, one at a time, to extractors in that
 ecosystem's language, on its SDK, including those that read source statically
 and need nothing today. From the release that moves one, it needs that
-ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`, Go
-1.24 or newer for `go-orm-schema`, a JDK 17 or newer for `jpa-schema`, and
-Node.js for `prisma-schema` (Node.js 20 or newer for `nestjs-routes`).
-Projections assumes the runtime is already there, on CI machines and dev boxes,
-and never installs it. A moved built-in that still only reads files still needs
-no `--trust`. It's a deliberate trade: a team customizes the extractor in the
-language it already writes
+ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`,
+Elixir 1.16 or newer for `ecto-schema` and `phoenix-routes`, Go 1.24 or newer
+for `go-orm-schema`, a JDK 17 or newer for `jpa-schema`, and Node.js for
+`prisma-schema` (Node.js 20 or newer for `nestjs-routes`). Projections assumes
+the runtime is already there, on CI machines and dev boxes, and never installs
+it. A moved built-in that still only reads files still needs no `--trust`. It's
+a deliberate trade: a team customizes the extractor in the language it already
+writes
 ([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 The table below says what each needs in this release.
 
@@ -157,6 +159,7 @@ The table below says what each needs in this release.
 | `aspire-app-model` | The .NET 10 runtime (no SDK) on `PATH`, outside the repository, which runs its prebuilt program, except at a revision without C#: it reads the AppHost's C# and project files as text and never builds or runs them, so it needs no `--trust` ([Aspire app model](aspire-app-model/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `django-schema` | Python with the project's Django, and Python 3.9 or newer on `PATH`, outside the repository, which runs its program ([Django](django-schema/README.md)) |
 | `django-migrations` | Python 3.9 or newer on `PATH`, outside the repository, which runs its program, except at a revision without migrations: it reads the migrations as text and never imports them or the project, so it needs no `--trust` ([Django migrations](django-migrations/README.md)). Before this release it needed nothing ([0092][0092]) |
+| `jpa-schema` | Java 17 or newer (a JDK or a JRE) on `PATH`, outside the repository, which runs its program, except for a snapshot: it reads the sources as text, so it needs no `--trust` ([JPA schema](jpa-schema/README.md), [Java support](java-support/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `spring-di` | A JDK 17+ with `javac`, which runs its prebuilt program and compiles the helper, and the project's Gradle or Maven (wrapper or on PATH); Spring Boot 3.0+ ([Spring](spring-di/README.md), [Java support](java-support/README.md)) |
 | `cargo-dependencies`, `nuget-dependencies`, `terraform-infrastructure`, `azure-what-if` | The ecosystem's tool when not importing a pre-exported model |
 | `swift-package-dependencies` | Nothing; a Swift toolchain only with `manifest: "dump-package"` ([Swift package dependencies](swift-package-dependencies/README.md)) |
@@ -164,7 +167,8 @@ The table below says what each needs in this release.
 | `python-dependencies` | Nothing: it reads `pyproject.toml` and the lockfile or requirements files, with no Python and no installs ([Python dependencies](python-dependencies/README.md)) |
 | `bundler-dependencies`, `go-dependencies`, `mix-dependencies` | Nothing: they read `Gemfile.lock`, `go.mod`, or `mix.lock` and `mix.exs`, with no Ruby, Go or Elixir and no network ([Bundler](bundler-dependencies/README.md), [Go](go-dependencies/README.md), [Mix](mix-dependencies/README.md)) |
 | `composer-dependencies` | Nothing: it reads every `composer.json` and the `composer.lock` beside it, with no PHP, Composer or network ([Composer](composer-dependencies/README.md)) |
-| `phoenix-routes`, `ecto-schema` | Nothing: they read the router, schema modules and migrations, with no Elixir, Mix or database ([Phoenix routes](phoenix-routes/README.md), [Ecto schema](ecto-schema/README.md)) |
+| `ecto-schema` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH` outside the repository, unless the revision has no Elixir sources or migrations. It reads them as text, never compiling or running the application, so it needs no `--trust`, Mix or database ([Ecto schema](ecto-schema/README.md)). It used to need nothing ([0092][0092]) |
+| `phoenix-routes` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH` outside the repository, unless the revision has no router to discover. It reads the router as text, never compiling the application, so it needs no `--trust`, Mix or dependencies ([Phoenix routes](phoenix-routes/README.md)). It used to need nothing ([0092][0092]) |
 | `nestjs-routes` | Node.js 20+: it reads the controllers' TypeScript source as files, with no TypeScript compiler, `node_modules` or `--trust` ([NestJS routes](nestjs-routes/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
 | `drizzle-schema` | Nothing. It reads committed drizzle-kit snapshots ([Drizzle schema](drizzle-schema/README.md)) |
@@ -180,22 +184,24 @@ The table below says what each needs in this release.
 `prisma-schema` parses Prisma schemas itself instead of using the project's
 `prisma` installation, a deliberate exception: Prisma has no stable public API
 for its schema ([Prisma](prisma-schema/README.md)). `jpa-schema` reads the JPA
-annotations of Java and Kotlin entity classes itself, without a JDK or a build
-([JPA schema](jpa-schema/README.md)). `rails-schema` and `rails-routes` read
-`db/schema.rb` (or `db/structure.sql`) and `config/routes.rb` themselves instead
-of booting the application, so every revision can be extracted without its gems
+annotations of Java and Kotlin entity classes itself, with its own Java program
+and no build ([JPA schema](jpa-schema/README.md)). `rails-schema` and
+`rails-routes` read `db/schema.rb` (or `db/structure.sql`) and
+`config/routes.rb` themselves instead of booting the application, so every
+revision can be extracted without its gems
 ([Rails schema](rails-schema/README.md),
-[Rails routes](rails-routes/README.md)). `phoenix-routes` and `ecto-schema` read
-a Phoenix router and Ecto schema modules and migrations the same way, instead of
-compiling the application with its dependencies
-([Phoenix routes](phoenix-routes/README.md),
-[Ecto schema](ecto-schema/README.md)). `nestjs-routes` reads a NestJS
-application's controllers' decorators the same way, with a TypeScript scanner of
-its own run in Node.js, instead of booting the application, which is the only
-place NestJS computes its routes ([NestJS routes](nestjs-routes/README.md)).
-`django-migrations` likewise reads a Django project's committed migrations
-itself, as text, replaying their operations without importing them, so it needs
-neither the project's environment nor trust, only the machine's Python
+[Rails routes](rails-routes/README.md)). `phoenix-routes` reads a Phoenix router
+as text too, with the machine's Elixir, instead of compiling the application
+with its dependencies ([Phoenix routes](phoenix-routes/README.md)), and
+`ecto-schema` reads Ecto schema modules and migrations the same way, never
+compiling the application ([Ecto schema](ecto-schema/README.md)).
+`nestjs-routes` reads a NestJS application's controllers' decorators the same
+way, with a TypeScript scanner of its own run in Node.js, instead of booting the
+application, which is the only place NestJS computes its routes
+([NestJS routes](nestjs-routes/README.md)). `django-migrations` likewise reads a
+Django project's committed migrations itself, as text, replaying their
+operations without importing them, so it needs neither the project's environment
+nor trust, only the machine's Python
 ([Django migrations](django-migrations/README.md)). `go-orm-schema` reads the
 struct tags of the models a Go application registers with xorm or GORM, without
 building it or running the ORM ([Go ORM schema](go-orm-schema/README.md)).

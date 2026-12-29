@@ -195,7 +195,7 @@ module GitHubNext
         # subject absent.
         def snapshot(request, path)
           extraction = begin
-            if request.subject_exists?(path)
+            if subject_path?(request, path)
               exported(Json.parse(request.read_text(path).delete_prefix("\uFEFF")))
             else
               {"protocolVersion" => 0, "schema" => DATABASE_SCHEMA, "entities" => [], "relationships" => []}
@@ -209,6 +209,21 @@ module GitHubNext
           extraction["metadata"]["authority"] = "pre-exported database schema"
           extraction["metadata"]["snapshot"] = path
           extraction
+        end
+
+        # Whether the subject's anchor `path`, a path an input names, exists at the revision `request` examines: read
+        # lexically, as the Rust SDK's `Context::subject_exists` reads it (`db/./schema.rb` is `db/schema.rb`, and a
+        # `..` may leave the project but never the repository), and recorded as the input names it.
+        def subject_path?(request, path)
+          begin
+            request.repository_path(path)
+          rescue ExtractorInputError
+            # Not an anchor at all: the SDK says why, in the words every SDK says it in.
+            request.subject_exists?(path)
+          end
+          exists = request.exists?(path)
+          request.subject_found(path, exists)
+          exists
         end
 
         # `value`, checked as an exported `database/v0` extraction's envelope.

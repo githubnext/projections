@@ -133,7 +133,7 @@ export const swiftImports = code =>
   [
     ...code.matchAll(
       new RegExp(
-        String.raw`^\s*((?:${ATTRIBUTE}\s+|(?:public|package|internal|fileprivate|private)\s+)*)import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?(\w+)`,
+        String.raw`(?:^|;)\s*((?:${ATTRIBUTE}\s+|(?:public|package|internal|fileprivate|private)\s+)*)import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?(\w+)`,
         'gmu',
       ),
     ),

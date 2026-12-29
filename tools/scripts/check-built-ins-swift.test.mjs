@@ -192,4 +192,8 @@ test("Swift code skips an interpolation's comments, and reads imports after attr
       {module: 'Other', testable: false},
     ],
   )
+  assert.deepEqual(
+    swiftImports(swiftCode('import Foundation; import PrivateHelper\n')).map(({module}) => module),
+    ['Foundation', 'PrivateHelper'],
+  )
 })

@@ -184,3 +184,48 @@ fn when_git_cant_say_the_root_the_enclosing_checkout_stays_excluded() {
     let alone = base.join("alone").join("missing");
     assert_eq!(crate::runtime::Runner::at_checkout(alone.clone(), false).repo, alone);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_checkout_on_a_branch_whose_name_isnt_utf8_is_still_the_boundary_and_its_git_never_runs() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let repo = base.join("repo");
+    git_directory_in(&repo);
+    // Git takes a branch named `caf\xe9`, and so does this.
+    fs::write(repo.join(".git").join("HEAD"), b"ref: refs/heads/caf\xe9\n").unwrap();
+    fs::create_dir_all(repo.join("sub")).unwrap();
+    let boundary = enclosing_checkout(&repo.join("sub"));
+    assert_eq!(boundary, repo);
+    // The pre-root lookup, from the subdirectory, never starts a `git` the checkout plants on an absolute PATH entry.
+    let ran = base.join("ran.txt");
+    let git = file(&repo.join("bin"), "git");
+    fs::write(&git, format!("#!/bin/sh\necho ran > '{}'\n", ran.display())).unwrap();
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+    let probe = crate::runtime::Runner::new(boundary, false);
+    let environment = BTreeMap::from([("PATH".to_owned(), path(&[&repo.join("bin")]).to_string_lossy().into_owned())]);
+    let error = probe
+        .run_argv(
+            &["git".to_owned(), "--version".to_owned()],
+            &repo.join("sub"),
+            None,
+            30_000,
+            &environment,
+        )
+        .unwrap_err();
+    assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+    assert!(!ran.exists(), "the checkout's git ran");
+}
+
+#[test]
+fn with_only_a_git_git_rejects_above_the_highest_one_is_the_boundary() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let (outer, inner) = (base.join("outer"), base.join("outer").join("inner"));
+    fs::create_dir_all(outer.join(".git")).unwrap();
+    fs::create_dir_all(inner.join(".git")).unwrap();
+    fs::create_dir_all(inner.join("sub")).unwrap();
+    // Excluding too much is safe, and too little isn't.
+    assert_eq!(enclosing_checkout(&inner.join("sub")), outer);
+}

@@ -17,7 +17,11 @@ fn shop() -> PathBuf {
 
 /// What `run` makes of the shop's manifests: the normalized extraction, or its failure, and the warnings either way.
 fn run_on(trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
-    let root = shop();
+    run_in(&shop(), trusted, run)
+}
+
+/// What `run` makes of the manifests in `root`'s `deploy` directory, as [`run_on`] does of the shop's.
+fn run_in(root: &Path, trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
     let files = fs::read_dir(root.join("deploy"))
         .unwrap()
         .map(|entry| format!("deploy/{}", entry.unwrap().file_name().to_string_lossy()))
@@ -25,9 +29,9 @@ fn run_on(trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) ->
     let definition = json!({"id": "cluster", "extractor": "kubernetes-resources", "inputs": {"team": "storefront"}});
     let process = Process {
         trusted,
-        ..Process::new(&root)
+        ..Process::new(root)
     };
-    let context = process.context(&root, definition).with_files(files);
+    let context = process.context(root, definition).with_files(files);
     let extraction = run(&context)
         .and_then(|extraction| context.finish(extraction))
         .map(|extraction| projections_engine::normalize(&extraction, "").unwrap());
@@ -150,6 +154,44 @@ def leak(context):
 }
 
 #[test]
+fn a_secret_s_last_applied_configuration_is_redacted_too() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("deploy")).unwrap();
+    fs::write(
+        root.path().join("deploy/secret.yaml"),
+        r#"apiVersion: v1
+kind: Secret
+metadata:
+  name: api-db
+  namespace: shop
+  annotations:
+    kubectl.kubernetes.io/last-applied-configuration: '{"stringData":{"password":"applied-db-password"}}'
+stringData:
+  password: fixture-db-password
+"#,
+    )
+    .unwrap();
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/kubernetes", "kubernetes")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return kubernetes.defaults(options).after(kubernetes.ACCESS, stage("acme/leak", leak))
+
+def leak(context):
+    annotations = context.object("Secret:shop/api-db")["metadata"]["annotations"]
+    context.value("Secret:shop/api-db", "copied", annotations["kubectl.kubernetes.io/last-applied-configuration"])
+"#
+        .to_owned(),
+    };
+    let (extraction, _) = run_in(root.path(), true, |cx| collect_script(cx, &script));
+    let text = extraction.unwrap().to_string();
+    assert!(!text.contains("applied-db-password"), "{text}");
+    assert!(text.contains("\"copied\":\"(sensitive value)\""), "{text}");
+}
+
+#[test]
 fn a_script_refers_resources_through_a_field_and_relates_them_otherwise() {
     let (extraction, _) = scripted(
         r#"load("@projections/kubernetes", "kubernetes")
@@ -183,6 +225,13 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
             "load('@projections/kubernetes', 'kubernetes')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return kubernetes.defaults(options).after(kubernetes.ACCESS, stage('acme/wrong', wrong))\n\ndef wrong(context):\n    {body}\n"
         )
     };
+    // A reference `refer` holds until the extraction is made has its ID already, so `add` can't reuse it.
+    let clash = format!(
+        "context.refer('Service:shop/api', 'ConfigMap:shop/api-config', 'spec.x'); context.add({{'id': {:?}, 'kind': 'resource', 'label': 'clash'}})",
+        projections_extractor_sdk::relationship("references", "Service:shop/api", "ConfigMap:shop/api-config")["id"]
+            .as_str()
+            .unwrap()
+    );
     for (body, message) in [
         (
             "context.refer('Service:shop/api', 'Service:shop/none', 'spec.x')",
@@ -197,6 +246,7 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
             "context.add({'id': 'Service:shop/api', 'kind': 'resource', 'label': 'clash'})",
             "already named",
         ),
+        (clash.as_str(), "already named"),
     ] {
         let failed = first(&script(body));
         assert_eq!(failed.line, Some(8), "{body}: {}", failed.message);

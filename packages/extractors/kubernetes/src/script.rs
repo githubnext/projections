@@ -11,7 +11,7 @@ use crate::pipeline::{
     Pipeline, STAGE_ACCESS, STAGE_NAMESPACES, STAGE_NETWORKING, STAGE_SCALING, STAGE_WORKLOADS, Stage, access, namespaces, networking,
     scaling, workloads,
 };
-use crate::values::SENSITIVE;
+use crate::values::{LAST_APPLIED, SENSITIVE};
 use crate::{Options, collect, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, Diagnostic, relationship};
@@ -203,13 +203,9 @@ fn known<'c>(cluster: &'c Cluster, id: &str) -> anyhow::Result<&'c Resource> {
         .ok_or_else(|| anyhow!("No resource is named {id:?}"))
 }
 
-/// Whether an item, a resource or a relationship, already has the ID `id`: they share one namespace.
-fn taken(cluster: &Cluster, id: &str) -> bool {
-    cluster.resources.iter().any(|resource| resource.id() == id) || cluster.relationships.iter().any(|r| r["id"] == id)
-}
-
-/// The object a resource was read from, as a script reads it: a Secret's `data` and `stringData` values read
-/// [`SENSITIVE`], since the built-in never copies them and a script can't either.
+/// The object a resource was read from, as a script reads it: a Secret's `data` and `stringData` values, and the
+/// `kubectl.kubernetes.io/last-applied-configuration` annotation that can hold a copy of them, read [`SENSITIVE`], since
+/// the built-in never copies them and a script can't either.
 fn readable(resource: &Resource) -> Json {
     let Some(object) = &resource.object else {
         return json!({});
@@ -220,6 +216,12 @@ fn readable(resource: &Resource) -> Json {
             if let Some(entries) = value.get_mut(field).and_then(Json::as_object_mut) {
                 entries.values_mut().for_each(|entry| *entry = json!(SENSITIVE));
             }
+        }
+        if let Some(applied) = value
+            .pointer_mut("/metadata/annotations")
+            .and_then(|annotations| annotations.get_mut(LAST_APPLIED))
+        {
+            *applied = json!(SENSITIVE);
         }
     }
     value
@@ -353,7 +355,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
             }
         }
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
-        if taken(host.cluster, &id) {
+        if host.cluster.taken(&id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
         }
         let mut all = match fields.remove("evidence") {
@@ -421,7 +423,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         known(host.cluster, target)?;
         let mut related = relationship(kind, source, target);
         let id = related["id"].as_str().unwrap_or_default().to_owned();
-        if taken(host.cluster, &id) {
+        if host.cluster.taken(&id) {
             bail!("{source:?} is already related to {target:?} by {kind:?}, or an item is named {id:?}");
         }
         related["confidence"] = json!(projections_extractor_starlark::DERIVED);

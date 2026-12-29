@@ -191,6 +191,44 @@ defmodule Projections.Ecto.OutputTest do
     assert first == "inputs.paths must stay inside the project, and `lib/../../shared` leaves it"
   end
 
+  # Making a link on Windows can need a privilege the run lacks; the failure doesn't depend on the system.
+  @tag skip: match?({:win32, _}, :os.type()) && "links need a privilege on Windows"
+  test "a source or migration that is a link fails the extraction, as the runner's copy leaves it out",
+       %{tmp_dir: scratch} do
+    elsewhere = Path.join(scratch, "elsewhere")
+
+    write(
+      elsewhere,
+      "order.ex",
+      ~s(defmodule Shop.Order do\n  use Ecto.Schema\n  schema "orders" do\n  end\nend\n)
+    )
+
+    # The links name files outside the repository by absolute path: none is left behind in it.
+    on_exit(fn -> File.rm_rf!(scratch) end)
+
+    for linked <- ["lib/shop/order.ex", "priv/repo/migrations/20250102000000_create_orders.exs"] do
+      # The revision holds the file as a link; the runner's copy with no links in it leaves it out.
+      revision = Path.join(scratch, "revision-#{Path.basename(linked)}")
+      copy = Path.join(scratch, "copy-#{Path.basename(linked)}")
+
+      write(
+        copy,
+        "lib/shop/user.ex",
+        ~s(defmodule Shop.User do\n  use Ecto.Schema\n  schema "users" do\n  end\nend\n)
+      )
+
+      File.cp_r!(copy, revision)
+      File.mkdir_p!(Path.dirname(Path.join(revision, linked)))
+      File.ln_s!(Path.join(elsewhere, "order.ex"), Path.join(revision, linked))
+
+      {status, written, _logged} = run(revision, %{}, copy)
+      assert status != 0
+      %{"failure" => %{"summary" => summary, "first" => %{"message" => first}}} = written
+      assert summary =~ "An Elixir source can't be read"
+      assert first == "Not a regular file: #{linked}"
+    end
+  end
+
   defp write(root, path, text) do
     path = Path.join(root, path)
     File.mkdir_p!(Path.dirname(path))
@@ -232,15 +270,21 @@ defmodule Projections.Ecto.OutputTest do
       else: assert(File.read!(file) == actual, "#{file} differs:\n#{actual}")
   end
 
-  # The built-in run as its process is, on `root`: its status, what it wrote and its log.
-  defp run(root, inputs) do
+  # The built-in run as its process is, on `root` (read from `copy`, when given): its status, what it wrote and its log.
+  defp run(root, inputs, copy \\ nil) do
     request = Testing.fixture_request(root, id: "database", inputs: inputs)
+    # The runner's copy with no links in it, when it isn't the fixture itself.
+    json =
+      if copy,
+        do: put_in(request.json, ["repository", "linkFree", "root"], copy),
+        else: request.json
+
     {:ok, stdout} = StringIO.open("")
 
     {status, logged} =
       with_io(:stderr, fn ->
         Projections.Ecto.run(&Projections.Ecto.defaults/1,
-          stdin: request.json |> JSON.encode!() |> IO.iodata_to_binary(),
+          stdin: json |> JSON.encode!() |> IO.iodata_to_binary(),
           stdout: stdout,
           halt: false
         )

@@ -180,6 +180,13 @@ test("an Elixir library's stages each have a factory, and only its options modul
   assert.match(findings.factories[0], /stage_more has no exported factory/u)
   assert.deepEqual(findings.options.length, 1)
   assert.match(findings.options[0], /more\.ex:5 reads the definition's inputs/u)
+  // A literal with a character outside the Basic Multilingual Plane keeps every later offset, so a read after it is found.
+  const astral = repository({
+    ...files,
+    [`${library}/lib/projections/shop/more.ex`]:
+      'defmodule Projections.Shop.More do\n  @moduledoc "More 🙂"\n\n  def tables(request), do: Projections.Request.inputs(request)\nend\n',
+  })
+  assert.match(stageFindings(astral, library).options[0] ?? '', /more\.ex:4 reads the definition's inputs/u)
 })
 
 test('Elixir code is read without its comments and literals, and a module is public unless its @moduledoc is false', () => {
@@ -187,6 +194,7 @@ test('Elixir code is read without its comments and literals, and a module is pub
   assert.doesNotMatch(code, /Projections|# |"/u)
   assert.match(code, /\?#/u)
   assert.equal(code.split('\n').length, 6)
+  assert.equal(elixirCode('x = "🙂"\ny').length, 'x = "🙂"\ny'.length)
   assert.deepEqual(elixirModules('defmodule A do\n  @moduledoc false\n  defmodule B do\n    @moduledoc "B."\n  end\nend\n'), [
     {name: 'A', public: false},
     {name: 'A.B', public: true},

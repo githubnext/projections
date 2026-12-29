@@ -6,7 +6,7 @@
 const sigilClose = {'(': ')', '[': ']', '{': '}', '<': '>', '"': '"', "'": "'", '|': '|', '/': '/'}
 
 /** `text` blanked to spaces, its newlines kept. */
-const blank = text => text.replaceAll(/[^\n]/gu, ' ')
+const blank = text => text.replaceAll(/[^\n]/gu, character => ' '.repeat(character.length))
 
 /**
  * The index past a literal opening at `at` with `quote` (a heredoc's three), escapes skipped. An interpolation's code is

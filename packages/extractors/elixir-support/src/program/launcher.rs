@@ -87,14 +87,26 @@ fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
         .any(|file| repositories.iter().any(|repository| file.starts_with(repository)))
 }
 
-/// Every file named `program` (on Windows, `program.bat`, the script Elixir installs, or `program.exe`) in the
-/// directories of `path`, in order, a relative directory found from `base`.
-fn on_path(program: &str, path: Option<&str>, base: &Path) -> Vec<PathBuf> {
-    let names: Vec<String> = if cfg!(windows) {
-        vec![format!("{program}.bat"), format!("{program}.exe")]
+/// The extensions a program's name takes on Windows, in the order Windows tries them (`PATHEXT`, which the program runs
+/// with, pinned to them): `elixir.bat` and `erl.exe` are found as `elixir.bat` and `erl.exe` run them.
+pub const WINDOWS_EXTENSIONS: [&str; 4] = [".COM", ".EXE", ".BAT", ".CMD"];
+
+/// The names `program` is found by: on Windows, with each of [`WINDOWS_EXTENSIONS`], in order; elsewhere, its own.
+fn names(program: &str, windows: bool) -> Vec<String> {
+    if windows {
+        WINDOWS_EXTENSIONS
+            .iter()
+            .map(|extension| format!("{program}{}", extension.to_lowercase()))
+            .collect()
     } else {
         vec![program.to_owned()]
-    };
+    }
+}
+
+/// Every file of `program`'s [`names`] in the directories of `path`, in order (each directory's in the names' order), a
+/// relative directory found from `base`.
+fn on_path(program: &str, path: Option<&str>, base: &Path) -> Vec<PathBuf> {
+    let names = names(program, cfg!(windows));
     let Some(path) = path else {
         return Vec::new();
     };
@@ -226,6 +238,12 @@ mod tests {
         let path = std::env::join_paths([shared]).unwrap();
         let error = search_path_from(&["erl", "git"], path.to_str(), &[repository], &base).unwrap_err();
         assert!(format!("{error:#}").contains("on PATH only inside the repository"), "{error:#}");
+    }
+
+    #[test]
+    fn on_windows_a_program_is_found_with_each_extension_in_the_order_windows_tries_them() {
+        assert_eq!(names("erl", true), ["erl.com", "erl.exe", "erl.bat", "erl.cmd"]);
+        assert_eq!(names("erl", false), ["erl"]);
     }
 
     #[test]

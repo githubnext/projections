@@ -123,7 +123,8 @@ module GitHubNext
           # `expr`'s line of the file being read: every statement it holds, however many lines it spans, gives that line
           # as its evidence. How a house helper says which Rails routes it draws.
           def expand(expr, ruby)
-            run(Routes.parsed(ruby, @source).map { |statement| at_line(statement, expr.line) })
+            # Placed at `expr`'s line, then frozen through and through again, as a routes file's statements are.
+            run(Ractor.make_shareable(Routes.parsed(ruby, @source).map { |statement| at_line(statement, expr.line) }))
           end
 
           private

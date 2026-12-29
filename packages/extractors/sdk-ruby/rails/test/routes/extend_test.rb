@@ -201,6 +201,30 @@ class RoutesExtendTest < Minitest::Test
     assert_equal 4, refused
   end
 
+  # Code a method expands is placed at its line and frozen as a routes file's is: a method it calls can't change the
+  # call's arguments or block in place, so the next expansion gives it the call as written.
+  def test_code_a_method_expands_gives_the_methods_it_calls_frozen_calls
+    sizes = []
+    refused = 0
+    dsl = Routes::Dsl.rails
+      .define("api_version") do |_mapper, _expr, call, _options|
+        sizes << call.args.length
+        call.args << call.args.first
+      rescue FrozenError
+        refused += 1
+      end
+      .define("versioned") { |mapper, expr, _call, _options| 2.times { mapper.expand(expr, 'api_version "v1"') } }
+    source = %(Rails.application.routes.draw do
+  versioned
+end
+)
+    application = Routes::Application.new(root: "", path: "config/routes.rb", source:, api_only: false,
+                                          inflections: GitHubNext::Projections::Rails::Inflections.new, read: ->(_) {})
+    Routes.evaluated(application, dsl)
+    assert_equal [1, 1], sizes
+    assert_equal 2, refused
+  end
+
   # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
   # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
   def test_a_helper_is_called_with_the_call_and_its_options

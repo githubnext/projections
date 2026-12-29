@@ -88,8 +88,9 @@ permissions it needs:
 2. **comment** (`pull-requests: write`, `actions: read` to read the compared
    run, and `contents: read` to load the workflow's own actions) creates or
    updates the one sticky comment, linking the comparison artifact, or deletes
-   it when every projection was compared and none changed. If an extraction is
-   unavailable at the base or was not produced at the head, the comment stays
+   it when every projection was compared and none changed. A projection neither
+   side produced isn't compared and doesn't keep the comment. If an extraction
+   is unavailable at the base or was not produced at the head, the comment stays
    visible and identifies the missing side.
 
 So the workflow that runs the Action must run on `push` to the base branch as
@@ -116,7 +117,8 @@ any order. The comment always shows the best of their comparisons, in one order:
 
 A comparison writes the comment only when the comment, which records its own
 comparison's rank in a hidden line, doesn't show a better one. When the best
-comparison compared every projection and none changed, it deletes the comment. A
+comparison compared every projection and none changed, it deletes the comment (a
+projection neither side produced isn't compared and doesn't keep it). A
 comparison also leaves the comment alone when GitHub already has something newer
 than what it compared, whose own comparison decides: a newer run or attempt of
 the pull request that uploaded an artifact, or a base artifact newer than any it

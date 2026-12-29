@@ -20,14 +20,11 @@ defmodule Projections.Phoenix.Names do
   @spec underscore(String.t()) :: String.t()
   def underscore(name) do
     chars = String.to_charlist(name)
+    # Each character beside the one before it and the one after it, in one pass.
+    neighbors = Enum.zip([chars, [nil | chars], Enum.drop(chars, 1) ++ [nil]])
 
-    chars
-    |> Enum.with_index()
-    |> Enum.reduce("", fn {c, index}, out ->
+    Enum.reduce(neighbors, "", fn {c, previous, next}, out ->
       if upper?(c) do
-        previous = if index > 0, do: Enum.at(chars, index - 1)
-        next = Enum.at(chars, index + 1)
-
         boundary =
           (previous != nil and (lower?(previous) or digit?(previous))) or
             (previous != nil and upper?(previous) and next != nil and lower?(next))

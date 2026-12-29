@@ -53,12 +53,12 @@ function witnesses(element: Element, held: readonly Element[]): () => number[] {
 function holdsStill(element: HTMLElement, held: readonly Element[], height: number, margin: number): boolean {
   const read = witnesses(element, held)
   const before = read()
-  // Its own style attribute, whole, so each declaration comes back as it was, `!important` included.
-  const kept = element.getAttribute('style')
-  Object.assign(element.style, {height: `${height}px`, boxSizing: 'border-box', marginBlockEnd: `${margin}px`})
+  // Drawn as the glide would draw it, by an animation, so what overrides one (an `!important` margin) counts here too.
+  const drawn = {height: `${height}px`, boxSizing: 'border-box', marginBlockEnd: `${margin}px`}
+  const probe = element.animate([drawn, drawn], {duration: 1, fill: 'both'})
+  probe.pause()
   const during = read()
-  if (kept === null) element.removeAttribute('style')
-  else element.setAttribute('style', kept)
+  probe.cancel()
   return before.every((top, index) => Math.abs(top - (during[index] ?? top)) <= frameGlideSteadyPx)
 }
 
@@ -87,12 +87,16 @@ export function frameGlides(items: readonly GlideItem<Element>[], tables: readon
     const {next, collapses} = adjoining(key)
     const start = next && collapses ? Number.parseFloat(getComputedStyle(next).marginBlockStart) || 0 : undefined
     const held = items.filter(item => item.key !== key && key.contains(item.key))
+    // Only what both views draw sets how short it may be (one that arrives fades in where the frame has grown to), and
+    // only what holds no block of its own: a list taller for the rows arriving in it is no row drawn taller.
+    const holders = new Set(held.map(item => item.parent))
+    const kept = held.filter(item => item.was !== undefined && !holders.has(item.key))
     // Never shorter than reaches the foot of each block in it both views draw, as it glides (one the new view draws
     // taller starts taller where it was), above its bottom border.
     const border = Number.parseFloat(style.borderBlockEndWidth) || 0
     const heights = mixes.map(mix => {
       const top = now.y + (was.y - now.y) * (1 - mix)
-      const feet = held.map(item => item.now.y + item.now.height + ((item.was ?? item.now).y - item.now.y) * (1 - mix))
+      const feet = kept.map(item => item.now.y + item.now.height + ((item.was ?? item.now).y - item.now.y) * (1 - mix))
       const eased = now.height + (was.height - now.height) * (1 - mix)
       return Math.max(eased, ...feet.map(foot => foot - top + border * scale)) / scale
     })

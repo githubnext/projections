@@ -2,7 +2,9 @@
 // its text rewraps (glide-rewrap.ts) still shows its old wrap: what shows of the block is that copy, not the block,
 // which waits hidden for the turn. The next glide measures the block where the copy is, as the copy is, and takes the
 // copy away, drawing the block from there itself.
-import type {GlideBox} from '../scope-glide.js'
+import {viewChangeAnimationId} from '@githubnext/projections-renderer-sdk/presentation'
+import type {GlideBox, GlideItem} from '../scope-glide.js'
+import {glideMixes} from '../glide-reveal.js'
 import {glideGhostAttribute} from '../constants/glide-ghosts.js'
 import {textLines} from './glide-rewrap.js'
 
@@ -10,6 +12,8 @@ import {textLines} from './glide-rewrap.js'
 export const oldWrapCopies = new WeakMap<Element, Element>()
 /** The copies in `oldWrapCopies`: what a glide that replaces theirs takes away. */
 const copies = new WeakSet<Element>()
+/** How present each block measured where its old wrap showed was drawn: where the next glide fades it on from. */
+const resumed = new WeakMap<Element, number>()
 
 /** Remembers `copy` as the old wrap of `block`, drawn leaving. */
 export function rememberOldWrap(block: Element, copy: Element): void {
@@ -52,7 +56,31 @@ export function measureOldWraps(
       else lines.delete(block)
     }
     opacities.set(element, shown)
+    resumed.set(element, shown)
   }
+}
+
+/**
+ * The animations that fade each block among `items` measured where its old wrap showed (`measureOldWraps`) on from as
+ * present as that copy was to its own opacity over a glide `duration` ms long, as far through as the glide is at each of
+ * its frames: but for one drawn again (`redrawn`), whose own copy is drawn that present.
+ */
+export function resumeAnimations(
+  items: readonly GlideItem<Element>[],
+  redrawn: (element: Element) => boolean,
+  duration: number,
+): Animation[] {
+  const mixes = glideMixes(duration)
+  const last = Math.max(1, mixes.length - 1)
+  return items.flatMap(({key}) => {
+    const shown = resumed.get(key)
+    if (shown === undefined) return []
+    resumed.delete(key)
+    if (redrawn(key)) return []
+    const own = Number(getComputedStyle(key).opacity)
+    const keyframes = mixes.map((mix, index) => ({offset: index / last, opacity: own * (shown + (1 - shown) * mix)}))
+    return [key.animate(keyframes, {duration, id: viewChangeAnimationId})]
+  })
 }
 
 /** Takes away the copies of old wraps under `root` that a glide drew: the glide that replaces it draws their blocks. */

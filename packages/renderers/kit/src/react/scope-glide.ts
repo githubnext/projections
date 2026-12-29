@@ -16,7 +16,7 @@ import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {frameGlideAnimations, frameGlides} from './frame-glide.js'
-import {dropOldWraps, measureOldWraps} from './glide-interrupt.js'
+import {dropOldWraps, measureOldWraps, resumeAnimations} from './glide-interrupt.js'
 import {paintAnimations, repaints} from './glide-paint.js'
 import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
 import {
@@ -238,7 +238,9 @@ export function playGlide(root: Element, captured: GlideCapture): void {
     redrawn,
   )
   if (!ghosts.length) layer.remove()
-  if (!steps.length && !ghosts.length && !easedFrames.length && !repainted.length) return
+  // A block drawn where its old wrap showed, as a switch reverses, fades on from there, though it may not move.
+  const resumes = resumeAnimations(planned, element => rewrapped.includes(element), duration)
+  if ([steps, ghosts, easedFrames, repainted, resumes].every(list => !list.length)) return
   const animations: Animation[] = []
   for (const {element, frames} of ghosts) {
     const {x: sx, y: sy} = drawnScale(root)
@@ -298,6 +300,7 @@ export function playGlide(root: Element, captured: GlideCapture): void {
   animations.push(...tableClipAnimations(tables, planned, duration))
   animations.push(...frameGlideAnimations(easedFrames, duration))
   animations.push(...paintAnimations(repainted, duration))
+  animations.push(...resumes)
   if (!animations.length) return
   // Until every animation it started, what it draws leaving included, has finished or been cancelled (stopped,
   // replaced or dropped), so no hold outlives the glide.

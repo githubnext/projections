@@ -13,15 +13,19 @@ import type {HostMessage} from '@githubnext/projections-renderer-sdk/protocol'
 import {useScopeGlide} from '../src/react/shell/scope-glide.js'
 import {layoutFit} from '../src/react/layout-fit.js'
 import {inkBoxes} from '../src/react/glide-ink.js'
+import {glideMovers} from '../src/react/glide-covers.js'
+import {ownViewChangeAttribute} from '@githubnext/projections-renderer-sdk/presentation'
 
 declare global {
   var scopeCover: {
-    render: (scoped: boolean, far?: number, bare?: boolean) => void
+    render: (scoped: boolean, far?: number, bare?: boolean | 'own') => void
     send: (message: HostMessage) => void
     /** Where an element draws its marks, as the glide's covers measure it (`inkBoxes`). */
     ink: (element: Element) => {x: number; y: number; width: number; height: number} | undefined
     /** The parts it draws, leaving out `apart` and what it holds, which go their own way. */
     parts: (element: Element, apart?: Element) => {x: number; y: number; width: number; height: number}[]
+    /** How wide each part of what `held` draws covers, as the glide's movers do, held still in `holder`. */
+    moverWidths: (holder: Element, held: Element) => number[]
   }
 }
 
@@ -128,17 +132,23 @@ function LosingNote({scoped}: {scoped: boolean}) {
   )
 }
 
-function View({scoped, far, bare}: {scoped: boolean; far: number; bare: boolean}) {
+function View({scoped, far, bare}: {scoped: boolean; far: number; bare: boolean | 'own'}) {
   const page = useRef<HTMLDivElement>(null)
   useScopeGlide(page, client, scoped ? {} : undefined, {reducedMotion: false}, true)
   // Only a row the new scope paints another color: nothing moves, arrives or leaves.
-  if (bare) {
+  if (bare !== false) {
     return h(
       'div',
       {ref: page, className: 'page'},
       h(
         'div',
-        {className: 'row', 'data-entity-id': 'solo', style: {background: scoped ? 'rgb(10, 20, 30)' : 'rgb(200, 200, 200)'}},
+        {
+          className: 'row',
+          'data-entity-id': 'solo',
+          // Asked to, a row that moves itself: its change, its color included, is its own.
+          ...(bare === 'own' ? {[ownViewChangeAttribute]: ''} : {}),
+          style: {background: scoped ? 'rgb(10, 20, 30)' : 'rgb(200, 200, 200)'},
+        },
         'Solo',
       ),
     )
@@ -161,6 +171,8 @@ function View({scoped, far, bare}: {scoped: boolean; far: number; bare: boolean}
         row('third'),
         // Last in the card, and taller in All, so it reaches past where the card was as the switch starts.
         h('li', {key: 'grower', className: 'row grower', 'data-entity-id': 'grower', 'data-tall': scoped ? undefined : ''}, 'Row grower'),
+        // Only in All, after it: the card grows to hold it.
+        ...(scoped ? [] : [row('tail')]),
       ),
     ),
     // A second card just after the first, whose start margin collapses with the first's end margin.
@@ -214,7 +226,7 @@ if (!container) throw new Error('The page has no #root')
 const root = createRoot(container)
 flushSync(() => root.render(h(View, {scoped: false, far: 0, bare: false})))
 globalThis.scopeCover = {
-  render: (scoped, far = 0, bare = false) => flushSync(() => root.render(h(View, {scoped, far, bare}))),
+  render: (scoped, far = 0, bare: boolean | 'own' = false) => flushSync(() => root.render(h(View, {scoped, far, bare}))),
   send(message) {
     for (const listener of listeners) listener(message)
   },
@@ -224,4 +236,17 @@ globalThis.scopeCover = {
       () => false,
       each => each === apart,
     ).parts(element),
+  moverWidths(holder, held) {
+    const box = (element: Element) => {
+      const {x, y, width, height} = element.getBoundingClientRect()
+      return {x, y, width, height}
+    }
+    const items = [
+      {key: holder, was: box(holder), now: box(holder)},
+      {key: held, parent: holder, was: box(held), now: box(held)},
+    ]
+    return glideMovers(items)
+      .filter(mover => mover.key === held)
+      .map(mover => mover.path.box.width)
+  },
 }

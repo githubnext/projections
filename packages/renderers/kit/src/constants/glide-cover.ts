@@ -22,3 +22,5 @@ export const glideCoverSteps = 8
 export const glideRewrapFade = 0.25
 /** How far, CSS px, a block may move while a kit frame is measured at an eased height and still be where it was: rounding. */
 export const frameGlideSteadyPx = 0.5
+/** How far, CSS px, past the page a mark nothing clips can reach, as the bounds of where it shows: further than any page. */
+export const glideUnclippedReachPx = 1e9

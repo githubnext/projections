@@ -22,12 +22,14 @@ export interface Repaint {
 
 /**
  * The blocks among `items` that both views draw and that the new view paints another background color than the old
- * view did (`backgrounds`).
+ * view did (`backgrounds`), but for a block that moves itself.
  */
 export function repaints(items: readonly GlideItem<Element>[], backgrounds: ReadonlyMap<Element, string>): Repaint[] {
-  return items.flatMap(({key, was}) => {
-    const old = was && backgrounds.get(key)
-    if (!old) return []
+  return items.flatMap(({key, was, own}) => {
+    // A block that moves itself (`ownViewChange`) draws its own change, its color included.
+    if (own || !was) return []
+    const old = backgrounds.get(key)
+    if (old === undefined) return []
     const now = getComputedStyle(key).backgroundColor
     if (now === old) return []
     else return [{block: key, old, now}]

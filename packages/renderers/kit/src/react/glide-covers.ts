@@ -4,7 +4,7 @@ import type {Point} from '../edge-arrows.js'
 import type {GlideBox, GlideItem, GlideStep} from '../scope-glide.js'
 import {bandClips, denseMixes, glideStarts, shownBands, type BandClip, type GlidePath} from '../glide-cover.js'
 import {glideCoverSlackPx, glideCoverSteps} from '../constants/glide-cover.js'
-import {inkBoxes} from './glide-ink.js'
+import {clipBounds, inkBoxes, within as shownWithin} from './glide-ink.js'
 import {glideLeastMovePx} from '../constants.js'
 
 /**
@@ -60,6 +60,7 @@ export function glideMovers(items: readonly GlideItem<Element>[], late: (element
     return own !== undefined && held !== undefined && travels({x: own.x - held.x, y: own.y - held.y})
   }
   const {ink, parts} = inkBoxes(late, apart)
+  const shows = clipBounds()
   const movers: Mover[] = []
   const listed = new Map<Element, GlidePath>()
   for (const item of items) {
@@ -73,7 +74,11 @@ export function glideMovers(items: readonly GlideItem<Element>[], late: (element
       carrier !== undefined && !travels({x: start.x - carrier.offset.x, y: start.y - carrier.offset.y}) && within(box, carrier.box)
     listed.set(item.key, {box, offset: start})
     // Each part of what it draws covers on its own: one box around them all would cover the gaps between them too.
-    for (const part of parts(item.key)) movers.push({key: item.key, carrier: item.parent, rigid, path: {box: part, offset: start}})
+    // As far as what clips it around it shows it.
+    for (const part of parts(item.key)) {
+      const shown = shownWithin(part, shows(item.key.parentElement))
+      if (shown) movers.push({key: item.key, carrier: item.parent, rigid, path: {box: shown, offset: start}})
+    }
   }
   return movers
 }

@@ -69,7 +69,7 @@ test.beforeEach(async ({page}) => {
 })
 
 /** Switches to the Changes scope (`scoped`) or All with the frame clock held: the glide is drawn, then waits. */
-async function switchHeld(page: Page, scoped: boolean, far = 0, bare = false): Promise<void> {
+async function switchHeld(page: Page, scoped: boolean, far = 0, bare: boolean | 'own' = false): Promise<void> {
   await page.evaluate(
     ([to, notes, only]) => {
       globalThis.holdFrames = true
@@ -190,7 +190,7 @@ test('no run of text is drawn over another at any moment of a switch, either way
   await switchHeld(page, true)
   const leaving = await readGlide(page)
   // The rows the list drops; the card below it drops one of its own.
-  const ghosts = leaving[0]?.rows.filter(row => row.ghost && !['extra', 'pinned-extra'].includes(row.id)) ?? []
+  const ghosts = leaving[0]?.rows.filter(row => row.ghost && !['extra', 'pinned-extra', 'tail'].includes(row.id)) ?? []
   expect(
     ghosts.map(row => row.id),
     'the rows only All draws are drawn leaving',
@@ -473,4 +473,88 @@ test('a switch reversed before a rewrapping note turns draws the note from where
     }),
   )
   expect(missing.slice(0, 6)).toEqual([])
+})
+
+test('a card that gains a last row starts as tall as it was, and one with an important margin moves nothing after it', async ({page}) => {
+  const read = () =>
+    page.evaluate(() => ({
+      next: document.querySelector('.page [data-entity-id="next"]')?.getBoundingClientRect().top ?? Number.NaN,
+      card: document.querySelector('.page > .card')?.getBoundingClientRect().bottom ?? Number.NaN,
+      grower: document.querySelector('.page [data-entity-id="grower"]')?.getBoundingClientRect().bottom ?? Number.NaN,
+    }))
+  const started = async (scoped: boolean) => {
+    const was = await read()
+    await switchHeld(page, scoped)
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) {
+        animation.pause()
+        animation.currentTime = 0
+      }
+    })
+    const now = await read()
+    await page.evaluate(() => {
+      for (const animation of document.getAnimations()) animation.finish()
+      globalThis.holdFrames = false
+    })
+    return {next: now.next - was.next, card: now.card - Math.max(was.card, now.grower)}
+  }
+  await started(true)
+  // Switching to All, the card gains rows and, last, one only All draws: it starts at its foot as it was, or as far as
+  // the last row both draw, taller in All, reaches.
+  expect(Math.abs((await started(false)).card), "the card's foot, switching to All").toBeLessThan(slack)
+  // An important end margin, which a glide's animation can't move: the card isn't eased, so nothing after it moves.
+  await page.evaluate(() => {
+    const card = document.querySelector('.page > .card')
+    if (card instanceof HTMLElement) card.style.setProperty('margin-block-end', '12px', 'important')
+  })
+  for (const scoped of [true, false]) {
+    expect(Math.abs((await started(scoped)).next), `the next card, switching to ${scoped ? 'Changes' : 'All'}`).toBeLessThan(slack)
+  }
+})
+
+test('what a clipping cell cuts off covers nothing, and a block that moves itself keeps its own color change', async ({page}) => {
+  const widths = await page.evaluate(() => {
+    const cell = document.createElement('div')
+    cell.style.cssText = 'width: 100px; overflow: hidden; white-space: nowrap; font: 16px monospace'
+    const span = document.createElement('span')
+    span.textContent = 'a_value_far_wider_than_the_cell_it_sits_in'
+    cell.append(span)
+    document.body.append(cell)
+    return globalThis.scopeCover.moverWidths(cell, span)
+  })
+  expect(widths.length, 'the value covers').toBeGreaterThan(0)
+  for (const width of widths) expect(width, 'only as wide as its cell shows it').toBeLessThanOrEqual(100)
+
+  await page.evaluate(() => globalThis.scopeCover.render(false, 0, 'own'))
+  await switchHeld(page, true, 0, 'own')
+  const painted = await page.evaluate(() => document.querySelector('[data-entity-id="solo"]')?.getAnimations().length)
+  expect(painted, 'no blend the kit draws over its own').toBe(0)
+})
+
+test('a switch reversed while a note fades from its old wrap draws the note from as present as it was', async ({page}) => {
+  await switchHeld(page, true)
+  // Partway through the old wraps' fade, before the turn: the switch is reversed there.
+  const shown = await page.evaluate(() => {
+    const animations = document.getAnimations()
+    const duration = Math.max(...animations.map(animation => Number(animation.effect?.getComputedTiming().duration ?? 0)))
+    const copy = [...document.querySelectorAll('[data-projections-glide-ghosts] p.note')].find(note => note.textContent.includes('alpha'))
+    for (const animation of animations) animation.pause()
+    for (let at = 0; at <= duration; at += duration / 200) {
+      for (const animation of animations) animation.currentTime = at
+      const opacity = copy ? Number(getComputedStyle(copy).opacity) : 1
+      if (opacity < 0.7) return opacity
+    }
+    return 1
+  })
+  expect(shown, 'the old wrap fading').toBeLessThan(0.7)
+  await switchHeld(page, false)
+  const opacity = await page.evaluate(() => {
+    const note = [...document.querySelectorAll('.page > p.note')].find(each => each.textContent.includes('alpha'))
+    for (const animation of document.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 0
+    }
+    return note ? Number(getComputedStyle(note).opacity) : Number.NaN
+  })
+  expect(Math.abs(opacity - shown), 'as present as its old wrap was').toBeLessThan(0.05)
 })

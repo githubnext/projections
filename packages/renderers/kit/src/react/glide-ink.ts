@@ -2,6 +2,7 @@
 // covers only what it draws, not the whole of its box.
 import type {GlideBox} from '../scope-glide.js'
 import {glideElementLimit} from '../constants/glide-blocks.js'
+import {glideUnclippedReachPx} from '../constants/glide-cover.js'
 
 /** A box spanning both of two boxes (either may be absent). */
 function span(a: GlideBox | undefined, b: GlideBox | undefined): GlideBox | undefined {
@@ -117,3 +118,49 @@ export function inkBoxes(late: (element: Element) => boolean, apart: (element: E
     },
   }
 }
+
+/** As far as a mark can show where nothing clips it: all the page, and further. */
+const unclipped: GlideBox = {
+  x: -glideUnclippedReachPx,
+  y: -glideUnclippedReachPx,
+  width: 2 * glideUnclippedReachPx,
+  height: 2 * glideUnclippedReachPx,
+}
+
+/** The box an element clips what it holds to, on each axis it clips: undefined for one that clips nothing. */
+function clipOfOwn(element: Element): GlideBox | undefined {
+  const style = getComputedStyle(element)
+  const [across, down] = [style.overflowX !== 'visible', style.overflowY !== 'visible']
+  if ((!across && !down) || style.display === 'contents') return undefined
+  const own = boxOf(element)
+  if (!own) return {x: 0, y: 0, width: 0, height: 0}
+  return {
+    x: across ? own.x : unclipped.x,
+    y: down ? own.y : unclipped.y,
+    width: across ? own.width : unclipped.width,
+    height: down ? own.height : unclipped.height,
+  }
+}
+
+/**
+ * Where on screen whatever an element holds can show, through every element around it that clips what overflows it, on
+ * each axis it clips: each measured once. A mark drawn past that shows nothing, so covers nothing.
+ */
+export function clipBounds(): (element: Element | null) => GlideBox {
+  const known = new Map<Element, GlideBox>()
+  const bounds = (element: Element | null): GlideBox => {
+    if (!element) return unclipped
+    const had = known.get(element)
+    if (had) return had
+    const outer = bounds(element.parentElement)
+    const limit = clipOfOwn(element)
+    let shown = outer
+    if (limit) shown = inside(outer, limit) ?? {...limit, width: 0, height: 0}
+    known.set(element, shown)
+    return shown
+  }
+  return bounds
+}
+
+/** The part of `box` inside `bounds`: undefined when none is. */
+export const within = (box: GlideBox, bounds: GlideBox) => inside(box, bounds)

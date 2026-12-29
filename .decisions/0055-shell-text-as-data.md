@@ -93,18 +93,20 @@ in a summary.
     run's trust, because under `--trust` the repository already runs its own
     code ([0016](0016-like-a-test-runner.md),
     [0098](0098-programs-need-trust-per-input.md)). Without `--trust` (built-in
-    extractors, `projections doctor` and explore, the runner's own `git`), on
-    every platform it is never found in a relative directory on `PATH`, the
-    examined repository, the revision's workspace or the directory it runs in,
-    and it starts by its absolute path or not at all; `doctor` asks an
-    interpreter its version from the temporary directory and never starts a
-    batch file. Under `--trust` (custom commands, `prepare` steps, renderer
-    builds) it is the plain `PATH` search, so an in-repository `.venv/bin` or
-    `node_modules/.bin` on `PATH` is found, but never the implicit working
-    directory. On Windows a bare name (`elixir`, `npm`) is found either way with
-    its extension, in a pinned order (`.com`, `.exe`, `.bat`, `.cmd`), never in
-    a relative directory. A batch file runs through Rust's own spawning, which
-    starts it with the system's `cmd.exe` and escapes each argument for it, with
+    extractors, `projections doctor` and explore, the runner's own `git` and
+    container engine), on every platform it is never found in a relative
+    directory on `PATH`, the examined repository, the revision's workspace or
+    the directory it runs in, and it starts by its absolute path or not at all;
+    `doctor` asks an interpreter its version from the temporary directory and
+    never starts a batch file. Under `--trust` (custom commands, `prepare`
+    steps, renderer builds) it is the plain `PATH` search, so an in-repository
+    `.venv/bin` or `node_modules/.bin` on `PATH` is found, by its absolute path,
+    but never in a relative or empty `PATH` entry, which would be the implicit
+    working directory. On Windows a bare name (`elixir`, `npm`) is found either
+    way with its extension, in a pinned order (`.com`, `.exe`, `.bat`, `.cmd`).
+    The runner's own `git` and container engine are found only as `.exe`, never
+    a batch file. A batch file runs through Rust's own spawning, which starts it
+    with the system's `cmd.exe` and escapes each argument for it, with
     `NoDefaultCurrentDirectoryInExePath` set and a `PATH` without relative
     directories (and without `--trust`, the repository's), so the bare commands
     it runs are never found in the working directory. Projections never builds

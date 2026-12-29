@@ -243,13 +243,13 @@ fn a_bare_python3_runs_python_when_python3_is_missing_or_python_2() {
     let (directory, environment) = launchers(&[("python", "3")]);
     let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
     assert_eq!(
-        *launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[])).unwrap(),
+        *launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[]), Path::new(".")).unwrap(),
         [python.clone(), "x.py".into()]
     );
     let (directory, environment) = launchers(&[("python3", "2"), ("python", "3")]);
     let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
     assert_eq!(
-        *launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[])).unwrap(),
+        *launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[]), Path::new(".")).unwrap(),
         [python, "x.py".into()]
     );
 }
@@ -259,17 +259,17 @@ fn the_name_as_written_comes_first_then_the_py_launcher() {
     let (directory, environment) = launchers(&[("python3", "3"), ("python", "3"), ("py", "3")]);
     let named = |name: &str| launcher(directory.path(), name).to_string_lossy().into_owned();
     assert_eq!(
-        *launch(&argv(&["python", "x.py"]), &environment, Finding::Untrusted(&[])).unwrap(),
+        *launch(&argv(&["python", "x.py"]), &environment, Finding::Untrusted(&[]), Path::new(".")).unwrap(),
         [named("python"), "x.py".into()]
     );
     assert_eq!(
-        *launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[])).unwrap(),
+        *launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[]), Path::new(".")).unwrap(),
         [named("python3"), "x.py".into()]
     );
     let (directory, environment) = launchers(&[("python", "2"), ("py", "3")]);
     let py = launcher(directory.path(), "py").to_string_lossy().into_owned();
     assert_eq!(
-        *launch(&argv(&["python", "x.py"]), &environment, Finding::Untrusted(&[])).unwrap(),
+        *launch(&argv(&["python", "x.py"]), &environment, Finding::Untrusted(&[]), Path::new(".")).unwrap(),
         [py, "-3".into(), "x.py".into()]
     );
 }
@@ -277,7 +277,7 @@ fn the_name_as_written_comes_first_then_the_py_launcher() {
 #[test]
 fn no_python_3_fails_with_what_was_tried() {
     let (_directory, environment) = launchers(&[("python", "2")]);
-    let error = launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[])).unwrap_err();
+    let error = launch(&argv(&["python3", "x.py"]), &environment, Finding::Untrusted(&[]), Path::new(".")).unwrap_err();
     assert!(format!("{error:#}").contains("none of python3, python or py -3"), "{error:#}");
 }
 
@@ -290,7 +290,10 @@ fn other_programs_and_paths_run_as_written() {
         argv(&["python3.12", "x.py"]),
     ] {
         assert!(
-            matches!(launch(&written, &environment, Finding::Untrusted(&[])).unwrap(), Cow::Borrowed(_)),
+            matches!(
+                launch(&written, &environment, Finding::Untrusted(&[]), Path::new(".")).unwrap(),
+                Cow::Borrowed(_)
+            ),
             "{written:?}"
         );
     }
@@ -339,7 +342,7 @@ fn a_python_shims_bare_commands_never_run_from_the_repository_or_the_working_dir
         &search_path,
         &probe_environment(&search_path),
         Finding::Untrusted(&[&repository]),
-        true,
+        Asking::Away,
     );
     let _ = std::fs::remove_file(working);
     assert_eq!(found, Some(vec![machine.join("python.bat").to_string_lossy().into_owned()]));
@@ -352,6 +355,8 @@ fn a_report_never_runs_a_batch_file_launcher() {
     let scratch = tempfile::tempdir().unwrap();
     let (repository, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
     let ran = scratch.path().join("ran.txt");
+    // The lookup finds nothing when an excluded directory can't be resolved, so the repository exists.
+    std::fs::create_dir_all(&repository).unwrap();
     planted(&machine, "python.bat", &ran);
     let search_path = std::env::join_paths([&machine]).unwrap();
     let shim = machine.join("python.bat").to_string_lossy().into_owned();
@@ -361,7 +366,7 @@ fn a_report_never_runs_a_batch_file_launcher() {
         &search_path,
         &probe_environment(&search_path),
         Finding::Untrusted(&[&repository]),
-        false,
+        Asking::Report,
     );
     assert_eq!(found, Some(vec![shim.clone()]));
     // And as it asks an interpreter's version (`version`): it has none to give.
@@ -378,7 +383,15 @@ fn launch_never_runs_an_interpreter_the_repository_plants() {
     planted(&repository.join("bin"), "python.bat", &ran);
     let search_path = std::env::join_paths([repository.join("bin")]).unwrap();
     let environment = probe_environment(&search_path);
-    assert!(launch(&argv(&["python", "x.py"]), &environment, Finding::Untrusted(&[&repository])).is_err());
+    assert!(
+        launch(
+            &argv(&["python", "x.py"]),
+            &environment,
+            Finding::Untrusted(&[&repository]),
+            Path::new(".")
+        )
+        .is_err()
+    );
     assert!(!ran.exists(), "the planted interpreter ran");
 }
 
@@ -394,7 +407,7 @@ fn a_cached_interpreter_is_used_again_only_while_it_stays_outside_the_repository
     let search_path = std::env::join_paths([&machine]).unwrap();
     let environment = probe_environment(&search_path);
     let excluded: [&Path; 1] = [&repository];
-    assert!(interpreter("python", &search_path, &environment, Finding::Untrusted(&excluded), true).is_some());
+    assert!(interpreter("python", &search_path, &environment, Finding::Untrusted(&excluded), Asking::Away).is_some());
     // The machine's directory becomes a junction into the repository: the cached interpreter is found there no more.
     std::fs::remove_dir_all(&machine).unwrap();
     let made = std::process::Command::new("cmd")
@@ -405,7 +418,7 @@ fn a_cached_interpreter_is_used_again_only_while_it_stays_outside_the_repository
         .unwrap();
     assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
     assert_eq!(
-        interpreter("python", &search_path, &environment, Finding::Untrusted(&excluded), true),
+        interpreter("python", &search_path, &environment, Finding::Untrusted(&excluded), Asking::Away),
         None
     );
     assert!(!ran.exists(), "the planted interpreter ran");
@@ -427,7 +440,7 @@ fn a_trusted_launch_runs_the_interpreter_of_the_repositorys_virtual_environment_
     }
     // Under --trust, where the repository already runs its own code, its activated `.venv` is the interpreter.
     let written = argv(&["python", "x.py"]);
-    let launched = launch(&written, &environment, Finding::Trusted).unwrap();
+    let launched = launch(&written, &environment, Finding::Trusted, Path::new(".")).unwrap();
     assert_eq!(*launched, [python.to_string_lossy().into_owned(), "x.py".into()]);
     // The runner starts it so: a trusted run of a bare `python` runs the `.venv` one.
     let runner = crate::runtime::Runner::new(repository.path().to_path_buf(), true);
@@ -436,7 +449,15 @@ fn a_trusted_launch_runs_the_interpreter_of_the_repositorys_virtual_environment_
         .unwrap();
     assert_eq!(output.stdout.trim(), "Python 3.12.0");
     // Without it, the repository's is never found.
-    assert!(launch(&argv(&["python", "x.py"]), &environment, Finding::Untrusted(&[repository.path()])).is_err());
+    assert!(
+        launch(
+            &argv(&["python", "x.py"]),
+            &environment,
+            Finding::Untrusted(&[repository.path()]),
+            Path::new(".")
+        )
+        .is_err()
+    );
 }
 
 #[cfg(unix)]
@@ -454,7 +475,13 @@ fn a_report_never_runs_an_interpreter_a_relative_path_entry_finds_where_the_cli_
     let checkout = tempfile::tempdir().unwrap();
     let environment = BTreeMap::from([("PATH".to_owned(), relative.to_string_lossy().into_owned())]);
     // As `projections doctor` finds a bare `python3` (`find`).
-    let found = interpreter("python3", &relative, &environment, Finding::Untrusted(&[checkout.path()]), false);
+    let found = interpreter(
+        "python3",
+        &relative,
+        &environment,
+        Finding::Untrusted(&[checkout.path()]),
+        Asking::Report,
+    );
     assert_eq!(found, None);
     // Nor does it ask one named relatively for its version.
     let named = format!("{}/python3", relative.to_string_lossy());

@@ -111,7 +111,22 @@ fn outside(file: &Path, roots: &[PathBuf]) -> bool {
     };
     [file, directory, &resolved, &resolved_directory]
         .iter()
-        .all(|path| !roots.iter().any(|root| path.starts_with(root)))
+        .all(|path| !roots.iter().any(|root| within(path, root, cfg!(windows))))
+}
+
+/// Whether `path` is `root` or inside it, component by component: on `windows`, whose file names ignore case, without
+/// regard to case, so `C:\REPO\bin` is inside `C:\repo`.
+fn within(path: &Path, root: &Path, windows: bool) -> bool {
+    if !windows {
+        return path.starts_with(root);
+    }
+    let folded = |path: &Path| -> Vec<String> {
+        path.components()
+            .map(|component| component.as_os_str().to_string_lossy().to_lowercase())
+            .collect()
+    };
+    let (path, root) = (folded(path), folded(root));
+    path.len() >= root.len() && path[..root.len()] == root[..]
 }
 
 /// Whether Rust would start another file than `file`, an absolute path: for one that doesn't end in `.exe`, Rust first
@@ -138,8 +153,9 @@ pub(crate) enum Finding<'a> {
     /// workspace, the directory it runs in), and by its absolute path, so the repository can't choose what runs.
     Untrusted(&'a [&'a Path]),
     /// Under `--trust`, where the repository already runs its own code: the plain `PATH` search, so an in-repository
-    /// `.venv/bin` or `node_modules/.bin` on `PATH` is found, but never the directory it runs in unless `PATH` names it.
-    /// On Windows a bare name is found with [`WINDOWS_EXTENSIONS`], never in a relative directory, by its absolute path.
+    /// `.venv/bin` or `node_modules/.bin` on `PATH` is found, by its absolute path, but never in a relative directory on
+    /// `PATH`, an empty one included, which the system's lookup reads as the directory the process runs in. On Windows a
+    /// bare name is found with [`WINDOWS_EXTENSIONS`].
     Trusted,
 }
 
@@ -160,20 +176,15 @@ fn on_path(program: &str, windows: bool) -> bool {
 }
 
 /// The program a process starts for `program`, which runs with the search path `path`, as `finding` allows
-/// ([`Finding`]): found on `path` ([`search`]) as an absolute path, failing, saying why, when no such file is there, so
-/// the system's own lookup never runs. Under `--trust`, only a bare name on Windows is found so; any other is as given,
-/// for the system's lookup, as before.
+/// ([`Finding`]): a name without a directory is found on `path` ([`search`]) as an absolute path, failing, saying why,
+/// when no such file is there, so the system's own lookup never runs. A path is as given.
 pub(crate) fn located(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_>) -> std::io::Result<String> {
     located_on(program, path, finding, cfg!(windows))
 }
 
 /// [`located`] as `windows` would, or not.
 fn located_on(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_>, windows: bool) -> std::io::Result<String> {
-    let searched = match finding {
-        Finding::Untrusted(_) => on_path(program, windows),
-        Finding::Trusted => windows && is_bare(program),
-    };
-    if !searched {
+    if !on_path(program, windows) {
         return Ok(program.to_owned());
     }
     let path = path.unwrap_or_default();
@@ -199,13 +210,22 @@ pub(crate) fn spawned(program: &str, path: &std::ffi::OsStr, excluded: &[&Path])
     search(program, path, cfg!(windows), Some(excluded))
 }
 
-/// [`search`] for a program a trusted process runs ([`Finding::Trusted`]): on Windows, a bare name with its extension,
-/// outside relative directories; anything else as the system's own lookup finds it.
+/// [`search`] for a program a trusted process runs ([`Finding::Trusted`]): outside relative directories, an empty one
+/// included, by its absolute path; on Windows a bare name with its extension.
 pub(crate) fn trusted(program: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
-    if cfg!(windows) && is_bare(program) {
-        search(program, path, true, Some(&[]))
-    } else {
-        search(program, path, cfg!(windows), None)
+    search(program, path, cfg!(windows), Some(&[]))
+}
+
+/// `argv` as it runs when it is the runner's `own` program (its `git`, a container engine): on `windows`, a bare name
+/// as the `.exe` it is installed as, so a batch file of the name, whose own commands the runner can't check, never
+/// runs in its place. Any other as it is.
+pub(in crate::runtime) fn own_program(argv: &[String], own: bool, windows: bool) -> std::borrow::Cow<'_, [String]> {
+    match argv.first() {
+        Some(program) if own && windows && is_bare(program) => std::iter::once(format!("{program}.exe"))
+            .chain(argv[1..].iter().cloned())
+            .collect::<Vec<_>>()
+            .into(),
+        _ => argv.into(),
     }
 }
 
@@ -270,7 +290,7 @@ fn batch_environment_on(
                     && directory.canonicalize().is_ok_and(|resolved| {
                         [directory.as_path(), resolved.as_path()]
                             .iter()
-                            .all(|path| !roots.iter().any(|root| path.starts_with(root)))
+                            .all(|path| !roots.iter().any(|root| within(path, root, windows)))
                     })
             })
             .collect(),

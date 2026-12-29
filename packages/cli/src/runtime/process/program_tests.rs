@@ -2,7 +2,7 @@
 //! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
 //! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{Finding, batch_environment_on, is_bare, located_on, resolve_bare, search};
+use super::{Finding, batch_environment_on, is_bare, located_on, own_program, resolve_bare, search, within};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -17,6 +17,38 @@ fn file(directory: &Path, name: &str) -> PathBuf {
 
 fn path(directories: &[&Path]) -> std::ffi::OsString {
     std::env::join_paths(directories).unwrap()
+}
+
+#[test]
+fn a_path_is_within_a_root_by_its_components_and_on_windows_regardless_of_case() {
+    let (root, inside, folded) = (Path::new("/srv/repo"), Path::new("/srv/repo/bin"), Path::new("/SRV/Repo/bin"));
+    assert!(within(inside, root, false));
+    assert!(!within(folded, root, false));
+    assert!(within(folded, root, true));
+    assert!(within(root, root, true));
+    // A sibling whose name starts with the root's isn't inside it.
+    assert!(!within(Path::new("/srv/repository/bin"), root, true));
+    assert!(!within(Path::new("/srv"), root, true));
+}
+
+#[test]
+fn the_runners_own_program_is_only_ever_its_exe_on_windows() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (first, second) = (scratch.path().join("first"), scratch.path().join("second"));
+    // A `git.cmd` earlier on PATH never runs in place of the `git.exe` after it.
+    file(&first, "git.cmd");
+    let installed = file(&second, "git.exe");
+    let argv = vec!["git".to_owned(), "status".to_owned()];
+    let own = own_program(&argv, true, true);
+    assert_eq!(*own, ["git.exe".to_owned(), "status".to_owned()]);
+    let environment = BTreeMap::from([("PATH".to_owned(), path(&[&first, &second]).to_string_lossy().into_owned())]);
+    let found = resolve_bare(&own, &environment, Finding::Untrusted(&[]), true).unwrap();
+    assert_eq!(*found, [installed.to_string_lossy().into_owned(), "status".to_owned()]);
+    // Elsewhere, and for a path, it is as given.
+    assert_eq!(*own_program(&argv, true, false), *argv);
+    assert_eq!(*own_program(&argv, false, true), *argv);
+    let named = vec!["C:/Git/bin/git".to_owned()];
+    assert_eq!(*own_program(&named, true, true), *named);
 }
 
 #[test]
@@ -139,20 +171,21 @@ fn a_program_in_the_repository_or_the_working_directory_is_never_found_and_never
         located_on("tool.cmd", Some(&search_path), Finding::Untrusted(&excluded), true).unwrap(),
         installed.to_string_lossy()
     );
-    // Under --trust, where the repository already runs its own code, the repository's own is found; elsewhere than
-    // Windows, and for a name with an extension, the argv is as given.
-    let in_repository = repository.join("bin").join("tool.exe").to_string_lossy().into_owned();
+    // Under --trust, where the repository already runs its own code, the repository's own is found, a name with an
+    // extension too, by its absolute path.
+    let in_repository = |name: &str| repository.join("bin").join(name).to_string_lossy().into_owned();
     assert_eq!(
         *resolve_bare(&argv, &environment(&search_path), Finding::Trusted, true).unwrap(),
-        [in_repository, "x".to_owned()]
-    );
-    assert_eq!(
-        *resolve_bare(&argv, &environment(&search_path), Finding::Trusted, false).unwrap(),
-        *argv
+        [in_repository("tool.exe"), "x".to_owned()]
     );
     assert_eq!(
         located_on("tool.cmd", Some(&search_path), Finding::Trusted, true).unwrap(),
-        "tool.cmd"
+        in_repository("tool.cmd")
+    );
+    // A path is as given.
+    assert_eq!(
+        located_on("bin/tool", Some(&search_path), Finding::Trusted, false).unwrap(),
+        "bin/tool"
     );
     // Never in a relative directory, even then.
     let error = located_on("tool", Some(&path(&[Path::new("bin")])), Finding::Trusted, true).unwrap_err();
@@ -440,4 +473,39 @@ fn a_bare_name_is_never_found_in_the_workspace_of_the_revision_it_runs_on() {
         .unwrap();
     assert!(status.success());
     assert_eq!(fs::read_to_string(&log).unwrap().trim(), "MACHINE");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_trusted_launch_never_runs_a_program_an_empty_path_entry_finds_where_it_runs() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
+    let ran = scratch.path().join("ran.txt");
+    for (directory, said) in [(&repository, "PLANTED"), (&machine, "MACHINE")] {
+        fs::create_dir_all(directory).unwrap();
+        let tool = directory.join("tool");
+        fs::write(
+            &tool,
+            format!("#!/bin/sh\n[ {said} = PLANTED ] && echo ran > '{}'\necho {said}\n", ran.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    // A leading, doubled and trailing `:` each name the directory the process runs in, the repository, which holds a
+    // `tool`; under --trust it is still never found there.
+    let path = format!(":{}::", machine.display());
+    let runner = crate::runtime::Runner::new(repository.clone(), true);
+    let environment = BTreeMap::from([("PATH".to_owned(), path.clone())]);
+    let output = runner
+        .run_argv(&["tool".to_owned()], &repository, None, 30_000, &environment)
+        .unwrap();
+    assert_eq!(output.stdout.trim(), "MACHINE");
+    let environment = BTreeMap::from([("PATH".to_owned(), "::".to_owned())]);
+    assert!(
+        runner
+            .run_argv(&["tool".to_owned()], &repository, None, 30_000, &environment)
+            .is_err()
+    );
+    assert!(!ran.exists(), "the planted tool ran");
 }

@@ -158,17 +158,24 @@ pub fn launches_python(program: &str) -> bool {
 /// Python 3 is usually `python3`, and on Windows, where it is usually `python`
 /// or `py`. As every program the runner starts, the interpreter is found as `finding` allows
 /// ([`crate::runtime::Finding`]): without `--trust`, never in the examined repository, the directory it runs in or a
-/// relative directory. Any other argv is returned as it is.
+/// relative directory. Each is asked its version where the command runs (`cwd`) under `--trust`, so a version manager
+/// selects the project's Python as it will for the command, and otherwise from the temporary directory, so it reads no
+/// version file the repository holds. Any other argv is returned as it is.
 pub(crate) fn launch<'a>(
     argv: &'a [String],
     environment: &BTreeMap<String, String>,
     finding: crate::runtime::Finding<'_>,
+    cwd: &Path,
 ) -> Result<Cow<'a, [String]>> {
     let Some(program) = argv.first().filter(|program| launches_python(program)) else {
         return Ok(Cow::Borrowed(argv));
     };
     let path = environment.get("PATH").map(OsString::from).unwrap_or_default();
-    let prefix = interpreter(program, &path, environment, finding, true).with_context(|| {
+    let asking = match finding {
+        crate::runtime::Finding::Trusted => Asking::In(cwd),
+        crate::runtime::Finding::Untrusted(_) => Asking::Away,
+    };
+    let prefix = interpreter(program, &path, environment, finding, asking).with_context(|| {
         format!(
             "{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; install Python 3 or name the interpreter by its path"
         )
@@ -190,7 +197,7 @@ pub fn find(program: &str, root: &Path) -> Option<Vec<String>> {
         &std::env::var_os("PATH")?,
         &own_environment(),
         crate::runtime::Finding::Untrusted(&[root]),
-        false,
+        Asking::Report,
     )
 }
 
@@ -202,27 +209,50 @@ fn own_environment() -> BTreeMap<String, String> {
         .collect()
 }
 
+/// Where a candidate interpreter is asked its version ([`reported_version`]).
+#[derive(Clone, Copy)]
+enum Asking<'a> {
+    /// From the temporary directory: the runner's probe without `--trust`, a batch-file launcher too, since the
+    /// extraction then runs it anyway.
+    Away,
+    /// From the temporary directory, for a report (`projections doctor`), which never starts a batch-file launcher: one
+    /// is taken as it is found.
+    Report,
+    /// Where the command runs, under `--trust`, so a version manager selects the project's Python as it will for it.
+    In(&'a Path),
+}
+
+impl Asking<'_> {
+    /// What tells one apart in the interpreter cache.
+    fn key(self) -> (bool, Option<PathBuf>) {
+        match self {
+            Asking::Away => (false, None),
+            Asking::Report => (true, None),
+            Asking::In(directory) => (false, Some(directory.to_path_buf())),
+        }
+    }
+}
+
 /// The argv prefix that runs Python 3 for `program` on `path`, found as `finding` allows, by its absolute path,
-/// remembered for the life of the process. Unless `batch`, a batch-file launcher is taken as it is found, without
-/// running it to ask its version.
+/// remembered for the life of the process. Each candidate is asked its version as `asking` says.
 fn interpreter(
     program: &str,
     path: &OsStr,
     environment: &BTreeMap<String, String>,
     finding: crate::runtime::Finding<'_>,
-    batch: bool,
+    asking: Asking<'_>,
 ) -> Option<Vec<String>> {
     let excluded = match finding {
         crate::runtime::Finding::Untrusted(excluded) => Some(excluded),
         crate::runtime::Finding::Trusted => None,
     };
-    type Found = Mutex<HashMap<(String, OsString, Option<Vec<PathBuf>>, bool), Option<Vec<String>>>>;
+    type Found = Mutex<HashMap<(String, OsString, Option<Vec<PathBuf>>, (bool, Option<PathBuf>)), Option<Vec<String>>>>;
     static FOUND: OnceLock<Found> = OnceLock::new();
     let key = (
         program.to_owned(),
         path.to_owned(),
         excluded.map(|excluded| excluded.iter().map(|path| path.to_path_buf()).collect()),
-        batch,
+        asking.key(),
     );
     let cached = FOUND
         .get_or_init(Found::default)
@@ -251,8 +281,11 @@ fn interpreter(
             let prefix: Vec<String> = std::iter::once(executable.to_string_lossy().into_owned())
                 .chain(argument.map(str::to_owned))
                 .collect();
-            let unasked = !batch && crate::runtime::runs_as_batch(&prefix[0]);
-            (unasked || is_python3(&prefix, environment, finding.excluded())).then_some(prefix)
+            match asking {
+                Asking::Report if crate::runtime::runs_as_batch(&prefix[0]) => Some(prefix),
+                Asking::In(directory) => is_python3(&prefix, environment, finding.excluded(), Some(directory)).then_some(prefix),
+                Asking::Away | Asking::Report => is_python3(&prefix, environment, finding.excluded(), None).then_some(prefix),
+            }
         });
     FOUND
         .get_or_init(Found::default)
@@ -267,8 +300,8 @@ fn interpreter(
 /// Microsoft Store's `python3` alias with no Python installed) or that runs
 /// past a few seconds doesn't count. A plain argument suits every launcher,
 /// including the batch-file shims of version managers.
-fn is_python3(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> bool {
-    reported_version(prefix, environment, excluded).is_some_and(|version| version.starts_with("Python 3."))
+fn is_python3(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path], directory: Option<&Path>) -> bool {
+    reported_version(prefix, environment, excluded, directory).is_some_and(|version| version.starts_with("Python 3."))
 }
 
 /// The version an interpreter `prefix` (as [`find`] returns it, or an interpreter's path) reports with this process's
@@ -285,7 +318,7 @@ pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
     if let Some(reported) = REPORTED.get_or_init(Reported::default).lock().expect("version lock").get(&key) {
         return reported.clone();
     }
-    let reported = reported_version(prefix, &own_environment(), excluded);
+    let reported = reported_version(prefix, &own_environment(), excluded, None);
     REPORTED
         .get_or_init(Reported::default)
         .lock()
@@ -295,19 +328,27 @@ pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
 }
 
 /// What `prefix --version` prints on stdout, trimmed, when it exits successfully within a few seconds; `None` for a
-/// `prefix` whose program isn't an absolute path, which every lookup here gives. It runs in the temporary directory,
-/// never the checkout, so a version manager's shim never reads the repository's version file (`.python-version`,
-/// `.tool-versions`), and a batch-file launcher (a `python.bat` shim) runs without that directory or one in `excluded`
-/// on its own search ([`crate::runtime::batch_environment`]).
-fn reported_version(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> Option<String> {
+/// `prefix` whose program isn't an absolute path, which every lookup here gives. It runs in `directory` (under `--trust`,
+/// where the command runs), else in the temporary directory, never the checkout, so a version manager's shim never
+/// reads the repository's version file (`.python-version`, `.tool-versions`); a batch-file launcher (a `python.bat`
+/// shim) runs without the temporary directory or one in `excluded` on its own search
+/// ([`crate::runtime::batch_environment`]).
+fn reported_version(
+    prefix: &[String],
+    environment: &BTreeMap<String, String>,
+    excluded: &[&Path],
+    directory: Option<&Path>,
+) -> Option<String> {
     if !Path::new(&prefix[0]).is_absolute() {
         return None;
     }
     let temporary = std::env::temp_dir();
     let mut excluded = excluded.to_vec();
-    excluded.push(&temporary);
+    if directory.is_none() {
+        excluded.push(&temporary);
+    }
     let Ok(mut child) = Command::new(&prefix[0])
-        .current_dir(&temporary)
+        .current_dir(directory.unwrap_or(&temporary))
         .args(&prefix[1..])
         .arg("--version")
         .env_clear()

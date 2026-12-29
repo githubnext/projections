@@ -97,6 +97,9 @@ impl Runner {
             .as_object_mut()
             .expect("request repository")
             .remove("checkout");
+        // The engine is the runner's own program, found as without trust whatever the run's trust, so a repository
+        // can't put its own `docker` on PATH and run on the host instead of in the container.
+        let bounds = super::process::Bounds { own: true, ..run.bounds };
         self.run_bounded(
             &[
                 engine.into(),
@@ -109,7 +112,7 @@ impl Runner {
             Some(&serde_json::to_string(&request)?),
             run.timeout,
             host_environment,
-            &run.bounds,
+            &bounds,
         )
     }
 }
@@ -451,5 +454,52 @@ mod tests {
         assert_eq!(container["ComSpec"], r"C:\Windows\cmd.exe");
         assert_eq!(container["LANG"], "C.UTF-8");
         assert_eq!(container["HOME"], "/tmp");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn under_trust_a_container_engine_the_revision_plants_on_path_is_never_started() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = tempfile::tempdir().unwrap();
+        let bin = root.path().join("node_modules").join(".bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        let ran = root.path().join("ran.txt");
+        std::fs::write(bin.join("docker"), format!("#!/bin/sh\necho ran > '{}'\n", ran.display())).unwrap();
+        std::fs::set_permissions(bin.join("docker"), std::fs::Permissions::from_mode(0o755)).unwrap();
+        let (request, environment) = (serde_json::json!({}), BTreeMap::new());
+        let run = super::ContainerRun {
+            argv: &["node".to_owned(), "extract.mjs".to_owned()],
+            root: root.path(),
+            program: root.path(),
+            project: "",
+            request: &request,
+            timeout: 1000,
+            environment: &environment,
+            selected: &[],
+            python: None,
+            node: None,
+            java: None,
+            bounds: super::super::process::Bounds {
+                stdout: 1024,
+                drain: 1024,
+                log: None,
+                memory: None,
+                running: None,
+                result: None,
+                workspace: Some(root.path()),
+                own: false,
+            },
+        };
+        let created = super::ProcessOutput {
+            stdout: "0123456789ab".to_owned(),
+            stderr: String::new(),
+            printed: None,
+        };
+        // A trusted run whose host PATH holds only the revision's own `docker`.
+        let runner = crate::runtime::Runner::new(root.path().to_owned(), true);
+        let host = BTreeMap::from([("PATH".to_owned(), bin.to_string_lossy().into_owned())]);
+        let error = runner.attach("docker", "projections-test", &run, &created, &host).unwrap_err();
+        assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+        assert!(!ran.exists(), "the planted engine ran");
     }
 }

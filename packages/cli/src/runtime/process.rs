@@ -180,7 +180,8 @@ impl Runner {
         // is found as without trust, even before the checkout's root is known.
         let excluded: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
         let finding = self.finding(&excluded, bounds.own);
-        let launched = crate::python::launch(argv, environment, finding)?;
+        let own = program::own_program(argv, bounds.own, cfg!(windows));
+        let launched = crate::python::launch(&own, environment, finding, cwd)?;
         let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
@@ -327,7 +328,7 @@ impl Runner {
         // As for an extractor ([`Runner::run_within`]).
         let excluded: [&Path; 3] = [&self.repo, workspace, cwd];
         let finding = self.finding(&excluded, false);
-        let launched = crate::python::launch(argv, environment, finding)?;
+        let launched = crate::python::launch(argv, environment, finding, cwd)?;
         let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,

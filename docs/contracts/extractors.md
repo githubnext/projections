@@ -221,20 +221,20 @@ only have `python` or `py`, while skipping a `python` that points to Python 2.
 Any other program is found on `PATH` by the run's trust. Under `--trust`, where
 the repository already runs its own code (custom commands, `prepare` steps,
 renderer builds), it is the plain `PATH` search, so an activated `.venv/bin` or
-`node_modules/.bin` in the repository is found, but never the directory the
-command runs in unless `PATH` names it. Without `--trust` (built-ins,
-`projections doctor`, the runner's own `git`), a name without a directory is
-found on every platform outside relative `PATH` directories, the examined
-repository, the revision's workspace and the command's directory, by its
-absolute path, or the command doesn't start. On Windows a bare name such as
-`npm` is found either way with `.com`, `.exe`, `.bat` and `.cmd` in that order,
-never in a relative directory. A bare `python3` or `python`'s interpreter is
-found the same way; `doctor` asks it its version from the temporary directory,
-and never runs a batch file. A batch file runs through Rust's spawning, which
-escapes each argument for `cmd.exe`, with `NoDefaultCurrentDirectoryInExePath`
-set and relative directories (and without trust, the repository's) left off its
-`PATH`. An explicit path like `.venv/bin/python` runs as written, and commands
-inside a container (`--isolation container`) always run as written.
+`node_modules/.bin` in the repository is found, by its absolute path, but never
+in a relative or empty `PATH` entry. Without `--trust` (built-ins,
+`projections doctor`, the runner's own `git` and container engine), a name
+without a directory is found on every platform outside relative `PATH`
+directories, the examined repository, the revision's workspace and the command's
+directory, by its absolute path, or the command doesn't start. On Windows a bare
+name such as `npm` is found either way with `.com`, `.exe`, `.bat` and `.cmd` in
+that order. A bare `python3` or `python`'s interpreter is found the same way;
+`doctor` asks it its version from the temporary directory, and never runs a
+batch file. A batch file runs through Rust's spawning, which escapes each
+argument for `cmd.exe`, with `NoDefaultCurrentDirectoryInExePath` set and
+relative directories (and without trust, the repository's) left off its `PATH`.
+An explicit path like `.venv/bin/python` runs as written, and commands inside a
+container (`--isolation container`) always run as written.
 
 Extractors may spawn child tools such as a language compiler. Those children
 remain under the extractor's supervision—a single process group on Unix or a Job

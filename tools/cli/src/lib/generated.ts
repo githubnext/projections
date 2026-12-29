@@ -54,7 +54,8 @@ export const generators: Generator[] = [
       'packages/extractors/catalog/**',
       'packages/extractors/sdk/src/**',
       'packages/extractors/sdk-go/extractor/**',
-      'packages/extractors/sdk-elixir/lib/**',
+      // The Elixir and Ruby SDKs' sources.
+      'packages/extractors/sdk-*/lib/**',
       'packages/cli/python/projections/**',
       'packages/extractors/sdk-php/src/**',
       'docs/setup/**',
@@ -166,6 +167,11 @@ export const generators: Generator[] = [
       'packages/extractors/sdk-php/src/Schema/*.php',
       'packages/extractors/sdk-php/src/Domains/*.php',
       'packages/extractors/sdk-php/src/Domains/*/*.php',
+      'packages/extractors/sdk-ruby/lib/githubnext/projections/contract.rb',
+      'packages/extractors/sdk-ruby/lib/githubnext/projections/token_weights.rb',
+      'packages/extractors/sdk-ruby/lib/githubnext/projections/schema.rb',
+      'packages/extractors/sdk-ruby/lib/githubnext/projections/domains.rb',
+      'packages/extractors/sdk-ruby/lib/githubnext/projections/domains/*.rb',
       'docs/contracts/extractors.md',
     ],
     // The contract's and the schemas' sources too: `tools fix --affected` plans once, before the schemas generator

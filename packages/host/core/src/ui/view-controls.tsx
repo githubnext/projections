@@ -24,6 +24,8 @@ import type {ViewKind} from '../view-model.js'
 import {rovingIndex} from '../keyboard.js'
 import {ToolbarPopover} from './toolbar-popover.js'
 import {closeOn, MoreContext} from './toolbar.js'
+import {useHostMessages} from './messages.js'
+import {formatHostMessage, hostWord, spokenAround} from '../messages.js'
 
 /**
  * The comparison modes' icons. None looks like a playback glyph (no triangles or paired bars): Animated is a
@@ -52,9 +54,10 @@ function ModeGroup({
   shape: ModeForm
   vertical: boolean
 } & Pick<ComponentProps<'div'>, 'onClick' | 'onPointerDown' | 'onKeyDownCapture'>) {
+  const words = useHostMessages()
   return (
     <SegmentedControl
-      aria-label="Comparison mode"
+      aria-label={words['mode.label']}
       value={p.mode}
       onValueChange={value => p.setMode(value as ComparisonMode)}
       {...handlers}
@@ -107,6 +110,7 @@ export function ModeSwitch({
   compact?: boolean
   menu?: boolean
 }) {
+  const words = useHostMessages()
   const fitted = compact ? 'icons' : 'labels'
   const shape = form ?? (menu ? 'menu' : fitted)
   const [open, setOpen] = useState(false)
@@ -118,7 +122,7 @@ export function ModeSwitch({
   if (shape !== 'menu') return <ModeGroup projection={p} options={options} shape={shape} vertical={false} />
   const current = options.find(option => option.value === p.mode) ?? options[0]!
   const {icon: Icon, name: iconName} = modeIcons[current.value]
-  const name = `Comparison mode: ${current.label}`
+  const name = formatHostMessage('mode.current', {mode: hostWord(current.label)}, words)
   // Arrow keys select as they move, by clicking the radio they focus; only a pointer click, Space or Enter closes the menu.
   const close = (event: MouseEvent<HTMLDivElement>) => {
     if (arrowing.current) return
@@ -127,7 +131,7 @@ export function ModeSwitch({
   return (
     <ToolbarPopover
       label={name}
-      title="Comparison mode"
+      title={words['mode.label']}
       className="ph-mode-menu"
       contentClassName="pj:w-48 pj:p-1"
       open={open}
@@ -173,10 +177,11 @@ export const zoomGroup = zoomControlGroup
  * slider). Renders nothing when the renderer declares none or has stopped.
  */
 export function ZoomControls({projection: p}: {projection: ProjectionController}) {
+  const words = useHostMessages()
   const controls = p.controls.filter(control => control.group === zoomGroup)
   if (!controls.length || p.rendererStatus === 'failed') return null
   return (
-    <div className="ph-zoom pj:flex pj:shrink-0 pj:items-center" role="group" aria-label="Zoom">
+    <div className="ph-zoom pj:flex pj:shrink-0 pj:items-center" role="group" aria-label={words['zoom.label']}>
       {controls.map(control => (
         <RendererControl key={control.id} projection={p} control={control} compact />
       ))}
@@ -209,10 +214,11 @@ export function ShowAs({
   labelledBy,
   className,
 }: ShowAsOptions & {labelledBy?: string; className?: string}) {
+  const words = useHostMessages()
   if (views.length < 2) return null
   return (
     <SegmentedControl
-      {...(labelledBy ? {'aria-labelledby': labelledBy} : {'aria-label': 'Show as'})}
+      {...(labelledBy ? {'aria-labelledby': labelledBy} : {'aria-label': words['view.show-as']})}
       value={view}
       onValueChange={value => onViewChange(value as ViewKind)}
       className={cn('ph-show-as pj:min-w-0 pj:max-w-full', className)}
@@ -252,9 +258,11 @@ export function ShowAsChip({
   onDismiss?: (() => void) | undefined
   className?: string
 }) {
+  const words = useHostMessages()
   if (view === 'renderer') return null
   const Icon = viewIcons[view]
   const label = viewName(view, undefined)
+  const [lead, trail] = spokenAround('view.showing', 'view', words)
   const chip =
     'ph-show-as-chip pj:inline-flex pj:h-8 pj:min-w-0 pj:shrink-0 pj:items-center pj:gap-1 pj:rounded-md pj:border pj:bg-background pj:pl-2 pj:text-xs pj:font-medium pj:text-foreground pj:shadow-xs pj:[&_svg]:size-3.5 pj:[&_svg]:shrink-0'
   if (!onDismiss) {
@@ -262,13 +270,14 @@ export function ShowAsChip({
       <span className={cn(chip, 'pj:pr-2', className)} data-view={view}>
         <Icon aria-hidden="true" className="pj:text-muted-foreground" />
         <span>
-          <span className="pj:sr-only">Showing </span>
+          {lead && <span className="pj:sr-only">{lead}</span>}
           {label}
+          {trail && <span className="pj:sr-only">{trail}</span>}
         </span>
       </span>
     )
   }
-  const name = `Showing ${label.toLowerCase()}; show the ${rendererTitle ?? 'renderer'}${rendererTitle ? ' renderer' : ''}`
+  const name = formatHostMessage('view.showing-return', {view, renderer: hostWord(rendererTitle ?? '')}, words)
   return (
     <button
       type="button"
@@ -307,10 +316,11 @@ export function VariedToggle({
   inline?: boolean
   className?: string
 }) {
+  const words = useHostMessages()
   const within = p.variation?.within ?? 0
   if (!p.comparing || within === 0) return null
   const label = `${within.toLocaleString()} varied within tolerance`
-  const hint = p.variedOnly ? 'Show every item' : 'Show only the items that varied within tolerance'
+  const hint = p.variedOnly ? words['filter.show-every-item'] : words['filter.varied-only']
   return (
     <button
       type="button"
@@ -340,9 +350,10 @@ export function RegeneratedToggle({
   inline?: boolean
   className?: string
 }) {
+  const words = useHostMessages()
   const regenerated = p.variation?.regenerated ?? 0
   if (!p.comparing || regenerated === 0) return null
-  const hint = p.regeneratedOnly ? 'Show every item' : 'Show only the items whose generated values were regenerated from the same inputs'
+  const hint = p.regeneratedOnly ? words['filter.show-every-item'] : words['filter.regenerated-only']
   return (
     <button
       type="button"
@@ -378,6 +389,7 @@ export function ViewSwitch({
   idPrefix?: string
   compact?: boolean
 }) {
+  const words = useHostMessages()
   const generated = useId()
   const prefix = idPrefix ?? generated
   const list = useRef<HTMLDivElement>(null)
@@ -396,7 +408,7 @@ export function ViewSwitch({
     <div
       ref={list}
       role="tablist"
-      aria-label="Presentation"
+      aria-label={words['view.presentation']}
       data-slot="tabs-list"
       data-variant="default"
       className="ph-tabs pj:inline-flex pj:h-8 pj:max-w-full pj:shrink-0 pj:items-center pj:gap-0.5 pj:overflow-x-auto pj:rounded-md pj:bg-muted pj:p-0.5 pj:text-muted-foreground"

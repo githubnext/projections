@@ -1854,6 +1854,12 @@ fn explore_points_a_django_or_python_project_at_its_distribution() {
         error.contains("Not adopting a deprecated built-in") && error.contains("githubnext-projections-django"),
         "{error}"
     );
+    // Nor swept when asked for by name: the sweep says what replaced it.
+    let error = fail(cli(root, &["explore", "--sweep", "-p", "django-schema"]));
+    assert!(
+        error.contains("django-schema isn't one explore proposes") && error.contains("githubnext-projections-django"),
+        "{error}"
+    );
 }
 
 /// A Python built-in's deprecated name still runs and says so once per process, in the ledger's words: on a fresh run,

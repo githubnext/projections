@@ -161,7 +161,7 @@ publishing is approved: every release attaches
 installs from the release or adds with Bundler's `git:` and `glob:`
 ([installing](../../packages/extractors/sdk-ruby/README.md#installing)). It
 depends on what Ruby installs alone, from Ruby 3.3
-([decision 0088](../../.decisions/0088-ruby-sdk-standard-library-alone.md)). The
-`ruby` gate builds and proves the gem on every change, and the release proof
+([why it is built this way](../../packages/extractors/sdk-ruby/README.md#why-it-is-built-this-way)).
+The `ruby` gate builds and proves the gem on every change, and the release proof
 does it again on the attached gem
 ([RubyGems publishing](../maintainers/rubygems-publishing.md)).

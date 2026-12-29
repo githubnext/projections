@@ -14,7 +14,7 @@ passes every tier of the
 (`.sdks/ruby.yaml`; the cases Ruby rules out are declared in
 [`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Every release attaches it
 as a gem ([installing](#installing)). Why it is built this way is
-[decision 0088](../../../.decisions/0088-ruby-sdk-standard-library-alone.md).
+[below](#why-it-is-built-this-way).
 
 ```ruby
 require "githubnext/projections"
@@ -148,6 +148,105 @@ The built-ins written in Ruby are here too: each one's program in [`cmd/`](cmd)
 publish to RubyGems, the CLI bundles them with this SDK and runs each program
 with the machine's Ruby
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+
+## Why it is built this way
+
+Every extractor SDK follows decision 0111: it depends on its language alone,
+generates its types with `tools/sdkgen`, and follows its language's idioms. What
+that means here:
+
+The Ruby extractor SDK is the gem `githubnext-projections`, the name the
+[proposal](../../../docs/design/proposals/extractor-sdks.md#per-ecosystem)
+settled. It needs Ruby 3.3 or later and depends on Ruby's standard library
+alone, `json` included. Its types are records over the JSON they read, generated
+by `tools/sdkgen`. Our build is its `Rakefile`, with the `rake` and `minitest`
+every Ruby installs. Its names follow Ruby's idioms where they differ from the
+other SDKs':
+
+- The gem's name is required as its path and its namespace, as the RubyGems
+  naming guide has a hyphenated name do: `require "githubnext/projections"` and
+  `GitHubNext::Projections`. A built-in's library is
+  `githubnext-projections-<ecosystem>`, required as
+  `githubnext/projections/<ecosystem>` (`GitHubNext::Projections::Rails`).
+- The process entry is `Projections.run`, given the extractor as a block, which
+  answers the extraction
+  ([0075](../../../.decisions/0075-run-and-extract-entry-names.md));
+  `Projections.fail` raises `ExtractorFailedError`, as `fail` raises in Ruby.
+- Members are the concept table's names in snake_case, a predicate ending in `?`
+  (`Request#trusted?`, `Request#subject_exists?`), keyword arguments for what is
+  optional (`request.run("bundle", ["exec", …], purpose:, chdir:)`), errors
+  named `…Error` under one `Error`, and constants in `SCREAMING_SNAKE_CASE`
+  (`Projections::PROTOCOL_VERSION`). The protocol's types are under
+  `Projections::Schema` and each domain's under `Projections::Domains`
+  (`Domains::Database.column(id, label, data)`).
+
+### Why
+
+- **Ruby 3.3.** It is the oldest Ruby still maintained upstream: 3.2 reached its
+  end of life in March 2026. It has `Data`, `ObjectSpace::WeakKeyMap` and
+  keyword shorthand. CI runs the SDK on 3.3, so nothing newer creeps in.
+- **The standard library alone.** Each SDK's core depends on its language's
+  standard library
+  ([the proposal](../../../docs/design/proposals/extractor-sdks.md#consumption-in-our-own-builds)),
+  so a team adds the gem and resolves nothing else, and Bundler never meets a
+  version of ours that clashes with theirs. Ruby's `json` refuses a member twice
+  from 2.13 (`allow_duplicate_key: false`); before that, Ruby 3.3's 2.7 sets
+  each member with `[]=`, which the SDK's object refuses a second time, so a
+  request is read as strictly as the Engine reads it on every Ruby it supports.
+- **Fiddle for reads.** A read of the revision opens each directory relative to
+  the one before it
+  ([0073](../../../.decisions/0073-reads-open-relative-to-each-directory.md)),
+  which Ruby's `File` can't: it follows every component but the last. Fiddle,
+  which every Ruby from 3.3 installs (a default gem, a bundled one from 3.5),
+  calls `openat` on Linux and macOS and `NtCreateFile` on Windows, as Python's
+  `ctypes` does for its SDK. The gem declares it, so Bundler resolves the copy
+  Ruby installed, and loads it only when an extractor reads a file.
+- **No Bundler in our build.** Our builds install packages only through the
+  committed registry ([0013](../../../.decisions/0013-committed-registry.md)),
+  which serves no RubyGems. The SDK and its tests need nothing outside Ruby's
+  own install.
+- **Records over JSON.** A record reads and writes the JSON it holds, so a
+  request is read leniently and written back exactly, members this SDK doesn't
+  know included, and normalization checks the JSON's shapes, so the SDK runs the
+  protocol cases a typed list rules out in .NET and Go. Ruby's own hashes, with
+  string or symbol keys, are extractions too: a Ruby extractor answers
+  `{entities: […]}` as readily as a record.
+- **`Kernel#system`.** Ruby raises for a program that fails only through
+  `system(…, exception: true)`, a `RuntimeError` whose message holds the
+  command. A failure's summary says how such a command ended
+  (`A command exited with exit code 3`), read from the message's fixed start,
+  never its command, as Python's says a `CalledProcessError`.
+- **The names.** A hyphen in a gem's name is a namespace in Ruby's convention
+  (`net-http-persistent` is `Net::HTTP::Persistent`), so the gem's name, its
+  require path and its module agree, and `Projections` alone never collides with
+  a team's own constant. A predicate ends in `?` and a block is how Ruby passes
+  the code a method runs. The owner left the names to Ruby's idiom, as for Java
+  ([0058](../../../.decisions/0058-java-sdk-jdk-alone.md)).
+
+### What follows
+
+- A Ruby built-in's library (`rails-routes`' and `rails-schema`'s, next) is a
+  gem in this SDK's directory, depending on the SDK and Ruby's standard library
+  alone.
+- An aggregate of errors can't be expressed in Ruby, so the conformance cases
+  that need one are declared gaps.
+- Until the gem is published, a team adds it from the release, with Bundler's
+  `git:` and `glob:`, or as the gem file attached to each release.
+
+### Rejected alternatives
+
+- A top-level `Projections` module, as Python's `projections`: a hyphenated gem
+  name is a namespace in Ruby, and a bare `Projections` may already be a team's
+  own constant.
+- Ruby 3.2: no longer maintained upstream.
+- Reading by path after checking each component with `lstat`: a directory
+  swapped for a link between the check and the open redirects the read.
+- `oj` or `multi_json`: a dependency for every team, where `json` reads strictly
+  enough on every supported Ruby.
+- RSpec, or Bundler for our build: gems from a registry our builds don't reach,
+  for tests `minitest` handles.
+- Method names without `?` or with Java's case (`trusted`, `subjectExists`):
+  they aren't Ruby's.
 
 ## Development
 

@@ -394,9 +394,12 @@ the SDK contract's shared messages, and every SDK runs the same cases
 those an extractor gives, as one set in byte order, and leaves a `missingInputs`
 that isn't an array of strings for the runner to report.
 
-Swift has no extractor SDK yet. Its `projections init` starter speaks the
-protocol directly: it decodes the request and encodes the extraction with
-Foundation, and lists the revision's files as `Request.files()` does.
+Swift's is the SwiftPM package `projections-swift`, with the library
+`ProjectionsExtractor` (`packages/extractors/sdk-swift`). Its
+`projections init --language swift` starter is a SwiftPM package that depends on
+it: on the copy the CLI bundles, which the runner names in
+`PROJECTIONS_SWIFT_SDK`, until the SDK's mirror repository publishes it
+([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
 
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and
@@ -426,7 +429,7 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` | `Request.subjectMatches()` | `Request.subjectMatches()` | `Request.subject_matches?()` | `Request::subjectMatches()` |
 | Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` |
 | The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` |
-| Write it, once | `result()` | `result()` | `run` | `Result`, `Write` | `Request.Write()` | `Request.write()` | `Request.encode()` | `Request.write()` | `Request::write()` |
+| Write it, once | `result()` | `result()` | `run` | `Result`, `Write` | `Request.Write()` | `Request.write()` | `Extractor.run()` | `Request.write()` | `Request::write()` |
 | Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `run`, `serve` | `Run` | `Extractor.Run()`, `Extractor.RunAsync()` | `Extractor.run()` | `Extractor.run()` | `Extractor.run()` | `Extractor::run()` |
 | The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` | `PROTOCOL_VERSION` | `protocolVersion` | `Contract.protocol_version()` | `PROTOCOL_VERSION` |
 | The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` | `DEFAULT_SCHEMA` | `defaultSchema` | `Contract.default_schema()` | `DEFAULT_SCHEMA` |

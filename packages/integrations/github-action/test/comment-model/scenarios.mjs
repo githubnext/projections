@@ -36,6 +36,8 @@ export const profiles = {
     reRunArtifacts: true,
     uploadOrder: true,
     baseWindow: true,
+    // Reports a projection neither side produced as `absent`, which earlier checkouts' indexes don't accept.
+    absent: true,
     completeness: baseCompleteness,
     notable: index =>
       Boolean(index.base.missing) || index.projections.some(projection => projection.notable || incomplete.has(projection.status)),

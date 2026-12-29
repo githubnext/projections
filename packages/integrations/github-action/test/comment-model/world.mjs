@@ -153,9 +153,10 @@ export function comparisonIndex(state, run, attempt, {expectedBase, profile, cha
   if (headError) p = {id: 'p', status: 'failed', notable: !baseError, message: 'p failed'}
   else if (baseError) p = {id: 'p', status: 'unavailable', notable: false}
   else if (isChanged) p = {id: 'p', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}}
-  // q at each side, as lib.mjs's projectionPlan reports it: missing at one side, or at neither (`absent`).
+  // q at each side, as lib.mjs's projectionPlan reports it: missing at one side, or at neither (`absent`, in checkouts
+  // whose profile says they report it; before, the head's gap alone, `not-produced`).
   let q = {id: 'q', status: 'unchanged', notable: false}
-  if (headGap && baseGap) q = {id: 'q', status: 'absent', notable: false}
+  if (headGap && baseGap && profile.absent) q = {id: 'q', status: 'absent', notable: false}
   else if (headGap) q = {id: 'q', status: 'not-produced', notable: false}
   else if (baseGap) q = {id: 'q', status: 'unavailable', notable: false}
   return {

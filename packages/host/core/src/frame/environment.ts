@@ -67,7 +67,7 @@ export function keptEnvironment(environment: RendererEnvironment): RendererEnvir
  * `init` with the environment a frame keeps (`environment`) over it, and that environment from then on. The catalogs
  * `init` brings replace the environment's only when they aren't the ones the last init brought (`last`), so an init
  * sent again keeps a newer environment's words; and what it brings becomes the environment's, so the same init sent
- * again doesn't bring back what it replaced.
+ * again doesn't bring back what it replaced. An init that stops bringing catalogs clears them.
  */
 export function initWithEnvironment(
   init: InitPayload,
@@ -75,9 +75,18 @@ export function initWithEnvironment(
   last: InitPayload['messages'],
 ): {init: InitPayload; environment: RendererEnvironment | undefined} {
   if (!environment) return {init, environment}
-  const brought = init.messages === undefined || init.messages === last ? {} : {messages: init.messages}
-  const kept = {...environment, ...brought}
+  const kept = {...environment, ...broughtMessages(init.messages, last)}
   return {init: {...init, ...kept}, environment: kept}
+}
+
+/**
+ * What an init's catalogs (`messages`) change in the environment, given the last init's (`last`): nothing when they're
+ * the same, none when it stops bringing any (another definition's view), else its own.
+ */
+function broughtMessages(messages: InitPayload['messages'], last: InitPayload['messages']): Pick<RendererEnvironment, 'messages'> {
+  if (messages === last) return {}
+  else if (messages === undefined) return {messages: {}}
+  else return {messages}
 }
 
 /**

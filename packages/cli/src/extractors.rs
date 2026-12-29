@@ -74,8 +74,8 @@ const VALUED_OPTIONS: &[&str] = &["--helpers", "--cache-dir", "--root", "--direc
 /// and `__extract` is its subcommand, after any of the CLI's global options; its ID may follow the entrypoint's options.
 fn entrypoint<'a>(command: &[&'a str]) -> Option<(usize, &'a str)> {
     let (program, arguments) = command.split_first()?;
-    let name = Path::new(program).file_stem()?.to_str()?;
-    if name != "projections" {
+    let name = Path::new(program).file_name()?.to_str()?;
+    if !(name == "projections" || name.eq_ignore_ascii_case("projections.exe")) {
         return None;
     }
     let mut at = None;
@@ -224,6 +224,8 @@ mod tests {
         for command in [
             json!(["node", "extract.mjs"]),
             json!(["custom-tool", "__extract", "efcore-schema"]),
+            json!(["/opt/projections.old", "__extract", "efcore-schema"]),
+            json!(["projections.wrapper", "__extract", "efcore-schema"]),
             json!(["projections", "show", "__extract", "efcore-schema"]),
             json!(["projections", "__extract", "--cache-dir", "x"]),
         ] {

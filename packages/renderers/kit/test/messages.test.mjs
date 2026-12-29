@@ -352,3 +352,10 @@ test("a band's fold of a localized noun says its form for the count, as a catalo
   const html = renderToStaticMarkup(createElement(Fold, {count: 22, onToggle: () => undefined, ...words}))
   assert.match(html, /22 unchanged relacje/u)
 })
+
+test("the graph canvas's counts and a list's more say their digits as before, without grouping", () => {
+  assert.equal(formatKitMessage('graph.label', {count: 1234}), 'Graph, 1234 entities')
+  assert.equal(formatKitMessage('graph.inspect-shared', {count: 1234}), 'Inspect 1234 shared dependencies')
+  assert.equal(formatKitMessage('graph.labels-without-room', {count: 1234}), '1234 edge labels had no room: hover an edge for its kinds.')
+  assert.equal(formatKitMessage('absent.more', {count: 1234}), '1234 more')
+})

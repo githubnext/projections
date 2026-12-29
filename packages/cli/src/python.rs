@@ -223,7 +223,9 @@ fn trusted_interpreter(program: &str, path: &OsStr, environment: &BTreeMap<Strin
             let checked = crate::runtime::admissible(file, &[root]);
             let inside = !checked && crate::runtime::admissible(file, &[]);
             let unasked = checked && crate::runtime::runs_as_batch(&prefix[0]);
-            (inside || unasked || (checked && is_python3(&prefix, environment, &[root], None))).then_some(prefix)
+            // Asked once for the life of the process, however many projections run it ([`version_with`]).
+            let python3 = || version_with(&prefix, environment, &[root]).is_some_and(|version| version.starts_with("Python 3."));
+            (inside || unasked || (checked && python3())).then_some(prefix)
         })
 }
 
@@ -335,18 +337,30 @@ fn is_python3(prefix: &[String], environment: &BTreeMap<String, String>, exclude
 /// a batch-file launcher, which a report never runs ([`crate::runtime::runs_as_batch`]), or isn't named by its absolute
 /// path ([`reported_version`]).
 pub fn version(prefix: &[String], excluded: &[&Path]) -> Option<String> {
-    type Reported = Mutex<HashMap<(Vec<String>, Vec<PathBuf>), Option<String>>>;
+    version_with(prefix, &own_environment(), excluded)
+}
+
+/// [`version`], asked with `environment`, and remembered by it too, and by the way it was asked ([`Asking::Report`]), so
+/// no probe asked another way (a trusted one where its command runs) is ever taken for it.
+fn version_with(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> Option<String> {
+    type Key = (Vec<String>, Vec<PathBuf>, BTreeMap<String, String>, (bool, Option<PathBuf>));
+    type Reported = Mutex<HashMap<Key, Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
     // Only the file a lookup without trust would start, outside `excluded`: a path from another resolver may name one
     // Windows would start another file for (`python` beside `python.exe`).
     if crate::runtime::runs_as_batch(&prefix[0]) || !crate::runtime::admissible(Path::new(&prefix[0]), excluded) {
         return None;
     }
-    let key = (prefix.to_vec(), excluded.iter().map(|path| path.to_path_buf()).collect());
+    let key = (
+        prefix.to_vec(),
+        excluded.iter().map(|path| path.to_path_buf()).collect(),
+        environment.clone(),
+        Asking::Report.key(),
+    );
     if let Some(reported) = REPORTED.get_or_init(Reported::default).lock().expect("version lock").get(&key) {
         return reported.clone();
     }
-    let reported = reported_version(prefix, &own_environment(), excluded, None);
+    let reported = reported_version(prefix, environment, excluded, None);
     REPORTED
         .get_or_init(Reported::default)
         .lock()

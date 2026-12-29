@@ -34,7 +34,9 @@ fn the_module_goes_before_a_pythonpath_passed_through() {
 
 #[test]
 fn importing_the_module_leaves_its_cache_directory_as_it_was_unpacked() {
-    let Some(python) = find("python3", &std::env::temp_dir()) else {
+    // An empty checkout: the temporary directory itself would hold the probe's directory, so nothing would be asked.
+    let checkout = tempfile::tempdir().unwrap();
+    let Some(python) = find("python3", checkout.path()) else {
         return;
     };
     let base = tempfile::tempdir().unwrap();
@@ -96,7 +98,9 @@ fn run_python(python: &[String], directory: &Path, after: &[&Path], cwd: &Path, 
 
 #[test]
 fn an_installed_sdk_comes_first_and_the_bundled_one_only_when_there_is_none() {
-    let Some(python) = find("python3", &std::env::temp_dir()) else {
+    // An empty checkout: the temporary directory itself would hold the probe's directory, so nothing would be asked.
+    let checkout = tempfile::tempdir().unwrap();
+    let Some(python) = find("python3", checkout.path()) else {
         return;
     };
     let base = tempfile::tempdir().unwrap();
@@ -129,7 +133,9 @@ fn an_installed_sdk_comes_first_and_the_bundled_one_only_when_there_is_none() {
 
 #[test]
 fn an_sdk_another_finder_provides_comes_first_and_asking_for_one_says_nothing() {
-    let Some(python) = find("python3", &std::env::temp_dir()) else {
+    // An empty checkout: the temporary directory itself would hold the probe's directory, so nothing would be asked.
+    let checkout = tempfile::tempdir().unwrap();
+    let Some(python) = find("python3", checkout.path()) else {
         return;
     };
     let base = tempfile::tempdir().unwrap();
@@ -181,7 +187,9 @@ fn an_sdk_another_finder_provides_comes_first_and_asking_for_one_says_nothing() 
 
 #[test]
 fn a_sitecustomize_the_fallback_hides_still_runs() {
-    let Some(python) = find("python3", &std::env::temp_dir()) else {
+    // An empty checkout: the temporary directory itself would hold the probe's directory, so nothing would be asked.
+    let checkout = tempfile::tempdir().unwrap();
+    let Some(python) = find("python3", checkout.path()) else {
         return;
     };
     let base = tempfile::tempdir().unwrap();
@@ -602,4 +610,52 @@ fn a_report_never_asks_an_interpreter_in_the_checkout_or_one_it_cant_start() {
     std::fs::write(&unrunnable, &script).unwrap();
     assert_eq!(version(&[unrunnable.to_string_lossy().into_owned()], &[checkout.path()]), None);
     assert!(!ran.exists(), "an interpreter ran");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_report_asks_an_interpreter_its_version_once_however_many_projections_run_it() {
+    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let asked = machine.path().join("asked.txt");
+    crate::test_support::write_executable(
+        &machine.path().join("python3"),
+        &format!("#!/bin/sh\necho asked >> '{}'\necho Python 3.12.0\n", asked.display()),
+    );
+    let path = std::env::join_paths([machine.path()]).unwrap();
+    let environment = BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]);
+    for _ in 0..3 {
+        assert!(trusted_interpreter("python3", &path, &environment, checkout.path()).is_some());
+    }
+    assert_eq!(std::fs::read_to_string(&asked).unwrap().lines().count(), 1);
+}
+
+#[cfg(unix)]
+#[test]
+fn after_a_trusted_probe_an_untrusted_launch_and_a_report_each_ask_again_away_from_the_project() {
+    let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let asked = machine.path().join("asked.txt");
+    // A shim that notes where each version probe runs.
+    crate::test_support::write_executable(
+        &machine.path().join("python3"),
+        &format!("#!/bin/sh\npwd -P >> '{}'\necho Python 3.12.0\n", asked.display()),
+    );
+    let path = std::env::join_paths([machine.path()]).unwrap();
+    let environment = BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]);
+    let written = argv(&["python3", "x.py"]);
+    // A trusted launch asks where its command runs.
+    assert!(launch(&written, &environment, Finding::Trusted, project.path(),).is_ok());
+    // An untrusted launch of the same interpreter, with the same PATH and working directory, asks again, away.
+    assert!(launch(&written, &environment, Finding::Untrusted(&[project.path()]), project.path()).is_ok());
+    // So does a report, which then remembers its answer.
+    for _ in 0..2 {
+        assert!(trusted_interpreter("python3", &path, &environment, project.path()).is_some());
+    }
+    let directories = std::fs::read_to_string(&asked).unwrap();
+    let lines: Vec<&str> = directories.lines().collect();
+    assert_eq!(lines.len(), 3, "{directories}");
+    assert_eq!(lines[0], project.path().canonicalize().unwrap().to_string_lossy());
+    assert!(
+        lines[1..].iter().all(|line| away_in_a_fresh_temporary_directory(line)),
+        "{directories}"
+    );
 }

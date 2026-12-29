@@ -43,7 +43,7 @@ runs:
           17
           25
     # The Elixir extractor SDK's tests (windows-node) and the Elixir built-ins' programs the Rust suites run, on its floor
-    # (.decisions/0087).
+    # (packages/extractors/sdk-elixir/README.md).
     - uses: erlef/setup-beam@v1.24.1
       with:
         otp-version: '25'

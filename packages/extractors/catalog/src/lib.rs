@@ -449,9 +449,9 @@ pub fn packages(id: &str) -> Packages {
 /// systems (`linux`, `macos`, `windows`, as `extractor.linkFree` names them): on those, wherever the revision is on disk,
 /// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
 /// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
-/// can't tell a file it opened from one a link led to (`.decisions/0086-php-sdk-bundled-extensions-alone.md`). A built-in
+/// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`). A built-in
 /// in Elixir reads one on every operating system, since Erlang can't open a file without following a link at some
-/// component of its path (`.decisions/0087-elixir-sdk-elixir-and-otp-alone.md`).
+/// component of its path (`packages/extractors/sdk-elixir/README.md`).
 const LINK_FREE: &[(&str, &[&str])] = &[(projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"])];
 
 /// The operating systems on which the built-in extractor `id` reads the revision's files from a copy with no links in

@@ -23,7 +23,7 @@ use repositories::repositories;
 pub const EXTRACTORS_ASSET: &str = "helpers/elixir-extractors";
 
 /// The oldest Elixir the SDK and the libraries run on, and the oldest Erlang/OTP
-/// (`.decisions/0087-elixir-sdk-elixir-and-otp-alone.md`).
+/// (`packages/extractors/sdk-elixir/README.md`).
 pub const MINIMUM_ELIXIR: (u64, u64) = (1, 16);
 pub const MINIMUM_OTP: u64 = 25;
 

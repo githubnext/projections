@@ -17,6 +17,7 @@ import {solutionIn} from '../../lib/dotnet.ts'
 import {elixirTestCommand} from '../../lib/elixir.ts'
 import {floorJdk, floorOutput, javaBuild} from '../../lib/java.ts'
 import {phpTests} from '../../lib/php.ts'
+import {rake} from '../../lib/ruby.ts'
 
 export interface TestOptions {
   target?: string | undefined
@@ -159,6 +160,14 @@ function elixirTest(unit: Unit, filter: string | undefined): Run {
 /** A PHP project's tests, by its own runner (`php -n tests/run.php`), those whose name holds `filter`. */
 function phpTest(unit: Unit, filter: string | undefined): Run {
   return {target: unit.path, command: {argv: ['php', '-n', phpTests, ...(filter === undefined ? [] : [filter])], cwd: unit.path}}
+}
+
+/** A Ruby project's tests, by its own `Rakefile` (`rake test`), those whose name matches `filter` when there is one. */
+function rubyTest(unit: Unit, filter: string | undefined): Run {
+  // Rake's test task puts TESTOPTS into a shell command, so the pattern is quoted there, as a shell reads it. Minitest
+  // reads a pattern as everything between the first and the last `/`, so one inside it needs no escaping.
+  const named = filter === undefined ? [] : [`TESTOPTS=--name="/${filter.replaceAll(/["$\x60\\]/gu, '\\$&')}/"`]
+  return {target: unit.path, command: {argv: rake('test', ...named), cwd: unit.path}}
 }
 
 /** The target that runs the extractor SDKs' conformance suite (tools/scripts/sdk-conformance.mjs). */
@@ -329,6 +338,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     runs.push(...units.filter(unit => unit.kinds.includes('swift')).map(unit => swiftTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('elixir')).map(unit => elixirTest(unit, filter)))
     runs.push(...units.filter(unit => unit.kinds.includes('php')).map(unit => phpTest(unit, filter)))
+    runs.push(...units.filter(unit => unit.kinds.includes('ruby')).map(unit => rubyTest(unit, filter)))
     return {runs, notes}
   }
   const crates: string[] = []
@@ -340,6 +350,7 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
     if (unit.kinds.includes('swift') && !options.coverage) runs.push(swiftTest(unit, filter))
     if (unit.kinds.includes('elixir') && !options.coverage) runs.push(elixirTest(unit, filter))
     if (unit.kinds.includes('php') && !options.coverage) runs.push(phpTest(unit, filter))
+    if (unit.kinds.includes('ruby') && !options.coverage) runs.push(rubyTest(unit, filter))
     if (unit.kinds.includes('npm') && unit.scripts.includes('test')) {
       runs.push({
         target: unit.path,
@@ -378,11 +389,12 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
           kind === 'java' ||
           kind === 'swift' ||
           kind === 'elixir' ||
-          kind === 'php',
+          kind === 'php' ||
+          kind === 'ruby',
       ),
     )
   ) {
-    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java, Swift, Elixir and PHP tests did not run.')
+    notes.push('--coverage measures Node tests alone: Go, Rust, .NET, Java, Swift, Elixir, PHP and Ruby tests did not run.')
   }
   if (!runs.length && targets.length) notes.push('The selected targets have no test script; pass --rust for their crates.')
   return {runs, notes}

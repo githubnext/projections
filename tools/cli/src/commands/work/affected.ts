@@ -23,7 +23,8 @@ export function affectedReport(root: string, since?: string) {
           kind === 'java' ||
           kind === 'swift' ||
           kind === 'elixir' ||
-          kind === 'php',
+          kind === 'php' ||
+          kind === 'ruby',
       ) === true
     )
   })

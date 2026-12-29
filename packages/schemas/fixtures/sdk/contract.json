@@ -10,7 +10,8 @@
     {"language":"java","title":"Java"},
     {"language":"swift","title":"Swift"},
     {"language":"elixir","title":"Elixir"},
-    {"language":"php","title":"PHP"}
+    {"language":"php","title":"PHP"},
+    {"language":"ruby","title":"Ruby"}
   ],
   "constants": [
     {
@@ -367,7 +368,8 @@
         "java": ["Request.readStdin()","Request.read()"],
         "swift": ["Request.readStandardInput()"],
         "elixir": ["Request.read_stdin!()","Request.read!()"],
-        "php": ["Request::readStdin()","Request::read()"]
+        "php": ["Request::readStdin()","Request::read()"],
+        "ruby": ["Request.read","Request.parse"]
       }
     },
     {
@@ -381,7 +383,8 @@
         "java": ["Request.root()"],
         "swift": ["Request.root"],
         "elixir": ["Request.root()"],
-        "php": ["Request::root()"]
+        "php": ["Request::root()"],
+        "ruby": ["Request#root"]
       }
     },
     {
@@ -395,7 +398,8 @@
         "java": ["Request.repositoryRoot()"],
         "swift": ["Request.repositoryRoot"],
         "elixir": ["Request.repository_root()"],
-        "php": ["Request::repositoryRoot()"]
+        "php": ["Request::repositoryRoot()"],
+        "ruby": ["Request#repository_root"]
       }
     },
     {
@@ -409,7 +413,8 @@
         "java": ["Request.project()"],
         "swift": ["Request.project"],
         "elixir": ["Request.project()"],
-        "php": ["Request::project()"]
+        "php": ["Request::project()"],
+        "ruby": ["Request#project"]
       }
     },
     {
@@ -423,7 +428,8 @@
         "java": ["Request.files()"],
         "swift": ["Request.files()"],
         "elixir": ["Request.files()"],
-        "php": ["Request::files()"]
+        "php": ["Request::files()"],
+        "ruby": ["Request#files"]
       }
     },
     {
@@ -437,7 +443,8 @@
         "java": ["Request.definition()"],
         "swift": ["Request.definition"],
         "elixir": ["Request.definition()"],
-        "php": ["Request::definition()"]
+        "php": ["Request::definition()"],
+        "ruby": ["Request#definition"]
       }
     },
     {
@@ -451,7 +458,8 @@
         "java": ["Request.inputs()"],
         "swift": ["Request.inputs"],
         "elixir": ["Request.inputs()"],
-        "php": ["Request::inputs()"]
+        "php": ["Request::inputs()"],
+        "ruby": ["Request#inputs"]
       }
     },
     {
@@ -465,7 +473,8 @@
         "java": ["Request.checkout()"],
         "swift": ["Request.checkout"],
         "elixir": ["Request.checkout()"],
-        "php": ["Request::checkout()"]
+        "php": ["Request::checkout()"],
+        "ruby": ["Request#checkout"]
       }
     },
     {
@@ -479,7 +488,8 @@
         "java": ["Request.cacheDirectory()"],
         "swift": ["Request.cacheDirectory"],
         "elixir": ["Request.cache_directory()"],
-        "php": ["Request::cacheDirectory()"]
+        "php": ["Request::cacheDirectory()"],
+        "ruby": ["Request#cache_directory"]
       }
     },
     {
@@ -493,7 +503,8 @@
         "java": ["Request.trusted()"],
         "swift": ["Request.trusted"],
         "elixir": ["Request.trusted?()"],
-        "php": ["Request::trusted()"]
+        "php": ["Request::trusted()"],
+        "ruby": ["Request#trusted?"]
       }
     },
     {
@@ -507,7 +518,8 @@
         "java": ["Request.run()","ToolCommand"],
         "swift": ["Request.run()","ToolCommand"],
         "elixir": ["Request.run()"],
-        "php": ["Request::run()"]
+        "php": ["Request::run()"],
+        "ruby": ["Request#run"]
       }
     },
     {
@@ -521,7 +533,8 @@
         "java": ["Request.subjectExists()"],
         "swift": ["Request.subjectExists()"],
         "elixir": ["Request.subject_exists?()"],
-        "php": ["Request::subjectExists()"]
+        "php": ["Request::subjectExists()"],
+        "ruby": ["Request#subject_exists?"]
       }
     },
     {
@@ -535,7 +548,8 @@
         "java": ["Request.subjectMatches()"],
         "swift": ["Request.subjectMatches()"],
         "elixir": ["Request.subject_matches?()"],
-        "php": ["Request::subjectMatches()"]
+        "php": ["Request::subjectMatches()"],
+        "ruby": ["Request#subject_matches?"]
       }
     },
     {
@@ -549,7 +563,8 @@
         "java": ["Request.finish()"],
         "swift": ["Request.finish()"],
         "elixir": ["Request.finish()"],
-        "php": ["Request::finish()"]
+        "php": ["Request::finish()"],
+        "ruby": ["Request#finish"]
       }
     },
     {
@@ -563,7 +578,8 @@
         "java": ["Request.finish()"],
         "swift": ["Request.finish()"],
         "elixir": ["Request.finish()"],
-        "php": ["Request::finish()"]
+        "php": ["Request::finish()"],
+        "ruby": ["Request#finish","Projections.normalize"]
       }
     },
     {
@@ -577,7 +593,8 @@
         "java": ["Request.write()"],
         "swift": ["Extractor.run()"],
         "elixir": ["Request.write()"],
-        "php": ["Request::write()"]
+        "php": ["Request::write()"],
+        "ruby": ["Request#write"]
       }
     },
     {
@@ -591,7 +608,8 @@
         "java": ["Extractor.run()"],
         "swift": ["Extractor.run()"],
         "elixir": ["Extractor.run()"],
-        "php": ["Extractor::run()"]
+        "php": ["Extractor::run()"],
+        "ruby": ["Projections.run"]
       }
     },
     {"concept":"The protocol's version","constants":["protocolVersion"]},
@@ -607,7 +625,8 @@
         "java": ["Presentation"],
         "swift": ["Presentation"],
         "elixir": ["Presentation"],
-        "php": ["Presentation"]
+        "php": ["Presentation"],
+        "ruby": ["Schema::Presentation"]
       }
     },
     {
@@ -621,7 +640,8 @@
         "java": ["Basis.of()"],
         "swift": ["Basis"],
         "elixir": ["Basis.new()"],
-        "php": ["Basis::of()"]
+        "php": ["Basis::of()"],
+        "ruby": {"gap":"not yet: the generated-values tier comes next"}
       }
     },
     {
@@ -635,7 +655,8 @@
         "java": ["Basis.digest()"],
         "swift": ["Basis.digest"],
         "elixir": ["Basis.digest()"],
-        "php": ["Basis::digest()"]
+        "php": ["Basis::digest()"],
+        "ruby": {"gap":"not yet: the generated-values tier comes next"}
       }
     },
     {
@@ -649,7 +670,8 @@
         "java": ["Generations.read()"],
         "swift": ["Generations.read()"],
         "elixir": ["Generations.read()"],
-        "php": ["Generations::read()"]
+        "php": ["Generations::read()"],
+        "ruby": {"gap":"not yet: the generated-values tier comes next"}
       }
     },
     {
@@ -663,7 +685,8 @@
         "java": ["Generations.generate()"],
         "swift": ["Generations.generate()"],
         "elixir": ["Generations.generate()"],
-        "php": ["Generations::generate()"]
+        "php": ["Generations::generate()"],
+        "ruby": {"gap":"not yet: the generated-values tier comes next"}
       }
     },
     {
@@ -677,7 +700,8 @@
         "java": ["CanonicalJson.write()"],
         "swift": ["JSONValue.canonicalJSON"],
         "elixir": ["CanonicalJSON.encode!()"],
-        "php": ["CanonicalJson::encode()"]
+        "php": ["CanonicalJson::encode()"],
+        "ruby": {"gap":"not yet: the generated-values tier comes next"}
       }
     },
     {"concept":"The basis limits","constants":["maxBasisParts","maxBasisPartBytes"]},
@@ -692,7 +716,8 @@
         "java": ["Written"],
         "swift": ["Written"],
         "elixir": ["Written"],
-        "php": ["Written"]
+        "php": ["Written"],
+        "ruby": ["Written"]
       }
     },
     {
@@ -706,7 +731,8 @@
         "java": ["Written.text()"],
         "swift": ["Written.text()"],
         "elixir": ["Written.text()"],
-        "php": ["Written::text()"]
+        "php": ["Written::text()"],
+        "ruby": ["Written.text"]
       }
     },
     {
@@ -720,7 +746,8 @@
         "java": ["Pipeline"],
         "swift": ["Pipeline"],
         "elixir": ["Pipeline"],
-        "php": ["Pipeline"]
+        "php": ["Pipeline"],
+        "ruby": ["Pipeline"]
       }
     },
     {
@@ -734,7 +761,8 @@
         "java": ["Preservation.compose()"],
         "swift": ["Preservation.compose()"],
         "elixir": ["Preservation.compose()"],
-        "php": ["Preservation::compose()"]
+        "php": ["Preservation::compose()"],
+        "ruby": {"gap":"not yet: the pipeline tier comes next"}
       }
     },
     {
@@ -748,7 +776,8 @@
         "java": ["Request.warn()"],
         "swift": ["Request.warn()"],
         "elixir": ["Request.warn()"],
-        "php": ["Request::warn()"]
+        "php": ["Request::warn()"],
+        "ruby": ["Request#warn"]
       }
     },
     {
@@ -762,7 +791,8 @@
         "java": ["Diagnostic"],
         "swift": ["Diagnostic"],
         "elixir": ["Diagnostic"],
-        "php": ["Diagnostic"]
+        "php": ["Diagnostic"],
+        "ruby": ["Diagnostic"]
       }
     },
     {"concept":"The most warnings kept","constants":["maxWarnings"]},
@@ -777,7 +807,8 @@
         "java": ["Extractor.log()"],
         "swift": ["Extractor.log()"],
         "elixir": ["Extractor.log()"],
-        "php": ["Extractor::log()"]
+        "php": ["Extractor::log()"],
+        "ruby": ["Projections.log"]
       }
     },
     {
@@ -791,7 +822,8 @@
         "java": ["Extractor.fail()"],
         "swift": ["Extractor.fail()"],
         "elixir": ["Extractor.fail()"],
-        "php": ["Extractor::fail()"]
+        "php": ["Extractor::fail()"],
+        "ruby": ["Projections.fail"]
       }
     },
     {
@@ -805,7 +837,8 @@
         "java": ["ExtractorFailedException"],
         "swift": ["ExtractorFailure"],
         "elixir": ["ExtractorFailedError"],
-        "php": ["ExtractorFailedException"]
+        "php": ["ExtractorFailedException"],
+        "ruby": ["ExtractorFailedError"]
       }
     },
     {
@@ -819,7 +852,8 @@
         "java": ["Request.estimateTokens()"],
         "swift": ["Request.estimateTokens()"],
         "elixir": ["Request.estimate_tokens()"],
-        "php": ["Request::estimateTokens()"]
+        "php": ["Request::estimateTokens()"],
+        "ruby": {"gap":"not yet: the tokens tier comes next"}
       }
     },
     {
@@ -833,7 +867,8 @@
         "java": ["Tokens.estimate()"],
         "swift": ["Tokens.estimate()"],
         "elixir": ["Tokens.estimate()"],
-        "php": ["Tokens::estimate()"]
+        "php": ["Tokens::estimate()"],
+        "ruby": {"gap":"not yet: the tokens tier comes next"}
       }
     },
     {
@@ -847,7 +882,8 @@
         "java": ["Tokens.ESTIMATORS"],
         "swift": ["Tokens.estimators"],
         "elixir": ["Tokens.estimators()"],
-        "php": ["Tokens::estimators()"]
+        "php": ["Tokens::estimators()"],
+        "ruby": {"gap":"not yet: the tokens tier comes next"}
       }
     }
   ],

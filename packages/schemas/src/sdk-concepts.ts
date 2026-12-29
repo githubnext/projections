@@ -1,9 +1,9 @@
 // The concept table of the extractor SDK contract (sdk.ts): each concept every SDK shares, and each SDK's names for
 // it, which tools/sdkgen writes into docs/contracts/extractors.md and extractor-sdks.test.mjs checks the SDKs declare.
 import type {SdkConcept} from './sdk.js'
+import {libraryConcepts} from './sdk-concepts-libraries.js'
 
 const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
-const scriptFail = {gap: '`fail()` writes it and exits'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -19,6 +19,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.readStandardInput()'],
       elixir: ['Request.read_stdin!()', 'Request.read!()'],
       php: ['Request::readStdin()', 'Request::read()'],
+      ruby: ['Request.read', 'Request.parse'],
     },
   },
   {
@@ -33,6 +34,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.root'],
       elixir: ['Request.root()'],
       php: ['Request::root()'],
+      ruby: ['Request#root'],
     },
   },
   {
@@ -47,6 +49,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.repositoryRoot'],
       elixir: ['Request.repository_root()'],
       php: ['Request::repositoryRoot()'],
+      ruby: ['Request#repository_root'],
     },
   },
   {
@@ -61,6 +64,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.project'],
       elixir: ['Request.project()'],
       php: ['Request::project()'],
+      ruby: ['Request#project'],
     },
   },
   {
@@ -75,6 +79,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.files()'],
       elixir: ['Request.files()'],
       php: ['Request::files()'],
+      ruby: ['Request#files'],
     },
   },
   {
@@ -89,6 +94,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.definition'],
       elixir: ['Request.definition()'],
       php: ['Request::definition()'],
+      ruby: ['Request#definition'],
     },
   },
   {
@@ -103,6 +109,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.inputs'],
       elixir: ['Request.inputs()'],
       php: ['Request::inputs()'],
+      ruby: ['Request#inputs'],
     },
   },
   {
@@ -117,6 +124,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.checkout'],
       elixir: ['Request.checkout()'],
       php: ['Request::checkout()'],
+      ruby: ['Request#checkout'],
     },
   },
   {
@@ -131,6 +139,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.cacheDirectory'],
       elixir: ['Request.cache_directory()'],
       php: ['Request::cacheDirectory()'],
+      ruby: ['Request#cache_directory'],
     },
   },
   {
@@ -145,6 +154,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.trusted'],
       elixir: ['Request.trusted?()'],
       php: ['Request::trusted()'],
+      ruby: ['Request#trusted?'],
     },
   },
   {
@@ -159,6 +169,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.run()', 'ToolCommand'],
       elixir: ['Request.run()'],
       php: ['Request::run()'],
+      ruby: ['Request#run'],
     },
   },
   {
@@ -173,6 +184,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.subjectExists()'],
       elixir: ['Request.subject_exists?()'],
       php: ['Request::subjectExists()'],
+      ruby: ['Request#subject_exists?'],
     },
   },
   {
@@ -187,6 +199,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.subjectMatches()'],
       elixir: ['Request.subject_matches?()'],
       php: ['Request::subjectMatches()'],
+      ruby: ['Request#subject_matches?'],
     },
   },
   {
@@ -201,6 +214,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.finish()'],
       elixir: ['Request.finish()'],
       php: ['Request::finish()'],
+      ruby: ['Request#finish'],
     },
   },
   {
@@ -215,6 +229,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.finish()'],
       elixir: ['Request.finish()'],
       php: ['Request::finish()'],
+      ruby: ['Request#finish', 'Projections.normalize'],
     },
   },
   {
@@ -229,6 +244,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Extractor.run()'],
       elixir: ['Request.write()'],
       php: ['Request::write()'],
+      ruby: ['Request#write'],
     },
   },
   {
@@ -243,262 +259,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Extractor.run()'],
       elixir: ['Extractor.run()'],
       php: ['Extractor::run()'],
+      ruby: ['Projections.run'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
   {concept: 'The default schema', constants: ['defaultSchema']},
-  {
-    concept: 'A presentation declaration',
-    cells: {
-      typescript: ['Presentation'],
-      python: ['Presentation'],
-      rust: ['Presentation'],
-      go: ['Presentation'],
-      dotnet: ['Presentation'],
-      java: ['Presentation'],
-      swift: ['Presentation'],
-      elixir: ['Presentation'],
-      php: ['Presentation'],
-    },
-  },
-  {
-    concept: "A generated value's basis",
-    cells: {
-      typescript: ['basis()'],
-      python: ['basis()'],
-      rust: ['Basis'],
-      go: ['NewBasis'],
-      dotnet: ['Basis.Of()'],
-      java: ['Basis.of()'],
-      swift: ['Basis'],
-      elixir: ['Basis.new()'],
-      php: ['Basis::of()'],
-    },
-  },
-  {
-    concept: 'Its digest',
-    cells: {
-      typescript: ['basisDigest()'],
-      python: ['basis_digest()'],
-      rust: ['basis_digest'],
-      go: ['BasisDigest'],
-      dotnet: ['Basis.Digest()'],
-      java: ['Basis.digest()'],
-      swift: ['Basis.digest'],
-      elixir: ['Basis.digest()'],
-      php: ['Basis::digest()'],
-    },
-  },
-  {
-    concept: 'The generation store',
-    cells: {
-      typescript: ['generations()'],
-      python: ['generations()'],
-      rust: ['Context::generations'],
-      go: ['LoadGenerations'],
-      dotnet: ['Generations.Read()'],
-      java: ['Generations.read()'],
-      swift: ['Generations.read()'],
-      elixir: ['Generations.read()'],
-      php: ['Generations::read()'],
-    },
-  },
-  {
-    concept: 'Reuse or generate a value',
-    cells: {
-      typescript: ['Generations.generate'],
-      python: ['Generations.generate'],
-      rust: ['Generations::generate'],
-      go: ['Generate'],
-      dotnet: ['Generations.Generate()'],
-      java: ['Generations.generate()'],
-      swift: ['Generations.generate()'],
-      elixir: ['Generations.generate()'],
-      php: ['Generations::generate()'],
-    },
-  },
-  {
-    concept: 'Canonical JSON',
-    cells: {
-      typescript: ['canonicalJson()'],
-      python: ['canonical_json()'],
-      rust: ['canonical_json'],
-      go: ['CanonicalJSON'],
-      dotnet: ['CanonicalJson.Write()'],
-      java: ['CanonicalJson.write()'],
-      swift: ['JSONValue.canonicalJSON'],
-      elixir: ['CanonicalJSON.encode!()'],
-      php: ['CanonicalJson::encode()'],
-    },
-  },
-  {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
-  {
-    concept: "Write a declaration's written form",
-    cells: {
-      typescript: ['Written'],
-      python: ['Written'],
-      rust: ['Written'],
-      go: ['Written'],
-      dotnet: ['Written'],
-      java: ['Written'],
-      swift: ['Written'],
-      elixir: ['Written'],
-      php: ['Written'],
-    },
-  },
-  {
-    concept: "A written form's text",
-    cells: {
-      typescript: ['writtenText()'],
-      python: ['written_text()'],
-      rust: ['written_text'],
-      go: ['WrittenText'],
-      dotnet: ['Written.Text()'],
-      java: ['Written.text()'],
-      swift: ['Written.text()'],
-      elixir: ['Written.text()'],
-      php: ['Written::text()'],
-    },
-  },
-  {
-    concept: 'Compose a pipeline of stages',
-    cells: {
-      typescript: ['Pipeline'],
-      python: ['Pipeline'],
-      rust: ['pipeline::Pipeline'],
-      go: ['pipeline.Pipeline'],
-      dotnet: ['Pipeline'],
-      java: ['Pipeline'],
-      swift: ['Pipeline'],
-      elixir: ['Pipeline'],
-      php: ['Pipeline'],
-    },
-  },
-  {
-    concept: "Check an extension preserves the built-in's items",
-    cells: {
-      typescript: ['compose()'],
-      python: ['compose()'],
-      rust: ['testing::compose'],
-      go: ['pipeline.Preserve'],
-      dotnet: ['Preservation.Compose()'],
-      java: ['Preservation.compose()'],
-      swift: ['Preservation.compose()'],
-      elixir: ['Preservation.compose()'],
-      php: ['Preservation::compose()'],
-    },
-  },
-  {
-    concept: 'Report a warning',
-    cells: {
-      typescript: ['warn()'],
-      python: ['warn()'],
-      rust: ['Context::warn'],
-      go: ['Request.Warn'],
-      dotnet: ['Request.Warn()'],
-      java: ['Request.warn()'],
-      swift: ['Request.warn()'],
-      elixir: ['Request.warn()'],
-      php: ['Request::warn()'],
-    },
-  },
-  {
-    concept: 'A located message',
-    cells: {
-      typescript: ['Diagnostic'],
-      python: {gap: 'a dict with its fields, or a string for a message alone'},
-      rust: ['Diagnostic'],
-      go: ['Diagnostic'],
-      dotnet: ['Diagnostic'],
-      java: ['Diagnostic'],
-      swift: ['Diagnostic'],
-      elixir: ['Diagnostic'],
-      php: ['Diagnostic'],
-    },
-  },
-  {concept: 'The most warnings kept', constants: ['maxWarnings']},
-  {
-    concept: "Write to the run's log",
-    cells: {
-      typescript: ['log()'],
-      python: ['log()'],
-      rust: {gap: "`eprintln!` writes to stderr, the run's log"},
-      go: ['Log'],
-      dotnet: ['Extractor.Log()'],
-      java: ['Extractor.log()'],
-      swift: ['Extractor.log()'],
-      elixir: ['Extractor.log()'],
-      php: ['Extractor::log()'],
-    },
-  },
-  {
-    concept: 'Report a failure',
-    cells: {
-      typescript: ['fail()'],
-      python: ['fail()'],
-      rust: ['fail'],
-      go: ['Fail'],
-      dotnet: ['Extractor.Fail()'],
-      java: ['Extractor.fail()'],
-      swift: ['Extractor.fail()'],
-      elixir: ['Extractor.fail()'],
-      php: ['Extractor::fail()'],
-    },
-  },
-  {
-    concept: 'The failure, as an error',
-    cells: {
-      typescript: scriptFail,
-      python: scriptFail,
-      rust: ['Failed'],
-      go: ['Failed'],
-      dotnet: ['ExtractorFailedException'],
-      java: ['ExtractorFailedException'],
-      swift: ['ExtractorFailure'],
-      elixir: ['ExtractorFailedError'],
-      php: ['ExtractorFailedException'],
-    },
-  },
-  {
-    concept: "Estimate tokens, with the definition's estimator",
-    cells: {
-      typescript: ['Request.estimateTokens()'],
-      python: ['Request.estimate_tokens()'],
-      rust: ['Context::estimate_tokens'],
-      go: ['Request.EstimateTokens'],
-      dotnet: ['Request.EstimateTokens()'],
-      java: ['Request.estimateTokens()'],
-      swift: ['Request.estimateTokens()'],
-      elixir: ['Request.estimate_tokens()'],
-      php: ['Request::estimateTokens()'],
-    },
-  },
-  {
-    concept: 'Estimate tokens, with a named estimator',
-    cells: {
-      typescript: ['estimateTokens()'],
-      python: ['estimate_tokens()'],
-      rust: ['estimate_tokens'],
-      go: ['EstimateTokens'],
-      dotnet: ['Tokens.Estimate()'],
-      java: ['Tokens.estimate()'],
-      swift: ['Tokens.estimate()'],
-      elixir: ['Tokens.estimate()'],
-      php: ['Tokens::estimate()'],
-    },
-  },
-  {
-    concept: 'The token estimator versions',
-    cells: {
-      typescript: ['TOKEN_ESTIMATORS'],
-      python: ['TOKEN_ESTIMATORS'],
-      rust: ['token_estimators'],
-      go: ['TokenEstimators'],
-      dotnet: ['Tokens.Estimators'],
-      java: ['Tokens.ESTIMATORS'],
-      swift: ['Tokens.estimators'],
-      elixir: ['Tokens.estimators()'],
-      php: ['Tokens::estimators()'],
-    },
-  },
+  ...libraryConcepts,
 ]

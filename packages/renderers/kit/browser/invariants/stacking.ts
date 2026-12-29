@@ -106,9 +106,9 @@ export function stackingFailures(frames: readonly StackedFrame[], rest: (frame: 
     for (const [i, a] of frame.cards.entries()) {
       for (const b of frame.cards.slice(i + 1)) {
         const [under, over] = a.order < b.order ? [a, b] : [b, a]
-        // Two moving cards keep their order for the whole move, whether or not they overlap yet.
-        if (!resting[index] && moving(under) && moving(over)) {
-          const pair = JSON.stringify([keyOf(a), keyOf(b)].toSorted())
+        // Two moving cards keep their order for the whole move, whether or not they overlap yet, and after one lands.
+        const pair = JSON.stringify([keyOf(a), keyOf(b)].toSorted())
+        if (!resting[index] && ((moving(under) && moving(over)) || onTop.has(pair))) {
           const top = onTop.get(pair)
           if (top !== undefined && top !== keyOf(over)) {
             failures.push(`${labelOf(frame)}: ${under.id} and ${over.id} change places on top mid-move`)

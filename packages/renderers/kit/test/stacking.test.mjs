@@ -118,3 +118,20 @@ test('a moving card is drawn over the cards that stay, after its lines and befor
     'ends still: 3 heads, 3 origins',
   ])
 })
+
+test('two cards that moved together keep their order after one of them lands', () => {
+  // `a` lands at x 40 a frame before the end; `b` is drawn over it from then on.
+  const frames = [
+    [0, 40],
+    [20, 25],
+    [40, 35],
+    [40, 60],
+  ].map(([a, b], index) => ({
+    progress: index / 3,
+    cards: [card('a', a, 0, index < 2 ? 1 : 0), card('b', b, 0, index < 2 ? 0 : 1)],
+  }))
+  assert.deepEqual(
+    stackingFailures(frames, (frame, index) => ends(frame, index, frames)),
+    ['0.6666666666666666: a and b change places on top mid-move'],
+  )
+})

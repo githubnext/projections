@@ -29,6 +29,7 @@ enum WellFormed {
 
     /// - Throws: ``PreservationError`` when `snapshot` isn't well formed.
     static func check(_ snapshot: JSONObject) throws {
+        try values(snapshot)
         if let unknown = snapshot.keys.filter({ !documentFields.contains($0) }).min() {
             throw malformed("an extraction has no field \(unknown)")
         }

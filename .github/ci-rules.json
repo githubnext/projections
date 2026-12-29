@@ -335,7 +335,7 @@
         },
         {
           "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the checks (the Java, Swift, PHP, Elixir and Ruby SDKs' tests among them), the Node suites and the installed CLI",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the checks (those SDKs' tests among them), the Node suites and the installed CLI",
           "when": {
             "any": [
               {"if": "os-specific"},

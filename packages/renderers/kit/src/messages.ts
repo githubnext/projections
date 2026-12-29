@@ -138,7 +138,7 @@ one * {{{$listed} doesn't exist at this revision.}}
 * removes {{{$listed} don't exist at this revision. This change removes them.}}
 * * {{{$listed} don't exist at this revision.}}`,
   /** The last of the missing inputs `absent.missing` names, for the `count` it doesn't. */
-  'absent.more': '{$count :integer} more',
+  'absent.more': '{$count :integer useGrouping=never} more',
   /** A fold of `count` unchanged items its `noun` names (`Fold`, a graph's fold of parts): `12 unchanged declarations`. */
   'fold.unchanged': `.input {$count :integer}
 .local $things = {$noun :kit:noun count=$count}
@@ -209,11 +209,11 @@ modified {{Hide modified {$kindWord} ({$count})}}
   /** A comparison without changes whose projection declares no noun, by its `title`: `No changes tracked by “CI”`. */
   'no-changes.title': 'No changes tracked by “{$title}”',
   /** The graph canvas's accessible name, with how many entities it draws. */
-  'graph.label': 'Graph, {$count :integer} entities',
+  'graph.label': 'Graph, {$count :integer useGrouping=never} entities',
   /** The graph canvas footer's control that lists its `count` shared dependencies. */
-  'graph.inspect-shared': 'Inspect {$count :integer} shared dependencies',
+  'graph.inspect-shared': 'Inspect {$count :integer useGrouping=never} shared dependencies',
   /** What the graph canvas notes under a drawing where `count` relationships' labels had no room. */
-  'graph.labels-without-room': `.input {$count :integer}
+  'graph.labels-without-room': `.input {$count :integer useGrouping=never}
 .match $count
 one {{{$count} edge label had no room: hover an edge for its kinds.}}
 * {{{$count} edge labels had no room: hover an edge for its kinds.}}`,

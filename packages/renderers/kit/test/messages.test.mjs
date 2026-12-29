@@ -310,3 +310,10 @@ test("an ID neither the kit nor the renderer has, or a locale that isn't BCP 47,
     "catalogs['not a tag!'] isn't a BCP 47 locale",
   ])
 })
+
+test("the graph canvas's counts and a list's more say their digits as before, without grouping", () => {
+  assert.equal(formatKitMessage('graph.label', {count: 1234}), 'Graph, 1234 entities')
+  assert.equal(formatKitMessage('graph.inspect-shared', {count: 1234}), 'Inspect 1234 shared dependencies')
+  assert.equal(formatKitMessage('graph.labels-without-room', {count: 1234}), '1234 edge labels had no room: hover an edge for its kinds.')
+  assert.equal(formatKitMessage('absent.more', {count: 1234}), '1234 more')
+})

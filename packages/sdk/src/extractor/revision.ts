@@ -9,6 +9,7 @@ import {MAX_GIT_LISTING_BYTES} from './constants.ts'
 import {say} from './messages.ts'
 import {GIT_OBJECTS, GitObjects} from './objects.ts'
 import {beneath, inDeclaredScope, readBeneath, repositoryPath} from './paths.ts'
+import {withinDeclared} from './scope-glob.ts'
 
 type Repository = ExtractorRequest['repository']
 
@@ -109,6 +110,12 @@ export class Revision {
     return (this.#objects ??= new GitObjects(git.directory, git.tree))
   }
 
+  /** Whether `path` (repository-relative) is within the scope this revision's request holds, when it holds one. */
+  #withinScope(path: string): boolean {
+    const scope = this.#repository().scope
+    return !scope || inDeclaredScope(scope, path)
+  }
+
   /** `relative`, a path in the project `project`, as a repository-relative path within the declared scope. */
   #inScope(project: string, relative: string): string {
     const path = repositoryPath(project, relative)
@@ -164,6 +171,10 @@ export class Revision {
   exists(project: string, relative: string): boolean {
     const path = repositoryPath(project, relative)
     if (!path || path === project) return true
+    // A path the declared scope's globs cover, which this revision's scope doesn't hold, is a file it doesn't have:
+    // absent, as an anchor there is. Outside both, it is an error.
+    const declared = this.#repository().declaredScope
+    if (declared && !this.#withinScope(path) && withinDeclared(declared, path)) return false
     this.#inScope(project, relative)
     this.#noLinkOnTheWay(path, relative)
     return this.#listedNames().has(path) || this.#listedDirectories().has(path)

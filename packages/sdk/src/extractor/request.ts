@@ -198,8 +198,8 @@ export class Request {
    * - Links are never followed: a symbolic link or junction at the path itself is one of the revision's files, and one
    *   at any folder on the way is refused, with an error.
    * - It answers from the revision's own files (`files()` across the repository, with the declared build outputs), and
-   *   only within the declared scope, where a path outside it is an error, not absence. The project itself always
-   *   exists.
+   *   only within the declared scope, where a path outside it is an error, not absence. A path the scope's globs cover
+   *   that this revision doesn't have is absent, as `subjectExists()` reads one. The project itself always exists.
    *
    * It records no anchor: {@link Request.subjectFound} does, for a check an extractor makes itself.
    */

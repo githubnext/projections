@@ -383,3 +383,62 @@ fn several_packages_entry_points_keep_those_the_revision_has() {
         json!({"tsconfig": "a/tsconfig.json", "entrypoints": [{".": null, "./broken": false}]})
     );
 }
+
+#[test]
+fn with_no_git_found_the_helper_refuses_to_list_a_checkout_rather_than_run_one_by_name() {
+    let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
+    let machine = std::env::var_os("PATH").unwrap_or_default();
+    let node = std::env::split_paths(&machine)
+        .map(|directory| directory.join(format!("{NODE}{}", std::env::consts::EXE_SUFFIX)))
+        .find(|file| file.is_file());
+    let (true, Some(node)) = (helper.is_file(), node) else {
+        eprintln!("skipped: the helper isn't built ({}) or Node.js isn't on PATH", helper.display());
+        return;
+    };
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    // A PATH whose only program is Node, which holds no Git.
+    let directory = node.parent().unwrap().to_path_buf();
+    let alone = if ["git", "git.exe"].iter().any(|git| directory.join(git).exists()) {
+        #[cfg(unix)]
+        {
+            let alone = base.join("node");
+            std::fs::create_dir_all(&alone).unwrap();
+            std::os::unix::fs::symlink(&node, alone.join(NODE)).unwrap();
+            alone
+        }
+        #[cfg(not(unix))]
+        {
+            eprintln!("skipped: {} sits beside a git", node.display());
+            return;
+        }
+    } else {
+        directory
+    };
+    let checkout = base.join("checkout");
+    std::fs::create_dir_all(&checkout).unwrap();
+    std::fs::write(checkout.join("cats.controller.ts"), "export class CatsController {}\n").unwrap();
+    let output = std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&checkout)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    // A `git` executable at the project's root, which a lookup by name from there would find on Windows.
+    let marker = base.join("planted-git-ran");
+    marker_program(&checkout.join("git"), &marker);
+    let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
+    let mut request = projections_extractor_sdk::testing::request(&checkout, definition, false);
+    request["repository"]["mode"] = json!("in-place");
+    let mut environment = projections_extractor_sdk::testing::tool_environment();
+    environment.insert("PATH".to_owned(), alone.to_string_lossy().into_owned());
+    let cx = Context::new("nestjs-routes", request).unwrap().with_environment(environment);
+    // The bridge tells the helper it found no Git, and listing the checkout refuses rather than run one.
+    let error = format!("{:#}", node_helper(&cx).unwrap_err());
+    let said = format!("{error}\n{}", cx.diagnostics());
+    assert!(
+        said.contains("git is needed on PATH, outside the repository: install Git"),
+        "{said}"
+    );
+    assert!(!marker.exists(), "the checkout's git ran");
+}

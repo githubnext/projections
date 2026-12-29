@@ -495,7 +495,8 @@ pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"
 
 The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each
 language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as
-Windows' does) ever chooses it.
+Windows' does) ever chooses it. `NO_GIT` when the program runs Git by name and none was found: each SDK then fails
+whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`.
 
 ### `programs::NO_CURRENT_DIRECTORY`
 
@@ -505,6 +506,15 @@ pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"
 
 The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48)
 searching the working directory first: set for whatever else a bridge's program runs by name.
+
+### `programs::NO_GIT`
+
+```rust
+pub const NO_GIT: &str = "-"
+```
+
+`GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which
+Windows may drop from an environment.
 
 ### `programs::UNSAFE_PATH`
 
@@ -2051,11 +2061,12 @@ programs that program runs by name, each found by the same rules (`confine`).
 | `enclosing_checkout` | `pub fn enclosing_checkout(path: &Path) -> PathBuf` | Where the checkout a directory is in begins, as Git finds it, before Git is asked: what a first Git lookup keeps out of. The nearest directory at or above `path` whose `.git` Git would take for a checkout's, as Git finds the checkout. When there is none, the highest one holding any `.git` at all, since excluding too much is safe and too little isn't; `path` itself only when no directory above it holds a `.git`. |
 | `GIT` | `pub const GIT: &str = "git"` | Git, which each language's SDK runs by name to read a commit from Git objects (`repository.mode` `git-objects`). |
 | `GIT_NEEDED` | `pub const GIT_NEEDED: &str = "Could not start git, which reading the revision needs: there is no git on PATH outside the repository"` | What a run reading a commit from Git objects fails with when no `git` is found on `PATH` outside the repository. |
-| `GIT_VARIABLE` | `pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"` | The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as Windows' does) ever chooses it. |
+| `GIT_VARIABLE` | `pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"` | The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as Windows' does) ever chooses it. `NO_GIT` when the program runs Git by name and none was found: each SDK then fails whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`. |
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. |
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
+| `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
 | `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
 | `repository_directories` | `pub fn repository_directories(cx: &Context) -> Vec<PathBuf>` | The directories holding the examined repository, canonical: its root and the working checkout, where there are any on disk, and, for a commit read from Git objects, its Git directory and every checkout of it. A program a built-in starts without trust, or one that program runs by name (`super::confine`), is never found inside them. |
 | `search` | `pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf>` | The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of `WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and when one of `excluded` can't be resolved, nothing is found. |
@@ -2818,7 +2829,7 @@ name was found as.
 
 | Member | Signature | Description |
 |---|---|---|
-| `apply` | `pub fn apply(&self, environment: &mut BTreeMap<String, String>)` | `environment` with this search path its only one: every other spelling of `PATH` removed, which on Windows names the same variable and elsewhere one no program's lookup reads. Over whatever `environment` held, a definition's grants too, `GIT_VARIABLE` is the Git found (`GIT`), or absent when it wasn't, and `NO_CURRENT_DIRECTORY` is set. |
+| `apply` | `pub fn apply(&self, environment: &mut BTreeMap<String, String>)` | `environment` with this search path its only one: every other spelling of `PATH` removed, which on Windows names the same variable and elsewhere one no program's lookup reads. Over whatever `environment` held, a definition's grants too, `GIT_VARIABLE` is the Git found (`GIT`), `NO_GIT` when it was searched for and not found, and absent when it wasn't searched for; and `NO_CURRENT_DIRECTORY` is set. |
 | `found` | `pub fn found(&self, program: &str) -> Option<&Path>` | The file `program` was found as, outside the repository: `None` when it wasn't, and then nothing of its name is on this search path. |
 | `name` | `pub name: String` | The variable's name: `PATH`, or on Windows the spelling the environment gave it (`Path`). |
 | `value` | `pub value: String` | The directories holding the programs found, in the order the given search path lists them, then the search path's other absolute directories outside the repository, in its order. |

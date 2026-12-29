@@ -113,7 +113,9 @@ every platform. A revision the runner gives as Git objects reads everywhere.
 To list a checkout or read a commit from Git objects, the SDK runs Git: the one
 the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
 `git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
-to the Git it found on `PATH` outside the examined repository; you don't set it.
+to the Git it found on `PATH` outside the examined repository, or to `-` when it
+found none: then whatever needs Git fails ("git is needed on PATH, outside the
+repository: install Git") and never runs one by name. You don't set it.
 
 ```json
 "extractor": {"command": ["php", "extract.php"], "access": "files", "linkFree": ["macos", "windows"]}

@@ -111,3 +111,88 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
         assert!(!marker.exists(), "the git on {} ran", planted.display());
     }
 }
+
+/// The echo built-in's program that says what `PROJECTIONS_GIT` it got, and why the SDK refused Git, if it did.
+const SIGNAL_PROGRAM: &str = r"<?php
+
+declare(strict_types=1);
+
+require __DIR__ . '/../../autoload.php';
+
+use GitHubNext\Projections\Extractor\Extractor;
+use GitHubNext\Projections\Extractor\Git;
+use GitHubNext\Projections\Extractor\Request;
+use GitHubNext\Projections\Extractor\Schema\Extraction;
+
+Extractor::run(static function (Request $request): Extraction {
+    try {
+        Git::program();
+        $refused = null;
+    } catch (\RuntimeException $error) {
+        $refused = $error->getMessage();
+    }
+
+    return new Extraction(metadata: ['signal' => getenv('PROJECTIONS_GIT'), 'refused' => $refused]);
+});
+";
+
+#[test]
+fn with_no_git_found_the_program_is_told_so_and_refuses_one_by_name() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let helpers = base.join("collectors");
+    let extractors = helpers.join(EXTRACTORS_ASSET);
+    let sdk = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("sdk-php");
+    fs::create_dir_all(&extractors).unwrap();
+    fs::copy(sdk.join("autoload.php"), extractors.join("autoload.php")).unwrap();
+    copy(&sdk.join("src"), &extractors.join("src"));
+    fs::create_dir_all(extractors.join("cmd/echo")).unwrap();
+    fs::write(extractors.join("cmd/echo/main.php"), SIGNAL_PROGRAM).unwrap();
+    let root = base.join("repository");
+    fs::create_dir_all(&root).unwrap();
+    let machine = std::env::var("PATH").unwrap_or_default();
+    let Ok(php) = projections_extractor_python_support::resolve(PHP, Some(&machine), &[]) else {
+        eprintln!("skipped: no PHP on PATH");
+        return;
+    };
+    // A directory whose only program is PHP, for a PATH holding no Git.
+    let directory = php.parent().unwrap().to_path_buf();
+    let alone = if ["git", "git.exe"].iter().any(|git| directory.join(git).exists()) {
+        #[cfg(unix)]
+        {
+            let alone = base.join("interpreter");
+            fs::create_dir_all(&alone).unwrap();
+            std::os::unix::fs::symlink(&php, alone.join(PHP)).unwrap();
+            alone
+        }
+        #[cfg(not(unix))]
+        {
+            eprintln!("skipped: {} sits beside a git", php.display());
+            return;
+        }
+    } else {
+        directory
+    };
+    let mut environment = testing::tool_environment();
+    environment.insert("PATH".to_owned(), alone.to_string_lossy().into_owned());
+    let found = helpers.clone();
+    let cx = Context::new("echo", testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false))
+        .unwrap()
+        .with_environment(environment)
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(found.clone())));
+    let extraction = match run(&cx, &ECHO) {
+        Ok(extraction) => extraction,
+        Err(error) if format!("{error:#}").contains("needs PHP") => {
+            eprintln!("skipped: {error:#}");
+            return;
+        }
+        Err(error) => panic!("{error:#}"),
+    };
+    // The bridge tells the program it found no Git, and the SDK never runs one by name.
+    assert_eq!(extraction["metadata"]["signal"], programs::NO_GIT);
+    assert_eq!(
+        extraction["metadata"]["refused"],
+        "git is needed on PATH, outside the repository: install Git"
+    );
+}

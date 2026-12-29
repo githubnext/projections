@@ -393,3 +393,61 @@ fn a_version_managers_shim_finds_its_own_tools_never_the_repositorys() {
     assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
     assert!(!marker.exists(), "the repository's tool ran");
 }
+
+/// A directory whose only program is the interpreter `file`, for a `PATH` holding no `git`: its own when it holds none,
+/// else, off Windows, a new one in `scratch` with a link to it; `None` when there is neither.
+fn interpreter_alone(file: &Path, scratch: &Path) -> Option<PathBuf> {
+    let directory = file.parent()?;
+    if !["git", "git.exe"].iter().any(|git| directory.join(git).exists()) {
+        return Some(directory.to_path_buf());
+    }
+    #[cfg(unix)]
+    {
+        let alone = scratch.join("interpreter");
+        fs::create_dir_all(&alone).unwrap();
+        std::os::unix::fs::symlink(file, alone.join(file.file_name()?)).unwrap();
+        Some(alone)
+    }
+    #[cfg(not(unix))]
+    {
+        let _ = scratch;
+        None
+    }
+}
+
+#[test]
+fn with_no_git_found_the_program_is_told_so_and_refuses_one_by_name() {
+    if !python_here() {
+        return;
+    }
+    let installed = Installed::new(
+        r#"
+import os
+from projections import result
+from projections._objects import _git_program
+
+try:
+    _git_program()
+    refused = None
+except RuntimeError as error:
+    refused = str(error)
+result([], metadata={"signal": os.environ.get("PROJECTIONS_GIT"), "refused": refused})
+"#,
+    );
+    let cx = installed.context(vec![]);
+    let (python, _) = machine_python(&cx, "echo", installed.scratch.path(), &cx.environment(&[])).unwrap();
+    let Some(alone) = interpreter_alone(&python, installed.scratch.path()) else {
+        eprintln!("skipped: {} sits beside a git", python.display());
+        return;
+    };
+    // A PATH whose only Git is none: the bridge tells the program so, and the SDK never runs one by name.
+    let mut environment = testing::tool_environment();
+    environment.insert("PATH".to_owned(), alone.to_string_lossy().into_owned());
+    let cx = installed.context(vec![]).with_environment(environment);
+    let extraction = run(&cx, &ECHO).unwrap();
+    assert_eq!(extraction["metadata"]["signal"], programs::NO_GIT);
+    assert_eq!(
+        extraction["metadata"]["refused"],
+        "git is needed on PATH, outside the repository: install Git"
+    );
+}

@@ -1915,13 +1915,18 @@ function readBeneath(root, normalized, given, limit) {
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
 /** The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository. */
 const GIT_VARIABLE = 'PROJECTIONS_GIT'
+/** What a step that needs Git fails with when the bridge found none. */
+const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
 /**
  * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
- * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`.
+ * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner
+ * found no Git outside the repository, and this throws rather than run one by name.
  */
 function gitProgram() {
   const named = process.env[GIT_VARIABLE]
-  return named === void 0 || named === '' ? 'git' : named
+  if (named === '-') throw new Error(GIT_NEEDED)
+  else if (named === void 0 || named === '') return 'git'
+  else return named
 }
 /**
  * The Git to start ({@link gitProgram}), and its arguments and environment for the Git directory `directory`, configured as the runner configures it: no system

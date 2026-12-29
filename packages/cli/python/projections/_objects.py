@@ -24,6 +24,10 @@ _SKIP_CHUNK_BYTES = 64 * 1024
 _WINDOWS_FORBIDDEN = frozenset('<>:"|?*\\')
 # The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository.
 _GIT_VARIABLE = "PROJECTIONS_GIT"
+# Its value when the bridge found no Git there: nothing that needs Git runs one by name instead.
+_NO_GIT = "-"
+# What a step that needs Git fails with when the bridge found none.
+_GIT_NEEDED = "git is needed on PATH, outside the repository: install Git"
 _WINDOWS_RESERVED = ("CON", "PRN", "AUX", "NUL")
 _WINDOWS_NUMBERED = ("COM", "LPT")
 _WINDOWS_PORTS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "\u00b9", "\u00b2", "\u00b3")
@@ -33,8 +37,12 @@ _OBJECTS_LOCK = threading.Lock()
 
 def _git_program():
     """The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no
-    lookup by name (Windows' searches the working directory first) chooses it; else `git` on `PATH`."""
-    return os.environ.get(_GIT_VARIABLE) or "git"
+    lookup by name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the
+    runner found no Git outside the repository, and this fails rather than run one by name."""
+    named = os.environ.get(_GIT_VARIABLE)
+    if named == _NO_GIT:
+        raise RuntimeError(_GIT_NEEDED)
+    return named or "git"
 
 
 def _git(directory, arguments):

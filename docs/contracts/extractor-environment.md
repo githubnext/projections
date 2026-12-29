@@ -22,9 +22,10 @@ interpreter's version probe, with this environment but for three variables, set
 over anything `execution.environment` grants. `PATH` holds only its absolute
 directories outside the examined repository, those of the programs the program
 runs by name (Node, Git) first. `PROJECTIONS_GIT` is the absolute path of the
-Git found there, which each SDK starts in place of `git` by name, and it is
-absent when there is none. `NoDefaultCurrentDirectoryInExePath` is set, so
-Windows' own lookup of a name doesn't search the working directory first.
+Git found there, which each SDK starts in place of `git` by name, or `-` when
+there is none, and each SDK then fails whatever needs Git rather than run one by
+name. `NoDefaultCurrentDirectoryInExePath` is set, so Windows' own lookup of a
+name doesn't search the working directory first.
 
 What an extractor gets by default follows one rule
 ([decision 0032](../../.decisions/0032-extractors-get-the-machine.md)): what it

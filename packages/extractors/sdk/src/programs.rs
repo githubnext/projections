@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 mod child_path;
 mod repository;
 
-pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, UNSAFE_PATH, child_path, confine};
+pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, UNSAFE_PATH, child_path, confine};
 pub use repository::repository_directories;
 
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or

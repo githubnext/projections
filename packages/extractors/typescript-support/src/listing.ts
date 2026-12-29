@@ -3,6 +3,12 @@ import {lstat, readdir, realpath} from 'node:fs/promises'
 import path from 'node:path'
 import {MAX_INPUT_FILES, MAX_LISTING_BYTES} from './constants.js'
 
+/** `PROJECTIONS_GIT`'s value when the bridge found no Git outside the repository. */
+const NO_GIT = '-'
+
+/** What listing a checkout fails with when the bridge found no Git. */
+const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+
 /** Orders paths by their UTF-16 code units, whatever the locale. */
 function byCodeUnits(a: string, b: string): number {
   if (a < b) return -1
@@ -18,11 +24,14 @@ function bounded(files: string[]): string[] {
 /**
  * The Git to start: the one `PROJECTIONS_GIT` names, the absolute path of the Git the bridge found outside the
  * repository, so no lookup by name (Windows' searches the working directory, the project's, first) chooses it; else
- * `git` on `PATH`.
+ * `git` on `PATH`. When it is `-`, the bridge found no Git outside the repository, and this throws rather than run one
+ * by name.
  */
-function gitProgram(): string {
+export function gitProgram(): string {
   const named = process.env.PROJECTIONS_GIT
-  return named === undefined || named === '' ? 'git' : named
+  if (named === NO_GIT) throw new Error(GIT_NEEDED)
+  else if (named === undefined || named === '') return 'git'
+  else return named
 }
 
 /** Runs Git in `cwd` without hooks, prompts, locks or a file-system monitor; `stderr` says where its errors go. */

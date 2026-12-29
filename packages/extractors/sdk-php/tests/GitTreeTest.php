@@ -133,6 +133,45 @@ final class GitTreeTest
         }
     }
 
+    public function testTheNamedGitRunsAndNeverTheOneOnPath(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            return;
+        }
+        [$root, $directory, $tree] = self::repository(['b.txt' => 'b']);
+        $named = getenv(Git::VARIABLE);
+        // A stand-in at a path nowhere on PATH, which still holds the machine's Git.
+        $stub = $root . DIRECTORY_SEPARATOR . 'stand-in-git';
+        $marker = $stub . '.ran';
+        file_put_contents($stub, "#!/bin/sh\ntouch '{$marker}'\nexit 1\n");
+        chmod($stub, 0o755);
+        try {
+            putenv(Git::VARIABLE . '=' . $stub);
+            try {
+                (new GitTree($directory, $tree))->files();
+            } catch (\RuntimeException) {
+            }
+            Assert::same(true, is_file($marker), 'the named Git ran');
+        } finally {
+            putenv($named === false ? Git::VARIABLE : Git::VARIABLE . '=' . $named);
+            self::remove($root);
+        }
+    }
+
+    public function testNoGitFoundRefusesRatherThanRunningOneByName(): void
+    {
+        [$root, $directory, $tree] = self::repository(['b.txt' => 'b']);
+        $named = getenv(Git::VARIABLE);
+        try {
+            // The runner says it found no Git outside the repository: one on PATH never runs in its place.
+            putenv(Git::VARIABLE . '=' . Git::NONE);
+            Assert::throws(\RuntimeException::class, Git::NEEDED, static fn () => (new GitTree($directory, $tree))->files());
+        } finally {
+            putenv($named === false ? Git::VARIABLE : Git::VARIABLE . '=' . $named);
+            self::remove($root);
+        }
+    }
+
     /** The first `git` on `path`. */
     private static function machineGit(string $path): string
     {

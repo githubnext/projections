@@ -1,6 +1,6 @@
 //! The search path a bridge's program runs other programs by name from.
 
-use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, child_path, confine};
+use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, child_path, confine};
 use crate::{Failed, Summaries, testing};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -151,12 +151,14 @@ fn elsewhere_only_path_is_the_search_path_and_other_spellings_are_removed() {
             name: "PATH".to_owned(),
             value: String::new(),
             found: Vec::new(),
+            git: true,
         }
     );
     confined.apply(&mut environment);
     assert_eq!(environment.get("PATH"), Some(&String::new()));
     assert!(!environment.contains_key("Path"), "{environment:?}");
-    assert!(!environment.contains_key(GIT_VARIABLE), "{environment:?}");
+    // Git was searched for and not found: the variable says so.
+    assert_eq!(environment.get(GIT_VARIABLE).map(String::as_str), Some(NO_GIT));
 }
 
 #[cfg(unix)]
@@ -199,11 +201,17 @@ fn the_git_found_is_given_by_its_path_over_any_the_definition_grants() {
     confined.apply(&mut environment);
     assert_eq!(environment.get(GIT_VARIABLE), Some(&git.to_string_lossy().into_owned()));
     assert!(!environment.contains_key("projections_git"), "{environment:?}");
-    // With no Git found, the granted one is removed rather than passed on.
+    // With no Git found, the granted one is replaced by the value that says there is none, never passed on.
     let mut environment = spelled("PATH", &[repository.clone()]);
     environment.insert(GIT_VARIABLE.to_owned(), planted.to_string_lossy().into_owned());
     let confined = child_path(&environment, &[GIT], &[&repository], cfg!(windows)).unwrap();
     confined.apply(&mut environment);
-    assert!(!environment.contains_key(GIT_VARIABLE), "{environment:?}");
+    assert_eq!(environment.get(GIT_VARIABLE).map(String::as_str), Some(NO_GIT));
     assert_eq!(environment.get(NO_CURRENT_DIRECTORY), Some(&"1".to_owned()));
+    // A program that runs no Git by name gets no variable, and a granted one is removed.
+    let mut environment = spelled("PATH", &[machine.clone()]);
+    environment.insert(GIT_VARIABLE.to_owned(), planted.to_string_lossy().into_owned());
+    let confined = child_path(&environment, &["node"], &[&repository], cfg!(windows)).unwrap();
+    confined.apply(&mut environment);
+    assert!(!environment.contains_key(GIT_VARIABLE), "{environment:?}");
 }

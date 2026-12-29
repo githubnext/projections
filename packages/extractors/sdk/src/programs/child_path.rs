@@ -19,8 +19,13 @@ pub const GIT_NEEDED: &str = "Could not start git, which reading the revision ne
 
 /// The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each
 /// language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as
-/// Windows' does) ever chooses it.
+/// Windows' does) ever chooses it. [`NO_GIT`] when the program runs Git by name and none was found: each SDK then fails
+/// whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`.
 pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT";
+
+/// [`GIT_VARIABLE`]'s value when no Git was found outside the repository: a value no path is, and never empty, which
+/// Windows may drop from an environment.
+pub const NO_GIT: &str = "-";
 
 /// The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48)
 /// searching the working directory first: set for whatever else a bridge's program runs by name.
@@ -44,6 +49,8 @@ pub struct ChildPath {
     /// other absolute directories outside the repository, in its order.
     pub value: String,
     found: Vec<(String, PathBuf)>,
+    /// Whether the programs searched for included [`GIT`].
+    git: bool,
 }
 
 impl ChildPath {
@@ -55,8 +62,8 @@ impl ChildPath {
 
     /// `environment` with this search path its only one: every other spelling of `PATH` removed, which on Windows names
     /// the same variable and elsewhere one no program's lookup reads. Over whatever `environment` held, a definition's
-    /// grants too, [`GIT_VARIABLE`] is the Git found ([`GIT`]), or absent when it wasn't, and [`NO_CURRENT_DIRECTORY`]
-    /// is set.
+    /// grants too, [`GIT_VARIABLE`] is the Git found ([`GIT`]), [`NO_GIT`] when it was searched for and not found, and
+    /// absent when it wasn't searched for; and [`NO_CURRENT_DIRECTORY`] is set.
     pub fn apply(&self, environment: &mut BTreeMap<String, String>) {
         environment.retain(|name, _| {
             ["PATH", GIT_VARIABLE, NO_CURRENT_DIRECTORY]
@@ -65,8 +72,11 @@ impl ChildPath {
         });
         environment.insert(self.name.clone(), self.value.clone());
         environment.insert(NO_CURRENT_DIRECTORY.to_owned(), "1".to_owned());
-        if let Some(git) = self.found(GIT) {
-            environment.insert(GIT_VARIABLE.to_owned(), git.to_string_lossy().into_owned());
+        if self.git {
+            let git = self
+                .found(GIT)
+                .map_or_else(|| NO_GIT.to_owned(), |git| git.to_string_lossy().into_owned());
+            environment.insert(GIT_VARIABLE.to_owned(), git);
         }
     }
 }
@@ -130,6 +140,7 @@ pub fn child_path(environment: &BTreeMap<String, String>, programs: &[&str], exc
         name: path_name(environment, windows),
         value,
         found,
+        git: programs.contains(&GIT),
     })
 }
 

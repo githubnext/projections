@@ -9,13 +9,22 @@ const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null
 /** The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository. */
 export const GIT_VARIABLE = 'PROJECTIONS_GIT'
 
+/** Its value when the bridge found no Git there: nothing that needs Git runs one by name instead. */
+export const NO_GIT = '-'
+
+/** What a step that needs Git fails with when the bridge found none. */
+export const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+
 /**
  * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
- * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`.
+ * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner
+ * found no Git outside the repository, and this throws rather than run one by name.
  */
 export function gitProgram(): string {
   const named = process.env[GIT_VARIABLE]
-  return named === undefined || named === '' ? 'git' : named
+  if (named === NO_GIT) throw new Error(GIT_NEEDED)
+  else if (named === undefined || named === '') return 'git'
+  else return named
 }
 
 /**

@@ -182,7 +182,8 @@ fn a_commits_git_objects_are_listed_once_by_the_program() {
 
 GitHubNext::Projections.run do |request|
   entities = request.files.map { |name| {"id" => "file:#{name}", "kind" => "file", "label" => request.read_text(name)} }
-  {"entities" => entities, "relationships" => [], "metadata" => {"listing" => request.repository.key?("files")}}
+  git = %w[GIT_EXEC_PATH GIT_TEMPLATE_DIR].to_h { |name| [name, ENV[name]] }
+  {"entities" => entities, "relationships" => [], "metadata" => {"listing" => request.repository.key?("files"), "git" => git}}
 end
 "#,
     );
@@ -201,11 +202,17 @@ end
         "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
     });
     let helpers = installed.root.join("collectors");
-    // PATH, and on Windows the system's locations Git needs there, as the runner gives every extractor.
-    let path: BTreeMap<String, String> = ["PATH", "SystemRoot", "windir", "ComSpec", "PATHEXT"]
+    // PATH, and on Windows the system's locations Git needs there, as the runner gives every extractor; and, as it
+    // gives a built-in that reads Git objects, where Git's own programs and templates are.
+    let mut path: BTreeMap<String, String> = ["PATH", "SystemRoot", "windir", "ComSpec", "PATHEXT"]
         .into_iter()
         .filter_map(|name| std::env::var(name).ok().map(|value| (name.to_owned(), value)))
         .collect();
+    let exec_path = git(&repository, &["--exec-path"]);
+    let templates = installed.root.join("templates");
+    fs::create_dir_all(&templates).unwrap();
+    path.insert("GIT_EXEC_PATH".to_owned(), exec_path.clone());
+    path.insert("GIT_TEMPLATE_DIR".to_owned(), templates.to_string_lossy().into_owned());
     let cx = Context::new("echo", request)
         .unwrap()
         .with_environment(path)
@@ -216,6 +223,12 @@ end
     assert_eq!(extraction["entities"][0]["label"], "notes\n");
     // The bridge hands the program no listing of its own: the program lists the tree, which the bridge never did.
     assert_eq!(extraction["metadata"]["listing"], false);
+    // It hands it where Git's own programs and templates are, with which the program runs Git.
+    assert_eq!(extraction["metadata"]["git"]["GIT_EXEC_PATH"], exec_path);
+    assert_eq!(
+        extraction["metadata"]["git"]["GIT_TEMPLATE_DIR"],
+        templates.to_string_lossy().as_ref()
+    );
 }
 
 #[test]

@@ -36,6 +36,11 @@ const LISTING: &str = "files.json";
 /// The repository mode of a commit read from Git's object store, which the program lists itself.
 const GIT_OBJECTS: &str = "git-objects";
 
+/// Where Git's own programs and templates are, which the runner gives a built-in that reads Git objects
+/// (`docs/contracts/extractor-environment.md`): the program, which lists and reads them with `git`, gets them too, as
+/// the Rust SDK's reader in this process has them.
+const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
+
 /// The options a program runs with: `RUBYOPT` and the gems Ruby loads for itself (`did_you_mean`, `error_highlight`,
 /// `syntax_suggest`) off, and its standard streams and source UTF-8. RubyGems stays on, for the standard library's
 /// bundled gems (Fiddle, from Ruby 3.5), from the machine's own gem directories: the environment names none of the
@@ -148,9 +153,14 @@ fn nesting(text: &str) -> usize {
     deepest
 }
 
-/// The environment Ruby runs with: the extractor's, with the variables the definition grants, but [`SCRUBBED`].
+/// The environment Ruby runs with: the extractor's, with the variables the definition grants, and for a commit read from
+/// Git objects [`GIT_INSTALLATION`], but [`SCRUBBED`].
 fn environment(cx: &Context) -> Result<std::collections::BTreeMap<String, String>> {
-    let mut environment = cx.environment(&cx.granted()?);
+    let mut names = cx.granted()?;
+    if cx.mode() == GIT_OBJECTS {
+        names.extend(GIT_INSTALLATION.map(str::to_owned));
+    }
+    let mut environment = cx.environment(&names);
     environment.retain(|name, _| !SCRUBBED.iter().any(|scrubbed| scrubbed.eq_ignore_ascii_case(name)));
     Ok(environment)
 }

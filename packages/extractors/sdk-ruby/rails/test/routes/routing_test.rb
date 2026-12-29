@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "fileutils"
+require "timeout"
 require "tmpdir"
 require_relative "../test_helper"
 
@@ -107,6 +108,23 @@ class RoutingTest < Minitest::Test
       older = extraction(root, {"routes" => "config/routes.rb"})
       assert_equal "absent", older["presence"]
       assert_equal ["config/routes.rb"], older["missingInputs"]
+    end
+  end
+
+  # A repository's own `plural` or `singular` rule that backtracks without end is unread from the moment it takes too
+  # long to match a resource's name, reported as an unread rule is, and the routes are read on.
+  def test_an_inflection_rule_that_takes_too_long_is_unread
+    Dir.mktmpdir do |root|
+      FileUtils.mkdir_p(File.join(root, "config/initializers"))
+      File.write(File.join(root, "config/initializers/inflections.rb"),
+                 "ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.singular(/^(a{1,9}){1,30}$/, '\\1')\nend\n")
+      name = "#{'a' * 30}bs"
+      File.write(File.join(root, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :#{name}, only: :show\nend\n")
+      written, log, failed = Timeout.timeout(10) { run_composition(root) }
+      refute failed, written
+      drawn = Projections::Json.parse(written)
+      assert_equal ["#{name}#show as #{'a' * 30}b"], drawn["entities"].map { |entity| entity["data"]["signature"] }
+      assert_equal "config/initializers/inflections.rb: inflection rule not read: inflect.singular(/^(a{1,9}){1,30}$/, '\\1')\n", log
     end
   end
 

@@ -162,7 +162,10 @@ module GitHubNext
               Ruby.parse(source, path)
             end
             inflections.read(statements)
-            inflections.unread.each { |rule| Projections.log("#{path}: inflection rule not read: #{rule}") }
+            report = ->(rule) { Projections.log("#{path}: inflection rule not read: #{rule}") }
+            inflections.unread.each(&report)
+            # A rule that takes too long to match a resource's name is unread from then on, reported as it is found.
+            inflections.on_unread(&report)
             inflections
           end
         end

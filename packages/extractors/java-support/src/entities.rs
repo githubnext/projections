@@ -24,7 +24,9 @@ const PERSISTENCE: [&str; 2] = ["javax.persistence", "jakarta.persistence"];
 
 /// Whether a Java or Kotlin source (a Kotlin one by its `path`'s extension) annotates a type with JPA's `@Entity`.
 pub fn declares_entity(path: &str, source: &str) -> bool {
-    if !source.contains("Entity") || !PERSISTENCE.iter().any(|package| source.contains(package)) {
+    // A name is one token, so a source without the word declares no entity; a package path may be split by whitespace
+    // or comments (`jakarta.\n persistence`), so the tokens decide that.
+    if !source.contains("Entity") {
         return false;
     }
     let tokens = tokens(source, path.ends_with(".kt"));

@@ -45,6 +45,16 @@ fn only_persistence_annotations_declare_entities() {
             "Note.kt",
             "import jakarta.persistence.Entity as `Persisted`\n@`Persisted` class Note(var id: Long? = null)",
         ),
+        // Whitespace, a line break or a comment may split a package path.
+        (
+            "Note.java",
+            "import jakarta.\n    persistence.Entity;\n@Entity class Note { Long id; }",
+        ),
+        (
+            "Note.java",
+            "import jakarta . /* JPA */ persistence.*;\n@Entity class Note { Long id; }",
+        ),
+        ("Note.java", "@jakarta.\n  persistence.Entity class Note { Long id; }"),
         // A type named `Entity` nested in an unrelated class isn't in scope at the top level.
         (
             "Order.java",

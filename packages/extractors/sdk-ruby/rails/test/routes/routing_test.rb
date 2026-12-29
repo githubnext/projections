@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "fileutils"
+require "tmpdir"
 require_relative "../test_helper"
 
 # What the stages share holds up to compositions and inputs the built-in's own never makes: a composition without a
@@ -58,10 +60,62 @@ class RoutingTest < Minitest::Test
       up = drawn["entities"].find { |entity| entity["kind"] == "route" && entity.dig("data", "path") == "/up" }
       assert_equal path, up&.dig("evidence", 0, "source"), path
     end
-    # One the revision lacks is missing under the path it leads to.
+    # One the revision lacks is missing as written.
     drawn = extraction(STOREFRONT, {"routes" => ["config/./routes.rb", "web/./config/routes.rb"]})
     assert_equal "present", drawn["presence"]
-    assert_equal ["web/config/routes.rb"], drawn["missingInputs"]
+    assert_equal ["web/./config/routes.rb"], drawn["missingInputs"]
+  end
+
+  # A repository of two applications, `web` the definition's project and `shared` beside it, and a directory out of it.
+  def beside
+    Dir.mktmpdir do |root|
+      Dir.mktmpdir do |outside|
+        { "web/config/routes.rb" => %(get "home", to: "home#show"), "shared/config/routes.rb" => %(get "shared", to: "shared#show"),
+          "#{outside}/config/routes.rb" => %(get "secret", to: "secret#show") }.each do |path, route|
+          file = path.start_with?("/") ? path : File.join(root, path)
+          FileUtils.mkdir_p(File.dirname(file))
+          File.write(file, "Rails.application.routes.draw do\n  #{route}\nend\n")
+        end
+        yield root, outside
+      end
+    end
+  end
+
+  # From a nested project, a routes file beside it is read where its path leads, as the Rust built-in read it, and
+  # identified as written.
+  def test_a_routes_file_beside_the_project_is_read
+    beside do |root, _|
+      drawn = extraction(root, {"routes" => ["../shared/config/routes.rb", "../shared/gone/config/routes.rb"]},
+                         repository: {"project" => "web"})
+      assert_equal "present", drawn["presence"]
+      assert_equal ["../shared/gone/config/routes.rb"], drawn["missingInputs"]
+      assert_equal ["route:../shared:/shared GET"], drawn["entities"].map { |entity| entity["id"] }
+      assert_equal "../shared/config/routes.rb", drawn["entities"][0]["evidence"][0]["source"]
+      absent = extraction(root, {"routes" => "../shared/gone/config/routes.rb"}, repository: {"project" => "web"})
+      assert_equal "absent", absent["presence"]
+    end
+  end
+
+  # A routes file out of the repository, through a link on its way, or out of the declared scope fails, as the Rust
+  # built-in failed: it isn't one the extractor may read.
+  def test_a_routes_file_it_may_not_read_fails
+    beside do |root, outside|
+      failure = ->(routes, **repository) { run_composition(root, {"routes" => routes}, repository: {"project" => "web", **repository}) }
+      written, _, failed = failure.call("../../#{File.basename(outside)}/config/routes.rb")
+      assert failed
+      assert_equal "The anchor \"../../#{File.basename(outside)}/config/routes.rb\" isn't within the project; name it relative " \
+                   "to the project\n", written
+      written, _, failed = failure.call("../shared/config/routes.rb", "scope" => ["web"])
+      assert failed
+      assert_equal "The extractor read shared/config/routes.rb, outside its declared scope (web); declare it in the " \
+                   "definition's scope\n", written
+      unless Gem.win_platform?
+        File.symlink(outside, File.join(root, "linked"))
+        written, _, failed = failure.call("../linked/config/routes.rb")
+        assert failed
+        assert_equal "Extractor input may not traverse symlinks: linked/config/routes.rb\n", written
+      end
+    end
   end
 
   # The files stage refuses what `inputs.routes` and `inputs.inflections` refuse: anything but an array of routes files

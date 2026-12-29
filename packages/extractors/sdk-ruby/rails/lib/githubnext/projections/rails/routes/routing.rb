@@ -19,7 +19,6 @@ module GitHubNext
             @entities = []
             @metadata = {}
             @missing = {}
-            @absent = false
           end
 
           # The revision's file `path`, nil when it doesn't have it; one that can't be read fails as a routes file
@@ -83,7 +82,6 @@ module GitHubNext
             extraction = {"protocolVersion" => 0, "schema" => API_SCHEMA, "entities" => @entities, "relationships" => [],
                           "metadata" => metadata}
             extraction["missingInputs"] = @missing.keys.sort unless @missing.empty?
-            extraction["presence"] = "absent" if @absent
             extraction
           end
 
@@ -107,40 +105,36 @@ module GitHubNext
 
             routes.select do |path|
               # A revision before the routes file existed has no routes; a declared one the revision lacks is a missing
-              # input even when another is there. It is checked where its path leads; it is read as written.
-              anchor = anchor(path)
-              exists = anchored { @request.subject_exists?(anchor) }
-              missing_input(anchor) unless exists
+              # input even when another is there.
+              exists = anchored { declared?(path) }
+              missing_input(path) unless exists
               exists
             end
           end
 
-          # Every application's routes file, outside ignored folders. The subject is the glob they're discovered with
-          # (`DISCOVERED`), matched against them alone: a revision without any (before the application was added) has
-          # no routes, and routes files only ignored folders hold (an engine's dummy app) aren't an application's, so
-          # the subject is absent then too, the glob a missing input, whatever scope is declared.
-          def discovered
-            found = listed.keys.select { |file| !Routes.ignored?(file) && Routes.application_root(file) }
-            if found.empty?
-              missing_input(DISCOVERED)
-              @absent = true
-            else
-              anchored { @request.subject_matches?(DISCOVERED) }
+          # Whether the declared routes file `path` exists, an anchor of the subject, as the Rust built-in checked one:
+          # where its path leads, read lexically (it may leave the project, never the repository) and never through a
+          # link, within the declared scope; it is recorded, and read and identified, as written.
+          def declared?(path)
+            begin
+              @request.repository_path(path)
+            rescue ExtractorInputError
+              # Not an anchor at all: the SDK says why, in the words every SDK says it in.
+              @request.subject_exists?(path)
             end
-            found
+            exists = @request.exists?(path)
+            @request.subject_found(path, exists)
+            exists
           end
 
-          # The subject anchor a declared routes file `path` names: where it leads in the project, `.` for the project
-          # itself; as written when it doesn't lead into the project, for the SDK to say why it isn't an anchor.
-          def anchor(path)
-            normalized = @request.repository_path(path)
-            project = @request.project
-            return "." if normalized == project
-            return normalized if project.empty?
-
-            normalized.start_with?("#{project}/") ? normalized.delete_prefix("#{project}/") : path
-          rescue ExtractorInputError, ArgumentError
-            path
+          # Every application's routes file, outside ignored folders. The subject is the glob they're discovered with
+          # (`DISCOVERED`), matched against them alone, as the Rust built-in matched it: a revision without any (before
+          # the application was added) has no routes, and routes files only ignored folders hold (an engine's dummy app)
+          # aren't an application's, so the subject is absent then too, whatever scope is declared.
+          def discovered
+            found = listed.keys.select { |file| !Routes.ignored?(file) && Routes.application_root(file) }
+            @request.subject_found(DISCOVERED, !found.empty?)
+            found
           end
 
           # The revision's files, each a key, listed once.
@@ -151,7 +145,7 @@ module GitHubNext
           # The anchor checks of the subject, failing as the built-in does on an anchor that isn't one.
           def anchored
             yield
-          rescue ArgumentError, TypeError => error
+          rescue ArgumentError, TypeError, ExtractorInputError => error
             Projections.fail(error.message)
           end
 

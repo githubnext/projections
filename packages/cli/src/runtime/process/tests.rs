@@ -53,6 +53,7 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         memory: Some((ceiling, "as the test sets")),
         running: None,
         result: None,
+        workspace: None,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)
@@ -97,7 +98,15 @@ fn a_step_s_relative_program_is_found_from_its_directory() {
         .collect();
     let log = directory.path().join("log");
     let status = runner
-        .run_logged(&argv, directory.path(), &environment, Duration::from_secs(120), &log, MIB)
+        .run_logged(
+            &argv,
+            directory.path(),
+            directory.path(),
+            &environment,
+            Duration::from_secs(120),
+            &log,
+            MIB,
+        )
         .unwrap();
     assert!(status.success(), "{}", std::fs::read_to_string(&log).unwrap());
 }

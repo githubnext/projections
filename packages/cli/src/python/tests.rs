@@ -332,11 +332,34 @@ fn a_python_shims_bare_commands_never_run_from_the_repository_or_the_working_dir
     let working = std::env::temp_dir().join(format!("{command}.bat"));
     planted(&std::env::temp_dir(), &format!("{command}.bat"), &ran);
     let search_path = std::env::join_paths([&machine, &repository]).unwrap();
-    // As `projections doctor` finds the interpreter (`find`), without trust.
-    let found = interpreter("python", &search_path, &probe_environment(&search_path), Some(&[&repository]));
+    // As the runner asks it before an extraction starts it.
+    let found = interpreter("python", &search_path, &probe_environment(&search_path), Some(&[&repository]), true);
     let _ = std::fs::remove_file(working);
     assert_eq!(found, Some(vec![machine.join("python.bat").to_string_lossy().into_owned()]));
     assert!(!ran.exists(), "a planted command ran");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_report_never_runs_a_batch_file_launcher() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
+    let ran = scratch.path().join("ran.txt");
+    planted(&machine, "python.bat", &ran);
+    let search_path = std::env::join_paths([&machine]).unwrap();
+    let shim = machine.join("python.bat").to_string_lossy().into_owned();
+    // As `projections doctor` finds the interpreter (`find`): the shim counts as found, unasked.
+    let found = interpreter(
+        "python",
+        &search_path,
+        &probe_environment(&search_path),
+        Some(&[&repository]),
+        false,
+    );
+    assert_eq!(found, Some(vec![shim.clone()]));
+    // And as it asks an interpreter's version (`version`): it has none to give.
+    assert_eq!(super::version(&[shim], &[&repository]), None);
+    assert!(!ran.exists(), "the batch file ran");
 }
 
 #[cfg(windows)]
@@ -364,7 +387,7 @@ fn a_cached_interpreter_is_used_again_only_while_it_stays_outside_the_repository
     let search_path = std::env::join_paths([&machine]).unwrap();
     let environment = probe_environment(&search_path);
     let excluded: [&Path; 1] = [&repository];
-    assert!(interpreter("python", &search_path, &environment, Some(&excluded)).is_some());
+    assert!(interpreter("python", &search_path, &environment, Some(&excluded), true).is_some());
     // The machine's directory becomes a junction into the repository: the cached interpreter is found there no more.
     std::fs::remove_dir_all(&machine).unwrap();
     let made = std::process::Command::new("cmd")
@@ -374,6 +397,6 @@ fn a_cached_interpreter_is_used_again_only_while_it_stays_outside_the_repository
         .output()
         .unwrap();
     assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
-    assert_eq!(interpreter("python", &search_path, &environment, Some(&excluded)), None);
+    assert_eq!(interpreter("python", &search_path, &environment, Some(&excluded), true), None);
     assert!(!ran.exists(), "the planted interpreter ran");
 }

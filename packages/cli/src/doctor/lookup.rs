@@ -10,8 +10,12 @@ use std::time::{Duration, Instant};
 const ASK_LIMIT: Duration = Duration::from_secs(10);
 
 /// What `command` prints on stdout when it exits successfully within [`ASK_LIMIT`]; `None` when it can't start, fails
-/// or runs past it, and is killed.
+/// or runs past it, and is killed, or is a batch file, which doctor and explore never run
+/// ([`crate::runtime::runs_as_batch`]).
 pub(super) fn asked(command: &mut Command) -> Option<String> {
+    if crate::runtime::runs_as_batch(&command.get_program().to_string_lossy()) {
+        return None;
+    }
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -35,16 +39,17 @@ pub(super) fn asked(command: &mut Command) -> Option<String> {
     status.success().then_some(output)
 }
 
-/// `program` resolved like a shell would, without running it: a path in the
-/// checkout, or the first match on `PATH`.
-pub(super) fn find_program(root: &Path, program: &str) -> Option<PathBuf> {
-    search(root, program, Path::is_file)
+/// `program` resolved like a shell would, without running it: a path from
+/// `directory`, or the first match on `PATH` (on Windows, never in the checkout
+/// at `checkout` or in `directory`).
+pub(super) fn find_program(directory: &Path, checkout: &Path, program: &str) -> Option<PathBuf> {
+    search(directory, checkout, program, Path::is_file)
 }
 
 /// `program` resolved as a process starts it: like [`find_program`], but only a file it may execute (on Unix, one with
 /// an execute bit set), as a launch skips any other on `PATH` and fails on a path to one.
-pub(super) fn find_executable(root: &Path, program: &str) -> Option<PathBuf> {
-    search(root, program, executable)
+pub(super) fn find_executable(directory: &Path, checkout: &Path, program: &str) -> Option<PathBuf> {
+    search(directory, checkout, program, executable)
 }
 
 /// Whether `path` is a file this process may start.
@@ -62,7 +67,7 @@ pub(super) fn executable(path: &Path) -> bool {
 }
 
 /// `program`, as a path from `root` or a name on `PATH`, where `accept` takes it.
-fn search(root: &Path, program: &str, accept: fn(&Path) -> bool) -> Option<PathBuf> {
+fn search(root: &Path, checkout: &Path, program: &str, accept: fn(&Path) -> bool) -> Option<PathBuf> {
     if program.contains('/') || program.contains('\\') {
         let path = root.join(program);
         return accept(&path).then_some(path);
@@ -71,7 +76,7 @@ fn search(root: &Path, program: &str, accept: fn(&Path) -> bool) -> Option<PathB
     // A bare name on Windows is found as the runner finds the program it starts: with a pinned extension order, never in
     // the checkout or a relative directory ([`crate::runtime::spawned`]).
     if cfg!(windows) && crate::runtime::is_bare(program) {
-        return crate::runtime::spawned(program, &path, &[root]).filter(|found| accept(found));
+        return crate::runtime::spawned(program, &path, &[checkout, root]).filter(|found| accept(found));
     }
     let extensions: Vec<String> = if cfg!(windows) {
         std::env::var("PATHEXT")

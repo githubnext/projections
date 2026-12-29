@@ -24,7 +24,7 @@ mod permitted;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
 pub(super) use program::has_directory;
-pub(crate) use program::{admissible, batch_environment, is_bare, located, spawned};
+pub(crate) use program::{admissible, batch_environment, is_bare, located, runs_as_batch, spawned};
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -50,6 +50,9 @@ pub(super) struct Bounds<'a> {
     /// The file the process may publish its result to instead of stdout ([`super::result_file`]): stdout is then only
     /// log, never stopped for its length, and read as the result only when nothing was published.
     pub(super) result: Option<&'a super::result_file::ResultFile>,
+    /// The root of the revision's workspace the process runs in, when that isn't the checkout: on Windows, a bare
+    /// program is never found there either.
+    pub(super) workspace: Option<&'a Path>,
 }
 
 impl Bounds<'_> {
@@ -62,6 +65,7 @@ impl Bounds<'_> {
             memory: None,
             running: None,
             result: None,
+            workspace: None,
         }
     }
 }
@@ -156,7 +160,7 @@ impl Runner {
         );
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
         // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
-        let excluded: [&Path; 2] = [&self.repo, cwd];
+        let excluded: Vec<&Path> = [&*self.repo, cwd].into_iter().chain(bounds.workspace).collect();
         // The runner's own `git` too, even before the checkout's root is known: it is found outside the directory it
         // runs in, and outside every relative directory on PATH.
         let launched = crate::python::launch(argv, environment, &excluded)?;
@@ -284,11 +288,14 @@ impl Runner {
     /// the same supervision as an extractor (its whole process tree is stopped
     /// on timeout or cancellation), writing stdout and stderr to `log` (the
     /// first `log_limit` bytes; the rest is counted, not kept). For long
-    /// commands whose output isn't data, such as an environment's prepare steps.
+    /// commands whose output isn't data, such as an environment's prepare steps. `workspace` is the root of the
+    /// revision's workspace `cwd` is in: on Windows, a bare program is never found there either.
+    #[expect(clippy::too_many_arguments, reason = "the prepare step's one runner")]
     pub fn run_logged(
         &self,
         argv: &[String],
         cwd: &Path,
+        workspace: &Path,
         environment: &BTreeMap<String, String>,
         timeout: Duration,
         log: &Path,
@@ -302,7 +309,7 @@ impl Runner {
         let file = Arc::new(Mutex::new((fs::File::create(log)?, 0u64)));
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
         // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
-        let excluded: [&Path; 2] = [&self.repo, cwd];
+        let excluded: [&Path; 3] = [&self.repo, workspace, cwd];
         let launched = crate::python::launch(argv, environment, &excluded)?;
         let found = program::found_bare(&launched, environment, &excluded).map_err(|error| super::StartFailure {
             program: launched[0].clone(),

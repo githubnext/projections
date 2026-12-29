@@ -192,8 +192,9 @@ fn host_list(dotnet: &Path, flag: &'static str, root: &Path) -> Option<String> {
     found
 }
 
-/// What `dotnet <flag>` prints, asked in the temporary directory. A batch-file `dotnet` runs without the working
-/// directory or the checkout at `root` in its own search ([`crate::runtime::batch_environment`]).
+/// What `dotnet <flag>` prints, asked in the temporary directory; `None` for a batch-file `dotnet`, which doctor never
+/// runs ([`super::lookup::asked`]). Were one ever asked, it would run without the working directory or the checkout at
+/// `root` in its own search ([`crate::runtime::batch_environment`]).
 fn run_host(dotnet: &Path, flag: &str, root: &Path) -> Option<String> {
     let environment: std::collections::BTreeMap<String, String> = ["PATH", "SystemRoot"]
         .into_iter()

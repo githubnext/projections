@@ -173,8 +173,8 @@ fn executable(root: &Path, inputs: &Value) -> Option<PathBuf> {
 }
 
 /// What `go env GOVERSION` reports for `go` (`go1.27.4`), asked away from any checkout with `GOTOOLCHAIN=local`, so it
-/// never switches to (and downloads) another; `None` when it fails or runs past a few seconds. Remembered for the life of
-/// the process.
+/// never switches to (and downloads) another; `None` when it fails or runs past a few seconds, or is a batch file, which
+/// doctor never runs ([`super::lookup::asked`]). Remembered for the life of the process.
 fn version(go: &Path, root: &Path) -> Option<String> {
     type Reported = Mutex<HashMap<PathBuf, Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
@@ -185,7 +185,7 @@ fn version(go: &Path, root: &Path) -> Option<String> {
         .chain(ASKED_WITH)
         .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
         .collect();
-    // A batch-file `go` runs without the working directory or the checkout at `root` in its own search.
+    // Were a batch-file `go` ever asked, it would run without the working directory or the checkout in its own search.
     let batch = crate::runtime::batch_environment(&go.to_string_lossy(), &environment, &[root]);
     let reported = super::lookup::asked(
         Command::new(go)

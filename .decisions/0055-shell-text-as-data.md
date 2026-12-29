@@ -92,16 +92,19 @@ in a summary.
   - On Windows, a bare program name (`elixir`, `npm`) the runner starts (an
     extractor command, a `prepare` step, a toolchain command, the bare-`python`
     launcher's interpreter, a renderer build, or the runner's own `git`), and
-    the programs `projections doctor` probes, is found on `PATH` with its
+    the programs `projections doctor` looks for, is found on `PATH` with its
     extension, in a pinned order (`.com`, `.exe`, `.bat`, `.cmd`). It is never
-    found in the examined repository, the directory it runs in or a relative
-    directory, and it starts by its absolute path or not at all. A batch file
-    runs through Rust's own spawning, which starts it with the system's
-    `cmd.exe` and escapes each argument for it. It runs with
-    `NoDefaultCurrentDirectoryInExePath` set and a `PATH` without relative
-    directories or ones in the repository, so the bare commands it runs are
-    never found in the working directory or the repository either. Projections
-    never builds that command line.
+    found in the examined repository, the workspace of the revision it runs on,
+    the directory it runs in or a relative directory, and it starts by its
+    absolute path or not at all. A batch file runs through Rust's own spawning,
+    which starts it with the system's `cmd.exe` and escapes each argument for
+    it. It runs with `NoDefaultCurrentDirectoryInExePath` set and a `PATH`
+    without relative directories or ones in those places, so the bare commands
+    it runs are never found in the working directory or a `PATH` directory
+    inside the repository. A file such a command reaches through a link in a
+    kept directory isn't checked, so `projections doctor`, which runs no
+    repository code, never starts a batch file. Projections never builds that
+    command line.
   - Explore and `init` never read a script's text to propose a command. Scripts
     are proposed by name only, as in #1471.
   - Tests may run a command line on purpose, to check what an SDK says of one.

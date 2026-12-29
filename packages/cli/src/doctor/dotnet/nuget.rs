@@ -52,6 +52,10 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
     // project it finds. A composition read from `inputs.assembly` runs only the prebuilt helper, and no NuGet.
     built(id, &definition["inputs"])?;
     let dotnet = executable(root, &definition["inputs"])?.ok()?;
+    // Doctor never runs a batch file ([`crate::runtime::runs_as_batch`]), so it can't check one.
+    if crate::runtime::runs_as_batch(&dotnet.to_string_lossy()) {
+        return None;
+    }
     let granted: Vec<String> = definition["execution"]["environment"]
         .as_array()
         .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
@@ -65,10 +69,7 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
             return None;
         }
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
-        let mut environment = extraction_environment(base, scratch.path(), cfg!(windows));
-        // A batch-file `dotnet` runs without the working directory or the checkout in its own search.
-        let batch = crate::runtime::batch_environment(&dotnet.to_string_lossy(), &environment, &[root]);
-        environment.extend(batch);
+        let environment = extraction_environment(base, scratch.path(), cfg!(windows));
         answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT)
     })?;
     let said = match said {

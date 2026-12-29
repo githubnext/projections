@@ -96,10 +96,11 @@ fn outside(file: &Path, roots: &[PathBuf]) -> bool {
 }
 
 /// Whether Rust would start another file than `file`, an absolute path: for one that doesn't end in `.exe`, Rust first
-/// tries the path with `.exe` appended.
+/// tries the path with `.exe` appended, and takes it if anything is there (a directory or a dangling link too), when it
+/// then fails to start.
 fn shadowed(file: &Path) -> bool {
     let name = file.to_string_lossy();
-    !name.to_ascii_lowercase().ends_with(".exe") && Path::new(&format!("{name}.exe")).is_file()
+    !name.to_ascii_lowercase().ends_with(".exe") && std::fs::symlink_metadata(format!("{name}.exe")).is_ok()
 }
 
 /// The search path an environment gives a process: its `PATH`, however Windows spells the name.
@@ -215,6 +216,13 @@ fn batch_environment_on(
         Err(_) => String::new(),
     };
     vec![("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()), (name, kept)]
+}
+
+/// Whether `program` runs as a batch file here: on Windows, one [`is_batch`] names. `projections doctor` and explore,
+/// which run no repository code, never start one: what its own commands find isn't checked
+/// ([`batch_environment`] keeps only directories outside the repository, not files they link into it).
+pub(crate) fn runs_as_batch(program: &str) -> bool {
+    cfg!(windows) && is_batch(program)
 }
 
 /// Whether `program` is a batch file as Windows reads its name: its extension `.bat` or `.cmd`, with the trailing dots

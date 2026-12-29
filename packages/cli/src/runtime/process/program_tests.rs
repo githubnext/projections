@@ -40,6 +40,26 @@ fn a_file_rust_would_start_another_in_place_of_is_passed_over() {
 }
 
 #[test]
+fn a_file_with_a_directory_or_a_dangling_link_of_its_name_plus_exe_beside_it_is_passed_over() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (first, second, third) = (
+        scratch.path().join("first"),
+        scratch.path().join("second"),
+        scratch.path().join("third"),
+    );
+    // Rust takes anything at `tool.cmd.exe` for the program, a directory or a link to nothing too, and then fails.
+    file(&first, "tool.cmd");
+    fs::create_dir_all(first.join("tool.cmd.exe")).unwrap();
+    let installed = file(&third, "tool.cmd");
+    #[cfg(unix)]
+    {
+        file(&second, "tool.cmd");
+        std::os::unix::fs::symlink(second.join("missing"), second.join("tool.cmd.exe")).unwrap();
+    }
+    assert_eq!(search("tool", &path(&[&first, &second, &third]), true, None), Some(installed));
+}
+
+#[test]
 fn an_excluded_directory_that_cant_be_resolved_finds_nothing() {
     let scratch = tempfile::tempdir().unwrap();
     let machine = scratch.path().join("machine");
@@ -364,4 +384,37 @@ fn the_runners_git_is_never_one_a_relative_path_entry_finds_in_its_own_directory
     fs::create_dir_all(&repository).unwrap();
     let error = run(&repository, &["git", "--version"], &batch_environment(&relative)).unwrap_err();
     assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_bare_name_is_never_found_in_the_workspace_of_the_revision_it_runs_on() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, workspace, machine) = (
+        scratch.path().join("repository"),
+        scratch.path().join("workspace"),
+        scratch.path().join("machine"),
+    );
+    fs::create_dir_all(&repository).unwrap();
+    fs::create_dir_all(workspace.join("app")).unwrap();
+    // The revision's workspace, not the checkout, plants `tool` in a directory on PATH, before the machine's.
+    batch(&workspace.join("bin"), "tool.cmd", "PLANTED");
+    batch(&machine, "tool.cmd", "MACHINE");
+    let environment = batch_environment(&path(&[&workspace.join("bin"), &machine]));
+    let runner = crate::runtime::Runner::new(repository, false);
+    let log = scratch.path().join("log.txt");
+    let argv = vec!["tool".to_owned()];
+    let status = runner
+        .run_logged(
+            &argv,
+            &workspace.join("app"),
+            &workspace,
+            &environment,
+            std::time::Duration::from_secs(30),
+            &log,
+            1024 * 1024,
+        )
+        .unwrap();
+    assert!(status.success());
+    assert_eq!(fs::read_to_string(&log).unwrap().trim(), "MACHINE");
 }

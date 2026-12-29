@@ -553,7 +553,11 @@ fn an_operation_s_security_is_data_a_script_reads_without_parsing_the_attribute(
 load("@projections/sdk/extractor", "stage")
 
 def pipeline(options, inputs):
-    return openapi.defaults(options).after(openapi.SECURITY, stage("acme/security", record))
+    return openapi.defaults(options).after(openapi.SECURITY, stage("acme/add", add), stage("acme/security", record))
+
+# An operation a script adds has no object of its own, so the document's security applies to it.
+def add(context):
+    context.add({"id": "operation:added", "kind": "operation", "label": "GET /added", "data": {"method": "GET", "path": "/added"}})
 
 def record(context):
     for declaration in context.declarations():
@@ -581,6 +585,7 @@ def record(context):
     assert_eq!(security("addPet"), json!([{"petstore_auth": ["read:pets"]}, {}]));
     assert_eq!(security("deletePets"), json!([]));
     assert_eq!(security("newPet"), json!([{"api_key": []}]));
+    assert_eq!(security("operation:added"), json!([{"api_key": []}]));
 
     // A document that declares no security at all gives None.
     let (unsecured, _) = scripted(

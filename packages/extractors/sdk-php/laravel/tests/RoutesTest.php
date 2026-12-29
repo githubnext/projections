@@ -78,29 +78,30 @@ final class RoutesTest
     }
 
     /**
-     * A route file cut off right after a statement's header or keyword, where the Rust reader panicked, fails the read
-     * stage saying which file ends where. So does a registration, and the PHP a macro expands to.
+     * A route file cut off where a statement's body should start, where the Rust reader panicked, fails the read stage
+     * saying which file ends where, in the reader's words. So does a registration, and the PHP a macro expands to (its
+     * line is the expansion's).
      */
     public function testAFileCutOffBeforeAStatementsBodyFailsTheReadStageSayingWhere(): void
     {
         $laravel = '{"require": {"laravel/framework": "^11.0"}}';
         $cases = [
-            "foreach ([10 => 'a', 'b'] as \$i => \$v) " => 'routes/web.php ends after a `foreach` header, before its body',
-            'for ($i = 0; $i < 3; $i++) ' => 'routes/web.php ends after a `for` header, before its body',
-            'if (f(1, (2)))' => 'routes/web.php ends after an `if` header, before its body',
-            'try {} catch (E $e)' => 'routes/web.php ends after a `catch` header, before its body',
-            'try ' => 'routes/web.php ends after `try`, before its body',
+            "foreach ([10 => 'a', 'b'] as \$i => \$v) " => 'routes/web.php ends before the body of the `foreach` on line 3',
+            'for ($i = 0; $i < 3; $i++) ' => 'routes/web.php ends before the body of the `for` on line 3',
+            'if (f(1, (2)))' => 'routes/web.php ends before the body of the `if` on line 3',
+            'try {} catch (E $e)' => 'routes/web.php ends before the body of the `catch` on line 3',
+            'try ' => 'routes/web.php ends before the body of the `try` on line 3',
         ];
         foreach ($cases as $tail => $failure) {
             $root = Requests::repository(['composer.json' => $laravel, 'routes/web.php' => "<?php\nRoute::get('/', X::class);\n{$tail}"]);
             Assert::same($failure, RouteRequests::failure($root), $tail);
         }
         $root = Requests::repository(['composer.json' => $laravel, 'artisan' => '', 'bootstrap/app.php' => "<?php\nwhile (true)"]);
-        Assert::same('bootstrap/app.php ends after a `while` header, before its body', RouteRequests::failure($root));
+        Assert::same('bootstrap/app.php ends before the body of the `while` on line 2', RouteRequests::failure($root));
         $root = Requests::repository(['composer.json' => $laravel, 'routes/web.php' => "<?php\n\nRoute::cut();\n"]);
         $cut = (new Macros())->define('cut', new Macro(static fn (): string => 'do'));
         Assert::same(
-            'The PHP the `cut` macro expands to at routes/web.php:3 ends after `do`, before its body',
+            'routes/web.php ends before the body of the `do` on line 2',
             RouteRequests::failure($root, [], static fn (Options $options): Pipeline => LaravelRoutes::defaults($options)->replace(LaravelRoutes::STAGE_READ, LaravelRoutes::read($cut))),
         );
     }

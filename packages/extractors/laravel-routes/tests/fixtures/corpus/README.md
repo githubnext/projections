@@ -25,7 +25,7 @@ case and checks it writes the same.
     provider, kernel and class-constant files. Each keeps the first 16 hex
     digits of its extraction's SHA-256, and its log. In 6 the Rust reader
     panicked (`"rust": "panicked"`): a file that ends right after a statement's
-    header or keyword. There the PHP read stage fails, with the `failure` given.
+    header or keyword, before its body. There the PHP read stage fails, with the `failure` given.
   - `logs`: the 67 distinct texts the runs wrote to the run's log.
 
 An extraction is compared in its canonical form, `RouteCorpus::canonical`: its

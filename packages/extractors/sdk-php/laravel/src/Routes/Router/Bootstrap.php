@@ -8,6 +8,7 @@ use GitHubNext\Projections\Laravel\Php\Chain;
 use GitHubNext\Projections\Laravel\Php\Expr;
 use GitHubNext\Projections\Laravel\Php\ExprKind;
 use GitHubNext\Projections\Laravel\Php\Link;
+use GitHubNext\Projections\Laravel\Php\Parser;
 use GitHubNext\Projections\Laravel\Php\MemberKind;
 use GitHubNext\Projections\Laravel\Php\Names;
 use GitHubNext\Projections\Laravel\Php\Stmt;
@@ -105,7 +106,7 @@ final class Bootstrap
             return null;
         }
         try {
-            $statements = Source::parse($source, $path);
+            $statements = Parser::parse($source, $path);
         } catch (SyntaxException) {
             return null;
         }

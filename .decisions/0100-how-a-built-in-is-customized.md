@@ -123,8 +123,8 @@ what data can't say:
 - **CEL holds a single predicate or value**, in structural rules and custom
   comparators ([0039](0039-cel-and-starlark-boundary.md)). Anything that needs a
   stage is code.
-- **A team can always write its own extractor**, composing any published
-  extractors' parts in any SDK language
+- **A team can always write its own extractor**, in any SDK language, composing
+  the published extractors' parts available in that language
   ([0037](0037-compose-parts-of-any-extractors.md)).
 
 ## Why

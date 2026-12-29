@@ -74,8 +74,9 @@ function holdsStill(element: HTMLElement, held: readonly Element[], height: numb
 export function frameGlides(items: readonly GlideItem<Element>[], tables: readonly TableClip[], duration: number): FrameGlide[] {
   const handled = new Set<Element>(tables.flatMap(table => [table.frame, ...table.holders.map(holder => holder.element)]))
   const mixes = glideMixes(duration)
-  return items.flatMap(({key, was, now}): FrameGlide[] => {
-    if (!(key instanceof HTMLElement) || !was || handled.has(key) || !key.matches('.pk-group, .pk-frame')) return []
+  return items.flatMap(({key, was, now, own: itself}): FrameGlide[] => {
+    // A frame that moves itself (`ownViewChange`) draws its own change, its height included.
+    if (itself || !(key instanceof HTMLElement) || !was || handled.has(key) || !key.matches('.pk-group, .pk-frame')) return []
     if (Math.abs(was.height - now.height) < glideLeastMovePx) return []
     const style = getComputedStyle(key)
     if (style.overflowY === 'visible' && style.clipPath === 'none') return []

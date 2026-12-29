@@ -558,3 +558,59 @@ test('a switch reversed while a note fades from its old wrap draws the note from
   })
   expect(Math.abs(opacity - shown), 'as present as its old wrap was').toBeLessThan(0.05)
 })
+
+test('a scroller a value slides through clips none of it, a frame that moves itself eases nothing, and a dimmed note resumes as present as it showed', async ({
+  page,
+}) => {
+  // Clipped out of its scroller where it goes, though it slides through it from below: it covers on its way.
+  const sliding = await page.evaluate(() => {
+    const scroller = document.createElement('div')
+    scroller.style.cssText = 'height: 40px; overflow: hidden; font: 16px/20px monospace'
+    const value = document.createElement('div')
+    value.style.cssText = 'margin-block-start: 60px'
+    value.textContent = 'below the scroller'
+    scroller.append(value)
+    document.body.append(scroller)
+    return globalThis.scopeCover.moverWidths(scroller, value, -40)
+  })
+  expect(sliding.length, 'it covers as it slides through the scroller').toBeGreaterThan(0)
+
+  await page.evaluate(
+    attribute => document.querySelector('.page > .footed')?.setAttribute(attribute, ''),
+    'data-projections-own-view-change',
+  )
+  await switchHeld(page, true)
+  const eased = await page.evaluate(() => document.querySelector('.page > .footed')?.getAnimations().length)
+  expect(eased, 'a frame that moves itself, left to itself').toBe(0)
+})
+
+test('a dimmed note reversed mid-fade resumes as present as its old wrap showed', async ({page}) => {
+  await page.evaluate(() => {
+    const note = [...document.querySelectorAll<HTMLElement>('.page > p.note')].find(each => each.textContent.includes('alpha'))
+    if (note) note.style.opacity = '0.5'
+  })
+  await switchHeld(page, true)
+  const shown = await page.evaluate(() => {
+    const animations = document.getAnimations()
+    const duration = Math.max(...animations.map(animation => Number(animation.effect?.getComputedTiming().duration ?? 0)))
+    const copy = [...document.querySelectorAll('[data-projections-glide-ghosts] p.note')].find(note => note.textContent.includes('alpha'))
+    for (const animation of animations) animation.pause()
+    for (let at = 0; at <= duration; at += duration / 200) {
+      for (const animation of animations) animation.currentTime = at
+      const opacity = copy ? Number(getComputedStyle(copy).opacity) : 1
+      if (opacity < 0.35) return opacity
+    }
+    return 1
+  })
+  expect(shown, 'the old wrap fading').toBeLessThan(0.35)
+  await switchHeld(page, false)
+  const opacity = await page.evaluate(() => {
+    const note = [...document.querySelectorAll('.page > p.note')].find(each => each.textContent.includes('alpha'))
+    for (const animation of document.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 0
+    }
+    return note ? Number(getComputedStyle(note).opacity) : Number.NaN
+  })
+  expect(Math.abs(opacity - shown), 'as present as its old wrap showed').toBeLessThan(0.05)
+})

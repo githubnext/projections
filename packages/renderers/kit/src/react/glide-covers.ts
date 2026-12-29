@@ -60,7 +60,12 @@ export function glideMovers(items: readonly GlideItem<Element>[], late: (element
     return own !== undefined && held !== undefined && travels({x: own.x - held.x, y: own.y - held.y})
   }
   const {ink, parts} = inkBoxes(late, apart)
-  const shows = clipBounds()
+  // Clipped only by what moves with it (nearest start the same as its own): a clip that stays while it moves doesn't.
+  const shows = (item: GlideItem<Element>, start: Point) =>
+    clipBounds(element => {
+      const at = startOf(element)
+      return at !== undefined && !travels({x: at.x - start.x, y: at.y - start.y})
+    })(item.key.parentElement)
   const movers: Mover[] = []
   const listed = new Map<Element, GlidePath>()
   for (const item of items) {
@@ -75,8 +80,9 @@ export function glideMovers(items: readonly GlideItem<Element>[], late: (element
     listed.set(item.key, {box, offset: start})
     // Each part of what it draws covers on its own: one box around them all would cover the gaps between them too.
     // As far as what clips it around it shows it.
+    const bounds = shows(item, start)
     for (const part of parts(item.key)) {
-      const shown = shownWithin(part, shows(item.key.parentElement))
+      const shown = shownWithin(part, bounds)
       if (shown) movers.push({key: item.key, carrier: item.parent, rigid, path: {box: shown, offset: start}})
     }
   }

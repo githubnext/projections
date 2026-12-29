@@ -143,23 +143,25 @@ function clipOfOwn(element: Element): GlideBox | undefined {
 }
 
 /**
- * Where on screen whatever an element holds can show, through every element around it that clips what overflows it, on
- * each axis it clips: each measured once. A mark drawn past that shows nothing, so covers nothing.
+ * Where on screen whatever an element holds can show, through each element around it that clips what overflows it, on
+ * each axis it clips, as far out as they move with it (`moves`, false for the first that doesn't: a scroller a row
+ * slides through, whose clip stays where it is while the row moves). Past that, nothing is taken as clipped, so what
+ * covers is never less than what shows.
  */
-export function clipBounds(): (element: Element | null) => GlideBox {
-  const known = new Map<Element, GlideBox>()
-  const bounds = (element: Element | null): GlideBox => {
-    if (!element) return unclipped
-    const had = known.get(element)
-    if (had) return had
-    const outer = bounds(element.parentElement)
-    const limit = clipOfOwn(element)
-    let shown = outer
-    if (limit) shown = inside(outer, limit) ?? {...limit, width: 0, height: 0}
-    known.set(element, shown)
+export function clipBounds(moves: (element: Element) => boolean): (element: Element | null) => GlideBox {
+  const own = new Map<Element, GlideBox | undefined>()
+  const clipOf = (element: Element) => {
+    if (!own.has(element)) own.set(element, clipOfOwn(element))
+    return own.get(element)
+  }
+  return element => {
+    let shown = unclipped
+    for (let at = element; at && moves(at); at = at.parentElement) {
+      const limit = clipOf(at)
+      if (limit) shown = inside(shown, limit) ?? {...limit, width: 0, height: 0}
+    }
     return shown
   }
-  return bounds
 }
 
 /** The part of `box` inside `bounds`: undefined when none is. */

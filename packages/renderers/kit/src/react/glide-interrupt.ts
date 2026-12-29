@@ -78,7 +78,11 @@ export function resumeAnimations(
     resumed.delete(key)
     if (redrawn(key)) return []
     const own = Number(getComputedStyle(key).opacity)
-    const keyframes = mixes.map((mix, index) => ({offset: index / last, opacity: own * (shown + (1 - shown) * mix)}))
+    // The copy was drawn `shown` present on the page; the block, under what holds it, starts as present.
+    let around = 1
+    for (let at = key.parentElement; at; at = at.parentElement) around *= Number(getComputedStyle(at).opacity)
+    const from = around > 0 ? Math.min(own, shown / around) : own
+    const keyframes = mixes.map((mix, index) => ({offset: index / last, opacity: from + (own - from) * mix}))
     return [key.animate(keyframes, {duration, id: viewChangeAnimationId})]
   })
 }

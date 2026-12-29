@@ -24,8 +24,11 @@ declare global {
     ink: (element: Element) => {x: number; y: number; width: number; height: number} | undefined
     /** The parts it draws, leaving out `apart` and what it holds, which go their own way. */
     parts: (element: Element, apart?: Element) => {x: number; y: number; width: number; height: number}[]
-    /** How wide each part of what `held` draws covers, as the glide's movers do, held still in `holder`. */
-    moverWidths: (holder: Element, held: Element) => number[]
+    /**
+     * How wide each part of what `held` draws covers, as the glide's movers do, in `holder`, held still or, `from` CSS px
+     * further down, gliding to where it is while `holder` stays.
+     */
+    moverWidths: (holder: Element, held: Element, from?: number) => number[]
   }
 }
 
@@ -236,14 +239,14 @@ globalThis.scopeCover = {
       () => false,
       each => each === apart,
     ).parts(element),
-  moverWidths(holder, held) {
+  moverWidths(holder, held, from = 0) {
     const box = (element: Element) => {
       const {x, y, width, height} = element.getBoundingClientRect()
       return {x, y, width, height}
     }
     const items = [
       {key: holder, was: box(holder), now: box(holder)},
-      {key: held, parent: holder, was: box(held), now: box(held)},
+      {key: held, parent: holder, was: {...box(held), y: box(held).y + from}, now: box(held)},
     ]
     return glideMovers(items)
       .filter(mover => mover.key === held)

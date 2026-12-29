@@ -252,8 +252,10 @@ impl<'a> Content<'a> {
 /// declaration missing from its revision could add to, which a revision with
 /// everything installed doesn't write), and its `contract.native.readFrom` (a
 /// digest of a marked declaration's source). When both sides have one, it
-/// compares like any other fact.
-const ONE_SIDED: &[&[&str]] = &[
+/// compares like any other fact. Public so the rules interpreter's identity
+/// (its language manifest) changes when they do: they decide what a comparison
+/// calls modified.
+pub const ONE_SIDED: &[&[&str]] = &[
     &["contract", "printed"],
     &["contract", "native", "placed"],
     &["contract", "native", "placed", "supertypes"],
@@ -269,7 +271,7 @@ const ONE_SIDED: &[&[&str]] = &[
 /// Lists of declarations nested in an item's data, whose `data` can hold the
 /// [`ONE_SIDED`] paths too: a .NET record's compiler-generated members
 /// (`contract.native.generated`), each as a declaration would be.
-const NESTED: &[&[&str]] = &[&["contract", "native", "generated"]];
+pub const NESTED: &[&[&str]] = &[&["contract", "native", "generated"]];
 
 /// The [`ONE_SIDED`] paths only one of a pair has, to skip: in the item's data,
 /// and in the `data` of each [`NESTED`] declaration that has the same `id` at

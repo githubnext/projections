@@ -17,8 +17,9 @@ use serde_json::{Value, json};
 pub const REVISION: u32 = 7;
 
 /// The manifest: the format and its revision, the macros, the standard
-/// library's signatures and cost classes, the declared object types and the
-/// default cost budget.
+/// library's signatures and cost classes, the declared object types, the
+/// default cost budget, and the data paths the core's matching ignores when
+/// only one side has them.
 pub fn manifest() -> Value {
     json!({
         "format": "projections.comparator",
@@ -37,5 +38,15 @@ pub fn manifest() -> Value {
                 .map(|(field, ty)| json!([field, ty.to_string()])).collect::<Vec<_>>(),
         })).collect::<Vec<_>>(),
         "budget": crate::cost::DEFAULT_BUDGET,
+        // What the core's matching ignores on one side only, which decides what a comparison calls modified.
+        "oneSided": {
+            "paths": dotted(projections_engine::volatility::ONE_SIDED),
+            "nested": dotted(projections_engine::volatility::NESTED),
+        },
     })
+}
+
+/// Each data path, its keys joined by dots (`contract.native.ambient`).
+fn dotted(paths: &[&[&str]]) -> Vec<String> {
+    paths.iter().map(|path| path.join(".")).collect()
 }

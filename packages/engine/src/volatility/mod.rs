@@ -24,7 +24,7 @@ mod tolerance;
 
 pub use crate::model::variation;
 pub use crate::parse::{Generated, basis_digest, generated_values, vary};
-pub use assess::{Assessment, Declarations, Varied};
+pub use assess::{Assessment, Declarations, NESTED, ONE_SIDED, Varied};
 pub(crate) use basis::check_bases;
 pub use declaration::{Declaration, Pointer, Tolerance};
 pub(crate) use declaration::{unvaried_bases, within_path};

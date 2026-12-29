@@ -181,6 +181,23 @@
     "collect",
     "template"
   ],
+  "oneSided": {
+    "nested": [
+      "contract.native.generated"
+    ],
+    "paths": [
+      "contract.printed",
+      "contract.native.placed",
+      "contract.native.placed.supertypes",
+      "contract.native.placed.constraints",
+      "contract.native.privateMembers",
+      "contract.native.staticPrivateMembers",
+      "contract.native.incomplete",
+      "contract.native.origins",
+      "contract.native.ambient",
+      "contract.native.readFrom"
+    ]
+  },
   "revision": 7,
   "types": [
     {

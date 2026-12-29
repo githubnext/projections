@@ -58,8 +58,9 @@ module GitHubNext
         UNCOUNTABLES = %w[equipment information rice money species series fish sheep jeans police].freeze
 
         # What a pattern written in Ruby (`plural /.../`) may hold that the reader doesn't read: lookarounds, atomic
-        # groups, backreferences, possessive quantifiers and Ruby's own escapes.
-        UNREADABLE = /\(\?<?[=!]|\(\?>|\(\?\(|\\[1-9]|\\k<|[*+?}]\+|\\[hHGKXR]/
+        # groups, backreferences (and octal escapes, which the Rust reader read as them), possessive quantifiers and
+        # Ruby's own escapes.
+        UNREADABLE = /\(\?<?[=!]|\(\?>|\(\?\(|\\[0-9]|\\k<|[*+?}]\+|\\[hHGKXR]/
 
         # How the Rust reader's regular expressions read `\w`, `\d`, `\s` and `\b`: by Unicode, where Ruby's read ASCII;
         # its POSIX classes (`[[:alpha:]]`) read ASCII, where Ruby's read Unicode. A rule compiles with `(?a)`, so

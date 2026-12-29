@@ -49,6 +49,22 @@ class InflectionsTest < Minitest::Test
     assert_equal %w[path wegLein], %w[WEGLEIN wegLein].map { |word| inflections.singularize(word) }
   end
 
+  # A `\x` or `\u` escape is the code point it names, as the Rust reader's regular expressions read it (`\xdf` is
+  # `ß`, which Ruby reads as a byte), so an escaped letter folds as the letter written out does: neither spelling
+  # matches "strasse". An octal escape, which the Rust reader read as a backreference, leaves the rule unread.
+  def test_an_escaped_letter_folds_as_the_letter_written_out
+    spellings = ['stra\u00dfe', 'stra\u{df}e', 'stra\xdfe', "straße"]
+    spellings.each do |spelling|
+      source = %(ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.singular(/\\A#{spelling}\\z/i, "street")\nend\n)
+      inflections = Projections::Rails::Inflections.new.read(Projections::Rails::Ruby.parse(source, "inflections.rb"))
+      assert_empty inflections.unread, spelling
+      assert_equal %w[street street strasse], %w[straße STRAẞE strasse].map { |word| inflections.singularize(word) }, spelling
+    end
+    source = %(ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.singular(/\\Astra\\337e\\z/i, "street")\nend\n)
+    inflections = Projections::Rails::Inflections.new.read(Projections::Rails::Ruby.parse(source, "inflections.rb"))
+    assert_equal ['inflect.singular(/\Astra\337e\z/i, "street")'], inflections.unread
+  end
+
   def test_an_inflection_rule_that_takes_too_long_fails_the_extraction_naming_it
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p([File.join(root, "config/initializers"), File.join(root, "db")])

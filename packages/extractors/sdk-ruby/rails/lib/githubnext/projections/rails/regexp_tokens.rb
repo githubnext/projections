@@ -13,6 +13,28 @@ module GitHubNext
         # The closing character of an escape's or a group name's argument, by its opening one.
         ESCAPE_CLOSING = {"{" => "}", "<" => ">", "'" => "'"}.freeze
 
+        # A `\x` or `\u` escape, as the Rust reader's regular expressions read one: `\xdf`, `\x{df}`, `\u00df` or
+        # `\u{df}`, each a code point.
+        CODE_POINT = /\\(?:x(?:\{(\h+)\}|(\h{1,2}))|u(?:\{(\h+)\}|(\h{4})))/
+        # An escaped backslash, which escapes nothing after it, or a `\x` or `\u` escape.
+        ESCAPED = /\\\\|#{CODE_POINT}/o
+        # The letters and marks, which fold.
+        LETTER = /[\p{L}\p{M}]/
+
+        # `text` (a token or a class) with its `\x` and `\u` escapes read as the Rust reader read them, each the code
+        # point it names (`\xdf` is `ß`, where Ruby reads a byte): a letter as itself, so it folds as one written so,
+        # anything else as `\u{…}`. Every other escape stays as written.
+        def code_points(text)
+          text.gsub(ESCAPED) do |escape|
+            next escape if escape == "\\\\"
+
+            character = Regexp.last_match.captures.compact.first.to_i(16).chr(Encoding::UTF_8)
+            character.match?(LETTER) ? character : format("\\u{%X}", character.ord)
+          end
+        rescue RangeError
+          text
+        end
+
         # How long the token at `index` of `source` is: an escape, a group header, a count, a class or one character.
         def length(source, index)
           character = source[index]

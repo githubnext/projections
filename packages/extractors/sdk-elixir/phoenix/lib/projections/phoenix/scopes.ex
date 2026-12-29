@@ -162,12 +162,7 @@ defmodule Projections.Phoenix.Scopes do
               line: statement.line
             }
 
-            router = evaluator.router
-
-            evaluator = %{
-              evaluator
-              | router: %{router | live_sessions: router.live_sessions ++ [session]}
-            }
+            evaluator = Evaluator.add(evaluator, :live_sessions, session)
 
             {evaluator, _scope} =
               Evaluator.body(evaluator, block.body, %{outer | live_session: name})

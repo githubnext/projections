@@ -7,7 +7,7 @@ defmodule Projections.Phoenix.Evaluator do
   application is listed as unresolved, never guessed.
 
   It is what a macro works with: each function takes the evaluator and returns it with what it
-  evaluated added to its `router` (a `Projections.Phoenix.Router`). `expand/4` evaluates router DSL
+  evaluated added, which `router/1` gives as a `Projections.Phoenix.Router`. `expand/4` evaluates router DSL
   a macro stands for; `scope/5`, `live_session/5`, `resources/5`, `route/5`, `live/4` and `forward/4`
   are Phoenix's macros of those names, given their arguments; `body/3` and `statement/3` evaluate
   statements as the DSL does; `unknown/3` evaluates a macro as another library's; and
@@ -17,16 +17,45 @@ defmodule Projections.Phoenix.Evaluator do
   alias Projections.Elixir.{Block, Expr}
   alias Projections.Phoenix.{Dsl, Invocation, Pipeline, Router, Scope, Syntax, Unresolved}
 
-  @enforce_keys [:path, :router, :dsl]
-  defstruct [:path, :router, :dsl]
+  @enforce_keys [:path, :module, :dsl]
+  defstruct [:path, :module, :dsl, routes: [], pipelines: [], live_sessions: [], unresolved: []]
 
-  @typedoc "The evaluator of one router module: the file it is in, what it has evaluated so far and its DSL."
-  @type t :: %__MODULE__{path: String.t(), router: Router.t(), dsl: Dsl.t()}
+  @typedoc """
+  The evaluator of one router module: the file it is in, the module, its DSL, and what it has
+  evaluated so far, each kind latest first (`router/1` gives them in the router's order).
+  """
+  @type t :: %__MODULE__{
+          path: String.t(),
+          module: String.t(),
+          dsl: Dsl.t(),
+          routes: [Projections.Phoenix.Route.t()],
+          pipelines: [Pipeline.t()],
+          live_sessions: [Projections.Phoenix.LiveSession.t()],
+          unresolved: [Unresolved.t()]
+        }
+
+  @doc "What the evaluator has evaluated so far, as its router module's `Projections.Phoenix.Router`."
+  @spec router(t()) :: Router.t()
+  def router(%__MODULE__{} = evaluator) do
+    %Router{
+      module: evaluator.module,
+      routes: Enum.reverse(evaluator.routes),
+      pipelines: Enum.reverse(evaluator.pipelines),
+      live_sessions: Enum.reverse(evaluator.live_sessions),
+      unresolved: Enum.reverse(evaluator.unresolved)
+    }
+  end
+
+  @doc false
+  # The evaluator with `item` added to what it has evaluated of `kind` (`:routes`, `:pipelines`, `:live_sessions` or
+  # `:unresolved`), each kept latest first so adding one doesn't copy the others.
+  @spec add(t(), atom(), struct()) :: t()
+  def add(%__MODULE__{} = evaluator, kind, item), do: Map.update!(evaluator, kind, &[item | &1])
 
   @doc "Lists `expr` as a declaration whose routes aren't expanded, for `reason`, under `scope`'s conditions."
   @spec unresolved(t(), Expr.t(), String.t(), Scope.t()) :: t()
   def unresolved(
-        %__MODULE__{router: router} = evaluator,
+        %__MODULE__{} = evaluator,
         %Expr{} = expr,
         reason,
         %Scope{} = scope
@@ -39,7 +68,7 @@ defmodule Projections.Phoenix.Evaluator do
       line: expr.line
     }
 
-    %{evaluator | router: %{router | unresolved: router.unresolved ++ [item]}}
+    add(evaluator, :unresolved, item)
   end
 
   @doc "Evaluates the statements `body` in `scope`, which a `pipe_through` among them adds to."
@@ -149,7 +178,7 @@ defmodule Projections.Phoenix.Evaluator do
 
   @doc "`pipeline :name do … end`: the pipeline and its plugs, in order."
   @spec pipeline(t(), Expr.t(), [Projections.Elixir.arg()], Block.t() | nil, Scope.t()) :: t()
-  def pipeline(%__MODULE__{router: router} = evaluator, statement, args, block, scope) do
+  def pipeline(%__MODULE__{} = evaluator, statement, args, block, scope) do
     case {Syntax.positional_atom(List.first(args)), block} do
       {name, %Block{} = block} when is_binary(name) ->
         pipeline = %Pipeline{
@@ -160,7 +189,7 @@ defmodule Projections.Phoenix.Evaluator do
           line: statement.line
         }
 
-        %{evaluator | router: %{router | pipelines: router.pipelines ++ [pipeline]}}
+        add(evaluator, :pipelines, pipeline)
 
       _ ->
         unresolved(evaluator, statement, "a pipeline is a name and a block of plugs", scope)
@@ -201,9 +230,9 @@ defmodule Projections.Phoenix.Evaluator do
         {"defmodule", [{:positional, name} | _], %Block{body: inside}} ->
           if router?(inside) do
             module = Expr.alias_name(name) || Expr.compact(name)
-            evaluator = %__MODULE__{path: path, router: %Router{module: module}, dsl: dsl}
+            evaluator = %__MODULE__{path: path, module: module, dsl: dsl}
             {evaluator, _scope} = body(evaluator, inside, %Scope{})
-            [evaluator.router]
+            [router(evaluator)]
           else
             routers(inside, path, dsl)
           end

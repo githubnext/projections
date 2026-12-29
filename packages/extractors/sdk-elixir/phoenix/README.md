@@ -87,6 +87,7 @@ evaluator with what it evaluated:
 | `body(evaluator, statements, scope)`, `statement/3`     | Evaluates a block's statements, or one, as the DSL does.                    |
 | `unknown(evaluator, invocation, scope)`                 | Evaluates a macro as another library's.                                     |
 | `unresolved(evaluator, expr, reason, scope)`            | Lists a declaration whose routes aren't expanded, with why.                 |
+| `router(evaluator)`                                     | What it has evaluated so far, as a `Router`, in the router's order.         |
 
 `expand/4` returns `{:ok, {evaluator, scope}}`, or the
 `Projections.Elixir.SyntaxError` of Elixir that isn't valid.

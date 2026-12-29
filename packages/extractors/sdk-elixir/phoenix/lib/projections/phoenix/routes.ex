@@ -60,7 +60,7 @@ defmodule Projections.Phoenix.Routes do
   @doc false
   # The evaluator with `route` added to its router, from `scope`.
   @spec push(Evaluator.t(), Expr.t(), map(), Scope.t()) :: Evaluator.t()
-  def push(%Evaluator{router: router} = evaluator, statement, fields, scope) do
+  def push(%Evaluator{} = evaluator, statement, fields, scope) do
     route =
       struct!(
         Route,
@@ -74,7 +74,7 @@ defmodule Projections.Phoenix.Routes do
         })
       )
 
-    %{evaluator | router: %{router | routes: router.routes ++ [route]}}
+    Evaluator.add(evaluator, :routes, route)
   end
 
   @doc false

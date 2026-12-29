@@ -1,6 +1,7 @@
 //! Where the runner looks before it knows a checkout's root, and where a probe without trust runs.
 
-use super::{away_from, enclosing_checkout, probe_path_on, search};
+use super::super::program::{away_from, probe_path_on, search};
+use super::enclosing_checkout;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -108,4 +109,78 @@ fn a_checkouts_git_directory_reached_through_a_link_is_its() {
     fs::create_dir_all(checkout.join("src")).unwrap();
     std::os::unix::fs::symlink(metadata.join(".git"), checkout.join(".git")).unwrap();
     assert_eq!(enclosing_checkout(&checkout.join("src")), checkout);
+}
+
+#[test]
+fn a_git_directory_is_one_git_takes_its_head_and_its_common_directory_as_git_does() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let root = base.join("checkout");
+    git_directory_in(&root);
+    // A nested `.git` whose `HEAD` Git rejects is passed over, as Git passes it over.
+    let nested = root.join("vendor").join("lib");
+    fs::create_dir_all(nested.join(".git").join("objects")).unwrap();
+    fs::create_dir_all(nested.join(".git").join("refs")).unwrap();
+    fs::write(nested.join(".git").join("HEAD"), "junk\n").unwrap();
+    fs::create_dir_all(nested.join("src")).unwrap();
+    assert_eq!(enclosing_checkout(&nested.join("src")), root);
+    // An object ID is a `HEAD` too.
+    fs::write(nested.join(".git").join("HEAD"), format!("{}\n", "a".repeat(40))).unwrap();
+    assert_eq!(enclosing_checkout(&nested.join("src")), nested);
+    // A `.git` keeping its objects and refs in the directory its `commondir` names is a checkout's.
+    let linked = base.join("linked");
+    fs::create_dir_all(linked.join(".git")).unwrap();
+    fs::write(linked.join(".git").join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+    fs::write(linked.join(".git").join("commondir"), "../../checkout/.git\n").unwrap();
+    fs::create_dir_all(linked.join("src")).unwrap();
+    assert_eq!(enclosing_checkout(&linked.join("src")), linked);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_head_that_links_outside_refs_is_not_gits() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let (outer, inner) = (base.join("outer"), base.join("outer").join("inner"));
+    git_directory_in(&outer);
+    fs::create_dir_all(inner.join(".git").join("objects")).unwrap();
+    fs::create_dir_all(inner.join(".git").join("refs")).unwrap();
+    std::os::unix::fs::symlink("/etc/hosts", inner.join(".git").join("HEAD")).unwrap();
+    assert_eq!(enclosing_checkout(&inner), outer);
+    // One that links into `refs/` is.
+    fs::remove_file(inner.join(".git").join("HEAD")).unwrap();
+    std::os::unix::fs::symlink("refs/heads/main", inner.join(".git").join("HEAD")).unwrap();
+    assert_eq!(enclosing_checkout(&inner), inner);
+}
+
+#[cfg(unix)]
+#[test]
+fn when_git_cant_say_the_root_the_enclosing_checkout_stays_excluded() {
+    use std::os::unix::fs::PermissionsExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let root = base.join("checkout");
+    git_directory_in(&root);
+    // A start Git can't look from (it doesn't exist), below the checkout: the checkout stands for its root.
+    let runner = crate::runtime::Runner::at_checkout(root.join("missing").join("sub"), false);
+    assert_eq!(runner.repo, root);
+    // So a program the checkout plants on PATH is never found, even from its own subdirectory.
+    let ran = base.join("ran.txt");
+    fs::create_dir_all(root.join("bin")).unwrap();
+    fs::create_dir_all(root.join("src")).unwrap();
+    fs::write(
+        root.join("bin").join("tool"),
+        format!("#!/bin/sh\necho ran > '{}'\n", ran.display()),
+    )
+    .unwrap();
+    fs::set_permissions(root.join("bin").join("tool"), fs::Permissions::from_mode(0o755)).unwrap();
+    let environment = BTreeMap::from([("PATH".to_owned(), path(&[&root.join("bin")]).to_string_lossy().into_owned())]);
+    let error = runner
+        .run_argv(&["tool".to_owned()], &root.join("src"), None, 30_000, &environment)
+        .unwrap_err();
+    assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+    assert!(!ran.exists(), "the checkout's tool ran");
+    // With no `.git` above at all, the root stays where it started.
+    let alone = base.join("alone").join("missing");
+    assert_eq!(crate::runtime::Runner::at_checkout(alone.clone(), false).repo, alone);
 }

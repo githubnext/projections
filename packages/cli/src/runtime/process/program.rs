@@ -141,7 +141,7 @@ pub(crate) fn away(excluded: &[&Path]) -> Option<PathBuf> {
 }
 
 /// [`away`] with `temporary` as the temporary directory.
-fn away_from(temporary: PathBuf, excluded: &[&Path]) -> Option<PathBuf> {
+pub(super) fn away_from(temporary: PathBuf, excluded: &[&Path]) -> Option<PathBuf> {
     beyond(&temporary, excluded).then_some(temporary)
 }
 
@@ -326,7 +326,11 @@ pub(crate) fn probe_path(environment: &std::collections::BTreeMap<String, String
 }
 
 /// [`probe_path`] as `windows` would, or not.
-fn probe_path_on(environment: &std::collections::BTreeMap<String, String>, excluded: &[&Path], windows: bool) -> Vec<(String, String)> {
+pub(super) fn probe_path_on(
+    environment: &std::collections::BTreeMap<String, String>,
+    excluded: &[&Path],
+    windows: bool,
+) -> Vec<(String, String)> {
     let name = environment
         .keys()
         .find(|name| name.eq_ignore_ascii_case("PATH"))
@@ -370,33 +374,6 @@ fn is_batch(program: &str) -> bool {
     trimmed.ends_with(".bat") || trimmed.ends_with(".cmd")
 }
 
-/// The nearest directory at or above `path` whose `.git` Git would take for a checkout's, as Git finds the checkout;
-/// `path` itself when there is none.
-pub(in crate::runtime) fn enclosing_checkout(path: &Path) -> PathBuf {
-    let start = projections_extractor_sdk::canonical(path).unwrap_or_else(|_| path.to_path_buf());
-    start
-        .ancestors()
-        .find(|directory| git_directory(&directory.join(".git")))
-        .map_or_else(|| path.to_path_buf(), Path::to_path_buf)
-}
-
-/// Whether Git takes `dot_git` for a checkout's: a `.git` file (a worktree's, a submodule's), or a directory holding
-/// `HEAD`, `objects` and `refs`, as Git's own `is_git_directory` asks, either reached through a link too, as Git follows
-/// one. Git passes over any other, an empty one too, and looks further up.
-fn git_directory(dot_git: &Path) -> bool {
-    match std::fs::metadata(dot_git) {
-        Ok(metadata) if metadata.is_dir() => {
-            dot_git.join("HEAD").is_file() && dot_git.join("objects").is_dir() && dot_git.join("refs").is_dir()
-        }
-        Ok(metadata) => metadata.is_file(),
-        Err(_) => false,
-    }
-}
-
 #[cfg(test)]
 #[path = "program_tests.rs"]
 mod tests;
-
-#[cfg(test)]
-#[path = "checkout_tests.rs"]
-mod checkout_tests;

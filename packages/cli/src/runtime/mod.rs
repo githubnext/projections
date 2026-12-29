@@ -544,8 +544,10 @@ impl Runner {
     /// as given, and `repository_root` reports what is wrong with it.
     pub fn at_checkout(path: PathBuf, trust: bool) -> Self {
         // Git, found as without trust, is never one in the checkout `path` is in, which isn't known until Git says: the
-        // nearest directory holding a `.git` stands for it.
-        let probe = Self::new(process::enclosing_checkout(&path), false);
+        // nearest directory holding a `.git` stands for it, and stays the root when Git can't say, so no later lookup
+        // excludes less.
+        let boundary = process::enclosing_checkout(&path);
+        let probe = Self::new(boundary.clone(), false);
         let root = projections_extractor_sdk::canonical(&path)
             .ok()
             .and_then(|start| {
@@ -554,7 +556,7 @@ impl Runner {
                     .then(|| probe.git_text(&start, &["rev-parse", "--show-toplevel"]).ok())
                     .flatten()
             })
-            .map_or(path, PathBuf::from);
+            .map_or(boundary, PathBuf::from);
         Self::new(root, trust)
     }
 

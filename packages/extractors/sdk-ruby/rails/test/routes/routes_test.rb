@@ -134,16 +134,20 @@ class RoutesTest < Minitest::Test
     refute entities[3].key?("labelParts") || entities[3].key?("labelFormat")
   end
 
-  # A repository's case-insensitive inflection rule folds each character by itself, as the Rust reader's did:
-  # `/^strasse$/i` doesn't singularize "straße", so its nested resources' parameter stays `:straße_id`, while "strasse"
-  # becomes `:street_id`. (The Rust reader is gone, so this states the IDs it gave rather than a capture of them.)
+  # A repository's case-insensitive inflection rule folds each character by itself, as the Rust reader's did, whether
+  # `/i` or an inline `(?i:…)` group makes it so: neither `/^strasse$/i` nor `/^(?i:strasse)$/` singularizes "straße",
+  # so its nested resources' parameter stays `:straße_id`, while "strasse" becomes `:street_id`. (The Rust reader is
+  # gone, so this states the IDs it gave rather than a capture of them.)
   def test_a_case_insensitive_inflection_rule_names_nested_routes_as_the_rust_reader_did
-    initializer = %(ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.singular(/^strasse$/i, "street")\nend\n)
-    inflections = Inflections.new.read(Ruby.parse(initializer, "web/config/initializers/inflections.rb"))
     source = %(Rails.application.routes.draw do\n  resources :straße, only: [] do\n    resources :lamps, only: :index\n  end\n) +
              %(  resources :strasse, only: [] do\n    resources :lamps, only: :index\n  end\nend\n)
-    routes = Routes.route_entities("web", Routes.evaluated(application(source, NONE, inflections)))
-    assert_equal ["route:web:/straße/:straße_id/lamps GET", "route:web:/strasse/:street_id/lamps GET"], routes.map { |found| found["id"] }
+    ['/^strasse$/i', '/^(?i:strasse)$/'].each do |pattern|
+      initializer = %(ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.singular(#{pattern}, "street")\nend\n)
+      inflections = Inflections.new.read(Ruby.parse(initializer, "web/config/initializers/inflections.rb"))
+      routes = Routes.route_entities("web", Routes.evaluated(application(source, NONE, inflections)))
+      assert_equal ["route:web:/straße/:straße_id/lamps GET", "route:web:/strasse/:street_id/lamps GET"],
+                   routes.map { |found| found["id"] }, pattern
+    end
   end
 
   # A word list's words part at any Unicode whitespace, a non-breaking or ideographic space included, as the Rust

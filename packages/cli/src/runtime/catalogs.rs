@@ -73,10 +73,21 @@ impl Runner {
         let start = revision.files.partition_point(|path| path.as_str() < prefix.as_str());
         let mut files: Vec<(String, String)> = Vec::new();
         for path in revision.files[start..].iter().take_while(|path| path.starts_with(&prefix)) {
-            let name = &path[prefix.len()..];
-            let Some(locale) = name.strip_suffix(".json").filter(|_| !name.contains('/')) else {
+            if !is_catalog(&prefix, path) {
                 continue;
-            };
+            }
+            let locale = &path[prefix.len()..path.len() - ".json".len()];
+            // Refused as the one past the limit is found, so a folder of many files is never searched whole.
+            if files.len() == artifact::MAX_CATALOGS {
+                return Err(failure(
+                    &folder,
+                    "",
+                    anyhow!(
+                        "{folder} holds more than {} catalogs, the most a definition may have",
+                        artifact::MAX_CATALOGS
+                    ),
+                ));
+            }
             if !artifact::is_locale(locale) {
                 return Err(failure(
                     path,
@@ -95,17 +106,6 @@ impl Runner {
                 return Err(failure(path, "", anyhow!("{path} must be a regular file, not a symlink")));
             }
             files.push((path.clone(), locale.to_owned()));
-        }
-        if files.len() > artifact::MAX_CATALOGS {
-            return Err(failure(
-                &folder,
-                "",
-                anyhow!(
-                    "{folder} holds {} catalogs; a definition has at most {}",
-                    files.len(),
-                    artifact::MAX_CATALOGS
-                ),
-            ));
         }
         if files.is_empty() {
             return Ok(Map::new());
@@ -150,11 +150,19 @@ fn catalogs_home<'a>(revision: &Revision, definition: &'a Value) -> Option<(Stri
 }
 
 /// The prefix of every file in `definition`'s catalogs' directory in
-/// `revision` (`<folder>/messages/`), which its digest leaves out even when
-/// its extractor declares the folder as a source; `None` when it has no
-/// folder there.
+/// `revision` (`<folder>/messages/`), whose catalogs ([`is_catalog`]) its
+/// digest leaves out even when its extractor declares the folder as a
+/// source; `None` when it has no folder there.
 pub(super) fn catalogs_prefix(revision: &Revision, definition: &Value) -> Option<String> {
     catalogs_home(revision, definition).map(|(directory, id)| format!("{}/", layout::catalog_directory(&directory, id)))
+}
+
+/// Whether `path` is a catalog in the catalogs' directory `prefix` (with its
+/// trailing `/`): a `.json` file directly in it, as [`Runner::read_catalogs`]
+/// reads. Any other file there is no catalog, and counts as a source.
+pub(super) fn is_catalog(prefix: &str, path: &str) -> bool {
+    path.strip_prefix(prefix)
+        .is_some_and(|name| !name.contains('/') && name.ends_with(".json"))
 }
 
 /// A definition's catalog that isn't valid ([`Runner::read_catalogs`]): its

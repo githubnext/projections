@@ -269,7 +269,10 @@ impl Runner {
             for filename in &revision.files {
                 if filename == &source || filename.starts_with(&format!("{source}/")) {
                     found = true;
-                    if !catalogs.as_deref().is_some_and(|prefix| filename.starts_with(prefix)) {
+                    if !catalogs
+                        .as_deref()
+                        .is_some_and(|prefix| super::catalogs::is_catalog(prefix, filename))
+                    {
                         files.insert(filename.clone());
                     }
                 }

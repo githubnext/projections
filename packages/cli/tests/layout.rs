@@ -644,6 +644,11 @@ fn a_translation_leaves_the_digest_of_an_extractor_whose_sources_hold_its_folder
     let before = digest(root);
     write(root, &format!("{folder}/messages/es.json"), r#"{"/title": "Sonda de prueba"}"#);
     assert_eq!(digest(root), before, "a translation changed the digest");
+    // A file in the folder that isn't a catalog is a source like any other.
+    write(root, &format!("{folder}/messages/data/table.json"), "{}");
+    let with_data = digest(root);
+    assert_ne!(with_data, before, "a source beside the catalogs no longer counts");
+    let before = with_data;
     write(
         root,
         &format!("{folder}/extract.mjs"),

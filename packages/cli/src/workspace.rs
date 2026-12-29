@@ -111,13 +111,19 @@ fn declared(root: &Path, part: &Value) -> Vec<PathBuf> {
 }
 
 /// The definitions in the working tree, read leniently: a definition being
-/// edited may be invalid, and still changes `definitions`.
+/// edited may be invalid, and still changes `definitions`. The paths include
+/// each folder definition's catalogs ([`catalog_files`]).
 fn definitions(root: &Path) -> (Vec<PathBuf>, Vec<Value>) {
     let mut paths = Vec::new();
     let mut definitions = Vec::new();
     for directory in crate::project::directories() {
         paths.push(root.join(&directory));
-        for (file, _) in crate::layout::definition_files_on_disk(root, &directory) {
+        for (file, layout) in crate::layout::definition_files_on_disk(root, &directory) {
+            if layout == crate::layout::Layout::Folder
+                && let Some(folder) = file.parent()
+            {
+                paths.extend(catalog_files(&folder.join(crate::layout::MESSAGES)));
+            }
             if let Some(definition) = fs::read(&file)
                 .ok()
                 .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
@@ -129,6 +135,22 @@ fn definitions(root: &Path) -> (Vec<PathBuf>, Vec<Value>) {
         }
     }
     (paths, definitions)
+}
+
+/// A folder definition's catalogs' directory and each `.json` file directly in
+/// it: its catalogs, which are part of it, so editing, adding or removing one
+/// changes `definitions`.
+fn catalog_files(directory: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
+        .collect();
+    files.sort();
+    files.insert(0, directory.to_path_buf());
+    files
 }
 
 /// Whether the working tree holds a definition file, in a layout this CLI reads or a later one, valid or not; without
@@ -378,6 +400,24 @@ mod tests {
             count
         );
         assert!(started.elapsed() >= SETTLE_LIMIT);
+    }
+
+    #[test]
+    fn a_folder_definitions_catalogs_are_among_its_inputs() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let folder = root.join(".github/projections/map");
+        fs::create_dir_all(folder.join("messages/notes")).unwrap();
+        fs::write(folder.join("projection.json"), r#"{"id": "map"}"#).unwrap();
+        fs::write(folder.join("messages/es.json"), "{}").unwrap();
+        fs::write(folder.join("messages/notes/readme.md"), "").unwrap();
+        let inputs = inputs(root, "map");
+        assert!(inputs.contains(&folder.join("messages")), "{inputs:?}");
+        assert!(inputs.contains(&folder.join("messages/es.json")), "{inputs:?}");
+        assert!(
+            !inputs.iter().any(|path| path.starts_with(folder.join("messages/notes"))),
+            "{inputs:?}"
+        );
     }
 
     #[test]

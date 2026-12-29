@@ -96,6 +96,22 @@ class RoutingTest < Minitest::Test
     end
   end
 
+  # From a nested project, a routes file beside it is read alone: the files beside it (its `config/application.rb`,
+  # inflections initializer and the files it draws) aren't the project's files, so they're read as absent, as the Rust
+  # built-in read them (its `read_or_fail` looked among `Context::files`, which lists the project's alone), even when
+  # the scope holds them: its draws are unresolved, and it isn't API-only.
+  def test_the_files_beside_a_routes_file_beside_the_project_are_not_read
+    beside do |root, _|
+      File.write(File.join(root, "shared/config/routes.rb"), "Rails.application.routes.draw do\n  draw :admin\n  resources :users, only: :new\nend\n")
+      FileUtils.mkdir_p(File.join(root, "shared/config/routes"))
+      File.write(File.join(root, "shared/config/routes/admin.rb"), %(get "admin", to: "admin#show"\n))
+      File.write(File.join(root, "shared/config/application.rb"), "module Shared\n  class Application\n    config.api_only = true\n  end\nend\n")
+      drawn = extraction(root, {"routes" => "../shared/config/routes.rb"}, repository: {"project" => "web", "scope" => ["web", "shared"]})
+      ids = drawn["entities"].map { |entity| entity["id"] }
+      assert_equal ["route:../shared:/users/new GET", "unresolved:../shared:../shared/config/routes.rb:draw :admin"], ids
+    end
+  end
+
   # A routes file named with repeated slashes identifies its application as written once: `web//config/routes.rb` is
   # `web`'s, as the Rust built-in named it, cited as written. (The files it draws are named from its spelling,
   # `web//config/routes/support.rb`, which the revision doesn't list, so they stay unresolved, as they did in Rust.)

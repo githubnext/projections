@@ -3,11 +3,16 @@ use serde_json::json;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
+/// The machine's Node.js on this process's `PATH`, found as the SDK finds a program (on Windows only as `node.exe`).
+fn machine_node() -> Option<PathBuf> {
+    let name = if cfg!(windows) { "node.exe" } else { NODE };
+    projections_extractor_sdk::programs::search(name, &std::env::var_os("PATH").unwrap_or_default(), cfg!(windows), None)
+}
+
 #[test]
 fn a_commit_read_from_git_objects_runs_the_helper_with_no_directory_on_disk() {
     let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    let node = std::env::split_paths(&path).any(|directory| directory.join("node").is_file());
+    let node = machine_node().is_some();
     if !helper.is_file() || !node {
         projections_extractor_sdk::testing::skip_without(
             "node",
@@ -62,7 +67,7 @@ fn planted_git(directory: &Path, marker: &Path) {
 fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path() {
     let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let machine = std::env::var_os("PATH").unwrap_or_default();
-    let node = std::env::split_paths(&machine).any(|directory| directory.join(NODE).is_file());
+    let node = machine_node().is_some();
     if !helper.is_file() || !node {
         projections_extractor_sdk::testing::skip_without(
             "node",
@@ -126,8 +131,7 @@ fn marker_program(file: &Path, marker: &Path) -> PathBuf {
 #[test]
 fn a_git_the_checkout_holds_at_the_project_root_never_runs_without_trust() {
     let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
-    let machine = std::env::var_os("PATH").unwrap_or_default();
-    let node = std::env::split_paths(&machine).any(|directory| directory.join(format!("{NODE}{}", std::env::consts::EXE_SUFFIX)).is_file());
+    let node = machine_node().is_some();
     if !helper.is_file() || !node {
         projections_extractor_sdk::testing::skip_without(
             "node",
@@ -396,10 +400,7 @@ fn several_packages_entry_points_keep_those_the_revision_has() {
 #[test]
 fn with_no_git_found_the_helper_refuses_to_list_a_checkout_rather_than_run_one_by_name() {
     let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
-    let machine = std::env::var_os("PATH").unwrap_or_default();
-    let node = std::env::split_paths(&machine)
-        .map(|directory| directory.join(format!("{NODE}{}", std::env::consts::EXE_SUFFIX)))
-        .find(|file| file.is_file());
+    let node = machine_node();
     let (true, Some(node)) = (helper.is_file(), node) else {
         projections_extractor_sdk::testing::skip_without(
             "node",

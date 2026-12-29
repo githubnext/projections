@@ -67,7 +67,21 @@ export function formatMessage(
   args: Readonly<Record<string, unknown>> = {},
   formatting: MessageFormatting = {},
 ): string {
-  return formatter(source, locale, formatting).format({...args}, warnOnce(source))
+  const text = formatter(source, locale, formatting).format({...args}, warnOnce(source))
+  return formatting.isolate === false ? unisolated(text) : text
+}
+
+/** A text piece of `value`, none when it is empty. */
+function textPiece(value: string): MessagePiece[] {
+  return value ? [{type: 'text', value}] : []
+}
+
+/** Unicode's directional isolates and their end (U+2066 to U+2069), which a list puts around its data. */
+const isolates = /[\u2066-\u2069]/gu
+
+/** `text` without directional isolates: words that are spoken, never drawn, have no reordering to guard against. */
+function unisolated(text: string): string {
+  return text.replaceAll(isolates, '')
 }
 
 /** The text of a formatted part's own parts: a number's digits and separators. */
@@ -118,7 +132,8 @@ export function formatMessageParts(
       else pieces.push(piece)
     }
   }
-  return pieces
+  if (formatting.isolate !== false) return pieces
+  else return pieces.flatMap(piece => (piece.type === 'text' ? textPiece(unisolated(piece.value)) : [piece]))
 }
 
 /**

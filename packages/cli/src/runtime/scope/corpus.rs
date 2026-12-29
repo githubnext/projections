@@ -255,11 +255,31 @@ fn deeply_nested() -> Entry {
     }
 }
 
+/// Alternatives that write something, `{a,{a,…{a,x}…}}`, nested `depth` deep: at
+/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`] the glob matches `a` and `x`, and one deeper the matcher
+/// doesn't compile it, so it names only the path it is.
+fn nested_alternatives(name: &'static str, depth: usize) -> Entry {
+    let glob: &'static str = format!("{}x{}", "{a,".repeat(depth), "}".repeat(depth)).leak();
+    Entry {
+        name,
+        project: "",
+        declared: vec![glob].leak(),
+        scope: None,
+        anchors: vec![glob, "a", "x", "y"].leak(),
+    }
+}
+
 /// The fixture as [`CORPUS`] and the matcher give it, one case a line.
 fn fixture() -> String {
+    let deepest = projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH;
+    let generated = [
+        deeply_nested(),
+        nested_alternatives("alternatives-nested-as-deep-as-they-compile", deepest),
+        nested_alternatives("alternatives-nested-too-deep-name-only-themselves", deepest + 1),
+    ];
     let lines: Vec<String> = CORPUS
         .iter()
-        .chain([deeply_nested()].iter())
+        .chain(generated.iter())
         .flat_map(cases)
         .map(|case| format!("    {case}"))
         .collect();

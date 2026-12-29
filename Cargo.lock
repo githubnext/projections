@@ -2534,6 +2534,7 @@ dependencies = [
  "projections-engine",
  "projections-tokens",
  "regex",
+ "regex-syntax",
  "serde",
  "serde_json",
  "tempfile",

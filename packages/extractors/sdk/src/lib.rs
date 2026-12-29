@@ -23,6 +23,7 @@ mod publish;
 pub mod redaction;
 pub mod relevance;
 mod report;
+pub mod runner_globs;
 mod say;
 pub mod schema;
 mod source;

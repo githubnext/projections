@@ -3,7 +3,7 @@
 //! `outDir`, `declarationDir` and `rootDir` that say which source each output file is built from, and the type packages
 //! `types` and `typeRoots` include.
 
-use globset::{GlobBuilder, GlobSet, GlobSetBuilder};
+use globset::{GlobSet, GlobSetBuilder};
 use serde_json::Value;
 use std::path::Path;
 
@@ -414,7 +414,7 @@ fn patterns(items: &[String]) -> Option<GlobSet> {
         } else {
             format!("{item}/**/*")
         };
-        set.add(GlobBuilder::new(&pattern).literal_separator(true).build().ok()?);
+        set.add(projections_extractor_sdk::runner_globs::or_literal(&pattern).ok()?);
     }
     set.build().ok()
 }
@@ -480,6 +480,17 @@ mod tests {
                 "{text}"
             );
         }
+    }
+
+    #[test]
+    fn a_pattern_whose_alternatives_nest_too_deep_matches_only_itself() {
+        let nested = |depth: usize| format!("{}x{}.ts", "{a,".repeat(depth), "}".repeat(depth));
+        let deepest = patterns(&[nested(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH)]).unwrap();
+        assert_eq!(deepest.matches("x.ts"), [0]);
+        let past = nested(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH + 1);
+        let set = patterns(&[past.clone(), "src/**/*".to_owned()]).unwrap();
+        let matched = ["a.ts", past.as_str(), "src/c.ts"].map(|path| set.is_match(path));
+        assert_eq!(matched, [false, true, true]);
     }
 
     #[test]

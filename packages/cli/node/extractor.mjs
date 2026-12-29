@@ -495,6 +495,10 @@ const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 const MAX_READ_BYTES = 32 * MEBIBYTE
 /** How much of a file a read takes at a time past what its size said, when it grew since. */
 const READ_CHUNK_BYTES = 64 * KIBIBYTE
+/** Milliseconds in a second, to say a wait in seconds. */
+const MILLISECONDS_PER_SECOND = 1e3
+/** How long a read from Git objects waits for the reader's answer before it gives up on the reader. */
+const READER_WAIT_MS = 6e4
 /** macOS's `O_NOFOLLOW_ANY` (macOS 11 and later): `open` refuses a symbolic link at any component of the path. */
 const O_NOFOLLOW_ANY = 536870912
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
@@ -1952,6 +1956,11 @@ const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
 const {argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
+// However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
+process.on('exit', () => {
+  Atomics.store(flag, 0, 2)
+  Atomics.notify(flag, 0)
+})
 let batch
 let stopped
 // What git wrote past the read in hand (none, as one read waits for the next), or a header not yet whole.
@@ -2018,6 +2027,9 @@ parentPort.on('message', request => {
   step()
 })
 `
+/** The reader's signal: waiting for an answer, answered, or stopped (it ended, and will answer no more). */
+const WAITING = 0
+const STOPPED = 2
 /** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
 function answered(message) {
   if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
@@ -2030,6 +2042,8 @@ var Batch = class {
   #worker
   #port
   #flag
+  /** Why the reader ended, once it has: every read after says so. */
+  #stopped
   constructor(directory, tree) {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
@@ -2050,15 +2064,28 @@ var Batch = class {
     this.#port = port1
     this.#flag = new Int32Array(signal)
   }
-  /** The blob `blob`, at most `limit` bytes. */
+  /**
+   * The blob `blob`, at most `limit` bytes. The wait is bounded, and a reader that ended fails this read and every one
+   * after it: the event loop, where the worker's own events would arrive, doesn't run while a read waits.
+   */
   read(blob, limit) {
-    Atomics.store(this.#flag, 0, 0)
+    if (this.#stopped) throw new Error(this.#stopped)
+    Atomics.store(this.#flag, 0, WAITING)
     this.#worker.postMessage({
       blob,
       limit,
     })
-    Atomics.wait(this.#flag, 0, 0)
-    const answer = answered(receiveMessageOnPort(this.#port)?.message)
+    const waited = Atomics.wait(this.#flag, 0, WAITING, READER_WAIT_MS)
+    const message = receiveMessageOnPort(this.#port)?.message
+    if (message === void 0) {
+      this.#stopped =
+        waited === 'timed-out' || Atomics.load(this.#flag, 0) !== STOPPED
+          ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
+          : 'The Git object reader stopped before it answered'
+      this.close()
+      throw new Error(this.#stopped)
+    }
+    const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
   }
@@ -2303,7 +2330,7 @@ var Revision = class {
     const path = repositoryPath(project, relative)
     if (!path) return true
     this.#noLinkOnTheWay(path, relative)
-    return this.#listedDirectories().has(path)
+    return !this.#isLink(path) && this.#listedDirectories().has(path)
   }
   /**
    * The runner's copy of the revision's files with no links in it (`repository.linkFree.root`), for a definition that

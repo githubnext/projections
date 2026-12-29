@@ -4,7 +4,15 @@
 // request is: a worker thread keeps the one `git cat-file --batch` running, and each read waits for its answer.
 import {execFileSync} from 'node:child_process'
 import {MessageChannel, type MessagePort, Worker, receiveMessageOnPort} from 'node:worker_threads'
-import {DEVICE_STEM, FIRST_PRINTABLE, MAX_GIT_LISTING_BYTES, MIN_OBJECT_ID_DIGITS, TREE_FIELDS} from './constants.ts'
+import {
+  DEVICE_STEM,
+  FIRST_PRINTABLE,
+  MAX_GIT_LISTING_BYTES,
+  MILLISECONDS_PER_SECOND,
+  MIN_OBJECT_ID_DIGITS,
+  READER_WAIT_MS,
+  TREE_FIELDS,
+} from './constants.ts'
 
 /** The `repository.mode` in which the runner gives the revision as Git objects, with nothing on disk. */
 export const GIT_OBJECTS = 'git-objects'
@@ -72,6 +80,11 @@ const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
 const {argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
+// However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
+process.on('exit', () => {
+  Atomics.store(flag, 0, 2)
+  Atomics.notify(flag, 0)
+})
 let batch
 let stopped
 // What git wrote past the read in hand (none, as one read waits for the next), or a header not yet whole.
@@ -139,6 +152,10 @@ parentPort.on('message', request => {
 })
 `
 
+/** The reader's signal: waiting for an answer, answered, or stopped (it ended, and will answer no more). */
+const WAITING = 0
+const STOPPED = 2
+
 /** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
 function answered(message: unknown): Uint8Array | string {
   if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
@@ -152,6 +169,8 @@ class Batch {
   readonly #worker: Worker
   readonly #port: MessagePort
   readonly #flag: Int32Array
+  /** Why the reader ended, once it has: every read after says so. */
+  #stopped: string | undefined
 
   constructor(directory: string, tree: string) {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
@@ -170,12 +189,25 @@ class Batch {
     this.#flag = new Int32Array(signal)
   }
 
-  /** The blob `blob`, at most `limit` bytes. */
+  /**
+   * The blob `blob`, at most `limit` bytes. The wait is bounded, and a reader that ended fails this read and every one
+   * after it: the event loop, where the worker's own events would arrive, doesn't run while a read waits.
+   */
   read(blob: string, limit: number): Uint8Array {
-    Atomics.store(this.#flag, 0, 0)
+    if (this.#stopped) throw new Error(this.#stopped)
+    Atomics.store(this.#flag, 0, WAITING)
     this.#worker.postMessage({blob, limit})
-    Atomics.wait(this.#flag, 0, 0)
-    const answer = answered(receiveMessageOnPort(this.#port)?.message)
+    const waited = Atomics.wait(this.#flag, 0, WAITING, READER_WAIT_MS)
+    const message: unknown = receiveMessageOnPort(this.#port)?.message
+    if (message === undefined) {
+      this.#stopped =
+        waited === 'timed-out' || Atomics.load(this.#flag, 0) !== STOPPED
+          ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
+          : 'The Git object reader stopped before it answered'
+      this.close()
+      throw new Error(this.#stopped)
+    }
+    const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
   }

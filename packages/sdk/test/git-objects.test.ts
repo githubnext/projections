@@ -282,6 +282,29 @@ test('a missing input is named in missingInputs whatever the presence', () => {
   assert.equal(extraction.presence, 'present')
 })
 
+test('a reader that ends before it answers fails the read, never waits for it', () => {
+  // Code the extractor's Node.js loads into every thread (NODE_OPTIONS) ends the reader as its first read arrives.
+  const directory = temporary()
+  const preload = join(directory, 'exit-in-workers.cjs')
+  writeFileSync(
+    preload,
+    "const threads = require('node:worker_threads')\nif (!threads.isMainThread) threads.parentPort.once('message', () => process.exit(3))\n",
+  )
+  const module = pathToFileURL(join(import.meta.dirname, '../src/extractor/objects.ts')).href
+  const script = `import {GitObjects} from ${JSON.stringify(module)}
+const tree = new GitObjects(${JSON.stringify(revision.directory)}, ${JSON.stringify(revision.tree)})
+for (const attempt of [1, 2]) {
+  try { tree.read('a.txt', 100); console.log('read') } catch (error) { console.log(error.message) }
+}`
+  const run = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: {...process.env, NODE_OPTIONS: `--require ${preload}`},
+  })
+  assert.equal(run.signal, null, 'the read waited')
+  assert.equal(run.stdout, 'Cannot read extractor input a.txt: The Git object reader stopped before it answered\n'.repeat(2))
+})
+
 test('the reader runs whatever flags the extractor runs with', () => {
   // An extractor run as a module from the command line, which a worker would otherwise inherit and fail to start under.
   const module = pathToFileURL(join(import.meta.dirname, '../src/extractor/objects.ts')).href
@@ -397,6 +420,21 @@ test(
       assert.equal(nested.exists('../libs'), true)
       assert.equal(nested.isDir('../libs'), false)
     }
+  },
+)
+
+test(
+  'a folder the runner listed that is now a link is no folder',
+  {skip: process.platform === 'win32' && 'making a link needs privilege'},
+  () => {
+    const outside = temporary()
+    writeFileSync(join(outside, 'a.ts'), 'outside')
+    const root = temporary()
+    symlinkSync(outside, join(root, 'src'))
+    const request = onDisk(root, ['src/a.ts'])
+    assert.equal(request.isDir('src'), false)
+    assert.equal(request.exists('src'), true)
+    assert.throws(() => request.exists('src/a.ts'), /may not traverse symlinks/u)
   },
 )
 

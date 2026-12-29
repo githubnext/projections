@@ -47,6 +47,10 @@ export const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
 export const MAX_READ_BYTES = 32 * MEBIBYTE
 /** How much of a file a read takes at a time past what its size said, when it grew since. */
 export const READ_CHUNK_BYTES = 64 * KIBIBYTE
+/** Milliseconds in a second, to say a wait in seconds. */
+export const MILLISECONDS_PER_SECOND = 1000
+/** How long a read from Git objects waits for the reader's answer before it gives up on the reader. */
+export const READER_WAIT_MS = 60_000
 /** macOS's `O_NOFOLLOW_ANY` (macOS 11 and later): `open` refuses a symbolic link at any component of the path. */
 export const O_NOFOLLOW_ANY = 0x2000_0000
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */

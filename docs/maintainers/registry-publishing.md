@@ -53,43 +53,6 @@ gh pr list --draft --label "blocked: registry publishing"
    (`gh pr ready <number>`), remove the `blocked: registry publishing` label,
    let CI run, and merge once it's green.
 
-## PyPI
-
-1. **Configure.** Follow steps 1 to 4 of
-   [PyPI publishing's set up](pypi-publishing.md#set-up): the owner, the
-   protected `pypi` environment, the pending trusted publisher for
-   `githubnext-projections` and the `PYPI_PUBLISHING` repository variable.
-2. **Publish a release.** Run **Publish PyPI distributions** from the Actions
-   tab for the current release tag (step 5). PyPI holds one pending publisher
-   per workflow, so the first release creates the three projects one run at a
-   time, adding the next project's pending publisher between runs; check that
-   the last run is green.
-3. **Verify.** Each distribution lists the release's version on PyPI:
-
-   ```sh
-   version=0.15.0 # the release you published
-   for distribution in githubnext-projections githubnext-projections-django githubnext-projections-python; do
-     curl -fsS "https://pypi.org/pypi/$distribution/$version/json" > /dev/null \
-       && echo "ok $distribution" || echo "MISSING $distribution"
-   done
-   ```
-
-   Then check that the committed registry serves them, since CI installs through
-   it (`PIP_INDEX_URL` in the workflows):
-
-   ```sh
-   for distribution in githubnext-projections githubnext-projections-django githubnext-projections-python; do
-     pip download --no-deps --dest "$(mktemp -d)" \
-       --index-url https://packagefeedproxy.microsoft.io/pypi/simple/ "$distribution==$version" > /dev/null \
-       && echo "ok $distribution" || echo "MISSING $distribution"
-   done
-   ```
-
-   If any is missing, wait for the registry to catch up.
-
-4. **Flip.** On the Python draft, as for .NET: merge `main` into it, mark it
-   ready, remove the label, let CI run, and merge once it's green.
-
 ## After the flip
 
 Each flip pull request keeps the moved built-ins' names for one minor release,

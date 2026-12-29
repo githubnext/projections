@@ -84,6 +84,29 @@ function dueNames(root: string, version: string): VersionProblem[] {
   })
 }
 
+/**
+ * Checking a release `tag`, each deprecated name with no `since`, as a problem at its entry: a release tag's manifests
+ * must have been bumped by `tools version`, which stamps it, or a later bump would take it for new and put its removal
+ * off a release. None without a tag: in development an entry waits for the bump.
+ */
+export function unstampedNames(root: string, version: string, tag: string | undefined): VersionProblem[] {
+  const text = tag === undefined ? undefined : readText(root, deprecatedNames)
+  if (text === undefined) return []
+  const {names} = parseJson(text, isDeprecatedNames, deprecatedNames)
+  const lines = jsonLines(text)
+  return names.flatMap((entry, position) => {
+    if (entry.since !== undefined) return []
+    const line = lines.get(`/names/${position}/name`)
+    return [
+      {
+        file: deprecatedNames,
+        ...(line === undefined ? {} : {line}),
+        message: `${entry.name} has no \`since\`, so ${version} doesn't record that it ships the deprecation: bump with npm run tools -- version ${version}, which sets it`,
+      },
+    ]
+  })
+}
+
 /** Each removal a release of `version` can't ship with still pending, as a problem at its ledger entry; none otherwise. */
 export function pendingRemovals(root: string, version: string): VersionProblem[] {
   return [...pendingFields(root, version), ...dueNames(root, version)]

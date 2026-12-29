@@ -358,14 +358,20 @@ test('a deprecated built-in name is stamped with the release that ships it, and 
     const entry = {name: 'shop-schema', warning: 'shop-schema is the package x-shop now.', decision: '0102'}
     mkdirSync(join(root, 'packages/extractors/catalog'), {recursive: true})
     writeFileSync(join(root, file), json({description: 'Deprecated names.', names: [entry]}))
-    // Not shipped yet, so nothing waits on it.
+    // Not shipped yet, so nothing waits on it; but a release tag can't ship it unstamped.
     assert.deepEqual(versionProblems(root), [])
+    assert.ok(
+      versionProblems(root, 'v0.1.0').some(
+        problem => problem.file === file && problem.line === 5 && problem.message.includes('has no `since`'),
+      ),
+    )
     const report = versionReport(root, {set: '0.2.0', offline: true})
     assert.ok(report.changed?.includes(file))
     const names = () => parseJson(read(root, file), shape({names: arrayOf(isRecord)}), file).names
     assert.deepEqual(names(), [{...entry, since: '0.2.0'}])
     // A patch of the release that shipped it may still carry it; the next minor may not, and changes nothing.
     assert.equal(versionReport(root, {set: '0.2.1', offline: true}).status, 'pass')
+    assert.ok(versionProblems(root, 'v0.2.1').every(problem => problem.file !== file))
     assert.equal(names()[0]?.since, '0.2.0')
     const cargo = read(root, 'Cargo.toml')
     assert.throws(

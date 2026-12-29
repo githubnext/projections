@@ -13,7 +13,7 @@ import {
   unreleasedVersion,
   type VersionProblem,
 } from './release.ts'
-import {pendingRemovals} from './pending-removals.ts'
+import {pendingRemovals, unstampedNames} from './pending-removals.ts'
 import {readText} from './repo.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from './guards.ts'
 
@@ -49,7 +49,7 @@ export function versionProblems(root: string, tag?: string): VersionProblem[] {
     return problems
   }
   if (!isVersion(version)) problems.push({file: 'Cargo.toml', message: `The release version ${version} is not MAJOR.MINOR.PATCH`})
-  problems.push(...pendingRemovals(root, version))
+  problems.push(...pendingRemovals(root, version), ...unstampedNames(root, version, tag))
   if (tag !== undefined) {
     const tagged = tagVersion(tag)
     const index = cargo.indexOf(`"${version}"`)

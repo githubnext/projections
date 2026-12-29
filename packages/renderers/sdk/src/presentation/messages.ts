@@ -51,14 +51,19 @@ function innerText(parts: readonly {value?: unknown}[]): string {
   return parts.map(inner => textOf(inner.value)).join('')
 }
 
+/** The first-strong isolate (U+2068) and its end (U+2069) around an element among a list's items. */
+const isolateStart: MessagePiece = {type: 'text', value: '\u2068'}
+const isolateEnd: MessagePiece = {type: 'text', value: '\u2069'}
+
 /** A formatted part's pieces: a list's items and literals, an argument given as anything but text as itself, else text. */
 function partPieces(part: MessagePart<string>): MessagePiece[] {
   const parts = 'parts' in part && Array.isArray(part.parts) ? part.parts : undefined
   if (part.type === 'kit:list' && parts) {
-    return parts.map(piece =>
+    // An element among the items is data, isolated as any other argument is.
+    return parts.flatMap((piece): MessagePiece[] =>
       piece.type === 'element' && typeof piece.value === 'object' && piece.value !== null
-        ? {type: 'value', value: piece.value}
-        : {type: 'text', value: textOf(piece.value)},
+        ? [isolateStart, {type: 'value', value: piece.value}, isolateEnd]
+        : [{type: 'text', value: textOf(piece.value)}],
     )
   }
   if (part.type === 'unknown' && 'value' in part) return [{type: 'value', value: part.value}]
@@ -68,21 +73,15 @@ function partPieces(part: MessagePart<string>): MessagePiece[] {
   else return [{type: 'text', value: parts ? innerText(parts) : ''}]
 }
 
-/** Whether the part at `index` isolates an element (its neighbour is one), which needs none: it is an element of its own. */
-function isolatesElement(parts: readonly MessagePart<string>[], index: number): boolean {
-  if (parts[index]?.type !== 'bidiIsolation') return false
-  return parts[index + 1]?.type === 'unknown' || parts[index - 1]?.type === 'unknown'
-}
-
 /**
  * `formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
- * in order, so a component can draw elements inside a message. An element isn't isolated: it is an element of its own.
+ * in order, so a component can draw elements inside a message. An element is isolated as any other argument is, by the
+ * first-strong isolates in the text around it: an inline element is no bidirectional boundary of its own.
  */
 export function formatMessageParts(source: string, locale: string, args: Readonly<Record<string, unknown>> = {}): MessagePiece[] {
   const parts = formatter(source, locale).formatToParts({...args}, warnOnce(source))
   const pieces: MessagePiece[] = []
-  for (const [index, part] of parts.entries()) {
-    if (isolatesElement(parts, index)) continue
+  for (const part of parts) {
     for (const piece of partPieces(part)) {
       const last = pieces.at(-1)
       if (piece.type === 'text' && last?.type === 'text') pieces[pieces.length - 1] = {type: 'text', value: last.value + piece.value}

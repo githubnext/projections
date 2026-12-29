@@ -28,6 +28,11 @@ module GitHubNext
       # How `Kernel#system` with `exception: true` says a command failed: its exit status, or the signal that stopped it.
       SYSTEM_FAILED = /\ACommand failed with (?:exit (\d+)|SIG\w+ \(signal (\d+)\)|signal (\d+))(?::|\z)/
 
+      # That message's fixed start, wherever another message quotes it: what follows it is the command, whatever the
+      # error's message says now.
+      SYSTEM_QUOTED = /Command failed with (?:exit \d+|SIG\w+ \(signal \d+\)|signal \d+)(?::|\b)/
+      private_constant :SYSTEM_QUOTED
+
       # The methods every error and class has, read through their own classes, never a method an error's class or
       # singleton redefines, which could run anything or say anything.
       CAUSE = Exception.instance_method(:cause)
@@ -107,7 +112,10 @@ module GitHubNext
         return led(purpose, [*stages, tool].join(": ")) unless messages
 
         whole = ran ? HELD.bind_call(at, :@raised) || message_of(at) : message_of(at)
-        own = own_words(said, whole).map { |message| without_tool(message, whole) }.reject(&:empty?)
+        # A `Kernel#system` error's message can grow after a wrapper quoted it, so a wrapper is cut where it quotes the
+        # message's fixed start.
+        quoted = ran ? whole : SYSTEM_QUOTED
+        own = own_words(said, whole).map { |message| without_tool(message, quoted) }.reject(&:empty?)
         led(purpose, [*own, tool].join(": "))
       end
 
@@ -184,11 +192,11 @@ module GitHubNext
         trimmed(before, SEPARATORS)
       end
 
-      # `message` without `whole`, a failed tool's whole message: cut back to where it starts, at the message's start or
-      # after `: ` or `(`, wherever it does, then without trailing separators. A message that quotes only part of what
-      # the tool wrote is the author's own text.
+      # `message` without `whole`, a failed tool's whole message (or a pattern for its start): cut back to where it
+      # starts, at the message's start or after `: ` or `(`, wherever it does, then without trailing separators. A
+      # message that quotes only part of what the tool wrote is the author's own text.
       def without_tool(message, whole)
-        return message if whole.empty?
+        return message if whole == ""
 
         at = message.index(whole)
         until at.nil?

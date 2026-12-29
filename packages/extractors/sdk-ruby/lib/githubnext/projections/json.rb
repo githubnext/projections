@@ -48,14 +48,25 @@ module GitHubNext
         ::JSON.generate(jsonable(value), allow_nan: false, max_nesting: false)
       end
 
-      # `value`, failing on a number that isn't finite in it.
+      # `value`, failing on a number that isn't finite in it, or a string or member name that isn't Unicode: an escaped
+      # lone surrogate (`"\uDC00"`), which Ruby's parser decodes to bytes that aren't UTF-8.
       def finite(value)
         case value
-        when Hash then value.each_value { |item| finite(item) }
+        when Hash
+          value.each do |key, item|
+            unicode(key)
+            finite(item)
+          end
         when Array then value.each { |item| finite(item) }
+        when String then unicode(value)
         when Float then raise ParseError, Messages.say(:number_not_finite, value: value.to_s) unless value.finite?
         end
         value
+      end
+
+      # Fails on `string` unless it is well formed UTF-8.
+      def unicode(string)
+        raise ParseError, "JSON text holds a string that isn't Unicode: an unpaired surrogate" unless string.valid_encoding?
       end
 
       # `value` with every object a plain `Hash`: what `parse` gives.

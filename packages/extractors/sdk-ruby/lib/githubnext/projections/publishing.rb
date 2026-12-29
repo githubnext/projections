@@ -28,7 +28,7 @@ module GitHubNext
       end
 
       # Publishes `document`, its bytes, whole: to `target`'s file, written to `<file>.tmp` (which must not exist),
-      # closed, then renamed to it; else to `io`.
+      # closed, then renamed to it, and removed when that fails; else to `io`.
       def publish(target, document, io)
         unless target
           io.write(document)
@@ -36,12 +36,26 @@ module GitHubNext
           return
         end
         temporary = "#{target[:file]}.tmp"
-        File.open(temporary, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, MODE) do |file|
-          # Its mode as said, whatever the umask took from it.
-          file.chmod(MODE) unless Gem.win_platform?
-          file.write(document)
+        created = false
+        begin
+          File.open(temporary, File::WRONLY | File::CREAT | File::EXCL | File::BINARY, MODE) do |file|
+            created = true
+            # Its mode as said, whatever the umask took from it.
+            file.chmod(MODE) unless Gem.win_platform?
+            file.write(document)
+          end
+          File.rename(temporary, target[:file])
+        rescue Exception # rubocop:disable Lint/RescueException -- whatever stopped it, the temporary file goes
+          remove(temporary) if created
+          raise
         end
-        File.rename(temporary, target[:file])
+      end
+
+      # Removes the temporary file a failed publication left, so the next one (a failure report) can be written.
+      def remove(temporary)
+        File.unlink(temporary)
+      rescue SystemCallError
+        nil
       end
     end
   end

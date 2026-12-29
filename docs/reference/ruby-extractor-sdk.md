@@ -178,12 +178,13 @@ array or an object of them; a record as its JSON; a symbol as its name).
 
 | Member | Signature | Description |
 |---|---|---|
-| `.finite` | `def finite(value)` | `value`, failing on a number that isn't finite in it. |
+| `.finite` | `def finite(value)` | `value`, failing on a number that isn't finite in it, or a string or member name that isn't Unicode: an escaped lone surrogate (`"\uDC00"`), which Ruby's parser decodes to bytes that aren't UTF-8. |
 | `.generate` | `def generate(value)` | `value` as compact JSON, as the other SDKs write it. |
 | `.jsonable` | `def jsonable(value)` | `value` as plain JSON values: hashes with string keys, arrays, strings, finite numbers, booleans and nil, a record as its JSON and a symbol as its name. A value JSON can't hold raises a `TypeError`, a number it can't a `RangeError`. |
 | `.member` | `def member(key)` | An object's member name: a string, or a symbol's name. |
 | `.parse` | `def parse(text)` | The value the JSON `text` holds, its objects as hashes with string keys; a `ParseError` says why it isn't one, such as a number too large for a double, which JSON's numbers, finite, never are. |
 | `.plain` | `def plain(value)` | `value` with every object a plain `Hash`: what `parse` gives. |
+| `.unicode` | `def unicode(string)` | Fails on `string` unless it is well formed UTF-8. |
 
 ### `MAX_BASIS_PART_BYTES`
 
@@ -486,7 +487,7 @@ read, the subject's anchors it checks, the warnings it reports, and the extracti
 | `#warn` | `def warn(warning)` | Reports `warning` about the examined revision without failing: a message, or a hash or `Diagnostic` with a `message` and, where known, its `path` (relative to the project), `line`, `column` and `code`. The extraction is written with it among its `warnings`, which Projections records with the saved extraction's limitations; it also goes to stderr. At most `MAX_WARNINGS` are kept. |
 | `#warnings` | `attr_reader :warnings` | The warnings `warn` reported, at most `MAX_WARNINGS` of them, as `Diagnostic`s. |
 | `#write` | `def write(extraction, io = $stdout)` | Publishes `extraction`, finished, once: to the file the request names in `result` (and only there, so stdout is free for any output), else to `io`, stdout unless given, with the warnings `warn` reported beside it; answers it. More than the runner reads fails with `ExtractorFailedError` instead. |
-| `#written?` | `def written?` | Whether `write` published the extraction. |
+| `#written?` | `def written?` | Whether `write` published the extraction, or began writing it to stdout. |
 
 ### `RequestError`
 

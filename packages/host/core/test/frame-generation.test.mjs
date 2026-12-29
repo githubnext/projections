@@ -194,6 +194,11 @@ test("an init sent again with the catalogs it had keeps a newer environment's wo
   frame.setInit({...init(3), messages: english})
   assert.equal(inits(sent).at(-1).locale, 'pl')
   assert.deepEqual(inits(sent).at(-1).messages, polish)
+  // An init's new catalogs win, and stay through the same init sent again.
+  const czech = {definition: {cs: {'/title': 'Toky'}}}
+  frame.setInit({...init(4), messages: czech})
+  frame.setInit({...init(5), messages: czech})
+  assert.deepEqual(inits(sent).at(-1).messages, czech)
 })
 
 test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {

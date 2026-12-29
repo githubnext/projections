@@ -20,6 +20,7 @@ const ECHO: Program = Program {
     validate: |_| Ok(()),
 };
 
+#[cfg(unix)]
 /// The echo built-in's program.
 const ECHO_PROGRAM: &str = r"<?php
 

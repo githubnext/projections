@@ -336,17 +336,17 @@ contract and the protocol schema describe `messages`; an `init` with and without
 
 ### 3. Catalog files for definitions
 
-> Revisit before this slice starts: catalogs are typed data, not files read at
-> run time ([0099](../../../.decisions/0099-catalogs-are-typed-data.md)). How a
-> definition, which a repository writes as data, brings its words under that
-> rule is decided with this slice.
->
-> What doesn't depend on that answer comes first: the catalog's shape in memory
-> (`FrameCatalog`, keyed by JSON Pointer or message ID, with nouns as
-> `CatalogNoun`), its delivery to a frame (`messages` in `init` and
-> `environment`), the kit's resolution of its entries, and the readers of the
-> definition's text (`localizedProjection`). Where a repository keeps the
-> catalog, and the CLI's reader of it, follow the owner's answer.
+> Landed. The owner settled where a definition keeps its catalog: one file per
+> language beside it, as below, with `projection.json` unchanged. The CLI reads
+> them with the definition (folder layout only), checks them against it (unknown
+> pointers, nouns without `other`, text and nouns swapped, file names that
+> aren't locale tags), reports a bad one as an
+> [invalid definition](../../contracts/definitions.md#catalogs-a-definition-in-other-languages),
+> and records them as data in each extraction's `provenance.definitionCatalogs`,
+> outside the definition digest; hosts pass the after extraction's to the view.
+> Their schema is `definition-catalog/v0.json`. Not yet checked: whether a
+> reworded message's MF2 parses, which the completeness check
+> ([slice 6](#6-a-completeness-check-per-language)) adds.
 
 A definition's text is worded by catalog files beside it,
 `.github/projections/<id>/messages/<locale>.json`, keyed by field path. A path

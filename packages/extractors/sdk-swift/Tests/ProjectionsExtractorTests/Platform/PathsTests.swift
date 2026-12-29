@@ -55,6 +55,11 @@ import Testing
         #expect(try request.resolvePath("src").hasSuffix("src"))
         #expect(throws: ExtractorInputError.self) { try request.resolvePath("gone") }
         #expect(try request.resolvePath("gone", allowMissing: true).hasSuffix("gone"))
+        #expect(try request.resolvePath(".") == root.path)
+        try FileManager.default.removeItem(at: root)
+        #expect(throws: ExtractorInputError.self) { try request.resolvePath(".") }
+        #expect(throws: ExtractorInputError.self) { try request.resolvePath("") }
+        #expect(try request.resolvePath(".", allowMissing: true) == root.path)
     }
 
     @Test func readsTheBuildOutputsTheDefinitionDeclaresWithinItsScope() throws {

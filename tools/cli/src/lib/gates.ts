@@ -4,12 +4,7 @@ import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
 import {linkProblems} from './links.ts'
 import {decisionProblems} from './decisions.ts'
-import {dotnetPackagesPlan, dotnetPlan} from './dotnet.ts'
-import {goPlan} from './go-modules.ts'
-import {elixirPlan} from './elixir.ts'
-import {javaPlan} from './java.ts'
-import {swiftPlan} from './swift.ts'
-import {phpPlan} from './php.ts'
+import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
@@ -29,6 +24,8 @@ export interface GateContext {
   units: readonly Unit[]
   affected?: Affected | undefined
   files?: readonly string[] | undefined
+  /** The paths the change deletes, which `files` leaves out, when it is scoped. */
+  deleted?: readonly string[] | undefined
   /** `check --fast`: only what changed, without building it or its dependants. */
   fast?: boolean | undefined
   /** The commit the change is compared with (`--since`, else the merge base), when there is one. */
@@ -268,53 +265,7 @@ export const gates: Gate[] = [
         : {commands: [{argv: ['cargo', 'fmt', '--all', '--', '--check']}]},
     fix: `${TOOLS} fix --only cargo-fmt`,
   },
-  {
-    name: 'go',
-    fast: true,
-    description: 'Go modules are formatted as gofmt formats them and pass go vet (npm run check:go)',
-    plan: goPlan,
-    fix: `${TOOLS} fix --only gofmt`,
-  },
-  {
-    name: 'dotnet',
-    fast: true,
-    description:
-      '.NET solutions build with warnings as errors and their lock files, and are formatted as dotnet format formats them (npm run check:dotnet)',
-    plan: dotnetPlan,
-    fix: `${TOOLS} fix --only dotnet-format`,
-  },
-  {
-    name: 'dotnet-packages',
-    description:
-      "The .NET packages pack with the contents and metadata their solution's packages.json records, and install from a local folder source (npm run check:dotnet-packages)",
-    after: ['dotnet'],
-    plan: dotnetPackagesPlan,
-  },
-  {
-    name: 'java',
-    fast: true,
-    description: 'Java projects compile for Java 17, every lint an error; the Maven repository packs and proves (npm run check:java)',
-    plan: javaPlan,
-  },
-  {
-    name: 'swift',
-    // Not part of `check --fast`: it builds the packages, and the 6.4 toolchain it needs is installed only where the
-    // full checks run, not for a draft pull request's quick checks.
-    description: 'Swift packages build with their tests and every warning an error, and pass swift-format lint (npm run check:swift)',
-    plan: swiftPlan,
-  },
-  {
-    name: 'elixir',
-    fast: true,
-    description: 'Mix projects are formatted as mix format formats them and compile with every warning an error (npm run check:elixir)',
-    plan: elixirPlan,
-  },
-  {
-    name: 'php',
-    fast: true,
-    description: 'PHP projects parse, every file checked by php -l; the Composer archive packs and proves (npm run check:php)',
-    plan: phpPlan,
-  },
+  ...ecosystemGates,
   {
     name: 'build',
     description: 'Build every workspace in dependency order (npm run build)',

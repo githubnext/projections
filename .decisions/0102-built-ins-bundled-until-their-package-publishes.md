@@ -103,8 +103,9 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
 
 ## Implications
 
-- Each ecosystem, its built-ins, its library and namespace, where the library
-  publishes, the runtime the program runs with, and where the CLI embeds it:
+- Each ecosystem the CLI still bundles, its built-ins, its library and
+  namespace, where the library publishes, the runtime the program runs with, and
+  where the CLI embeds it:
   - **.NET**: `efcore-schema`, `dotnet-di` and `dotnet-public-api`;
     `GitHubNext.Projections.Extractors.EfCore`, `.DotnetServices` and
     `.PublicApi`; NuGet.org; behind `--trust`, the `dotnet` the repository

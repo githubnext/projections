@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require_relative "regexp_tokens"
+
 module GitHubNext
   module Projections
     module Rails
@@ -22,29 +24,49 @@ module GitHubNext
         LAST_FOLDING = 0xFFFF
         # The surrogates, which are no characters of their own.
         SURROGATES = (0xD800..0xDFFF)
-        # How long the escapes that take an argument are, before it: `\x41`, `\u00df`, `\p{L}`, `\k<name>`, `\cA`.
-        ESCAPE_DIGITS = {"x" => 2, "u" => 4}.freeze
-        # The closing character of an escape's or a group name's argument, by its opening one.
-        ESCAPE_CLOSING = {"{" => "}", "<" => ">", "'" => "'"}.freeze
+        # A group header that sets flags: `(?i)`, `(?-i:`, `(?im-x:`, and `(?:`, which sets none.
+        INLINE_FLAGS = /\A\(\?([imx]*)(?:-([imx]*))?([:)])\z/
 
-        # `source`, a case-insensitive pattern, folding case as the Rust reader did (`FOLDING`): each letter outside a
-        # class its own class, a class that may hold a character folding to several matching it one for one, and
-        # escapes, group headers and counts as written.
-        def pattern(source)
+        # `source`, a pattern, folding case as the Rust reader did (`FOLDING`) wherever it is case-insensitive: all of
+        # it when `insensitive` (a trailing `/i`), and within an inline `(?i:…)` group or after `(?i)`, until `(?-i)`
+        # or the group's end, as the Rust reader's regular expressions read those flags. There each letter outside a
+        # class is its own class, and a class that may hold a character folding to several matches it one for one;
+        # escapes, group headers and counts stay as written, and so does every case-sensitive part.
+        def pattern(source, insensitive: true)
           result = +""
+          outer = []
           index = 0
           while index < source.length
-            character = source[index]
-            length = if character == "\\" then escape_length(source, index)
-                     elsif character == "(" && source[index + 1] == "?" then header_length(source, index)
-                     elsif character == "{" then (source.index("}", index) || (source.length - 1)) - index + 1
-                     elsif character == "[" then class_length(source, index)
-                     else 1
-                     end
-            result << folded(source[index, length])
+            length = RegexpTokens.length(source, index)
+            token = source[index, length]
+            result << (insensitive ? folded(token) : token)
+            insensitive = scoped(token, insensitive, outer)
             index += length
           end
           result
+        end
+
+        # Whether the pattern is case-insensitive after `token`, which may open a group (whose start `outer` keeps),
+        # close one (restoring it) or set the flag (`(?i)`, `(?-i:`).
+        def scoped(token, insensitive, outer)
+          flags = token.match(INLINE_FLAGS)
+          if flags
+            outer << insensitive if flags[3] == ":"
+            flagged(flags, insensitive)
+          elsif token == ")"
+            outer.empty? ? insensitive : outer.pop
+          else
+            outer << insensitive if token == "(" || (token.start_with?("(?") && !token.end_with?(")"))
+            insensitive
+          end
+        end
+
+        # Whether the flags a group header sets (`INLINE_FLAGS`) leave the pattern case-insensitive.
+        def flagged(flags, insensitive)
+          if flags[1].include?("i") then true
+          elsif flags[2].to_s.include?("i") then false
+          else insensitive
+          end
         end
 
         # One token of a pattern (`pattern`), folding as the Rust reader did.
@@ -98,55 +120,6 @@ module GitHubNext
         def simple_lowercase(character)
           lower = character.downcase
           lower.length == 1 ? lower : character
-        end
-
-                # How long the escape at `index` of `source` is: `\\` and its character, with the argument some take.
-        def escape_length(source, index)
-          kind = source[index + 1].to_s
-          opening = source[index + 2]
-          closing = ESCAPE_CLOSING[opening]
-          if closing && "xupPkg".include?(kind) && !kind.empty?
-            (source.index(closing, index + 3) || (source.length - 1)) - index + 1
-          elsif ESCAPE_DIGITS[kind]
-            digits = source[index + 2, ESCAPE_DIGITS[kind]].to_s[/\A\h*/]
-            2 + digits.length
-          elsif kind == "c" then 3
-          elsif %w[C M].include?(kind) && opening == "-" then 4
-          else 2
-          end
-        end
-
-        # How long the group header at `index` of `source` is: `(?:`, `(?i-m:`, `(?<name>`, `(?=`, `(?#...)`.
-        def header_length(source, index)
-          kind = source[index + 2]
-          closing = if kind == "#" then ")"
-                    elsif kind == "<" && !"=!".include?(source[index + 3].to_s) then ">"
-                    elsif kind == "'" then "'"
-                    end
-          return (source.index(closing, index + 3) || (source.length - 1)) - index + 1 if closing
-
-          length = 2
-          length += 1 while source[index + length].to_s.match?(/[a-zA-Z\-<]/)
-          length + 1
-        end
-
-        # How long the class at `index` of `source` is, to its closing `]`, past escapes and the classes it nests.
-        def class_length(source, index)
-          depth = 0
-          position = index
-          while position < source.length
-            character = source[position]
-            if character == "\\"
-              position += 2
-              next
-            end
-            depth += 1 if character == "["
-            depth -= 1 if character == "]" && position > index + 1
-            return position - index + 1 if depth.zero?
-
-            position += 1
-          end
-          source.length - index
         end
       end
     end

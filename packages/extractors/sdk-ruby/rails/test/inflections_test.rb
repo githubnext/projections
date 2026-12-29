@@ -32,6 +32,23 @@ class InflectionsTest < Minitest::Test
     assert_equal %w[glass straße], %w[glass straße].map { |word| Projections::Rails::Inflections.new.singularize(word) }
   end
 
+  # Inline flags fold as the Rust reader's regular expressions read them: a `(?i:…)` group, or the rest of one after
+  # `(?i)`, folds each character by itself, and a `(?-i:…)` group or a pattern without `/i` doesn't fold at all.
+  def test_a_case_insensitive_group_folds_each_character_by_itself_as_the_rust_reader_did
+    source = <<~RUBY
+      ActiveSupport::Inflector.inflections(:en) do |inflect|
+        inflect.singular(/^(?i:strasse)$/, "street")
+        inflect.singular(/^(?i)gasse$/, "lane")
+        inflect.singular(/^weg(?-i:LEIN)$/i, "path")
+      end
+    RUBY
+    inflections = Projections::Rails::Inflections.new.read(Projections::Rails::Ruby.parse(source, "inflections.rb"))
+    assert_empty inflections.unread
+    assert_equal %w[straße street], %w[straße STRASSE].map { |word| inflections.singularize(word) }
+    assert_equal %w[gaße lane], %w[gaße GASSE].map { |word| inflections.singularize(word) }
+    assert_equal %w[path wegLein], %w[WEGLEIN wegLein].map { |word| inflections.singularize(word) }
+  end
+
   def test_an_inflection_rule_that_takes_too_long_fails_the_extraction_naming_it
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p([File.join(root, "config/initializers"), File.join(root, "db")])

@@ -1896,21 +1896,7 @@ function readBeneath(root, normalized, given, limit) {
     closeSync(descriptor)
   }
 }
-// src/extractor/objects.ts
-/** The `repository.mode` in which the runner gives the revision as Git objects, with nothing on disk. */
-const GIT_OBJECTS = 'git-objects'
-/** A symbolic link's mode in a Git tree: listed, as Git lists it, but never read. */
-const SYMLINK = '120000'
-/** The tree entries that are files: regular files, executables and symbolic links. A submodule's gitlink isn't one. */
-const FILE_MODES = /* @__PURE__ */ new Set(['100644', '100755', SYMLINK])
-/** The characters Windows doesn't allow in a file's name. */
-const WINDOWS_FORBIDDEN = /* @__PURE__ */ new Set(['<', '>', ':', '"', '|', '?', '*', '\\'])
-/** The device names Windows reserves, whatever their extension. */
-const WINDOWS_RESERVED = /* @__PURE__ */ new Set(['CON', 'PRN', 'AUX', 'NUL'])
-/** The device names Windows reserves with a port's number after them. */
-const WINDOWS_NUMBERED = /* @__PURE__ */ new Set(['COM', 'LPT'])
-/** The numbers a reserved port's name ends with. */
-const WINDOWS_PORTS = /* @__PURE__ */ new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', '¹', '²', '³'])
+// src/extractor/objects-reader.ts
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
 /**
@@ -1931,20 +1917,6 @@ function git(directory, args) {
       GIT_NO_LAZY_FETCH: '1',
     },
   }
-}
-/**
- * Whether Windows can't create the file `name`: a character it doesn't allow, a trailing dot or space, or a reserved
- * device name in one of its segments. The runner skips such paths there, and so does reading a Git tree.
- */
-function windowsCantName(name) {
-  return name.split('/').some(segment => {
-    for (const character of segment) if (WINDOWS_FORBIDDEN.has(character) || (character.codePointAt(0) ?? 0) < 32) return true
-    if (segment.endsWith('.') || segment.endsWith(' ')) return true
-    const [first = ''] = segment.split('.')
-    const stem = first.trimEnd().toUpperCase()
-    const numbered = WINDOWS_NUMBERED.has(stem.slice(0, 3)) && WINDOWS_PORTS.has(stem.slice(3))
-    return WINDOWS_RESERVED.has(stem) || numbered
-  })
 }
 /**
  * The worker that keeps `git cat-file --batch` running: it reads `{blob, limit}` requests, and answers each on `port`
@@ -2029,7 +2001,23 @@ parentPort.on('message', request => {
 `
 /** The reader's signal: waiting for an answer, answered, or stopped (it ended, and will answer no more). */
 const WAITING = 0
+const ANSWERED = 1
 const STOPPED = 2
+/**
+ * Waits on `flag` until the reader answers or stops, at most `timeout` milliseconds in all: a wake-up that finds it
+ * still waiting (a notify left over from the read before) waits on, within the same deadline.
+ */
+function awaitAnswer(flag, timeout) {
+  const deadline = performance.now() + timeout
+  for (;;) {
+    const state = Atomics.load(flag, 0)
+    if (state === ANSWERED) return 'answered'
+    else if (state === STOPPED) return 'stopped'
+    const remaining = deadline - performance.now()
+    if (remaining <= 0) return 'timed-out'
+    Atomics.wait(flag, 0, WAITING, remaining)
+  }
+}
 /** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
 function answered(message) {
   if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
@@ -2061,6 +2049,10 @@ var Batch = class {
       transferList: [port2],
     })
     this.#worker.unref()
+    this.#worker.on('error', error => {
+      this.#stopped ??= `The Git object reader failed: ${error instanceof Error ? error.message : String(error)}`
+      this.close()
+    })
     this.#port = port1
     this.#flag = new Int32Array(signal)
   }
@@ -2070,30 +2062,61 @@ var Batch = class {
    */
   read(blob, limit) {
     if (this.#stopped) throw new Error(this.#stopped)
-    Atomics.store(this.#flag, 0, WAITING)
+    if (Atomics.compareExchange(this.#flag, 0, ANSWERED, WAITING) === STOPPED) this.#fail('stopped')
     this.#worker.postMessage({
       blob,
       limit,
     })
-    const waited = Atomics.wait(this.#flag, 0, WAITING, READER_WAIT_MS)
+    const outcome = awaitAnswer(this.#flag, READER_WAIT_MS)
     const message = receiveMessageOnPort(this.#port)?.message
-    if (message === void 0) {
-      this.#stopped =
-        waited === 'timed-out' || Atomics.load(this.#flag, 0) !== STOPPED
-          ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
-          : 'The Git object reader stopped before it answered'
-      this.close()
-      throw new Error(this.#stopped)
-    }
+    if (message === void 0) this.#fail(outcome)
     const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
+  }
+  /** Stops the reader, which gave no answer (`outcome`), and fails the read: this one and every one after it. */
+  #fail(outcome) {
+    this.#stopped =
+      outcome === 'timed-out'
+        ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
+        : 'The Git object reader stopped before it answered'
+    this.close()
+    throw new Error(this.#stopped)
   }
   /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
   close() {
     this.#port.close()
     this.#worker.terminate()
   }
+}
+// src/extractor/objects.ts
+/** The `repository.mode` in which the runner gives the revision as Git objects, with nothing on disk. */
+const GIT_OBJECTS = 'git-objects'
+/** A symbolic link's mode in a Git tree: listed, as Git lists it, but never read. */
+const SYMLINK = '120000'
+/** The tree entries that are files: regular files, executables and symbolic links. A submodule's gitlink isn't one. */
+const FILE_MODES = /* @__PURE__ */ new Set(['100644', '100755', SYMLINK])
+/** The characters Windows doesn't allow in a file's name. */
+const WINDOWS_FORBIDDEN = /* @__PURE__ */ new Set(['<', '>', ':', '"', '|', '?', '*', '\\'])
+/** The device names Windows reserves, whatever their extension. */
+const WINDOWS_RESERVED = /* @__PURE__ */ new Set(['CON', 'PRN', 'AUX', 'NUL'])
+/** The device names Windows reserves with a port's number after them. */
+const WINDOWS_NUMBERED = /* @__PURE__ */ new Set(['COM', 'LPT'])
+/** The numbers a reserved port's name ends with. */
+const WINDOWS_PORTS = /* @__PURE__ */ new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', '¹', '²', '³'])
+/**
+ * Whether Windows can't create the file `name`: a character it doesn't allow, a trailing dot or space, or a reserved
+ * device name in one of its segments. The runner skips such paths there, and so does reading a Git tree.
+ */
+function windowsCantName(name) {
+  return name.split('/').some(segment => {
+    for (const character of segment) if (WINDOWS_FORBIDDEN.has(character) || (character.codePointAt(0) ?? 0) < 32) return true
+    if (segment.endsWith('.') || segment.endsWith(' ')) return true
+    const [first = ''] = segment.split('.')
+    const stem = first.trimEnd().toUpperCase()
+    const numbered = WINDOWS_NUMBERED.has(stem.slice(0, 3)) && WINDOWS_PORTS.has(stem.slice(3))
+    return WINDOWS_RESERVED.has(stem) || numbered
+  })
 }
 /** Stops each reader a discarded tree's reads started, as the request that read them is let go. */
 const readers = new FinalizationRegistry(batch => {
@@ -2274,6 +2297,11 @@ var Revision = class {
     if (!git) throw new TypeError('A git-objects request names no repository.git')
     return (this.#objects ??= new GitObjects(git.directory, git.tree))
   }
+  /** Whether `path` (repository-relative) is within the scope this revision's request holds, when it holds one. */
+  #withinScope(path) {
+    const scope = this.#repository().scope
+    return !scope || inDeclaredScope(scope, path)
+  }
   /** `relative`, a path in the project `project`, as a repository-relative path within the declared scope. */
   #inScope(project, relative) {
     const path = repositoryPath(project, relative)
@@ -2321,6 +2349,8 @@ var Revision = class {
   exists(project, relative) {
     const path = repositoryPath(project, relative)
     if (!path || path === project) return true
+    const declared = this.#repository().declaredScope
+    if (declared && !this.#withinScope(path) && withinDeclared(declared, path)) return false
     this.#inScope(project, relative)
     this.#noLinkOnTheWay(path, relative)
     return this.#listedNames().has(path) || this.#listedDirectories().has(path)
@@ -3995,8 +4025,8 @@ var Request = class {
    * - Links are never followed: a symbolic link or junction at the path itself is one of the revision's files, and one
    *   at any folder on the way is refused, with an error.
    * - It answers from the revision's own files (`files()` across the repository, with the declared build outputs), and
-   *   only within the declared scope, where a path outside it is an error, not absence. The project itself always
-   *   exists.
+   *   only within the declared scope, where a path outside it is an error, not absence. A path the scope's globs cover
+   *   that this revision doesn't have is absent, as `subjectExists()` reads one. The project itself always exists.
    *
    * It records no anchor: {@link Request.subjectFound} does, for a check an extractor makes itself.
    */

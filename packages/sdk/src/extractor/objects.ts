@@ -3,16 +3,8 @@
 // (packages/extractors/sdk/src/source.rs) and the Python and Go SDKs do. A read is synchronous, as every read of the
 // request is: a worker thread keeps the one `git cat-file --batch` running, and each read waits for its answer.
 import {execFileSync} from 'node:child_process'
-import {MessageChannel, type MessagePort, Worker, receiveMessageOnPort} from 'node:worker_threads'
-import {
-  DEVICE_STEM,
-  FIRST_PRINTABLE,
-  MAX_GIT_LISTING_BYTES,
-  MILLISECONDS_PER_SECOND,
-  MIN_OBJECT_ID_DIGITS,
-  READER_WAIT_MS,
-  TREE_FIELDS,
-} from './constants.ts'
+import {DEVICE_STEM, FIRST_PRINTABLE, MAX_GIT_LISTING_BYTES, MIN_OBJECT_ID_DIGITS, TREE_FIELDS} from './constants.ts'
+import {Batch, git} from './objects-reader.ts'
 
 /** The `repository.mode` in which the runner gives the revision as Git objects, with nothing on disk. */
 export const GIT_OBJECTS = 'git-objects'
@@ -30,29 +22,6 @@ const WINDOWS_NUMBERED = new Set(['COM', 'LPT'])
 /** The numbers a reserved port's name ends with. */
 const WINDOWS_PORTS = new Set(['1', '2', '3', '4', '5', '6', '7', '8', '9', '\u00B9', '\u00B2', '\u00B3'])
 
-/** The file Git reads as an empty configuration on this platform. */
-const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
-
-/**
- * Git's arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
- * or global configuration, hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of
- * missing objects.
- */
-function git(directory: string, args: readonly string[]): {argv: string[]; env: NodeJS.ProcessEnv} {
-  return {
-    argv: ['--git-dir', directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args],
-    env: {
-      ...process.env,
-      GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: noConfiguration(),
-      GIT_NO_REPLACE_OBJECTS: '1',
-      GIT_OPTIONAL_LOCKS: '0',
-      GIT_TERMINAL_PROMPT: '0',
-      GIT_NO_LAZY_FETCH: '1',
-    },
-  }
-}
-
 /**
  * Whether Windows can't create the file `name`: a character it doesn't allow, a trailing dot or space, or a reserved
  * device name in one of its segments. The runner skips such paths there, and so does reading a Git tree.
@@ -68,155 +37,6 @@ export function windowsCantName(name: string): boolean {
     const numbered = WINDOWS_NUMBERED.has(stem.slice(0, DEVICE_STEM)) && WINDOWS_PORTS.has(stem.slice(DEVICE_STEM))
     return WINDOWS_RESERVED.has(stem) || numbered
   })
-}
-
-/**
- * The worker that keeps `git cat-file --batch` running: it reads `{blob, limit}` requests, and answers each on `port`
- * with the blob's bytes (`data`) or why it can't (`error`), then wakes the reader waiting on `signal`. CommonJS, as an
- * evaluated worker runs.
- */
-const READER = String.raw`
-const {parentPort, workerData} = require('node:worker_threads')
-const {spawn} = require('node:child_process')
-const {argv, env, signal, port, tree} = workerData
-const flag = new Int32Array(signal)
-// However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
-process.on('exit', () => {
-  Atomics.store(flag, 0, 2)
-  Atomics.notify(flag, 0)
-})
-let batch
-let stopped
-// What git wrote past the read in hand (none, as one read waits for the next), or a header not yet whole.
-let leftover = Buffer.alloc(0)
-let pending
-const answer = message => {
-  pending = undefined
-  port.postMessage(message, message.data ? [message.data.buffer] : [])
-  Atomics.store(flag, 0, 1)
-  Atomics.notify(flag, 0)
-}
-const missing = blob => 'Git object ' + blob + ' is missing from the tree ' + tree
-// The read's header, once whole: its size is known before its body arrives, and a body over the bound is dropped as it
-// comes, never held, so the next read stays in step.
-const header = () => {
-  const end = leftover.indexOf(10)
-  if (end < 0) return false
-  const fields = leftover.subarray(0, end).toString('utf8').split(' ')
-  leftover = leftover.subarray(end + 1)
-  if (fields.length !== 3 || fields[0] !== pending.blob || fields[1] !== 'blob' || !/^[0-9]+$/.test(fields[2])) {
-    answer({error: missing(pending.blob)})
-    return false
-  }
-  pending.size = Number(fields[2])
-  pending.remaining = pending.size + 1
-  pending.chunks = []
-  return true
-}
-const finish = () => {
-  if (pending.size > pending.limit) return answer({error: 'exceeds ' + pending.limit + ' bytes'})
-  const body = Buffer.concat(pending.chunks, pending.size + 1)
-  if (body[pending.size] !== 10) return answer({error: 'Truncated Git object ' + pending.blob})
-  answer({data: Uint8Array.prototype.slice.call(body, 0, pending.size)})
-}
-const step = () => {
-  while (pending && leftover.length) {
-    if (pending.size === undefined && !header()) return
-    if (!pending) return
-    const part = leftover.subarray(0, pending.remaining)
-    leftover = leftover.subarray(part.length)
-    pending.remaining -= part.length
-    if (pending.size <= pending.limit) pending.chunks.push(part)
-    if (pending.remaining === 0) finish()
-  }
-}
-const end = why => {
-  stopped = why
-  if (pending) answer({error: why})
-}
-parentPort.on('message', request => {
-  if (stopped) return answer({error: stopped})
-  if (!batch) {
-    batch = spawn('git', argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
-    batch.on('error', () => end('Could not start git, which reading the revision needs'))
-    batch.on('exit', code => end('git exited with exit code ' + code))
-    batch.stdin.on('error', () => {})
-    batch.stdout.on('data', chunk => {
-      leftover = leftover.length ? Buffer.concat([leftover, chunk]) : chunk
-      step()
-    })
-  }
-  pending = {blob: request.blob, limit: request.limit, size: undefined}
-  batch.stdin.write(request.blob + '\n')
-  step()
-})
-`
-
-/** The reader's signal: waiting for an answer, answered, or stopped (it ended, and will answer no more). */
-const WAITING = 0
-const STOPPED = 2
-
-/** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
-function answered(message: unknown): Uint8Array | string {
-  if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
-  if ('data' in message && message.data instanceof Uint8Array) return message.data
-  else if ('error' in message && typeof message.error === 'string') return message.error
-  else return 'the reader gave no answer'
-}
-
-/** The `git cat-file --batch` a worker keeps running for one Git directory, read one blob at a time. */
-class Batch {
-  readonly #worker: Worker
-  readonly #port: MessagePort
-  readonly #flag: Int32Array
-  /** Why the reader ended, once it has: every read after says so. */
-  #stopped: string | undefined
-
-  constructor(directory: string, tree: string) {
-    const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
-    const {port1, port2} = new MessageChannel()
-    const {argv, env} = git(directory, ['cat-file', '--batch'])
-    this.#worker = new Worker(READER, {
-      eval: true,
-      // The reader is CommonJS, whatever flags the extractor runs with (`--input-type=module`, a loader).
-      execArgv: [],
-      workerData: {argv, env, signal, port: port2, tree},
-      transferList: [port2],
-    })
-    // A reader left open never keeps the extractor running.
-    this.#worker.unref()
-    this.#port = port1
-    this.#flag = new Int32Array(signal)
-  }
-
-  /**
-   * The blob `blob`, at most `limit` bytes. The wait is bounded, and a reader that ended fails this read and every one
-   * after it: the event loop, where the worker's own events would arrive, doesn't run while a read waits.
-   */
-  read(blob: string, limit: number): Uint8Array {
-    if (this.#stopped) throw new Error(this.#stopped)
-    Atomics.store(this.#flag, 0, WAITING)
-    this.#worker.postMessage({blob, limit})
-    const waited = Atomics.wait(this.#flag, 0, WAITING, READER_WAIT_MS)
-    const message: unknown = receiveMessageOnPort(this.#port)?.message
-    if (message === undefined) {
-      this.#stopped =
-        waited === 'timed-out' || Atomics.load(this.#flag, 0) !== STOPPED
-          ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
-          : 'The Git object reader stopped before it answered'
-      this.close()
-      throw new Error(this.#stopped)
-    }
-    const answer = answered(message)
-    if (answer instanceof Uint8Array) return answer
-    throw new Error(answer)
-  }
-
-  /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
-  close(): void {
-    this.#port.close()
-    void this.#worker.terminate()
-  }
 }
 
 /** Stops each reader a discarded tree's reads started, as the request that read them is let go. */

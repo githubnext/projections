@@ -9,8 +9,10 @@ import {pathToFileURL} from 'node:url'
 import v8 from 'node:v8'
 import vm from 'node:vm'
 import {after, mock, test} from 'node:test'
+import {Worker} from 'node:worker_threads'
 import type {ExtractorRequest} from '@githubnext/projections-schemas'
 import {GitObjects} from '../src/extractor/objects.ts'
+import {awaitAnswer} from '../src/extractor/objects-reader.ts'
 import {Request} from '../src/extractor/request.ts'
 import {withFreshSubject, withSubject} from '../src/extractor/subject.ts'
 
@@ -305,6 +307,72 @@ for (const attempt of [1, 2]) {
   assert.equal(run.stdout, 'Cannot read extractor input a.txt: The Git object reader stopped before it answered\n'.repeat(2))
 })
 
+/** Runs `script` (an ES module reading from `revision` as `tree`) in a Node.js whose every thread loads `preload` first. */
+function withPreload(preload: string, script: string) {
+  const file = join(temporary(), 'preload.cjs')
+  writeFileSync(file, preload)
+  const module = pathToFileURL(join(import.meta.dirname, '../src/extractor/objects.ts')).href
+  const opened = `import {GitObjects} from ${JSON.stringify(module)}
+const tree = new GitObjects(${JSON.stringify(revision.directory)}, ${JSON.stringify(revision.tree)})
+const read = () => { try { return Buffer.from(tree.read('a.txt', 100)).toString() } catch (error) { return error.message } }
+`
+  return spawnSync(process.execPath, ['--input-type=module', '-e', opened + script], {
+    encoding: 'utf8',
+    timeout: 30_000,
+    env: {...process.env, NODE_OPTIONS: `--require ${file}`},
+  })
+}
+
+const STOPPED_READ = 'Cannot read extractor input a.txt: The Git object reader stopped before it answered'
+
+test('a reader that stops between reads fails the next read at once', () => {
+  // The reader ends just after it answers the first read.
+  const run = withPreload(
+    "const threads = require('node:worker_threads')\nif (!threads.isMainThread) {\n  const post = threads.MessagePort.prototype.postMessage\n  threads.MessagePort.prototype.postMessage = function (...message) {\n    post.apply(this, message)\n    if (message[0] && message[0].data) setImmediate(() => process.exit(3))\n  }\n}\n",
+    `console.log(read())
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500)
+const started = performance.now()
+console.log(read())
+console.log(performance.now() - started < 5000)`,
+  )
+  assert.equal(run.signal, null, 'the read waited')
+  assert.equal(run.stdout, `alpha\n${STOPPED_READ}\ntrue\n`)
+})
+
+test('a reader that throws fails the reads after it, and the extractor goes on', () => {
+  const run = withPreload(
+    // It throws just after it answers the first read, while nothing waits on it.
+    "const threads = require('node:worker_threads')\nif (!threads.isMainThread) {\n  const post = threads.MessagePort.prototype.postMessage\n  threads.MessagePort.prototype.postMessage = function (...message) {\n    post.apply(this, message)\n    if (message[0] && message[0].data) setImmediate(() => { throw new Error('boom') })\n  }\n}\n",
+    `console.log(read())
+await new Promise(resolve => setTimeout(resolve, 300))
+console.log(read())
+console.log('alive')`,
+  )
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(run.stdout, 'alpha\nCannot read extractor input a.txt: The Git object reader failed: boom\nalive\n')
+})
+
+test("a wake-up that finds no answer yet waits on, within the read's deadline", async () => {
+  const flag = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
+  // Notifies left over from an earlier read, then the answer.
+  const notifier = new Worker(
+    `const {workerData} = require('node:worker_threads')
+const flag = new Int32Array(workerData)
+const pause = ms => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms)
+for (let index = 0; index < 5; index++) { pause(20); Atomics.notify(flag, 0) }
+pause(100)
+Atomics.store(flag, 0, 1)
+Atomics.notify(flag, 0)`,
+    {eval: true, workerData: flag.buffer},
+  )
+  const started = performance.now()
+  assert.equal(awaitAnswer(flag, 10_000), 'answered')
+  assert.ok(performance.now() - started >= 150)
+  await notifier.terminate()
+  Atomics.store(flag, 0, 0)
+  assert.equal(awaitAnswer(flag, 50), 'timed-out')
+})
+
 test('the reader runs whatever flags the extractor runs with', () => {
   // An extractor run as a module from the command line, which a worker would otherwise inherit and fail to start under.
   const module = pathToFileURL(join(import.meta.dirname, '../src/extractor/objects.ts')).href
@@ -380,6 +448,11 @@ test('exists and isDir read a path lexically, as the Rust SDK does: out of the p
   assert.equal(nested.isDir('../libs/shared.ts'), false)
   assert.throws(() => nested.exists('../../outside'), /Path must stay within the repository/u)
   assert.throws(() => nested.exists('/etc'), /Path must stay within the repository/u)
+  // A file the declared scope's globs cover, which this revision doesn't have, is absent, as an anchor there is.
+  const declared = objects(tree.directory, tree.tree, {project: 'api', scope: [], declaredScope: ['api/src/**/*.ts']})
+  assert.equal(declared.exists('src/gone.ts'), false)
+  assert.equal(declared.exists('src/./gone.ts'), false)
+  assert.throws(() => declared.exists('../libs/shared.ts'), /outside its declared scope/u)
   // Within a declared scope, a path outside it is an error, not absence, and its folders aren't listed.
   const scoped = objects(tree.directory, tree.tree, {project: 'api', scope: ['api']})
   assert.equal(scoped.exists('src/../src/a.ts'), true)

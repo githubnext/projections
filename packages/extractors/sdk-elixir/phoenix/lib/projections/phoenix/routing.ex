@@ -40,23 +40,37 @@ defmodule Projections.Phoenix.Routing do
   def read_files(%__MODULE__{request: request} = routing, router) do
     {paths, routing} = router_files(routing, router)
 
-    files =
-      Enum.map(paths, fn path ->
-        source =
-          try do
-            Request.read_text!(request, path)
-          rescue
-            error in [Projections.ExtractorInputError] ->
-              Extractor.fail(
-                "A router file can't be read: save it as UTF-8, at most 32 MiB, or name the routers to read with inputs.router",
-                %{message: Exception.message(error), path: path}
-              )
-          end
-
-        %RouterFile{path: path, source: source}
-      end)
+    files = Enum.map(paths, &%RouterFile{path: &1, source: read!(request, &1)})
 
     %{routing | files: routing.files ++ files}
+  end
+
+  # The router file at `path`, failing with what to do when it can't be read as one, as the Rust built-in failed: one the
+  # runner's copy with no links in it leaves out (a link, or a file below one) isn't a regular file.
+  defp read!(request, path) do
+    if left_out?(request, path), do: unreadable(path, "Not a regular file: #{path}")
+    Request.read_text!(request, path)
+  rescue
+    error in [Projections.ExtractorInputError] -> unreadable(path, Exception.message(error))
+  end
+
+  # Whether `path`, one of the revision's files, is missing from the runner's copy with no links in it.
+  defp left_out?(request, path) do
+    case Request.repository(request)["linkFree"] do
+      %{"root" => root} when is_binary(root) ->
+        relative = Request.repository_path(request, path)
+        File.lstat(Path.join([root | String.split(relative, "/")])) == {:error, :enoent}
+
+      _other ->
+        false
+    end
+  end
+
+  defp unreadable(path, why) do
+    Extractor.fail(
+      "A router file can't be read: save it as UTF-8, at most 32 MiB, or name the routers to read with inputs.router",
+      %{message: why, path: path}
+    )
   end
 
   # The router files to read: those `router` selects that the revision has, or every application's.

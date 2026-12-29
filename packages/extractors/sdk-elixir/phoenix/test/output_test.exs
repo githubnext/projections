@@ -158,6 +158,34 @@ defmodule Projections.Phoenix.OutputTest do
     check("not-a-router", broken, %{})
   end
 
+  # Making a link on Windows can need a privilege the run lacks; the failure doesn't depend on the system.
+  @tag skip: match?({:win32, _}, :os.type()) && "links need a privilege on Windows"
+  test "a router that is a link fails the extraction, as the runner's copy leaves it out", %{
+    tmp_dir: scratch
+  } do
+    elsewhere = Path.join(scratch, "elsewhere")
+    write(elsewhere, "router.ex", "defmodule ShopWeb.Router do\n  use Phoenix.Router\nend\n")
+    # The link names a file outside the repository by absolute path: none is left behind in it.
+    on_exit(fn -> File.rm_rf!(scratch) end)
+
+    # The revision holds the router as a link; the runner's copy with no links in it leaves it out.
+    revision = Path.join(scratch, "revision")
+    copy = Path.join(scratch, "copy")
+    write(copy, "README.md", "A shop\n")
+    File.cp_r!(copy, revision)
+    linked = "lib/shop_web/router.ex"
+    File.mkdir_p!(Path.dirname(Path.join(revision, linked)))
+    File.ln_s!(Path.join(elsewhere, "router.ex"), Path.join(revision, linked))
+
+    for inputs <- [%{}, %{"router" => linked}] do
+      {status, written, _logged} = run(revision, inputs, copy)
+      assert status != 0
+      %{"failure" => %{"summary" => summary, "first" => %{"message" => first}}} = written
+      assert summary =~ "A router file can't be read"
+      assert first == "Not a regular file: #{linked}"
+    end
+  end
+
   defp write(root, path, text) do
     path = Path.join(root, path)
     File.mkdir_p!(Path.dirname(path))
@@ -209,15 +237,21 @@ defmodule Projections.Phoenix.OutputTest do
       else: assert(File.read!(file) == actual, "#{file} differs:\n#{actual}")
   end
 
-  # The built-in run as its process is, on `root`: its status, what it wrote and its log.
-  defp run(root, inputs) do
+  # The built-in run as its process is, on `root` (read from `copy`, when given): its status, what it wrote and its log.
+  defp run(root, inputs, copy \\ nil) do
     request = Testing.fixture_request(root, id: "routes", inputs: inputs)
+    # The runner's copy with no links in it, when it isn't the fixture itself.
+    json =
+      if copy,
+        do: put_in(request.json, ["repository", "linkFree", "root"], copy),
+        else: request.json
+
     {:ok, stdout} = StringIO.open("")
 
     {status, logged} =
       with_io(:stderr, fn ->
         Projections.Phoenix.run(&Projections.Phoenix.defaults/1,
-          stdin: request.json |> JSON.encode!() |> IO.iodata_to_binary(),
+          stdin: json |> JSON.encode!() |> IO.iodata_to_binary(),
           stdout: stdout,
           halt: false
         )

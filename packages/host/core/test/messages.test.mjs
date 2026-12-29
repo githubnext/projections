@@ -56,8 +56,16 @@ test("the host's messages with arguments say today's English, its own words unis
   assert.equal(plain(formatHostMessage('rules.label-status', {status: 'Rules fail'})), 'Structural rules: Rules fail')
   assert.equal(formatHostMessage('summary.show-only', {things: 'tables'}), 'Show only the tables')
   assert.equal(formatHostMessage('summary.show-only-kind', {kind: ''}), 'Show only these items')
-  assert.equal(formatHostMessage('summary.show-only-kind', {kind: 'service'}), 'Show only service')
+  // A kind is data, as written: isolated, so a right-to-left kind can't reorder the words around it.
+  assert.equal(formatHostMessage('summary.show-only-kind', {kind: 'service'}), 'Show only \u2068service\u2069')
+  assert.equal(
+    formatHostMessage('summary.show-only-kind', {kind: '\u05e9\u05d9\u05e8\u05d5\u05ea'}),
+    'Show only \u2068\u05e9\u05d9\u05e8\u05d5\u05ea\u2069',
+  )
   assert.equal(formatHostMessage('summary.show-only-delta', {things: 'tables', delta: 'added'}), 'Show only the tables added')
-  assert.equal(formatHostMessage('summary.show-only-kind-delta', {kind: 'service', delta: 'removed'}), 'Show only service removed')
+  assert.equal(
+    formatHostMessage('summary.show-only-kind-delta', {kind: 'service', delta: 'removed'}),
+    'Show only \u2068service\u2069 removed',
+  )
   assert.equal(formatHostMessage('summary.show-only-kind-delta', {kind: '', delta: 'modified'}), 'Show only these items modified')
 })

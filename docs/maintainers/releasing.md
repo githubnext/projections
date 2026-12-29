@@ -122,7 +122,9 @@ lists each one. `npm run tools -- version <version>` sets each new entry's
 `since` to the version it bumps to, and refuses any later minor release
 (`0.16.0` after `0.15.0`, or its prereleases) while an entry with an earlier
 `since` remains, naming each one and changing nothing. Remove the name, what
-runs only for it and its entry first.
+runs only for it and its entry first. `npm run tools -- version --tag` fails a
+release whose ledger has an entry without `since`: bump with `tools version`,
+which sets it.
 
 ## Release notes
 

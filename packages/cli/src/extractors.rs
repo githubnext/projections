@@ -114,7 +114,8 @@ fn built_in(definition: &Value) -> Option<&str> {
 
 /// Tells a command that runs a deprecated built-in through this executable's entrypoint that the runner said it's
 /// deprecated ([`warn_deprecated`]), so a failure that replays its stderr doesn't say it twice. Only when its program is
-/// `this` executable, which knows the flag: another `projections`, such as an older release, is left as written.
+/// `this` executable, which knows the flag, and then the command runs it by its path: another `projections`, such as an
+/// older release, is left as written.
 pub fn mark_warned(argv: &mut Vec<String>, this: &Path) {
     let command: Vec<&str> = argv.iter().map(String::as_str).collect();
     if let Some((_, id)) = entrypoint(&command)
@@ -126,6 +127,9 @@ pub fn mark_warned(argv: &mut Vec<String>, this: &Path) {
         // after which it would be an argument.
         let at = argv.iter().position(|argument| argument == "--").unwrap_or(argv.len());
         argv.insert(at, WARNED.into());
+        // And run this executable by its path, as found: the process may start elsewhere, where a `PATH` entry
+        // relative to its directory finds another `projections`.
+        argv[0] = this.to_string_lossy().into_owned();
     }
 }
 

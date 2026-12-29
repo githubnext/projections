@@ -199,6 +199,9 @@ test("an init sent again with the catalogs it had keeps a newer environment's wo
   frame.setInit({...init(4), messages: czech})
   frame.setInit({...init(5), messages: czech})
   assert.deepEqual(inits(sent).at(-1).messages, czech)
+  // An init without catalogs, after one with them (another definition's view), clears them.
+  frame.setInit(init(6))
+  assert.equal(inits(sent).at(-1).messages?.definition, undefined)
 })
 
 test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {

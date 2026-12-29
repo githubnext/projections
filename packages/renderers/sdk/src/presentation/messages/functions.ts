@@ -175,6 +175,11 @@ function listPieces(items: readonly unknown[], locale: string, options: Intl.Lis
   else return pieces.with(last, pair)
 }
 
+/** Whether a list keeps English's serial comma: unless `serial` is `false`, as a literal or a boolean argument. */
+function serialList(serial: unknown): boolean {
+  return serial !== 'false' && serial !== false
+}
+
 /** `:kit:list`'s options for `Intl.ListFormat`, from the message's: its `type` and `style` where they are valid. */
 function listOptions(options: Record<string, unknown>): Intl.ListFormatOptions {
   const type = plainOf(options.type)
@@ -190,9 +195,10 @@ function listOptions(options: Record<string, unknown>): Intl.ListFormatOptions {
  */
 const list: MessageFunction<string> = (context, options, input) => {
   const given = plainOf(input)
-  const items: readonly unknown[] = Array.isArray(given) ? given : [given]
+  // A word (`MessageWord`) is its text: a list says it as it says a string.
+  const items: readonly unknown[] = (Array.isArray(given) ? given : [given]).map(wordText)
   const locale = context.locales[0] ?? nounLocale
-  const pieces = listPieces(items, locale, listOptions(options), plainOf(options.serial) !== 'false')
+  const pieces = listPieces(items, locale, listOptions(options), serialList(plainOf(options.serial)))
   const text = pieces.map(piece => textOf(piece.value)).join('')
   const dir = getLocaleDir(locale)
   const known = dir === 'auto' ? {} : {dir}
@@ -218,6 +224,12 @@ export class MessageWord extends String {
     super(text)
     this.locale = locale
   }
+}
+
+/** A list item as a list says it: a word (`MessageWord`) as its text, anything else as given. */
+function wordText(item: unknown): unknown {
+  if (item instanceof MessageWord) return item.toString()
+  else return item
 }
 
 /** `text`, in `locale`, as an argument a message says in that language's direction (`MessageWord`). */

@@ -1120,8 +1120,12 @@ for (const width of [1440, 390]) {
         cards: frame.stack,
         label: `frame ${index}, moved ${frame.moved ?? '-'}`,
       })),
-      // At rest outside a switch: no share of a move drawn.
-      (_, index) => frames[index]?.moved === undefined,
+      // At rest: outside a switch, and in a switch's fades before and after its move (a share of 0 or 1), where every
+      // card is where a view rests it. That also parts two switches a host paints no frame at rest between.
+      (_, index) => {
+        const moved = frames[index]?.moved
+        return moved === undefined || moved <= 0 || moved >= 1
+      },
     )
     expect(stacking.slice(0, 12)).toEqual([])
     // Each frame's share of the move and framing, for a failure to show what moved the picture.

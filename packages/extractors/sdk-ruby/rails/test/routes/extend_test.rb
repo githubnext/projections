@@ -138,6 +138,16 @@ class RoutesExtendTest < Minitest::Test
     assert_match(/not a Proc/, error.message)
   end
 
+  # A copy of a call's options has pairs of its own: changing one through the copy leaves the options it was copied
+  # from as they were.
+  def test_a_copy_of_options_has_pairs_of_its_own
+    options = Routes::Keywords.from_ruby('path: "v2", as: "api"')
+    copy = options.dup
+    copy.pairs.first[1] = copy.pairs.last[1]
+    assert_equal [%w[path "v2"], %w[as "api"]], options.pairs.map { |key, value| [key, value.text] }
+    assert_equal [%w[path "api"], %w[as "api"]], copy.pairs.map { |key, value| [key, value.text] }
+  end
+
   # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
   # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
   def test_a_helper_is_called_with_the_call_and_its_options

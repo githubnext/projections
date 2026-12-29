@@ -104,10 +104,10 @@ module GitHubNext
             @pairs.empty?
           end
 
-          # A copy (`dup`) has options of its own.
+          # A copy (`dup`) has options of its own: its list, and each `[key, value]` pair in it.
           def initialize_copy(other)
             super
-            @pairs = @pairs.dup
+            @pairs = @pairs.map(&:dup)
           end
 
           private

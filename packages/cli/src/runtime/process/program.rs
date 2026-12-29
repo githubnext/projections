@@ -65,14 +65,54 @@ fn canonical(path: &Path) -> PathBuf {
     path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// `argv` with its program as this platform runs it: on Windows, a bare name (`elixir`, `npm`) found on the process's
-/// `PATH` ([`search`]) outside `excluded`, so a batch file is found as Windows finds it; anything else as it is, for
-/// Rust's own lookup, which finds only `.exe` by a bare name and never searches the working directory.
+/// The search path an environment gives a process: its `PATH`, however Windows spells the name.
+pub(in crate::runtime) fn path_of(environment: &std::collections::BTreeMap<String, String>) -> Option<std::ffi::OsString> {
+    environment
+        .iter()
+        .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+        .map(|(_, path)| std::ffi::OsString::from(path))
+}
+
+/// The program a process starts for `program`, which runs with the search path `path` and must never run a program in
+/// `excluded` (the examined repository and the directory it runs in): on Windows, a bare name is found on `path` with
+/// its extension, outside `excluded` and relative directories ([`search`]), as an absolute path, and fails, saying why,
+/// when no such file is there, so the system's own lookup never runs; any other name is as given, for the system's
+/// lookup, as before.
+pub(crate) fn located(program: &str, path: Option<&std::ffi::OsStr>, excluded: &[&Path]) -> std::io::Result<String> {
+    located_on(program, path, excluded, cfg!(windows))
+}
+
+/// [`located`] as `windows` would, or not.
+fn located_on(program: &str, path: Option<&std::ffi::OsStr>, excluded: &[&Path], windows: bool) -> std::io::Result<String> {
+    if !(windows && is_bare(program)) {
+        return Ok(program.to_owned());
+    }
+    let path = path.unwrap_or_default();
+    if let Some(found) = search(program, path, true, Some(excluded)) {
+        return Ok(found.to_string_lossy().into_owned());
+    }
+    let message = if search(program, path, true, None).is_some() {
+        format!(
+            "{program} is on PATH only inside the examined repository, in the directory it runs in or in a relative directory, which the runner never starts a program from: install it elsewhere on PATH"
+        )
+    } else {
+        format!("{program} isn't on PATH, as {program}.com, .exe, .bat or .cmd")
+    };
+    Err(std::io::Error::new(std::io::ErrorKind::NotFound, message))
+}
+
+/// [`search`] for a program a process the runner starts runs, outside `excluded` on Windows ([`located`]); elsewhere
+/// the system's own `PATH` lookup, as before.
+pub(crate) fn spawned(program: &str, path: &std::ffi::OsStr, excluded: &[&Path]) -> Option<PathBuf> {
+    search(program, path, cfg!(windows), cfg!(windows).then_some(excluded))
+}
+
+/// `argv` with its program [`located`] on the `PATH` of `environment`, outside `excluded`.
 pub(in crate::runtime) fn found_bare<'a>(
     argv: &'a [String],
     environment: &std::collections::BTreeMap<String, String>,
     excluded: &[&Path],
-) -> std::borrow::Cow<'a, [String]> {
+) -> std::io::Result<std::borrow::Cow<'a, [String]>> {
     resolve_bare(argv, environment, excluded, cfg!(windows))
 }
 
@@ -82,23 +122,25 @@ fn resolve_bare<'a>(
     environment: &std::collections::BTreeMap<String, String>,
     excluded: &[&Path],
     windows: bool,
-) -> std::borrow::Cow<'a, [String]> {
-    let path = environment
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
-        .map(|(_, path)| std::ffi::OsString::from(path));
-    let found = argv
-        .first()
-        .filter(|program| windows && is_bare(program))
-        .zip(path)
-        .and_then(|(program, path)| search(program, &path, true, Some(excluded)));
-    match found {
-        Some(file) => std::iter::once(file.to_string_lossy().into_owned())
-            .chain(argv[1..].iter().cloned())
-            .collect::<Vec<_>>()
-            .into(),
-        None => std::borrow::Cow::Borrowed(argv),
-    }
+) -> std::io::Result<std::borrow::Cow<'a, [String]>> {
+    let Some(program) = argv.first().filter(|program| windows && is_bare(program)) else {
+        return Ok(std::borrow::Cow::Borrowed(argv));
+    };
+    let found = located_on(program, path_of(environment).as_deref(), excluded, windows)?;
+    Ok(std::iter::once(found).chain(argv[1..].iter().cloned()).collect::<Vec<_>>().into())
+}
+
+/// What `cmd.exe` gets to run a batch file (`.bat`, `.cmd`) on Windows: `NoDefaultCurrentDirectoryInExePath`, so a
+/// bare command the batch file runs (an npm shim's `node`) is searched for on its `PATH` only, never first in the
+/// directory it runs in.
+pub(crate) fn batch_variable(program: &str) -> Option<(&'static str, &'static str)> {
+    batch_variable_on(program, cfg!(windows))
+}
+
+/// [`batch_variable`] as `windows` would, or not.
+fn batch_variable_on(program: &str, windows: bool) -> Option<(&'static str, &'static str)> {
+    let extension = Path::new(program).extension()?.to_string_lossy().to_ascii_lowercase();
+    (windows && matches!(extension.as_str(), "bat" | "cmd")).then_some(("NoDefaultCurrentDirectoryInExePath", "1"))
 }
 
 #[cfg(test)]

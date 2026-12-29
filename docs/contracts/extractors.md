@@ -224,10 +224,15 @@ trying `.com`, `.exe`, `.bat` and `.cmd` in that order in each directory, so a
 batch file such as `elixir.bat` or `npm.cmd` runs by the name a definition gives
 it on every platform. The search passes over relative directories on `PATH`, the
 examined repository and the directory the command runs in, so the repository
-can't plant a program the name finds. A batch file runs through Rust's own
-spawning, which starts it with `cmd.exe` and escapes each argument for it. Any
-other program—including an explicit path like `.venv/bin/python` or a name with
-an extension—runs as written, and commands inside a container
+can't plant a program the name finds; when no other file matches, the command
+doesn't start, rather than falling back to Windows' own lookup. The same holds
+for the interpreter a bare `python3` or `python` finds, `prepare` steps and
+renderer builds. A batch file runs through Rust's own spawning, which starts it
+with `cmd.exe` and escapes each argument for it, and runs with
+`NoDefaultCurrentDirectoryInExePath` set, so the commands it runs by a bare name
+(an npm shim's `node`) aren't found in the directory it runs in. Any other
+program—including an explicit path like `.venv/bin/python` or a name with an
+extension—runs as written, and commands inside a container
 (`--isolation container`) always run as written.
 
 Extractors may spawn child tools such as a language compiler. Those children

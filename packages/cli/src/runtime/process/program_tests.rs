@@ -1,7 +1,8 @@
-//! How the runner finds a program: on Windows, a bare name on PATH with its extension, never in the examined repository
-//! or the directory the process runs in, and a batch file's arguments escaped by Rust for `cmd.exe`.
+//! How the runner finds a program: on Windows, a bare name on PATH with its extension, never in the examined repository,
+//! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
+//! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{is_bare, resolve_bare, search};
+use super::{batch_variable_on, is_bare, located_on, resolve_bare, search};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -33,7 +34,7 @@ fn on_windows_a_bare_name_is_found_with_its_extensions_in_the_pinned_order() {
     file(&first, "tool.bat");
     file(&first, "tool");
     let exe = file(&second, "tool.exe");
-    // In a directory, `.com`, `.exe`, `.bat` and `.cmd`, in that order, whatever `PATHEXT` says; never the bare file.
+    // In a directory, `.com`, `.exe`, `.bat` and `.cmd`, in that order; never the bare file.
     assert_eq!(search("tool", &path(&[&first]), true, None), Some(first.join("tool.bat")));
     // The first directory that has one wins.
     assert_eq!(search("tool", &path(&[&first, &second]), true, None), Some(first.join("tool.bat")));
@@ -43,54 +44,88 @@ fn on_windows_a_bare_name_is_found_with_its_extensions_in_the_pinned_order() {
 }
 
 #[test]
-fn a_program_in_the_repository_or_the_working_directory_is_never_found() {
+fn the_inherited_pathext_never_changes_which_file_a_bare_name_finds() {
+    let scratch = tempfile::tempdir().unwrap();
+    let machine = scratch.path().join("machine");
+    let exe = file(&machine, "tool.exe");
+    file(&machine, "tool.evil");
+    let environment = BTreeMap::from([
+        ("PATH".to_owned(), machine.to_string_lossy().into_owned()),
+        ("PATHEXT".to_owned(), ".EVIL".to_owned()),
+    ]);
+    let argv = vec!["tool".to_owned()];
+    assert_eq!(
+        *resolve_bare(&argv, &environment, &[], true).unwrap(),
+        [exe.to_string_lossy().into_owned()]
+    );
+}
+
+#[test]
+fn a_program_in_the_repository_or_the_working_directory_is_never_found_and_never_falls_back() {
     let scratch = tempfile::tempdir().unwrap();
     let repository = scratch.path().join("repository");
     let working = scratch.path().join("working");
     let machine = scratch.path().join("machine");
-    // The repository and the directory the process runs in each plant a `tool.cmd`, on PATH before the machine's.
-    file(&repository.join("bin"), "tool.cmd");
-    file(&working, "tool.cmd");
+    // The repository and the directory the process runs in each plant a `tool.cmd` and a `tool.exe`, on PATH before
+    // the machine's.
+    for directory in [repository.join("bin"), working.clone()] {
+        file(&directory, "tool.cmd");
+        file(&directory, "tool.exe");
+    }
     let installed = file(&machine, "tool.cmd");
     let excluded: [&Path; 2] = [&repository, &working];
     let search_path = path(&[&repository.join("bin"), &working, &machine]);
     assert_eq!(search("tool", &search_path, true, Some(&excluded)), Some(installed.clone()));
-    // Without the machine's, none is found, and the argv is left to Rust's own lookup, which finds only `.exe`.
-    let planted_only = path(&[&repository.join("bin"), &working]);
-    assert_eq!(search("tool", &planted_only, true, Some(&excluded)), None);
     // A relative directory on PATH is one the process would find from wherever it runs: passed over.
     assert_eq!(search("tool", &path(&[Path::new("bin")]), true, Some(&excluded)), None);
 
     let argv = vec!["tool".to_owned(), "x".to_owned()];
     let environment = |path: &std::ffi::OsString| BTreeMap::from([("Path".to_owned(), path.to_string_lossy().into_owned())]);
-    let found = resolve_bare(&argv, &environment(&search_path), &excluded, true);
+    let found = resolve_bare(&argv, &environment(&search_path), &excluded, true).unwrap();
     assert_eq!(*found, [installed.to_string_lossy().into_owned(), "x".to_owned()]);
-    assert_eq!(*resolve_bare(&argv, &environment(&planted_only), &excluded, true), *argv);
-    // Elsewhere than Windows, the argv is left to the system's own lookup.
-    assert_eq!(*resolve_bare(&argv, &environment(&search_path), &excluded, false), *argv);
+    // With only the planted ones, it fails, saying why, rather than leave the name to the system's own lookup.
+    let planted_only = path(&[&repository.join("bin"), &working]);
+    let error = resolve_bare(&argv, &environment(&planted_only), &excluded, true).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    assert!(error.to_string().contains("only inside the examined repository"), "{error}");
+    // With none at all, it says that.
+    let error = located_on("absent", Some(&search_path), &excluded, true).unwrap_err();
+    assert!(error.to_string().contains("absent isn't on PATH"), "{error}");
+    // Elsewhere than Windows, and for a name with a directory or an extension, the argv is as given.
+    assert_eq!(*resolve_bare(&argv, &environment(&search_path), &excluded, false).unwrap(), *argv);
+    assert_eq!(located_on("tool.cmd", Some(&search_path), &excluded, true).unwrap(), "tool.cmd");
 }
 
 #[cfg(unix)]
 #[test]
-fn a_link_outside_the_repository_to_a_program_in_it_is_never_found() {
+fn a_link_outside_the_repository_into_it_is_never_found() {
     let scratch = tempfile::tempdir().unwrap();
     let repository = scratch.path().join("repository");
-    let elsewhere = scratch.path().join("elsewhere");
-    let planted = file(&repository, "tool.cmd");
-    fs::create_dir_all(&elsewhere).unwrap();
-    std::os::unix::fs::symlink(&planted, elsewhere.join("tool.cmd")).unwrap();
+    let (file_link, directory_link) = (scratch.path().join("file-link"), scratch.path().join("directory-link"));
+    let planted = file(&repository.join("bin"), "tool.cmd");
+    fs::create_dir_all(&file_link).unwrap();
+    std::os::unix::fs::symlink(&planted, file_link.join("tool.cmd")).unwrap();
+    std::os::unix::fs::symlink(repository.join("bin"), &directory_link).unwrap();
     let excluded: [&Path; 1] = [&repository];
-    assert_eq!(search("tool", &path(&[&elsewhere]), true, Some(&excluded)), None);
+    assert_eq!(search("tool", &path(&[&file_link]), true, Some(&excluded)), None);
+    assert_eq!(search("tool", &path(&[&directory_link]), true, Some(&excluded)), None);
+}
+
+#[test]
+fn a_batch_file_runs_without_the_working_directory_in_its_own_search() {
+    let variable = Some(("NoDefaultCurrentDirectoryInExePath", "1"));
+    assert_eq!(batch_variable_on(r"C:\tools\npm.cmd", true), variable);
+    assert_eq!(batch_variable_on(r"C:\tools\elixir.BAT", true), variable);
+    assert_eq!(batch_variable_on(r"C:\tools\node.exe", true), None);
+    assert_eq!(batch_variable_on("npm.cmd", false), None);
 }
 
 /// The environment a test's batch file runs with: `path`, and what `cmd.exe` needs to start.
 #[cfg(windows)]
 fn batch_environment(path: &std::ffi::OsStr) -> BTreeMap<String, String> {
     let mut environment = BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]);
-    for name in ["SystemRoot", "ComSpec"] {
-        if let Ok(value) = std::env::var(name) {
-            environment.insert(name.to_owned(), value);
-        }
+    if let Ok(value) = std::env::var("SystemRoot") {
+        environment.insert("SystemRoot".to_owned(), value);
     }
     environment
 }
@@ -102,51 +137,159 @@ fn batch(directory: &Path, name: &str, said: &str) {
     fs::write(directory.join(name), format!("@echo off\r\necho {said}\r\n")).unwrap();
 }
 
+/// Runs `argv` in `repository` (the examined repository, and the directory it runs in) with `environment`.
+#[cfg(windows)]
+fn run(repository: &Path, argv: &[&str], environment: &BTreeMap<String, String>) -> anyhow::Result<String> {
+    let runner = crate::runtime::Runner::new(repository.to_path_buf(), false);
+    let argv: Vec<String> = argv.iter().map(|part| (*part).to_owned()).collect();
+    Ok(runner.run_argv(&argv, repository, None, 30_000, environment)?.stdout)
+}
+
+/// A copy of this machine's `where.exe`, a real program, as `name` in `directory`.
+#[cfg(windows)]
+fn executable(directory: &Path, name: &str) {
+    let system = std::env::var("SystemRoot").unwrap();
+    fs::create_dir_all(directory).unwrap();
+    fs::copy(Path::new(&system).join("System32").join("where.exe"), directory.join(name)).unwrap();
+}
+
 #[cfg(windows)]
 #[test]
-fn a_bare_name_runs_the_batch_file_on_path_never_one_the_repository_plants() {
+fn a_bare_name_runs_the_program_on_path_never_one_the_repository_plants() {
     let scratch = tempfile::tempdir().unwrap();
     let repository = scratch.path().join("repository");
     let machine = scratch.path().join("machine");
     batch(&repository, "tool.cmd", "PLANTED-IN-WORKING-DIRECTORY");
+    executable(&repository, "tool.exe");
     batch(&repository.join("bin"), "tool.cmd", "PLANTED-ON-PATH");
+    executable(&repository.join("bin"), "tool.exe");
     batch(&machine, "tool.cmd", "MACHINE");
-    let runner = crate::runtime::Runner::new(repository.clone(), false);
-    let argv = vec!["tool".to_owned()];
     let both = path(&[&repository.join("bin"), &machine]);
-    let output = runner
-        .run_argv(&argv, &repository, None, 30_000, &batch_environment(&both))
-        .unwrap();
-    assert_eq!(output.stdout.trim(), "MACHINE");
-    // With only the repository's on PATH, the bare name doesn't run at all.
+    assert_eq!(run(&repository, &["tool"], &batch_environment(&both)).unwrap().trim(), "MACHINE");
+    // With only the repository's on PATH, the bare name doesn't start at all: not its `.cmd`, not its `.exe`.
     let planted = path(&[&repository.join("bin")]);
-    assert!(
-        runner
-            .run_argv(&argv, &repository, None, 30_000, &batch_environment(&planted))
-            .is_err()
+    let error = run(&repository, &["tool"], &batch_environment(&planted)).unwrap_err();
+    assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_junction_or_a_case_folded_alias_into_the_repository_is_never_found() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    batch(&repository.join("bin"), "tool.cmd", "PLANTED");
+    // A junction outside the repository to its `bin`, which needs no privilege to make.
+    let junction = scratch.path().join("junction");
+    let made = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .arg(&junction)
+        .arg(repository.join("bin"))
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let excluded: [&Path; 1] = [&repository];
+    assert_eq!(search("tool", &path(&[&junction]), true, Some(&excluded)), None);
+    // The repository's `bin` named in other letters, which Windows' file system treats as the same.
+    let folded = PathBuf::from(repository.join("bin").to_string_lossy().to_uppercase());
+    assert_eq!(search("tool", &path(&[&folded]), true, Some(&excluded)), None);
+    assert!(run(&repository, &["tool"], &batch_environment(&path(&[&junction, &folded]))).is_err());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_batch_files_own_bare_commands_never_run_from_the_working_directory() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    let machine = scratch.path().join("machine");
+    // `outer.cmd`, as an npm shim runs `node`, runs the bare `helper`; the working directory plants one.
+    fs::create_dir_all(&machine).unwrap();
+    fs::write(machine.join("outer.cmd"), "@echo off\r\nhelper\r\n").unwrap();
+    batch(&machine, "helper.cmd", "MACHINE");
+    batch(&repository, "helper.cmd", "PLANTED");
+    assert_eq!(
+        run(&repository, &["outer"], &batch_environment(&path(&[&machine]))).unwrap().trim(),
+        "MACHINE"
     );
+}
+
+#[cfg(windows)]
+#[test]
+fn a_hostile_comspec_or_pathext_is_never_used() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    let machine = scratch.path().join("machine");
+    fs::create_dir_all(&repository).unwrap();
+    batch(&machine, "tool.cmd", "MACHINE");
+    batch(&repository, "evil.cmd", "EVIL");
+    let mut environment = batch_environment(&path(&[&machine]));
+    // Rust starts a batch file with the system's `cmd.exe`, never `ComSpec`'s, and the runner never reads `PATHEXT`.
+    environment.insert("ComSpec".to_owned(), repository.join("evil.cmd").to_string_lossy().into_owned());
+    environment.insert("PATHEXT".to_owned(), ".EVIL".to_owned());
+    assert_eq!(run(&repository, &["tool"], &environment).unwrap().trim(), "MACHINE");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_program_directory_with_spaces_and_ampersands_runs_and_one_with_a_percent_is_refused() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    fs::create_dir_all(&repository).unwrap();
+    let spaced = scratch.path().join("program files & tools");
+    batch(&spaced, "tool.cmd", "SPACED");
+    assert_eq!(
+        run(&repository, &["tool"], &batch_environment(&path(&[&spaced]))).unwrap().trim(),
+        "SPACED"
+    );
+    // Rust refuses a batch file whose path holds a `%`, which `cmd.exe` would expand: it doesn't start.
+    let percent = scratch.path().join("tools %PATH%");
+    batch(&percent, "other.cmd", "PERCENT");
+    let error = run(&repository, &["other"], &batch_environment(&path(&[&percent]))).unwrap_err();
+    assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+}
+
+/// The machine's directory with `show.cmd`, which prints its arguments as `cmd.exe` received them (`echo(%*`, without
+/// expanding them again), and the repository it runs in.
+#[cfg(windows)]
+fn show(scratch: &Path) -> (PathBuf, BTreeMap<String, String>) {
+    let repository = scratch.join("repository");
+    let machine = scratch.join("machine");
+    fs::create_dir_all(&repository).unwrap();
+    fs::create_dir_all(&machine).unwrap();
+    fs::write(machine.join("show.cmd"), "@echo off\r\necho(%*\r\n").unwrap();
+    (repository, batch_environment(&path(&[&machine])))
 }
 
 #[cfg(windows)]
 #[test]
 fn a_batch_files_arguments_reach_it_escaped_by_rust_never_run_or_expanded() {
     let scratch = tempfile::tempdir().unwrap();
-    let repository = scratch.path().join("repository");
-    let machine = scratch.path().join("machine");
-    fs::create_dir_all(&repository).unwrap();
-    fs::create_dir_all(&machine).unwrap();
-    // `echo(%*` prints the arguments as `cmd.exe` received them, without expanding them again.
-    fs::write(machine.join("show.cmd"), "@echo off\r\necho(%*\r\n").unwrap();
-    let runner = crate::runtime::Runner::new(repository.clone(), false);
+    let (repository, environment) = show(scratch.path());
     let argument = r#"a"b%PATH%c&echo INJECTED^d"#;
-    let argv = vec!["show".to_owned(), argument.to_owned()];
-    let output = runner
-        .run_argv(&argv, &repository, None, 30_000, &batch_environment(&path(&[&machine])))
-        .unwrap();
-    let printed = output.stdout.trim();
+    let printed = run(&repository, &["show", argument], &environment).unwrap();
+    let printed = printed.trim();
     // The `&` didn't start a second command, the `%PATH%` wasn't expanded, and the `^` and `"` reached the file.
     assert!(!printed.lines().any(|line| line.trim() == "INJECTED"), "{printed}");
     assert!(printed.contains("%PATH%") && printed.contains("&echo INJECTED^d"), "{printed}");
     // Rust escapes a `"` in a batch file's argument by doubling it.
     assert!(printed.contains(r#"a""b"#), "{printed}");
+
+    // `!`, `|`, `<`, `>` and `)` stay text: nothing is piped or redirected (no file `f` or `h` appears), and a
+    // trailing `\` doesn't escape the quote Rust closes the argument with.
+    let arguments = ["a!b", "c|sort", "e<f", "g>h", "i)j", r"k\"];
+    let printed = run(&repository, &[&["show"], &arguments[..]].concat(), &environment).unwrap();
+    for argument in ["a!b", "c|sort", "e<f", "g>h", "i)j", r"k\"] {
+        assert!(printed.contains(argument), "{argument} in {printed}");
+    }
+    assert!(!repository.join("f").exists() && !repository.join("h").exists());
+}
+
+#[cfg(windows)]
+#[test]
+fn a_line_break_in_a_batch_files_argument_is_refused() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, environment) = show(scratch.path());
+    for argument in ["a\nb", "a\rb"] {
+        let error = run(&repository, &["show", argument], &environment).unwrap_err();
+        assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+    }
 }

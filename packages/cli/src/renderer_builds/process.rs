@@ -13,22 +13,11 @@ pub(super) fn kill_forcefully(pid: u32) {
     kill(pid);
 }
 
-/// The program `name` names, as a shell would find it: on Windows a bare `npm` or `pnpm` is a `.cmd` script, which
-/// starting a process doesn't look for, so the first `.exe`, else `.cmd`, on `PATH` is the program.
-pub(crate) fn program(name: &str) -> String {
-    #[cfg(windows)]
-    if std::path::Path::new(name).extension().is_none() && !name.contains(['/', '\\']) {
-        let path = std::env::var_os("PATH").unwrap_or_default();
-        for extension in ["exe", "cmd"] {
-            let found = std::env::split_paths(&path)
-                .map(|directory| directory.join(format!("{name}.{extension}")))
-                .find(|file| file.is_file());
-            if let Some(found) = found {
-                return found.to_string_lossy().into_owned();
-            }
-        }
-    }
-    name.to_owned()
+/// The program `name` names, found as the runner finds any program it starts ([`crate::runtime::located`]): on Windows
+/// a bare `npm` or `pnpm`, a `.cmd` script, is found on `path` with its extension, never in `excluded` (the repository
+/// and the build's directory) or a relative directory.
+pub(crate) fn program(name: &str, path: Option<&std::ffi::OsStr>, excluded: &[&std::path::Path]) -> std::io::Result<String> {
+    crate::runtime::located(name, path, excluded)
 }
 
 pub(super) fn kill(pid: u32) {

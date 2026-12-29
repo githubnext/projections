@@ -283,16 +283,6 @@ fn step_id(directory: &str, taken: &mut BTreeSet<String>) -> String {
     id
 }
 
-/// On Windows, package managers are `.cmd` shims a bare name doesn't start.
-fn program(argv: &mut [String]) {
-    #[cfg(windows)]
-    if let Some(path) = super::which(&argv[0]) {
-        argv[0] = path.to_string_lossy().into_owned();
-    }
-    #[cfg(not(windows))]
-    let _ = argv;
-}
-
 impl Runner {
     /// Records that `failure`'s commit couldn't install its own Node packages, for the command to say once.
     pub(super) fn install_failed(&self, failure: super::InstallFailure) {
@@ -328,8 +318,8 @@ impl Runner {
             .map(|lockfile| {
                 let directory = lockfile.rsplit_once('/').map_or("", |(parent, _)| parent);
                 let berry = lockfile.ends_with("yarn.lock") && self.yarn_berry(examined, directory, lockfile);
-                let mut run = command(lockfile, berry);
-                program(&mut run);
+                // A bare package manager (`npm`, a `.cmd` shim on Windows) is found as the step runs.
+                let run = command(lockfile, berry);
                 Step {
                     id: step_id(directory, &mut taken),
                     run,

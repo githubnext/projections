@@ -24,6 +24,7 @@ mod permitted;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
 pub(super) use program::has_directory;
+pub(crate) use program::{batch_variable, located, spawned};
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -155,8 +156,12 @@ impl Runner {
         );
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
         // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
-        let launched = crate::python::launch(argv, environment)?;
-        let found = program::found_bare(&launched, environment, &[&self.repo, cwd]);
+        let excluded: [&Path; 2] = [&self.repo, cwd];
+        let launched = crate::python::launch(argv, environment, &excluded)?;
+        let found = program::found_bare(&launched, environment, &excluded).map_err(|error| super::StartFailure {
+            program: launched[0].clone(),
+            error,
+        })?;
         let argv: &[String] = &found;
         let mut group = Group::new()?;
         #[cfg(unix)]
@@ -169,6 +174,7 @@ impl Runner {
             .current_dir(cwd)
             .env_clear()
             .envs(environment)
+            .envs(batch_variable(&argv[0]))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -294,8 +300,12 @@ impl Runner {
         let file = Arc::new(Mutex::new((fs::File::create(log)?, 0u64)));
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
         // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
-        let launched = crate::python::launch(argv, environment)?;
-        let found = program::found_bare(&launched, environment, &[&self.repo, cwd]);
+        let excluded: [&Path; 2] = [&self.repo, cwd];
+        let launched = crate::python::launch(argv, environment, &excluded)?;
+        let found = program::found_bare(&launched, environment, &excluded).map_err(|error| super::StartFailure {
+            program: launched[0].clone(),
+            error,
+        })?;
         let argv: &[String] = &found;
         let mut group = Group::new()?;
         let mut command = Command::new(found_from(cwd, &argv[0]));
@@ -304,6 +314,7 @@ impl Runner {
             .current_dir(cwd)
             .env_clear()
             .envs(environment)
+            .envs(batch_variable(&argv[0]))
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());

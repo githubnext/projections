@@ -156,13 +156,15 @@ pub fn launches_python(program: &str) -> bool {
 /// `environment`, trying the name as written, then the other name, then the
 /// `py -3` launcher. The same definition then runs on macOS and Linux, where
 /// Python 3 is usually `python3`, and on Windows, where it is usually `python`
-/// or `py`. Any other argv is returned as it is.
-pub fn launch<'a>(argv: &'a [String], environment: &BTreeMap<String, String>) -> Result<Cow<'a, [String]>> {
+/// or `py`. On Windows, as every program the runner starts, the interpreter is never one in `excluded` (the examined
+/// repository and the directory it runs in) or a relative directory ([`crate::runtime::spawned`]). Any other argv is
+/// returned as it is.
+pub fn launch<'a>(argv: &'a [String], environment: &BTreeMap<String, String>, excluded: &[&Path]) -> Result<Cow<'a, [String]>> {
     let Some(program) = argv.first().filter(|program| launches_python(program)) else {
         return Ok(Cow::Borrowed(argv));
     };
     let path = environment.get("PATH").map(OsString::from).unwrap_or_default();
-    let prefix = interpreter(program, &path, environment).with_context(|| {
+    let prefix = interpreter(program, &path, environment, Some(excluded)).with_context(|| {
         format!(
             "{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; install Python 3 or name the interpreter by its path"
         )
@@ -174,7 +176,7 @@ pub fn launch<'a>(argv: &'a [String], environment: &BTreeMap<String, String>) ->
 /// process's own `PATH`, for reports such as `projections doctor`: the
 /// interpreter or launcher's path, and its argument (`-3` for `py`).
 pub fn find(program: &str) -> Option<Vec<String>> {
-    interpreter(program, &std::env::var_os("PATH")?, &own_environment())
+    interpreter(program, &std::env::var_os("PATH")?, &own_environment(), None)
 }
 
 /// This process's `PATH` and `SystemRoot`, which a launcher needs to start, for reports such as `projections doctor`.
@@ -185,12 +187,16 @@ fn own_environment() -> BTreeMap<String, String> {
         .collect()
 }
 
-/// The argv prefix that runs Python 3 for `program` on `path`, remembered for
-/// the life of the process.
-fn interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, String>) -> Option<Vec<String>> {
-    type Found = Mutex<HashMap<(String, OsString), Option<Vec<String>>>>;
+/// The argv prefix that runs Python 3 for `program` on `path`, outside `excluded` when the runner starts it (else as
+/// `which_in` finds it, for reports), remembered for the life of the process.
+fn interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, excluded: Option<&[&Path]>) -> Option<Vec<String>> {
+    type Found = Mutex<HashMap<(String, OsString, Option<Vec<PathBuf>>), Option<Vec<String>>>>;
     static FOUND: OnceLock<Found> = OnceLock::new();
-    let key = (program.to_owned(), path.to_owned());
+    let key = (
+        program.to_owned(),
+        path.to_owned(),
+        excluded.map(|excluded| excluded.iter().map(|path| path.to_path_buf()).collect()),
+    );
     if let Some(found) = FOUND.get_or_init(Found::default).lock().expect("interpreter lock").get(&key) {
         return found.clone();
     }
@@ -198,7 +204,10 @@ fn interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, Strin
     let found = [(program, None), (other, None), ("py", Some("-3"))]
         .into_iter()
         .find_map(|(name, argument)| {
-            let executable = crate::runtime::which_in(name, path)?;
+            let executable = match excluded {
+                Some(excluded) => crate::runtime::spawned(name, path, excluded)?,
+                None => crate::runtime::which_in(name, path)?,
+            };
             let prefix: Vec<String> = std::iter::once(executable.to_string_lossy().into_owned())
                 .chain(argument.map(str::to_owned))
                 .collect();
@@ -510,12 +519,15 @@ mod tests {
         let (directory, environment) = launchers(&[("python", "3")]);
         let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
         assert_eq!(
-            *launch(&argv(&["python3", "x.py"]), &environment).unwrap(),
+            *launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap(),
             [python.clone(), "x.py".into()]
         );
         let (directory, environment) = launchers(&[("python3", "2"), ("python", "3")]);
         let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
-        assert_eq!(*launch(&argv(&["python3", "x.py"]), &environment).unwrap(), [python, "x.py".into()]);
+        assert_eq!(
+            *launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap(),
+            [python, "x.py".into()]
+        );
     }
 
     #[test]
@@ -523,17 +535,17 @@ mod tests {
         let (directory, environment) = launchers(&[("python3", "3"), ("python", "3"), ("py", "3")]);
         let named = |name: &str| launcher(directory.path(), name).to_string_lossy().into_owned();
         assert_eq!(
-            *launch(&argv(&["python", "x.py"]), &environment).unwrap(),
+            *launch(&argv(&["python", "x.py"]), &environment, &[]).unwrap(),
             [named("python"), "x.py".into()]
         );
         assert_eq!(
-            *launch(&argv(&["python3", "x.py"]), &environment).unwrap(),
+            *launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap(),
             [named("python3"), "x.py".into()]
         );
         let (directory, environment) = launchers(&[("python", "2"), ("py", "3")]);
         let py = launcher(directory.path(), "py").to_string_lossy().into_owned();
         assert_eq!(
-            *launch(&argv(&["python", "x.py"]), &environment).unwrap(),
+            *launch(&argv(&["python", "x.py"]), &environment, &[]).unwrap(),
             [py, "-3".into(), "x.py".into()]
         );
     }
@@ -541,7 +553,7 @@ mod tests {
     #[test]
     fn no_python_3_fails_with_what_was_tried() {
         let (_directory, environment) = launchers(&[("python", "2")]);
-        let error = launch(&argv(&["python3", "x.py"]), &environment).unwrap_err();
+        let error = launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap_err();
         assert!(format!("{error:#}").contains("none of python3, python or py -3"), "{error:#}");
     }
 
@@ -553,7 +565,10 @@ mod tests {
             argv(&["./python3", "x.py"]),
             argv(&["python3.12", "x.py"]),
         ] {
-            assert!(matches!(launch(&written, &environment).unwrap(), Cow::Borrowed(_)), "{written:?}");
+            assert!(
+                matches!(launch(&written, &environment, &[]).unwrap(), Cow::Borrowed(_)),
+                "{written:?}"
+            );
         }
     }
 }

@@ -3585,18 +3585,16 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         "{preview}"
     );
     // So is one that reads a TypeScript configuration (the root one when unset).
-    for (id, extractor, inputs) in [("sdk-api", "typescript-public-api", r#"{"tsconfig": "packages/sdk/tsconfig.json"}"#)] {
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
-            format!(r#"{{"id": "{id}", "title": "{id}", "extractor": "{extractor}", "renderer": "api", "inputs": {inputs}}}"#),
-        )
-        .unwrap();
-        let preview = succeed(cli(root, &["adopt", extractor, "--bookmarks", "0", "--dry-run"]));
-        assert!(
-            preview.contains(&format!("Would create .github/projections/{extractor}/projection.json")),
-            "{preview}"
-        );
-    }
+    fs::write(
+        root.join(".github/projections/sdk-api.json"),
+        r#"{"id": "sdk-api", "title": "sdk-api", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"tsconfig": "packages/sdk/tsconfig.json"}}"#,
+    )
+    .unwrap();
+    let preview = succeed(cli(root, &["adopt", "typescript-public-api", "--bookmarks", "0", "--dry-run"]));
+    assert!(
+        preview.contains("Would create .github/projections/typescript-public-api/projection.json"),
+        "{preview}"
+    );
     // A deprecated name is never adopted: the refusal says what replaced it (decision 0102).
     let error = fail(cli(root, &["adopt", "dotnet-public-api", "--bookmarks", "0", "--dry-run"]));
     assert!(

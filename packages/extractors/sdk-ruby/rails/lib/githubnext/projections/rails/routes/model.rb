@@ -45,7 +45,11 @@ module GitHubNext
         RoutesFile = Data.define(:root, :path, :source, :api_only, :inflections)
 
         # One application's routes file and how to read the files it draws (`read`: anything that responds to `call`,
-        # given a repository-relative path, answering its source or nil when it doesn't exist).
+        # given a drawn file's path, answering its source or nil when it doesn't exist). That path is in the `routes`
+        # folder beside `path`, relative to the same base, not necessarily the repository's root: `draw :admin` in
+        # `config/routes.rb` reads `config/routes/admin.rb`, and in `web/config/routes.rb`,
+        # `web/config/routes/admin.rb`. The built-in's paths are relative to the project, as `Request#read_text` reads
+        # them.
         Application = Data.define(:root, :path, :source, :api_only, :inflections, :read)
       end
     end

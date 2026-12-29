@@ -158,11 +158,15 @@ end
   "id": "database",
   "extractor": {
     "command": ["bundle", "exec", "ruby", "tools/database/extract.rb"],
-    "sources": ["tools/database"]
+    "sources": ["tools/database", "Gemfile", "Gemfile.lock"]
   },
   "renderer": "database"
 }
 ```
+
+`bundle exec` loads the gems the project's `Gemfile` and `Gemfile.lock` name, so
+they're among the extractor's `sources`: a change to either changes the
+definition's digest, and `projections check` copies both.
 
 [`test/extend_test.rb`](test/extend_test.rb) is the built-in's extension
 conformance test: it composes these stages on top of the default and checks,

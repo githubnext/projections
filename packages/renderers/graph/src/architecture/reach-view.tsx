@@ -2,7 +2,7 @@
 // points and columns the outside systems their flows reach. A comparison lists the entry points whose reach changed
 // and folds the rest.
 import {useEffect, useMemo, useState} from 'react'
-import type {NounForms, RendererControl, SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
+import type {RendererControl, SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import {
   ContentView,
   Fold,
@@ -17,10 +17,10 @@ import {
   type RendererProps,
 } from '@githubnext/projections-renderer-kit/react'
 import {kindCountWords, type KitMessages} from '@githubnext/projections-renderer-kit'
-import type {NounData} from '@githubnext/projections-renderer-sdk/presentation'
 import {reachRowLimit} from '../constants.js'
 import {comparisonSide} from '@githubnext/projections-renderer-sdk/crossover'
 import {reachOnSide, reachTable, type ReachCell, type ReachRow, type ReachTable, type Side} from './reach.js'
+import {moreNoun} from './more-noun.js'
 
 /** Draws `table` (`reachTable` of the document), declaring `controls` (the presentation's, which switch back). */
 export function ReachView({
@@ -139,24 +139,6 @@ function cellOf(rows: readonly ReachRow[], key: string, column: string | undefin
 function moreText(count: number, kind: string, words: SummaryNoun | undefined, messages: KitMessages): string {
   if (!words) return `${kindCountWords(count, kind, undefined, messages)} more`
   else return kindCountWords(count, kind, moreNoun(words), messages)
-}
-
-/** `words` with `more` before each of its forms, its grammar and locale kept. */
-function moreNoun(words: NounData): NounData {
-  const more = (form: string) => `more ${form}`
-  const forms = words.forms && moreForms(words.forms, more)
-  return {...words, singular: more(words.singular), plural: more(words.plural), ...(forms ? {forms} : {})}
-}
-
-/** `forms` with each form changed by `change`. */
-function moreForms(forms: NounForms, change: (form: string) => string): NounForms {
-  const categories: readonly Intl.LDMLPluralRule[] = ['zero', 'one', 'two', 'few', 'many']
-  const changed: Partial<Record<Intl.LDMLPluralRule, string>> = {}
-  for (const category of categories) {
-    const form = forms[category]
-    if (form !== undefined) changed[category] = change(form)
-  }
-  return {...changed, other: change(forms.other)}
 }
 
 function toggled(set: ReadonlySet<string>, key: string): ReadonlySet<string> {

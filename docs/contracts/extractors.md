@@ -215,27 +215,9 @@ error messages, enforced by `packages/schemas/fixtures/sdk/protocol.json`. The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
 extractor depends on rather than one the runner injects, runs the same cases.
 
-When a command starts with the bare program name `python3` or `python`, the
-runner resolves this machine's Python 3 regardless of how the launcher is named:
-it tries the name as written, then the other name, and finally the Windows
-`py -3` launcher, running the first one that reports Python 3. That way
-`["python3", "extract.py"]` works on macOS, Linux, and Windows machines that
-only have `python` or `py`, while skipping a `python` that points to Python 2.
-Any other program is found on `PATH` by the run's trust. Under `--trust`, where
-the repository already runs its own code (custom commands, `prepare` steps,
-renderer builds), it is the plain `PATH` search, so the repository's `.venv/bin`
-or `node_modules/.bin` is found, but never a relative or empty `PATH` entry.
-Without `--trust` (built-ins, `projections doctor`, the runner's own programs),
-a name is found outside relative `PATH` entries, the repository, the revision's
-workspace and the command's directory, or the command doesn't start. Either way
-it starts by its absolute path. On Windows a bare name such as `npm` is found
-either way with `.com`, `.exe`, `.bat` and `.cmd` in that order. So is a bare
-`python3` or `python`'s interpreter; `doctor` never runs a batch file. A batch
-file runs through Rust's spawning, which escapes each argument for `cmd.exe`,
-with `NoDefaultCurrentDirectoryInExePath` set and relative directories (and
-without trust, the repository's) left off its `PATH`. An explicit path like
-`.venv/bin/python` runs as written, and commands inside a container
-(`--isolation container`) always run as written.
+How the runner finds a command's program, a bare `python3` or `python` and any
+other name with or without `--trust` included, is in
+[how the runner finds a command's program](../runner/program-search.md).
 
 Extractors may spawn child tools such as a language compiler. Those children
 remain under the extractor's supervision—a single process group on Unix or a Job

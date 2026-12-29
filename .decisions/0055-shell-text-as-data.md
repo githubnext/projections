@@ -45,6 +45,7 @@ links:
   - ".decisions/0033-no-shell-string-parsing.md"
   - ".decisions/0034-failure-summaries-are-the-sdks-words.md"
   - "docs/contracts/extractors.md#failures-and-warnings"
+  - "docs/runner/program-search.md"
   - "docs/guides/contribute-a-built-in-extractor.md#no-network-by-default"
   - "packages/extractors/catalog/src/tests.rs"
   - "packages/host/core/browser/host.spec.ts"

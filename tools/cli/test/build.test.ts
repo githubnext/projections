@@ -69,8 +69,29 @@ const argvs = (planned: ReturnType<typeof plan>) =>
 test('--fast leaves out every gate that builds, tests or reads the whole tree', () => {
   assert.deepEqual(
     gates.filter(gate => !gate.fast).map(gate => gate.name),
-    ['tsdoc', 'dotnet-packages', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
+    ['tsdoc', 'dotnet-packages', 'python-dists', 'build', 'notices', 'comparators', 'structural-rules', 'docs', 'clippy'],
   )
+})
+
+test('the Python distributions gate proves them only when what they are built from changed', () => {
+  const context = (files: string[], deleted: string[] = []) => ({root: '.', units: [], affected: affected([], [], []), files, deleted})
+  assert.equal(skipOf(plan('python-dists', context(['docs/README.md', 'packages/cli/src/python.rs']))), 'no Python distribution changed')
+  assert.equal(
+    skipOf(plan('python-dists', context([], ['docs/old.md']))),
+    'no Python distribution changed',
+    'a deletion elsewhere is still nothing of theirs',
+  )
+  const deletion = plan('python-dists', context([], ['packages/cli/python/projections/_tools.py']))
+  assert.ok(!('skip' in deletion) || deletion.skip.includes('needs Python'), 'a deleted module, which an import may still name')
+  for (const file of [
+    'packages/cli/python/projections/_tools.py',
+    'packages/extractors/sdk-python/django/pyproject.toml',
+    'packages/extractors/sdk-python/scripts/release-asset.mjs',
+  ]) {
+    const planned = plan('python-dists', context([file]))
+    assert.ok(!('skip' in planned) || planned.skip.includes('needs Python'), file)
+    if ('commands' in planned) assert.deepEqual(argvs(planned), ['node packages/extractors/sdk-python/scripts/check-dists.mjs'])
+  }
 })
 
 test('the .NET packages gate packs each .NET solution with a pack check, after publishing the helper', () => {
@@ -504,6 +525,13 @@ test("test runs the built-in extractors' end-to-end cases through the CLI it bui
   ])
   // An extractor without cases runs its crate's tests alone.
   assert.equal(planned('packages/extractors/sql-schema').length, 1)
+})
+
+test("test --filter gives a Ruby project's rake the pattern quoted, as the shell its test task runs reads it", () => {
+  const planned = (filter: string) =>
+    testPlan(workspaceRoot, {target: 'packages/extractors/sdk-ruby', filter}).runs.map(run => run.command.argv.at(-1))
+  assert.deepEqual(planned('test_a|test_b'), ['TESTOPTS=--name="/test_a|test_b/"'])
+  assert.deepEqual(planned('a/b "c" $d `e` \\d'), ['TESTOPTS=--name="/a\\\\/b \\"c\\" \\$d \\`e\\` \\\\d/"'])
 })
 
 test("test runs a Java project's tests on its floor JDK too, apart from the newer one's build, where CI installed it", () => {

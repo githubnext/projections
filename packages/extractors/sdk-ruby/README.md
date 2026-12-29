@@ -151,9 +151,10 @@ runs each program with the machine's Ruby
 
 ## Why it is built this way
 
-Every extractor SDK follows decision 0111: it depends on its language alone,
-generates its types with `tools/sdkgen`, and follows its language's idioms. What
-that means here:
+Every extractor SDK follows
+[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+it depends on its language alone, generates its types with `tools/sdkgen`, and
+follows its language's idioms. What that means here:
 
 The Ruby extractor SDK is the gem `githubnext-projections`, the name the
 [proposal](../../../docs/design/proposals/extractor-sdks.md#per-ecosystem)

@@ -45,6 +45,7 @@ paths:
   - "packages/extractors/efcore-schema/**"
   - "packages/extractors/dotnet-di/**"
   - "packages/extractors/dotnet-public-api/**"
+  - "packages/extractors/aspire-app-model/**"
   - "packages/extractors/django-schema/**"
   - "packages/extractors/django-migrations/**"
   - "packages/extractors/python-public-api/**"
@@ -67,7 +68,7 @@ links:
   - ".decisions/0092-built-ins-may-require-ecosystem-runtimes.md"
   - ".decisions/0098-programs-need-trust-per-input.md"
   - ".decisions/0091-sdks-bundled-until-their-registry-publishes.md"
-  - ".decisions/0058-java-sdk-jdk-alone.md"
+  - ".decisions/0111-extractor-sdks-language-alone-and-idiomatic.md"
   - docs/design/proposals/extractor-sdks.md
 ---
 
@@ -106,11 +107,13 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
 
 - Each ecosystem, its built-ins, its library and namespace, where the library
   publishes, the runtime the program runs with, and where the CLI embeds it:
-  - **.NET**: `efcore-schema`, `dotnet-di` and `dotnet-public-api`;
-    `GitHubNext.Projections.Extractors.EfCore`, `.DotnetServices` and
-    `.PublicApi`; NuGet.org; behind `--trust`, the `dotnet` the repository
-    selects (`inputs.dotnet`, else `dotnet` on `PATH`), with the .NET 10 runtime
-    beside the repository's .NET SDK 8.0.100 or newer;
+  - **.NET**: `efcore-schema`, `dotnet-di`, `dotnet-public-api` and
+    `aspire-app-model`; `GitHubNext.Projections.Extractors.EfCore`,
+    `.DotnetServices`, `.PublicApi` and `.Aspire`; NuGet.org; for the first
+    three, behind `--trust`, the `dotnet` the repository selects
+    (`inputs.dotnet`, else `dotnet` on `PATH`), with the .NET 10 runtime beside
+    the repository's .NET SDK 8.0.100 or newer, and for `aspire-app-model`,
+    without `--trust`, the .NET 10 runtime on `PATH` outside the repository;
     `helpers/dotnet-programs`.
   - **Python**: `django-schema`, `django-migrations` and `python-public-api`;
     `githubnext-projections-django` (`projections_django`) and
@@ -134,10 +137,10 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
   the built-in in its ecosystem's language. What `projections explore` and
   `doctor` decide before any program runs stays in Rust, with a test that runs
   it beside the library's copy over the same inputs, so the two never drift.
-- Each SDK's own idioms are in its record, such as
-  [0058](0058-java-sdk-jdk-alone.md) for Java. How the CLI bundles each SDK for
-  a team's custom extractors is
-  [0091](0091-sdks-bundled-until-their-registry-publishes.md).
+- Each SDK follows its language's idioms
+  ([0111](0111-extractor-sdks-language-alone-and-idiomatic.md)), and its README
+  gives its names. How the CLI bundles each SDK for a team's custom extractors
+  is [0091](0091-sdks-bundled-until-their-registry-publishes.md).
 
 ## Rejected alternatives
 

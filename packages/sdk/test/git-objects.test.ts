@@ -79,6 +79,30 @@ test('a commit given as Git objects is listed from its tree and its files read f
   assert.throws(() => request.root, /no repository\.root/u)
 })
 
+test("an entry naming an object that isn't a file's is refused, and the next read stays in step", () => {
+  const directory = temporary()
+  git(directory, ['init', '-q'])
+  writeFileSync(join(directory, 'a.txt'), 'alpha')
+  git(directory, ['add', 'a.txt'])
+  const subtree = git(directory, ['write-tree'])
+  const blob = git(directory, ['hash-object', 'a.txt'])
+  // A tree Git itself wouldn't write: a file's entry that names a tree.
+  const entries = Buffer.concat([
+    Buffer.from('100644 bad.txt\0'),
+    Buffer.from(subtree, 'hex'),
+    Buffer.from('100644 good.txt\0'),
+    Buffer.from(blob, 'hex'),
+  ])
+  writeFileSync(join(directory, 'tree.bin'), entries)
+  const tree = git(directory, ['hash-object', '-t', 'tree', '-w', '--literally', 'tree.bin'])
+  const malformed = new GitObjects(join(directory, '.git'), tree)
+  assert.throws(() => malformed.read('bad.txt', 100), /is a tree, not a file/u)
+  assert.equal(Buffer.from(malformed.read('good.txt', 100)).toString(), 'alpha')
+  assert.throws(() => malformed.read('bad.txt', 100), /is a tree, not a file/u)
+  assert.equal(Buffer.from(malformed.read('good.txt', 100)).toString(), 'alpha')
+  malformed.close()
+})
+
 test('a symlink in the tree is listed but never read, and a path not in it is refused', () => {
   const request = objects(revision.directory, revision.tree)
   assert.throws(() => request.readBytes('link'), /Not a regular file: link/u)

@@ -251,11 +251,15 @@ await run(options => defaults(options).after(NESTJS_ROUTES.CONTROLLERS, apiContr
 ```
 
 Declare the script as a custom extractor run with `node`, with the SDK
-installed. Like the built-in, it reads the source as files (`"access": "files"`)
-and needs no `--trust`, and it takes the same inputs. It declares
-`"linkFree": ["windows"]`, as the built-in does: on Windows Node can't open a
-file relative to its folder, so without the runner's copy with no links in it, a
-junction another process swaps in while a file is opened can't be ruled out
+installed. Running a `.ts` file directly needs Node.js 22.18 or newer, which
+strips its types; on Node.js 20, compile it to JavaScript first, or write it in
+JavaScript. Like the built-in, it reads the source as files
+(`"access": "files"`), and it takes the same inputs. Unlike the built-in, it
+needs `--trust`, as every custom command does: Projections runs a command it
+doesn't know. It declares `"linkFree": ["windows"]`, as the built-in does: on
+Windows Node can't open a file relative to its folder, so without the runner's
+copy with no links in it, a junction another process swaps in while a file is
+opened can't be ruled out
 ([a copy with no links in it](../../../docs/runner/link-free.md)). `run` reports
 the subject's presence as the built-in does: a revision without a controller it
 discovers is absent.

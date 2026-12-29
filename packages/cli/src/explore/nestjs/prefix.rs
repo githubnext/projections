@@ -8,60 +8,20 @@
 /// The method whose computed argument needs `inputs.globalPrefix`.
 const METHOD: &str = "setGlobalPrefix";
 
-/// What a character of the source is in, as the check reads it.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum In {
-    Code,
-    LineComment,
-    BlockComment,
-    /// A string or template literal, closed by this quote.
-    Literal(char),
-}
-
-/// Whether `source` holds a `setGlobalPrefix(` member call, in code, whose first argument isn't a lone literal.
-pub(super) fn computed_global_prefix(source: &str) -> bool {
-    let chars: Vec<char> = source.chars().collect();
-    let mut state = In::Code;
-    // The last character of code before `at`, past whitespace and comments: a member's name follows a `.`, wherever
-    // the line breaks.
-    let mut previous = None;
-    let mut at = 0;
-    while at < chars.len() {
-        let (c, next) = (chars[at], chars.get(at + 1).copied());
-        match state {
-            In::LineComment if c == '\n' => state = In::Code,
-            In::BlockComment if c == '*' && next == Some('/') => {
-                state = In::Code;
-                at += 1;
-            }
-            In::Literal(_) if c == '\\' => at += 1,
-            In::Literal(quote) if c == quote => {
-                state = In::Code;
-                previous = Some(quote);
-            }
-            In::Code if c == '/' && next == Some('/') => state = In::LineComment,
-            In::Code if c == '/' && next == Some('*') => state = In::BlockComment,
-            // A regular expression's body is no code: a quote in it (`/"/`) opens no string.
-            In::Code if c == '/' && regex_may_start(&chars, at, previous) => {
-                if let Some(end) = regex_end(&chars, at) {
-                    at = end;
-                }
-                previous = Some(')');
-            }
-            In::Code if matches!(c, '\'' | '"' | '`') => state = In::Literal(c),
-            In::Code if previous == Some('.') && called(&chars, at) => {
-                if !literal_argument(&chars, at + METHOD.len()) {
-                    return true;
-                }
-                at += METHOD.len() - 1;
-                previous = METHOD.chars().last();
-            }
-            In::Code if !c.is_whitespace() => previous = Some(c),
-            _ => {}
-        }
-        at += 1;
-    }
-    false
+/// The token before the one being read, past whitespace and comments: what tells a regular expression's `/` from a
+/// division's, and a member's name from a bare one.
+#[derive(Clone, PartialEq, Eq)]
+enum Last {
+    /// The start of the source.
+    Start,
+    /// A punctuator, such as `(`, `=` or `.`.
+    Punct(char),
+    /// A name or number, and whether it follows a `.`, as a member's name does.
+    Word { word: String, member: bool },
+    /// A `)`, and whether it closes a control statement's head (`if (…)`), after which a statement starts.
+    Close { control: bool },
+    /// A value: a literal, a `]` or a `}`.
+    Value,
 }
 
 /// The words after which an expression, so a regular expression, may start.
@@ -82,27 +42,93 @@ const EXPRESSION_KEYWORDS: [&str; 14] = [
     "instanceof",
 ];
 
-/// Whether a `/` at `at`, after the code character `previous`, starts a regular expression rather than dividing: at
-/// the start, after an operator or an opening bracket, or after a keyword such as `return`.
-fn regex_may_start(chars: &[char], at: usize, previous: Option<char>) -> bool {
-    let identifier = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
-    match previous {
-        None => true,
-        Some(c) if "(,=:[!&|?{};+-*%<>~^".contains(c) => true,
-        Some(c) if identifier(c) => {
-            let mut end = at;
-            while end > 0 && chars[end - 1].is_whitespace() {
-                end -= 1;
-            }
-            let mut start = end;
-            while start > 0 && identifier(chars[start - 1]) {
-                start -= 1;
-            }
-            let word: String = chars[start..end].iter().collect();
-            EXPRESSION_KEYWORDS.contains(&word.as_str())
-        }
-        Some(_) => false,
+/// The words whose parenthesized head a statement follows.
+const CONTROL_KEYWORDS: [&str; 4] = ["if", "while", "for", "with"];
+
+/// Whether `c` can be part of a name.
+fn identifier(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '_' | '$' | '#')
+}
+
+/// Whether a `/` after `last` starts a regular expression rather than dividing: at the start, after an operator or an
+/// opening bracket, after a keyword such as `return` (not a member named like one, `obj.return`), or after a control
+/// statement's head.
+fn regex_may_start(last: &Last) -> bool {
+    match last {
+        Last::Start => true,
+        Last::Punct(c) => "(,=:[!&|?{};+-*%<>~^".contains(*c),
+        Last::Word { word, member } => !member && EXPRESSION_KEYWORDS.contains(&word.as_str()),
+        Last::Close { control } => *control,
+        Last::Value => false,
     }
+}
+
+/// Whether `source` holds a `setGlobalPrefix(` member call, in code, whose first argument isn't a lone literal.
+pub(super) fn computed_global_prefix(source: &str) -> bool {
+    let chars: Vec<char> = source.chars().collect();
+    let mut last = Last::Start;
+    // For each `(` open, whether it opens a control statement's head.
+    let mut heads: Vec<bool> = Vec::new();
+    let mut at = 0;
+    while at < chars.len() {
+        let c = chars[at];
+        if c.is_whitespace() || (c == '/' && matches!(chars.get(at + 1), Some('/' | '*'))) {
+            at = past_trivia(&chars, at);
+        } else if matches!(c, '\'' | '"' | '`') {
+            at = literal_end(&chars, at);
+            last = Last::Value;
+        } else if c == '/'
+            && regex_may_start(&last)
+            && let Some(end) = regex_end(&chars, at)
+        {
+            // A regular expression's body is no code: a quote in it (`/"/`) opens no string.
+            at = end + 1;
+            last = Last::Value;
+        } else if identifier(c) {
+            let start = at;
+            while chars.get(at).is_some_and(|&c| identifier(c)) {
+                at += 1;
+            }
+            let word: String = chars[start..at].iter().collect();
+            let member = last == Last::Punct('.');
+            if member && word == METHOD && !literal_argument(&chars, at) {
+                return true;
+            }
+            last = Last::Word { word, member };
+        } else {
+            last = match c {
+                '(' => {
+                    heads.push(matches!(&last, Last::Word { word, member: false } if CONTROL_KEYWORDS.contains(&word.as_str())));
+                    Last::Punct('(')
+                }
+                ')' => Last::Close {
+                    control: heads.pop().unwrap_or(false),
+                },
+                ']' | '}' => Last::Value,
+                _ => Last::Punct(c),
+            };
+            at += 1;
+        }
+    }
+    false
+}
+
+/// Where the string or template literal starting with the quote at `at` ends: past its closing quote, or the source's
+/// end. A template's substitutions are read as its text.
+fn literal_end(chars: &[char], at: usize) -> usize {
+    let quote = chars[at];
+    let mut index = at + 1;
+    while let Some(&c) = chars.get(index) {
+        if c == '\\' {
+            index += 2;
+            continue;
+        }
+        index += 1;
+        if c == quote {
+            break;
+        }
+    }
+    index.min(chars.len())
 }
 
 /// Where the regular expression starting with the `/` at `at` ends, its flags included: its closing `/`, outside an
@@ -127,13 +153,6 @@ fn regex_end(chars: &[char], at: usize) -> Option<usize> {
         index += 1;
     }
     None
-}
-
-/// Whether `setGlobalPrefix` starts at `at`, and isn't part of a longer name.
-fn called(chars: &[char], at: usize) -> bool {
-    let name: Vec<char> = METHOD.chars().collect();
-    let identifier = |c: &char| c.is_alphanumeric() || matches!(c, '_' | '$');
-    chars.get(at..at + name.len()) == Some(&name[..]) && !chars.get(at + name.len()).is_some_and(identifier)
 }
 
 /// Where the code from `at` on starts, past whitespace and line and block comments.
@@ -222,6 +241,17 @@ mod tests {
             ("function f() { return /`/.test(x) } app.setGlobalPrefix(prefix)", true),
             ("const half = total / 2; const s = 'app.setGlobalPrefix(prefix)'; x / 3", false),
             ("const half = a / b; app.setGlobalPrefix('api')", false),
+            // After a control statement's head a regular expression starts; after a member named as a keyword, a
+            // division does, comments and line breaks between them or not.
+            ("if (ready) /\"/.test(value); app.setGlobalPrefix(prefix);", true),
+            ("while (more) /* next */ /'/.exec(text); app.setGlobalPrefix(prefix);", true),
+            ("const n = obj.return / 2; app.setGlobalPrefix(prefix); const r = /x/;", true),
+            (
+                "const n = obj\n  .return // half\n  / 2; app.setGlobalPrefix(prefix); const r = /x/;",
+                true,
+            ),
+            ("return /* a quote */ /\"/.test(x) || app.setGlobalPrefix(prefix)", true),
+            ("f(a) / 2; const s = \"app.setGlobalPrefix(prefix)\"; g(b) / 3", false),
         ] {
             assert_eq!(computed_global_prefix(source), computed, "{source}");
         }

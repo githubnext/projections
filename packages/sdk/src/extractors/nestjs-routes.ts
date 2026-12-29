@@ -11,8 +11,9 @@ export * from './nestjs-routes/library.ts'
 /**
  * Run a composition of nestjs-routes' stages as a custom extractor: read the request on stdin, extract, and write the
  * extraction to stdout, or the failure report. `compose` gets the definition's options and returns the stages; by
- * default, the built-in's. Like the built-in, it reads files alone, needs no trusted run, and reports the subject's
- * presence: a revision without the files it names, or without a controller it discovers, is absent.
+ * default, the built-in's. Like the built-in, it reads files alone and reports the subject's presence: a revision
+ * without the files it names, or without a controller it discovers, is absent. As every custom command, it runs with
+ * `--trust`; only the registered built-in doesn't need it.
  */
 export async function run(compose: (options: Options) => Pipeline<Routing> = defaults): Promise<void> {
   try {

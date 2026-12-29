@@ -533,13 +533,14 @@ fn a_file_only_another_user_may_run_is_passed_over() {
 #[test]
 fn git_is_first_found_outside_the_checkout_a_subdirectory_is_in() {
     let scratch = tempfile::tempdir().unwrap();
-    let root = scratch.path().canonicalize().unwrap().join("checkout");
+    // As the SDK names a path, which on Windows drops the verbatim prefix `canonicalize` adds.
+    let root = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("checkout");
     std::fs::create_dir_all(root.join(".git")).unwrap();
     std::fs::create_dir_all(root.join("packages").join("app")).unwrap();
     assert_eq!(enclosing_checkout(&root.join("packages").join("app")), root);
     assert_eq!(enclosing_checkout(&root), root);
     // A checkout's `.git` may be a file (a worktree, a submodule).
-    let worktree = scratch.path().canonicalize().unwrap().join("worktree");
+    let worktree = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("worktree");
     std::fs::create_dir_all(worktree.join("src")).unwrap();
     std::fs::write(worktree.join(".git"), "gitdir: elsewhere\n").unwrap();
     assert_eq!(enclosing_checkout(&worktree.join("src")), worktree);

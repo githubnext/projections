@@ -216,7 +216,16 @@ fn located_on(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_
     }
     let path = path.unwrap_or_default();
     if let Some(found) = search(program, path, windows, Some(finding.excluded())) {
-        return Ok(found.to_string_lossy().into_owned());
+        // A path that isn't Unicode can't be kept as is in the argv; changing it could name another file.
+        return found.into_os_string().into_string().map_err(|found| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!(
+                    "{program} is at {}, a path the runner can't start a program from",
+                    std::path::Path::new(&found).display()
+                ),
+            )
+        });
     }
     let message = match (search(program, path, windows, None).is_some(), finding) {
         (true, Finding::Untrusted(_)) => format!(

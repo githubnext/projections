@@ -278,7 +278,8 @@ fn interpreter(
                 Some(excluded) => crate::runtime::spawned(name, path, excluded)?,
                 None => std::path::absolute(crate::runtime::trusted(name, path)?).ok()?,
             };
-            let prefix: Vec<String> = std::iter::once(executable.to_string_lossy().into_owned())
+            // A path that isn't Unicode can't be kept as is in the argv, so it's passed over rather than changed.
+            let prefix: Vec<String> = std::iter::once(executable.into_os_string().into_string().ok()?)
                 .chain(argument.map(str::to_owned))
                 .collect();
             match asking {

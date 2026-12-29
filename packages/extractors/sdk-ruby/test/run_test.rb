@@ -133,6 +133,16 @@ class RunTest < Minitest::Test
     end
   end
 
+  def test_a_scope_holds_its_entries_and_what_its_folders_hold_never_a_sibling_sharing_a_prefix
+    %w[app/a.rb app/deep/b.rb apple/c.rb lib/x.rb lib/y.rb].each do |path|
+      FileUtils.mkdir_p(File.dirname(File.join(@root, path)))
+      File.write(File.join(@root, path), "")
+    end
+    request = Fixtures.request(@root, repository: {"scope" => %w[app lib/x.rb]})
+
+    assert_equal %w[app/a.rb app/deep/b.rb lib/x.rb], request.files
+  end
+
   def test_a_schema_that_is_not_a_string_is_refused_not_defaulted
     error = assert_raises(ArgumentError) { Projections.normalize({schema: false}) }
     assert_equal 'schema must name a domain schema, such as "graph/v0", not false', error.message

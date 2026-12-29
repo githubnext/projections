@@ -158,7 +158,8 @@ function phpTest(unit: Unit, filter: string | undefined): Run {
 
 /** A Ruby project's tests, by its own `Rakefile` (`rake test`), those whose name matches `filter` when there is one. */
 function rubyTest(unit: Unit, filter: string | undefined): Run {
-  const named = filter === undefined ? [] : [`TESTOPTS=--name=/${filter.replaceAll('/', '\\/')}/`]
+  // Rake's test task puts TESTOPTS into a shell command, so the pattern is quoted there, as a shell reads it.
+  const named = filter === undefined ? [] : [`TESTOPTS=--name="/${filter.replaceAll('/', '\\/').replaceAll(/["$`\\]/gu, '\\$&')}/"`]
   return {target: unit.path, command: {argv: rake('test', ...named), cwd: unit.path}}
 }
 

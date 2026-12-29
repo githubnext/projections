@@ -24,7 +24,8 @@ module GitHubNext
         raise ArgumentError, "A stage needs a name" unless name.is_a?(String) && !name.empty?
         raise ArgumentError, "The stage `#{name}` needs an operation or a block, not both" if operation && block
 
-        @name = name
+        # A frozen copy, so a name changed after the pipeline checked it never renames the stage.
+        @name = name.dup.freeze
         @operation = operation || block
         raise ArgumentError, "The stage `#{name}` needs an operation that responds to call" unless @operation.respond_to?(:call)
       end

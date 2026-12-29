@@ -117,12 +117,24 @@ module GitHubNext
       # revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy.
       def files
         scope = repository["scope"]
+        # Indexed, as a scope a glob expanded can hold an entry per file: each path is looked up by itself and its folders.
+        entries = scope&.to_h { |entry| [entry, true] }
         prefix = project.empty? ? "" : "#{project}/"
         names = revision_names.select do |path|
-          path.start_with?(prefix) &&
-            (scope.nil? || scope.any? { |entry| path == entry || path.start_with?("#{entry}/") })
+          path.start_with?(prefix) && (entries.nil? || Request.within_entries?(entries, path))
         end
         names.map { |path| path.delete_prefix(prefix) }.uniq.sort
+      end
+
+      # Whether `path` is one of `entries` (a hash by path) or within a folder one of them is.
+      def self.within_entries?(entries, path)
+        return true if entries.key?(path)
+
+        at = path.length
+        while (at = path.rindex("/", at - 1)) && at.positive?
+          return true if entries.key?(path[0, at])
+        end
+        false
       end
 
       # Whether `path`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema

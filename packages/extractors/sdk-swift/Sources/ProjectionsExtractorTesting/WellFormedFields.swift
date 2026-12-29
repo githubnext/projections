@@ -2,22 +2,20 @@ import ProjectionsExtractor
 
 // The extraction's own fields and its items' evidence, as ``WellFormed`` checks them.
 extension WellFormed {
-    /// The extraction's optional fields, each of its shape.
-    static func fields(_ document: JSONObject) throws {
-        try declarations(document)
-        try volatility(document)
-        if let vocabularies = document["vocabularies"], !uniqueTexts(vocabularies) {
-            throw malformed("/vocabularies must be distinct vocabulary names")
-        } else if let missing = document["missingInputs"], !uniqueTexts(missing) {
+    /// The extraction's missing inputs and the shape of its presence, which the Engine reads before its items.
+    static func inputsAndPresence(_ document: JSONObject) throws {
+        if let missing = document["missingInputs"], !uniqueTexts(missing) {
             throw malformed("/missingInputs must be distinct nonblank paths")
-        } else if let metadata = document["metadata"], metadata.objectValue == nil {
-            throw malformed("/metadata must be an object")
-        }
-        let presence = document["presence"]
-        let items = (document.array("entities") ?? []).count + (document.array("relationships") ?? []).count
-        if let presence, presence != "present", presence != "absent" {
+        } else if let presence = document["presence"], presence != "present", presence != "absent" {
             throw malformed("/presence must be present or absent")
-        } else if presence == "absent", items > 0 || (document.array("missingInputs") ?? []).isEmpty {
+        }
+    }
+
+    /// Whether the extraction's presence agrees with its items and missing inputs, which the Engine checks after its
+    /// items.
+    static func presence(_ document: JSONObject) throws {
+        let items = (document.array("entities") ?? []).count + (document.array("relationships") ?? []).count
+        if document["presence"] == "absent", items > 0 || (document.array("missingInputs") ?? []).isEmpty {
             throw malformed("an absent extraction has no items, and names what is missing in /missingInputs")
         }
     }

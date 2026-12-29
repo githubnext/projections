@@ -45,6 +45,8 @@ extension WellFormed {
     /// A concrete path a declared one reaches in `data`: its keys, and the keys its `*` segments took, in order.
     private typealias Reached = (keys: [String], bound: [String])
 
+    /// Checks each generated value of `volatile`, declarations in the Engine's canonical order and items in theirs, with
+    /// each declaration's pointers parsed once.
     static func bases(_ document: JSONObject, _ volatile: [Declared]) throws {
         for declaration in volatile {
             guard let basis = declaration.basis else { continue }

@@ -65,6 +65,7 @@ public enum Preservation {
     }
 
     private static func wellFormed(_ snapshot: JSONObject) throws -> JSONObject {
+        try WellFormed.check(snapshot)
         let entities = Set(items(snapshot, "entities").map(id))
         for relationship in items(snapshot, "relationships") {
             guard let from = relationship.string("from"), let to = relationship.string("to"), entities.contains(from),

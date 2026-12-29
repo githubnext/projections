@@ -39,8 +39,8 @@ system gets the same copy there, without any declaration in its definition: the
 built-in itself says which systems need it, and its page says so. The built-ins
 written in PHP read from a copy on macOS and Windows, where PHP can't tell a
 file it opened from one a link led to
-([0086](../../.decisions/0086-php-sdk-bundled-extensions-alone.md)), and
-`swift-public-api`, written in Swift, reads from one on Windows, where
+([the PHP SDK](../../packages/extractors/sdk-php/README.md#reading-the-revision)),
+and `swift-public-api`, written in Swift, reads from one on Windows, where
 Foundation has no open that refuses a link
 ([the Swift SDK](../../packages/extractors/sdk-swift/README.md#why-it-is-built-this-way)).
 Elsewhere, and for a commit read from Git objects, nothing changes. The limits

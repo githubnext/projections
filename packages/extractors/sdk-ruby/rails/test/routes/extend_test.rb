@@ -120,6 +120,15 @@ class RoutesExtendTest < Minitest::Test
     end
   end
 
+  # A method is defined as a `Routes::Method` or a block: anything else (a bare `Proc`) is refused when it's defined,
+  # not when a revision first calls it.
+  def test_a_method_that_isnt_a_routes_method_is_refused_when_defined
+    error = assert_raises(ArgumentError) { Routes::Dsl.rails.define("health_check", ->(_mapper, _expr, _call, _options) {}) }
+    assert_match(/Routes::Method .* or a block, not a Proc/, error.message)
+    method = Routes::Method.new { |_mapper, _expr, _call, _options| nil }
+    assert_same method, Routes::Dsl.rails.define("health_check", method)["health_check"]
+  end
+
   # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
   # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
   def test_a_helper_is_called_with_the_call_and_its_options

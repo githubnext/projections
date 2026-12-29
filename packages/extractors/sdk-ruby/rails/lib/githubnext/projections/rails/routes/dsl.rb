@@ -143,9 +143,13 @@ module GitHubNext
           end
 
           # Defines the method `name` (a `Method`, or one made of the block, taking computed positional arguments when
-          # `computed_arguments`), replacing any it had; answers the DSL.
+          # `computed_arguments`), replacing any it had; answers the DSL. Anything else raises `ArgumentError` here,
+          # whether or not a revision calls it.
           def define(name, method = nil, computed_arguments: false, &block)
             raise ArgumentError, "A routing method is a Method or a block, not both" if method && block
+            if method && !method.is_a?(Method)
+              raise ArgumentError, "A routing method is a Routes::Method (Routes::Method.new { ... }) or a block, not a #{method.class}"
+            end
 
             @methods[name.to_s] = method || Method.new(computed_arguments:, &block)
             self

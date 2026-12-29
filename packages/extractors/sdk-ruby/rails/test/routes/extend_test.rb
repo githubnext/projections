@@ -163,6 +163,22 @@ class RoutesExtendTest < Minitest::Test
     assert_equal [["v1", %w[index]], ["v1", %w[index]]], given
   end
 
+  # A method is given options of its own: changing a key or a value in place leaves the parsed call as written, so a
+  # concern expanded again gives the next call the options it declares.
+  def test_a_method_changing_its_options_in_place_leaves_the_call_as_written
+    given = []
+    dsl = Routes::Dsl.rails.define("api_version") do |_mapper, _expr, _call, options|
+      key, value = options.pairs.first
+      given << [key.dup, value.name.dup]
+      key << "_changed"
+      value.name << "-changed"
+    end
+    Routes::Mapper.new("config/routes.rb", GitHubNext::Projections::Rails::Inflections.new, false, ->(_) {}, dsl).run(
+      GitHubNext::Projections::Rails::Ruby.parse(%(concern :versioned do\n  api_version path: "v1"\nend\nconcerns :versioned\nconcerns :versioned\n), "config/routes.rb")
+    )
+    assert_equal [%w[path v1], %w[path v1]], given
+  end
+
   # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
   # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
   def test_a_helper_is_called_with_the_call_and_its_options

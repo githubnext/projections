@@ -46,4 +46,6 @@ Windows only as `git.exe`.
 So does a tool a Rust SDK extractor runs by a bare name (`cx.tool("node")`): it
 is found on the `PATH` it runs with, never in a relative directory, and without
 `--trust` never in the examined repository, the directory it runs in or the
-checkout either is in, and on Windows only as an `.exe`.
+checkout either is in, and on Windows only as an `.exe`. A tool whose
+environment has no `PATH` at all is found on the runner's own `PATH`, by the
+same rules; an empty `PATH` finds nothing.

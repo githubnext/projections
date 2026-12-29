@@ -3,7 +3,7 @@
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {kindCountWords} from '../counts.js'
-import {formatKitMessage, kitMessages, kitWord, type KitMessages} from '../messages.js'
+import {formatKitMessage, givenMessages, kitMessages, kitWord, type KitMessages} from '../messages.js'
 import type {ChangeStatus, Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import {containmentOf, type Folding} from '../mass-fold/groups.js'
@@ -63,6 +63,12 @@ export interface IdenticalFoldOptions {
   noun?: (kind: string) => SummaryNoun | undefined
   /** The kit's words a card's label says (`identicalGroupLabel`), as the renderer words them; their English by default. */
   messages?: KitMessages
+  /**
+   * BCP 47 locale for the count, before the kit's words could be replaced.
+   *
+   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included.
+   */
+  locale?: string
 }
 
 /** The revisions that have an item of a change's status. */
@@ -84,8 +90,10 @@ export function identicalGroupLabel(
   fold: Pick<IdenticalFold, 'collection' | 'status' | 'kind'> & {count: number},
   noun: SummaryNoun | undefined,
   open = false,
-  messages: KitMessages = kitMessages,
+  given: KitMessages | string = kitMessages,
 ): string {
+  // A locale string, as the label took before the kit's words could be replaced, says the kit's English.
+  const messages = givenMessages(given)
   const {count, kind, status} = fold
   if (fold.collection === 'relationships') {
     const counted = kindCountWords(count, kind, noun, messages)

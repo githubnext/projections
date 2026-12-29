@@ -102,21 +102,32 @@ impl Lookup {
             .collect();
         let checkouts: Vec<PathBuf> = places.iter().map(|place| programs::enclosing_checkout(place)).collect();
         let excluded: Vec<&Path> = places.iter().copied().chain(checkouts.iter().map(PathBuf::as_path)).collect();
-        // Only the `.exe` a bare name is installed as: a batch file's own commands aren't checked.
-        let name = if windows && programs::is_bare(program) {
-            format!("{program}.exe")
-        } else {
-            program.to_owned()
-        };
-        match programs::search(&name, &path, windows, Some(&excluded)) {
-            Some(found) if !(windows && programs::is_batch(&found.to_string_lossy())) => Ok(Found {
-                program: found,
-                environment: Vec::new(),
-            }),
-            _ => Err(missing(format!(
+        let refused = || {
+            missing(format!(
                 "{program} isn't on PATH outside the examined repository, the directory it runs in and relative directories, which a tool never runs from without --trust: install it elsewhere on PATH"
-            ))),
-        }
+            ))
+        };
+        let name = untrusted_name(program, windows).ok_or_else(refused)?;
+        let program = programs::search(&name, &path, windows, Some(&excluded)).ok_or_else(refused)?;
+        Ok(Found {
+            program,
+            environment: Vec::new(),
+        })
+    }
+}
+
+/// The file name a tool named `program`, without a directory, is found as without trust: on `windows` only the `.exe` it
+/// is installed as (a bare name with `.exe`, or one already ending in it), since another kind of file (`.com`, a batch
+/// file whose own commands aren't checked) never runs; elsewhere the name as it is. `None` for any other on `windows`.
+fn untrusted_name(program: &str, windows: bool) -> Option<String> {
+    if !windows {
+        Some(program.to_owned())
+    } else if programs::is_bare(program) {
+        Some(format!("{program}.exe"))
+    } else if program.to_ascii_lowercase().ends_with(".exe") {
+        Some(program.to_owned())
+    } else {
+        None
     }
 }
 

@@ -255,11 +255,12 @@ fn deeply_nested() -> Entry {
     }
 }
 
-/// Alternatives that write something, `{a,{a,…{a,x}…}}`, nested `depth` deep: at
-/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`] the glob matches `a` and `x`, and one deeper the matcher
-/// doesn't compile it, so it names only the path it is.
-fn nested_alternatives(name: &'static str, depth: usize) -> Entry {
-    let glob: &'static str = format!("{}x{}", "{a,".repeat(depth), "}".repeat(depth)).leak();
+/// `x` inside `depth` groups that each open with `open`: `{a,` gives alternatives that also match `a`, `{` single-branch
+/// groups and `{,` groups with an empty branch beside `x`'s. Each group writes something, so each counts toward
+/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`], however many branches it has: at the limit the glob
+/// matches as written, and one deeper the matcher doesn't compile it, so it names only the path it is.
+fn nested_alternatives(name: &'static str, open: &str, depth: usize) -> Entry {
+    let glob: &'static str = format!("{}x{}", open.repeat(depth), "}".repeat(depth)).leak();
     Entry {
         name,
         project: "",
@@ -274,8 +275,14 @@ fn fixture() -> String {
     let deepest = projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH;
     let generated = [
         deeply_nested(),
-        nested_alternatives("alternatives-nested-as-deep-as-they-compile", deepest),
-        nested_alternatives("alternatives-nested-too-deep-name-only-themselves", deepest + 1),
+        nested_alternatives("alternatives-nested-as-deep-as-they-compile", "{a,", deepest),
+        nested_alternatives("alternatives-nested-too-deep-name-only-themselves", "{a,", deepest + 1),
+        nested_alternatives("single-branch-groups-nested-too-deep-name-only-themselves", "{", deepest + 1),
+        nested_alternatives(
+            "groups-with-an-empty-branch-nested-too-deep-name-only-themselves",
+            "{,",
+            deepest + 1,
+        ),
     ];
     let lines: Vec<String> = CORPUS
         .iter()

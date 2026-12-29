@@ -6,10 +6,11 @@ struct Subject {
     private var checked = false
     private var found = false
 
-    /// Whether a repository-relative `path` is within `scope`, when it declares one.
+    /// Whether a repository-relative `path` is within `scope`, when it declares one. An entry of `""` is the
+    /// repository's root, which holds every path.
     static func inScope(_ scope: [String]?, _ path: String) -> Bool {
         guard let scope else { return true }
-        return scope.contains { path.isExactly($0) || path.startsExactly(with: $0 + "/") }
+        return scope.contains { $0.isEmpty || path.isExactly($0) || path.startsExactly(with: $0 + "/") }
     }
 
     /// Fails unless `path`, an anchor's repository-relative path, is within the declared scope. An anchor outside a

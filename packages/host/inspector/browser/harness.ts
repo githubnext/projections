@@ -10,19 +10,20 @@ import {fileURLToPath} from 'node:url'
 const noop = () => undefined
 
 /**
+ * An assertion's budget for a page's first paint, once `page.goto` has returned, where the page does the most cold
+ * work: it boots the engine, may run extractions, and loads each pane's renderer, a bundle the harness serves through
+ * the backend (2.8 MB for the graph) that WebKit then compiles. On loaded CI runners in Linux WebKit that took past the
+ * default expect timeout.
+ */
+export const firstPaint = {timeout: 30_000}
+
+/**
  * The browser suite's host: a page at a reserved origin that mounts the Inspector's built bundle (`dist/client`,
  * `mount.js`) with a same-origin fetch transport, as the CLI's headless pages do. Nothing listens: Playwright answers
  * every request to the origin (`context.route`): the page and its script from here, the bundle's files from
  * `dist/client`, and `/api/`, `/renderers/` and `/custom-renderers/` from a real `projections serve --stdio` backend
  * over JSON-RPC, serving the same build's renderer bundles.
  */
-/**
- * How long a page's first paint may take from navigation when it does the most cold work: it boots the engine, may run
- * extractions, and loads each pane's renderer, a bundle the harness serves through the backend (2.8 MB for the graph)
- * that WebKit then compiles. On loaded CI runners in Linux WebKit that took past the default expect timeout.
- */
-export const firstPaint = {timeout: 30_000}
-
 export interface Harness {
   /** The page, with a placeholder fragment so callers can insert a query before it. */
   url: string

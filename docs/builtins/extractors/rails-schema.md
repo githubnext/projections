@@ -37,7 +37,9 @@ parser, so you customize it in the language your application is written in. Your
 CI job and your machine have Ruby already for a Rails application; Projections
 never installs it. Earlier releases needed no Ruby
 ([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
-A pre-exported `snapshot` needs no Ruby.
+`projections doctor` and `projections explore` say when the Ruby it would run is
+missing, older than 3.3 or only inside the repository. A pre-exported `snapshot`
+needs no Ruby.
 
 Keep in mind that it reflects the committed schema file, not a live database: it
 won't connect, run migrations, or detect drift. For other frameworks, see

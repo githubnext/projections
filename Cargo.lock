@@ -1662,6 +1662,7 @@ dependencies = [
  "projections-extractor-rails-schema",
  "projections-extractor-renderer-scenarios",
  "projections-extractor-repository-map",
+ "projections-extractor-ruby-support",
  "projections-extractor-rust-public-api",
  "projections-extractor-scip-file-references",
  "projections-extractor-sdk",

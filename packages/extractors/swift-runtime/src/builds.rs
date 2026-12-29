@@ -174,7 +174,7 @@ fn stale(name: &str, current: &str) -> bool {
     }
     match (identity_version(helpers), identity_version(current)) {
         (Some(theirs), Some(ours)) if theirs == ours => true,
-        (Some(theirs), Some(ours)) => match (release(theirs), release(ours)) {
+        (Some(theirs), Some(ours)) => match (Version::parse(theirs), Version::parse(ours)) {
             (Some(theirs), Some(ours)) => theirs < ours,
             _ => false,
         },
@@ -210,12 +210,61 @@ fn hexadecimal(text: &str, digits: usize) -> bool {
     text.len() == digits && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-/// A version's release, `major.minor.patch` before any pre-release or build suffix.
-fn release(version: &str) -> Option<(u64, u64, u64)> {
-    let core = version.split(['-', '+']).next()?;
-    let mut parts = core.split('.').map(str::parse::<u64>);
-    let parsed = (parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?);
-    parts.next().is_none().then_some(parsed)
+/// A CLI version, ordered by semantic versioning's precedence: its release, then a pre-release before the release it
+/// leads to, its identifiers compared in turn. Build metadata after `+` doesn't order it.
+#[derive(Debug, PartialEq, Eq)]
+struct Version<'a> {
+    release: (u64, u64, u64),
+    pre_release: Option<Vec<Identifier<'a>>>,
+}
+
+/// One dot-separated pre-release identifier: a number orders below any name, numbers by value and names by their bytes.
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+enum Identifier<'a> {
+    Number(u64),
+    Name(&'a str),
+}
+
+impl<'a> Version<'a> {
+    fn parse(version: &'a str) -> Option<Self> {
+        let version = version.split('+').next()?;
+        let (core, pre_release) = match version.split_once('-') {
+            Some((core, pre_release)) => (core, Some(pre_release)),
+            None => (version, None),
+        };
+        let mut parts = core.split('.').map(str::parse::<u64>);
+        let release = (parts.next()?.ok()?, parts.next()?.ok()?, parts.next()?.ok()?);
+        if parts.next().is_some() {
+            return None;
+        }
+        let pre_release = pre_release.map(|identifiers| {
+            identifiers
+                .split('.')
+                .map(|identifier| identifier.parse().map_or(Identifier::Name(identifier), Identifier::Number))
+                .collect()
+        });
+        Some(Self { release, pre_release })
+    }
+}
+
+impl PartialOrd for Version<'_> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for Version<'_> {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        use std::cmp::Ordering;
+        self.release
+            .cmp(&other.release)
+            .then_with(|| match (&self.pre_release, &other.pre_release) {
+                (None, None) => Ordering::Equal,
+                (None, Some(_)) => Ordering::Greater,
+                (Some(_), None) => Ordering::Less,
+                (Some(ours), Some(theirs)) => ours.cmp(theirs),
+            })
+    }
 }
 
 /// The bytes of the files under `path`, links counted as themselves and never followed.
@@ -348,12 +397,16 @@ mod tests {
     }
 
     #[test]
-    fn a_pre_release_is_compared_by_its_release() {
-        let current = format!("0.14.0-rc.1-{DIGEST}");
-        assert!(stale(&format!("0.13.9-dev.2-{OTHER}-{TOOLCHAIN}"), &current));
-        assert!(stale(&format!("0.14.0-rc.1-{OTHER}-{TOOLCHAIN}"), &current));
-        assert!(!stale(&format!("0.14.0-{OTHER}-{TOOLCHAIN}"), &current));
-        assert!(!stale(&format!("0.14.0-rc.1-{DIGEST}-{TOOLCHAIN}"), &current));
+    fn versions_are_compared_by_semantic_versionings_precedence_pre_releases_included() {
+        let current = format!("0.14.0-rc.2-{DIGEST}");
+        for older in ["0.13.9-dev.2", "0.14.0-rc.1", "0.14.0-beta.10", "0.14.0-rc.2", "0.14.0-rc"] {
+            assert!(stale(&format!("{older}-{OTHER}-{TOOLCHAIN}"), &current), "{older}");
+        }
+        for newer in ["0.14.0", "0.14.0-rc.10", "0.14.0-rc.2.1", "0.14.1-alpha"] {
+            assert!(!stale(&format!("{newer}-{OTHER}-{TOOLCHAIN}"), &current), "{newer}");
+        }
+        assert!(!stale(&format!("0.14.0-rc.2-{DIGEST}-{TOOLCHAIN}"), &current));
         assert!(!stale(&format!("0.13.0-{OTHER}"), &current));
+        assert!(stale(&format!("0.14.0-rc.2-{OTHER}-{TOOLCHAIN}"), &format!("0.14.0-{DIGEST}")));
     }
 }

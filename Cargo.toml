@@ -12,7 +12,7 @@ members = [
   "packages/tokens",
   "examples/extractors/cargo-features",
 ]
-# The Go, .NET, Python, Java, Elixir and PHP extractor SDKs and the TypeScript Prisma extractor are not crates.
+# The Go, .NET, Python, Java, Elixir, PHP and Ruby extractor SDKs and the TypeScript Prisma extractor are not crates.
 exclude = [
   "packages/extractors/sdk-go",
   "packages/extractors/sdk-dotnet",
@@ -20,9 +20,16 @@ exclude = [
   "packages/extractors/sdk-java",
   "packages/extractors/sdk-elixir",
   "packages/extractors/sdk-php",
+  "packages/extractors/sdk-ruby",
   "packages/extractors/prisma-typescript",
+  "packages/vendor/starlark",
 ]
 resolver = "2"
+
+# starlark 0.14.3 with upstream's removal of serde_json's arbitrary_precision backported, until a release has it:
+# packages/vendor/starlark/README.md says why and when it goes.
+[patch.crates-io]
+starlark = { path = "packages/vendor/starlark" }
 
 [workspace.package]
 version = "0.14.0"

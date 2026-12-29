@@ -145,7 +145,7 @@ const SdkCommand = Closed({
  * conformance runner (tools/scripts/sdk-conformance.mjs) and extractor-sdks.test.mjs read it.
  */
 export const SdkSchema = Closed({
-  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'elixir', 'php']),
+  language: Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'elixir', 'php', 'ruby']),
   title: Text,
   root: RepositoryPath,
   packages: Type.Array(RepositoryPath, {minItems: 1, description: "The directories of the SDK's public sources."}),
@@ -328,6 +328,7 @@ export const UpgradeCasesSchema = Closed({
             Type.Literal('sh'),
             Type.Literal('python'),
             Type.Literal('go'),
+            Type.Literal('java'),
             Type.Literal('dotnet'),
             Type.Literal('dotnet-programs'),
           ]),

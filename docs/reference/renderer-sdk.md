@@ -878,6 +878,27 @@ filterFrame(frame: PresentationFrame, state: Pick<ViewerState, "kind" | "search"
 never drawn dangling; a relationship that doesn't match stays when both its endpoints are kept. Other fields are
 unchanged.
 
+### `formatMessage`
+
+```ts
+formatMessage(source: string, locale: string, args?: Readonly<Record<string, unknown>>, formatting?: MessageFormatting): string
+```
+
+`source`, a MessageFormat 2 message, formatted in `locale` with `args`, and the `kit` functions (`messageFunctions`).
+Each argument but a word of a known language (`:kit:noun`, `:kit:list`, a number, a `MessageWord`) is wrapped in Unicode's
+first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorder the sentence around it, unless
+`formatting.isolate` is false, for words that are only spoken.
+
+### `formatMessageParts`
+
+```ts
+formatMessageParts(source: string, locale: string, args?: Readonly<Record<string, unknown>>, formatting?: MessageFormatting): Array<MessagePiece>
+```
+
+`formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
+in order, so a component can draw elements inside a message. An element is isolated as any other argument is, by the
+first-strong isolates in the text around it: an inline element is no bidirectional boundary of its own.
+
 ### `FrameOptions`
 
 ```ts
@@ -1049,6 +1070,14 @@ Whether a value is an exact number, `{"exactNumber": "9223372036854775807"}`: a 
 integer-valued double of that magnitude, written exactly (see "Exact numbers" in the extractions contract). An escaped
 object (`{"~exactNumber": …}`) is a real object, never one.
 
+### `isLocaleTag`
+
+```ts
+isLocaleTag(tag: string): boolean
+```
+
+Whether `tag` is a BCP 47 locale tag (`pt-BR`, `en-u-nu-latn`), one a catalog may be keyed by.
+
 ### `isScopeChange`
 
 ```ts
@@ -1210,6 +1239,15 @@ A line diff of two texts (`lineDiff`): both texts' lines, and the steps that ali
 | `minimal` | `minimal: boolean` | False when the limits replaced the changed middle wholesale instead of finding a minimal diff. |
 | `steps` | `steps: Array<AlignStep>` | Every line of both sides once, by index, in order; within a run of changes, removals precede additions. |
 
+### `localeChain`
+
+```ts
+localeChain(locale: string | undefined): Array<string>
+```
+
+The locales a viewer of `locale` reads, in order: the locale, each shorter tag of it, then English, the language
+every message has (`pt-BR`, `pt`, `en`). Each tag is canonical and said once; a tag that isn't BCP 47 is left out.
+
 ### `matchesFilter`
 
 ```ts
@@ -1219,6 +1257,159 @@ matchesFilter(change: EntityChange<Entity | Relationship>, state: Pick<ViewerSta
 Whether a row passes the viewer's filters: its `status` equals `state.status` (unless `all`), either version has
 `state.kind` (unless empty), and either version's ID, label, kind or JSON `data` contains the trimmed `state.search`,
 ignoring case (an empty search matches).
+
+### `messageArguments`
+
+```ts
+messageArguments(source: string): ReadonlySet<string>
+```
+
+The arguments `source` takes, by name (`count` and `noun` for `{$count} unchanged {$noun :kit:noun}`), not the names
+it declares itself (`.local`). Throws a `MessageSyntaxError` when `source` isn't a MessageFormat 2 message.
+
+### `MessageCatalog`
+
+```ts
+type MessageCatalog = Readonly<Record<string, string>>
+```
+
+One owner's messages in one locale: MessageFormat 2 sources by message ID.
+
+### `MessageCatalogs`
+
+```ts
+type MessageCatalogs = Readonly<Record<string, Readonly<Record<string, string>>>>
+```
+
+One owner's catalogs, by BCP 47 locale (`en`, `pt-BR`).
+
+### `MessageFormatting`
+
+```ts
+interface MessageFormatting
+```
+
+How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
+assistive technology), which have no bidirectional reordering to guard against.
+
+| Member | Signature | Description |
+|---|---|---|
+| `isolate` | `isolate?: boolean` | Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. |
+
+### `messageFunctions`
+
+```ts
+messageFunctions: Readonly<Record<string, MessageFunction<string>>>
+```
+
+The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
+`:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`, and MF2's `:string`, which knows a `MessageWord`'s direction.
+
+### `MessageNoun`
+
+```ts
+type MessageNoun = NounData | string
+```
+
+A noun a message words (`:kit:noun`): its form for one item and for any other count, and, where the language has
+them, its grammatical gender (`:kit:gender`) and other traits its grammar selects on, such as animacy (`:kit:trait`).
+A string is a noun with one form for every count.
+
+### `MessagePiece`
+
+```ts
+type MessagePiece = { type: "text"; value: string } | { type: "value"; value: unknown }
+```
+
+One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given.
+
+### `messageResolver`
+
+```ts
+messageResolver(chain: ReadonlyArray<string>, owners: ReadonlyArray<Readonly<Record<string, Readonly<Record<string, string>>>>>): (id: string) => ResolvedMessage | undefined
+```
+
+A resolver of messages for a viewer's `chain` (`localeChain`) over owners' catalogs, the most specific owner first
+(a repository's, a definition's, a renderer's, then the message's own owner's): for each message, the first locale
+of the chain that any owner has it in, and within that locale, the first owner that has it. Undefined for an ID no
+owner has in any locale of the chain.
+
+### `messageWord`
+
+```ts
+messageWord(text: string, locale: string): MessageWord
+```
+
+`text`, in `locale`, as an argument a message says in that language's direction (`MessageWord`).
+
+### `MessageWord`
+
+```ts
+class MessageWord extends String<MessageWord>
+```
+
+Text in a language a message knows, such as another of the catalog's messages (a fold's label in `Show {$label}`):
+an argument said in its language's direction, so it isn't isolated in a message of the same direction, where text of
+unknown direction (a label, a path) is. Make one with `messageWord`.
+
+| Member | Signature | Description |
+|---|---|---|
+| `[ Symbol . iterator ]` | `[ Symbol . iterator ](): StringIterator<string>` |  |
+| `[number]` | `readonly [key: number]: string` |  |
+| `anchor` | `anchor(name: string): string` |  |
+| `at` | `at(index: number): string \| undefined` |  |
+| `big` | `big(): string` |  |
+| `blink` | `blink(): string` |  |
+| `bold` | `bold(): string` |  |
+| `charAt` | `charAt(pos: number): string` |  |
+| `charCodeAt` | `charCodeAt(index: number): number` |  |
+| `codePointAt` | `codePointAt(pos: number): number \| undefined` |  |
+| `concat` | `concat(...strings: Array<string>): string` |  |
+| `constructor` | `new (text: string, locale: string): MessageWord` |  |
+| `endsWith` | `endsWith(searchString: string, endPosition?: number): boolean` |  |
+| `fixed` | `fixed(): string` |  |
+| `fontcolor` | `fontcolor(color: string): string` |  |
+| `fontsize` | `fontsize(size: number): string; fontsize(size: string): string` |  |
+| `fromCharCode` | `static fromCharCode(...codes: Array<number>): string` |  |
+| `fromCodePoint` | `static fromCodePoint(...codePoints: Array<number>): string` |  |
+| `includes` | `includes(searchString: string, position?: number): boolean` |  |
+| `indexOf` | `indexOf(searchString: string, position?: number): number` |  |
+| `italics` | `italics(): string` |  |
+| `lastIndexOf` | `lastIndexOf(searchString: string, position?: number): number` |  |
+| `length` | `readonly length: number` |  |
+| `link` | `link(url: string): string` |  |
+| `locale` | `readonly locale: string` | The BCP 47 locale the text is in. |
+| `localeCompare` | `localeCompare(that: string): number; localeCompare(that: string, locales?: Array<string> \| string, options?: CollatorOptions): number; localeCompare(that: string, locales?: LocalesArgument, options?: CollatorOptions): number` |  |
+| `match` | `match(regexp: RegExp \| string): RegExpMatchArray \| null; match(matcher: { [ Symbol . match ](string: string): RegExpMatchArray \| null }): RegExpMatchArray \| null` |  |
+| `matchAll` | `matchAll(regexp: RegExp): RegExpStringIterator<RegExpExecArray>` |  |
+| `normalize` | `normalize(form: "NFC" \| "NFD" \| "NFKC" \| "NFKD"): string; normalize(form?: string): string` |  |
+| `padEnd` | `padEnd(maxLength: number, fillString?: string): string` |  |
+| `padStart` | `padStart(maxLength: number, fillString?: string): string` |  |
+| `raw` | `static raw(template: { raw: ArrayLike<string> \| ReadonlyArray<string> }, ...substitutions: Array<any>): string` |  |
+| `repeat` | `repeat(count: number): string` |  |
+| `replace` | `replace(searchValue: RegExp \| string, replaceValue: string): string; replace(searchValue: RegExp \| string, replacer: (substring: string, ...args: Array<any>) => string): string; replace(searchValue: { [ Symbol . replace ](string: string, replaceValue: string): string }, replaceValue: string): string; replace(searchValue: { [ Symbol . replace ](string: string, replacer: (substring: string, ...args: Array<any>) => string): string }, replacer: (substring: string, ...args: Array<any>) => string): string` |  |
+| `replaceAll` | `replaceAll(searchValue: RegExp \| string, replaceValue: string): string; replaceAll(searchValue: RegExp \| string, replacer: (substring: string, ...args: Array<any>) => string): string` |  |
+| `search` | `search(regexp: RegExp \| string): number; search(searcher: { [ Symbol . search ](string: string): number }): number` |  |
+| `slice` | `slice(start?: number, end?: number): string` |  |
+| `small` | `small(): string` |  |
+| `split` | `split(separator: RegExp \| string, limit?: number): Array<string>; split(splitter: { [ Symbol . split ](string: string, limit?: number): Array<string> }, limit?: number): Array<string>` |  |
+| `startsWith` | `startsWith(searchString: string, position?: number): boolean` |  |
+| `strike` | `strike(): string` |  |
+| `sub` | `sub(): string` |  |
+| `substr` | `substr(from: number, length?: number): string` |  |
+| `substring` | `substring(start: number, end?: number): string` |  |
+| `sup` | `sup(): string` |  |
+| `toLocaleLowerCase` | `toLocaleLowerCase(locales?: Array<string> \| string): string; toLocaleLowerCase(locales?: LocalesArgument): string` |  |
+| `toLocaleUpperCase` | `toLocaleUpperCase(locales?: Array<string> \| string): string; toLocaleUpperCase(locales?: LocalesArgument): string` |  |
+| `toLowerCase` | `toLowerCase(): string` |  |
+| `toString` | `toString(): string` |  |
+| `toUpperCase` | `toUpperCase(): string` |  |
+| `trim` | `trim(): string` |  |
+| `trimEnd` | `trimEnd(): string` |  |
+| `trimLeft` | `trimLeft(): string` |  |
+| `trimRight` | `trimRight(): string` |  |
+| `trimStart` | `trimStart(): string` |  |
+| `valueOf` | `valueOf(): string` |  |
 
 ### `motionWindow`
 
@@ -1317,6 +1508,22 @@ normalizedRuns(runs: ReadonlyArray<LabelRun>): Array<LabelRun>
 ```
 
 Runs with no empty text, and neighbours in one format joined into one run.
+
+### `NounData`
+
+```ts
+interface NounData
+```
+
+A noun's words and grammar, as a message reads them (see `MessageNoun`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `gender` | `gender?: string \| undefined` | Its grammatical gender, as the language's messages name it (`masculine`, `feminine`). |
+| `locale` | `locale?: string \| undefined` | The BCP 47 locale its words are in, whose plural rules choose its form for a count: a noun keeps the language its entry came from, so a Japanese message with only an English noun says `1 workflow`. English by default. |
+| `plural` | `plural: string` | Its form for any other count, CLDR's `other`. |
+| `singular` | `singular: string` | Its form for one item, CLDR's `one`. |
+| `traits` | `traits?: Readonly<Record<string, string>> \| undefined` | Any other property its language's grammar selects on, by name: `{animacy: 'animate'}`. |
 
 ### `numberValue`
 
@@ -1818,6 +2025,19 @@ removalsFirst(steps: ReadonlyArray<AlignStep>): Array<AlignStep>
 
 Steps with each run of changes (the steps between two `same` ones) reordered to its removals, then its additions:
 the conventional reading order of a line diff.
+
+### `ResolvedMessage`
+
+```ts
+interface ResolvedMessage
+```
+
+A message as resolved (`resolveMessage`): its source, and the locale it was found in, which it is formatted in.
+
+| Member | Signature | Description |
+|---|---|---|
+| `locale` | `locale: string` | The BCP 47 locale it was found in, which it is formatted in. |
+| `source` | `source: string` | The message's MessageFormat 2 source. |
 
 ### `reviewSentence`
 

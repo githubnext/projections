@@ -613,7 +613,7 @@ a change to how one ecosystem is read is a release of all of Projections.
 | `django-migrations`                                                    | `django`                                                | Rust, reading migrations                           | a Python extractor, on PyPI    |
 | `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                 | Ruby extractors, on RubyGems   |
 | `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                               | Elixir extractors, on Hex      |
-| `nestjs-routes`                                                        | `nestjs-routing`                                        | Rust, reading TypeScript controllers               | a TypeScript extractor, on npm |
+| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files           | a TypeScript extractor, on npm |
 | `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                  | PHP extractors, on Composer    |
 | `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                  | a Swift extractor, on SwiftPM  |
 | `drizzle-schema`                                                       | `drizzle`                                               | Rust, reading drizzle-kit's migration snapshots    | a TypeScript extractor, on npm |
@@ -1078,9 +1078,10 @@ follow:
   small strict reader of its own, which it needs anyway to reject duplicate keys
   and unsafe numbers as the Engine does. Elixir's does too: its `JSON` arrived
   in 1.18, past the oldest Elixir still supported
-  ([0087](../../../.decisions/0087-elixir-sdk-elixir-and-otp-alone.md)). A team
-  adding an SDK then fetches nothing new, and the ecosystems the proxy doesn't
-  serve (Go, Cargo, RubyGems, Hex, Composer, SwiftPM) need nothing from it.
+  ([the Elixir SDK](../../../packages/extractors/sdk-elixir/README.md#why-it-is-built-this-way)).
+  A team adding an SDK then fetches nothing new, and the ecosystems the proxy
+  doesn't serve (Go, Cargo, RubyGems, Hex, Composer, SwiftPM) need nothing from
+  it.
 
 ## Built from public parts: the rule and its gate
 
@@ -1253,7 +1254,7 @@ them is a local Rust extractor.
 After phase 1, `dotnet-di` is a C# extractor. Until its package publishes to
 NuGet, its Rust crate stays as a thin bridge that runs it and the CLI bundles
 both
-([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 Once it publishes, it has no Rust crate: its entry in `.built-ins/` names the C#
 library
 (`packages/extractors/sdk-dotnet/Projections.Extractors.DotnetServices`), its
@@ -1289,11 +1290,11 @@ team uses the first that can say what it means:
 or a value from two fields is a stage in the team's own language, not an
 expression in an option: one way to customize beyond data, in a language the
 team already uses
-([0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md),
-which removed the CEL hooks `prisma-schema` and `go-orm-schema` once took, and
-the Rust SDK's `hooks` feature,
-[#1256](https://github.com/githubnext/projections/pull/1256)). CEL stays the
-expression language of [comparators](../../contracts/comparisons.md) and
+([0100](../../../.decisions/0100-how-a-built-in-is-customized.md), which removes
+the CEL hooks `prisma-schema` and `go-orm-schema` once took, and the Rust SDK's
+`hooks` feature, [#1256](https://github.com/githubnext/projections/pull/1256)).
+CEL stays the expression language of
+[comparators](../../contracts/comparisons.md) and
 [structural rules](../../contracts/structural-rules.md).
 
 A team that outgrows one option writes that one as a stage in its local
@@ -1728,7 +1729,7 @@ once their packages publish to NuGet. Deliverables:
   their packages publish to NuGet, the CLI keeps shipping them behind their
   existing Rust entries, which run the prebuilt C# extractor, so no definition
   changes
-  ([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
   Once the packages publish, they move out: the CLI no longer ships them or the
   helper, and a definition names the extractor, whose package the team
   references. They require a .NET 10 runtime from this release, where the helper
@@ -1953,12 +1954,12 @@ The owner's decisions:
     [extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18; superseded 2026-12-26). Whether an
     extractor's options accept an expression language was that extractor's own
-    design. Superseded by
-    [0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md):
-    extractors take conventions as data, with no expression hooks, and the CEL
-    hooks of `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks`
-    feature are removed. CEL in structural rules and custom comparators is
-    unchanged ([conventions](#conventions-options-then-code)).
+    design. Superseded by 0068, itself superseded by
+    [0100](../../../.decisions/0100-how-a-built-in-is-customized.md): extractors
+    take conventions as data, with no expression hooks, and the CEL hooks of
+    `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks` feature are
+    removed. CEL in structural rules and custom comparators is unchanged
+    ([conventions](#conventions-options-then-code)).
 
 20. **What ships bundled** (2026-12-18). The CLI bundles the extractors for
     language-neutral formats and the dependency and lockfile readers, in Rust.

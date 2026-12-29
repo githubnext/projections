@@ -35,8 +35,9 @@ relies on are drafted on one page,
   renderers and hosts draw the judgment.
 - [0009](../../../.decisions/0009-public-sdks-for-first-party.md),
   [0035](../../../.decisions/0035-sdk-functions-for-built-ins.md) and
-  [0058](../../../.decisions/0058-java-sdk-jdk-alone.md): every SDK gets the new
-  declaration from the published schemas through `tools/sdkgen`.
+  [0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+  every SDK gets the new declaration from the published schemas through
+  `tools/sdkgen`.
 - [0040](../../../.decisions/0040-no-surprise-network-use.md): unchanged. An
   extractor that calls a model is trusted repository code that declares
   `network` and its credentials, as the
@@ -282,8 +283,9 @@ artifacts older releases wrote.
 lists every field a v0 schema keeps only for compatibility: its schema, its JSON
 pointer, what replaces it, how the v1 upgrade step handles it, and the decision
 behind it. It starts with this proposal's four fields and the four conventions
-hooks 0068 retired, which `conventions/v0` already marks `deprecated`. An entry
-may come before the release that marks its field.
+hooks [0100](../../../.decisions/0100-how-a-built-in-is-customized.md) removes,
+which `conventions/v0` already marks `deprecated`. An entry may come before the
+release that marks its field.
 
 The `removed-in-v1` gate (`npm run check:removed-in-v1`, part of
 `tools check --fast`) fails when a schema marks a node `deprecated` without an
@@ -384,8 +386,8 @@ the owner to settle, not settled here.
    including the decision test's order. One should link to the other rather than
    both landing.
 5. **How many SDKs.** 0074 says "all six extractor SDKs", but the PHP SDK
-   ([0086](../../../.decisions/0086-php-sdk-bundled-extensions-alone.md)) has
-   since made seven. This proposal says "every extractor SDK".
+   ([its README](../../../packages/extractors/sdk-php/README.md)) has since made
+   seven. This proposal says "every extractor SDK".
 6. **Where generated values are listed.** #1660's side-by-side table lists them
    in `varied`, with `generated` and `because`, which is the shipped wire
    format; it leaves the split to this decision. If 0083 is accepted, that cell

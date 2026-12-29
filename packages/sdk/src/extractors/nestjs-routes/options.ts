@@ -3,6 +3,7 @@
 import type {Json} from '@githubnext/projections-sdk/extractor'
 import {RoutesFailure} from './failure.ts'
 import {trimmed} from './scan.ts'
+import {trimSlashes} from './text.ts'
 
 /**
  * The built-in's inputs: the files stage takes the sources, the applications stage the global prefix. The default
@@ -85,5 +86,5 @@ export function checkSources(sources: readonly string[]): void {
  */
 export function globalPrefix(prefix: string | undefined): string | null | undefined {
   if (prefix === undefined) return undefined
-  else return prefix.replaceAll(/^\/+|\/+$/gu, '') ? prefix : null
+  else return trimSlashes(prefix) ? prefix : null
 }

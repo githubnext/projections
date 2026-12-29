@@ -3,6 +3,7 @@
 import {MPEG_TS_PACKET_BYTES, MPEG_TS_PACKETS_CHECKED, MPEG_TS_SYNC_BYTE} from './constants.ts'
 import {failing, RoutesFailure} from './failure.ts'
 import {checkSources} from './options.ts'
+import {trimEnd, withoutPrefixes} from './text.ts'
 
 /** The files read without `inputs.sources`, as globs, outside `IGNORED` folders and test files. */
 export const DISCOVERED: readonly string[] = ['**/*.ts', '**/*.mts', '**/*.cts']
@@ -151,7 +152,7 @@ export function globExpression(pattern: string): RegExp {
  * them in a language the scanner doesn't read.
  */
 function selected(revision: Listed, files: readonly string[], selection: string): [string[], string[]] {
-  const trimmed = selection.replace(/^(?:\.\/)+/u, '').replace(/\/+$/u, '')
+  const trimmed = trimEnd(withoutPrefixes(selection, './'), '/')
   if (!trimmed && !selection.startsWith('.')) {
     // Slashes alone (`/`) name no folder of the project: there is nothing to read there, though the project is there.
     revision.subjectExists('.')

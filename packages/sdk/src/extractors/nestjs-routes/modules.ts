@@ -3,6 +3,7 @@
 import type {Nest} from './controllers.ts'
 import {identifier, method, receiver, type Call, type Scanned} from './scan.ts'
 import {type Expr, property, written} from './syntax.ts'
+import {trimSlashes} from './text.ts'
 
 /** The controllers a `@Module` declares: their class names, and the entries that aren't a class name, as written. */
 export interface Module {
@@ -72,14 +73,9 @@ export function modulePaths(file: string, call: Call): {readonly paths: ModulePa
   return {paths: paths.map(([module, path]) => ({module, path, file, line: call.line}))}
 }
 
-const SLASHES = /^\/+|\/+$/gu
-
 /** `parent` and `path` joined, each without its slashes at either end, empty ones left out. */
 function join(parent: string, path: string): string {
-  return [parent, path]
-    .map(part => part.replaceAll(SLASHES, ''))
-    .filter(Boolean)
-    .join('/')
+  return [parent, path].map(trimSlashes).filter(Boolean).join('/')
 }
 
 /** A route's own path: under `parent`, or `parent`'s without one. */

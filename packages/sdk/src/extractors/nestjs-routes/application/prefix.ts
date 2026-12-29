@@ -2,6 +2,7 @@
 import type {Call} from '../scan.ts'
 import {asStr, type Expr, property, written} from '../syntax.ts'
 import {memberName} from './versioning.ts'
+import {withoutSuffixes} from '../text.ts'
 
 /** A global prefix: the prefix, the routes it leaves out and the exclusions that couldn't be read, as written. */
 export interface GlobalPrefix {
@@ -76,7 +77,7 @@ function matches(pattern: string, path: string): boolean {
   for (const [index, segment] of patterns.entries()) {
     const rest = index + 1 === patterns.length
     if (rest && (segment.startsWith('*') || segment.endsWith('(.*)'))) {
-      const literal = segment.startsWith('*') ? '' : segment.replace(/(?:\(\.\*\))+$/u, '')
+      const literal = segment.startsWith('*') ? '' : withoutSuffixes(segment, '(.*)')
       return parts.length >= index && (!literal || parts[index]?.startsWith(literal) === true)
     }
     const part = parts[index]

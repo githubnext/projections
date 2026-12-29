@@ -4,6 +4,7 @@
 // method, its path as far as it is known and its enhancers kept.
 import {applicationUnknown, excluded, inPath, known, type Application, type Unread} from './application.ts'
 import {Enhancers, versionName, type Controller, type Handler, type Paths} from './controllers.ts'
+import {trimEnd, trimSlashes} from './text.ts'
 
 /** A route a handler serves. */
 export interface Route {
@@ -32,7 +33,7 @@ export function params(route: Route): string[] {
     .split('/')
     .filter(segment => segment.startsWith(':') || segment.startsWith('*'))
     .map(segment => {
-      const [name = ''] = segment.slice(1).replace(/\?+$/u, '').split('(', 1)
+      const [name = ''] = trimEnd(segment.slice(1), '?').split('(', 1)
       return name
     })
     .filter(Boolean)
@@ -74,17 +75,12 @@ function partial(controller: Controller, handler: Handler): string[] {
   return knownPaths(controller.paths).flatMap(base => handlers.map(path => join([base, path])))
 }
 
-const SLASHES = /^\/+|\/+$/gu
-
 /**
  * `parts` joined as NestJS joins a route's path: each without its leading and trailing slashes, the empty ones left out,
  * after a leading slash.
  */
 export function join(parts: readonly string[]): string {
-  return `/${parts
-    .map(part => part.replaceAll(SLASHES, ''))
-    .filter(Boolean)
-    .join('/')}`
+  return `/${parts.map(trimSlashes).filter(Boolean).join('/')}`
 }
 
 /** The version a route serves: its path segment when the version is in the path, and the versions recorded. */

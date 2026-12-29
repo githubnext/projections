@@ -4,6 +4,7 @@ import {INDEX_FILE, MODULE_FILE, SCRIPT_EXTENSIONS, UNREAD_MODULE_FILES} from '.
 import {sourceFile} from '../sources.ts'
 import {join, parent} from './paths.ts'
 import {mappingOf, type Resolver} from './tsconfig.ts'
+import {replaceFirstStar} from '../text.ts'
 
 export {join, parent} from './paths.ts'
 export type {Mapping, Resolver} from './tsconfig.ts'
@@ -33,10 +34,7 @@ export function resolve(resolver: Resolver, file: string, specifier: string): st
     const best = bestPattern(mapping.paths.patterns, specifier)
     if (base !== null && best) {
       for (const target of best[1]) {
-        const joined = join(
-          base,
-          target.replace('*', () => best[0]),
-        )
+        const joined = join(base, replaceFirstStar(target, best[0]))
         if (joined !== undefined) candidates.push(joined)
       }
     }

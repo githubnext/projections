@@ -518,6 +518,13 @@ test("a theme's colors, keyed as a seed's mode is, resolve as its tokens do", ()
   assert.equal(embeddingThemeColors('dark', {background: '#000', sans: 'Inter'}), undefined)
 })
 
+test('each token is resolved as it comes, though another has the same value', () => {
+  let calls = 0
+  const once = value => (++calls === 1 ? parseColor(value) : undefined)
+  assert.equal(embeddingTheme('dark', {'bgColor-default': '#000000', 'fgColor-default': '#000000'}, once), undefined)
+  assert.equal(calls, 2)
+})
+
 test('each color a resolver gives is kept as it was then, though the resolver gives the same object again', () => {
   const shared = {r: 0, g: 0, b: 0, a: 1}
   const reused = value => Object.assign(shared, parseColor(value))

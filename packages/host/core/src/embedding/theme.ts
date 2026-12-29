@@ -78,6 +78,16 @@ export function themeColor(
 }
 
 /**
+ * The theme of `colors`, each one resolved and written as `rgb()`: a seed for the mode, or only the mode without a
+ * `background`; `undefined` when the seed is refused.
+ */
+function seeded(colorMode: ColorMode, colors: EmbeddingThemeColors): EmbeddingTheme | undefined {
+  if (colors.background === undefined) return {colorMode}
+  const mode = parseThemeSeed({[colorMode]: colors}).seed?.[colorMode]
+  return mode ? {colorMode, colors: mode} : undefined
+}
+
+/**
  * The theme a `theme` message asks for, or `undefined` when a token the theme reads isn't a color (the whole message is
  * refused, never half applied). Each color is resolved to numbers (`resolve`, `themeColor` by default) and kept as
  * `rgb()` written from them at full precision, never as the text sent. Without `bgColor-default` there is no seed, so only the color mode changes.
@@ -87,26 +97,18 @@ export function embeddingTheme(
   tokens: Readonly<Record<string, string>> = {},
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
-  const named: EmbeddingThemeColors = {}
-  // Each value is resolved once, here and again as the colors it names are kept.
-  const resolved = new Map<string, Rgba | undefined>()
-  const once = (value: string) => {
-    if (!resolved.has(value)) {
-      // Its channels, copied: a resolver may give the same object again for the next value.
-      const color = resolve(value)
-      resolved.set(value, color && {r: color.r, g: color.g, b: color.b, a: color.a})
-    }
-    return resolved.get(value)
-  }
+  const colors: EmbeddingThemeColors = {}
   for (const [given, value] of Object.entries(tokens)) {
     const name = given.startsWith('--') ? given.slice(2) : given
     if (!isThemeToken(name)) continue
-    // Each is checked as it comes, so one that isn't a color refuses the message even when another spelling of the same
-    // token (with or without `--`) follows it.
-    if (!once(value)) return undefined
-    named[embeddingThemeTokens[name]] = value
+    // Each is resolved as it comes, so one that isn't a color refuses the message even when another spelling of the
+    // same token (with or without `--`) follows it, and written out at once, so a resolver that gives the same object
+    // again can't change it.
+    const color = resolve(value)
+    if (!color) return undefined
+    colors[embeddingThemeTokens[name]] = colorText(color)
   }
-  return embeddingThemeColors(colorMode, named, once)
+  return seeded(colorMode, colors)
 }
 
 /**
@@ -121,7 +123,7 @@ export function embeddingThemeColors(
 ): EmbeddingTheme | undefined {
   // A key the bridge would refuse (a seed's `sans`, say) refuses the theme here too.
   if (!Object.keys(given).every(key => (themeColorKeys as readonly string[]).includes(key))) return undefined
-  const colors: Partial<Record<keyof ThemeSeedColors, string>> = {}
+  const colors: EmbeddingThemeColors = {}
   for (const key of themeColorKeys) {
     const value = given[key]
     if (value === undefined) continue
@@ -129,8 +131,5 @@ export function embeddingThemeColors(
     if (!color) return undefined
     colors[key] = colorText(color)
   }
-  if (colors.background === undefined) return {colorMode}
-  const checked = parseThemeSeed({[colorMode]: colors})
-  const seeded = checked.seed?.[colorMode]
-  return seeded ? {colorMode, colors: seeded} : undefined
+  return seeded(colorMode, colors)
 }

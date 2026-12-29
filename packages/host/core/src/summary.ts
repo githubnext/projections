@@ -38,8 +38,9 @@ export interface SummaryFigure {
   /** Its words; a count figure of a kind nothing names has none. */
   noun?: SummaryCountNoun
   /**
-   * The renderer's own words, where the definition's catalogs worded `noun` in the viewer's language
-   * (`definitionNouns`): a count message worded in another language says these instead, never mixing two.
+   * Its words in English, where the definition's catalogs worded `noun` in the viewer's language (`definitionNouns`):
+   * the definition's English catalog's, else the renderer's own. A count message the host says in English (an override,
+   * or the English fallback) says these instead, never mixing two languages.
    */
   sourceNoun?: SummaryCountNoun
   /** The kinds a count figure counts; none for a fact. */

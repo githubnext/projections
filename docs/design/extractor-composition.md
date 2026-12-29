@@ -122,8 +122,8 @@ now fails to load and says what replaced it.
 - **To customize a built-in for a format with no language of its own** (a
   bundled Rust built-in, such as `openapi-spec`), a team writes an embedded
   Starlark script that composes its pipeline, experimental and behind `--trust`
-  ([0100](../../.decisions/0100-how-a-built-in-is-customized.md)); see
-  [the proposal](proposals/embedded-transform-language.md).
+  ([0100](../../.decisions/0100-how-a-built-in-is-customized.md)). It isn't
+  implemented yet; see [the proposal](proposals/embedded-transform-language.md).
 
 ## Limitations
 

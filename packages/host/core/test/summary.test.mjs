@@ -437,6 +437,8 @@ test("a merged figure finds any of its kinds' definition nouns, and a named loca
   ]
   const [polish] = definitionNouns(summaryFigures(workflows, items), catalogs, 'pl')
   assert.equal(figureText(polish, 2), '2 przepływy')
+  // A translated noun's count is in its language's digits, unless the caller names a locale.
+  assert.equal(figureText(polish, 12345), `12${'\u00a0'}345 przepływów`)
   // The viewer's locale before the kinds' order: a Polish noun of the second kind beats an English one of the first.
   const both = {...catalogs, en: {'/presentation/kinds/job/noun': {forms: {one: 'task', other: 'tasks'}}}}
   const jobs = [{...items[0], noun: {...items[0].noun, definition: '/presentation/kinds/job/noun'}}, items[1]]

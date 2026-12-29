@@ -16,8 +16,11 @@ export function figureText(
   locale?: string,
   messages: HostMessages = hostMessages,
 ): string {
-  if (figure.noun) return formatHostMessageIn(locale, 'summary.count', {count, noun: countNoun(figure, figure.noun, messages)}, messages)
-  else return summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
+  if (figure.noun) {
+    const noun = countNoun(figure, figure.noun, messages)
+    // The built-in pattern says a translated noun's count in its language's digits unless the caller names a locale.
+    return formatHostMessageIn(locale ?? nounLocale(noun), 'summary.count', {count, noun}, messages)
+  } else return summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
 }
 
 /** The language subtag of `locale` (`pt` of `pt-BR`). */

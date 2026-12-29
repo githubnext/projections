@@ -178,4 +178,16 @@ final class ParseTest
     {
         Assert::same("a\u{FFFD}b\u{FFFD}\u{FFFD}c\u{FFFD}", \GitHubNext\Projections\PhpApi\Unicode::lossy("a\xE9b\xE2\x82\xFFc\xF0\x9F\x98"));
     }
+
+    public function testMembersDeclaredTogetherHaveModifiersOfTheirOwn(): void
+    {
+        $class = self::read('<?php class C { public const A = 1, B = 2; public int $x, $y; public function __construct(public int $p) {} }')[0]->item;
+        [$a, $b, $x, $y, $constructor, $p] = $class->members;
+        // A stage that hides one leaves the others as they were declared.
+        $a->modifiers->visibility = Visibility::Private;
+        $x->modifiers->visibility = Visibility::Private;
+        $p->modifiers->visibility = Visibility::Private;
+        Assert::same([Visibility::Public, Visibility::Public], [$b->modifiers->visibility, $y->modifiers->visibility]);
+        Assert::same(Visibility::Public, $constructor->callable->parameters[0]->promotion->visibility);
+    }
 }

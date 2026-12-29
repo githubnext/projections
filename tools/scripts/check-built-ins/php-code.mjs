@@ -71,7 +71,7 @@ function topLevel(code) {
 }
 
 /**
- * The names `code` imports at its top level (`use A\B;`, `use A\B as C;`, `use A\{B, C as D};`, `use function A\f;`):
+ * The names `code` imports at its top level (`use A\B;`, `use A\B as C;`, `use A\B, C\D;`, `use A\{B, C as D};`, `use function A\f;`):
  * `{name, local}`, `name` fully qualified without its leading `\`.
  */
 export function phpUses(code) {
@@ -89,9 +89,10 @@ export function phpUses(code) {
     }
     const open = rest.indexOf('{')
     const close = rest.lastIndexOf('}')
+    // Names imported together are separated by commas, with group braces or without (`use A\B, C\D;`).
     const parts =
       open < 0
-        ? [rest]
+        ? rest.split(',')
         : rest
             .slice(open + 1, close < 0 ? undefined : close)
             .split(',')

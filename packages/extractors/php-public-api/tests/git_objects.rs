@@ -118,15 +118,18 @@ fn machine_php() -> PathBuf {
 
 #[cfg(unix)]
 #[test]
-fn a_php_in_the_working_tree_of_the_git_directory_never_runs() {
+fn a_php_or_git_in_the_working_tree_of_the_git_directory_never_runs() {
     use std::os::unix::fs::PermissionsExt;
 
     let (root, tree) = committed("working-tree", &fixtures().join("ledgerkit").join("v2"), ".");
-    // The working tree that holds the Git directory puts a php on PATH, which leaves a mark if it runs.
+    // The working tree that holds the Git directory puts a php and a git on PATH, which leave a mark if they run: the
+    // PHP SDK runs git by name to read the objects.
     fs::create_dir_all(root.join("bin")).unwrap();
-    let script = root.join("bin/php");
-    fs::write(&script, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", root.join("ran").display())).unwrap();
-    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    for tool in ["php", "git"] {
+        let script = root.join("bin").join(tool);
+        fs::write(&script, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", root.join("ran").display())).unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    }
     // Before the machine's PATH, which has the PHP and Git the run needs.
     let machine = std::env::var_os("PATH").unwrap();
     assert!(machine_php().join("php").is_file());

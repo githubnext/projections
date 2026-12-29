@@ -68,7 +68,7 @@ fn projection(
     }
     items.extend(dotnet::nuget_need(root, definition).map(|(status, message)| item(status, "NuGet", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
-    items.extend(java::need(root, &project, definition).map(|message| item("fail", "Java", message)));
+    items.extend(java::need(root, &project, files, definition).map(|message| item("fail", "Java", message)));
     items.extend(lockfiles::unsupported(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
         programs::missing(&project, definition, variable)

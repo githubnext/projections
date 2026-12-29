@@ -98,11 +98,25 @@ const PROGRAM: Program = Program {
 /// is; a snapshot, and a revision without a source to discover, need no Java.
 pub fn collect(cx: &Context) -> Result<Value> {
     let definition = cx.definition();
-    match read(definition)? {
-        Read::Snapshot(snapshot) => pre_exported(cx, &snapshot),
-        Read::Discovered if !cx.files()?.iter().any(|file| discovers(file)) => nothing(cx, definition),
-        // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
-        Read::Discovered | Read::Selected => database_extraction(run_machine_program(cx, &PROGRAM)?),
+    if let Read::Snapshot(snapshot) = read(definition)? {
+        return pre_exported(cx, &snapshot);
+    }
+    if !starts_java(definition, cx.files()?) {
+        return nothing(cx, definition);
+    }
+    // Interim, until the Java extractors publish to Maven Central (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+    database_extraction(run_machine_program(cx, &PROGRAM)?)
+}
+
+/// Whether the extraction of `definition`, over a revision whose project holds `files` (project-relative), starts its
+/// program, and so needs Java: with valid inputs that select sources, or discover them in a revision that has some.
+/// A snapshot, an invalid input, and a revision with no source to discover need none. `projections doctor` and
+/// `explore` ask it before they report Java as a need, so they never require Java where the extraction runs without.
+pub fn starts_java(definition: &Value, files: &[String]) -> bool {
+    match read(definition) {
+        Ok(Read::Selected) => true,
+        Ok(Read::Discovered) => files.iter().any(|file| discovers(file)),
+        Ok(Read::Snapshot(_)) | Err(_) => false,
     }
 }
 

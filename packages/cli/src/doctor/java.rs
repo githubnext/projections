@@ -1,8 +1,10 @@
 //! Whether the machine's Java runs `jpa-schema`'s program: the first `java` on `PATH` outside the checkout, as the
 //! built-in finds it ([`java`]), 17 or newer. This asks that `java` only for its version, and never one inside the
-//! checkout. A `java` missing from `PATH` altogether is reported as a missing program.
+//! checkout. It's asked only where the extraction starts the program ([`starts_java`]): a snapshot, an invalid input
+//! and a checkout with no Java or Kotlin source to discover need no Java. The generic missing-program check leaves this
+//! `java` to it ([`checks_its_own_java`]).
 
-use projections_extractor_catalog::candidacy::{jpa_schema_java as java, jpa_schema_path};
+use projections_extractor_catalog::candidacy::{jpa_schema_java as java, jpa_schema_path, jpa_schema_starts_java as starts_java};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,11 +18,16 @@ const MINIMUM: u32 = 17;
 /// What to do when the machine's Java can't run the program.
 const INSTALL: &str = "install a JDK or JRE 17 or newer (https://adoptium.net) on PATH, outside the repository";
 
-/// Why the `java` that the `definition` (a `jpa-schema` one, of the project at `project` in the checkout at `root`)
-/// would run can't run its program, if it can't.
-pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
+/// Whether `extractor`'s `java` is checked here, not by the generic missing-program check.
+pub(crate) fn checks_its_own_java(extractor: &str) -> bool {
+    extractor == EXTRACTOR
+}
+
+/// Why the `java` that the `definition` (a `jpa-schema` one, of the project at `project` in the checkout at `root`,
+/// whose files, relative to the project, are `files`) would run can't run its program, if it would start it and can't.
+pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &Value) -> Option<String> {
     let path = std::env::var("PATH").ok();
-    unmet(root, project, definition, path.as_deref(), feature)
+    unmet(root, project, files, definition, path.as_deref(), feature)
 }
 
 /// [`need`], with the search path `path`, and `version` asking a `java` for its feature release, with the `PATH` it
@@ -28,19 +35,18 @@ pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<St
 fn unmet(
     root: &Path,
     project: &Path,
+    files: &[String],
     definition: &Value,
     path: Option<&str>,
     version: impl Fn(&Path, Option<&str>) -> Option<u32>,
 ) -> Option<String> {
-    if definition["extractor"] != EXTRACTOR || definition["inputs"].get("snapshot").is_some() {
+    if definition["extractor"] != EXTRACTOR || !starts_java(definition, files) {
         return None;
     }
     let directories: Vec<PathBuf> = [root, project].iter().map(|directory| directory.to_path_buf()).collect();
     let found = match java(path, &directories) {
         Ok(found) => found,
-        // Missing from every directory of `PATH`, it's a missing program ([`super::programs`]); one the generic check
-        // would find (inside the repository, or in a relative directory) can't run the program, which says so here.
-        Err(_) if !on_path(path, project) => return None,
+        // Missing, only inside the repository, or only in a relative directory of `PATH`: none it would run.
         Err(error) => {
             return Some(format!(
                 "{EXTRACTOR} runs its program with the machine's Java: {error:#}; {INSTALL}"
@@ -60,18 +66,6 @@ fn unmet(
         )),
     }
 }
-
-/// Whether any directory of `path`, a relative one found from `project` as the generic program check finds it, holds a
-/// `java`.
-fn on_path(path: Option<&str>, project: &Path) -> bool {
-    let names = [JAVA.to_owned(), format!("{JAVA}{}", std::env::consts::EXE_SUFFIX)];
-    std::env::split_paths(path.unwrap_or_default())
-        .map(|directory| project.join(directory))
-        .any(|directory| names.iter().any(|name| directory.join(name).is_file()))
-}
-
-/// The program the built-in runs its jar with.
-const JAVA: &str = "java";
 
 /// The feature release `java` reports (`17` for `openjdk version "17.0.2"`, `8` for `"1.8.0_402"`), or `None` when it
 /// doesn't run, as macOS's `/usr/bin/java` doesn't without a Java installed. It runs outside the checkout, with only
@@ -137,6 +131,7 @@ mod tests {
         executable(&checkout_bin.join("java"));
         executable(&tools.path().join("java"));
         let schema = json!({"extractor": "jpa-schema"});
+        let sources = ["src/main/java/Order.java".to_owned()];
         let both = std::env::join_paths([&checkout_bin, &tools.path().to_path_buf()]).unwrap();
         let both = both.to_str();
         // The machine's Java, outside the checkout, is the one asked.
@@ -146,36 +141,61 @@ mod tests {
             assert!(!java.starts_with(checkout.path()), "{}", java.display());
             Some(11)
         };
-        let found = unmet(checkout.path(), checkout.path(), &schema, both, asked).unwrap();
+        let found = unmet(checkout.path(), checkout.path(), &sources, &schema, both, asked).unwrap();
         assert!(found.contains("is Java 11"), "{found}");
-        assert_eq!(unmet(checkout.path(), checkout.path(), &schema, both, |_, _| Some(21)), None);
+        assert_eq!(
+            unmet(checkout.path(), checkout.path(), &sources, &schema, both, |_, _| Some(21)),
+            None
+        );
         assert!(
-            unmet(checkout.path(), checkout.path(), &schema, both, |_, _| None)
+            unmet(checkout.path(), checkout.path(), &sources, &schema, both, |_, _| None)
                 .unwrap()
                 .contains("doesn't run")
         );
         // Only inside the checkout, it never runs.
         let only = checkout_bin.to_str();
-        let found = unmet(checkout.path(), checkout.path(), &schema, only, |_, _| unreachable!("never asked")).unwrap();
+        let found = unmet(checkout.path(), checkout.path(), &sources, &schema, only, |_, _| {
+            unreachable!("never asked")
+        })
+        .unwrap();
         assert!(found.contains("inside the repository"), "{found}");
         // A relative `PATH` entry the generic check would resolve from the project is refused too.
-        let found = unmet(checkout.path(), checkout.path(), &schema, Some("bin"), |_, _| {
+        let found = unmet(checkout.path(), checkout.path(), &sources, &schema, Some("bin"), |_, _| {
             unreachable!("never asked")
         })
         .unwrap();
         assert!(found.contains("runs its program with the machine's Java"), "{found}");
-        // With no `java` anywhere on `PATH`, it's a missing program, which another check reports.
-        assert_eq!(
-            unmet(checkout.path(), checkout.path(), &schema, Some("/nonexistent"), |_, _| None),
+        // With no `java` on `PATH` at all, it's a need too: the generic program check leaves it to this one.
+        let found = unmet(checkout.path(), checkout.path(), &sources, &schema, Some("/nonexistent"), |_, _| {
             None
+        })
+        .unwrap();
+        assert!(found.contains("isn't on PATH"), "{found}");
+        // A project with no Java or Kotlin source to discover starts no Java, as the extraction doesn't.
+        let none = ["README.md".to_owned(), "src/test/java/Fixture.java".to_owned()];
+        assert_eq!(
+            unmet(checkout.path(), checkout.path(), &none, &schema, Some("/nonexistent"), |_, _| None),
+            None
+        );
+        // Sources it selects start it, whatever the checkout holds.
+        let selected = json!({"extractor": "jpa-schema", "inputs": {"sources": ["src"]}});
+        assert!(
+            unmet(checkout.path(), checkout.path(), &none, &selected, Some("/nonexistent"), |_, _| {
+                None
+            })
+            .is_some()
         );
         // A snapshot runs no Java, and other extractors need none.
         let snapshot = json!({"extractor": "jpa-schema", "inputs": {"snapshot": "schema.json"}});
-        assert_eq!(unmet(checkout.path(), checkout.path(), &snapshot, only, |_, _| None), None);
+        assert_eq!(
+            unmet(checkout.path(), checkout.path(), &sources, &snapshot, only, |_, _| None),
+            None
+        );
         assert_eq!(
             unmet(
                 checkout.path(),
                 checkout.path(),
+                &sources,
                 &json!({"extractor": "spring-di"}),
                 only,
                 |_, _| None

@@ -449,15 +449,24 @@ pub fn packages(id: &str) -> Packages {
 /// systems (`linux`, `macos`, `windows`, as `extractor.linkFree` names them): on those, wherever the revision is on disk,
 /// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
 /// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
-/// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`). One in
-/// Java reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
-/// machine's Java may be 17 to 21. Each entry also says, given the definition's inputs, whether its runtime reads the
-/// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
-const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[(
-    projections_extractor_jpa_schema::ID,
-    &["macos", "windows"],
-    projections_extractor_jpa_schema::runs_program,
-)];
+/// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`). One in TypeScript reads
+/// one on Windows, where Node can't open a file relative to its folder, so a junction swapped in during a read couldn't
+/// otherwise be ruled out. One in Java reads one on macOS and Windows, where the Java SDK reads without following links
+/// only from Java 22, and the machine's Java may be 17 to 21. Each entry also says, given the definition's inputs,
+/// whether its runtime reads the revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
+const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
+    ("nestjs-routes", &["windows"], always),
+    (
+        projections_extractor_jpa_schema::ID,
+        &["macos", "windows"],
+        projections_extractor_jpa_schema::runs_program,
+    ),
+];
+
+/// For a built-in whose runtime reads the revision whatever its inputs.
+fn always(_inputs: &Value) -> bool {
+    true
+}
 
 /// Whether a built-in's runtime reads the revision's files, given its inputs.
 type ReadsWithRuntime = fn(&Value) -> bool;

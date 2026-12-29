@@ -124,6 +124,19 @@ fn invalid_inputs_fail_without_java() {
     }
 }
 
+/// Doctor's question, `starts_java`, is the extraction's: Java only for sources it selects or discovers.
+#[test]
+fn it_starts_java_only_for_sources() {
+    let definition = |inputs: Value| json!({"id": "schema", "extractor": ID, "inputs": inputs});
+    let sources = ["src/main/java/Order.java".to_owned()];
+    let nothing = ["README.md".to_owned(), "src/test/java/Fixture.java".to_owned()];
+    assert!(starts_java(&definition(json!({})), &sources));
+    assert!(!starts_java(&definition(json!({})), &nothing));
+    assert!(starts_java(&definition(json!({"sources": ["src"]})), &nothing));
+    assert!(!starts_java(&definition(json!({"snapshot": "schema.json"})), &sources));
+    assert!(!starts_java(&definition(json!({"naming": "snake"})), &sources));
+}
+
 /// It never needs trust, and needs Java only to read sources.
 #[test]
 fn it_needs_java_only_for_sources() {

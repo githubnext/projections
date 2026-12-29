@@ -19,12 +19,14 @@ pub use projections_extractor_kubernetes_resources::{
 /// Which MCP servers `mcp-server` can start without asking anyone: a project that depends on an MCP SDK or publishes a
 /// server manifest, and the stdio entry points that run its own code.
 pub use projections_extractor_mcp::detect as mcp_server;
-/// The NestJS route reader's source selection and computed global-prefix detection.
+/// Which files the NestJS route reader reads: the TypeScript source discovery finds.
 pub mod nestjs_routes {
-    pub use projections_extractor_nestjs_routes::{computed_global_prefix, discovered_source, source_file};
+    pub use projections_extractor_nestjs_routes::{discovered_source, source_file};
 }
 /// Which `java` `jpa-schema` runs its program with, never one inside the repository, so a caller asks the same one.
 pub use projections_extractor_java_support::{machine_java as jpa_schema_java, machine_path as jpa_schema_path};
+/// Whether `jpa-schema`'s extraction of a definition over a project's files starts its program, and so needs Java.
+pub use projections_extractor_jpa_schema::starts_java as jpa_schema_starts_java;
 /// The application a `mix.exs` names, as `mix-dependencies` reads it: `None` for an umbrella's.
 pub use projections_extractor_mix_dependencies::application as mix_application;
 /// How `php-public-api` reads a Composer package's sources from `composer.json`, and tells a library from an

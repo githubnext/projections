@@ -31,8 +31,8 @@ const baseFields = {
 }
 
 /**
- * A base's state in the legacy comment marker: `missing` while it waits for a base artifact, `partial` when a
- * projection went uncompared, else the base commit.
+ * A base's state in the legacy comment marker: `missing` while it waits for a base artifact, `partial` when, in a
+ * stack, the base from the pull request below's run left some projections uncompared, else the base commit.
  * @param {any} index
  */
 export function baseState(index) {

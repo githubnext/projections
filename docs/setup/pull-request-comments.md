@@ -105,9 +105,10 @@ any order. The comment always shows the best of their comparisons, in one order:
 
 1. a comparison of the pull request's current head;
 2. then one with the newer base;
-3. then the more complete one: every projection compared, then a comparison with
-   some projections missing or withheld in a stack, then one waiting for the
-   base;
+3. then the more complete one: every projection compared, then some (in a stack,
+   as described below), then none, while it waits for the base. A projection
+   missing at the base or the head doesn't make a comparison less complete: a
+   newer run can miss one an older run had, and its comparison still decides;
 4. then the newer pull request run, and its newer attempt;
 5. then the one that compared the newer base artifact: of two base branch runs
    for the same commit, the one that uploaded last, whichever run it is;
@@ -115,7 +116,7 @@ any order. The comment always shows the best of their comparisons, in one order:
 
 A comparison writes the comment only when the comment, which records its own
 comparison's rank in a hidden line, doesn't show a better one. When the best
-comparison is complete and changes no projection, it deletes the comment. A
+comparison compared every projection and none changed, it deletes the comment. A
 comparison also leaves the comment alone when GitHub already has something newer
 than what it compared, whose own comparison decides: a newer run or attempt of
 the pull request that uploaded an artifact, or a base artifact newer than any it

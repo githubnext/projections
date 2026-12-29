@@ -1445,7 +1445,8 @@ for (const [side, base, head, outcome] of [
     const complete = comparisonRank(comparison([stableProjection], {head: {...index.head, run: index.head.run - 1}}))
 
     assert.equal(commentAction({rank, notable: notable(index), head: currentHead, comment: false}).action, 'create')
-    assert.ok(outranks(complete, rank, currentHead))
+    // A gap doesn't lower completeness: the newer run's comparison outranks the older complete one, which defers to it.
+    assert.ok(outranks(rank, complete, currentHead))
     const body = comparisonComment(index)
     assert.match(body, /changes none of the projections it could be compared in/u)
     assert.ok(body.includes(`| \`missing\` | ${outcome} |`))
@@ -1490,7 +1491,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   const body = comparisonComment(index, {images, artifactUrl: 'https://artifact', runUrl: 'https://run'})
   assert.ok(
     body.startsWith(
-      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=partial -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=1 run=11 attempt=0 moved=0 seen=0 observed=0 -->\n### Projections\n`,
+      `${comparisonMarker}\n<!-- projections:compared head=${sha('b')} base=${sha('a')} -->\n<!-- projections:rank head=${sha('b')} base=${sha('a')} completeness=2 run=11 attempt=0 moved=0 seen=0 observed=0 -->\n### Projections\n`,
     ),
   )
   assert.match(body, /affects 2 projections: \x60teams\x60, \x60services\x60\./u)

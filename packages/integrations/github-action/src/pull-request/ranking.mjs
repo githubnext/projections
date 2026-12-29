@@ -3,21 +3,24 @@
 // show) only when the comparison the comment records doesn't outrank it, and only when no newer input it didn't see
 // exists, whose own comparison decides instead. post.mjs gathers the facts from GitHub's API; this decides. No dependencies.
 import {commitSha} from '../lib.mjs'
-import {incompleteProjection, maxHeadTries} from './lib.mjs'
+import {maxHeadTries} from './lib.mjs'
 import {uploadedAfter} from './workflow-runs.mjs'
 
 /** How complete a comparison is, higher being more: its base wasn't compared, some projections weren't, or all were. */
 export const completeness = {missing: 0, partial: 1, complete: 2}
 
 /**
- * How complete comparison `index` is. A projection without a comparable extraction, including one withheld in a
- * stack, makes it partial. Completeness ranks before recency, so a partial comparison never replaces a complete
- * one of the same base.
+ * How complete comparison `index` is. In a stack, a base from the pull request below's run that left some projections
+ * uncompared (`base.withheld`) makes it partial. Whatever else makes a comparison partial belongs here, and only here:
+ * the order ranks completeness before recency, so a partial comparison never replaces a complete one of the same base.
+ * A projection missing at the head or the base (`not-produced`, `unavailable`) doesn't: a newer run, attempt or base
+ * artifact can have such a gap where an older one didn't, and a comparison defers to newer inputs, so their comparisons
+ * must never rank below it.
  * @param {any} index
  */
 export function comparisonCompleteness(index) {
   if (index.base.missing) return completeness.missing
-  if (index.base.withheld?.length || index.projections.some(incompleteProjection)) return completeness.partial
+  if (index.base.withheld?.length) return completeness.partial
   return completeness.complete
 }
 

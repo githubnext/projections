@@ -97,10 +97,6 @@ test('the .NET packages gate packs each .NET solution with a pack check, after p
 test('the Swift gate builds each changed Swift package, its conformance driver and its lint, and needs Swift only in CI', () => {
   const root = mkdtempSync(join(tmpdir(), 'tools-swift-'))
   const saved = {path: process.env.PATH, ci: process.env.CI}
-  const restore = (name: 'PATH' | 'CI', value: string | undefined) => {
-    if (value === undefined) delete process.env[name]
-    else process.env[name] = value
-  }
   try {
     mkdirSync(join(root, 'sdk/Conformance'), {recursive: true})
     writeFileSync(join(root, 'sdk/Conformance/Package.swift'), '')
@@ -130,8 +126,9 @@ test('the Swift gate builds each changed Swift package, its conformance driver a
     const missing = plan('swift', {root, units})
     assert.ok('internal' in missing, JSON.stringify(missing))
   } finally {
-    restore('PATH', saved.path)
-    restore('CI', saved.ci)
+    process.env.PATH = saved.path
+    if (saved.ci === undefined) delete process.env.CI
+    else process.env.CI = saved.ci
     rmSync(root, {recursive: true, force: true})
   }
 })

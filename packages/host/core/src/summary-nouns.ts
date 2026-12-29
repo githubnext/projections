@@ -3,6 +3,7 @@
 import {catalogNounData, frameMessages, type NounData} from '@githubnext/projections-renderer-sdk/presentation'
 import type {FrameCatalog} from '@githubnext/projections-renderer-sdk/protocol'
 import type {SummaryFigure} from './summary.js'
+import {hostMessagesLocale} from './constants.js'
 
 /**
  * `figures` with each count's noun that names the definition's (`noun.definition`) as the first locale of `locale`'s
@@ -21,12 +22,15 @@ export function definitionNouns(
   if (!messages) return figures
   // The chain's catalogs in its order, each already canonical and bounded (`frameMessages`).
   const locales = Object.entries(messages.definition ?? {})
+  // The English chain's, for a count message the host says in English (an override, or the English fallback).
+  const english = Object.entries(frameMessages(catalogs, hostMessagesLocale)?.definition ?? {})
   return figures.map(figure => {
     // The first locale of the chain that words any of its kinds' nouns, and in it the first kind, whichever kind the
     // figure started with.
     const pointers = figure.kinds.flatMap(kind => (kind.definition === undefined ? [] : [kind.definition]))
     const noun = firstWorded(locales, pointers)
-    if (noun && figure.noun) return {...figure, noun, sourceNoun: figure.noun}
+    const sourceNoun = firstWorded(english, pointers) ?? figure.noun
+    if (noun && sourceNoun) return {...figure, noun, sourceNoun}
     else if (noun) return {...figure, noun}
     else return figure
   })

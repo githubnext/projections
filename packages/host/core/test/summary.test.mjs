@@ -462,6 +462,10 @@ test("a merged figure finds any of its kinds' definition nouns, and a named loca
     catalogs: {pl: {'summary.count': '{$count :integer} {$noun :kit:noun count=$count}'}},
   })
   assert.equal(figureText(polish, 5, 'pl', polishCount), '5 przepływów')
+  // The definition's English catalog words that English count, before the renderer's own words.
+  const reworded = {...catalogs, en: {'/presentation/kinds/workflow/noun': {forms: {one: 'pipeline', other: 'pipelines'}}}}
+  const [renamed] = definitionNouns(summaryFigures(workflows, items), reworded, 'pl')
+  assert.equal(figureText(renamed, 5, 'pl', own), '5 pipelines')
 })
 
 test("a ProjectionView passes the definition's catalogs on to the view it runs", async () => {

@@ -32,7 +32,8 @@ function nounLocale(noun: SummaryCountNoun): string | undefined {
 
 /**
  * The noun `summary.count` says: the viewer's (`noun`), unless an override or a catalog worded the message in another
- * language than the noun's, which then says the renderer's own words (`sourceNoun`) rather than mix two languages.
+ * language than the noun's, English along the viewer's chain, which then says the English words (`sourceNoun`) rather
+ * than mix two languages.
  */
 function countNoun(figure: Pick<SummaryFigure, 'sourceNoun'>, noun: SummaryCountNoun, messages: HostMessages): SummaryCountNoun {
   const worded = hostMessageWordedIn('summary.count', messages)

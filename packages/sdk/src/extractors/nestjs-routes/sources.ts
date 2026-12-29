@@ -177,7 +177,8 @@ function selectedPath(revision: Listed, files: readonly string[], trimmed: strin
     revision.missingInput(trimmed)
     return [[], []]
   }
-  if (revision.isDir(trimmed)) {
+  // The project itself is a folder, though it holds no file yet.
+  if (trimmed === '.' || revision.isDir(trimmed)) {
     const prefix = trimmed === '.' ? '' : `${trimmed}/`
     const within = files.filter(file => file.startsWith(prefix) && !testFile(file) && !ignored(file.slice(prefix.length)))
     return [within.filter(sourceFile), within.filter(unsupported)]

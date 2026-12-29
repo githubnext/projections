@@ -42,6 +42,7 @@ export {
 } from './controllers.ts'
 export type {Controller, Handler, Paths, Redirect, Status, Version, Versions} from './controllers.ts'
 export {chain, failing, RoutesFailure, routesFailure} from './failure.ts'
+export {inherit} from './inheritance.ts'
 export {is, isWord, template, tokenize, TokenizeError} from './lexer.ts'
 export type {Kind, Template, Token} from './lexer.ts'
 export {modulePaths, modules, registers} from './modules.ts'

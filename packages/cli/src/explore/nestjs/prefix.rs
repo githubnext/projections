@@ -41,6 +41,13 @@ pub(super) fn computed_global_prefix(source: &str) -> bool {
             }
             In::Code if c == '/' && next == Some('/') => state = In::LineComment,
             In::Code if c == '/' && next == Some('*') => state = In::BlockComment,
+            // A regular expression's body is no code: a quote in it (`/"/`) opens no string.
+            In::Code if c == '/' && regex_may_start(&chars, at, previous) => {
+                if let Some(end) = regex_end(&chars, at) {
+                    at = end;
+                }
+                previous = Some(')');
+            }
             In::Code if matches!(c, '\'' | '"' | '`') => state = In::Literal(c),
             In::Code if previous == Some('.') && called(&chars, at) => {
                 if !literal_argument(&chars, at + METHOD.len()) {
@@ -55,6 +62,71 @@ pub(super) fn computed_global_prefix(source: &str) -> bool {
         at += 1;
     }
     false
+}
+
+/// The words after which an expression, so a regular expression, may start.
+const EXPRESSION_KEYWORDS: [&str; 14] = [
+    "return",
+    "typeof",
+    "case",
+    "do",
+    "else",
+    "in",
+    "of",
+    "new",
+    "delete",
+    "void",
+    "throw",
+    "yield",
+    "await",
+    "instanceof",
+];
+
+/// Whether a `/` at `at`, after the code character `previous`, starts a regular expression rather than dividing: at
+/// the start, after an operator or an opening bracket, or after a keyword such as `return`.
+fn regex_may_start(chars: &[char], at: usize, previous: Option<char>) -> bool {
+    let identifier = |c: char| c.is_alphanumeric() || matches!(c, '_' | '$');
+    match previous {
+        None => true,
+        Some(c) if "(,=:[!&|?{};+-*%<>~^".contains(c) => true,
+        Some(c) if identifier(c) => {
+            let mut end = at;
+            while end > 0 && chars[end - 1].is_whitespace() {
+                end -= 1;
+            }
+            let mut start = end;
+            while start > 0 && identifier(chars[start - 1]) {
+                start -= 1;
+            }
+            let word: String = chars[start..end].iter().collect();
+            EXPRESSION_KEYWORDS.contains(&word.as_str())
+        }
+        Some(_) => false,
+    }
+}
+
+/// Where the regular expression starting with the `/` at `at` ends, its flags included: its closing `/`, outside an
+/// escape and a `[…]` class, on the same line. `None` when none closes it there, so the `/` divides after all.
+fn regex_end(chars: &[char], at: usize) -> Option<usize> {
+    let mut index = at + 1;
+    let mut class = false;
+    while let Some(&c) = chars.get(index) {
+        match c {
+            '\n' | '\r' => return None,
+            '\\' => index += 1,
+            '[' => class = true,
+            ']' => class = false,
+            '/' if !class => {
+                while chars.get(index + 1).is_some_and(|c| c.is_ascii_alphabetic()) {
+                    index += 1;
+                }
+                return Some(index);
+            }
+            _ => {}
+        }
+        index += 1;
+    }
+    None
 }
 
 /// Whether `setGlobalPrefix` starts at `at`, and isn't part of a longer name.
@@ -144,6 +216,12 @@ mod tests {
             ("app.setGlobalPrefix('api' /* prefix */)", false),
             ("app.setGlobalPrefix(\n  // the prefix\n  'api', // and none excluded\n)", false),
             ("'a.' + setGlobalPrefix(prefix)", false),
+            // A regular expression's quote opens no string, and a division is no regular expression.
+            ("const quote = /\"/; app.setGlobalPrefix(process.env.PREFIX);", true),
+            ("const quote = /'[\"/]'/g; app.setGlobalPrefix(process.env.PREFIX);", true),
+            ("function f() { return /`/.test(x) } app.setGlobalPrefix(prefix)", true),
+            ("const half = total / 2; const s = 'app.setGlobalPrefix(prefix)'; x / 3", false),
+            ("const half = a / b; app.setGlobalPrefix('api')", false),
         ] {
             assert_eq!(computed_global_prefix(source), computed, "{source}");
         }

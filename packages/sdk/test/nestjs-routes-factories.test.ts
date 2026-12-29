@@ -134,6 +134,31 @@ test('a selection of ./ is the project, as . is', async () => {
   )
   assert.deepEqual(await run(root, defaults, {sources: './'}), project)
   assert.deepEqual(await run(root, defaults, {sources: ['./', 'src']}), project)
+  // A nested project with no file yet is still a folder: nothing is read, and nothing fails.
+  const empty = written({'web/index.ts': 'export {}\n'})
+  mkdirSync(path.join(empty, 'api'))
+  for (const sources of ['.', './']) {
+    const nothing = await isolated(async () =>
+      extraction(
+        await extract(
+          new Request({
+            protocolVersion: 0,
+            projection: {id: 'routes', definition: {id: 'routes', extractor: 'nestjs-routes', renderer: 'api', inputs: {sources}}},
+            repository: {
+              mode: 'materialized',
+              root: empty,
+              project: 'api',
+              revision: {kind: 'commit', ref: 'HEAD', commit: 'c', dirty: false},
+            },
+            capabilities: {trusted: false, network: false},
+          }),
+          defaults,
+          {warn: ignore},
+        ),
+      ),
+    )
+    assert.deepEqual(nothing.entities, [], sources)
+  }
   // Slashes alone name no folder of the project: nothing is read, though the project is there.
   for (const sources of ['/', '//']) {
     const nothing = await run(root, defaults, {sources})

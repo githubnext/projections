@@ -9,10 +9,15 @@ import {base, type Class} from './scan.ts'
 /** Every class read, by name: the file it is in and the class. */
 type Index = ReadonlyMap<string, readonly (readonly [SourceFile, Class])[]>
 
+/** The controllers whose inherited handlers have been added, so adding them again adds none twice. */
+const alreadyInherited = new WeakSet<Controller>()
+
 /**
  * Adds to each controller the handlers of the classes it extends, the nearest first, those it overrides left out; a base
  * class that isn't among the files read, or that several share the name of, is a warning. A base class's decorators are
- * NestJS's when imported from one of `packages` (`nestPackages()` and a team's own).
+ * NestJS's when imported from one of `packages` (`nestPackages()` and a team's own). The controllers stage calls it; a
+ * stage of your own that adds controllers after it (with `controllerWith`) calls it again, and only those it added gain
+ * their inherited handlers: a controller's are added once.
  */
 export function inherit(routing: Routing, packages: readonly string[]): void {
   // Every class by name, once, so finding a controller's class and each ancestor never searches every file.
@@ -25,6 +30,8 @@ export function inherit(routing: Routing, packages: readonly string[]): void {
     }
   }
   for (const controller of routing.controllers) {
+    if (alreadyInherited.has(controller)) continue
+    alreadyInherited.add(controller)
     const own = index.get(controller.class)?.find(([file]) => file.path === controller.file)
     if (own) extend(routing, controller, own[1], index, packages)
   }

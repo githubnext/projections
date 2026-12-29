@@ -18,6 +18,7 @@ import {
   controllerWith,
   defaults,
   extract,
+  inherit,
   Nest,
   NESTJS_ROUTES,
   nestPackages,
@@ -85,6 +86,8 @@ function apiControllers(): RoutesStage {
           analysis.controllers.push(controller)
         }
       }
+      // The handlers they inherit, as the controllers stage adds the built-in's: theirs alone, once.
+      inherit(analysis, packages)
     },
   }
 }
@@ -129,6 +132,29 @@ test("a team's controller decorator composes on the default", async () => {
   assert.equal(reports.data?.controller, 'ReportsController')
   assert.deepEqual(reports.data.guards, ['ApiKeyGuard'])
   assert.equal(reports.evidence?.[0]?.location?.line, 7)
+})
+
+test("a team's controller inherits its base class's handlers, and the built-in's aren't listed twice", async () => {
+  const BASE = "import { Get } from '@nestjs/common';\n\nexport abstract class Resource {\n  @Get('health')\n  health() {}\n}\n"
+  const root = written({
+    'src/main.ts': MAIN,
+    'src/resource.ts': BASE,
+    'src/orders/orders.controller.ts': ORDERS.replace(
+      "import { Controller, Get } from '@nestjs/common';",
+      "import { Controller, Get } from '@nestjs/common';\nimport { Resource } from '../resource';",
+    ).replace('export class OrdersController {', 'export class OrdersController extends Resource {'),
+    'src/reports/reports.controller.ts': REPORTS.replace(
+      "import { ApiController } from '../common/api-controller';",
+      "import { ApiController } from '../common/api-controller';\nimport { Resource } from '../resource';",
+    ).replace('export class ReportsController {', 'export class ReportsController extends Resource {'),
+  })
+  const ids = (await extracted(root, withApiControllers)).entities.map(entity => entity.id)
+  assert.deepEqual(ids, [
+    'route:/api/orders GET',
+    'route:/api/orders/health GET',
+    'route:/api/reports/:id GET',
+    'route:/api/reports/health GET',
+  ])
 })
 
 test("a package that re-exports Nest's decorators is read as Nest", async () => {

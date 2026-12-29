@@ -193,8 +193,11 @@ that library and the SDK's request.
   application), the controllers and modules, the applications, and the routes
   and unresolved handlers built from them.
 - **Helpers.** `Nest.of(imports, packages)` tells which names in a file are
-  NestJS's, and `controllerWith(path, class, nest, decorator)` reads a class as
-  a controller with a decorator's arguments read as `@Controller`'s.
+  NestJS's, `controllerWith(path, class, nest, decorator)` reads a class as a
+  controller with a decorator's arguments read as `@Controller`'s, and
+  `inherit(analysis, packages)` adds the handlers each controller inherits from
+  the classes it extends, once per controller, so a stage that adds controllers
+  after the `controllers` stage calls it for its own.
 
 Here the extension reads each class `@ApiController` decorates as a controller
 behind the API key guard. It draws every route the built-in draws, under the
@@ -204,6 +207,7 @@ same IDs, plus your controllers' routes:
 import {
   controllerWith,
   defaults,
+  inherit,
   Nest,
   NESTJS_ROUTES,
   nestPackages,
@@ -225,6 +229,8 @@ const apiControllers: RoutesStage = {
         analysis.controllers.push(controller)
       }
     }
+    // The handlers they inherit, as the controllers stage adds the built-in's: theirs alone, once.
+    inherit(analysis, packages)
   },
 }
 

@@ -39,13 +39,56 @@ pub(crate) fn in_use(builds: &Path) -> Result<InUse> {
 }
 
 fn lock_file(builds: &Path) -> Result<File> {
-    fs::create_dir_all(builds).with_context(|| format!("Cannot create {}", builds.display()))?;
+    private_directory(builds)?;
     OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
         .open(builds.join(LOCK))
         .with_context(|| format!("Cannot open {}", builds.join(LOCK).display()))
+}
+
+/// Creates `path` if missing, only its owner able to enter it (mode 700 on Unix, whatever the umask), and requires a
+/// real directory that only its owner, the current user, can write: a program built in it runs without `--trust`, so no
+/// one else may replace it. On Windows, the per-user cache is private by its ACLs.
+pub(crate) fn private_directory(path: &Path) -> Result<()> {
+    if fs::symlink_metadata(path).is_err() {
+        #[cfg_attr(not(unix), allow(unused_mut))]
+        let mut builder = fs::DirBuilder::new();
+        builder.recursive(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.create(path).with_context(|| format!("Cannot create {}", path.display()))?;
+    }
+    let metadata = fs::symlink_metadata(path)?;
+    if !metadata.is_dir() || metadata.is_symlink() {
+        bail!("The Swift build directory {} must be a directory, not a link", path.display());
+    }
+    owner_only(path, &metadata)
+}
+
+#[cfg(unix)]
+fn owner_only(path: &Path, metadata: &fs::Metadata) -> Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    if metadata.uid() != unsafe { libc::geteuid() } {
+        bail!("The Swift build directory {} must be owned by the current user", path.display());
+    }
+    if metadata.mode() & 0o022 != 0 {
+        bail!(
+            "The Swift build directory {} must be writable only by its owner; make it private with `chmod go-w {}`",
+            path.display(),
+            path.display()
+        );
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn owner_only(_: &Path, _: &fs::Metadata) -> Result<()> {
+    Ok(())
 }
 
 /// What [`prune`] did to the build directories.
@@ -277,6 +320,31 @@ mod tests {
         );
         assert_eq!(unpacked(Path::new("/tmp/projections-assets")), None);
         assert_eq!(unpacked(Path::new("/opt/helpers/custom")), None);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_build_directories_are_private_and_never_a_link() {
+        use super::private_directory;
+        use std::os::unix::fs::PermissionsExt;
+        let base = tempfile::tempdir().unwrap();
+        let builds = base.path().join(BUILDS);
+        // Mode 700, where the umask alone would leave them readable and enterable by anyone.
+        private_directory(&builds.join("0.14.0-build")).unwrap();
+        for directory in [builds.clone(), builds.join("0.14.0-build")] {
+            assert_eq!(
+                fs::metadata(&directory).unwrap().permissions().mode() & 0o777,
+                0o700,
+                "{}",
+                directory.display()
+            );
+        }
+        fs::set_permissions(&builds, fs::Permissions::from_mode(0o777)).unwrap();
+        assert!(private_directory(&builds).is_err());
+        let elsewhere = tempfile::tempdir().unwrap();
+        let link = base.path().join("linked");
+        std::os::unix::fs::symlink(elsewhere.path(), &link).unwrap();
+        assert!(private_directory(&link).is_err());
     }
 
     #[test]

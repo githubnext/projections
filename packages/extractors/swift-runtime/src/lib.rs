@@ -217,7 +217,7 @@ fn builds(cx: &Context, version: &str, scratch: &Path) -> Result<(PathBuf, Optio
             // this run alone, in its scratch directory.
             None => {
                 let directory = scratch.join("build");
-                std::fs::create_dir_all(&directory).with_context(|| format!("Cannot create {}", directory.display()))?;
+                builds::private_directory(&directory)?;
                 return Ok((directory, None));
             }
         },
@@ -230,7 +230,7 @@ fn builds(cx: &Context, version: &str, scratch: &Path) -> Result<(PathBuf, Optio
             .join(toolchain),
     };
     let in_use = builds::in_use(directory.parent().context("A build directory has a parent")?)?;
-    std::fs::create_dir_all(&directory).with_context(|| format!("Cannot create {}", directory.display()))?;
+    builds::private_directory(&directory)?;
     Ok((directory, Some(in_use)))
 }
 

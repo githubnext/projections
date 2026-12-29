@@ -3323,6 +3323,7 @@ name = "projections-extractor-swift-runtime"
 version = "0.14.0"
 dependencies = [
  "anyhow",
+ "libc",
  "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",

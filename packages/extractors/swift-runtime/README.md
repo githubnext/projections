@@ -38,8 +38,10 @@ per-user cache beside the helpers (`swift-builds/<helpers>-<toolchain>`), or in
 a source checkout under `target/swift-built-ins`; with a helper directory
 `PROJECTIONS_COLLECTOR_ASSETS` names, which is in no cache, in the run's own
 temporary directory. It is kept across runs, so only the first run on a machine
-(about a minute) builds; later ones only check the build is current. While it
-builds and runs the program it holds a shared lock on `swift-builds/.lock`, and
+(about a minute) builds; later ones only check the build is current. The build
+directories are private (mode 700 on Unix, owned by the current user, never a
+link), since the program built there runs without `--trust`. While it builds and
+runs the program it holds a shared lock on `swift-builds/.lock`, and
 `projections cache prune` (`prune`) removes an older CLI's build directories
 only once it holds the lock exclusively. Then it runs the program with the
 request on stdin and the revision's files listed for it, in the extractor's

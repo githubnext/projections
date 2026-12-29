@@ -3167,6 +3167,8 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
         let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(moved) + std::time::Duration::from_millis(millis);
         fs::File::open(path).unwrap().set_modified(at).unwrap();
     };
+    // An earlier move in that second may have removed probe/Probe.java, which dates probe/: earlier still.
+    in_the_move(&root.join("probe"), 100);
     in_the_move(&report, 200);
     in_the_move(&root.join("file.txt"), 400);
     stale("working-tree");

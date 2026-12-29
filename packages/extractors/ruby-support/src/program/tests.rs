@@ -204,7 +204,10 @@ fn an_extraction_is_read_past_serde_jsons_recursion_limit_within_its_own() {
     let deep = format!(r#"{{"entities": [{{"data": {{"default": {}, "text": "[[{{\"]"}}}}]}}"#, nested(127));
     assert_eq!(nesting(&deep), 131);
     assert!(written(&deep).is_ok());
-    assert!(serde_json::from_str::<Value>(&deep).is_err(), "serde_json's own limit would refuse it");
+    assert!(
+        serde_json::from_str::<Value>(&deep).is_err(),
+        "serde_json's own limit would refuse it"
+    );
     let error = written(&nested(MAX_NESTING + 1)).unwrap_err();
     assert!(format!("{error:#}").contains("more than 192"), "{error:#}");
     assert!(written(&format!("{} x", nested(1))).is_err());

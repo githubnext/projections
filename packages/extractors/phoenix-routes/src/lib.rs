@@ -9,6 +9,7 @@
 //! router as text and never runs the examined repository's code, so it needs no `--trust`.
 
 use anyhow::{Result, ensure};
+use projections_extractor_elixir_support::paths;
 use projections_extractor_elixir_support::program::{ELIXIR, Program};
 use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, exported, fail, strings, text};
 use serde_json::{Value, json};
@@ -152,7 +153,7 @@ fn check_router(inputs: &Value) -> Result<Option<Vec<String>>> {
         ensure!(!router.is_empty(), "inputs.router must name at least one router file");
         for path in &router {
             ensure!(
-                !leaves_project(path),
+                !paths::leaves_project(path),
                 "inputs.router must stay inside the project, and `{path}` leaves it"
             );
         }
@@ -168,24 +169,6 @@ fn invalid_router(error: &anyhow::Error) -> anyhow::Error {
         "inputs.router doesn't name router files: name each router to read, such as lib/shop_web/router.ex, or leave it out to find them",
         Some(Diagnostic::new(format!("{error:#}"))),
     )
-}
-
-/// Whether `path` leaves the project, as the library's `Projections.Elixir.Paths.normalize/1` finds it: it starts with
-/// `/`, or has a `..` with no segment before it to resolve against.
-fn leaves_project(path: &str) -> bool {
-    if path.starts_with('/') {
-        return true;
-    }
-    let mut depth = 0usize;
-    for segment in path.split('/') {
-        match segment {
-            "" | "." => {}
-            ".." if depth == 0 => return true,
-            ".." => depth -= 1,
-            _ => depth += 1,
-        }
-    }
-    false
 }
 
 /// Whether `path` is an application's router, `[<app>/]lib/<name>_web/router.ex`.

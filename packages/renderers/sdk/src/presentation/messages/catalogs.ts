@@ -47,12 +47,22 @@ export function localeChain(locale: string | undefined): string[] {
   return [...new Set([...chain, nounLocale])]
 }
 
-/** `catalogs` with each locale's key canonical, so `pt-br` finds `pt-BR`; a key that isn't a BCP 47 tag is left out. */
-function byCanonicalLocale(catalogs: MessageCatalogs): ReadonlyMap<string, MessageCatalog> {
-  const found = new Map<string, MessageCatalog>()
+/** One catalog under the locale it is keyed by: its full canonical tag, extensions included (`en-u-nu-arab`). */
+interface TaggedCatalog {
+  tag: string
+  catalog: MessageCatalog
+}
+
+/**
+ * `catalogs` by each key's canonical base locale, so `pt-br` finds `pt-BR` and `en-u-nu-arab` finds `en`, each keeping
+ * its full canonical tag, which a message found in it is formatted in (its numbering system included); in the order
+ * given. A key that isn't a BCP 47 tag is left out.
+ */
+function byCanonicalLocale(catalogs: MessageCatalogs): ReadonlyMap<string, readonly TaggedCatalog[]> {
+  const found = new Map<string, TaggedCatalog[]>()
   for (const [key, catalog] of Object.entries(catalogs)) {
-    const tag = canonical(key)
-    if (tag !== undefined) found.set(tag, {...found.get(tag), ...catalog})
+    const base = canonical(key)
+    if (base !== undefined) found.set(base, [...(found.get(base) ?? []), {tag: new Intl.Locale(key).toString(), catalog}])
   }
   return found
 }
@@ -68,8 +78,10 @@ export function messageResolver(chain: readonly string[], owners: readonly Messa
   return id => {
     for (const locale of chain) {
       for (const layer of layers) {
-        const source = layer.get(locale)?.[id]
-        if (typeof source === 'string') return {source, locale}
+        for (const {tag, catalog} of layer.get(locale) ?? []) {
+          const source = Object.hasOwn(catalog, id) ? catalog[id] : undefined
+          if (typeof source === 'string') return {source, locale: tag}
+        }
       }
     }
     return undefined

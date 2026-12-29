@@ -707,10 +707,10 @@ test("a kind's fold counts its components in the noun's form for the count, as a
     locale: 'pl',
   }
   const ids = Array.from({length: 25}, (_, index) => `s${index}`)
-  const {cards} = foldCards(
+  const {cards: folded} = foldCards(
     [['service', ids]],
     () => false,
     () => service,
   )
-  assert.equal(cards[0].label, '25 usług')
+  assert.equal(folded[0].label, '25 usług')
 })

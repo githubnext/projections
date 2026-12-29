@@ -534,6 +534,17 @@ The extensions a bare name is found with on Windows, in the order they're tried:
 the inherited `PATHEXT` doesn't change which file runs. Batch files (`.bat`, `.cmd`), such as `elixir.bat` and
 `npm.cmd`, run through Rust's own spawning, which escapes each argument for `cmd.exe`.
 
+### `runner_globs::MAX_ALTERNATES_DEPTH`
+
+```rust
+pub const MAX_ALTERNATES_DEPTH: usize = 124
+```
+
+The deepest that alternatives (`{a,b}`) which write something may nest in a glob. globset writes each as two nested
+levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep. A group whose
+branches write nothing (`{}`, `{,}`) is left out of the expression, so it doesn't count. Every extractor SDK's port of
+the runner's scope globs holds the same limit, and the `scope-globs` conformance cases check it.
+
 ### `TOOLCHAIN_CACHES`
 
 ```rust
@@ -1027,6 +1038,18 @@ pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool
 Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either
 can't be resolved.
 
+### `programs::checkouts`
+
+```rust
+pub fn checkouts(git: &Path) -> Vec<PathBuf>
+```
+
+The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too):
+the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its
+superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), and the
+common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one). When
+`git`'s common directory is elsewhere, `git`'s own `config` and `worktrees` are read too: excluding more is safe.
+
 ### `programs::child_path`
 
 ```rust
@@ -1463,6 +1486,32 @@ pub fn run_with(summaries: Summaries, extractor: &str, collect: impl FnOnce(&Con
 
 `run`, its failure's summary as `summaries` says: `Summaries::Messages` designates the error's messages for
 output, and you then keep them free of tool output and secrets.
+
+### `runner_globs::glob`
+
+```rust
+pub fn glob(glob: &str) -> Result<Glob>
+```
+
+`glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than
+`MAX_ALTERNATES_DEPTH`, or its regular expression nests deeper than globset's regex parser takes.
+
+### `runner_globs::matcher`
+
+```rust
+pub fn matcher(glob: &str) -> Option<GlobMatcher>
+```
+
+`glob` as a matcher, or `None` when `glob` can't build it.
+
+### `runner_globs::or_literal`
+
+```rust
+pub fn or_literal(glob: &str) -> Result<Glob>
+```
+
+`glob` as `glob` builds it, else, when it nests too deep, the path it names, which only that path matches. A glob
+that doesn't parse is still an error.
 
 ### `schema::api::class`
 
@@ -2079,6 +2128,7 @@ programs that program runs by name, each found by the same rules (`confine`).
 |---|---|---|
 | `admissible` | `pub fn admissible(file: &Path, excluded: &[&Path]) -> bool` | Whether `file`, found earlier, is still one a process without trust would start outside `excluded` (`search`): an absolute path to a file Rust would start as it is, whose location is outside `excluded`. |
 | `beyond` | `pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool` | Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either can't be resolved. |
+| `checkouts` | `pub fn checkouts(git: &Path) -> Vec<PathBuf>` | The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too): the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one). When `git`'s common directory is elsewhere, `git`'s own `config` and `worktrees` are read too: excluding more is safe. |
 | `child_path` | `pub fn child_path(environment: &BTreeMap<String, String>, programs: &[&str], excluded: &[&Path], windows: bool) -> Result<ChildPath>` | What a child given `environment` searches for programs it runs by name: the absolute directories of its search path (`super::path_of`) outside `excluded` (`kept_directories`), those holding `programs` first, each found there as `search` finds it (on `windows` only as an `.exe`), all in the search path's order. A program not found has no directory of its own first. Fails when, from those directories, another file of a program's name would run first, as the child's lookup finds one: on `windows` its name with `.com` or `.exe`, a link or a directory too, since Node tries `.com` before `.exe`; elsewhere an executable one, such as a link into the repository beside another program. |
 | `ChildPath` | `pub struct ChildPath { .. }` | The search path a child program runs with: the variable's name and value, and the file each program it runs by name was found as. |
 | `confine` | `pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, programs: &[&str]) -> Result<ChildPath>` | Gives `environment`, which a bridge starts its program (or that program's version probe) with, the search path that program runs `programs` and anything else by name from (`child_path`), outside the examined repository (`repository_directories`), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names `GIT`, fails unless Git was found, as the program's SDK would fail without it. |
@@ -2153,6 +2203,28 @@ A path an input names is a literal, and an input's globs are the SDK's (`crate::
 | `path` | `pub fn path(inputs: &Value, name: &str) -> Option<String>` | The path the input `name` names, as a hint naming exactly it (`literal`). |
 | `under` | `pub fn under(directory: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within `directory`, a path relative to the project already escaped as a hint (`literal`, `path`, `parent` of either): the patterns themselves for the project (`.` or empty). |
 | `under_input` | `pub fn under_input(inputs: &Value, name: &str, patterns: &[&str]) -> Vec<String>` | `patterns` within the directory the input `name` names, the project itself when `inputs` doesn't set it. |
+
+### `runner_globs`
+
+```rust
+pub mod runner_globs
+```
+
+The runner's globs built from what a repository writes (a definition's scope, build outputs, prepare keys, relevance
+hints and configuration globs, and the `repository.declaredScope` a request carries): the `globset` crate with
+`literal_separator`, `*` and `?` within a path segment and `**` across them.
+
+globset writes a glob as a regular expression, and when that expression nests deeper than its regex parser takes,
+it panics as it compiles a single glob's matcher, rather than failing (globset 0.4.21). So these check a glob before
+globset compiles it: `glob` and `matcher` refuse one that nests too deep, and `or_literal` takes it as the path
+it names, which only that path matches.
+
+| Member | Signature | Description |
+|---|---|---|
+| `glob` | `pub fn glob(glob: &str) -> Result<Glob>` | `glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than `MAX_ALTERNATES_DEPTH`, or its regular expression nests deeper than globset's regex parser takes. |
+| `matcher` | `pub fn matcher(glob: &str) -> Option<GlobMatcher>` | `glob` as a matcher, or `None` when `glob` can't build it. |
+| `MAX_ALTERNATES_DEPTH` | `pub const MAX_ALTERNATES_DEPTH: usize = 124` | The deepest that alternatives (`{a,b}`) which write something may nest in a glob. globset writes each as two nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep. A group whose branches write nothing (`{}`, `{,}`) is left out of the expression, so it doesn't count. Every extractor SDK's port of the runner's scope globs holds the same limit, and the `scope-globs` conformance cases check it. |
+| `or_literal` | `pub fn or_literal(glob: &str) -> Result<Glob>` | `glob` as `glob` builds it, else, when it nests too deep, the path it names, which only that path matches. A glob that doesn't parse is still an error. |
 
 ### `schema`
 

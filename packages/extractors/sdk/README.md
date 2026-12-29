@@ -184,21 +184,24 @@ example with tests.
   and the ones you exclude (the repository, the directory it runs in), returns
   an absolute path, and on Windows tries a bare name's extensions in a pinned
   order; `programs::enclosing_checkout` says where the checkout a directory is
-  in begins, as Git finds it; `programs::path_of` reads the `PATH` a child
-  process sees, however Windows spells it. The SDK finds the Git it reads the
-  revision with, and the tools `cx.tool` runs, this way. `programs::confine`
-  gives the environment of a program a bridge starts without `--trust` (a
-  built-in in another language, and its version probe) a `PATH` of only the
-  absolute directories outside the repository
-  (`programs::repository_directories`), with those of the programs that program
-  runs by name, such as its SDK's `git`, first, and fails when another file of
-  such a name would run first; `programs::child_path` is the same rule for an
-  environment and the directories you exclude.
+  in begins, as Git finds it, and `programs::checkouts` lists a Git directory's
+  checkouts, each of which `search` keeps out with an excluded checkout;
+  `programs::path_of` reads the `PATH` a child process sees, however Windows
+  spells it. The SDK finds the Git it reads the revision with, and the tools
+  `cx.tool` runs, this way. `programs::confine` gives the environment of a
+  program a bridge starts without `--trust` (a built-in in another language, and
+  its version probe) a `PATH` of only the absolute directories outside the
+  repository (`programs::repository_directories`), with those of the programs
+  that program runs by name, such as its SDK's `git`, first, and fails when
+  another file of such a name would run first; `programs::child_path` is the
+  same rule for an environment and the directories you exclude.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, `testing::git_objects` a request
-  that reads a commit from Git objects, and `golden` compares JSON with a golden
-  file. `Context::with_tools`, `with_environment` and `with_files` substitute
-  tools, variables and files.
+  that reads a commit from Git objects, `testing::skip_without` skips a test
+  that needs a toolchain or fails it where `PROJECTIONS_REQUIRE_TOOLCHAINS`
+  names one, and `golden` compares JSON with a golden file.
+  `Context::with_tools`, `with_environment` and `with_files` substitute tools,
+  variables and files.
 
 `Descriptor`, `Trust`, `Access` and `Determinism` describe a built-in extractor
 in the `projections catalog`; other extractors don't need them.

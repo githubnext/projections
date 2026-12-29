@@ -73,11 +73,21 @@ module GitHubNext
 
         # How long, in seconds, one of an application's own `plural` or `singular` rules may take to match one word.
         # ActiveSupport's rules match in microseconds, and the Rust reader's regular expressions in linear time; a rule
-        # that takes longer backtracks without end, so it is unread from then on rather than stall the extraction.
+        # that takes longer backtracks without end, so the extraction fails, naming it, rather than stall or publish
+        # names another rule gave in its place.
         RULE_TIMEOUT = 0.1
 
-        # The application rules it couldn't read, as written: those it doesn't read, and those that took longer than
-        # `RULE_TIMEOUT` to match a word, from then on.
+        # An application's rule that took longer than `RULE_TIMEOUT` to match a word: `rule`, as written.
+        class TooSlowError < StandardError
+          attr_reader :rule
+
+          def initialize(rule)
+            @rule = rule
+            super("Inflection rule takes too long to match a word: #{rule}")
+          end
+        end
+
+        # The application rules it couldn't read, as written.
         attr_reader :unread
 
         def initialize
@@ -109,13 +119,6 @@ module GitHubNext
         # Adds an uncountable word.
         def uncountable(word)
           @uncountables << word.downcase
-          self
-        end
-
-        # Calls the block with each rule, as written, that becomes unread after `read`: one that took longer than
-        # `RULE_TIMEOUT` to match a word. Answers the inflections.
-        def on_unread(&block)
-          @on_unread = block
           self
         end
 
@@ -210,29 +213,14 @@ module GitHubNext
             return "#{match.pre_match}#{replaced}#{match.post_match}"
           end
           word
-        ensure
-          forget_timed_out(rules)
         end
 
-        # `pattern`'s match of `word`, or nil; nil too when the application's rule `text` takes longer than
-        # `RULE_TIMEOUT`, which is then forgotten.
+        # `pattern`'s match of `word`, or nil; a `TooSlowError` when the application's rule `text` takes longer than
+        # `RULE_TIMEOUT`.
         def matched(pattern, word, text)
           pattern.match(word)
         rescue Regexp::TimeoutError
-          (@timed_out ||= []) << [pattern, text]
-          nil
-        end
-
-        # Each rule of `rules` that timed out, removed and unread from then on.
-        def forget_timed_out(rules)
-          return unless @timed_out
-
-          @timed_out.each do |pattern, text|
-            rules.reject! { |candidate, _| candidate.equal?(pattern) }
-            @unread << text
-            @on_unread&.call(text)
-          end
-          @timed_out = nil
+          raise TooSlowError, text
         end
 
         def read_rule(statement, param)

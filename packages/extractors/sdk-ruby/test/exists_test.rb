@@ -82,6 +82,14 @@ class ExistsTest < Minitest::Test
 
   # Within an expanded scope, a path only a glob the definition declares holds is absent at a revision whose files
   # lack it (a comparison's base before the file was added), as the Rust SDK's `subject_exists` finds it.
+  # A name the file system can't hold, such as `**/config/routes.rb` on Windows, where `*` isn't allowed: no file has it.
+  def test_a_name_the_file_system_refuses_is_absent
+    require "minitest/mock"
+    refuse = ->(path) { path.include?("*") ? raise(Errno::EINVAL, path) : File::Stat.new(path) }
+
+    File.stub(:lstat, refuse) { refute request.exists?("**/config/routes.rb") }
+  end
+
   def test_a_path_only_a_declared_glob_holds_is_absent
     declared = request("scope" => [".projections-scope-matches-nothing"], "declaredScope" => ["**/config/routes.rb"])
     refute declared.exists?("../shared/config/routes.rb")

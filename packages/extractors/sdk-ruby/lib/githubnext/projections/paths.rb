@@ -120,7 +120,8 @@ module GitHubNext
 
       def entry(path, relative, given, allow_missing)
         File.lstat(path)
-      rescue Errno::ENOENT
+      rescue Errno::ENOENT, Errno::EINVAL
+        # EINVAL: a name the file system can't hold, such as one with `*` on Windows, which no file has.
         return nil if allow_missing
 
         raise ExtractorInputError.new("Cannot access extractor input #{relative}", given)

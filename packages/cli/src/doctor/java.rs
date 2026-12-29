@@ -2,7 +2,7 @@
 //! built-in finds it ([`java`]), 17 or newer. This asks that `java` only for its version, and never one inside the
 //! checkout. A `java` missing from `PATH` altogether is reported as a missing program.
 
-use projections_extractor_catalog::candidacy::jpa_schema_java as java;
+use projections_extractor_catalog::candidacy::{jpa_schema_java as java, jpa_schema_path};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -23,8 +23,15 @@ pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<St
     unmet(root, project, definition, path.as_deref(), feature)
 }
 
-/// [`need`], with the search path `path`, and `version` asking a `java` for its feature release.
-fn unmet(root: &Path, project: &Path, definition: &Value, path: Option<&str>, version: impl Fn(&Path) -> Option<u32>) -> Option<String> {
+/// [`need`], with the search path `path`, and `version` asking a `java` for its feature release, with the `PATH` it
+/// runs with: the built-in's, without the repository's directories.
+fn unmet(
+    root: &Path,
+    project: &Path,
+    definition: &Value,
+    path: Option<&str>,
+    version: impl Fn(&Path, Option<&str>) -> Option<u32>,
+) -> Option<String> {
     if definition["extractor"] != EXTRACTOR || definition["inputs"].get("snapshot").is_some() {
         return None;
     }
@@ -39,7 +46,8 @@ fn unmet(root: &Path, project: &Path, definition: &Value, path: Option<&str>, ve
             ));
         }
     };
-    match version(&found) {
+    let given = path.and_then(|path| jpa_schema_path(path, &directories));
+    match version(&found, given.as_deref()) {
         Some(feature) if feature >= MINIMUM => None,
         Some(feature) => Some(format!(
             "{EXTRACTOR} runs its program with Java {MINIMUM} or newer, but {} is Java {feature}; {INSTALL}",
@@ -54,14 +62,16 @@ fn unmet(root: &Path, project: &Path, definition: &Value, path: Option<&str>, ve
 
 /// The feature release `java` reports (`17` for `openjdk version "17.0.2"`, `8` for `"1.8.0_402"`), or `None` when it
 /// doesn't run, as macOS's `/usr/bin/java` doesn't without a Java installed. It runs outside the checkout, with only
-/// `PATH` and the system root, so no option of the user's reaches it.
-fn feature(java: &Path) -> Option<u32> {
+/// `path` (the built-in's, without the repository's directories, so a launcher script never finds a program the
+/// repository holds) and the system root, so no option of the user's reaches it.
+fn feature(java: &Path, path: Option<&str>) -> Option<u32> {
     let mut command = Command::new(java);
     command.arg("-version").env_clear().current_dir(std::env::temp_dir());
-    for name in ["PATH", "SystemRoot"] {
-        if let Ok(value) = std::env::var(name) {
-            command.env(name, value);
-        }
+    if let Some(path) = path {
+        command.env("PATH", path);
+    }
+    if let Ok(root) = std::env::var("SystemRoot") {
+        command.env("SystemRoot", root);
     }
     let output = command.output().ok().filter(|output| output.status.success())?;
     // A JVM writes it to stderr; a wrapper may write it to stdout.
@@ -117,27 +127,35 @@ mod tests {
         let both = std::env::join_paths([&checkout_bin, &tools.path().to_path_buf()]).unwrap();
         let both = both.to_str();
         // The machine's Java, outside the checkout, is the one asked.
-        let asked = |java: &Path| {
+        let asked = |java: &Path, given: Option<&str>| {
+            // It runs with the built-in's PATH: the checkout's directory is left out.
+            assert!(!given.unwrap_or_default().contains(checkout_bin.to_str().unwrap()), "{given:?}");
             assert!(!java.starts_with(checkout.path()), "{}", java.display());
             Some(11)
         };
         let found = unmet(checkout.path(), checkout.path(), &schema, both, asked).unwrap();
         assert!(found.contains("is Java 11"), "{found}");
-        assert_eq!(unmet(checkout.path(), checkout.path(), &schema, both, |_| Some(21)), None);
+        assert_eq!(unmet(checkout.path(), checkout.path(), &schema, both, |_, _| Some(21)), None);
         assert!(
-            unmet(checkout.path(), checkout.path(), &schema, both, |_| None)
+            unmet(checkout.path(), checkout.path(), &schema, both, |_, _| None)
                 .unwrap()
                 .contains("doesn't run")
         );
         // Only inside the checkout, it never runs.
         let only = checkout_bin.to_str();
-        let found = unmet(checkout.path(), checkout.path(), &schema, only, |_| unreachable!("never asked")).unwrap();
+        let found = unmet(checkout.path(), checkout.path(), &schema, only, |_, _| unreachable!("never asked")).unwrap();
         assert!(found.contains("inside the repository"), "{found}");
         // A snapshot runs no Java, and other extractors need none.
         let snapshot = json!({"extractor": "jpa-schema", "inputs": {"snapshot": "schema.json"}});
-        assert_eq!(unmet(checkout.path(), checkout.path(), &snapshot, only, |_| None), None);
+        assert_eq!(unmet(checkout.path(), checkout.path(), &snapshot, only, |_, _| None), None);
         assert_eq!(
-            unmet(checkout.path(), checkout.path(), &json!({"extractor": "spring-di"}), only, |_| None),
+            unmet(
+                checkout.path(),
+                checkout.path(),
+                &json!({"extractor": "spring-di"}),
+                only,
+                |_, _| None
+            ),
             None
         );
     }

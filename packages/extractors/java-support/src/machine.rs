@@ -70,15 +70,18 @@ fn isolated(cx: &Context, repository: &Repository) -> (BTreeMap<String, String>,
     // Windows spells it `Path`, as it was received: one `PATH`, which the program's lookups read.
     let name = environment.keys().find(|name| name.eq_ignore_ascii_case("PATH")).cloned();
     let path = name.and_then(|name| environment.remove(&name));
-    if let Some(path) = &path {
-        let kept: Vec<PathBuf> = std::env::split_paths(path)
-            .filter(|directory| directory.is_absolute() && !inside(directory, repository) && !runs_into(directory, repository))
-            .collect();
-        if let Ok(kept) = std::env::join_paths(kept) {
-            environment.insert("PATH".into(), kept.to_string_lossy().into_owned());
-        }
+    if let Some(kept) = path.as_deref().and_then(|path| outside(path, repository)) {
+        environment.insert("PATH".into(), kept);
     }
     (environment, path)
+}
+
+/// `path` with only its absolute directories outside `repository`, and none whose `git` links into it.
+fn outside(path: &str, repository: &Repository) -> Option<String> {
+    let kept: Vec<PathBuf> = std::env::split_paths(path)
+        .filter(|directory| directory.is_absolute() && !inside(directory, repository) && !runs_into(directory, repository))
+        .collect();
+    std::env::join_paths(kept).ok().map(|kept| kept.to_string_lossy().into_owned())
 }
 
 /// Whether `directory` holds a `git` that is the repository's: one linking into it, which the Java SDK would start to
@@ -146,6 +149,12 @@ fn repositories(cx: &Context) -> Repository {
 /// repository holds.
 pub fn machine_java(path: Option<&str>, directories: &[PathBuf]) -> Result<PathBuf> {
     resolve(JAVA, path, &Repository::of(directories.to_vec(), None))
+}
+
+/// The `PATH` [`run_machine_program`] gives its `java`, from `path`, for a checkout at `directories`: so whatever asks
+/// that `java` its version runs it as the built-in does, with nothing the repository holds on its `PATH`.
+pub fn machine_path(path: &str, directories: &[PathBuf]) -> Option<String> {
+    outside(path, &Repository::of(directories.to_vec(), None))
 }
 
 /// What holds the examined repository: directories, canonical, and its common Git directory, canonical, when the

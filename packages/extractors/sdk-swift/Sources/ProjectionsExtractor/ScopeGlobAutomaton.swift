@@ -49,19 +49,12 @@ extension ScopeGlob {
             return next
         }
 
-        /// Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
-        private static func empty(_ tokens: [Token]) -> Bool {
-            tokens.allSatisfy { token in
-                guard case .alternates(let branches) = token else { return false }
-                return branches.allSatisfy(empty)
-            }
-        }
-
         private mutating func token(_ token: Token, _ following: Int) -> Int {
             switch token {
-            case .alternates(let branches):
+            case .alternates(let branches, _):
                 var starts: [Int] = []
-                for branch in branches where !Automaton.empty(branch) {
+                // A branch that writes nothing is left out, as globset leaves it out.
+                for branch in branches where !branch.allSatisfy(\.isEmpty) {
                     starts.append(sequence(branch, following))
                 }
                 return starts.isEmpty ? following : add(nil, starts)

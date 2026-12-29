@@ -30,8 +30,12 @@ final class RouteRequests
     public static function extract(string $root, array $inputs = [], ?callable $compose = null): \stdClass
     {
         $request = Requests::for($root, $inputs);
-
-        return $request->finish(LaravelRoutes::extract($request, $compose ?? LaravelRoutes::defaults(...)));
+        try {
+            return $request->finish(LaravelRoutes::extract($request, $compose ?? LaravelRoutes::defaults(...)));
+        } finally {
+            // The listing `Requests::for` wrote for the request, which nothing reads after it.
+            @unlink($request->message()->repository->files->file);
+        }
     }
 
     /**

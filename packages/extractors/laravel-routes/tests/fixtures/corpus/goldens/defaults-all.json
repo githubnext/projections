@@ -1,0 +1,168 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "a"
+        ],
+        "role": "global",
+        "signature": "a"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "app/Http/Kernel.php"
+        }
+      ],
+      "id": "middleware:global",
+      "kind": "middleware",
+      "label": "global"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "X",
+        "conditions": [],
+        "controller": "X",
+        "domain": null,
+        "method": null,
+        "middleware": [
+          "web"
+        ],
+        "name": null,
+        "options": [],
+        "path": "/",
+        "signature": "X middleware [web]",
+        "uri": "/",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/web.php"
+        }
+      ],
+      "id": "route:/ GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "X",
+        "conditions": [],
+        "controller": "X",
+        "domain": null,
+        "method": null,
+        "middleware": [],
+        "name": null,
+        "options": [],
+        "path": "/admin",
+        "signature": "X",
+        "uri": "admin",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/admin.php"
+        }
+      ],
+      "id": "route:/admin GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /admin"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "X",
+        "conditions": [],
+        "controller": "X",
+        "domain": null,
+        "method": null,
+        "middleware": [
+          "api"
+        ],
+        "name": null,
+        "options": [],
+        "path": "/api/user",
+        "signature": "X middleware [api]",
+        "uri": "api/user",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/api.php"
+        }
+      ],
+      "id": "route:/api/user GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /api/user"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "files": [
+          {
+            "file": "routes/web.php",
+            "registered": true
+          },
+          {
+            "file": "routes/api.php",
+            "registered": true
+          },
+          {
+            "file": "routes/admin.php",
+            "registered": false
+          }
+        ],
+        "path": "",
+        "registration": "Laravel's default route files"
+      }
+    ],
+    "authority": "Laravel route files, evaluated statically by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The routes the application's route files declare, read statically: routes a package registers (Auth::routes(), Fortify, Folio pages, broadcasting) and routes built from computed values are listed as unresolved, not expanded (a route's computed modifier is marked on it); a foreach over a literal list and a class constant declared as a literal are read.",
+      "The route files read are those bootstrap/app.php's withRouting or a RouteServiceProvider registers, under their middleware group and prefix (Laravel's web and api defaults when neither is found); other files in routes/ (but console.php and channels.php) are read without a group's attributes and listed in metadata.applications as unregistered.",
+      "Conditions such as `if (app()->environment('local'))` are recorded as written, not evaluated: a route under one is listed with it.",
+      "Middleware is listed as declared (group names, aliases and classes), not expanded into the members of Laravel's default web and api groups; the changes bootstrap/app.php's withMiddleware or app/Http/Kernel.php makes to them are their own entities.",
+      "Routes are listed by path, not in the order Laravel matches them; Route::resourceVerbs, model bindings and implicit enum bindings aren't read."
+    ],
+    "unresolved": 0
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

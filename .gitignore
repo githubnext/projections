@@ -21,3 +21,6 @@ __pycache__/
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/design-projection-animation/
+# laravel-routes' differential corpus: a monorepo whose node_modules and vendor applications are among its cases.
+!packages/extractors/laravel-routes/tests/fixtures/corpus/apps/mono/node_modules/
+!packages/extractors/laravel-routes/tests/fixtures/corpus/apps/mono/vendor/pkg/

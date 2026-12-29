@@ -9,7 +9,6 @@ use GitHubNext\Projections\Laravel\Macro;
 use GitHubNext\Projections\Laravel\MacroCall;
 use GitHubNext\Projections\Laravel\Php\Expr;
 use GitHubNext\Projections\Laravel\Php\Link;
-use GitHubNext\Projections\Laravel\Php\Parser;
 use GitHubNext\Projections\Laravel\Php\SyntaxException;
 use GitHubNext\Projections\Laravel\Routes\Group;
 
@@ -47,7 +46,7 @@ trait Expansion
             return;
         }
         try {
-            $statements = Parser::parse($source, $env->path);
+            $statements = Source::parse($source, $env->path, "The PHP the `{$link->name}` macro expands to at {$env->path}:{$expr->line}");
         } catch (SyntaxException $error) {
             $this->unresolved($env, $expr, "its macro's PHP Projections can't read: {$error->getMessage()}", $group);
 

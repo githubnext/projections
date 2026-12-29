@@ -14,7 +14,6 @@ use GitHubNext\Projections\Laravel\Php\Literal;
 use GitHubNext\Projections\Laravel\Php\LiteralKind;
 use GitHubNext\Projections\Laravel\Php\MemberKind;
 use GitHubNext\Projections\Laravel\Php\Names;
-use GitHubNext\Projections\Laravel\Php\Parser;
 use GitHubNext\Projections\Laravel\Php\Scope;
 use GitHubNext\Projections\Laravel\Php\Stmt;
 use GitHubNext\Projections\Laravel\Php\StmtKind;
@@ -304,7 +303,7 @@ final class Router
             return;
         }
         try {
-            $statements = Parser::parse($source, $path);
+            $statements = Source::parse($source, $path);
         } catch (SyntaxException $error) {
             $fail("PHP Projections can't read: {$error->getMessage()}");
 

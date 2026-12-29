@@ -1,0 +1,874 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "append App\\Http\\Middleware\\A",
+          "prepend B",
+          "remove C",
+          "replace D with E"
+        ],
+        "role": "group",
+        "signature": "append App\\Http\\Middleware\\A, prepend B, remove C, replace D with E"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 23
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:group:web",
+      "kind": "middleware",
+      "label": "web"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "append P1",
+          "prepend P2",
+          "replace X with Y",
+          "replace Z with W"
+        ],
+        "role": "group",
+        "signature": "append P1, prepend P2, replace X with Y, replace Z with W"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 24
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:group:api",
+      "kind": "middleware",
+      "label": "api"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "a",
+          "b",
+          "append c",
+          "prepend d",
+          "remove a"
+        ],
+        "role": "group",
+        "signature": "a, b, append c, prepend d, remove a"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 26
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:group:custom",
+      "kind": "middleware",
+      "label": "custom"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "App\\Al"
+        ],
+        "role": "alias",
+        "signature": "App\\Al"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 31
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:alias:al",
+      "kind": "middleware",
+      "label": "al"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "App\\Al2"
+        ],
+        "role": "alias",
+        "signature": "App\\Al2"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 31
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:alias:al2",
+      "kind": "middleware",
+      "label": "al2"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "append App\\Global",
+          "prepend G1",
+          "prepend G2",
+          "remove G3",
+          "use G4"
+        ],
+        "role": "global",
+        "signature": "append App\\Global, prepend G1, prepend G2, remove G3, use G4"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 33
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:global",
+      "kind": "middleware",
+      "label": "global"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "except: ['stripe/*', 'hooks/*']"
+        ],
+        "role": "setting",
+        "signature": "except: ['stripe/*', 'hooks/*']"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 38
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:setting:validateCsrfTokens",
+      "kind": "middleware",
+      "label": "validateCsrfTokens"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          ""
+        ],
+        "role": "setting",
+        "signature": ""
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 39
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:setting:statefulApi",
+      "kind": "middleware",
+      "label": "statefulApi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "at: '*', headers: Request::HEADER_X_FORWARDED_FOR"
+        ],
+        "role": "setting",
+        "signature": "at: '*', headers: Request::HEADER_X_FORWARDED_FOR"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 40
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:setting:trustProxies",
+      "kind": "middleware",
+      "label": "trustProxies"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "'60,1', redis: true"
+        ],
+        "role": "setting",
+        "signature": "'60,1', redis: true"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 41
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:setting:throttleApi",
+      "kind": "middleware",
+      "label": "throttleApi"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "entries": [
+          "except: ['a']"
+        ],
+        "role": "setting",
+        "signature": "except: ['a']"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 41
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "middleware:setting:encryptCookies",
+      "kind": "middleware",
+      "label": "encryptCookies"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "X",
+        "conditions": [],
+        "controller": "X",
+        "domain": null,
+        "method": null,
+        "middleware": [
+          "web"
+        ],
+        "name": null,
+        "options": [],
+        "path": "/",
+        "signature": "X middleware [web]",
+        "uri": "/",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/web.php"
+        }
+      ],
+      "id": "route:/ GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "ThingController@index",
+        "conditions": [],
+        "controller": "ThingController",
+        "domain": null,
+        "method": "index",
+        "middleware": [
+          "api"
+        ],
+        "name": "things.index",
+        "options": [],
+        "path": "/api/v1/things",
+        "signature": "ThingController@index as things.index middleware [api]",
+        "uri": "api/v1/things",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/api.php"
+        }
+      ],
+      "id": "route:/api/v1/things GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /api/v1/things"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "ThingController@store",
+        "conditions": [],
+        "controller": "ThingController",
+        "domain": null,
+        "method": "store",
+        "middleware": [
+          "api"
+        ],
+        "name": "things.store",
+        "options": [],
+        "path": "/api/v1/things",
+        "signature": "ThingController@store as things.store middleware [api]",
+        "uri": "api/v1/things",
+        "verbs": [
+          "POST"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/api.php"
+        }
+      ],
+      "id": "route:/api/v1/things POST",
+      "kind": "route",
+      "label": "POST /api/v1/things"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "ThingController@destroy",
+        "conditions": [],
+        "controller": "ThingController",
+        "domain": null,
+        "method": "destroy",
+        "middleware": [
+          "api"
+        ],
+        "name": "things.destroy",
+        "options": [],
+        "path": "/api/v1/things/{thing}",
+        "signature": "ThingController@destroy as things.destroy middleware [api]",
+        "uri": "api/v1/things/{thing}",
+        "verbs": [
+          "DELETE"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/api.php"
+        }
+      ],
+      "id": "route:/api/v1/things/{thing} DELETE",
+      "kind": "route",
+      "label": "DELETE /api/v1/things/{thing}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "ThingController@show",
+        "conditions": [],
+        "controller": "ThingController",
+        "domain": null,
+        "method": "show",
+        "middleware": [
+          "api"
+        ],
+        "name": "things.show",
+        "options": [],
+        "path": "/api/v1/things/{thing}",
+        "signature": "ThingController@show as things.show middleware [api]",
+        "uri": "api/v1/things/{thing}",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/api.php"
+        }
+      ],
+      "id": "route:/api/v1/things/{thing} GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /api/v1/things/{thing}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "ThingController@update",
+        "conditions": [],
+        "controller": "ThingController",
+        "domain": null,
+        "method": "update",
+        "middleware": [
+          "api"
+        ],
+        "name": "things.update",
+        "options": [],
+        "path": "/api/v1/things/{thing}",
+        "signature": "ThingController@update as things.update middleware [api]",
+        "uri": "api/v1/things/{thing}",
+        "verbs": [
+          "PUT",
+          "PATCH"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/api.php"
+        }
+      ],
+      "id": "route:/api/v1/things/{thing} PUT|PATCH",
+      "kind": "route",
+      "label": "PUT|PATCH /api/v1/things/{thing}"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "B",
+        "conditions": [],
+        "controller": "B",
+        "domain": null,
+        "method": null,
+        "middleware": [
+          "web"
+        ],
+        "name": null,
+        "options": [],
+        "path": "/dup",
+        "signature": "B middleware [web]",
+        "uri": "dup",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 3
+          },
+          "source": "routes/web2.php"
+        }
+      ],
+      "id": "route:/dup GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /dup"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "StripeController",
+        "conditions": [],
+        "controller": "StripeController",
+        "domain": null,
+        "method": null,
+        "middleware": [
+          "webhooks"
+        ],
+        "name": null,
+        "options": [],
+        "path": "/hooks/stripe",
+        "signature": "StripeController middleware [webhooks]",
+        "uri": "hooks/stripe",
+        "verbs": [
+          "POST"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/hooks.php"
+        }
+      ],
+      "id": "route:/hooks/stripe POST",
+      "kind": "route",
+      "label": "POST /hooks/stripe"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "X",
+        "conditions": [],
+        "controller": "X",
+        "domain": null,
+        "method": null,
+        "middleware": [],
+        "name": null,
+        "options": [],
+        "path": "/orphan",
+        "signature": "X",
+        "uri": "orphan",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/orphan.php"
+        }
+      ],
+      "id": "route:/orphan GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /orphan"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "X",
+        "conditions": [],
+        "controller": "X",
+        "domain": null,
+        "method": null,
+        "middleware": [],
+        "name": null,
+        "options": [],
+        "path": "/then",
+        "signature": "X",
+        "uri": "then",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 19
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "route:/then GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /then"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "X",
+        "conditions": [],
+        "controller": "X",
+        "domain": null,
+        "method": null,
+        "middleware": [
+          "web"
+        ],
+        "name": null,
+        "options": [],
+        "path": "/two",
+        "signature": "X middleware [web]",
+        "uri": "two",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 2
+          },
+          "source": "routes/web2.php"
+        }
+      ],
+      "id": "route:/two GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /two"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "action": "health check",
+        "conditions": [],
+        "controller": null,
+        "domain": null,
+        "method": null,
+        "middleware": [],
+        "name": null,
+        "options": [],
+        "path": "/up",
+        "signature": "health check",
+        "uri": "up",
+        "verbs": [
+          "GET",
+          "HEAD"
+        ],
+        "where": {},
+        "withoutMiddleware": []
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 15
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "route:/up GET|HEAD",
+      "kind": "route",
+      "label": "GET|HEAD /up"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "Folio's page routes aren't expanded",
+        "signature": "Folio's page routes aren't expanded",
+        "text": "__DIR__.'/../resources/views/pages'"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 14
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "unresolved:bootstrap/app.php:__DIR__.'/../resources/views/pages'",
+      "kind": "unresolved",
+      "label": "__DIR__.'/../resources/views/pages'"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "broadcasting's channel authorization route isn't expanded",
+        "signature": "broadcasting's channel authorization route isn't expanded",
+        "text": "__DIR__.'/../routes/channels.php'"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 13
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "unresolved:bootstrap/app.php:__DIR__.'/../routes/channels.php'",
+      "kind": "unresolved",
+      "label": "__DIR__.'/../routes/channels.php'"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "the middleware group is computed",
+        "signature": "the middleware group is computed",
+        "text": "$middleware->group($name, ['x'])"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 30
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "unresolved:bootstrap/app.php:$middleware->group($name, ['x'])",
+      "kind": "unresolved",
+      "label": "$middleware->group($name, ['x'])"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "the aliases are computed",
+        "signature": "the aliases are computed",
+        "text": "$middleware->alias($computed)"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 32
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "unresolved:bootstrap/app.php:$middleware->alias($computed)",
+      "kind": "unresolved",
+      "label": "$middleware->alias($computed)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "the middleware is computed",
+        "signature": "the middleware is computed",
+        "text": "$middleware->append($computed)"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 37
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "unresolved:bootstrap/app.php:$middleware->append($computed)",
+      "kind": "unresolved",
+      "label": "$middleware->append($computed)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "the middleware is computed",
+        "signature": "the middleware is computed",
+        "text": "$middleware->web(append: $computed)"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 42
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "unresolved:bootstrap/app.php:$middleware->web(append: $computed)",
+      "kind": "unresolved",
+      "label": "$middleware->web(append: $computed)"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "conditions": [],
+        "reason": "not a middleware configuration",
+        "signature": "not a middleware configuration",
+        "text": "$other->append('x')"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-routes",
+          "location": {
+            "line": 43
+          },
+          "source": "bootstrap/app.php"
+        }
+      ],
+      "id": "unresolved:bootstrap/app.php:$other->append('x')",
+      "kind": "unresolved",
+      "label": "$other->append('x')"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "files": [
+          {
+            "file": "routes/web.php",
+            "registered": true
+          },
+          {
+            "file": "routes/web2.php",
+            "registered": true
+          },
+          {
+            "file": "routes/api.php",
+            "registered": true
+          },
+          {
+            "file": "routes/hooks.php",
+            "registered": true
+          },
+          {
+            "file": "routes/orphan.php",
+            "registered": false
+          }
+        ],
+        "path": "",
+        "registration": "bootstrap/app.php"
+      }
+    ],
+    "authority": "Laravel route files, evaluated statically by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The routes the application's route files declare, read statically: routes a package registers (Auth::routes(), Fortify, Folio pages, broadcasting) and routes built from computed values are listed as unresolved, not expanded (a route's computed modifier is marked on it); a foreach over a literal list and a class constant declared as a literal are read.",
+      "The route files read are those bootstrap/app.php's withRouting or a RouteServiceProvider registers, under their middleware group and prefix (Laravel's web and api defaults when neither is found); other files in routes/ (but console.php and channels.php) are read without a group's attributes and listed in metadata.applications as unregistered.",
+      "Conditions such as `if (app()->environment('local'))` are recorded as written, not evaluated: a route under one is listed with it.",
+      "Middleware is listed as declared (group names, aliases and classes), not expanded into the members of Laravel's default web and api groups; the changes bootstrap/app.php's withMiddleware or app/Http/Kernel.php makes to them are their own entities.",
+      "Routes are listed by path, not in the order Laravel matches them; Route::resourceVerbs, model bindings and implicit enum bindings aren't read."
+    ],
+    "unresolved": 7
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [],
+  "schema": "api/v0"
+}

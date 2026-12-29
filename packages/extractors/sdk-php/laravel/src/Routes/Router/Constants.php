@@ -8,7 +8,6 @@ use GitHubNext\Projections\Laravel\Php\ClassNode;
 use GitHubNext\Projections\Laravel\Php\Literal;
 use GitHubNext\Projections\Laravel\Php\MemberKind;
 use GitHubNext\Projections\Laravel\Php\Names;
-use GitHubNext\Projections\Laravel\Php\Parser;
 use GitHubNext\Projections\Laravel\Php\Scope;
 use GitHubNext\Projections\Laravel\Php\Stmt;
 use GitHubNext\Projections\Laravel\Php\StmtKind;
@@ -140,7 +139,7 @@ trait Constants
     private static function declaredConstant(string $path, string $source, string $class, string $name): ?Literal
     {
         try {
-            $statements = Parser::parse($source, $path);
+            $statements = Source::parse($source, $path);
         } catch (SyntaxException) {
             return null;
         }

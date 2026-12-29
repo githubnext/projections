@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Tests;
 
+use GitHubNext\Projections\Extractor\Pipeline;
 use GitHubNext\Projections\Extractor\Tests\Assert;
+use GitHubNext\Projections\Laravel\Macro;
+use GitHubNext\Projections\Laravel\Macros;
 use GitHubNext\Projections\Laravel\Routes\Action;
 use GitHubNext\Projections\Laravel\Routes\Group;
+use GitHubNext\Projections\Laravel\Routes\LaravelRoutes;
+use GitHubNext\Projections\Laravel\Routes\Options;
 use GitHubNext\Projections\Laravel\Routes\Resource;
 use GitHubNext\Projections\Laravel\Routes\Resources;
 use GitHubNext\Projections\Laravel\Routes\Route;
@@ -73,16 +78,30 @@ final class RoutesTest
     }
 
     /**
-     * A route file cut off right after a loop's or `try`'s header, where the Rust reader panicked on an index out of
-     * bounds, fails the read stage with those words.
+     * A route file cut off right after a statement's header or keyword, where the Rust reader panicked, fails the read
+     * stage saying which file ends where. So does a registration, and the PHP a macro expands to.
      */
-    public function testARouteFileCutOffAfterAControlFlowHeaderFailsTheReadStage(): void
+    public function testAFileCutOffBeforeAStatementsBodyFailsTheReadStageSayingWhere(): void
     {
-        foreach (["foreach ([10 => 'a', 'b'] as \$i => \$v) ", 'for ($i = 0; $i < 3; $i++) ', 'try '] as $tail) {
-            $root = Requests::repository(['composer.json' => '{"require": {"laravel/framework": "^11.0"}}', 'routes/web.php' => "<?php\nRoute::get('/', X::class);\n{$tail}"]);
-            $error = Assert::throws(\GitHubNext\Projections\Extractor\StageFailedException::class, 'The stage `laravel-routes/read` failed', static fn () => RouteRequests::extract($root));
-            $cause = $error->getPrevious();
-            Assert::same([\OutOfBoundsException::class, true], [get_class($cause), str_starts_with($cause->getMessage(), 'index out of bounds: the len is ')], $tail);
+        $laravel = '{"require": {"laravel/framework": "^11.0"}}';
+        $cases = [
+            "foreach ([10 => 'a', 'b'] as \$i => \$v) " => 'routes/web.php ends after a `foreach` header, before its body',
+            'for ($i = 0; $i < 3; $i++) ' => 'routes/web.php ends after a `for` header, before its body',
+            'if (f(1, (2)))' => 'routes/web.php ends after an `if` header, before its body',
+            'try {} catch (E $e)' => 'routes/web.php ends after a `catch` header, before its body',
+            'try ' => 'routes/web.php ends after `try`, before its body',
+        ];
+        foreach ($cases as $tail => $failure) {
+            $root = Requests::repository(['composer.json' => $laravel, 'routes/web.php' => "<?php\nRoute::get('/', X::class);\n{$tail}"]);
+            Assert::same($failure, RouteRequests::failure($root), $tail);
         }
+        $root = Requests::repository(['composer.json' => $laravel, 'artisan' => '', 'bootstrap/app.php' => "<?php\nwhile (true)"]);
+        Assert::same('bootstrap/app.php ends after a `while` header, before its body', RouteRequests::failure($root));
+        $root = Requests::repository(['composer.json' => $laravel, 'routes/web.php' => "<?php\n\nRoute::cut();\n"]);
+        $cut = (new Macros())->define('cut', new Macro(static fn (): string => 'do'));
+        Assert::same(
+            'The PHP the `cut` macro expands to at routes/web.php:3 ends after `do`, before its body',
+            RouteRequests::failure($root, [], static fn (Options $options): Pipeline => LaravelRoutes::defaults($options)->replace(LaravelRoutes::STAGE_READ, LaravelRoutes::read($cut))),
+        );
     }
 }

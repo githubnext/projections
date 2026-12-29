@@ -9,7 +9,7 @@
 //! built-in writes.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -34,9 +34,6 @@ const VERSION_PROBE: [&str; 2] = ["-r", "echo PHP_MAJOR_VERSION, '.', PHP_MINOR_
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
 
-/// Git, which the PHP SDK runs by name to read a revision from Git objects.
-const GIT: &str = "git";
-
 /// A PHP built-in: what [`run`] runs, and what its extraction must be.
 pub struct Program {
     /// The built-in's ID, which names its program, `cmd/<id>/main.php`.
@@ -51,7 +48,8 @@ pub struct Program {
 
 /// The extraction `program` writes for the revision `cx` examines: its program run with the machine's PHP, the request
 /// on stdin, its warnings reported to `cx` and its failure report read as its failure. The environment is the
-/// extractor's, with the variables the definition grants as they are.
+/// extractor's, with the variables the definition grants as they are; its `PATH`, the version probe's too, holds only
+/// absolute directories outside the repository, the one of the Git the SDK runs by name first ([`programs::confine`]).
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let main = located(cx, program)?;
     // The program lists the revision's files as this context does, whoever made the request.
@@ -62,7 +60,11 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .directory()
         .filter(|directory| directory.is_dir())
         .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
-    let php = machine_php(cx, program.id, &directory)?;
+    // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
+    // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
+    let mut environment = cx.environment(&cx.granted()?);
+    programs::confine(cx, &mut environment, &[programs::GIT])?;
+    let php = machine_php(cx, program.id, &directory, &environment)?;
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -71,9 +73,6 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");
     }
-    let mut environment = cx.environment(&cx.granted()?);
-    let repositories = projections_extractor_python_support::repositories(cx);
-    with_machine_git(&mut environment, &repositories, cfg!(windows));
     let output = cx
         .tool(php.to_string_lossy())
         .args(OPTIONS)
@@ -125,10 +124,10 @@ fn located(cx: &Context, program: &Program) -> Result<PathBuf> {
     ))
 }
 
-/// The machine's PHP, at least [`MINIMUM_PHP`]: `php` on `PATH`, outside the examined repository.
-fn machine_php(cx: &Context, id: &str, directory: &Path) -> Result<PathBuf> {
-    let environment = cx.environment(&cx.granted()?);
-    let path = search_path(&environment, cfg!(windows));
+/// The machine's PHP, at least [`MINIMUM_PHP`]: `php` on `environment`'s `PATH`, outside the examined repository, asked
+/// its version with `environment`.
+fn machine_php(cx: &Context, id: &str, directory: &Path, environment: &std::collections::BTreeMap<String, String>) -> Result<PathBuf> {
+    let path = search_path(environment, cfg!(windows));
     let repositories = projections_extractor_python_support::repositories(cx);
     let (major, minor) = MINIMUM_PHP;
     let reason = match projections_extractor_python_support::resolve(PHP, path.as_deref(), &repositories) {
@@ -166,28 +165,6 @@ fn search_path(environment: &std::collections::BTreeMap<String, String>, windows
         .iter()
         .find(|(name, _)| name.as_str() == "PATH" || (windows && name.eq_ignore_ascii_case("PATH")))
         .map(|(_, value)| value.clone())
-}
-
-/// `environment` with the machine's Git first on its search path, the first `git` on it outside `repositories`, which
-/// the PHP SDK runs by name to read a revision from Git objects; with none, an empty search path, so a `git` the
-/// repository holds never runs in its place.
-fn with_machine_git(environment: &mut std::collections::BTreeMap<String, String>, repositories: &[PathBuf], windows: bool) {
-    let name = environment
-        .keys()
-        .find(|name| name.as_str() == "PATH" || (windows && name.eq_ignore_ascii_case("PATH")))
-        .cloned()
-        .unwrap_or_else(|| "PATH".to_owned());
-    let path = environment.get(&name).cloned();
-    let git = projections_extractor_python_support::resolve(GIT, path.as_deref(), repositories);
-    let directories = git.ok().and_then(|git| git.parent().map(Path::to_path_buf)).map(|directory| {
-        std::iter::once(directory)
-            .chain(path.iter().flat_map(std::env::split_paths))
-            .collect::<Vec<_>>()
-    });
-    let joined = directories
-        .and_then(|directories| std::env::join_paths(directories).ok())
-        .map(|joined| joined.to_string_lossy().into_owned());
-    environment.insert(name, joined.unwrap_or_default());
 }
 
 /// Major and minor version from what [`VERSION_PROBE`] prints (`8.3`).

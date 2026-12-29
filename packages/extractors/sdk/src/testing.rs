@@ -38,6 +38,38 @@ pub fn request(root: &Path, definition: Value, trusted: bool) -> Value {
     })
 }
 
+/// The request a runner sends for `definition` reading `checkout`'s files as a commit from Git objects
+/// (`repository.mode` `git-objects`), with no directory on disk: a new Git repository in `checkout` with its files
+/// staged, read from their tree. It runs the `git` on this process's `PATH`.
+///
+/// # Panics
+///
+/// When Git doesn't run or fails.
+pub fn git_objects(checkout: &Path, definition: Value, trusted: bool) -> Value {
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(checkout)
+            .output()
+            .expect("git runs");
+        assert!(output.status.success(), "git {args:?}: {output:?}");
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    };
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    let tree = git(&["write-tree"]);
+    json!({
+        "protocolVersion": 0,
+        "projection": {"id": definition["id"].as_str().unwrap_or("test"), "definition": definition},
+        "repository": {
+            "mode": "git-objects",
+            "git": {"directory": checkout.join(".git"), "tree": tree},
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
+        },
+        "capabilities": {"trusted": trusted, "network": false}
+    })
+}
+
 /// An untrusted context for the extractor named by `definition` examining
 /// `root`, with an empty environment and no tools: running one fails as a
 /// missing tool does.

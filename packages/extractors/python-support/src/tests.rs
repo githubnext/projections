@@ -73,7 +73,8 @@ impl Installed {
 /// Whether this machine has a Python new enough to run a program, as the built-ins need.
 fn python_here() -> bool {
     let installed = Installed::new("");
-    machine_python(&installed.context(vec![]), "echo", installed.scratch.path()).is_ok()
+    let cx = installed.context(vec![]);
+    machine_python(&cx, "echo", installed.scratch.path(), &cx.environment(&[])).is_ok()
 }
 
 #[test]
@@ -276,54 +277,6 @@ fn the_first_python_new_enough_runs_the_program() {
 }
 
 #[test]
-fn a_git_directorys_checkouts_are_its_superprojects_its_core_worktree_and_its_linked_worktrees() {
-    let scratch = tempfile::tempdir().unwrap();
-    let parent = scratch.path().join("parent");
-    // A submodule's Git directory, in its superproject's .git, names its own checkout as core.worktree.
-    let module = parent.join(".git/modules/child");
-    fs::create_dir_all(&module).unwrap();
-    fs::write(
-        module.join("config"),
-        "[core] # checkout settings\n\tbare = false\n\tworktree = ../../../child\n",
-    )
-    .unwrap();
-    // A linked worktree, whose path Git writes as it is, any bytes on Unix.
-    let linked = module.join("worktrees/linked");
-    fs::create_dir_all(&linked).unwrap();
-    #[cfg(unix)]
-    let elsewhere = {
-        use std::os::unix::ffi::OsStrExt;
-        scratch.path().join(std::ffi::OsStr::from_bytes(b"else\xffwhere"))
-    };
-    #[cfg(not(unix))]
-    let elsewhere = scratch.path().join("elsewhere");
-    let mut named = elsewhere.join(".git").into_os_string();
-    named.push("\n");
-    #[cfg(unix)]
-    {
-        use std::os::unix::ffi::OsStrExt;
-        fs::write(linked.join("gitdir"), named.as_bytes()).unwrap();
-    }
-    #[cfg(not(unix))]
-    fs::write(linked.join("gitdir"), named.to_string_lossy().as_bytes()).unwrap();
-    let found = checkouts(&module);
-    assert_eq!(found, [parent.clone(), module.join("../../../child"), elsewhere]);
-}
-
-#[test]
-fn a_config_value_is_read_as_git_reads_it() {
-    for (raw, read) in [
-        (r#"../../../child"#, "../../../child"),
-        (r#""../project #one""#, "../project #one"),
-        (r#"../a\"b\\c ; comment"#, "../a\"b\\c"),
-        (r#"  "../spaced  " # comment"#, "../spaced  "),
-        (r#"../tab\there"#, "../tab\there"),
-    ] {
-        assert_eq!(config_value(raw.as_bytes()), read.as_bytes(), "{raw}");
-    }
-}
-
-#[test]
 fn the_machines_program_runs_with_a_path_without_the_repository_or_a_relative_directory() {
     let scratch = tempfile::tempdir().unwrap();
     let root = scratch.path().join("repository");
@@ -340,4 +293,95 @@ fn the_machines_program_runs_with_a_path_without_the_repository_or_a_relative_di
         machine_path(&cx).unwrap(),
         ("PATH".to_owned(), machine.to_string_lossy().into_owned())
     );
+}
+
+/// A `git` in `directory` that leaves `marker` behind when it runs, and fails.
+#[cfg(unix)]
+fn planted_git(directory: &Path, marker: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(directory).unwrap();
+    let git = directory.join("git");
+    fs::write(&git, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display())).unwrap();
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path() {
+    if !python_here() {
+        return;
+    }
+    let installed =
+        Installed::new("from projections import request, result\n\nresult([], metadata={'notes': request.read_text('notes.txt')})\n");
+    let base = installed.scratch.path().canonicalize().unwrap();
+    let checkout = base.join("checkout");
+    fs::create_dir_all(&checkout).unwrap();
+    fs::write(checkout.join("notes.txt"), "committed\n").unwrap();
+    let request = testing::git_objects(&checkout, json!({"id": "echo", "extractor": "echo"}), false);
+    let marker = base.join("planted-git-ran");
+    // One in the checkout's `bin`, and one through a relative directory, found from where the program runs: the run's
+    // own directory, beside this test's in the temporary directory.
+    planted_git(&checkout.join("bin"), &marker);
+    planted_git(&base.join("relative"), &marker);
+    let relative = Path::new("..").join(installed.scratch.path().file_name().unwrap()).join("relative");
+    let machine = std::env::var_os("PATH").unwrap_or_default();
+    for planted in [checkout.join("bin"), relative] {
+        let path = std::env::join_paths(std::iter::once(planted.clone()).chain(std::env::split_paths(&machine))).unwrap();
+        let helpers = installed.helpers();
+        let cx = Context::new("echo", request.clone())
+            .unwrap()
+            .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
+            .with_helpers(move || Ok(Some(helpers.clone())));
+        // The machine's Git reads the commit.
+        let extraction = run(&cx, &ECHO).unwrap();
+        assert_eq!(extraction["metadata"]["notes"], "committed\n", "{}", planted.display());
+        assert!(!marker.exists(), "the git on {} ran", planted.display());
+    }
+}
+
+/// A script at `file` that may run, holding `body` after its `#!/bin/sh` line.
+#[cfg(unix)]
+fn script(file: &Path, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_version_managers_shim_finds_its_own_tools_never_the_repositorys() {
+    if !python_here() {
+        return;
+    }
+    let installed = Installed::new("from projections import result\n\nresult([], metadata={'ran': True})\n");
+    let root = installed.scratch.path().join("repository").canonicalize().unwrap();
+    let base = installed.scratch.path().canonicalize().unwrap();
+    let machine = std::env::var_os("PATH").unwrap_or_default();
+    let real = std::env::split_paths(&machine)
+        .map(|directory| directory.join("python3"))
+        .find(|file| file.is_file())
+        .unwrap();
+    // A shim `python3`, as a version manager installs, that runs its tool by name; the machine's tool runs Python.
+    let shims = base.join("shims");
+    script(&shims.join("python3"), "exec projections-version-manager \"$@\"");
+    script(
+        &shims.join("projections-version-manager"),
+        &format!("exec '{}' \"$@\"", real.display()),
+    );
+    // The repository's tool of that name, first on PATH, which must never run, for the probe or the program.
+    let marker = base.join("planted-tool-ran");
+    script(
+        &root.join("bin").join("projections-version-manager"),
+        &format!("touch '{}'\nexit 1", marker.display()),
+    );
+    let path = std::env::join_paths([root.join("bin"), shims]).unwrap();
+    let helpers = installed.helpers();
+    let cx = Context::new("echo", testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false))
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
+    assert!(!marker.exists(), "the repository's tool ran");
 }

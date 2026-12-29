@@ -2,9 +2,17 @@
 //! directory or one the caller excludes (the repository, the revision's workspace, the directory it runs in), by its
 //! absolute path, and on Windows with a pinned extension order. The runner finds the programs it starts without trust
 //! with it, and an extractor finds the Git it reads the revision with ([`crate::Context`]), so both keep the same rules.
+//! A bridge that starts a program written in another language gives it a search path of only the directories of the
+//! programs that program runs by name, each found by the same rules ([`confine`]).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+
+mod child_path;
+mod repository;
+
+pub use child_path::{ChildPath, GIT, GIT_NEEDED, UNSAFE_PATH, child_path, confine};
+pub use repository::repository_directories;
 
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
 /// `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
@@ -22,6 +30,19 @@ pub const WINDOWS_EXTENSIONS: [&str; 4] = ["com", "exe", "bat", "cmd"];
 /// [`WINDOWS_EXTENSIONS`]. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one.
 pub fn is_bare(program: &str) -> bool {
     !program.is_empty() && !has_directory(program) && !program.contains([':', '.'])
+}
+
+/// The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of
+/// its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an
+/// earlier; elsewhere `PATH` alone, as `Path` is another variable there.
+pub fn path_of(environment: &std::collections::BTreeMap<String, String>, windows: bool) -> Option<std::ffi::OsString> {
+    if !windows {
+        return environment.get("PATH").map(std::ffi::OsString::from);
+    }
+    environment
+        .iter()
+        .rfind(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+        .map(|(_, path)| std::ffi::OsString::from(path))
 }
 
 /// The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of

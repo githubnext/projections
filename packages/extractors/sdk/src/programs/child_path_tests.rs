@@ -1,0 +1,177 @@
+//! The search path a bridge's program runs other programs by name from.
+
+use super::{ChildPath, GIT, GIT_NEEDED, child_path, confine};
+use crate::{Failed, Summaries, testing};
+use serde_json::json;
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// A file named `name` in `directory`, made with the directory, that may run.
+fn program(directory: &Path, name: &str) -> PathBuf {
+    fs::create_dir_all(directory).unwrap();
+    let file = directory.join(name);
+    fs::write(&file, "#!/bin/sh\n").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    file
+}
+
+/// An environment whose search path, spelled `name`, is `directories`.
+fn spelled(name: &str, directories: &[PathBuf]) -> BTreeMap<String, String> {
+    let path = std::env::join_paths(directories).unwrap().into_string().unwrap();
+    BTreeMap::from([(name.to_owned(), path), ("TZ".to_owned(), "UTC".to_owned())])
+}
+
+fn joined(directories: &[&Path]) -> String {
+    std::env::join_paths(directories).unwrap().into_string().unwrap()
+}
+
+#[cfg(unix)]
+#[test]
+fn the_programs_directories_come_first_and_only_absolute_directories_outside_the_repository_are_kept() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let repository = base.join("repository");
+    let (machine, node, other) = (base.join("machine"), base.join("node"), base.join("other"));
+    // The repository's `git` comes first on PATH, absolute and through a relative directory, and a directory with
+    // neither program is on it too.
+    program(&repository.join("bin"), GIT);
+    program(&machine, GIT);
+    program(&node, "node");
+    program(&other, "make");
+    let relative = PathBuf::from("repository/bin");
+    let environment = spelled(
+        "PATH",
+        &[repository.join("bin"), relative, other.clone(), node.clone(), machine.clone()],
+    );
+    let confined = child_path(&environment, &[GIT, "node", "absent"], &[&repository], false).unwrap();
+    assert_eq!(confined.name, "PATH");
+    // The programs' directories first, in the search path's order, not the programs', then the others kept, for what a
+    // version manager's shim runs by name.
+    assert_eq!(confined.value, joined(&[&node, &machine, &other]));
+    assert_eq!(confined.found(GIT), Some(machine.join(GIT).as_path()));
+    assert_eq!(confined.found("absent"), None);
+
+    // With the repository's `git` alone, git isn't found and its directory isn't kept.
+    let environment = spelled("PATH", &[repository.join("bin"), PathBuf::from("repository/bin")]);
+    let confined = child_path(&environment, &[GIT], &[&repository], false).unwrap();
+    assert_eq!((confined.value.as_str(), confined.found(GIT)), ("", None));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_into_the_repository_beside_another_program_fails_rather_than_running() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let repository = base.join("repository");
+    let (shared, machine) = (base.join("shared"), base.join("machine"));
+    // `shared` holds the machine's `node` and a link to the repository's `git`, which a lookup would find first.
+    program(&shared, "node");
+    program(&repository.join("bin"), GIT);
+    std::os::unix::fs::symlink(repository.join("bin").join(GIT), shared.join(GIT)).unwrap();
+    program(&machine, GIT);
+    let environment = spelled("PATH", &[shared.clone(), machine]);
+    let error = child_path(&environment, &[GIT, "node"], &[&repository], false).unwrap_err();
+    assert!(format!("{error:#}").contains("would run in place of"), "{error:#}");
+    // With no other `git` on PATH, the link would run as git.
+    let environment = spelled("PATH", &[shared]);
+    let error = child_path(&environment, &[GIT, "node"], &[&repository], false).unwrap_err();
+    assert!(format!("{error:#}").contains("would run as git"), "{error:#}");
+}
+
+#[test]
+fn on_windows_a_program_is_found_only_as_an_exe_and_nothing_else_of_its_name_runs_first() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let repository = base.join("repository");
+    let (scripts, machine) = (base.join("scripts"), base.join("machine"));
+    program(&repository.join("bin"), "git.exe");
+    // A batch file of the name is never found as Git, so its directory doesn't come first.
+    program(&scripts, "git.cmd");
+    let git = program(&machine, "git.exe");
+    let environment = spelled("Path", &[repository.join("bin"), scripts.clone(), machine.clone()]);
+    let confined = child_path(&environment, &[GIT], &[&repository], true).unwrap();
+    assert_eq!(confined.value, joined(&[&machine, &scripts]));
+    assert_eq!(confined.found(GIT), Some(git.as_path()));
+    // Node tries `.com` before `.exe` in a directory: one beside the Git found would run in its place.
+    program(&machine, "git.com");
+    let error = child_path(&environment, &[GIT], &[&repository], true).unwrap_err();
+    assert!(format!("{error:#}").contains("would run in place of"), "{error:#}");
+}
+
+#[test]
+fn on_windows_the_search_path_spelled_path_still_gets_the_vetted_value_under_its_own_spelling() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let repository = base.join("repository");
+    let machine = base.join("machine");
+    program(&repository.join("bin"), "git.exe");
+    program(&machine, "git.exe");
+    let mut environment = spelled("Path", &[repository.join("bin"), machine.clone()]);
+    let confined = child_path(&environment, &[GIT], &[&repository], true).unwrap();
+    assert_eq!(
+        (confined.name.as_str(), confined.value.as_str()),
+        ("Path", joined(&[&machine]).as_str())
+    );
+    confined.apply(&mut environment);
+    assert_eq!(
+        environment,
+        BTreeMap::from([("Path".to_owned(), joined(&[&machine])), ("TZ".to_owned(), "UTC".to_owned())])
+    );
+
+    // Of two spellings, the child sees the last in the map's order, `Path` after `PATH`; only the vetted one is left.
+    let mut both = spelled("PATH", &[repository.join("bin")]);
+    both.insert("Path".to_owned(), joined(&[&repository.join("bin"), &machine]));
+    let confined = child_path(&both, &[GIT], &[&repository], true).unwrap();
+    confined.apply(&mut both);
+    assert_eq!(both.get("Path"), Some(&joined(&[&machine])));
+    assert!(!both.contains_key("PATH"), "{both:?}");
+}
+
+#[test]
+fn elsewhere_only_path_is_the_search_path_and_other_spellings_are_removed() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let machine = base.join("machine");
+    program(&machine, GIT);
+    let mut environment = spelled("Path", &[machine.clone()]);
+    let confined = child_path(&environment, &[GIT], &[], false).unwrap();
+    assert_eq!(
+        confined,
+        ChildPath {
+            name: "PATH".to_owned(),
+            value: String::new(),
+            found: Vec::new(),
+        }
+    );
+    confined.apply(&mut environment);
+    assert_eq!(environment.get("PATH"), Some(&String::new()));
+    assert!(!environment.contains_key("Path"), "{environment:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn reading_git_objects_fails_plainly_without_a_git_outside_the_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let checkout = scratch.path().canonicalize().unwrap().join("checkout");
+    fs::create_dir_all(&checkout).unwrap();
+    fs::write(checkout.join("notes.txt"), "notes\n").unwrap();
+    let request = testing::git_objects(&checkout, json!({"id": "echo", "extractor": "echo"}), false);
+    program(&checkout.join("bin"), GIT);
+    let cx = crate::Context::new("echo", request).unwrap();
+    let mut environment = spelled("PATH", &[checkout.join("bin")]);
+    let error = confine(&cx, &mut environment, &[GIT]).unwrap_err();
+    assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, GIT_NEEDED);
+
+    // Read from a directory on disk, a program that doesn't read Git objects starts without one.
+    let root = scratch.path().canonicalize().unwrap().join("root");
+    fs::create_dir_all(&root).unwrap();
+    let cx = testing::context(&root, json!({"id": "echo", "extractor": "echo"}));
+    let mut environment = spelled("PATH", &[root.clone()]);
+    assert_eq!(confine(&cx, &mut environment, &[GIT]).unwrap().found(GIT), None);
+    assert_eq!(environment.get("PATH"), Some(&String::new()));
+}

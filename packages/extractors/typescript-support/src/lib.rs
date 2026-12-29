@@ -4,9 +4,12 @@
 //! don't run it ([`manifest`]).
 
 use anyhow::{Result, ensure};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, parse_json};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Failure, fail, parse_json, programs};
 use serde_json::Value;
 use std::path::Path;
+
+/// Node.js, which runs the helper.
+const NODE: &str = "node";
 
 /// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
 const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -27,8 +30,10 @@ pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/
 /// extractors.
 ///
 /// These extractors examine Node projects, so they use the project's own Node.js
-/// (`node` on PATH) and, those that load the project's code, its own installed `typescript` package, resolved
-/// from the repository checkout. A built-in that only reads files runs without a checkout, on a commit read from Git
+/// (`node` on PATH, outside the repository) and, those that load the project's code, its own installed `typescript`
+/// package, resolved from the repository checkout. The helper's `PATH` holds only absolute directories outside the
+/// repository, those of Node and of the Git it runs by name first ([`programs::confine`]). A built-in that only reads
+/// files runs without a checkout, on a commit read from Git
 /// objects too. The helper itself is one self-contained file that needs nothing else; Projections never installs
 /// packages.
 pub fn node_helper(cx: &Context) -> Result<Value> {
@@ -58,16 +63,19 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     }
-    let path = cx.environment(&[]).get("PATH").cloned().unwrap_or_default();
-    if !std::env::split_paths(&path).any(|directory| ["node", "node.exe"].iter().any(|name| directory.join(name).is_file())) {
+    // Node, and the Git the helper runs by name to list a checkout or read a commit from Git objects: found outside the
+    // repository, their directories are the helper's only `PATH`.
+    let mut environment = cx.environment(&cx.granted()?);
+    let confined = programs::confine(cx, &mut environment, &[NODE, programs::GIT])?;
+    let Some(node) = confined.found(NODE) else {
         return Err(fail(
             "Node.js isn't on PATH: install Node.js 20 or newer, as the project's own build does",
             Some(Diagnostic::new(format!(
-                "{id} examines a Node project with the repository's own Node.js 20 or newer, \
-                 which was not found on PATH. Install Node.js as the project's own build does"
+                "{id} examines a Node project with the machine's Node.js 20 or newer, \
+                 which was not found on PATH outside the repository. Install Node.js as the project's own build does"
             ))),
         ));
-    }
+    };
     // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
     // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
     // without it.
@@ -76,7 +84,7 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
     let mut argv = Vec::new();
     // A definition that sets Node's heap itself (NODE_OPTIONS in execution.environment) keeps it.
-    let options = cx.environment(&cx.granted()?).get("NODE_OPTIONS").cloned().unwrap_or_default();
+    let options = environment.get("NODE_OPTIONS").cloned().unwrap_or_default();
     if !sets_heap(&options)
         && let Some(heap) = heap_mib(total_memory_mib())
     {
@@ -94,10 +102,12 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
         .filter(|directory| directory.is_dir())
         .map_or_else(std::env::temp_dir, Path::to_path_buf);
     let output = cx
-        .tool("node")
+        .tool(node.to_string_lossy())
         .args(argv)
         .dir(directory)
         .stdin(request)
+        .env_clear()
+        .envs(environment)
         .skip_trust_check()
         .run_reporting()
         .map_err(out_of_memory)?;
@@ -277,6 +287,55 @@ mod tests {
         // it can't run.
         let error = format!("{:#}", node_helper(&cx).unwrap_err());
         assert!(error.contains("resolves the project's installed packages"), "{error}");
+    }
+
+    /// A `git` in `directory` that leaves `marker` behind when it runs, and fails.
+    #[cfg(unix)]
+    fn planted_git(directory: &Path, marker: &Path) {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::create_dir_all(directory).unwrap();
+        let git = directory.join("git");
+        std::fs::write(&git, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display())).unwrap();
+        std::fs::set_permissions(&git, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path() {
+        let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
+        let machine = std::env::var_os("PATH").unwrap_or_default();
+        let node = std::env::split_paths(&machine).any(|directory| directory.join(NODE).is_file());
+        if !helper.is_file() || !node {
+            eprintln!("skipped: the helper isn't built ({}) or Node.js isn't on PATH", helper.display());
+            return;
+        }
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let checkout = base.join("checkout");
+        std::fs::create_dir_all(&checkout).unwrap();
+        std::fs::write(
+            checkout.join("cats.controller.ts"),
+            "import {Controller, Get} from '@nestjs/common'\n\n@Controller('cats')\nexport class CatsController {\n  @Get()\n  findAll() {\n    return []\n  }\n}\n",
+        )
+        .unwrap();
+        let definition = json!({"id": "routes", "extractor": "nestjs-routes", "inputs": {}});
+        let request = projections_extractor_sdk::testing::git_objects(&checkout, definition, false);
+        let marker = base.join("planted-git-ran");
+        // One in the checkout's `bin`, and one through a relative directory, found from where the helper runs: the
+        // temporary directory, which holds this test's.
+        planted_git(&checkout.join("bin"), &marker);
+        planted_git(&base.join("relative"), &marker);
+        let relative = Path::new(scratch.path().file_name().unwrap()).join("relative");
+        for planted in [checkout.join("bin"), relative] {
+            let path = std::env::join_paths(std::iter::once(planted.clone()).chain(std::env::split_paths(&machine))).unwrap();
+            let cx = Context::new("nestjs-routes", request.clone())
+                .unwrap()
+                .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]));
+            // The machine's Git reads the commit.
+            let extraction = node_helper(&cx).unwrap();
+            assert!(extraction.to_string().contains("cats"), "{extraction}");
+            assert!(!marker.exists(), "the git on {} ran", planted.display());
+        }
     }
 
     #[test]

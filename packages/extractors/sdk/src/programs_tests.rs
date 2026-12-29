@@ -50,10 +50,58 @@ fn git_is_first_found_outside_the_checkout_a_subdirectory_is_in() {
     fs::create_dir_all(root.join("packages").join("app").join(".git").join("refs")).unwrap();
     fs::write(root.join("packages").join("app").join(".git").join("HEAD"), "x").unwrap();
     assert_eq!(enclosing_checkout(&root.join("packages").join("app")), root);
-    // A checkout's `.git` may be a file (a worktree, a submodule).
+    // A checkout's `.git` may be a file (a worktree, a submodule) naming its Git directory.
     let worktree = crate::canonical(scratch.path()).unwrap().join("worktree");
     fs::create_dir_all(worktree.join("src")).unwrap();
-    fs::write(worktree.join(".git"), "gitdir: elsewhere\n").unwrap();
+    fs::write(worktree.join(".git"), "gitdir: ../checkout/.git\n").unwrap();
+    assert_eq!(enclosing_checkout(&worktree.join("src")), worktree);
+}
+
+#[test]
+fn a_git_file_is_a_checkouts_only_when_it_names_a_git_directory() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (repo, sub) = (base.join("repo"), base.join("repo").join("sub"));
+    git_directory_in(&repo);
+    fs::create_dir_all(sub.join("deeper")).unwrap();
+    fs::create_dir_all(repo.join("plain")).unwrap();
+    // Git stops at none of these with a checkout, so the boundary stays the repository's.
+    for planted in [
+        "",
+        "junk\n",
+        "gitdir:../.git\n",
+        "gitdir: \n",
+        "gitdir: missing\n",
+        "gitdir: ../plain\n",
+    ] {
+        fs::write(sub.join(".git"), planted).unwrap();
+        assert_eq!(enclosing_checkout(&sub.join("deeper")), repo, "{planted:?}");
+    }
+    // One naming a Git directory, relative or absolute, is a boundary.
+    fs::write(sub.join(".git"), "gitdir: ../.git\r\n").unwrap();
+    assert_eq!(enclosing_checkout(&sub.join("deeper")), sub);
+    fs::write(sub.join(".git"), format!("gitdir: {}\n", repo.join(".git").display())).unwrap();
+    assert_eq!(enclosing_checkout(&sub.join("deeper")), sub);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_git_file_naming_a_git_directory_whose_path_isnt_utf_8_is_a_checkouts() {
+    use std::os::unix::ffi::OsStrExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let named = base.join(std::ffi::OsStr::from_bytes(b"caf\xe9"));
+    // Some file systems (APFS) refuse a name that isn't UTF-8; Linux's take it, and CI runs this there.
+    if fs::create_dir_all(&named).is_err() {
+        return;
+    }
+    git_directory_in(&named);
+    let worktree = base.join("worktree");
+    fs::create_dir_all(worktree.join("src")).unwrap();
+    let mut gitfile = b"gitdir: ".to_vec();
+    gitfile.extend_from_slice(named.join(".git").as_os_str().as_bytes());
+    gitfile.push(b'\n');
+    fs::write(worktree.join(".git"), gitfile).unwrap();
     assert_eq!(enclosing_checkout(&worktree.join("src")), worktree);
 }
 
@@ -128,6 +176,12 @@ fn a_head_that_links_outside_refs_is_not_gits() {
     fs::create_dir_all(inner.join(".git").join("refs")).unwrap();
     std::os::unix::fs::symlink("/etc/hosts", inner.join(".git").join("HEAD")).unwrap();
     assert_eq!(enclosing_checkout(&inner), outer);
+    // Nor do a whole `refs` and a name that only starts with it, since Git asks for `refs/`.
+    for target in ["refs", "refs-evil/heads/main"] {
+        fs::remove_file(inner.join(".git").join("HEAD")).unwrap();
+        std::os::unix::fs::symlink(target, inner.join(".git").join("HEAD")).unwrap();
+        assert_eq!(enclosing_checkout(&inner), outer, "{target}");
+    }
     // One that links into `refs/` is.
     fs::remove_file(inner.join(".git").join("HEAD")).unwrap();
     std::os::unix::fs::symlink("refs/heads/main", inner.join(".git").join("HEAD")).unwrap();

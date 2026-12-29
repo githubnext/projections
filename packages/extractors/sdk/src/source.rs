@@ -404,6 +404,10 @@ mod tests {
         assert!(format!("{error:#}").contains("no git on PATH outside the repository"), "{error:#}");
         // Reading Git's objects, the checkout its Git directory is in is excluded too.
         assert!(super::git_program_on(Some(&checkout.join(".git")), None, &planted, false).is_err());
+        // A `.git` file planted in the subdirectory that names no Git directory doesn't move the boundary down to it.
+        std::fs::write(checkout.join("sub").join(".git"), "junk\n").unwrap();
+        assert!(super::git_program_on(None, Some(&checkout.join("sub")), &planted, false).is_err());
+        std::fs::remove_file(checkout.join("sub").join(".git")).unwrap();
         // On Windows, only `git.exe`, never a batch file of the name earlier on PATH.
         program(&machine, "git.cmd");
         let exe = program(&machine, "git.exe");

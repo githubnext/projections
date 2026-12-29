@@ -182,19 +182,39 @@ pub fn enclosing_checkout(path: &Path) -> PathBuf {
         .map_or_else(|| path.to_path_buf(), Path::to_path_buf)
 }
 
-/// Whether Git takes `dot_git` for a checkout's: a `.git` file (a worktree's, a submodule's), or a directory holding a
-/// valid `HEAD` and, in it or in the directory its `commondir` names, `objects` and `refs`, as Git's own
-/// `is_git_directory` asks, either reached through a link too, as Git follows one. Git passes over any other, an empty
-/// one too, and looks further up.
+/// Whether Git takes `dot_git` for a checkout's: a directory Git takes for a Git directory ([`is_git_directory`]), or a
+/// `.git` file (a worktree's, a submodule's) naming one, either reached through a link too, as Git follows one. Git
+/// passes over a directory it doesn't take, an empty one too, and looks further up. It stops at a file that names none,
+/// with an error, so nothing runs there; this looks further up past one too, which excludes only more.
 fn git_directory(dot_git: &Path) -> bool {
     match std::fs::metadata(dot_git) {
-        Ok(metadata) if metadata.is_dir() => {
-            let common = common_directory(dot_git);
-            valid_head(&dot_git.join("HEAD")) && common.join("objects").is_dir() && common.join("refs").is_dir()
-        }
-        Ok(metadata) => metadata.is_file(),
-        Err(_) => false,
+        Ok(metadata) if metadata.is_dir() => is_git_directory(dot_git),
+        Ok(metadata) if metadata.is_file() => gitfile_target(dot_git).is_some_and(|target| is_git_directory(&target)),
+        _ => false,
     }
+}
+
+/// Whether `directory` is one Git takes for a Git directory, as its own `is_git_directory` asks: it holds a valid
+/// `HEAD` and, in it or in the directory its `commondir` names, `objects` and `refs`.
+fn is_git_directory(directory: &Path) -> bool {
+    let common = common_directory(directory);
+    directory.is_dir() && valid_head(&directory.join("HEAD")) && common.join("objects").is_dir() && common.join("refs").is_dir()
+}
+
+/// The Git directory the `.git` file `gitfile` names, as Git's `read_gitfile` reads it: after `gitdir: `, without the
+/// line breaks that end it, relative to the file's directory unless absolute. `None` without that prefix or a path.
+fn gitfile_target(gitfile: &Path) -> Option<PathBuf> {
+    let bytes = std::fs::read(gitfile).ok()?;
+    let named = bytes.strip_prefix(b"gitdir: ")?;
+    let end = named
+        .iter()
+        .rposition(|byte| !matches!(byte, b'\n' | b'\r'))
+        .map_or(0, |last| last + 1);
+    let named = &named[..end];
+    if named.is_empty() {
+        return None;
+    }
+    Some(gitfile.parent()?.join(path_from_bytes(named)))
 }
 
 /// The directory holding `dot_git`'s objects and refs: the one its `commondir` names, relative to it unless absolute, or
@@ -232,7 +252,8 @@ fn trim_end(bytes: &[u8]) -> &[u8] {
 /// ID (40 or 64 hexadecimal digits).
 fn valid_head(head: &Path) -> bool {
     if let Ok(target) = std::fs::read_link(head) {
-        return target.starts_with("refs");
+        // Its bytes, as Git compares them: a whole `refs` or `refs\…` isn't one.
+        return target.as_os_str().as_encoded_bytes().starts_with(b"refs/");
     }
     // Read as bytes: a branch's name may be any, `caf\xe9` too, which Git takes.
     let Ok(bytes) = std::fs::read(head) else {

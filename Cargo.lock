@@ -2481,6 +2481,7 @@ dependencies = [
  "anyhow",
  "projections-extractor-sdk",
  "regex",
+ "serde",
  "serde_json",
 ]
 

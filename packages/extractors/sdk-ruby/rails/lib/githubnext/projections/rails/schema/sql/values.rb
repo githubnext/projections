@@ -113,6 +113,9 @@ module GitHubNext
             TINYINT_LIMIT = 1
             DOUBLE_LIMIT = 53
             REAL_LIMIT = 24
+            # The deepest a JSON default nests and is read as JSON: serde_json's default recursion limit, 128, refuses
+            # the 128th level, so the Rust reader kept a deeper default as its literal.
+            JSON_NESTING = 127
 
             # The types schema.rb writes by their own name.
             NAMED = %w[
@@ -259,9 +262,10 @@ module GitHubNext
               end
             end
 
-            # The JSON `literal` holds, as `serde_json` reads it, or the literal itself when it isn't JSON.
+            # The JSON `literal` holds, as `serde_json` reads it, or the literal itself when it isn't JSON or nests
+            # deeper than `serde_json` reads (`JSON_NESTING`).
             def json(literal)
-              value = sized(JSON.parse(literal, allow_nan: false, max_nesting: false))
+              value = sized(JSON.parse(literal, allow_nan: false, max_nesting: JSON_NESTING))
               # Sized after parsing, so an integer past a double's range, which serde_json refuses, is the literal too.
               finite(value) ? value : literal
             rescue JSON::ParserError

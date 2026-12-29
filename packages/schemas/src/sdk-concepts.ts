@@ -228,7 +228,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Result', 'Write'],
       dotnet: ['Request.Write()'],
       java: ['Request.write()'],
-      swift: ['Request.encode()'],
+      swift: ['Extractor.run()'],
       elixir: ['Request.write()'],
       php: ['Request::write()'],
     },

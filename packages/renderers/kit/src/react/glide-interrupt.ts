@@ -33,7 +33,8 @@ function pairs(block: Element, copy: Element): (readonly [Element, Element])[] {
 
 /**
  * Measures each block among `found` whose old wrap still shows more than the block does where the copy is, as the copy
- * draws it: its box and lines (`boxes`, `lines`) and those of what it holds, and how present it is (`opacities`).
+ * draws it: its box and lines (`boxes`, `lines`) and those of what it holds, and how present it is (`opacities`). How
+ * present the copy is drawn on the page, under all that holds it, is what the next glide resumes the block from.
  */
 export function measureOldWraps(
   found: readonly {element: Element}[],
@@ -56,8 +57,15 @@ export function measureOldWraps(
       else lines.delete(block)
     }
     opacities.set(element, shown)
-    resumed.set(element, shown)
+    resumed.set(element, onPage(copy))
   }
+}
+
+/** How present `element` is drawn on the page: its own opacity and that of everything holding it. */
+function onPage(element: Element): number {
+  let present = 1
+  for (let at: Element | null = element; at; at = at.parentElement) present *= Number(getComputedStyle(at).opacity)
+  return present
 }
 
 /**
@@ -79,8 +87,7 @@ export function resumeAnimations(
     if (redrawn(key)) return []
     const own = Number(getComputedStyle(key).opacity)
     // The copy was drawn `shown` present on the page; the block, under what holds it, starts as present.
-    let around = 1
-    for (let at = key.parentElement; at; at = at.parentElement) around *= Number(getComputedStyle(at).opacity)
+    const around = key.parentElement ? onPage(key.parentElement) : 1
     const from = around > 0 ? Math.min(own, shown / around) : own
     const keyframes = mixes.map((mix, index) => ({offset: index / last, opacity: from + (own - from) * mix}))
     return [key.animate(keyframes, {duration, id: viewChangeAnimationId})]

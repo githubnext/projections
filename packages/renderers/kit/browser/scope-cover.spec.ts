@@ -584,6 +584,35 @@ test('a scroller a value slides through clips none of it, a frame that moves its
   expect(eased, 'a frame that moves itself, left to itself').toBe(0)
 })
 
+test('under a dimmed ancestor, a note reversed mid-fade resumes as present as its old wrap showed', async ({page}) => {
+  // The page and everything on it drawn at half: the old wrap and the note share that dimming.
+  await page.evaluate(() => document.getElementById('root')?.style.setProperty('opacity', '0.5'))
+  await switchHeld(page, true)
+  const shown = await page.evaluate(() => {
+    const animations = document.getAnimations()
+    const duration = Math.max(...animations.map(animation => Number(animation.effect?.getComputedTiming().duration ?? 0)))
+    const copy = [...document.querySelectorAll('[data-projections-glide-ghosts] p.note')].find(note => note.textContent.includes('alpha'))
+    for (const animation of animations) animation.pause()
+    for (let at = 0; at <= duration; at += duration / 200) {
+      for (const animation of animations) animation.currentTime = at
+      const opacity = copy ? Number(getComputedStyle(copy).opacity) : 1
+      if (opacity < 0.7) return opacity
+    }
+    return 1
+  })
+  expect(shown, 'the old wrap fading').toBeLessThan(0.7)
+  await switchHeld(page, false)
+  const opacity = await page.evaluate(() => {
+    const note = [...document.querySelectorAll('.page > p.note')].find(each => each.textContent.includes('alpha'))
+    for (const animation of document.getAnimations()) {
+      animation.pause()
+      animation.currentTime = 0
+    }
+    return note ? Number(getComputedStyle(note).opacity) : Number.NaN
+  })
+  expect(Math.abs(opacity - shown), 'as present as its old wrap showed').toBeLessThan(0.05)
+})
+
 test('a dimmed note reversed mid-fade resumes as present as its old wrap showed', async ({page}) => {
   await page.evaluate(() => {
     const note = [...document.querySelectorAll<HTMLElement>('.page > p.note')].find(each => each.textContent.includes('alpha'))

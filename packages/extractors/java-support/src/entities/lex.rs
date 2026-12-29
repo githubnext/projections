@@ -1,5 +1,6 @@
 //! The tokens of a Java or Kotlin source that the entity check reads: its names and punctuation, without its
-//! whitespace, comments and literals. A Kotlin name quoted in backticks (`` `Persisted` ``) is the name it quotes.
+//! whitespace, comments and literals. A Kotlin name quoted in backticks (`` `Persisted` ``) is the name it quotes, and
+//! a Kotlin label's `@` (`outer@`, `break@outer`), right after a name, is left out, so it never reads as an annotation.
 
 /// The source's names and punctuation, one character each, without its whitespace, comments and literals: Java's and
 /// Kotlin's comments (Kotlin's nest), strings, text blocks, raw strings and characters.
@@ -18,6 +19,11 @@ pub(super) fn tokens(source: &str, kotlin: bool) -> Vec<&str> {
             at += block.find("\"\"\"").map_or(rest.len(), |end| end + 6);
         } else if character == '"' || character == '\'' {
             at += quoted(rest, character);
+        } else if kotlin
+            && character == '@'
+            && source[..at].ends_with(|before: char| before.is_alphanumeric() || matches!(before, '_' | '$' | '`'))
+        {
+            at += 1;
         } else if kotlin && character == '`' {
             // A quoted name ends at its closing backtick, on its line.
             let end = rest[1..].find(['`', '\n']).map_or(rest.len(), |end| end + 1);

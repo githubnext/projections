@@ -30,21 +30,22 @@ pub fn declares_entity(path: &str, source: &str) -> bool {
     let tokens = tokens(source, path.ends_with(".kt"));
     let imports = imports(&tokens);
     let explicit = |name: &str| imports.iter().find(|import| import.name == name && !import.wildcard);
-    // An explicit import, then a type of the file, take a simple name before a wildcard import does.
-    let declares_its_own = tokens
-        .windows(2)
-        .any(|pair| matches!(pair[0], "class" | "interface" | "enum" | "record" | "object") && pair[1] == "Entity");
+    // An explicit import, then a type in scope (one of the file, or of a type the annotation is inside), take a simple
+    // name before a wildcard import does.
+    let shadowed = scope::shadowing(&tokens, "Entity");
     let wildcard = imports
         .iter()
         .any(|import| import.wildcard && PERSISTENCE.contains(&import.path.as_str()));
-    annotations(&tokens).iter().any(|annotation| match annotation.rsplit_once('.') {
-        Some((package, "Entity")) => PERSISTENCE.contains(&package),
-        Some(_) => false,
-        None => match explicit(annotation) {
-            Some(import) => PERSISTENCE.iter().any(|package| import.path == format!("{package}.Entity")),
-            None => annotation == "Entity" && wildcard && !declares_its_own,
-        },
-    })
+    annotations(&tokens)
+        .iter()
+        .any(|(at, annotation)| match annotation.rsplit_once('.') {
+            Some((package, "Entity")) => PERSISTENCE.contains(&package),
+            Some(_) => false,
+            None => match explicit(annotation) {
+                Some(import) => PERSISTENCE.iter().any(|package| import.path == format!("{package}.Entity")),
+                None => annotation == "Entity" && wildcard && !shadowed.iter().any(|block| block.contains(at)),
+            },
+        })
 }
 
 /// An import: the name it brings into scope (a Kotlin alias's, else the last part), what it imports, and whether it
@@ -80,9 +81,10 @@ fn imports(tokens: &[&str]) -> Vec<Import> {
     found
 }
 
-/// The names of the source's annotations, as written (`Entity`, `jakarta.persistence.Entity`), past a Kotlin use-site
-/// target (`@field:Column`), and each of a Kotlin group's (`@[Entity Table(name = "notes")]`).
-fn annotations(tokens: &[&str]) -> Vec<String> {
+/// The source's annotations, each where its `@` is among `tokens` and its name as written (`Entity`,
+/// `jakarta.persistence.Entity`), past a Kotlin use-site target (`@field:Column`), and each of a Kotlin group's
+/// (`@[Entity Table(name = "notes")]`).
+fn annotations(tokens: &[&str]) -> Vec<(usize, String)> {
     let mut found = Vec::new();
     for (index, _) in tokens.iter().enumerate().filter(|(_, token)| **token == "@") {
         let (mut name, mut next) = qualified(tokens, index + 1);
@@ -90,9 +92,9 @@ fn annotations(tokens: &[&str]) -> Vec<String> {
             (name, next) = qualified(tokens, next + 1);
         }
         if name.is_empty() && tokens.get(next) == Some(&"[") {
-            found.extend(group(tokens, next + 1));
+            found.extend(group(tokens, next + 1).into_iter().map(|name| (index, name)));
         } else if !name.is_empty() {
-            found.push(name);
+            found.push((index, name));
         }
     }
     found
@@ -145,6 +147,7 @@ fn identifier(token: &str) -> bool {
 }
 
 mod lex;
+mod scope;
 
 use lex::tokens;
 

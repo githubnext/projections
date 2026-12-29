@@ -45,6 +45,11 @@ fn only_persistence_annotations_declare_entities() {
             "Note.kt",
             "import jakarta.persistence.Entity as `Persisted`\n@`Persisted` class Note(var id: Long? = null)",
         ),
+        // A type named `Entity` nested in an unrelated class isn't in scope at the top level.
+        (
+            "Order.java",
+            "import jakarta.persistence.*;\nclass Helper { class Entity {} }\n@Entity class Order { @Id Long id; }",
+        ),
         (
             "Order.java",
             "import jakarta.persistence.*;\n// a comment with a \" quote\n@Entity class Order { String s = \"@Id\"; char c = '\"'; }",
@@ -69,6 +74,20 @@ fn only_persistence_annotations_declare_entities() {
         (
             "Note.java",
             "import jakarta.persistence.*;\nenum Entity { A }\n@Entity class Note { @Id Long id; }",
+        ),
+        // One nested in the type the annotation is inside is.
+        (
+            "Outer.java",
+            "import jakarta.persistence.*;\nclass Outer { @interface Entity {} @Entity static class Inner { @Id Long id; } }",
+        ),
+        // Kotlin labels, defined or named by a break or return, aren't annotations.
+        (
+            "Note.kt",
+            "import jakarta.persistence.*\nfun f() { Entity@ for (i in 1..2) { break@Entity } }\nclass Note",
+        ),
+        (
+            "Note.kt",
+            "import jakarta.persistence.*\nfun f() = listOf(1).forEach { return@Entity }\nclass Note",
         ),
         (
             "Note.kt",

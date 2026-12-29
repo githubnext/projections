@@ -2,12 +2,12 @@
 
 This checklist is for the day NuGet.org or PyPI publishing is turned on. Until
 then the CLI bundles the .NET and Python built-ins, each through an interim
-bridge ([0036](../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md),
-[0061](../../.decisions/0061-python-extractors-bundled-until-pypi.md)). For each
-registry, a draft pull request with the `blocked: registry publishing` label
-moves its built-ins out to the packages teams reference. Once the packages are
-on the registry, it's ready to merge. Each registry is independent: turn on one
-and flip its draft without waiting for the other.
+bridge
+([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+For each registry, a draft pull request with the `blocked: registry publishing`
+label moves its built-ins out to the packages teams reference. Once the packages
+are on the registry, it's ready to merge. Each registry is independent: turn on
+one and flip its draft without waiting for the other.
 
 ```sh
 gh pr list --draft --label "blocked: registry publishing"
@@ -55,16 +55,15 @@ gh pr list --draft --label "blocked: registry publishing"
 
 ## PyPI
 
-PyPI publishing needs the workflow that publishes the Python distributions,
-`.github/workflows/publish-pypi.yml`, and its setup guide in this directory.
-They land in their own pull request; until then, PyPI can't be turned on, and
-the Python draft stays blocked.
-
-1. **Configure.** Set up trusted publishing for `publish-pypi.yml` as its guide
-   says: the PyPI project names, the protected `pypi` environment, the trusted
-   publisher and the repository variables that turn the workflow on.
-2. **Publish a release.** Run the PyPI publishing workflow from the Actions tab
-   for the current release tag, and check that its run is green.
+1. **Configure.** Follow steps 1 to 4 of
+   [PyPI publishing's set up](pypi-publishing.md#set-up): the owner, the
+   protected `pypi` environment, the pending trusted publisher for
+   `githubnext-projections` and the `PYPI_PUBLISHING` repository variable.
+2. **Publish a release.** Run **Publish PyPI distributions** from the Actions
+   tab for the current release tag (step 5). PyPI holds one pending publisher
+   per workflow, so the first release creates the three projects one run at a
+   time, adding the next project's pending publisher between runs; check that
+   the last run is green.
 3. **Verify.** Each distribution lists the release's version on PyPI:
 
    ```sh

@@ -114,39 +114,36 @@ final readonly class Scope
     private function interpolate(string $value): ?string
     {
         $out = '';
-        $rest = $value;
-        while (($index = strcspn($rest, '${')) < strlen($rest)) {
-            $out .= substr($rest, 0, $index);
-            $after = substr($rest, $index);
-            if (str_starts_with($after, '{$')) {
-                $braced = substr($after, 2);
-                $end = strpos($braced, '}');
+        $at = 0;
+        $size = strlen($value);
+        while (($index = $at + strcspn($value, '${', $at)) < $size) {
+            $out .= substr($value, $at, $index - $at);
+            if ($value[$index] === '{' && ($value[$index + 1] ?? '') === '$') {
+                $end = strpos($value, '}', $index + 2);
                 if ($end === false) {
                     return null;
                 }
-                $name = substr($braced, 0, $end);
-                $length = $end + 3;
-            } elseif (str_starts_with($after, '$')) {
-                $plain = substr($after, 1);
-                $length = self::nameLength($plain);
+                $name = substr($value, $index + 2, $end - $index - 2);
+                $next = $end + 1;
+            } elseif ($value[$index] === '$') {
+                $length = self::nameLength($value, $index + 1);
                 if ($length === 0) {
                     $out .= '$';
-                    $rest = $plain;
+                    $at = $index + 1;
                     continue;
                 }
                 // `$user->name` and `$items[0]` interpolate more than a variable.
-                $following = substr($plain, $length);
-                if (str_starts_with($following, '->') || str_starts_with($following, '[')) {
+                $next = $index + 1 + $length;
+                if (substr($value, $next, 2) === '->' || ($value[$next] ?? '') === '[') {
                     return null;
                 }
-                $name = substr($plain, 0, $length);
-                $length++;
+                $name = substr($value, $index + 1, $length);
             } else {
                 $out .= '{';
-                $rest = substr($after, 1);
+                $at = $index + 1;
                 continue;
             }
-            if (self::nameLength($name) !== strlen($name)) {
+            if (self::nameLength($name, 0) !== strlen($name)) {
                 return null;
             }
             $text = ($this->variables[$name] ?? null)?->toText();
@@ -154,23 +151,20 @@ final readonly class Scope
                 return null;
             }
             $out .= $text;
-            $rest = substr($after, $length);
+            $at = $next;
         }
 
-        return $out . $rest;
+        return $out . substr($value, $at);
     }
 
-    /** How many bytes at the start of `text` are letters, numbers and `_`. */
-    private static function nameLength(string $text): int
+    /** How many bytes of `text` from byte `from` are letters, numbers and `_`, read a character at a time. */
+    private static function nameLength(string $text, int $from): int
     {
-        $length = 0;
-        foreach (Unicode::chars($text) as $c) {
-            if ($c !== '_' && !Unicode::isAlphanumeric($c)) {
-                break;
-            }
-            $length += strlen($c);
+        $at = $from;
+        while (($c = Unicode::charAt($text, $at)) !== '' && ($c === '_' || Unicode::isAlphanumeric($c))) {
+            $at += strlen($c);
         }
 
-        return $length;
+        return $at - $from;
     }
 }

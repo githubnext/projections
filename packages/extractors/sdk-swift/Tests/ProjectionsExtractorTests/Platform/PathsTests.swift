@@ -134,9 +134,11 @@ import Testing
                 atPath: copy.appendingPathComponent("left-out.txt").path, withDestinationPath: "src/b.txt")
             #expect(throws: ExtractorInputError.self) { try request.readText("left-out.txt") }
         #endif
-        let (relative, other) = try revision(["a.txt"], linkFree: "copy")
-        defer { try? FileManager.default.removeItem(at: other) }
-        #expect(throws: ProtocolError.self) { try relative.readText("a.txt") }
+        for invalid in ["copy", ""] {
+            let (relative, other) = try revision(["a.txt"], linkFree: invalid)
+            defer { try? FileManager.default.removeItem(at: other) }
+            #expect(throws: ProtocolError.self, "\(invalid)") { try relative.readText("a.txt") }
+        }
     }
 
     @Test func readsOnlyWithinTheDeclaredScope() throws {

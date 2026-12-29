@@ -85,7 +85,7 @@ extension Request {
     /// The runner's copy of the revision's files with no link in it (`repository.linkFree.root`), which it gives where
     /// the definition's `extractor.linkFree` names this operating system; `nil` when it gave none.
     private func linkFreeRoot() throws -> String? {
-        guard let root = json.object("repository")?.object("linkFree")?.string("root"), !root.isEmpty else {
+        guard let root = json.object("repository")?.object("linkFree")?.string("root") else {
             return nil
         }
         guard (root as NSString).isAbsolutePath else {

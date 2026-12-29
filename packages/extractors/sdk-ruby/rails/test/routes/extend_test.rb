@@ -179,6 +179,28 @@ class RoutesExtendTest < Minitest::Test
     assert_equal [%w[path v1], %w[path v1]], given
   end
 
+  # The expression and call a method is given are frozen through and through: changing an argument, or the text, in
+  # place raises, so a concern expanded again gives the next call its arguments as written.
+  def test_a_concern_expanded_twice_gives_each_call_its_arguments_as_written
+    given = []
+    refused = 0
+    dsl = Routes::Dsl.rails.define("api_version") do |_mapper, expr, call, _options|
+      given << [call.positional.first.value, expr.text]
+      [call.positional.first.value, expr.text].each do |text|
+        text << "-changed"
+      rescue FrozenError
+        refused += 1
+      end
+    end
+    source = %(Rails.application.routes.draw do\n  concern :versioned do\n    api_version "v1"\n  end\n  concerns :versioned\n) +
+             %(  concerns :versioned\nend\n)
+    application = Routes::Application.new(root: "", path: "config/routes.rb", source:, api_only: false,
+                                          inflections: GitHubNext::Projections::Rails::Inflections.new, read: ->(_) {})
+    Routes.evaluated(application, dsl)
+    assert_equal [["v1", 'api_version "v1"'], ["v1", 'api_version "v1"']], given
+    assert_equal 4, refused
+  end
+
   # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
   # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
   def test_a_helper_is_called_with_the_call_and_its_options

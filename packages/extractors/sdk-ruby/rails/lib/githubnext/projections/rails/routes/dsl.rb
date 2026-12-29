@@ -6,8 +6,9 @@ module GitHubNext
       module Routes
         # One method of the routing DSL: how it evaluates a call, given the `Mapper`, the call's expression (a
         # `Ruby::Expr`, with its line and text), the call (a `Ruby::Call`) and its literal keyword options (`Keywords`,
-        # with those `with_options` blocks give it). What it answers is ignored; an error it raises fails the
-        # extraction. A team's routing helper is one, written in Ruby: it says which routes its call draws with the
+        # with those `with_options` blocks give it). The expression and the call are frozen through and through, and the
+        # options are a copy of its own, so nothing it changes reaches another call. What it answers is ignored; an error
+        # it raises fails the extraction. A team's routing helper is one, written in Ruby: it says which routes its call draws with the
         # mapper's utilities (`Mapper#expand`, `#scope_block`, `#constraints_block`, `#run`, `#evaluate`,
         # `#unresolved`).
         class Method

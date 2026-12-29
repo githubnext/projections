@@ -206,9 +206,11 @@ as `api/v0`.
 A `Routes::Method` evaluates a call where Rails' own methods are evaluated:
 given the `Mapper`, the call's expression (a `Ruby::Expr`, with its line and
 text), the call (a `Ruby::Call`) and its literal keyword options
-(`Routes::Keywords`, with those `with_options` blocks give it). What it answers
-is ignored; an error it raises fails the extraction. The mapper's utilities are
-what Rails' own methods are built from:
+(`Routes::Keywords`, with those `with_options` blocks give it). The expression
+and the call are frozen through and through, and the options are a copy of its
+own, so nothing it changes reaches another call. What it answers is ignored; an
+error it raises fails the extraction. The mapper's utilities are what Rails' own
+methods are built from:
 
 | Utility                                  | What it does                                                                                         |
 | ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |

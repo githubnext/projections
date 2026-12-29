@@ -156,10 +156,17 @@ module GitHubNext
           path.split("/", -1)[...-1].to_a.any? { |segment| IGNORED.include?(segment) }
         end
 
+        # The statements of the routes file `source` (at `path`), frozen through and through: a method is given them,
+        # and the expressions and calls in them, as they're written, so one it changes in place raises rather than
+        # changes what the next expansion of the same concern, or the next call, is given.
+        def parsed(source, path)
+          Ractor.make_shareable(Ruby.parse(source, path))
+        end
+
         # The routes, unresolved declarations and constrained scopes of one `Application`, evaluated with `dsl`: an
         # `Evaluated`.
         def evaluated(application, dsl = Dsl.rails)
-          statements = unparsed(UNPARSED) { Ruby.parse(application.source, application.path) }
+          statements = unparsed(UNPARSED) { parsed(application.source, application.path) }
           blocks = draw_blocks(statements)
           if blocks.empty?
             Projections.fail(
@@ -171,7 +178,7 @@ module GitHubNext
           load = lambda do |name|
             path = directory.empty? ? "routes/#{name}.rb" : "#{directory}/routes/#{name}.rb"
             source = application.read.call(path)
-            source && [path, unparsed(UNPARSED) { Ruby.parse(source, path) }]
+            source && [path, unparsed(UNPARSED) { parsed(source, path) }]
           end
           mapper = Mapper.new(application.path, application.inflections, application.api_only, load, dsl)
           blocks.each { |block| mapper.run(block) }

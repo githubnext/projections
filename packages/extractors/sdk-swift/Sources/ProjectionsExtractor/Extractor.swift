@@ -94,6 +94,9 @@ public enum Extractor {
         } catch {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
             let failure = Failures.failure(in: error) ?? fail(Failures.summary(of: error, summaries))
+            // Bounded by the runner's own limit for a report, never `result.maxBytes`: the runner reads a report up to
+            // 256 KiB whatever the extraction's limit (docs/contracts/extractor-result.md), so one saying the extraction
+            // was too large still fits under the smallest.
             let report = bounded(failure, warnings: request?.warnings ?? [])
             // A destination that can't take the report still leaves stderr to say why.
             try? Publishing.publish(report, to: Publishing.target(request?.json), standardOutput: standardOutput)

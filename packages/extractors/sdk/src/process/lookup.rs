@@ -72,6 +72,13 @@ impl Lookup {
             program: PathBuf::from(program),
             environment: Vec::new(),
         };
+        // A name with a `:` on Windows (a drive, `C:node`; a stream, `node.exe::$DATA`) is left to Rust's own lookup,
+        // which searches relative directories too: never without trust.
+        if windows && !self.trusted && !programs::has_directory(program) && program.contains(':') {
+            return Err(missing(format!(
+                "{program} names a drive or a stream, which a tool never runs as without --trust: name the tool's .exe"
+            )));
+        }
         if program.is_empty() || programs::has_directory(program) || (windows && program.contains(':')) {
             return Ok(as_written());
         }

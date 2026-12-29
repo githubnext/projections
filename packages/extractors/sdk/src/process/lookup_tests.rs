@@ -249,3 +249,21 @@ fn on_windows_without_trust_a_named_tool_is_an_exe_in_any_case() {
     }
     assert_eq!(untrusted_name("node.com", false).as_deref(), Some("node.com"));
 }
+
+#[test]
+fn on_windows_without_trust_a_name_with_a_drive_or_a_stream_never_runs() {
+    let untrusted = lookup(false, &[]);
+    for named in ["node.exe::$DATA", "C:node"] {
+        let error = untrusted.find_on(named, Path::new("."), &BTreeMap::new(), true).err().unwrap();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{named}");
+    }
+    // Under trust, and elsewhere, it is as written.
+    assert_eq!(
+        lookup(true, &[])
+            .find_on("C:node", Path::new("."), &BTreeMap::new(), true)
+            .unwrap()
+            .program,
+        Path::new("C:node")
+    );
+    assert!(untrusted.find_on("C:node", Path::new("."), &BTreeMap::new(), false).is_err());
+}

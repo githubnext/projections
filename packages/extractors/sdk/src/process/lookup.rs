@@ -41,16 +41,31 @@ impl Lookup {
     /// examined repository, the directory it runs in and this process's, and the checkout each of those is in, and on
     /// Windows only as an `.exe`. Under trust, a batch file (`npm.cmd`) found on Windows runs as the runner starts one:
     /// with `NoDefaultCurrentDirectoryInExePath`, and its `PATH` without relative directories.
+    /// A tool whose environment has no `PATH` at all is found on this process's own, by the same rules, as Rust's own
+    /// lookup would find it there; an empty `PATH` searches nothing.
     pub(crate) fn find(&self, program: &str, cwd: &Path, environment: &BTreeMap<String, String>) -> std::io::Result<Found> {
-        self.find_on(program, cwd, environment, cfg!(windows))
+        self.find_with(program, cwd, environment, std::env::var_os("PATH").as_deref(), cfg!(windows))
     }
 
-    /// [`Lookup::find`] as `windows` would, or not.
+    /// [`Lookup::find`] as `windows` would, or not, with no `PATH` to fall back on.
+    #[cfg(test)]
     pub(crate) fn find_on(
         &self,
         program: &str,
         cwd: &Path,
         environment: &BTreeMap<String, String>,
+        windows: bool,
+    ) -> std::io::Result<Found> {
+        self.find_with(program, cwd, environment, None, windows)
+    }
+
+    /// [`Lookup::find`] as `windows` would, or not, falling back on `fallback` when `environment` has no `PATH`.
+    pub(crate) fn find_with(
+        &self,
+        program: &str,
+        cwd: &Path,
+        environment: &BTreeMap<String, String>,
+        fallback: Option<&std::ffi::OsStr>,
         windows: bool,
     ) -> std::io::Result<Found> {
         let as_written = || Found {
@@ -60,7 +75,10 @@ impl Lookup {
         if program.is_empty() || programs::has_directory(program) || (windows && program.contains(':')) {
             return Ok(as_written());
         }
-        let path = programs::path_of(environment, windows).unwrap_or_default();
+        // Only a missing `PATH` falls back; an empty one, as any empty entry, searches nothing.
+        let path = programs::path_of(environment, windows)
+            .or_else(|| fallback.map(std::ffi::OsStr::to_os_string))
+            .unwrap_or_default();
         if self.trusted {
             let found = programs::search(program, &path, windows, Some(&[])).ok_or_else(|| {
                 missing(format!(

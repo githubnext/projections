@@ -197,3 +197,36 @@ fn on_windows_the_batch_files_path_replaces_every_spelling_the_tool_had() {
     let merged = crate::process::with_overrides(&environment, found.environment, false);
     assert_eq!(merged["Path"], joined.to_string_lossy());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_tool_without_a_path_is_found_on_the_runners_and_an_empty_path_searches_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (checkout, machine) = (base.join("checkout"), base.join("machine"));
+    checkout_in(&checkout);
+    program(&checkout.join("bin"), "sh");
+    let installed = program(&machine, "sh");
+    let fallback = std::env::join_paths([checkout.join("bin"), machine.clone()]).unwrap();
+    let none = BTreeMap::new();
+    // No `PATH` at all: the runner's, by the same rules, so without trust never the checkout's.
+    let untrusted = lookup(false, &[&checkout]);
+    let found = untrusted.find_with("sh", &checkout, &none, Some(&fallback), false).unwrap();
+    assert_eq!(found.program, installed);
+    // An empty `PATH` is no reason to look elsewhere, nor is an empty entry the directory it runs in.
+    let empty = BTreeMap::from([("PATH".to_owned(), String::new())]);
+    program(&checkout, "sh");
+    for trusted in [false, true] {
+        let error = lookup(trusted, &[&checkout])
+            .find_with("sh", &checkout, &empty, Some(&fallback), false)
+            .err()
+            .unwrap();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    }
+    let separators = BTreeMap::from([("PATH".to_owned(), "::".to_owned())]);
+    assert!(
+        lookup(true, &[])
+            .find_with("sh", &checkout, &separators, Some(&fallback), false)
+            .is_err()
+    );
+}

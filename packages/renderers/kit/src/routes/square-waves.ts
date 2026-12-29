@@ -1,8 +1,9 @@
 // The narrow jogs of a square course a moving route's frame draws as `smoothRoute` draws them at rest: one gentle wave.
 import type {Point} from '../edge-arrows.js'
 import {lineSpline, type Spline} from '../splines.js'
-import {sBend, sTurn} from './s-bend.js'
-import {cubicPoints, layoutEpsilon, onAxisTolerance, routeRadius, segmentPoints} from '../constants.js'
+import {sTurn} from './s-bend.js'
+import {add} from './vector.js'
+import {arcAngleParts, arcHandleFactor, cubicPoints, layoutEpsilon, onAxisTolerance, routeRadius} from '../constants.js'
 import {waveQuarterMargin} from '../constants/square-routes.js'
 
 const length = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
@@ -22,6 +23,12 @@ const heading = (from: Point, to: Point): Point | undefined => {
 const sameWay = (a: Point | undefined, b: Point) => a !== undefined && a.x * b.x + a.y * b.y > 1 - onAxisTolerance
 const square = (a: Point | undefined, b: Point) => a !== undefined && Math.abs(a.x * b.x + a.y * b.y) < onAxisTolerance
 
+/** A jog drawn as a wave: the room it has along the runs either side, and how far its turns reach into it. */
+export interface Wave {
+  half: number
+  along: number
+}
+
 /** The four corners of a jog: the run before it starts, the jog's two turns, and the run after it ends. */
 type Jog = readonly [Point, Point, Point, Point]
 
@@ -34,11 +41,12 @@ function waveCourse([before, first, second, after]: Jog, half: number) {
  * The jogs of a course (`points`, its runs `legs` long, the last holding `reach` of lead-in) that `smoothRoute` draws
  * as one gentle wave rather than two quarter turns: a run across the course's first heading, between two runs on along
  * it, narrow enough for the room the runs either side leave that its S (`sTurn`) turns clearly less than a quarter
- * (`waveQuarterMargin`). Keyed by the jog's first turn, each with how far the wave reaches along the runs either side,
- * by `smoothRoute`'s rule: all of an end run, half of one between jogs, and no more than `routeRadius`.
+ * (`waveQuarterMargin`). Keyed by the jog's first turn, each with the room it has along the runs either side, by
+ * `smoothRoute`'s rule (`half`: all of an end run, half of one between jogs, and no more than `routeRadius`), and how
+ * far its turns reach into that room (`along`), which the turns beside it leave it.
  */
-export function wavesOf(points: readonly Point[], legs: readonly number[], reach: number): Map<number, number> {
-  const waves = new Map<number, number>()
+export function wavesOf(points: readonly Point[], legs: readonly number[], reach: number): Map<number, Wave> {
+  const waves = new Map<number, Wave>()
   const [start, next] = points
   const forward = start && next ? heading(start, next) : undefined
   if (!forward) return waves
@@ -53,8 +61,9 @@ export function wavesOf(points: readonly Point[], legs: readonly number[], reach
   while (turn + 2 <= last) {
     const jog = points.slice(turn, turn + cubicPoints)
     const half = Math.min(routeRadius, room(turn), room(turn + 2))
-    if (isJog(jog, forward) && wavesAt(jog, half)) {
-      waves.set(turn, half)
+    const along = isJog(jog, forward) ? waveReach(jog, half) : undefined
+    if (along !== undefined) {
+      waves.set(turn, {half, along})
       turn += 2
     } else turn += 1
   }
@@ -68,31 +77,44 @@ function isJog(corners: readonly Point[], forward: Point): corners is Jog {
   return sameWay(heading(a, b), forward) && sameWay(heading(c, d), forward) && square(heading(b, c), forward)
 }
 
-/** Whether `smoothRoute` draws a jog as a wave: an S its room (`half` either side) holds, turning clearly less than a quarter. */
-function wavesAt(jog: Jog, half: number): boolean {
+/**
+ * How far along either side of a jog its wave's turns reach, where `smoothRoute` draws it as one: an S its room
+ * (`half` either side) holds, turning clearly less than a quarter. Undefined where it draws two quarter turns.
+ */
+function waveReach(jog: Jog, half: number): number | undefined {
   const {from, to, forward} = waveCourse(jog, half)
   const shape = forward ? sTurn(from, to, forward, {lead: false, band: [0, 2 * half]}) : undefined
-  return shape !== undefined && shape !== null && shape.angle < Math.PI / 2 - waveQuarterMargin
-}
-
-/** Whether a cubic segment is straight: both handles on the line between its ends. */
-function straight([p, c1, c2, q]: readonly Point[]): boolean {
-  if (!p || !c1 || !c2 || !q) return false
-  const span = length(p, q)
-  const off = (point: Point) => Math.abs((point.x - p.x) * (q.y - p.y) - (point.y - p.y) * (q.x - p.x)) / span
-  return span > layoutEpsilon && off(c1) <= onAxisTolerance && off(c2) <= onAxisTolerance
+  if (!shape || shape.angle >= Math.PI / 2 - waveQuarterMargin) return undefined
+  return shape.radius * Math.sin(shape.angle)
 }
 
 /**
- * A jog's wave (`wavesOf`, reaching `half` along either side) as `smoothRoute` draws it, without the straight stubs at
- * its ends, and where its turns begin and end: the runs either side are drawn on to them, so no stub shorter than a
- * turn sits apart between a run and a turn.
+ * A jog's wave (`wavesOf`, with `half` of room along either side) as `smoothRoute` draws it: two arcs of the radius and
+ * angle its S takes (`sTurn`) that meet halfway across the jog, without the straight stubs either side of them, and
+ * where they begin and end, so the runs either side are drawn on to them. Drawn whole even where `sBend` would take a
+ * stub under half a unit into one arc, so the two arcs always match.
  */
 export function drawWave(jog: Jog, half: number): {turns: Spline; enter: Point; leave: Point} {
   const {from, to, forward} = waveCourse(jog, half)
-  const bend = (forward ? sBend(from, to, forward, {lead: false, band: [0, 2 * half]}) : undefined) ?? lineSpline(from, to)
-  let turns = bend
-  if (turns.length > cubicPoints && straight(turns.slice(0, cubicPoints))) turns = turns.slice(segmentPoints)
-  if (turns.length > cubicPoints && straight(turns.slice(-cubicPoints))) turns = turns.slice(0, -segmentPoints)
-  return {turns, enter: turns[0] ?? from, leave: turns.at(-1) ?? to}
+  const shape = forward ? sTurn(from, to, forward, {lead: false, band: [0, 2 * half]}) : undefined
+  const [, first, second] = jog
+  const side = heading(first, second)
+  if (!forward || !shape || !side) return {turns: lineSpline(from, to), enter: from, leave: to}
+  const {radius, angle} = shape
+  const reach = radius * Math.sin(angle)
+  const enter = add(first, forward, -reach),
+    leave = add(second, forward, reach)
+  const middle = {x: (first.x + second.x) / 2, y: (first.y + second.y) / 2}
+  const way = add({x: forward.x * Math.cos(angle), y: forward.y * Math.cos(angle)}, side, Math.sin(angle))
+  const handle = arcHandleFactor * Math.tan(angle / arcAngleParts) * radius
+  const turns = [
+    enter,
+    add(enter, forward, handle),
+    add(middle, way, -handle),
+    middle,
+    add(middle, way, handle),
+    add(leave, forward, -handle),
+    leave,
+  ]
+  return {turns, enter, leave}
 }

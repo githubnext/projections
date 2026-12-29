@@ -2570,6 +2570,15 @@ test('brief S shapes the kit draws pass link-shape, however their path data roun
   const unseenJog =
     'M0,0 C0,10 0,20 0,30 C0,30.53 0.02,31.06 0.06,31.58 C0.1,32.11 0.15,32.63 0.19,33.15 C0.23,33.67 0.25,34.2 0.25,34.73 C0.25,48.07 0.25,61.4 0.25,74.73'
   assert.equal(routeShapeOf('unseen-jog', unseenJog), undefined)
+  // A run square to the page beside a bend of less than a quarter is a run, never a sliver of the bend: a wave as
+  // `smoothRoute` draws one at rest, a stub of 1.42 either side of it, read the bend after it as wider than the one before.
+  const restingWave =
+    'M100,100 C100,100.47 100,100.95 100,101.42 C100,109.61 104.99,116.97 112.6,120 C120.21,123.03 125.2,130.39 125.2,138.58 C125.2,139.05 125.2,139.53 125.2,140 C125.2,187.67 125.2,235.33 125.2,283 C125.2,288.67 125.2,294.33 125.2,300'
+  assert.equal(routeShapeOf('resting-wave', restingWave), undefined)
+  // A frame of a move that draws the wave too, a run of 1.13 from it to the arrowhead's lead-in.
+  const movingWave =
+    'M100,100 C100,145.71 100,191.42 100,237.13 C100,242.73 103.34,247.8 108.5,250 C113.66,252.2 117,257.27 117,262.87 C117,263.25 117,263.62 117,264 C117,266.33 117,268.67 117,271'
+  assert.equal(routeShapeOf('moving-wave', movingWave), undefined)
   // A jog of a pixel and a half drawn as straight pieces is seen: diagonal, with a kink at each end.
   const seen = routeShapeOf('seen-jog', 'M0,0 L0,30 L0.75,31 L1.5,32 L1.5,100')
   assert.deepEqual([seen?.diagonal, seen?.kinks], [[2.5], 2])

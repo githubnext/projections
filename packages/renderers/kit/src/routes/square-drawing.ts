@@ -3,7 +3,7 @@
 import {arrowHeadReach} from '../arrowhead.js'
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'
-import {drawWave, wavesOf} from './square-waves.js'
+import {drawWave, wavesOf, type Wave} from './square-waves.js'
 import {
   cubicPoints,
   layoutEpsilon,
@@ -114,8 +114,8 @@ export function squareSpline(corners: readonly Point[], lead: number, waves = fa
   // A last run too short to hold the lead-in past its turn (a moment of a move) is turned on like any other.
   const leads = lead > 0 && (legs[last] ?? 0) > lead + positionTolerance
   const reach = leads ? lead : 0
-  const waved = waves ? wavesOf(points, legs, reach) : new Map<number, number>()
-  const fixed = new Map([...waved].flatMap(([turn, half]) => [[turn, half] as const, [turn + 1, half] as const]))
+  const waved = waves ? wavesOf(points, legs, reach) : new Map<number, Wave>()
+  const fixed = new Map([...waved].flatMap(([turn, {along}]) => [[turn, along] as const, [turn + 1, along] as const]))
   const radii = turnRadii(legs, reach, fixed)
   let spline: Spline = [start]
   let cursor = start
@@ -124,7 +124,7 @@ export function squareSpline(corners: readonly Point[], lead: number, waves = fa
   for (let index = 1; index < points.length - 1; index++) {
     const [before, corner, after] = [points[index - 1], points[index], points[index + 1]]
     if (!before || !corner || !after) continue
-    const half = waved.get(index - 1)
+    const half = waved.get(index - 1)?.half
     const onward = points[index + 2]
     if (half !== undefined && onward) {
       // The jog's two turns as one S, the runs either side drawn on to where it turns.

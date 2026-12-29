@@ -3,7 +3,8 @@ import type {RouteShape} from '../types.js'
 import {routeShapeLimits} from './route-craft/constants.js'
 import {distance, pathCubics} from './route-shape/path.js'
 import {briefAt, unseenJogAt, type Brief} from './route-shape/jogs.js'
-import {mergeArcs, sameWay, squareToPage, stretchOf, type Stretch} from './route-shape/stretches.js'
+import {sameWay, squareToPage, stretchOf, type Stretch} from './route-shape/stretches.js'
+import {mergeArcs} from './route-shape/arcs.js'
 export {pathCubics} from './route-shape/path.js'
 
 /**

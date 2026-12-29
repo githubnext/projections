@@ -149,9 +149,10 @@ holds the sources to `swift format lint`, as `.swift-format` configures it;
 
 ## Why it is built this way
 
-Every extractor SDK follows decision 0111: it depends on its language alone,
-generates its types with `tools/sdkgen`, and follows its language's idioms. What
-that means here:
+Every extractor SDK follows
+[decision 0111](../../../.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md):
+it depends on its language alone, generates its types with `tools/sdkgen`, and
+follows its language's idioms. What that means here:
 
 The Swift extractor SDK depends on Foundation alone and needs Swift 6.4. It is a
 SwiftPM package with one library product and module, `ProjectionsExtractor`. Its

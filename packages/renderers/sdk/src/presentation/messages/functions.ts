@@ -1,8 +1,13 @@
 // The `kit` namespace's MessageFormat 2 functions (decision 0095): a noun's form for a count, its gender and other
 // traits a language selects on, a list joined as a language joins one, and the case a word starts with.
 import {DefaultFunctions, getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
-import {nounLocale, pairLength, serialListLength} from '../../constants.js'
+import {nounLocale} from '../../constants.js'
+import {list} from './list.js'
 import {numberOf, plainOf, textOf} from './values.js'
+import {MessageWord, messageWord} from './word.js'
+
+export {MessageWord, messageWord} from './word.js'
+export type {ListPiece} from './list.js'
 
 /** A noun's words and grammar, as a message reads them (see `MessageNoun`). */
 export interface NounData {
@@ -71,16 +76,6 @@ const trait: MessageFunction<string> = (_context, options, input) => {
   return selector('kit:trait', name ? nounOf(input).traits?.[name] : undefined)
 }
 
-/** Whether `value` is a type of list `Intl.ListFormat` makes. */
-function isListType(value: unknown): value is Intl.ListFormatType {
-  return value === 'conjunction' || value === 'disjunction' || value === 'unit'
-}
-
-/** Whether `value` is a style of list `Intl.ListFormat` makes. */
-function isListStyle(value: unknown): value is Intl.ListFormatStyle {
-  return value === 'long' || value === 'short' || value === 'narrow'
-}
-
 /** Whether `text` starts with an acronym (`MCP tool`), whose capitals a change of case keeps. */
 function startsAcronym(text: string): boolean {
   return /^\p{Lu}\p{Lu}/u.test(text)
@@ -99,11 +94,31 @@ function upperStart(text: string, locale: string): string {
   return `${first.toLocaleUpperCase(locale)}${text.slice(first.length)}`
 }
 
+/** How `:kit:case` starts one word: by the word's text, its place in a list and the message's locale. */
+type CaseStyle = (text: string, index: number, locale: string) => string
+
 /** How `:kit:case` starts each word it is given: by its `style`, and by the word's place in a list. */
-const caseStyles: Record<string, (text: string, index: number, locale: string) => string> = {
+const caseStyles: Record<string, CaseStyle> = {
   lower: (text, _index, locale) => lowerStart(text, locale),
   upper: (text, _index, locale) => upperStart(text, locale),
   sentence: (text, index, locale) => (index === 0 ? text : lowerStart(text, locale)),
+}
+
+/**
+ * One word `:kit:case` starts in its `style` (`caseStyles`) at `index` of a list: a string, or a word (`MessageWord`)
+ * that keeps its language; anything else as given.
+ */
+function casedItem(item: unknown, index: number, locale: string, style: CaseStyle | undefined): unknown {
+  if (!style) return item
+  else if (item instanceof MessageWord) return messageWord(style(item.toString(), index, locale), item.locale)
+  else if (typeof item === 'string') return style(item, index, locale)
+  else return item
+}
+
+/** A word's text: a word's (`MessageWord`) or a string's, else `textOf`'s. */
+function wordOrText(item: unknown): string {
+  if (item instanceof MessageWord) return item.toString()
+  else return textOf(item)
 }
 
 /**
@@ -117,9 +132,9 @@ const kase: MessageFunction<string> = (context, options, input) => {
   const given = plainOf(input)
   const locale = context.locales[0] ?? nounLocale
   const style = caseStyles[textOf(plainOf(options.style))]
-  const start = (item: unknown, index: number) => (style && typeof item === 'string' ? style(item, index, locale) : item)
+  const start = (item: unknown, index: number) => casedItem(item, index, locale, style)
   const value: unknown = Array.isArray(given) ? given.map(start) : start(given, 0)
-  const text = Array.isArray(value) ? value.map(textOf).join(' ') : textOf(value)
+  const text = Array.isArray(value) ? value.map(wordOrText).join(' ') : wordOrText(value)
   const dir = getLocaleDir(locale)
   const known = dir === 'auto' ? {} : {dir}
   return {
@@ -129,116 +144,6 @@ const kase: MessageFunction<string> = (context, options, input) => {
     toString: () => text,
     valueOf: () => value,
   }
-}
-
-/** A list's pieces: each item as given (`element`), and the literal text between them. */
-export interface ListPiece {
-  type: 'element' | 'literal'
-  value: unknown
-}
-
-/** What `Intl.ListFormat` reads for an item it can't read: Unicode's object replacement character. */
-const opaqueItem = '\uFFFC'
-
-/** An item's text, as `Intl.ListFormat` reads it to choose its words (Spanish's `e` before `Italia`). */
-function itemText(item: unknown): string {
-  const text = typeof item === 'string' ? item : ''
-  return text === '' ? opaqueItem : text
-}
-
-/**
- * `items`' pieces as `format` lists them: each item in its place, whatever its value (an element too). The format reads
- * each text item's own text, since a language's joining word may depend on it.
- */
-function formatted(format: Intl.ListFormat, items: readonly unknown[]): ListPiece[] {
-  let next = 0
-  return format.formatToParts(items.map(itemText)).map(part => {
-    if (part.type === 'literal') return {type: 'literal', value: part.value}
-    const item = items[next]
-    next += 1
-    return {type: 'element', value: item}
-  })
-}
-
-/**
- * `items` as a list in `locale` (`Intl.ListFormat` with `options`): with `serial` false, the literal before the last of
- * three or more items is the one the language puts between the last two alone, so English says `a, b and c`, not
- * `a, b, and c`.
- */
-function listPieces(items: readonly unknown[], locale: string, options: Intl.ListFormatOptions, serial: boolean): ListPiece[] {
-  const format = new Intl.ListFormat(locale, options)
-  const pieces = formatted(format, items)
-  const last = pieces.findLastIndex(piece => piece.type === 'literal')
-  if (serial || items.length < serialListLength || last < 0) return pieces
-  const pair = formatted(format, items.slice(-pairLength)).find(piece => piece.type === 'literal')
-  if (pair === undefined) return pieces
-  else return pieces.with(last, pair)
-}
-
-/** Whether a list keeps English's serial comma: unless `serial` is `false`, as a literal or a boolean argument. */
-function serialList(serial: unknown): boolean {
-  return serial !== 'false' && serial !== false
-}
-
-/** `:kit:list`'s options for `Intl.ListFormat`, from the message's: its `type` and `style` where they are valid. */
-function listOptions(options: Record<string, unknown>): Intl.ListFormatOptions {
-  const type = plainOf(options.type)
-  const style = plainOf(options.style)
-  return {...(isListType(type) ? {type} : {}), ...(isListStyle(style) ? {style} : {})}
-}
-
-/**
- * `:kit:list`: a list argument's items joined as the message's locale joins them (`Intl.ListFormat`, with its `type`,
- * `conjunction` by default, and `style`, `long` by default). `serial=false` drops English's serial comma
- * (`a, b and c`). An item may be any value, which keeps its place in the message's parts; `:kit:case` sets the case its
- * words start with.
- */
-const list: MessageFunction<string> = (context, options, input) => {
-  const given = plainOf(input)
-  // A word (`MessageWord`) is its text: a list says it as it says a string.
-  const locale = context.locales[0] ?? nounLocale
-  const items: readonly unknown[] = (Array.isArray(given) ? given : [given]).map(item => wordText(item, locale))
-  const pieces = listPieces(items, locale, listOptions(options), serialList(plainOf(options.serial)))
-  const text = pieces.map(piece => textOf(piece.value)).join('')
-  const dir = getLocaleDir(locale)
-  const known = dir === 'auto' ? {} : {dir}
-  return {
-    type: 'kit:list',
-    dir,
-    toParts: () => [{type: 'kit:list', locale, parts: pieces, ...known}],
-    toString: () => text,
-    valueOf: () => items,
-  }
-}
-
-/**
- * Text in a language a message knows, such as another of the catalog's messages (a fold's label in `Show {$label}`):
- * an argument said in its language's direction, so it isn't isolated in a message of the same direction, where text of
- * unknown direction (a label, a path) is. Make one with `messageWord`.
- */
-export class MessageWord extends String {
-  /** The BCP 47 locale the text is in. */
-  readonly locale: string
-
-  constructor(text: string, locale: string) {
-    super(text)
-    this.locale = locale
-  }
-}
-
-/**
- * A list item as a list in `locale` says it: a word (`MessageWord`) as its text, in first-strong isolates where its
- * language's direction isn't the list's, so it can't reorder the punctuation around it; anything else as given.
- */
-function wordText(item: unknown, locale: string): unknown {
-  if (!(item instanceof MessageWord)) return item
-  else if (getLocaleDir(item.locale) === getLocaleDir(locale)) return item.toString()
-  else return `\u2068${item.toString()}\u2069`
-}
-
-/** `text`, in `locale`, as an argument a message says in that language's direction (`MessageWord`). */
-export function messageWord(text: string, locale: string): MessageWord {
-  return new MessageWord(text, locale)
 }
 
 /** MF2's `:string`, which also formats an unannotated text argument, with a `MessageWord`'s direction its language's. */

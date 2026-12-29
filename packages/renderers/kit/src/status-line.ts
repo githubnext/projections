@@ -1,6 +1,6 @@
 // A change's status as it is drawn: one icon and one string (decision 0076).
 import type {StatusPart} from './emphasis.js'
-import {formatKitMessage, isKitMessageId, kitMessages, type KitMessages} from './messages.js'
+import {formatKitMessage, isKitMessageId, kitMessages, kitWord, type KitMessages} from './messages.js'
 
 /**
  * Status words as one string, joined by the kit's `status.joined` in `messages` (its English by default): in English, in
@@ -13,7 +13,8 @@ export function joinStatusLabels(labels: readonly string[], messages: KitMessage
   const [first] = parts
   if (first === undefined) return ''
   if (parts.length === 1) return first
-  else return formatKitMessage('status.joined', {parts}, messages)
+  // A status's words, which the list says as words rather than isolating them as data.
+  else return formatKitMessage('status.joined', {parts: parts.map(kitWord)}, messages)
 }
 
 /** Whether `statusLine`'s second argument is the kit's words (`KitMessages`), not an index. */

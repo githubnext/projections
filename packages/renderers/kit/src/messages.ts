@@ -324,9 +324,9 @@ export interface KitMessageArguments {
   /** How many items the fold holds, and their kind as written. */
   'fold.hide-unchanged-kind': {count: number; kind: string}
   /** Each kind's count, worded (`count.noun`, `count.kind`), most first. */
-  'fold.unchanged-kinds': {counts: readonly string[]}
+  'fold.unchanged-kinds': {counts: readonly (string | MessageWord)[]}
   /** Each kind's count, worded (`count.noun`, `count.kind`), most first. */
-  'fold.hide-kinds': {counts: readonly string[]}
+  'fold.hide-kinds': {counts: readonly (string | MessageWord)[]}
   /** How many items the fold holds, the noun that names them, and their change (`added`, `removed`, `modified`). */
   'fold.changed': {count: number; noun: MessageNoun; status: string}
   /** How many items the fold holds, the noun that names them, and their change. */
@@ -388,7 +388,7 @@ export interface KitMessageArguments {
   /** The methods before and after. */
   'route.method-changed': {before: string; after: string}
   /** The status's parts' words, each said once, in order. */
-  'status.joined': {parts: readonly string[]}
+  'status.joined': {parts: readonly (string | MessageWord)[]}
 }
 
 /**

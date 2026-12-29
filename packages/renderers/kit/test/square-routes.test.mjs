@@ -99,6 +99,26 @@ test('a square route leaves and lands as it rests: the frames beside either end 
     const frame = morphRoute(before, after, mix)
     assert.ok(apart(frame, rest) < 0.5, `the frame ${mix} of the way is ${apart(frame, rest).toFixed(2)} apart from the route at rest`)
   }
+  // Every frame drawn at a route's own corners is that route at rest, whatever its jogs.
+  for (const rest of [
+    before,
+    course([0, 0], [0, 100], [200, 100], [200, 300]),
+    course([0, 0], [0, 60], [30, 60], [30, 160], [-50, 160], [-50, 300]),
+    smoothRoute(
+      [
+        {x: 0, y: 0},
+        {x: 0, y: 120},
+        {x: 8, y: 120},
+        {x: 8, y: 200},
+      ],
+      down,
+      {lead: false},
+    ),
+  ]) {
+    const square = squareRoute(rest)
+    assert.ok(square, splinePath(rest))
+    assert.ok(apart(square.draw(square.corners), rest) < 0.5, `${splinePath(rest)} drawn again at its corners moves`)
+  }
   // Carried a hair with its cards (a card scaling as it fades in, say), it keeps its shape too.
   const carried = carrySquare(squareRoute(before), {x: 0.01, y: 0}, {x: 0.01, y: 0})
   assert.ok(apart(carried, before) < 0.5, `carried, it is ${apart(carried, before).toFixed(2)} apart from the route at rest`)

@@ -1,9 +1,9 @@
 /*
  * Square routes: runs across and along the page joined by turns, as the kit draws an orthogonal course (`smoothRoute`,
  * its jogs one clean S each, or `roundedSpline`, its corners quarter turns), read back as the corners of that course.
- * A move carries such a route by its corners and draws every frame between as the route is drawn at rest, so a run
- * stays a run and a jog keeps its shape: no blend of its curves ever cuts a corner into a diagonal, and the move's
- * first and last frames are the routes at rest, never another drawing of them.
+ * A move carries such a route by its corners and draws every frame between the kit's standard way (`squareSpline`),
+ * its narrow jogs as the route draws them at rest, so a run stays a run and a turn a quarter turn: no blend of its
+ * curves ever cuts a corner into a diagonal, and no jog changes shape as the move leaves or reaches the route at rest.
  */
 import type {Point} from '../edge-arrows.js'
 import {roundedSpline} from '../layout/geometry.js'
@@ -20,9 +20,9 @@ export interface SquareRoute {
   /** Its start, where each pair of runs meets (a jog's two corners), and its end; runs alternate across and along. */
   corners: readonly Point[]
   /**
-   * Draws a course with these corners as this route is drawn at rest (`drawing`), its arrowhead's lead-in `lead` long
-   * (this route's own, unless given): how a moving route is drawn in every frame between where it rests. Where that
-   * drawing can't draw them so, they are drawn the kit's standard way (`squareSpline`).
+   * Draws a course with these corners the kit's standard way (`squareSpline`), its jogs as this route's own drawing
+   * (`drawing`) draws them at rest, its arrowhead's lead-in `lead` long (this route's own, unless given): how a moving
+   * route is drawn in every frame between where it rests.
    */
   draw: (corners: readonly Point[], lead?: number) => Spline
   /** How long the arrowhead's straight lead-in at its end is: the kit's `arrowHeadReach`, or none. */
@@ -83,19 +83,20 @@ function readSquare(route: Spline): SquareRoute | undefined {
     const drawn = drawOf(corners)
     if (!drawn || !(sameSpline(drawn, route) || (draws(drawn, route) && draws(route, drawn)))) continue
     const lead = endsWithLeadIn(route) ? arrowHeadReach : 0
-    return squareOf(corners, drawing, lead, (moved, at) => drawAs(drawing, lead, moved, at))
+    return squareOf(corners, drawing, lead, (moved, at) => drawAs(drawing, moved, at))
   }
   return undefined
 }
 
+/** The drawings that draw a narrow jog as one gentle wave (`smoothRoute`), whose moving frames draw it so too. */
+const waving = new Set(['smooth', 'smooth-unled'])
+
 /**
- * A course drawn as `drawing` draws it, when that drawing ends with a lead-in `lead` long (`own`, the one the route at
- * rest has) and can draw it: so a route moves as it rests. Otherwise (a lead-in growing or shrinking, a course that
- * doubles back) the kit's standard way.
+ * A frame of a route drawn as `drawing` at rest: its corners drawn the kit's standard way (`squareSpline`), its jogs
+ * as that drawing draws them where it rests, so the frames beside the route at rest are drawn as it is.
  */
-function drawAs(drawing: string, own: number, corners: readonly Point[], lead: number): Spline {
-  const drawn = lead === own ? drawings[drawing]?.(corners) : undefined
-  return drawn ?? squareSpline(corners, lead)
+function drawAs(drawing: string, corners: readonly Point[], lead: number): Spline {
+  return squareSpline(corners, lead, waving.has(drawing))
 }
 
 /**
@@ -123,12 +124,13 @@ function squareOf(
 
 /**
  * A frame `mix` of the way through a move from square route `a` to square route `b`, its corners where they are now
- * (`corners`): drawn as both are drawn at rest when they are drawn alike, else `a`'s drawing of them blended into
- * `b`'s, so the move leaves exactly as `a` rests and lands exactly as `b` does, whatever each was drawn with.
+ * (`corners`): drawn as both draw their jogs at rest when they draw them alike (`drawAs`), the arrowhead's lead-in
+ * growing or shrinking with the move, else `a`'s frame blended into `b`'s, so the move leaves as `a` rests and lands as
+ * `b` does.
  */
 export function drawBetween(a: SquareRoute, b: SquareRoute, corners: readonly Point[], mix: number): Spline {
-  if (a.drawing === b.drawing && a.lead === b.lead) return a.draw(corners)
-  const blend = (moved: readonly Point[]) => interpolateSpline(a.draw(moved), b.draw(moved), mix)
   const lead = a.lead + (b.lead - a.lead) * mix
+  if (waving.has(a.drawing) === waving.has(b.drawing)) return a.draw(corners, lead)
+  const blend = (moved: readonly Point[]) => interpolateSpline(a.draw(moved), b.draw(moved), mix)
   return squareOf(corners, a.drawing, lead, blend).draw(corners)
 }

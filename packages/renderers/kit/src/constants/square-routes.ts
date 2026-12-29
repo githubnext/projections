@@ -1,4 +1,5 @@
-// How square routes are read back and carried while they move (`routes/square.ts`, `routes/course.ts`).
+// How square routes are read back, carried and drawn while they move (`routes/square.ts`, `routes/course.ts`,
+// `routes/square-waves.ts`).
 
 /**
  * How far a heading may lean off the page's axes, as the other component of its unit vector, and still head square
@@ -13,3 +14,9 @@ export const freeEndRuns = 3
  * before the drawing is plainly another course.
  */
 export const drawsWindow = {back: 2, ahead: 8, far: 10} as const
+/**
+ * How close to a quarter turn, in radians, a narrow jog's gentle wave may turn and still be drawn as one in a moving
+ * route's frame (`squareSpline`): closer, it is drawn as the two quarter turns it all but is, so no bend reads as half
+ * a quarter turn and half not. About 3°.
+ */
+export const waveQuarterMargin = Math.PI / 60

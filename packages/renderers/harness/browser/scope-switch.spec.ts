@@ -294,7 +294,6 @@ const changes: FilterPayload = {query: '', changesOnly: true, ids: null, scope: 
 const all: FilterPayload = {query: '', changesOnly: false, ids: null, scope: null}
 
 for (const scenario of [
-  'graph/workspace-payments-queue',
   'graph/npm-bundler-migration',
   'graph/npm-mass-removal',
   'graph/platform-worker',

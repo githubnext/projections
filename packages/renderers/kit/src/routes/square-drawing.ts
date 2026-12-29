@@ -1,7 +1,9 @@
-// A square course drawn the kit's standard way: straight runs joined by quarter turns of `routeRadius`.
+// A square course drawn the kit's standard way: straight runs joined by quarter turns of `routeRadius`, and a narrow
+// jog of a course drawn as one S (`smoothRoute`) as the same gentle wave.
 import {arrowHeadReach} from '../arrowhead.js'
 import type {Point} from '../edge-arrows.js'
 import {joinSplines, lineSpline, type Spline} from '../splines.js'
+import {drawWave, wavesOf} from './square-waves.js'
 import {
   cubicPoints,
   layoutEpsilon,
@@ -64,9 +66,10 @@ function snapped(corners: readonly Point[]): Point[] {
 /**
  * Each corner's turn radius, for runs `legs` long (the last holding `reach` of lead-in): `routeRadius`, or less where a
  * run is too short for its turns, which then share it out so they meet: a turn kept small by its other run leaves the
- * rest of this one to the turn at its other end. The first and last runs (but the lead-in) are wholly their turn's.
+ * rest of this one to the turn at its other end. The first and last runs (but the lead-in) are wholly their turn's. A
+ * turn of a wave (`fixed`) takes as much of its runs as the wave reaches along them, whatever room is left.
  */
-function turnRadii(legs: readonly number[], reach: number): number[] {
+function turnRadii(legs: readonly number[], reach: number, fixed: ReadonlyMap<number, number>): number[] {
   const last = legs.length - 1
   const turns = Math.max(0, legs.length - 1)
   // Each run's room as one turn's alone: all of an end run, or half of a run between two turns to start with.
@@ -77,11 +80,12 @@ function turnRadii(legs: readonly number[], reach: number): number[] {
   const radii = Array.from({length: turns}, (_, turn) => {
     const [before, after] = [turn, turn + 1]
     const share = (leg: number) => (leg === 0 || leg === last ? alone(leg) : alone(leg) / 2)
-    return Math.max(0, Math.min(routeRadius, share(before), share(after)))
+    return fixed.get(turn) ?? Math.max(0, Math.min(routeRadius, share(before), share(after)))
   })
   // Then each turn takes what the turn across each of its runs leaves, until none can grow.
   for (let pass = 0; pass < turns; pass++) {
     for (let turn = 0; turn < turns; turn++) {
+      if (fixed.has(turn)) continue
       const [before, after] = [turn, turn + 1]
       const left = (leg: number, neighbour: number) => alone(leg) - (radii[neighbour] ?? 0)
       const room = Math.min(before === 0 ? alone(before) : left(before, turn - 1), after === last ? alone(after) : left(after, turn + 1))
@@ -97,9 +101,11 @@ function turnRadii(legs: readonly number[], reach: number): number[] {
  * the next turn, all of the first run, or all of the last but the arrowhead's straight lead-in (`lead` long: the
  * kit's `arrowHeadReach`, none, or between while a move blends the two), drawn as a segment of its own (none, in a
  * frame whose last run is too short to hold it). So every frame of a moving route keeps the shape a route has at rest:
- * no turn bulges, slants or kinks, however short its runs grow.
+ * no turn bulges, slants or kinks, however short its runs grow. With `waves`, for a course `smoothRoute` drew at rest,
+ * a jog narrower than its two turns is one gentle wave as `smoothRoute` draws it (`wavesOf`), so a frame of the course
+ * where it rests is the route at rest, and a jog that widens past its turns turns square.
  */
-export function squareSpline(corners: readonly Point[], lead: number): Spline {
+export function squareSpline(corners: readonly Point[], lead: number, waves = false): Spline {
   const points = snapped(corners)
   const [start, end] = [points[0], points.at(-1)]
   if (!start || !end) return []
@@ -108,20 +114,39 @@ export function squareSpline(corners: readonly Point[], lead: number): Spline {
   // A last run too short to hold the lead-in past its turn (a moment of a move) is turned on like any other.
   const leads = lead > 0 && (legs[last] ?? 0) > lead + positionTolerance
   const reach = leads ? lead : 0
-  const radii = turnRadii(legs, reach)
+  const waved = waves ? wavesOf(points, legs, reach) : new Map<number, number>()
+  const fixed = new Map([...waved].flatMap(([turn, half]) => [[turn, half] as const, [turn + 1, half] as const]))
+  const radii = turnRadii(legs, reach, fixed)
   let spline: Spline = [start]
   let cursor = start
+  // Whether the last turns drawn were a wave's: the run after it and the lead-in are then drawn as one straight.
+  let waving = false
   for (let index = 1; index < points.length - 1; index++) {
     const [before, corner, after] = [points[index - 1], points[index], points[index + 1]]
     if (!before || !corner || !after) continue
+    const half = waved.get(index - 1)
+    const onward = points[index + 2]
+    if (half !== undefined && onward) {
+      // The jog's two turns as one S, the runs either side drawn on to where it turns.
+      const {turns, enter, leave} = drawWave([before, corner, after, onward], half)
+      if (length(cursor, enter) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, enter))
+      spline = joinSplines(spline, turns)
+      cursor = leave
+      waving = true
+      index++
+      continue
+    }
     const radius = radii[index - 1] ?? 0
     const [enter, leave] = [toward(corner, before, radius), toward(corner, after, radius)]
     if (length(cursor, enter) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, enter))
     const handle = radius * quarterCircleHandle
     spline = joinSplines(spline, [enter, toward(enter, corner, handle), toward(leave, corner, handle), leave])
     cursor = leave
+    waving = false
   }
-  const finish = toward(end, cursor, reach)
+  // After a wave, the run to the lead-in and the lead-in are one straight (`arrowEnding` cuts the shaft at the head's
+  // base either way): a run too short to read apart from the wave's last bend would be read as part of it.
+  const finish = waving ? cursor : toward(end, cursor, reach)
   if (leads && length(cursor, finish) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, finish))
   return joinSplines(spline, lineSpline(leads ? finish : cursor, end))
 }

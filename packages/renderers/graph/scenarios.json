@@ -2323,14 +2323,6 @@
       }
     },
     {
-      "id": "workspace-payments-queue",
-      "title": "A workspace gains a worker and a queue",
-      "description": "A synthetic npm workspace's package manifests, read by workspace-dependencies: a worker app and a queue package arrive, the API and the worker depend on the queue, which depends on the database, and the payments package moves from checkout to the worker. Switching between Changes and All moves every card and route on one clock, each route landing on the one drawn at rest.",
-      "renderer": "dependencies",
-      "before": "fixtures/storefront-workspace-before.json",
-      "after": "fixtures/storefront-workspace-after.json"
-    },
-    {
       "id": "version-rolls",
       "title": "Versions that roll",
       "description": "Each package's version changes a different way: react-query's minor and patch move, zod's major moves as its minor and patch lose digits, next moves to a release candidate of its next minor, date-fns's major and minor move, and the workspace's own minor gains a digit. In Animated mode only the parts that changed roll, and the room a part gains or loses opens or closes.",

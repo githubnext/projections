@@ -81,7 +81,7 @@ pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<St
         super::toolchains::granted(definition, variable),
         offline,
         &caches,
-        version,
+        |go: &Path| version(go, root),
     )
 }
 
@@ -164,7 +164,8 @@ fn executable(root: &Path, inputs: &Value) -> Option<PathBuf> {
         let path = Path::new(configured);
         (path.is_absolute() && path.is_file()).then(|| path.to_owned())?
     } else {
-        crate::runtime::which_in(configured, &std::env::var_os("PATH")?)?
+        // Found as the runner finds a program it starts: on Windows, never in the checkout or a relative directory.
+        crate::runtime::spawned(configured, &std::env::var_os("PATH")?, &[root])?
     };
     let checkout = root.canonicalize().ok()?;
     let resolved = found.canonicalize().ok()?;
@@ -174,22 +175,25 @@ fn executable(root: &Path, inputs: &Value) -> Option<PathBuf> {
 /// What `go env GOVERSION` reports for `go` (`go1.27.4`), asked away from any checkout with `GOTOOLCHAIN=local`, so it
 /// never switches to (and downloads) another; `None` when it fails or runs past a few seconds. Remembered for the life of
 /// the process.
-fn version(go: &Path) -> Option<String> {
+fn version(go: &Path, root: &Path) -> Option<String> {
     type Reported = Mutex<HashMap<PathBuf, Option<String>>>;
     static REPORTED: OnceLock<Reported> = OnceLock::new();
     if let Some(reported) = REPORTED.get_or_init(Reported::default).lock().expect("Go version lock").get(go) {
         return reported.clone();
     }
+    let environment: std::collections::BTreeMap<String, String> = std::iter::once("PATH")
+        .chain(ASKED_WITH)
+        .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
+        .collect();
+    // A batch-file `go` runs without the working directory or the checkout at `root` in its own search.
+    let batch = crate::runtime::batch_environment(&go.to_string_lossy(), &environment, &[root]);
     let reported = super::lookup::asked(
         Command::new(go)
             .args(["env", "GOVERSION"])
             .current_dir(std::env::temp_dir())
             .env_clear()
-            .envs(
-                std::iter::once("PATH")
-                    .chain(ASKED_WITH)
-                    .filter_map(|name| Some((name, std::env::var_os(name)?))),
-            )
+            .envs(environment)
+            .envs(batch)
             .env(go_toolchain::VARIABLE, go_toolchain::LOCAL)
             .env(WORKSPACE_VARIABLE, "off"),
     );

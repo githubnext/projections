@@ -351,3 +351,29 @@ fn launch_never_runs_an_interpreter_the_repository_plants() {
     assert!(launch(&argv(&["python", "x.py"]), &environment, &[&repository]).is_err());
     assert!(!ran.exists(), "the planted interpreter ran");
 }
+
+#[cfg(windows)]
+#[test]
+fn a_cached_interpreter_is_used_again_only_while_it_stays_outside_the_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
+    let ran = scratch.path().join("ran.txt");
+    std::fs::create_dir_all(&machine).unwrap();
+    std::fs::write(machine.join("python.bat"), "@echo off\r\necho Python 3.12.0\r\n").unwrap();
+    planted(&repository.join("bin"), "python.bat", &ran);
+    let search_path = std::env::join_paths([&machine]).unwrap();
+    let environment = probe_environment(&search_path);
+    let excluded: [&Path; 1] = [&repository];
+    assert!(interpreter("python", &search_path, &environment, Some(&excluded)).is_some());
+    // The machine's directory becomes a junction into the repository: the cached interpreter is found there no more.
+    std::fs::remove_dir_all(&machine).unwrap();
+    let made = std::process::Command::new("cmd")
+        .args(["/c", "mklink", "/J"])
+        .arg(&machine)
+        .arg(repository.join("bin"))
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    assert_eq!(interpreter("python", &search_path, &environment, Some(&excluded)), None);
+    assert!(!ran.exists(), "the planted interpreter ran");
+}

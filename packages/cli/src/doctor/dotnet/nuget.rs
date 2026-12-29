@@ -65,12 +65,11 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
             return None;
         }
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
-        answered(
-            &dotnet,
-            scratch.path(),
-            &extraction_environment(base, scratch.path(), cfg!(windows)),
-            PROBE_TIMEOUT,
-        )
+        let mut environment = extraction_environment(base, scratch.path(), cfg!(windows));
+        // A batch-file `dotnet` runs without the working directory or the checkout in its own search.
+        let batch = crate::runtime::batch_environment(&dotnet.to_string_lossy(), &environment, &[root]);
+        environment.extend(batch);
+        answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT)
     })?;
     let said = match said {
         Probed::Works => return None,

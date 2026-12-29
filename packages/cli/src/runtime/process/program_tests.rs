@@ -333,3 +333,35 @@ fn a_line_break_in_a_batch_files_argument_is_refused() {
         assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
     }
 }
+
+#[cfg(windows)]
+#[test]
+fn a_batch_files_own_bare_commands_never_run_from_the_repository_on_path() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    let machine = scratch.path().join("machine");
+    // `outer.cmd` runs the bare `helper`; the repository plants one in a directory on PATH, before the machine's.
+    fs::create_dir_all(&machine).unwrap();
+    fs::write(machine.join("outer.cmd"), "@echo off\r\nhelper\r\n").unwrap();
+    batch(&machine, "helper.cmd", "MACHINE");
+    batch(&repository.join("bin"), "helper.cmd", "PLANTED");
+    let search_path = path(&[&repository.join("bin"), &machine]);
+    assert_eq!(
+        run(&repository, &["outer"], &batch_environment(&search_path)).unwrap().trim(),
+        "MACHINE"
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn the_runners_git_is_never_one_a_relative_path_entry_finds_in_its_own_directory() {
+    // A relative directory on PATH, as the CLI's own directory (where this test runs) finds it, holding a `git.exe`.
+    let planted = tempfile::tempdir_in(std::env::current_dir().unwrap()).unwrap();
+    executable(planted.path(), "git.exe");
+    let relative = planted.path().file_name().unwrap().to_owned();
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    fs::create_dir_all(&repository).unwrap();
+    let error = run(&repository, &["git", "--version"], &batch_environment(&relative)).unwrap_err();
+    assert!(error.chain().any(|cause| cause.is::<crate::runtime::StartFailure>()), "{error:#}");
+}

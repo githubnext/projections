@@ -76,7 +76,7 @@ pub use install_report::{InstallFailure, install_notices};
 pub use not_installed::{Blocked, InstallNeedsNetwork};
 pub use partial::{CloneShape, Partial};
 pub use process::{ProcessFailure, which, which_in};
-pub(crate) use process::{batch_environment, is_bare, located, spawned};
+pub(crate) use process::{admissible, batch_environment, is_bare, located, spawned};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
 pub use shared::{cancelled, shortened, with_log_file};

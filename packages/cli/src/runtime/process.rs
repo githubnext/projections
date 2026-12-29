@@ -24,7 +24,7 @@ mod permitted;
 pub use failure::ProcessFailure;
 pub(super) use failure::SHOWN_BYTES;
 pub(super) use program::has_directory;
-pub(crate) use program::{batch_environment, is_bare, located, spawned};
+pub(crate) use program::{admissible, batch_environment, is_bare, located, spawned};
 
 /// How long one Git command may run.
 pub(super) const GIT_TIMEOUT_MS: u64 = 30_000;
@@ -50,10 +50,6 @@ pub(super) struct Bounds<'a> {
     /// The file the process may publish its result to instead of stdout ([`super::result_file`]): stdout is then only
     /// log, never stopped for its length, and read as the result only when nothing was published.
     pub(super) result: Option<&'a super::result_file::ResultFile>,
-    /// Whether the program is the runner's own (its `git`), found by Rust's own lookup, which finds only an `.exe` by a
-    /// bare name and never searches the directory it runs in, rather than as a definition's program: a checkout is
-    /// found with it before its root, which the definition's programs are kept out of, is known.
-    pub(super) native: bool,
 }
 
 impl Bounds<'_> {
@@ -66,7 +62,6 @@ impl Bounds<'_> {
             memory: None,
             running: None,
             result: None,
-            native: false,
         }
     }
 }
@@ -136,11 +131,7 @@ impl Runner {
         environment: &BTreeMap<String, String>,
         maximum: usize,
     ) -> Result<(Vec<u8>, Vec<u8>)> {
-        let bounds = Bounds {
-            native: true,
-            ..Bounds::stdout(maximum)
-        };
-        self.run_within(argv, cwd, input, timeout_ms, environment, &bounds)
+        self.run_within(argv, cwd, input, timeout_ms, environment, &Bounds::stdout(maximum))
             .map(|(stdout, stderr, _)| (stdout, stderr))
     }
 
@@ -166,19 +157,13 @@ impl Runner {
         // A bare `python3` or `python` runs this machine's Python 3, whatever its launcher is called; on Windows, any
         // other bare name is found on PATH with its extension, never in the repository or the directory it runs in.
         let excluded: [&Path; 2] = [&self.repo, cwd];
-        let launched = if bounds.native {
-            std::borrow::Cow::Borrowed(argv)
-        } else {
-            crate::python::launch(argv, environment, &excluded)?
-        };
-        let found = if bounds.native {
-            std::borrow::Cow::Borrowed(&*launched)
-        } else {
-            program::found_bare(&launched, environment, &excluded).map_err(|error| super::StartFailure {
-                program: launched[0].clone(),
-                error,
-            })?
-        };
+        // The runner's own `git` too, even before the checkout's root is known: it is found outside the directory it
+        // runs in, and outside every relative directory on PATH.
+        let launched = crate::python::launch(argv, environment, &excluded)?;
+        let found = program::found_bare(&launched, environment, &excluded).map_err(|error| super::StartFailure {
+            program: launched[0].clone(),
+            error,
+        })?;
         let argv: &[String] = &found;
         let mut group = Group::new()?;
         #[cfg(unix)]

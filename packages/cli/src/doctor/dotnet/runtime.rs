@@ -65,7 +65,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     let mut installed: Option<Option<Vec<(String, String)>>> = None;
     // A definition whose project the checkout lacks is empty without running the program, as the bridge returns it.
     if PROGRAMS.contains(&id) && subject_present(project, inputs) {
-        let listed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref();
+        let listed = installed.get_or_insert_with(|| runtimes(&dotnet, root)).as_deref();
         if let Some(missing) = listed.and_then(program_runtime_missing) {
             return Some(format!(
                 "{id} runs on the .NET {PROGRAM_RUNTIME} runtime, but {} has {missing}: install the .NET {PROGRAM_RUNTIME} runtime alongside your app's SDK (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)",
@@ -125,7 +125,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
             if off || !msbuild.references(OPENAPI_AT_BUILD) {
                 continue;
             }
-            let installed = installed.get_or_insert_with(|| runtimes(&dotnet)).as_deref()?;
+            let installed = installed.get_or_insert_with(|| runtimes(&dotnet, root)).as_deref()?;
             if let Some(missing) = missing(&msbuild, installed, built) {
                 let subject = match &via {
                     None => format!("{file} targets {}", missing.written),
@@ -221,8 +221,8 @@ fn missing(msbuild: &Msbuild, installed: &[(String, String)], built: Vec<(String
 }
 
 /// The shared frameworks `dotnet --list-runtimes` reports, as (name, version), or `None` when it can't tell.
-fn runtimes(dotnet: &Path) -> Option<Vec<(String, String)>> {
-    let output = host_list(dotnet, "--list-runtimes")?;
+fn runtimes(dotnet: &Path, root: &Path) -> Option<Vec<(String, String)>> {
+    let output = host_list(dotnet, "--list-runtimes", root)?;
     Some(
         output
             .lines()

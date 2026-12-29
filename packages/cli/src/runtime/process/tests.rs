@@ -53,7 +53,6 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         memory: Some((ceiling, "as the test sets")),
         running: None,
         result: None,
-        native: false,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)

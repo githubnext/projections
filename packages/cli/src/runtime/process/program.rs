@@ -55,8 +55,19 @@ pub(in crate::runtime) fn search(program: &str, path: &std::ffi::OsStr, windows:
         .filter(|directory| roots.is_none() || directory.is_absolute())
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .find(|candidate| {
-            candidate.is_file() && !(windows && shadowed(candidate)) && roots.as_ref().is_none_or(|roots| outside(candidate, roots))
+            candidate.is_file()
+                && !(windows && shadowed(candidate))
+                && roots
+                    .as_ref()
+                    .is_none_or(|roots| candidate.is_absolute() && outside(candidate, roots))
         })
+}
+
+/// Whether `file`, found earlier, is still one the runner would start outside `excluded` ([`search`]): a file Rust
+/// would start as it is, whose location is outside `excluded`. Elsewhere than Windows, always.
+pub(crate) fn admissible(file: &Path, excluded: &[&Path]) -> bool {
+    !cfg!(windows)
+        || (file.is_absolute() && file.is_file() && !shadowed(file) && roots(excluded).is_some_and(|roots| outside(file, &roots)))
 }
 
 /// Each of `excluded` as given and with its links resolved, so a path is matched however it's named; `None` when one

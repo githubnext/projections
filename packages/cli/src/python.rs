@@ -199,8 +199,21 @@ fn interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, Strin
         path.to_owned(),
         excluded.map(|excluded| excluded.iter().map(|path| path.to_path_buf()).collect()),
     );
-    if let Some(found) = FOUND.get_or_init(Found::default).lock().expect("interpreter lock").get(&key) {
-        return found.clone();
+    let cached = FOUND
+        .get_or_init(Found::default)
+        .lock()
+        .expect("interpreter lock")
+        .get(&key)
+        .cloned();
+    // One found earlier is used again only while the runner would still start it ([`crate::runtime::admissible`]).
+    if let Some(found) = cached
+        && excluded.is_none_or(|excluded| {
+            found
+                .as_ref()
+                .is_none_or(|prefix| crate::runtime::admissible(Path::new(&prefix[0]), excluded))
+        })
+    {
+        return found;
     }
     let other = if program == "python3" { "python" } else { "python3" };
     let found = [(program, None), (other, None), ("py", Some("-3"))]

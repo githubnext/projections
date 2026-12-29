@@ -235,7 +235,7 @@ fn same_image_tolerates_only_rounding_in_a_few_pixels() {
 }
 
 #[test]
-fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
+fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_color_mode() {
     let Some(browser) = prerequisites("snapshot determinism") else {
         return;
     };
@@ -275,14 +275,14 @@ fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
 }
 
 /// `--color-mode light,dark` lays the image out once and draws it in both color modes, beside `--png`'s name: each image is the one
-/// drawn in its theme alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
-/// card is captured, measured and captured again wider (each capture drawn in the other theme and switched back before
+/// drawn in its color mode alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
+/// card is captured, measured and captured again wider (each capture drawn in the other color mode and switched back before
 /// the page is measured again). Fitted to its content in dark alone, that workflow comes out a
 /// few pixels larger than in light, as the fit measures the drawn pixels; from one layout its dark image has the light
 /// one's size, and is the one drawn in dark at that size. With `--max-width`, the same holds of the image drawn smaller
 /// to fit the cap.
 #[test]
-fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
+fn both_color_modes_from_one_layout_are_each_the_image_drawn_alone() {
     let Some(browser) = prerequisites("snapshot in both themes") else {
         return;
     };
@@ -2667,7 +2667,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
         focus: snapshot::Focus::default(),
-        theme: snapshot::Theme::Light,
+        color_mode: snapshot::ColorMode::Light,
         page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
@@ -2699,7 +2699,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
     let (repo, base, head) = repository();
     let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
-    let request = |theme| snapshot::Request {
+    let request = |color_mode| snapshot::Request {
         document: document.clone(),
         repo: repo.path().to_owned(),
         trust: false,
@@ -2711,7 +2711,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
         focus: snapshot::Focus::default(),
-        theme,
+        color_mode,
         page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
@@ -2724,11 +2724,11 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         timeout: Duration::from_secs(60),
         cancel: Arc::new(AtomicBool::new(false)),
     };
-    let fresh = snapshot::render(request(snapshot::Theme::Light)).await.unwrap();
+    let fresh = snapshot::render(request(snapshot::ColorMode::Light)).await.unwrap();
     let browsers = browser::Pool::new();
-    let first = snapshot::render_with(request(snapshot::Theme::Light), &browsers).await.unwrap();
-    let dark = snapshot::render_with(request(snapshot::Theme::Dark), &browsers).await.unwrap();
-    let again = snapshot::render_with(request(snapshot::Theme::Light), &browsers).await.unwrap();
+    let first = snapshot::render_with(request(snapshot::ColorMode::Light), &browsers).await.unwrap();
+    let dark = snapshot::render_with(request(snapshot::ColorMode::Dark), &browsers).await.unwrap();
+    let again = snapshot::render_with(request(snapshot::ColorMode::Light), &browsers).await.unwrap();
     tokio::task::spawn_blocking(move || browsers.close()).await.unwrap();
     for (name, png) in [("first", &first.png), ("again", &again.png)] {
         if let Err(difference) = same_image(&fresh.png, png) {
@@ -3358,7 +3358,7 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
         mode: None,
         progress: None,
         focus: snapshot::Focus::default(),
-        theme: snapshot::Theme::Light,
+        color_mode: snapshot::ColorMode::Light,
         page_theme: Some("github".to_owned()),
         fitted,
         frame,

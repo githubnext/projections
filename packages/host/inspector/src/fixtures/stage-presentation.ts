@@ -1,6 +1,6 @@
 // What a stage presents for a load, before any frame: the fresh state, the environment the frame is told, the
 // container's size and the documents' `init`.
-import {hostTheme} from '@githubnext/projections-host'
+import {rendererTheme} from '@githubnext/projections-host'
 import {diffEmphasis} from '@githubnext/projections-renderer-sdk/presentation'
 import type {InitPayload, RendererEntry} from '@githubnext/projections-host'
 import type {StageHighlighting, StageLoad, StageState} from '@githubnext/projections-renderer-testing'
@@ -39,7 +39,7 @@ export function frameEnvironment({colorMode, reducedMotion, locale, pane, select
   // A still is never selectable, as hosts tell it.
   const still = medium === 'static'
   return {
-    theme: hostTheme(colorMode, tokens),
+    theme: rendererTheme(colorMode, tokens),
     reducedMotion,
     locale,
     ...(pane ? {pane} : {}),

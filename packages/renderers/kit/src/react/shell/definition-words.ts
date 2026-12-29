@@ -30,6 +30,6 @@ export function useLocalizedProjection(
   return useMemo(() => {
     if (!projection) return undefined
     else if (locale === undefined) return localizedProjection(projection, undefined)
-    else return localizedProjection(projection, {locale, messages})
+    else return localizedProjection(projection, {locale, ...(messages ? {messages} : {})})
   }, [projection, locale, messages])
 }

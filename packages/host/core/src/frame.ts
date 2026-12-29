@@ -17,7 +17,7 @@ import {HeightRequests, MessageGate} from './frame/admission.js'
 import {ProgressFlow} from './frame/progress-flow.js'
 import {initMessage, marksFor, replay, selectMessage} from './frame/replay.js'
 import {fillStyle, frameChannel, frameElement, frameUrl, observeFrameSize, observeViewport, viewportOf} from './frame/element.js'
-import {environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
+import {broughtMessages, environmentOf, keptEnvironment, outgoing, selectableChange, unselectable} from './frame/environment.js'
 import {FrameLifecycle} from './frame/lifecycle.js'
 import {OpenedDocument} from './frame/opened.js'
 import {rendererLoadCheck} from './frame/documents.js'
@@ -151,9 +151,8 @@ export class RendererFrame {
     const was = this.init
     // Catalogs the init brings replace those the environment held (none, after one without them), but only when they
     // changed since the last init: an init sent again (a refresh, a new focus) keeps the newer environment's words.
-    const changed = init.messages !== undefined && init.messages !== this.initMessages
+    const brought = broughtMessages(init, this.initMessages)
     this.initMessages = init.messages
-    const brought = changed ? {messages: init.messages} : {}
     this.init = this.environment ? {...init, ...this.environment, ...brought} : init
     this.progress = progress
     this.flow.reset()

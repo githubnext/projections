@@ -1,16 +1,4 @@
 extension ScopeGlob {
-    /// A glob's token, as globset parses it.
-    indirect enum Token {
-        case literal(Unicode.Scalar)
-        case characterClass(negated: Bool, ranges: [(Unicode.Scalar, Unicode.Scalar)])
-        case any
-        case zeroOrMore
-        case recursivePrefix
-        case recursiveSuffix
-        case recursiveZeroOrMore
-        case alternates([[Token]])
-    }
-
     /// A glob the runner's matcher doesn't compile, which then matches nothing.
     struct Unparsed: Error {}
 
@@ -156,7 +144,12 @@ extension ScopeGlob {
                     guard let start = alternates.popLast() else { throw Unparsed() }
                     let held = Array(branches[start...])
                     branches.removeSubrange(start...)
-                    push(.alternates(held))
+                    // Computed once, as each group closes: a group that writes nothing keeps nothing, so
+                    // alternatives nested however deeply never build a deep tree.
+                    let inner = held.lazy.flatMap { $0 }.map(\.depth).max() ?? 0
+                    let writes = held.contains { branch in !branch.allSatisfy(\.isEmpty) }
+                    guard !writes || inner < ScopeGlob.maxAlternatesDepth else { throw Unparsed() }
+                    push(writes ? .alternates(held, depth: inner + 1) : .alternates([], depth: 0))
                 case "," where !alternates.isEmpty:
                     branches.append([])
                 case "\\":

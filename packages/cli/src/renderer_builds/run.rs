@@ -119,12 +119,9 @@ impl RendererBuilds {
                     return;
                 }
             };
+            let batch = crate::runtime::batch_environment(&found, &environment, &excluded);
             let mut command = Command::new(&found);
-            command
-                .args(&argv[1..])
-                .env_clear()
-                .envs(environment)
-                .envs(crate::runtime::batch_variable(&found));
+            command.args(&argv[1..]).env_clear().envs(environment).envs(batch);
             command
         } else {
             // Node resolves a package's dependencies from its own node_modules or any ancestor's: an npm workspace
@@ -136,6 +133,10 @@ impl RendererBuilds {
                 );
                 return;
             }
+            let inherited: std::collections::BTreeMap<String, String> = std::env::var_os("PATH")
+                .map(|path| ("PATH".to_owned(), path.to_string_lossy().into_owned()))
+                .into_iter()
+                .collect();
             let npm = match program("npm", std::env::var_os("PATH").as_deref(), &excluded) {
                 Ok(npm) => npm,
                 Err(error) => {
@@ -148,7 +149,7 @@ impl RendererBuilds {
                 .args(["run", script])
                 .env("FORCE_COLOR", "0")
                 .env("NO_COLOR", "1")
-                .envs(crate::runtime::batch_variable(&npm));
+                .envs(crate::runtime::batch_environment(&npm, &inherited, &excluded));
             command
         };
         // Offline, the build's tools download nothing where they can help it, whichever way it runs.

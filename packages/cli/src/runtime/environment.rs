@@ -11,7 +11,7 @@ use super::{
     Runner, definition_directories,
     definitions::definition_paths,
     revision::{Revision, Storage, safe_path},
-    short, which,
+    short,
 };
 
 /// The Git mode of a symbolic link.
@@ -179,9 +179,11 @@ impl Runner {
                     .map(|step| step.run[0].clone())
                     .chain(environment.toolchain.iter().map(|command| command[0].clone()))
                     .filter(|program| {
+                        // Found as a step's run finds it: on Windows, never in the checkout.
+                        let path = std::env::var_os("PATH").unwrap_or_default();
                         !super::process::has_directory(program)
-                            && which(program).is_none()
-                            && !(crate::python::launches_python(program) && crate::python::find(program).is_some())
+                            && super::spawned(program, &path, &[&root]).is_none()
+                            && !(crate::python::launches_python(program) && crate::python::find(program, &root).is_some())
                     })
                     .collect::<BTreeSet<_>>()
                     .into_iter()

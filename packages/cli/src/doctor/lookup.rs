@@ -68,6 +68,11 @@ fn search(root: &Path, program: &str, accept: fn(&Path) -> bool) -> Option<PathB
         return accept(&path).then_some(path);
     }
     let path = std::env::var_os("PATH")?;
+    // A bare name on Windows is found as the runner finds the program it starts: with a pinned extension order, never in
+    // the checkout or a relative directory ([`crate::runtime::spawned`]).
+    if cfg!(windows) && crate::runtime::is_bare(program) {
+        return crate::runtime::spawned(program, &path, &[root]).filter(|found| accept(found));
+    }
     let extensions: Vec<String> = if cfg!(windows) {
         std::env::var("PATHEXT")
             .unwrap_or_else(|_| ".EXE;.CMD;.BAT".into())

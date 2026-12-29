@@ -166,7 +166,7 @@ fn command_extractor(root: &Path, command: &[Value]) -> Value {
 /// python3 or python runs whichever Python 3 the machine has (crate::python::launch).
 fn extractor_program(root: &Path, program: &str) -> Result<PathBuf, String> {
     if crate::python::launches_python(program) {
-        return crate::python::find(program)
+        return crate::python::find(program, root)
             .map(|prefix| PathBuf::from(prefix.join(" ")))
             .ok_or_else(|| {
                 format!("{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; Projections never installs it")

@@ -2,7 +2,7 @@
 //! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
 //! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{batch_variable_on, is_bare, located_on, resolve_bare, search};
+use super::{batch_environment_on, is_bare, located_on, resolve_bare, search};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -24,6 +24,29 @@ fn a_bare_name_is_one_with_neither_a_directory_nor_an_extension() {
     assert!(is_bare("elixir"));
     assert!(!is_bare("elixir.bat"));
     assert!(!is_bare("tools/extract"));
+    // A drive-relative path on Windows names no directory with a slash, but isn't a bare name.
+    assert!(!is_bare("C:tool"));
+}
+
+#[test]
+fn a_file_rust_would_start_another_in_place_of_is_passed_over() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (first, second) = (scratch.path().join("first"), scratch.path().join("second"));
+    // Rust tries `tool.cmd.exe` before `tool.cmd`, so the `tool.cmd` beside it isn't the file that would run.
+    file(&first, "tool.cmd");
+    file(&first, "tool.cmd.exe");
+    let installed = file(&second, "tool.cmd");
+    assert_eq!(search("tool", &path(&[&first, &second]), true, None), Some(installed));
+}
+
+#[test]
+fn an_excluded_directory_that_cant_be_resolved_finds_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+    let machine = scratch.path().join("machine");
+    file(&machine, "tool.cmd");
+    let missing = scratch.path().join("missing");
+    let excluded: [&Path; 1] = [&missing];
+    assert_eq!(search("tool", &path(&[&machine]), true, Some(&excluded)), None);
 }
 
 #[test]
@@ -109,15 +132,32 @@ fn a_link_outside_the_repository_into_it_is_never_found() {
     let excluded: [&Path; 1] = [&repository];
     assert_eq!(search("tool", &path(&[&file_link]), true, Some(&excluded)), None);
     assert_eq!(search("tool", &path(&[&directory_link]), true, Some(&excluded)), None);
+    // A directory that resolves into the repository is refused even when its file links outside it.
+    let outside = file(&scratch.path().join("outside"), "real.cmd");
+    std::os::unix::fs::symlink(&outside, repository.join("bin").join("other.cmd")).unwrap();
+    assert_eq!(search("other", &path(&[&directory_link]), true, Some(&excluded)), None);
 }
 
 #[test]
-fn a_batch_file_runs_without_the_working_directory_in_its_own_search() {
-    let variable = Some(("NoDefaultCurrentDirectoryInExePath", "1"));
-    assert_eq!(batch_variable_on(r"C:\tools\npm.cmd", true), variable);
-    assert_eq!(batch_variable_on(r"C:\tools\elixir.BAT", true), variable);
-    assert_eq!(batch_variable_on(r"C:\tools\node.exe", true), None);
-    assert_eq!(batch_variable_on("npm.cmd", false), None);
+fn a_batch_file_runs_without_the_working_directory_or_the_repository_in_its_own_search() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    let machine = scratch.path().join("machine");
+    fs::create_dir_all(repository.join("bin")).unwrap();
+    fs::create_dir_all(&machine).unwrap();
+    let excluded: [&Path; 1] = [&repository];
+    let search_path = path(&[&repository.join("bin"), &machine, Path::new("relative")]);
+    let environment = BTreeMap::from([("Path".to_owned(), search_path.to_string_lossy().into_owned())]);
+    let expected = vec![
+        ("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()),
+        ("Path".to_owned(), machine.to_string_lossy().into_owned()),
+    ];
+    // Windows drops trailing dots and spaces from a file name, so `tool.cmd.` is a batch file too.
+    for program in ["npm.cmd", "elixir.BAT", "tool.cmd.", "tool.bat. "] {
+        assert_eq!(batch_environment_on(program, &environment, &excluded, true), expected, "{program}");
+    }
+    assert!(batch_environment_on("node.exe", &environment, &excluded, true).is_empty());
+    assert!(batch_environment_on("npm.cmd", &environment, &excluded, false).is_empty());
 }
 
 /// The environment a test's batch file runs with: `path`, and what `cmd.exe` needs to start.

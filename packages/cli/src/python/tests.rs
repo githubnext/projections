@@ -1,0 +1,353 @@
+use super::*;
+
+#[test]
+fn every_module_of_the_package_is_embedded() {
+    let package = Path::new(env!("CARGO_MANIFEST_DIR")).join("python/projections");
+    let mut modules: Vec<String> = std::fs::read_dir(&package)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.ends_with(".py"))
+        .map(|name| format!("bundled/projections/{name}"))
+        .chain(["sitecustomize.py".to_owned()])
+        .collect();
+    modules.sort();
+    let mut embedded: Vec<String> = FILES.iter().map(|(name, _)| (*name).to_owned()).collect();
+    embedded.sort();
+    assert_eq!(
+        embedded,
+        modules,
+        "packages/cli/src/python.rs embeds every module of {}",
+        package.display()
+    );
+}
+
+#[test]
+fn the_module_goes_before_a_pythonpath_passed_through() {
+    let mut environment = BTreeMap::new();
+    prepend(&mut environment, "/cache/python", ':');
+    assert_eq!(environment[VARIABLE], "/cache/python");
+    environment.insert(VARIABLE.into(), "/mine".into());
+    prepend(&mut environment, "/cache/python", ':');
+    assert_eq!(environment[VARIABLE], "/cache/python:/mine");
+}
+
+#[test]
+fn importing_the_module_leaves_its_cache_directory_as_it_was_unpacked() {
+    let Some(python) = find("python3", &std::env::temp_dir()) else {
+        return;
+    };
+    let base = tempfile::tempdir().unwrap();
+    let directory = directory_in(base.path()).unwrap();
+    let mut environment: BTreeMap<String, String> = std::env::vars().filter(|(name, _)| name != NO_BYTECODE).collect();
+    prepend(&mut environment, directory.to_str().unwrap(), SEPARATOR);
+    // Where this Python keeps a module's bytecode: next to it, or under a prefix it is configured with.
+    let output = Command::new(&python[0])
+        .args(&python[1..])
+        .args([
+            "-c",
+            "import importlib.util, projections; print(importlib.util.cache_from_source(projections.__file__))",
+        ])
+        .env_clear()
+        .envs(&environment)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let bytecode = PathBuf::from(String::from_utf8(output.stdout).unwrap().trim());
+    assert!(!bytecode.exists(), "Python wrote {}", bytecode.display());
+    assert!(!directory.join("bundled/projections/__pycache__").exists());
+    assert!(!directory.join("__pycache__").exists());
+}
+
+#[test]
+fn the_module_unpacks_into_the_cache() {
+    let base = tempfile::tempdir().unwrap();
+    let directory = directory_in(base.path()).unwrap();
+    let module = std::fs::read_to_string(directory.join("bundled/projections/__init__.py")).unwrap();
+    assert!(module.contains("def result("), "{module}");
+    assert_eq!(directory_in(base.path()).unwrap(), directory, "a second use reuses it");
+}
+
+/// Runs `script` with this machine's Python 3 in `cwd`, the module's `directory` first on `PYTHONPATH` and then
+/// `after`, as the runner runs an extractor: its stdout and stderr, or its stderr when it failed.
+fn run_python(python: &[String], directory: &Path, after: &[&Path], cwd: &Path, script: &str) -> Result<(String, String), String> {
+    let mut environment: BTreeMap<String, String> = own_environment();
+    let passed = std::env::join_paths(after).unwrap().to_string_lossy().into_owned();
+    if !passed.is_empty() {
+        environment.insert(VARIABLE.into(), passed);
+    }
+    prepend(&mut environment, directory.to_str().unwrap(), SEPARATOR);
+    let output = Command::new(&python[0])
+        .args(&python[1..])
+        .args(["-c", script])
+        .current_dir(cwd)
+        .env_clear()
+        .envs(&environment)
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    if output.status.success() {
+        Ok((String::from_utf8(output.stdout).unwrap(), stderr))
+    } else {
+        Err(stderr)
+    }
+}
+
+#[test]
+fn an_installed_sdk_comes_first_and_the_bundled_one_only_when_there_is_none() {
+    let Some(python) = find("python3", &std::env::temp_dir()) else {
+        return;
+    };
+    let base = tempfile::tempdir().unwrap();
+    let directory = directory_in(base.path()).unwrap();
+    let project = tempfile::tempdir().unwrap();
+    // The extractor's own directory holds definitions in `projections/`, a namespace package that holds no SDK.
+    std::fs::create_dir_all(project.path().join("projections")).unwrap();
+    let script = "import sys, projections\nsys.stdout.write(getattr(projections, 'pinned', None) or type(projections.result).__name__)\nsys.stderr.write('progress')";
+    let (stdout, stderr) = run_python(&python, &directory, &[], project.path(), script).unwrap();
+    assert_eq!(stdout, "function", "with nothing installed, the bundled module");
+    // Last, and on a line of its own after stderr that didn't end its own.
+    assert_eq!(stderr.lines().last(), Some(FALLBACK), "{stderr}");
+    assert!(fallback_warning(&stderr).is_some());
+
+    // A stand-in for an older SDK than the one bundled, as the project's environment might pin.
+    let installed = tempfile::tempdir().unwrap();
+    let sdk = installed.path().join("projections");
+    std::fs::create_dir_all(&sdk).unwrap();
+    std::fs::write(sdk.join("__init__.py"), "pinned = 'installed'\n").unwrap();
+    let (stdout, stderr) = run_python(&python, &directory, &[installed.path()], project.path(), script).unwrap();
+    assert_eq!(stdout, "installed");
+    assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+
+    // An installed SDK that fails to import fails as it would without the runner.
+    std::fs::write(sdk.join("__init__.py"), "raise ImportError('broken pin')\n").unwrap();
+    let stderr = run_python(&python, &directory, &[installed.path()], project.path(), script).unwrap_err();
+    assert!(stderr.contains("broken pin"), "{stderr}");
+    assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+}
+
+#[test]
+fn an_sdk_another_finder_provides_comes_first_and_asking_for_one_says_nothing() {
+    let Some(python) = find("python3", &std::env::temp_dir()) else {
+        return;
+    };
+    let base = tempfile::tempdir().unwrap();
+    let directory = directory_in(base.path()).unwrap();
+    // A finder of its own, as an editable install adds one, providing a stand-in SDK from outside `sys.path`.
+    let editable = tempfile::tempdir().unwrap();
+    let sdk = editable.path().join("source/projections");
+    std::fs::create_dir_all(&sdk).unwrap();
+    std::fs::write(sdk.join("__init__.py"), "pinned = 'editable'\n").unwrap();
+    let finder = editable.path().join("finder");
+    std::fs::create_dir_all(&finder).unwrap();
+    std::fs::write(
+        finder.join("sitecustomize.py"),
+        format!(
+            "import importlib.machinery, sys\n\
+             class Editable:\n    \
+             @classmethod\n    \
+             def find_spec(cls, name, path=None, target=None):\n        \
+             return importlib.machinery.PathFinder.find_spec(name, [{source:?}]) if name == 'projections' else None\n\
+             sys.meta_path.append(Editable)\n",
+            source = sdk.parent().unwrap().to_str().unwrap()
+        ),
+    )
+    .unwrap();
+    // Beside a `projections/` folder of definitions, which `sys.path` offers as a namespace package first.
+    std::fs::create_dir_all(editable.path().join("projections")).unwrap();
+    let (stdout, stderr) = run_python(
+        &python,
+        &directory,
+        &[&finder],
+        editable.path(),
+        "import projections; print(projections.pinned)",
+    )
+    .unwrap();
+    assert_eq!(stdout.trim(), "editable");
+    assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+
+    // An exit handler the extractor registered before it imported the bundled copy still writes before the notice.
+    let early = "import atexit, sys\natexit.register(lambda: sys.stderr.write('x' * 100000))\nimport projections";
+    let (_, stderr) = run_python(&python, &directory, &[], editable.path(), early).unwrap();
+    assert_eq!(stderr.lines().last(), Some(FALLBACK));
+
+    // Probing for the SDK imports nothing, so the extractor didn't run with the bundled copy.
+    let probe = "import importlib.util; print(importlib.util.find_spec('projections') is not None)";
+    let (stdout, stderr) = run_python(&python, &directory, &[], editable.path(), probe).unwrap();
+    assert_eq!(stdout.trim(), "True");
+    assert!(fallback_warning(&stderr).is_none(), "{stderr}");
+}
+
+#[test]
+fn a_sitecustomize_the_fallback_hides_still_runs() {
+    let Some(python) = find("python3", &std::env::temp_dir()) else {
+        return;
+    };
+    let base = tempfile::tempdir().unwrap();
+    let directory = directory_in(base.path()).unwrap();
+    let theirs = tempfile::tempdir().unwrap();
+    std::fs::write(
+        theirs.path().join("sitecustomize.py"),
+        "import builtins\nbuiltins.CUSTOMIZED = 'theirs'\n",
+    )
+    .unwrap();
+    let (stdout, stderr) = run_python(
+        &python,
+        &directory,
+        &[theirs.path()],
+        theirs.path(),
+        "import sys, projections\nsys.stdout.write(CUSTOMIZED)",
+    )
+    .unwrap();
+    assert_eq!(stdout, "theirs");
+    assert!(fallback_warning(&stderr).is_some(), "{stderr}");
+}
+
+#[test]
+fn the_runner_finds_the_line_the_fallback_writes() {
+    let module = String::from_utf8_lossy(FILES.iter().find(|(name, _)| *name == "sitecustomize.py").unwrap().1);
+    assert!(module.contains(&format!("\"\\n{FALLBACK}\\n\"")), "{module}");
+    let warning = fallback_warning(&format!("noise\r\n{FALLBACK}\r\n")).unwrap();
+    assert_eq!(warning.message, &FALLBACK["warning: ".len()..]);
+    assert!(fallback_warning("warning: something else\n").is_none());
+}
+
+/// A search path holding stand-in launchers, each printing a version of Python with this major version.
+fn launchers(versions: &[(&str, &str)]) -> (tempfile::TempDir, BTreeMap<String, String>) {
+    let directory = tempfile::tempdir().unwrap();
+    for (name, version) in versions {
+        let path = launcher(directory.path(), name);
+        #[cfg(unix)]
+        crate::test_support::write_executable(&path, &format!("#!/bin/sh\necho Python {version}.12.0\n"));
+        #[cfg(windows)]
+        std::fs::write(&path, format!("@echo Python {version}.12.0\r\n")).unwrap();
+    }
+    let mut environment = BTreeMap::from([("PATH".to_owned(), directory.path().to_string_lossy().into_owned())]);
+    if let Ok(root) = std::env::var("SystemRoot") {
+        environment.insert("SystemRoot".into(), root);
+    }
+    (directory, environment)
+}
+
+fn launcher(directory: &Path, name: &str) -> PathBuf {
+    directory.join(if cfg!(windows) { format!("{name}.cmd") } else { name.to_owned() })
+}
+
+fn argv(parts: &[&str]) -> Vec<String> {
+    parts.iter().map(|part| (*part).to_owned()).collect()
+}
+
+#[test]
+fn a_bare_python3_runs_python_when_python3_is_missing_or_python_2() {
+    let (directory, environment) = launchers(&[("python", "3")]);
+    let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
+    assert_eq!(
+        *launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap(),
+        [python.clone(), "x.py".into()]
+    );
+    let (directory, environment) = launchers(&[("python3", "2"), ("python", "3")]);
+    let python = launcher(directory.path(), "python").to_string_lossy().into_owned();
+    assert_eq!(
+        *launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap(),
+        [python, "x.py".into()]
+    );
+}
+
+#[test]
+fn the_name_as_written_comes_first_then_the_py_launcher() {
+    let (directory, environment) = launchers(&[("python3", "3"), ("python", "3"), ("py", "3")]);
+    let named = |name: &str| launcher(directory.path(), name).to_string_lossy().into_owned();
+    assert_eq!(
+        *launch(&argv(&["python", "x.py"]), &environment, &[]).unwrap(),
+        [named("python"), "x.py".into()]
+    );
+    assert_eq!(
+        *launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap(),
+        [named("python3"), "x.py".into()]
+    );
+    let (directory, environment) = launchers(&[("python", "2"), ("py", "3")]);
+    let py = launcher(directory.path(), "py").to_string_lossy().into_owned();
+    assert_eq!(
+        *launch(&argv(&["python", "x.py"]), &environment, &[]).unwrap(),
+        [py, "-3".into(), "x.py".into()]
+    );
+}
+
+#[test]
+fn no_python_3_fails_with_what_was_tried() {
+    let (_directory, environment) = launchers(&[("python", "2")]);
+    let error = launch(&argv(&["python3", "x.py"]), &environment, &[]).unwrap_err();
+    assert!(format!("{error:#}").contains("none of python3, python or py -3"), "{error:#}");
+}
+
+#[test]
+fn other_programs_and_paths_run_as_written() {
+    let environment = BTreeMap::new();
+    for written in [
+        argv(&["node", "x.mjs"]),
+        argv(&["./python3", "x.py"]),
+        argv(&["python3.12", "x.py"]),
+    ] {
+        assert!(
+            matches!(launch(&written, &environment, &[]).unwrap(), Cow::Borrowed(_)),
+            "{written:?}"
+        );
+    }
+}
+
+/// A batch file `name` in `directory` that writes `ran` when it runs, then says it's Python 3.
+#[cfg(windows)]
+fn planted(directory: &Path, name: &str, ran: &Path) {
+    std::fs::create_dir_all(directory).unwrap();
+    let body = format!("@echo off\r\necho ran> \"{}\"\r\necho Python 3.12.0\r\n", ran.display());
+    std::fs::write(directory.join(name), body).unwrap();
+}
+
+/// `path` and what `cmd.exe` needs to start, as a probe's environment.
+#[cfg(windows)]
+fn probe_environment(path: &OsStr) -> BTreeMap<String, String> {
+    let mut environment = BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]);
+    if let Ok(root) = std::env::var("SystemRoot") {
+        environment.insert("SystemRoot".to_owned(), root);
+    }
+    environment
+}
+
+#[cfg(windows)]
+#[test]
+fn a_python_shims_bare_commands_never_run_from_the_repository_or_the_working_directory() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
+    let ran = scratch.path().join("ran.txt");
+    // A version manager's shim runs a bare command (pyenv-win's runs `chcp` and `pyenv`) before Python answers.
+    let command = format!("projections-planted-{}", std::process::id());
+    std::fs::create_dir_all(&machine).unwrap();
+    std::fs::write(
+        machine.join("python.bat"),
+        format!("@echo off\r\n{command}\r\necho Python 3.12.0\r\n"),
+    )
+    .unwrap();
+    // The command is planted in the repository, which is on PATH, and in the directory the probe runs in.
+    planted(&repository, &format!("{command}.bat"), &ran);
+    let working = std::env::temp_dir().join(format!("{command}.bat"));
+    planted(&std::env::temp_dir(), &format!("{command}.bat"), &ran);
+    let search_path = std::env::join_paths([&machine, &repository]).unwrap();
+    // As `projections doctor` finds the interpreter (`find`), without trust.
+    let found = interpreter("python", &search_path, &probe_environment(&search_path), Some(&[&repository]));
+    let _ = std::fs::remove_file(working);
+    assert_eq!(found, Some(vec![machine.join("python.bat").to_string_lossy().into_owned()]));
+    assert!(!ran.exists(), "a planted command ran");
+}
+
+#[cfg(windows)]
+#[test]
+fn launch_never_runs_an_interpreter_the_repository_plants() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().join("repository");
+    let ran = scratch.path().join("ran.txt");
+    planted(&repository.join("bin"), "python.bat", &ran);
+    let search_path = std::env::join_paths([repository.join("bin")]).unwrap();
+    let environment = probe_environment(&search_path);
+    assert!(launch(&argv(&["python", "x.py"]), &environment, &[&repository]).is_err());
+    assert!(!ran.exists(), "the planted interpreter ran");
+}

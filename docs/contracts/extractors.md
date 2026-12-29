@@ -228,11 +228,12 @@ can't plant a program the name finds; when no other file matches, the command
 doesn't start, rather than falling back to Windows' own lookup. The same holds
 for the interpreter a bare `python3` or `python` finds, `prepare` steps and
 renderer builds. A batch file runs through Rust's own spawning, which starts it
-with `cmd.exe` and escapes each argument for it, and runs with
-`NoDefaultCurrentDirectoryInExePath` set, so the commands it runs by a bare name
-(an npm shim's `node`) aren't found in the directory it runs in. Any other
-program—including an explicit path like `.venv/bin/python` or a name with an
-extension—runs as written, and commands inside a container
+with `cmd.exe` and escapes each argument for it. It runs with
+`NoDefaultCurrentDirectoryInExePath` set and a `PATH` without relative
+directories or ones in the repository, so the commands it runs by a bare name
+(an npm shim's `node`) are never found in the directory it runs in or the
+repository. Any other program—including an explicit path like `.venv/bin/python`
+or a name with an extension—runs as written, and commands inside a container
 (`--isolation container`) always run as written.
 
 Extractors may spawn child tools such as a language compiler. Those children

@@ -121,14 +121,16 @@ fn run(root: &Path, definition: &Value, plan: &Plan) -> Result<(), String> {
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
         .map(|(_, path)| std::ffi::OsString::from(path));
-    let found = program(&argv[0], path.as_deref(), &[root, &directory]).map_err(|error| format!("`{shown}` didn't start: {error}"))?;
+    let excluded: [&Path; 2] = [root, &directory];
+    let found = program(&argv[0], path.as_deref(), &excluded).map_err(|error| format!("`{shown}` didn't start: {error}"))?;
+    let batch = crate::runtime::batch_environment(&found, &environment, &excluded);
     let mut command = Command::new(&found);
     command
         .args(&argv[1..])
         .current_dir(&directory)
         .env_clear()
         .envs(environment)
-        .envs(crate::runtime::batch_variable(&found))
+        .envs(batch)
         .envs(
             crate::network::declared::offline_in(root)
                 .then(crate::network::declared::offline_variables)

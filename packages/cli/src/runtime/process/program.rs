@@ -24,16 +24,20 @@ pub(in crate::runtime) fn has_directory(program: &str) -> bool {
 /// `npm.cmd`, run through Rust's own spawning, which escapes each argument for `cmd.exe`.
 pub(in crate::runtime) const WINDOWS_EXTENSIONS: [&str; 4] = ["com", "exe", "bat", "cmd"];
 
-/// Whether `program` is a bare name, with neither a directory nor an extension (`elixir`, `npm`): one a search path
-/// finds, on Windows with one of [`WINDOWS_EXTENSIONS`].
-pub(in crate::runtime) fn is_bare(program: &str) -> bool {
-    !has_directory(program) && Path::new(program).extension().is_none()
+/// Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on
+/// Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of
+/// [`WINDOWS_EXTENSIONS`].
+pub(crate) fn is_bare(program: &str) -> bool {
+    !program.is_empty() && !has_directory(program) && !program.contains(':') && Path::new(program).extension().is_none()
 }
 
 /// The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
 /// [`WINDOWS_EXTENSIONS`] in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is.
-/// With `excluded` (the examined repository and the directory a process runs in), a relative directory of `path` and a
-/// file in one of `excluded` are passed over, so the repository can't plant a program the runner finds.
+/// On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe`
+/// (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first. With `excluded` (the examined repository and the
+/// directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose
+/// directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and
+/// when one of `excluded` can't be resolved, nothing is found.
 pub(in crate::runtime) fn search(program: &str, path: &std::ffi::OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf> {
     let names: Vec<String> = if windows && is_bare(program) {
         WINDOWS_EXTENSIONS
@@ -43,26 +47,48 @@ pub(in crate::runtime) fn search(program: &str, path: &std::ffi::OsStr, windows:
     } else {
         vec![program.to_owned()]
     };
-    // Each excluded directory as given and with its links resolved, so a file is passed over however it's named.
-    let excluded: Option<Vec<PathBuf>> =
-        excluded.map(|excluded| excluded.iter().flat_map(|path| [path.to_path_buf(), canonical(path)]).collect());
+    let roots = match excluded {
+        Some(excluded) => Some(roots(excluded)?),
+        None => None,
+    };
     std::env::split_paths(path)
-        .filter(|directory| excluded.is_none() || directory.is_absolute())
+        .filter(|directory| roots.is_none() || directory.is_absolute())
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .find(|candidate| {
-            candidate.is_file()
-                && excluded.as_ref().is_none_or(|excluded| {
-                    let resolved = canonical(candidate);
-                    !excluded
-                        .iter()
-                        .any(|excluded| candidate.starts_with(excluded) || resolved.starts_with(excluded))
-                })
+            candidate.is_file() && !(windows && shadowed(candidate)) && roots.as_ref().is_none_or(|roots| outside(candidate, roots))
         })
 }
 
-/// `path` with its links resolved, or as it is when it can't be.
-fn canonical(path: &Path) -> PathBuf {
-    path.canonicalize().unwrap_or_else(|_| path.to_path_buf())
+/// Each of `excluded` as given and with its links resolved, so a path is matched however it's named; `None` when one
+/// can't be resolved, so nothing is found rather than something in it.
+fn roots(excluded: &[&Path]) -> Option<Vec<PathBuf>> {
+    let mut roots = Vec::new();
+    for root in excluded {
+        roots.push(root.to_path_buf());
+        roots.push(root.canonicalize().ok()?);
+    }
+    Some(roots)
+}
+
+/// Whether `file` and its directory, as named and with their links resolved, are all outside `roots`; a file or a
+/// directory whose links can't be resolved isn't.
+fn outside(file: &Path, roots: &[PathBuf]) -> bool {
+    let (Some(directory), Ok(resolved)) = (file.parent(), file.canonicalize()) else {
+        return false;
+    };
+    let Ok(resolved_directory) = directory.canonicalize() else {
+        return false;
+    };
+    [file, directory, &resolved, &resolved_directory]
+        .iter()
+        .all(|path| !roots.iter().any(|root| path.starts_with(root)))
+}
+
+/// Whether Rust would start another file than `file`, an absolute path: for one that doesn't end in `.exe`, Rust first
+/// tries the path with `.exe` appended.
+fn shadowed(file: &Path) -> bool {
+    let name = file.to_string_lossy();
+    !name.to_ascii_lowercase().ends_with(".exe") && Path::new(&format!("{name}.exe")).is_file()
 }
 
 /// The search path an environment gives a process: its `PATH`, however Windows spells the name.
@@ -130,17 +156,63 @@ fn resolve_bare<'a>(
     Ok(std::iter::once(found).chain(argv[1..].iter().cloned()).collect::<Vec<_>>().into())
 }
 
-/// What `cmd.exe` gets to run a batch file (`.bat`, `.cmd`) on Windows: `NoDefaultCurrentDirectoryInExePath`, so a
-/// bare command the batch file runs (an npm shim's `node`) is searched for on its `PATH` only, never first in the
-/// directory it runs in.
-pub(crate) fn batch_variable(program: &str) -> Option<(&'static str, &'static str)> {
-    batch_variable_on(program, cfg!(windows))
+/// What a batch file (`.bat`, `.cmd`) runs with on Windows, beside `environment`: `NoDefaultCurrentDirectoryInExePath`,
+/// so `cmd.exe` never searches the directory it runs in for the bare commands the batch file runs (an npm shim's
+/// `node`), and its `PATH` without relative directories or one in `excluded`, so it never finds them in the repository
+/// either. Nothing for any other program, or elsewhere.
+pub(crate) fn batch_environment(
+    program: &str,
+    environment: &std::collections::BTreeMap<String, String>,
+    excluded: &[&Path],
+) -> Vec<(String, String)> {
+    batch_environment_on(program, environment, excluded, cfg!(windows))
 }
 
-/// [`batch_variable`] as `windows` would, or not.
-fn batch_variable_on(program: &str, windows: bool) -> Option<(&'static str, &'static str)> {
-    let extension = Path::new(program).extension()?.to_string_lossy().to_ascii_lowercase();
-    (windows && matches!(extension.as_str(), "bat" | "cmd")).then_some(("NoDefaultCurrentDirectoryInExePath", "1"))
+/// [`batch_environment`] as `windows` would, or not.
+fn batch_environment_on(
+    program: &str,
+    environment: &std::collections::BTreeMap<String, String>,
+    excluded: &[&Path],
+    windows: bool,
+) -> Vec<(String, String)> {
+    if !(windows && is_batch(program)) {
+        return Vec::new();
+    }
+    let name = environment
+        .keys()
+        .find(|name| name.eq_ignore_ascii_case("PATH"))
+        .cloned()
+        .unwrap_or_else(|| "PATH".to_owned());
+    let path = path_of(environment).unwrap_or_default();
+    let kept: Vec<PathBuf> = match roots(excluded) {
+        Some(roots) => std::env::split_paths(&path)
+            .filter(|directory| {
+                directory.is_absolute()
+                    && directory.canonicalize().is_ok_and(|resolved| {
+                        [directory.as_path(), resolved.as_path()]
+                            .iter()
+                            .all(|path| !roots.iter().any(|root| path.starts_with(root)))
+                    })
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    // A directory `PATH` can't hold (one with a `"` on Windows) leaves the batch file no search path rather than one
+    // that may hold a directory it shouldn't search.
+    let kept = match std::env::join_paths(kept) {
+        Ok(kept) => kept.to_string_lossy().into_owned(),
+        Err(_) => String::new(),
+    };
+    vec![("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()), (name, kept)]
+}
+
+/// Whether `program` is a batch file as Windows reads its name: its extension `.bat` or `.cmd`, with the trailing dots
+/// and spaces Windows drops from a file name (`tool.cmd.`) dropped first.
+fn is_batch(program: &str) -> bool {
+    let trimmed = program.trim_end_matches(['.', ' ']);
+    Path::new(trimmed)
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("bat") || extension.eq_ignore_ascii_case("cmd"))
 }
 
 #[cfg(test)]

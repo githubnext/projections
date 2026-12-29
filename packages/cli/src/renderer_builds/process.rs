@@ -34,3 +34,24 @@ pub(super) fn kill(pid: u32) {
             .status();
     }
 }
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::program;
+    use std::fs;
+
+    #[test]
+    fn a_builds_bare_program_is_found_as_the_runner_finds_any_never_in_the_repository() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (root, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
+        fs::create_dir_all(root.join("bin")).unwrap();
+        fs::create_dir_all(&machine).unwrap();
+        fs::write(root.join("bin").join("npm.cmd"), "").unwrap();
+        fs::write(machine.join("npm.cmd"), "").unwrap();
+        let both = std::env::join_paths([root.join("bin"), machine.clone()]).unwrap();
+        let found = program("npm", Some(&both), &[&root]).unwrap();
+        assert_eq!(found, machine.join("npm.cmd").to_string_lossy());
+        let planted = std::env::join_paths([root.join("bin")]).unwrap();
+        assert!(program("npm", Some(&planted), &[&root]).is_err());
+    }
+}

@@ -334,6 +334,70 @@ fn a_commits_git_objects_need_a_git_outside_the_repository() {
     assert!(error.contains("needs git on PATH, outside the repository"), "{error}");
 }
 
+/// Writes an executable shell script, `body`, to `file`.
+#[cfg(unix)]
+fn script(file: &Path, body: &str) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, format!("#!/bin/sh\n{body}\n")).unwrap();
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+// A version manager's `ruby` is a script that runs its own tool by name (`rbenv`, `asdf`): asked its version and run,
+// it finds that tool outside the repository, never one the checkout holds earlier on PATH.
+#[cfg(unix)]
+#[test]
+fn a_version_managers_ruby_finds_its_tools_outside_the_repository_never_ones_it_holds() {
+    if !ruby_here() {
+        return;
+    }
+    let installed = Installed::new(
+        "shim",
+        r#"require "githubnext/projections"
+
+GitHubNext::Projections.run { |request| {"entities" => [], "relationships" => []} }
+"#,
+    );
+    let real = machine_ruby(&installed.context(vec![], echo(), &[]), "echo", &installed.root).unwrap();
+    let marker = installed.root.join("planted-tool-ran");
+    let planted = installed.root.join("repository/bin");
+    script(
+        &planted.join("rubyshim-tool"),
+        &format!("echo ran > '{}'\nexit 1", marker.display()),
+    );
+    let (shims, tools) = (installed.root.join("shims"), installed.root.join("tools"));
+    script(&shims.join("ruby"), "exec rubyshim-tool \"$@\"");
+    script(&tools.join("rubyshim-tool"), &format!("exec '{}' \"$@\"", real.display()));
+    let path = std::env::join_paths([&planted, &shims, &tools]).unwrap().into_string().unwrap();
+    let cx = installed.context(vec!["notes.txt".to_owned()], echo(), &[("PATH", &path)]);
+    assert_eq!(machine_ruby(&cx, "echo", &installed.root).unwrap(), shims.join("ruby"));
+    run(&cx, &ECHO).unwrap();
+    assert!(!marker.exists(), "the checkout's tool ran");
+}
+
+// A relative directory on PATH is never searched, though it holds a `git` outside the repository: the absolute
+// directory it names is.
+#[cfg(unix)]
+#[test]
+fn a_relative_directory_on_path_is_never_searched_even_outside_the_repository() {
+    let name = "relative-git";
+    let installed = Installed::new(name, "");
+    let tools = installed.root.join("tools");
+    script(&tools.join(GIT), "exit 0");
+    // From this test's directory, the crate's: `tools` beside the repository, not in it.
+    let relative = Path::new("../../../target/ruby-support-tests")
+        .join(format!("{}-{name}", std::process::id()))
+        .join("tools");
+    assert_eq!(fs::canonicalize(&relative).unwrap(), fs::canonicalize(&tools).unwrap());
+    let relative = relative.to_string_lossy().into_owned();
+    let cx = installed.context(vec![], echo(), &[]);
+    assert_eq!(git_directory(&cx, Some(&relative)), None);
+    assert_eq!(probe_path(Some(&relative), &interpreter::repositories(&cx)), "");
+    let absolute = tools.to_string_lossy().into_owned();
+    assert_eq!(git_directory(&cx, Some(&absolute)), Some(tools.clone()));
+    assert_eq!(probe_path(Some(&absolute), &interpreter::repositories(&cx)), absolute);
+}
+
 #[test]
 fn a_program_loads_nothing_the_repository_holds_even_when_granted() {
     if !ruby_here() {

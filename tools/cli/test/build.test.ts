@@ -94,6 +94,45 @@ test('the .NET packages gate packs each .NET solution with a pack check, after p
   }
 })
 
+test('the Swift gate builds each changed Swift package, its conformance driver and its lint, and needs Swift only in CI', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-swift-'))
+  const saved = {path: process.env.PATH, ci: process.env.CI}
+  try {
+    mkdirSync(join(root, 'sdk/Conformance'), {recursive: true})
+    writeFileSync(join(root, 'sdk/Conformance/Package.swift'), '')
+    writeFileSync(join(root, 'sdk/.swift-format'), '{}')
+    mkdirSync(join(root, 'bin'))
+    // A stand-in for the toolchain: planning only looks for it on PATH.
+    writeFileSync(join(root, 'bin', process.platform === 'win32' ? 'swift.exe' : 'swift'), '')
+    const units = [unit('sdk', {kinds: ['swift']}), unit('plain', {kinds: ['swift']}), unit('app')]
+    assert.equal(skipOf(plan('swift', {root, units, affected: affected(['app'], [], ['ts'])})), 'no Swift package changed')
+    assert.equal(skipOf(plan('swift', {root, units: [unit('app')]})), 'no Swift package')
+    process.env.PATH = join(root, 'bin')
+    const build = 'swift build --build-tests -Xswiftc -warnings-as-errors'
+    assert.deepEqual(argvs(plan('swift', {root, units, affected: affected(['plain'], [], ['swift'])})), [build])
+    const planned = plan('swift', {root, units})
+    assert.deepEqual(argvs(planned), [
+      build,
+      'swift build --package-path Conformance -Xswiftc -warnings-as-errors',
+      'swift format lint --strict --recursive --configuration .swift-format .',
+      build,
+    ])
+    assert.deepEqual('commands' in planned && planned.commands.map(command => command.cwd), ['sdk', 'sdk', 'sdk', 'plain'])
+    // Without it: a skip on a machine, a problem in CI.
+    process.env.PATH = join(root, 'none')
+    delete process.env.CI
+    assert.match(skipOf(plan('swift', {root, units})), /needs Swift 6\.4/u)
+    process.env.CI = 'true'
+    const missing = plan('swift', {root, units})
+    assert.ok('internal' in missing, JSON.stringify(missing))
+  } finally {
+    process.env.PATH = saved.path
+    if (saved.ci === undefined) delete process.env.CI
+    else process.env.CI = saved.ci
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test("the structural rules gate enforces the repository's own rules with the built CLI, except for documentation alone", () => {
   const units = [unit('app')]
   assert.deepEqual(plan('structural-rules', {root: '.', units, affected: affected([], [], ['docs'])}), {skip: 'documentation alone'})

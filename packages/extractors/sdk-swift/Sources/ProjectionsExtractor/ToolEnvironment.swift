@@ -73,7 +73,9 @@ enum ToolPath {
     /// relative to `directory` too.
     static func resolved(_ tool: String, environment: [String: String], directory: String) -> String? {
         let base = URL(fileURLWithPath: directory, isDirectory: true)
-        if tool.contains("/") || (windows && tool.contains("\\")) {
+        // By scalar: a combining mark after a separator makes one character of them to Swift, but not to the system.
+        let scalars = tool.unicodeScalars
+        if scalars.contains("/") || (windows && scalars.contains("\\")) {
             return URL(fileURLWithPath: tool, relativeTo: base).standardizedFileURL.path
         }
         guard let path = variable(environment, "PATH") else { return nil }

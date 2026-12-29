@@ -52,7 +52,9 @@ enum ToolRunner {
         extractionLimit: Int?
     ) throws -> ToolOutput {
         let bounded = max(0, min(limit, Contract.maxStdout))
-        if tool.isEmpty || tool.contains("\0") || arguments.contains(where: { $0.contains("\0") }) {
+        // By scalar: a NUL followed by a combining mark is one character to Swift, but still ends a C string.
+        let nul = { (text: String) in text.unicodeScalars.contains("\0") }
+        if tool.isEmpty || nul(tool) || arguments.contains(where: nul) {
             throw ProtocolError("Extractor command must be a nonempty argv without NULs")
         }
         // A name without a path is the tool's own PATH's to find, as every SDK finds it, never this process's.

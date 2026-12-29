@@ -119,8 +119,6 @@ export function squareSpline(corners: readonly Point[], lead: number, waves = fa
   const radii = turnRadii(legs, reach, fixed)
   let spline: Spline = [start]
   let cursor = start
-  // Whether the last turns drawn were a wave's: the run after it and the lead-in are then drawn as one straight.
-  let waving = false
   for (let index = 1; index < points.length - 1; index++) {
     const [before, corner, after] = [points[index - 1], points[index], points[index + 1]]
     if (!before || !corner || !after) continue
@@ -132,7 +130,6 @@ export function squareSpline(corners: readonly Point[], lead: number, waves = fa
       if (length(cursor, enter) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, enter))
       spline = joinSplines(spline, turns)
       cursor = leave
-      waving = true
       index++
       continue
     }
@@ -142,11 +139,8 @@ export function squareSpline(corners: readonly Point[], lead: number, waves = fa
     const handle = radius * quarterCircleHandle
     spline = joinSplines(spline, [enter, toward(enter, corner, handle), toward(leave, corner, handle), leave])
     cursor = leave
-    waving = false
   }
-  // After a wave, the run to the lead-in and the lead-in are one straight (`arrowEnding` cuts the shaft at the head's
-  // base either way): a run too short to read apart from the wave's last bend would be read as part of it.
-  const finish = waving ? cursor : toward(end, cursor, reach)
+  const finish = toward(end, cursor, reach)
   if (leads && length(cursor, finish) > positionTolerance) spline = joinSplines(spline, lineSpline(cursor, finish))
   return joinSplines(spline, lineSpline(leads ? finish : cursor, end))
 }

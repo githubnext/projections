@@ -6519,7 +6519,7 @@ A square route as its course: the corners it rounds (its start and end first and
 |---|---|---|
 | `corners` | `corners: ReadonlyArray<Point>` | Its start, where each pair of runs meets (a jog's two corners), and its end; runs alternate across and along. |
 | `draw` | `draw: (corners: ReadonlyArray<Point>, lead?: number) => Spline` | Draws a course with these corners the kit's standard way (`squareSpline`), its jogs as this route's own drawing (`drawing`) draws them at rest, its arrowhead's lead-in `lead` long (this route's own, unless given): how a moving route is drawn in every frame between where it rests. |
-| `drawing` | `drawing: string` | Which of the kit's drawings (`smoothRoute` or `roundedSpline`) draws the route itself at rest. |
+| `drawing` | `drawing: string` | Which of the kit's drawings (`smoothRoute` or `roundedSpline`) draws the route itself at rest, or `blended` for a frame of a move between two routes drawn differently (`drawBetween`). |
 | `lead` | `lead: number` | How long the arrowhead's straight lead-in at its end is: the kit's `arrowHeadReach`, or none. |
 
 ### `Stage`

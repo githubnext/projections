@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {carrySquare, followEndpoints, morphRoute, pathSpline, routesMorph, smoothRoute, splinePath, squareRoute} from '../dist/index.js'
 
 const {cornerMorphs} = await import('../dist/graph-transition/corner-morph.js')
+const layout = await import('../dist/layout/geometry.js')
 
 const down = {x: 0, y: 1}
 const course = (...points) =>
@@ -122,6 +123,37 @@ test('a square route leaves and lands as it rests: the frames beside either end 
   // Carried a hair with its cards (a card scaling as it fades in, say), it keeps its shape too.
   const carried = carrySquare(squareRoute(before), {x: 0.01, y: 0}, {x: 0.01, y: 0})
   assert.ok(apart(carried, before) < 0.5, `carried, it is ${apart(carried, before).toFixed(2)} apart from the route at rest`)
+})
+
+test('a moving frame copied (as a view change shifts the drawing) reads back with its lead-in, and draws as it did', () => {
+  // A jog of 12 whose last run leaves it less room than a turn, and a run of a few units before the lead-in.
+  const [move] = cornerMorphs(course([0, 0], [0, 150], [12, 150], [12, 177]), course([0, 0], [0, 140], [12, 140], [12, 177]))
+  const frame = move.at(0.5)
+  // A copy is a new chain the kit has never drawn: it is read from its points alone.
+  const copy = frame.map(point => ({...point}))
+  const [drawn, read] = [squareRoute(frame), squareRoute(copy)]
+  assert.ok(drawn && read, splinePath(copy))
+  assert.equal(read.lead, drawn.lead, 'its lead-in')
+  assert.ok(apart(read.draw(read.corners), copy) < 0.5, `drawn again, it is ${apart(read.draw(read.corners), copy).toFixed(2)} apart`)
+})
+
+test('a move reversed from a frame blended between two drawings lands on the route at rest', () => {
+  const {roundedSpline} = layout
+  const corners = [
+    {x: 0, y: 0},
+    {x: 0, y: 150},
+    {x: 30, y: 150},
+    {x: 30, y: 300},
+  ]
+  const smooth = course([0, 0], [0, 150], [12, 150], [12, 300])
+  const rounded = roundedSpline(corners)
+  assert.ok(squareRoute(smooth) && squareRoute(rounded), 'both square')
+  const [out] = cornerMorphs(smooth, rounded)
+  const halfway = out.at(0.5)
+  const [back] = cornerMorphs(halfway, smooth)
+  assert.ok(back, 'the way back morphs corner by corner')
+  const landing = back.at(0.999)
+  assert.ok(apart(landing, smooth) < 0.5, `just before it lands, it is ${apart(landing, smooth).toFixed(2)} from the route at rest`)
 })
 
 test('two square routes no corner-by-corner morph carries are redrawn, never blended', () => {

@@ -34,11 +34,17 @@ export function inspectGem(file) {
   return JSON.parse(run('ruby', ['-e', script, file]))
 }
 
-/** The files the gem must hold: the SDK's library, its README and the license, as Git tracks them. */
-function trackedFiles() {
-  return run('git', ['ls-files', '-z', '--', 'lib', 'README.md', 'LICENSE'], {cwd: sdk})
+/**
+ * The files the gem in `directory` (the SDK's, unless given) must hold: its library, its README and the license, as Git
+ * tracks them, less those deleted from the working tree and not yet staged, which `git ls-files` still lists and the
+ * gemspec's glob doesn't.
+ */
+export function trackedFiles(directory = sdk) {
+  const paths = ['lib', 'README.md', 'LICENSE']
+  const deleted = new Set(run('git', ['ls-files', '-z', '--deleted', '--', ...paths], {cwd: directory}).split('\0'))
+  return run('git', ['ls-files', '-z', '--', ...paths], {cwd: directory})
     .split('\0')
-    .filter(path => path.endsWith('.rb') || path === 'README.md' || path === 'LICENSE')
+    .filter(path => !deleted.has(path) && (path.endsWith('.rb') || path === 'README.md' || path === 'LICENSE'))
     .toSorted()
 }
 

@@ -215,15 +215,9 @@ error messages, enforced by `packages/schemas/fixtures/sdk/protocol.json`. The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
 extractor depends on rather than one the runner injects, runs the same cases.
 
-When a command starts with the bare program name `python3` or `python`, the
-runner resolves this machine's Python 3 regardless of how the launcher is named:
-it tries the name as written, then the other name, and finally the Windows
-`py -3` launcher, running the first one that reports Python 3. That way
-`["python3", "extract.py"]` works on macOS, Linux, and Windows machines that
-only have `python` or `py`, while skipping a `python` that points to Python 2.
-Any other program—including an explicit path like `.venv/bin/python`—runs as
-written, and commands inside a container (`--isolation container`) always run as
-written.
+How the runner finds a command's program, a bare `python3` or `python` and any
+other name with or without `--trust` included, is in
+[how the runner finds a command's program](../runner/program-search.md).
 
 Extractors may spawn child tools such as a language compiler. Those children
 remain under the extractor's supervision—a single process group on Unix or a Job
@@ -434,25 +428,25 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` | `PROTOCOL_VERSION` | `Contract.protocol_version()` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` |
 | The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` | `DEFAULT_SCHEMA` | `Contract.default_schema()` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` |
 | A presentation declaration | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Schema::Presentation` |
-| A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` | `Basis.new()` | `Basis::of()` | — not yet: the generated-values tier comes next |
-| Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` | `Basis.digest()` | `Basis.digest()` | `Basis::digest()` | — not yet: the generated-values tier comes next |
-| The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` | `Generations.read()` | `Generations.read()` | `Generations::read()` | — not yet: the generated-values tier comes next |
-| Reuse or generate a value | `Generations.generate` | `Generations.generate` | `Generations::generate` | `Generate` | `Generations.Generate()` | `Generations.generate()` | `Generations.generate()` | `Generations::generate()` | — not yet: the generated-values tier comes next |
-| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` | `CanonicalJson.write()` | `CanonicalJSON.encode!()` | `CanonicalJson::encode()` | — not yet: the generated-values tier comes next |
+| A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` | `Basis.new()` | `Basis::of()` | `Projections.basis` |
+| Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` | `Basis.digest()` | `Basis.digest()` | `Basis::digest()` | `Projections.basis_digest` |
+| The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` | `Generations.read()` | `Generations.read()` | `Generations::read()` | `Generations.read` |
+| Reuse or generate a value | `Generations.generate` | `Generations.generate` | `Generations::generate` | `Generate` | `Generations.Generate()` | `Generations.generate()` | `Generations.generate()` | `Generations::generate()` | `Generations#generate` |
+| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` | `CanonicalJson.write()` | `CanonicalJSON.encode!()` | `CanonicalJson::encode()` | `Projections.canonical_json` |
 | The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `Contract.max_basis_parts()`, `Contract.max_basis_part_bytes()` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` |
 | Write a declaration's written form | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` |
 | A written form's text | `writtenText()` | `written_text()` | `written_text` | `WrittenText` | `Written.Text()` | `Written.text()` | `Written.text()` | `Written::text()` | `Written.text` |
 | Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` |
-| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation::compose()` | — not yet: the pipeline tier comes next |
+| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation::compose()` | `Testing.compose` |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` | `Request.warn()` | `Request::warn()` | `Request#warn` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` | `Contract.max_warnings()` | `MAX_WARNINGS` | `MAX_WARNINGS` |
 | Write to the run's log | `log()` | `log()` | — `eprintln!` writes to stderr, the run's log | `Log` | `Extractor.Log()` | `Extractor.log()` | `Extractor.log()` | `Extractor::log()` | `Projections.log` |
 | Report a failure | `fail()` | `fail()` | `fail` | `Fail` | `Extractor.Fail()` | `Extractor.fail()` | `Extractor.fail()` | `Extractor::fail()` | `Projections.fail` |
 | The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` | `ExtractorFailedException` | `ExtractorFailedException` | `ExtractorFailedError` | `ExtractorFailedException` | `ExtractorFailedError` |
-| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Request::estimateTokens()` | — not yet: the tokens tier comes next |
-| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` | `Tokens.Estimate()` | `Tokens.estimate()` | `Tokens.estimate()` | `Tokens::estimate()` | — not yet: the tokens tier comes next |
-| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` | `Tokens.Estimators` | `Tokens.ESTIMATORS` | `Tokens.estimators()` | `Tokens::estimators()` | — not yet: the tokens tier comes next |
+| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Request::estimateTokens()` | `Request#estimate_tokens` |
+| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` | `Tokens.Estimate()` | `Tokens.estimate()` | `Tokens.estimate()` | `Tokens::estimate()` | `Projections.estimate_tokens` |
+| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` | `Tokens.Estimators` | `Tokens.ESTIMATORS` | `Tokens.estimators()` | `Tokens::estimators()` | `TOKEN_ESTIMATORS` |
 
 <!-- end generated: sdk-concepts -->
 

@@ -135,3 +135,31 @@ test('two cards that moved together keep their order after one of them lands', (
     ['0.6666666666666666: a and b change places on top mid-move'],
   )
 })
+
+test('two cards that move one after the other in a move keep their order', () => {
+  // `a` moves and lands, then `b` moves, and they swap places on top in between, never overlapping.
+  const frames = [
+    [0, 100],
+    [20, 100],
+    [40, 100],
+    [40, 120],
+    [40, 140],
+  ].map(([a, b], index) => ({
+    progress: index / 4,
+    cards: [card('a', a, 0, index < 2 ? 1 : 0), card('b', b, 0, index < 2 ? 0 : 1)],
+  }))
+  assert.deepEqual(
+    stackingFailures(frames, (frame, index) => ends(frame, index, frames)),
+    ['0.5: a and b change places on top mid-move'],
+  )
+})
+
+test('a move laid out again partway keeps the cards it drew on top over a card that starts moving', async () => {
+  const {raisedCards} = await import('../dist/react/graph-canvas/moving-cards.js')
+  const node = (id, x) => ({id, x, y: 0, width: 10, height: 10, opacity: 1})
+  const frame = nodes => ({nodes, edges: [], junctions: [], blocks: [], width: 300, height: 10})
+  // `landed` and `going` were raised in that order; `landed` has arrived, `going` still moves, and `starting` begins.
+  const from = frame([node('starting', 200), node('landed', 0), node('going', 50)])
+  const to = frame([node('starting', 250), node('landed', 0), node('going', 100)])
+  assert.deepEqual(raisedCards(from, to, ['landed', 'going']), ['starting', 'landed', 'going'])
+})

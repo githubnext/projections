@@ -24,15 +24,25 @@ export async function controlFrames(page: Page): Promise<void> {
     let now = 0
     let next = 0
     const queue = new Map<number, FrameRequestCallback>()
+    // What waited while the clock was held and went to a real frame when it was let go, by the handle it was given.
+    const forwarded = new Map<number, number>()
     globalThis.frameClock = {
       manual(on) {
         manual = on
         now = performance.now()
         if (on) return
-        // What waited for a frame while the clock was held gets the next real one.
-        const callbacks = [...queue.values()]
+        // What waited for a frame while the clock was held gets the next real one, and can still be cancelled by its handle.
+        const waiting = [...queue]
         queue.clear()
-        for (const callback of callbacks) native(callback)
+        for (const [handle, callback] of waiting) {
+          forwarded.set(
+            handle,
+            native(time => {
+              forwarded.delete(handle)
+              callback(time)
+            }),
+          )
+        }
       },
       step(ms) {
         now += ms
@@ -48,7 +58,11 @@ export async function controlFrames(page: Page): Promise<void> {
       return -next
     }
     globalThis.cancelAnimationFrame = handle => {
-      if (handle < 0) queue.delete(-handle)
+      const real = forwarded.get(-handle)
+      if (real !== undefined) {
+        forwarded.delete(-handle)
+        nativeCancel(real)
+      } else if (handle < 0) queue.delete(-handle)
       else nativeCancel(handle)
     }
   })

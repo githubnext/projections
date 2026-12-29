@@ -8,15 +8,13 @@
 //! its numbers are what a Rust built-in writes.
 
 use anyhow::{Context as _, Result};
+use projections_extractor_sdk::programs::repository_directories as repositories;
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 mod launcher;
-mod repositories;
-
-use repositories::repositories;
 
 /// Where an installed distribution keeps the Elixir built-ins, relative to its helper directory: the Elixir SDK's
 /// `lib`, the programs in `cmd` and each library's `lib`, laid out as `packages/extractors/sdk-elixir` is.

@@ -122,6 +122,11 @@ argument list, never through a shell: trust checked first, the runner's
 environment, stdout bounded, and a failure the summary names in the SDK's words,
 led by the `purpose` you give it.
 
+To list a checkout or read a commit from Git objects, the SDK runs Git: the one
+the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
+`git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
+to the Git it found on `PATH` outside the examined repository; you don't set it.
+
 A built-in that declares `access: files` may be given a commit as Git objects,
 with nothing on disk (`repository.mode` `git-objects`): `request.files()` lists
 its tree and `request.read_text()` and `request.read_bytes()` read its blobs

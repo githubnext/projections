@@ -79,6 +79,26 @@ test('a commit given as Git objects is listed from its tree and its files read f
   assert.throws(() => request.root, /no repository\.root/u)
 })
 
+test('the Git PROJECTIONS_GIT names is the one started, whatever PATH holds', () => {
+  const machine = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], {encoding: 'utf8'}).split(/\r?\n/u)[0] ?? ''
+  const saved = {path: process.env.PATH, named: process.env.PROJECTIONS_GIT}
+  try {
+    // The runner names the machine's Git by its path, so an empty PATH still finds it, for the listing and the reads.
+    process.env.PROJECTIONS_GIT = machine
+    process.env.PATH = ''
+    const request = objects(revision.directory, revision.tree)
+    assert.equal(request.readText('src/b.ts'), 'export const b = 1\n')
+    // One it names that isn't there is never passed over for another on PATH.
+    process.env.PATH = saved.path
+    process.env.PROJECTIONS_GIT = join(temporary(), 'no-such-git')
+    assert.throws(() => objects(revision.directory, revision.tree).files(), /Could not start git/u)
+  } finally {
+    process.env.PATH = saved.path
+    if (saved.named === undefined) delete process.env.PROJECTIONS_GIT
+    else process.env.PROJECTIONS_GIT = saved.named
+  }
+})
+
 test("an entry naming an object that isn't a file's is refused, and the next read stays in step", () => {
   const directory = temporary()
   git(directory, ['init', '-q'])

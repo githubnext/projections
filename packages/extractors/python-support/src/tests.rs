@@ -317,7 +317,9 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
     let checkout = base.join("checkout");
     fs::create_dir_all(&checkout).unwrap();
     fs::write(checkout.join("notes.txt"), "committed\n").unwrap();
-    let request = testing::git_objects(&checkout, json!({"id": "echo", "extractor": "echo"}), false);
+    // The definition grants PROJECTIONS_GIT, which names the planted Git: the bridge's own value wins.
+    let definition = json!({"id": "echo", "extractor": "echo", "execution": {"environment": ["PROJECTIONS_GIT"]}});
+    let request = testing::git_objects(&checkout, definition, false);
     let marker = base.join("planted-git-ran");
     // One in the checkout's `bin`, and one through a relative directory, found from where the program runs: the run's
     // own directory, beside this test's in the temporary directory.
@@ -330,7 +332,13 @@ fn a_commit_read_from_git_objects_never_runs_a_git_the_repository_puts_on_path()
         let helpers = installed.helpers();
         let cx = Context::new("echo", request.clone())
             .unwrap()
-            .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
+            .with_environment(BTreeMap::from([
+                ("PATH".to_owned(), path.to_string_lossy().into_owned()),
+                (
+                    "PROJECTIONS_GIT".to_owned(),
+                    checkout.join("bin").join("git").to_string_lossy().into_owned(),
+                ),
+            ]))
             .with_helpers(move || Ok(Some(helpers.clone())));
         // The machine's Git reads the commit.
         let extraction = run(&cx, &ECHO).unwrap();

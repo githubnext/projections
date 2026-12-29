@@ -15,9 +15,19 @@ function bounded(files: string[]): string[] {
   return files
 }
 
+/**
+ * The Git to start: the one `PROJECTIONS_GIT` names, the absolute path of the Git the bridge found outside the
+ * repository, so no lookup by name (Windows' searches the working directory, the project's, first) chooses it; else
+ * `git` on `PATH`.
+ */
+function gitProgram(): string {
+  const named = process.env.PROJECTIONS_GIT
+  return named === undefined || named === '' ? 'git' : named
+}
+
 /** Runs Git in `cwd` without hooks, prompts, locks or a file-system monitor; `stderr` says where its errors go. */
 function git(cwd: string, args: string[], stderr: 'inherit' | 'ignore' = 'inherit'): Buffer {
-  return execFileSync('git', ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], {
+  return execFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args], {
     cwd,
     maxBuffer: MAX_LISTING_BYTES,
     stdio: ['ignore', 'pipe', stderr],

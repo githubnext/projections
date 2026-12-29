@@ -1,6 +1,6 @@
 //! The search path a bridge's program runs other programs by name from.
 
-use super::{ChildPath, GIT, GIT_NEEDED, child_path, confine};
+use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, child_path, confine};
 use crate::{Failed, Summaries, testing};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -120,7 +120,12 @@ fn on_windows_the_search_path_spelled_path_still_gets_the_vetted_value_under_its
     confined.apply(&mut environment);
     assert_eq!(
         environment,
-        BTreeMap::from([("Path".to_owned(), joined(&[&machine])), ("TZ".to_owned(), "UTC".to_owned())])
+        BTreeMap::from([
+            ("Path".to_owned(), joined(&[&machine])),
+            (GIT_VARIABLE.to_owned(), machine.join("git.exe").to_string_lossy().into_owned()),
+            (NO_CURRENT_DIRECTORY.to_owned(), "1".to_owned()),
+            ("TZ".to_owned(), "UTC".to_owned())
+        ])
     );
 
     // Of two spellings, the child sees the last in the map's order, `Path` after `PATH`; only the vetted one is left.
@@ -151,6 +156,7 @@ fn elsewhere_only_path_is_the_search_path_and_other_spellings_are_removed() {
     confined.apply(&mut environment);
     assert_eq!(environment.get("PATH"), Some(&String::new()));
     assert!(!environment.contains_key("Path"), "{environment:?}");
+    assert!(!environment.contains_key(GIT_VARIABLE), "{environment:?}");
 }
 
 #[cfg(unix)]
@@ -174,4 +180,30 @@ fn reading_git_objects_fails_plainly_without_a_git_outside_the_repository() {
     let mut environment = spelled("PATH", &[root.clone()]);
     assert_eq!(confine(&cx, &mut environment, &[GIT]).unwrap().found(GIT), None);
     assert_eq!(environment.get("PATH"), Some(&String::new()));
+}
+
+#[test]
+fn the_git_found_is_given_by_its_path_over_any_the_definition_grants() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let repository = base.join("repository");
+    let machine = base.join("machine");
+    let name = if cfg!(windows) { "git.exe" } else { GIT };
+    let planted = program(&repository, name);
+    let git = program(&machine, name);
+    // A definition granting the variable, in another spelling too, names the repository's Git: the one found wins.
+    let mut environment = spelled("PATH", &[machine.clone()]);
+    environment.insert(GIT_VARIABLE.to_owned(), planted.to_string_lossy().into_owned());
+    environment.insert("projections_git".to_owned(), planted.to_string_lossy().into_owned());
+    let confined = child_path(&environment, &[GIT], &[&repository], cfg!(windows)).unwrap();
+    confined.apply(&mut environment);
+    assert_eq!(environment.get(GIT_VARIABLE), Some(&git.to_string_lossy().into_owned()));
+    assert!(!environment.contains_key("projections_git"), "{environment:?}");
+    // With no Git found, the granted one is removed rather than passed on.
+    let mut environment = spelled("PATH", &[repository.clone()]);
+    environment.insert(GIT_VARIABLE.to_owned(), planted.to_string_lossy().into_owned());
+    let confined = child_path(&environment, &[GIT], &[&repository], cfg!(windows)).unwrap();
+    confined.apply(&mut environment);
+    assert!(!environment.contains_key(GIT_VARIABLE), "{environment:?}");
+    assert_eq!(environment.get(NO_CURRENT_DIRECTORY), Some(&"1".to_owned()));
 }

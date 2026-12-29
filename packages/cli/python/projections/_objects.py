@@ -22,6 +22,8 @@ _SKIP_CHUNK_BYTES = 64 * 1024
 # The characters Windows doesn't allow in a file's name; with a trailing dot or space and the reserved device names, the
 # runner skips such paths there, and so does reading a Git tree.
 _WINDOWS_FORBIDDEN = frozenset('<>:"|?*\\')
+# The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository.
+_GIT_VARIABLE = "PROJECTIONS_GIT"
 _WINDOWS_RESERVED = ("CON", "PRN", "AUX", "NUL")
 _WINDOWS_NUMBERED = ("COM", "LPT")
 _WINDOWS_PORTS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "\u00b9", "\u00b2", "\u00b3")
@@ -29,10 +31,16 @@ _WINDOWS_PORTS = ("1", "2", "3", "4", "5", "6", "7", "8", "9", "\u00b9", "\u00b2
 _OBJECTS_LOCK = threading.Lock()
 
 
+def _git_program():
+    """The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no
+    lookup by name (Windows' searches the working directory first) chooses it; else `git` on `PATH`."""
+    return os.environ.get(_GIT_VARIABLE) or "git"
+
+
 def _git(directory, arguments):
     """Git's command line and environment, configured as the runner configures it: no system or global configuration,
     hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of missing objects."""
-    argv = ["git", "--git-dir", directory, "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
+    argv = [_git_program(), "--git-dir", directory, "--no-pager", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=/dev/null"]
     environment = {
         **os.environ,
         "GIT_CONFIG_NOSYSTEM": "1",

@@ -17,6 +17,15 @@ pub const GIT: &str = "git";
 /// What a run reading a commit from Git objects fails with when no `git` is found on `PATH` outside the repository.
 pub const GIT_NEEDED: &str = "Could not start git, which reading the revision needs: there is no git on PATH outside the repository";
 
+/// The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each
+/// language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as
+/// Windows' does) ever chooses it.
+pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT";
+
+/// The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48)
+/// searching the working directory first: set for whatever else a bridge's program runs by name.
+pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath";
+
 /// The extensions a child on Windows finds a bare name with, in the order it tries them: Node's lookup tries `.com`
 /// then `.exe`, and Windows' own (Python's and PHP's) `.exe` alone.
 const WINDOWS_LOOKUP: [&str; 2] = ["com", "exe"];
@@ -45,10 +54,20 @@ impl ChildPath {
     }
 
     /// `environment` with this search path its only one: every other spelling of `PATH` removed, which on Windows names
-    /// the same variable and elsewhere one no program's lookup reads.
+    /// the same variable and elsewhere one no program's lookup reads. Over whatever `environment` held, a definition's
+    /// grants too, [`GIT_VARIABLE`] is the Git found ([`GIT`]), or absent when it wasn't, and [`NO_CURRENT_DIRECTORY`]
+    /// is set.
     pub fn apply(&self, environment: &mut BTreeMap<String, String>) {
-        environment.retain(|name, _| !name.eq_ignore_ascii_case("PATH"));
+        environment.retain(|name, _| {
+            ["PATH", GIT_VARIABLE, NO_CURRENT_DIRECTORY]
+                .iter()
+                .all(|replaced| !name.eq_ignore_ascii_case(replaced))
+        });
         environment.insert(self.name.clone(), self.value.clone());
+        environment.insert(NO_CURRENT_DIRECTORY.to_owned(), "1".to_owned());
+        if let Some(git) = self.found(GIT) {
+            environment.insert(GIT_VARIABLE.to_owned(), git.to_string_lossy().into_owned());
+        }
     }
 }
 

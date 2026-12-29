@@ -298,16 +298,17 @@ fn interpreter(
 /// Whether `prefix` runs Python 3 ([`is_python3`]), asked as `asking` says with `environment`, remembered for the life
 /// of the process by all of those, the exclusions and the file it starts as it is now ([`file_identity`]), so a probe
 /// with another environment (another `PYENV_VERSION`), asked another way, or of a file since replaced is asked again.
+/// Only a Python 3 answer is remembered: one that isn't is asked again on the next launch.
 /// At most [`constants::MAX_INTERPRETER_ANSWERS`] are kept.
 fn answers_python3(prefix: &[String], environment: &BTreeMap<String, String>, excluded: &[&Path], asking: Asking<'_>) -> bool {
     type Key = (
         Vec<String>,
-        (u64, Option<std::time::SystemTime>),
+        FileIdentity,
         BTreeMap<String, String>,
         Vec<PathBuf>,
         (bool, Option<PathBuf>),
     );
-    type Answered = Mutex<HashMap<Key, bool>>;
+    type Answered = Mutex<std::collections::HashSet<Key>>;
     static ANSWERED: OnceLock<Answered> = OnceLock::new();
     let directory = match asking {
         Asking::In(directory) => Some(directory),
@@ -323,18 +324,26 @@ fn answers_python3(prefix: &[String], environment: &BTreeMap<String, String>, ex
         excluded.iter().map(|path| path.to_path_buf()).collect(),
         asking.key(),
     );
-    if let Some(answered) = ANSWERED.get_or_init(Answered::default).lock().expect("interpreter lock").get(&key) {
-        return *answered;
+    if ANSWERED
+        .get_or_init(Answered::default)
+        .lock()
+        .expect("interpreter lock")
+        .contains(&key)
+    {
+        return true;
     }
-    let answered = is_python3(prefix, environment, excluded, directory);
+    // Only a yes is kept: a shim that can't find its Python yet may find one a `prepare` step installs, unchanged itself.
+    if !is_python3(prefix, environment, excluded, directory) {
+        return false;
+    }
     let mut answers = ANSWERED.get_or_init(Answered::default).lock().expect("interpreter lock");
     // Each extraction's own temporary directories make its environment, and so its key, its own: kept to a bound in a
     // long-lived host, at the cost of asking again.
     if answers.len() >= constants::MAX_INTERPRETER_ANSWERS {
         answers.clear();
     }
-    answers.insert(key, answered);
-    answered
+    answers.insert(key);
+    true
 }
 
 /// A file as it is now: its size and modification time, which a file replaced at the same path changes.

@@ -715,3 +715,21 @@ fn a_report_asks_again_once_the_interpreter_is_replaced_at_the_same_path() {
         Some(vec![python.to_string_lossy().into_owned()])
     );
 }
+
+#[cfg(unix)]
+#[test]
+fn a_shim_whose_python_is_installed_after_a_launch_runs_on_the_next() {
+    let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let installed = machine.path().join("installed");
+    // A version manager's shim that runs Python 3 once the version it selects is installed, and is never changed.
+    crate::test_support::write_executable(
+        &machine.path().join("python3"),
+        &format!("#!/bin/sh\n[ -e '{}' ] && echo Python 3.12.0\n", installed.display()),
+    );
+    let environment = BTreeMap::from([("PATH".to_owned(), machine.path().to_string_lossy().into_owned())]);
+    let written = argv(&["python3", "x.py"]);
+    assert!(launch(&written, &environment, Finding::Trusted, project.path()).is_err());
+    // A prepare step installs it.
+    std::fs::write(&installed, "").unwrap();
+    assert!(launch(&written, &environment, Finding::Trusted, project.path()).is_ok());
+}

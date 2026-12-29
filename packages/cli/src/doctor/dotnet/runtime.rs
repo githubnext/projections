@@ -27,7 +27,7 @@ fn reading_need_on(root: &Path, project: &Path, path: Option<&str>) -> Option<St
         .filter_map(|directory| directory.canonicalize().ok())
         .collect();
     match interpreter::resolve("dotnet", path, &repositories) {
-        Ok(dotnet) => reading_runtime_missing(&dotnet),
+        Ok(dotnet) => reading_runtime_missing(&dotnet, root),
         Err(error) => Some(format!(
             "{READING} runs on the .NET {PROGRAM_RUNTIME} runtime on PATH, outside the repository, but {error:#}: install the .NET {PROGRAM_RUNTIME} runtime (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)"
         )),
@@ -46,9 +46,10 @@ pub(crate) fn reads_no_csharp(definition: &Value, files: &[String]) -> bool {
     definition["extractor"].as_str() == Some(READING) && !files.iter().any(|file| file.ends_with(".cs"))
 }
 
-/// What `dotnet` lacks to run `aspire-app-model`'s program, as [`reading_need`] says it.
-fn reading_runtime_missing(dotnet: &Path) -> Option<String> {
-    let missing = program_runtime_missing(&runtimes(dotnet)?)?;
+/// What `dotnet` lacks to run `aspire-app-model`'s program, as [`reading_need`] says it, asked away from the checkout at
+/// `root` as every probe without trust is ([`runtimes`]).
+fn reading_runtime_missing(dotnet: &Path, root: &Path) -> Option<String> {
+    let missing = program_runtime_missing(&runtimes(dotnet, root)?)?;
     Some(format!(
         "{READING} runs on the .NET {PROGRAM_RUNTIME} runtime, but {} has {missing}: install the .NET {PROGRAM_RUNTIME} runtime (https://dotnet.microsoft.com/download/dotnet/{PROGRAM_RUNTIME}.0)",
         dotnet.display()

@@ -213,9 +213,6 @@ impl Runner {
                         argv[0] = placement.cwd.join(&resolved).to_string_lossy().into_owned();
                     }
                 }
-                if self.isolation.is_none() {
-                    extractors::mark_warned(&mut argv, &self.executable()?);
-                }
                 argv
             }
         })
@@ -300,6 +297,8 @@ impl Runner {
         crate::network::declared::add_offline_variables(self, &mut environment);
         // Set by the runner for this run only, such as reading apart (`super::apart`).
         environment.extend(overrides);
+        // A deprecated built-in's process needn't say what the runner said.
+        extractors::name_said(definition, &mut environment);
         // An extractor reading the revision from Git objects runs Git itself.
         if request["repository"]["git"].is_object() && self.isolation.is_none() {
             Self::add_git_installation(&mut environment);

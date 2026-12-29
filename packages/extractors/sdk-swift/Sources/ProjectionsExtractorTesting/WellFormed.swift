@@ -28,8 +28,6 @@ enum WellFormed {
     static let maxSafe = 9_007_199_254_740_991
 
     /// - Throws: ``PreservationError`` when `snapshot` isn't well formed.
-    ///
-    /// The checks run in the Engine's order, so the first problem reported is the one the Engine reports first.
     static func check(_ snapshot: JSONObject) throws {
         if let unknown = snapshot.keys.filter({ !documentFields.contains($0) }).min() {
             throw malformed("an extraction has no field \(unknown)")
@@ -38,7 +36,7 @@ enum WellFormed {
             throw malformed("/vocabularies must be distinct vocabulary names")
         }
         try values(snapshot)
-        let volatile = try declarations(snapshot)
+        try declarations(snapshot)
         try inputsAndPresence(snapshot)
         for (collection, needs, optional) in itemFields {
             for (index, value) in (snapshot.array(collection) ?? []).enumerated() {
@@ -49,7 +47,6 @@ enum WellFormed {
         if let metadata = snapshot["metadata"], metadata.objectValue == nil {
             throw malformed("/metadata must be an object")
         }
-        try bases(snapshot, volatile)
     }
 
     private static func item(

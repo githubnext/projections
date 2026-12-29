@@ -48,6 +48,10 @@ test("a frame's words from catalogs keep their well-formed entries, and drop the
     definition: {pl: {'/title': 'Przepływy CI', '/presentation/noun': {...workflow, traits: {animacy: 'inanimate'}}}},
   })
   assert.equal(parseFrameMessages({definition: {fr: {}}}), undefined)
+  // A long tag's whole chain, English included, fits.
+  const chain = ['de-Latn-DE-1996', 'de-Latn-DE', 'de-Latn', 'de', 'en']
+  const long = parseFrameMessages({definition: Object.fromEntries(chain.map(tag => [tag, {'/title': tag}]))})
+  assert.deepEqual(Object.keys(long.definition), chain)
   // A message ID's blank wording is its owner's to judge (a blank legend heading); a definition's text is never blank.
   assert.deepEqual(parseFrameMessages({definition: {fr: {'legend.entity-kinds': '', '/title': ''}}}), {
     definition: {fr: {'legend.entity-kinds': ''}},

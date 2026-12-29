@@ -451,16 +451,24 @@ pub fn packages(id: &str) -> Packages {
 /// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
 /// can't tell a file it opened from one a link led to (`.decisions/0086-php-sdk-bundled-extensions-alone.md`). One in
 /// Java reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
-/// machine's Java may be 17 to 21.
-const LINK_FREE: &[(&str, &[&str])] = &[(projections_extractor_jpa_schema::ID, &["macos", "windows"])];
+/// machine's Java may be 17 to 21. Each entry also says, given the definition's inputs, whether its runtime reads the
+/// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
+const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[(
+    projections_extractor_jpa_schema::ID,
+    &["macos", "windows"],
+    projections_extractor_jpa_schema::runs_program,
+)];
 
-/// The operating systems on which the built-in extractor `id` reads the revision's files from a copy with no links in
-/// it ([`LINK_FREE`]'s entry); none for any other.
-pub fn link_free(id: &str) -> &'static [&'static str] {
+/// Whether a built-in's runtime reads the revision's files, given its inputs.
+type ReadsWithRuntime = fn(&Value) -> bool;
+
+/// The operating systems on which the built-in extractor `id`, with `inputs`, reads the revision's files from a copy
+/// with no links in it ([`LINK_FREE`]'s entry, when its runtime reads them with these inputs); none for any other.
+pub fn link_free(id: &str, inputs: &Value) -> &'static [&'static str] {
     LINK_FREE
         .iter()
-        .find(|(listed, _)| *listed == id)
-        .map_or(&[], |(_, systems)| systems)
+        .find(|(listed, _, reads)| *listed == id && reads(inputs))
+        .map_or(&[], |(_, systems, _)| systems)
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it

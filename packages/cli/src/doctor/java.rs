@@ -38,8 +38,9 @@ fn unmet(
     let directories: Vec<PathBuf> = [root, project].iter().map(|directory| directory.to_path_buf()).collect();
     let found = match java(path, &directories) {
         Ok(found) => found,
-        // Missing altogether, it's a missing program ([`super::programs`]).
-        Err(error) if !format!("{error:#}").contains("inside the repository") => return None,
+        // Missing from every directory of `PATH`, it's a missing program ([`super::programs`]); one the generic check
+        // would find (inside the repository, or in a relative directory) can't run the program, which says so here.
+        Err(_) if !on_path(path, project) => return None,
         Err(error) => {
             return Some(format!(
                 "{EXTRACTOR} runs its program with the machine's Java: {error:#}; {INSTALL}"
@@ -59,6 +60,18 @@ fn unmet(
         )),
     }
 }
+
+/// Whether any directory of `path`, a relative one found from `project` as the generic program check finds it, holds a
+/// `java`.
+fn on_path(path: Option<&str>, project: &Path) -> bool {
+    let names = [JAVA.to_owned(), format!("{JAVA}{}", std::env::consts::EXE_SUFFIX)];
+    std::env::split_paths(path.unwrap_or_default())
+        .map(|directory| project.join(directory))
+        .any(|directory| names.iter().any(|name| directory.join(name).is_file()))
+}
+
+/// The program the built-in runs its jar with.
+const JAVA: &str = "java";
 
 /// The feature release `java` reports (`17` for `openjdk version "17.0.2"`, `8` for `"1.8.0_402"`), or `None` when it
 /// doesn't run, as macOS's `/usr/bin/java` doesn't without a Java installed. It runs outside the checkout, with only
@@ -145,6 +158,17 @@ mod tests {
         let only = checkout_bin.to_str();
         let found = unmet(checkout.path(), checkout.path(), &schema, only, |_, _| unreachable!("never asked")).unwrap();
         assert!(found.contains("inside the repository"), "{found}");
+        // A relative `PATH` entry the generic check would resolve from the project is refused too.
+        let found = unmet(checkout.path(), checkout.path(), &schema, Some("bin"), |_, _| {
+            unreachable!("never asked")
+        })
+        .unwrap();
+        assert!(found.contains("runs its program with the machine's Java"), "{found}");
+        // With no `java` anywhere on `PATH`, it's a missing program, which another check reports.
+        assert_eq!(
+            unmet(checkout.path(), checkout.path(), &schema, Some("/nonexistent"), |_, _| None),
+            None
+        );
         // A snapshot runs no Java, and other extractors need none.
         let snapshot = json!({"extractor": "jpa-schema", "inputs": {"snapshot": "schema.json"}});
         assert_eq!(unmet(checkout.path(), checkout.path(), &snapshot, only, |_, _| None), None);

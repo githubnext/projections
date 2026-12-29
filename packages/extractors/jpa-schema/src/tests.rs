@@ -107,6 +107,13 @@ fn invalid_inputs_fail_without_java() {
             INVALID_SOURCES,
             "The anchor \"C:/app\" isn't within the project",
         ),
+        // Rooted once the program strips its `./`.
+        (
+            json!({"sources": [".//src/main/java"]}),
+            INVALID_SOURCES,
+            "isn't within the project",
+        ),
+        (json!({"sources": ["./C:/app"]}), INVALID_SOURCES, "isn't within the project"),
         (json!({"sources": ["src\\..\\app"]}), INVALID_SOURCES, "isn't within the project"),
     ] {
         let error = testing::extract(&context(&root, inputs.clone()), collect).unwrap_err();

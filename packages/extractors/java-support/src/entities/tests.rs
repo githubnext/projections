@@ -42,6 +42,10 @@ fn only_persistence_annotations_declare_entities() {
             "import jakarta.persistence.*\n@[Table(name = \"notes\") Entity] class Note(@Id var id: Long? = null)",
         ),
         (
+            "Note.kt",
+            "import jakarta.persistence.Entity as `Persisted`\n@`Persisted` class Note(var id: Long? = null)",
+        ),
+        (
             "Order.java",
             "import jakarta.persistence.*;\n// a comment with a \" quote\n@Entity class Order { String s = \"@Id\"; char c = '\"'; }",
         ),

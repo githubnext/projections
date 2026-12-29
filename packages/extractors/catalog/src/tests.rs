@@ -383,7 +383,7 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
 
 #[test]
 fn every_link_free_built_in_names_operating_systems_once() {
-    for (id, systems) in LINK_FREE {
+    for (id, systems, _) in LINK_FREE {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
         assert!(!systems.is_empty(), "{id} names no operating system");
         for (index, system) in systems.iter().enumerate() {
@@ -391,7 +391,10 @@ fn every_link_free_built_in_names_operating_systems_once() {
             assert!(!systems[..index].contains(system), "{id} names {system} twice");
         }
     }
-    assert!(link_free("no-such-extractor").is_empty());
+    assert!(link_free("no-such-extractor", &json!({})).is_empty());
+    // jpa-schema reads a snapshot in Rust, with no copy.
+    assert_eq!(link_free("jpa-schema", &json!({})), ["macos", "windows"]);
+    assert!(link_free("jpa-schema", &json!({"snapshot": "schema.json"})).is_empty());
 }
 
 #[test]

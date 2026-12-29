@@ -67,10 +67,16 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     named_or(inputs, &["snapshot"], sources)
 }
 
+/// Whether its program runs, and so reads the revision's files, with `inputs`: anything but a snapshot, which it reads
+/// in Rust.
+pub fn runs_program(inputs: &Value) -> bool {
+    inputs.get("snapshot").is_none()
+}
+
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: the
 /// machine's Java, which runs its program, unless it reads a snapshot.
 pub fn programs(inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
-    if inputs.get("snapshot").is_some() {
+    if !runs_program(inputs) {
         return Vec::new();
     }
     vec![projections_extractor_sdk::Program::fixed(JAVA, INSTALL_JAVA)]
@@ -224,15 +230,22 @@ fn anchor(selection: &str) -> &str {
     anchor.trim_end_matches('/')
 }
 
-/// Whether `selection` may leave the project: it's rooted (`/`, `\\`) or names a Windows drive (`C:`), or has a `..`
-/// segment, whichever separator ends it, which the Java SDK refuses in any anchor, even one that comes back into the
-/// project.
+/// Whether `selection` may leave the project: as written or as the program anchors it (without a leading `./`, so
+/// `.//src` is `/src`), it's rooted (`/`, `\\`) or names a Windows drive (`C:`); or it has a `..` segment, whichever
+/// separator ends it, which the Java SDK refuses in any anchor, even one that comes back into the project.
 fn leaves(selection: &str) -> bool {
-    let drive = selection
-        .as_bytes()
-        .get(..2)
-        .is_some_and(|start| start[0].is_ascii_alphabetic() && start[1] == b':');
-    selection.starts_with(['/', '\\']) || drive || selection.split(['/', '\\']).any(|segment| segment == "..")
+    let rooted = |path: &str| {
+        let drive = path
+            .as_bytes()
+            .get(..2)
+            .is_some_and(|start| start[0].is_ascii_alphabetic() && start[1] == b':');
+        path.starts_with(['/', '\\']) || drive
+    };
+    let mut anchored = selection;
+    while let Some(rest) = anchored.strip_prefix("./") {
+        anchored = rest;
+    }
+    rooted(selection) || rooted(anchored) || selection.split(['/', '\\']).any(|segment| segment == "..")
 }
 
 /// The pre-exported schema at `snapshot`, as it is; none when the revision doesn't have it (before it was added), which

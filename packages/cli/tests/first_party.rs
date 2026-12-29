@@ -382,7 +382,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         command["id"] = json!(format!("{id}-command"));
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
         // A built-in that reads from a copy with no links in it declares so in the catalog; a command, in its definition.
-        let link_free = projections_extractor_catalog::link_free(id);
+        let link_free = projections_extractor_catalog::link_free(id, inputs);
         if !link_free.is_empty() {
             command["extractor"]["linkFree"] = json!(link_free);
         }

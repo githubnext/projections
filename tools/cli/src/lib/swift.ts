@@ -2,7 +2,7 @@
 // `Package.swift` that isn't inside a workspace, a crate or another Swift package's directory), and the `swift` gate.
 import {existsSync} from 'node:fs'
 import {join} from 'node:path'
-import type {GateContext, Plan} from './gates.ts'
+import type {Gate, GateContext, Plan} from './gates.ts'
 import {git, onPath} from './repo.ts'
 
 /** A Swift package's manifest. */
@@ -76,4 +76,13 @@ export function swiftPlan(context: GateContext): Plan {
       ...(sdk ? [{argv: ['node', packageCheck]}] : []),
     ],
   }
+}
+
+/** The `swift` gate. */
+export const swiftGate: Gate = {
+  name: 'swift',
+  // Not part of `check --fast`: it builds the packages, and the 6.4 toolchain it needs is installed only where the full
+  // checks run, not for a draft pull request's quick checks.
+  description: 'Swift packages build with their tests and every warning an error, and pass swift-format lint (npm run check:swift)',
+  plan: swiftPlan,
 }

@@ -30,7 +30,12 @@ fn run_on(
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
     let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": inputs});
-    let context = Process::new(root).context(root, definition).with_files(files);
+    // A script is repository code, so its run is trusted.
+    let process = Process {
+        trusted: true,
+        ..Process::new(root)
+    };
+    let context = process.context(root, definition).with_files(files);
     let extraction = run(&context)
         .and_then(|extraction| context.finish(extraction))
         .map(|extraction| projections_engine::normalize(&extraction, "").unwrap());
@@ -462,7 +467,10 @@ fn data_that_isnt_a_dict_or_nests_too_deeply_fails_at_its_line() {
     assert!(listed.message.contains("data is a dict"), "{}", listed.message);
     // Built in a loop, so no call nests: only the conversion's bound stops it.
     let (_, deep) = first(&script("{}\n    for _ in range(10000):\n        data = {'inner': data}"));
-    assert!(deep.message.contains("nest more than 128 deep"), "{}", deep.message);
+    assert!(deep.message.contains("nest more than 48 deep"), "{}", deep.message);
+    // 60 deep is within serde_json's bound but past what the Engine reads back inside an extraction.
+    let (_, sixty) = first(&script("{}\n    for _ in range(60):\n        data = {'inner': data}"));
+    assert!(sixty.message.contains("nest more than 48 deep"), "{}", sixty.message);
 }
 
 #[test]
@@ -485,4 +493,46 @@ def add(context):
         entity(&extraction, "big")["data"]["next"],
         json!({"exactNumber": "18446744073709551617"})
     );
+}
+
+#[test]
+fn a_script_runs_only_when_the_run_is_trusted() {
+    let directory = tempfile::tempdir().unwrap();
+    std::fs::write(directory.path().join("openapi.json"), extend_document().to_string()).unwrap();
+    let definition = json!({"id": "api", "extractor": "openapi-spec", "inputs": {"document": "openapi.json"}});
+    let context = Process::new(directory.path())
+        .context(directory.path(), definition)
+        .with_files(vec!["openapi.json".to_owned()]);
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: "fail('never runs')\n".to_owned(),
+    };
+    let error = collect_script(&context, &script).unwrap_err();
+    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
+}
+
+#[test]
+fn what_isnt_json_data_fails_at_its_line_rather_than_being_written_differently() {
+    let script = |data: &str| {
+        format!(
+            "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/add', add))\n\ndef add(context):\n    context.add({{'id': 'added', 'kind': 'added', 'label': 'added', 'data': {data}}})\n"
+        )
+    };
+    for (data, message) in [
+        ("{'value': float('inf')}", "isn't a finite number"),
+        ("{'value': float('nan')}", "isn't a finite number"),
+        ("{'value': struct(text = 'x')}", "is a struct"),
+    ] {
+        let (_, failed) = first(&script(data));
+        assert_eq!(located(&failed).1, Some(8), "{data}: {}", failed.message);
+        assert!(failed.message.contains(message), "{data}: {}", failed.message);
+    }
+}
+
+#[test]
+fn a_relationship_never_takes_an_id_a_declaration_has() {
+    let (_, taken) = first(
+        "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/relate', relate))\n\ndef relate(context):\n    context.add({'id': 'a', 'kind': 'team', 'label': 'a'})\n    context.add({'id': 'b', 'kind': 'team', 'label': 'b'})\n    context.add({'id': 'contains:a:b', 'kind': 'team', 'label': 'clash'})\n    context.relate('contains', 'a', 'b')\n",
+    );
+    assert!(taken.message.contains("already named"), "{}", taken.message);
 }

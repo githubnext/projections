@@ -98,6 +98,22 @@ fn shapeless(what: &str, error: &anyhow::Error) -> anyhow::Error {
     anyhow!("{what} must be JSON-shaped (None, bools, numbers, strings, lists and dicts with string keys): {error}")
 }
 
+/// `value`, a script's `None`, bool, `int` or finite `float`, as JSON. Anything else, a `struct` or a function among
+/// them, isn't data; an infinite or NaN `float` has no JSON form (serde_json would write it as `null`).
+fn scalar(value: Value<'_>) -> Result<Json> {
+    match value.get_type() {
+        "NoneType" | "bool" | "int" => value.to_json_value(),
+        "float" => match value.to_json_value()? {
+            Json::Null => bail!("{} isn't a finite number", value.to_repr()),
+            number => Ok(number),
+        },
+        other => bail!(
+            "{} is a {other}, not None, a bool, a number, a string, a list or a dict",
+            value.to_repr()
+        ),
+    }
+}
+
 /// Which JSON a script's value becomes: as written, or in the form [`numbers::parse`] reads, which an item's `data`
 /// holds.
 #[derive(Clone, Copy, PartialEq)]
@@ -124,7 +140,7 @@ fn walk<'v>(value: Value<'v>, form: Form, enclosing: &mut Vec<Value<'v>>) -> Res
         .or_else(|| TupleRef::from_value(value).map(|tuple| tuple.content()));
     let dict = DictRef::from_value(value);
     if items.is_none() && dict.is_none() {
-        return value.to_json_value();
+        return scalar(value);
     }
     if enclosing.iter().any(|outer| outer.ptr_eq(value)) {
         bail!("a {} contains itself", value.get_type());

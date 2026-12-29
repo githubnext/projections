@@ -8,9 +8,10 @@ pub const MAX_TICKS: u64 = 10_000_000;
 /// How deep a script's calls may nest, recursion included, before it fails rather than exhaust the stack.
 pub const MAX_CALL_DEPTH: usize = 100;
 
-/// How deeply the lists and dicts a script writes may nest: serde_json reads no deeper, so an extraction that did
-/// couldn't be read back.
-pub const MAX_NESTING: usize = 128;
+/// How deeply the lists and dicts a script writes may nest. The Engine reads JSON 64 levels deep, and a script's data
+/// sits a few levels down in an extraction (and deeper again in a saved artifact or a comparison, or as an exact
+/// number), so this leaves room for those.
+pub const MAX_NESTING: usize = 48;
 
 /// The module a script loads `stage` from: the SDK's, the counterpart of `@githubnext/projections-sdk/extractor`.
 pub const SDK_MODULE: &str = "@projections/sdk/extractor";

@@ -52,6 +52,8 @@ pub const BINDING: Binding = Binding {
 /// [`collect`] gives it, with the pipeline the script's `pipeline(options, inputs)` returns, and the warnings its stages
 /// reported.
 pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
+    // A script is repository code: however the extractor is invoked, it runs only when the run is trusted.
+    cx.require_trust()?;
     let definition = cx.definition();
     let options = options(definition)?;
     let inputs = crate::options::script_inputs(definition);
@@ -433,6 +435,9 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let mut related = relationship(kind, source, target);
         if host.api.relationships().iter().any(|r| r["id"] == related["id"]) {
             bail!("{source:?} is already related to {target:?} by {kind:?}");
+        } else if let Some(id) = related["id"].as_str().filter(|id| host.api.object(id).is_some()) {
+            // Entities and relationships share one namespace of IDs.
+            bail!("A declaration is already named {id:?}, the ID this relationship would have");
         }
         related["confidence"] = json!(projections_extractor_starlark::DERIVED);
         related["evidence"] = json!([evidence]);

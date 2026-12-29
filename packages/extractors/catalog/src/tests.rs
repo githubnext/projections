@@ -232,6 +232,12 @@ fn files_only_extractors_leave_repository_urls_inert() {
         ) {
             continue;
         }
+        // php-public-api runs its program with the machine's PHP outside the repository, without php.ini, and the
+        // program reads the sources as text through the PHP SDK and runs nothing else. That one tool run is its
+        // exception; its own tests run it.
+        if extractor.id == "php-public-api" {
+            continue;
+        }
         // rails-schema reads its schema files through its program, which uses only Ruby's standard library and is run
         // with the machine's Ruby outside the repository, isolated from the user's Ruby settings. That one tool run is its
         // exception; its native tests run it.

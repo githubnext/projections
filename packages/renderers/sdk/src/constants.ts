@@ -113,8 +113,8 @@ export const pulseMs = 900
  * `data-zoom`) opens with. It opens fitted, everything in view, unless that
  * draws its smallest text below this: then it opens zoomed until that text is
  * this size, at the content's start (its top left, or the top centre of a
- * centred layout), and the person scrolls and pans the rest; a diff, or a host's
- * focus (`RendererFocus`), opens on its changes instead. Fit to view still
+ * centred layout), and the person scrolls and pans the rest; a host's focus
+ * (`RendererFocus`) opens on what it names instead. Fit to view still
  * shows everything, however small. The kit's `useStageZoom` applies it and the
  * built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
  * always fitting was adopted, after fitting drew the largest graphs' text at
@@ -134,6 +134,19 @@ export const proseCertainWords = 6
  * extensions (`js`, `sh`, `md`, `cc`, `so`) or common members (`id`, `app`, `run`).
  */
 export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 'gg', 'io', 'me', 'net', 'org', 'xyz']
+
+// presentation/messages/functions.ts
+
+/**
+ * The language of every noun a message words (`:kit:noun`), whose plural rules choose its form: English, the language
+ * nouns are declared in until catalogs give them others (decision 0095).
+ */
+export const nounLocale = 'en'
+
+/** How many items a list has before English puts a serial comma before its last (`:kit:list serial=false` drops it). */
+export const serialListLength = 3
+/** The items a list's last joining word stands between: its last two. */
+export const pairLength = 2
 
 // presentation/progress.ts
 

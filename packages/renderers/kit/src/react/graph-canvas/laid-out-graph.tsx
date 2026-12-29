@@ -179,11 +179,12 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   // Whether a boundary holds changes is the landing's while the view moves: a card or route crossing its edge mid-move
   // doesn't flip how it is drawn.
   const cards = inView.nodes.filter(node => !node.group)
-  const drawLink = (link: (typeof links)[number], key = link.edge.key) => {
+  // Keyed apart from the cards, marks and line ends drawn in the same list (`StackedDrawing`).
+  const drawLink = (link: (typeof links)[number]) => {
     const synthetic = draw.props.synthetic?.(link.edge.id) ?? false
     return (
       <GraphLink
-        key={key}
+        key={`link ${link.edge.key}`}
         link={link}
         drawing={draw}
         sharedOpen={link.members ? picking === link.edge.key : sharedOpen}

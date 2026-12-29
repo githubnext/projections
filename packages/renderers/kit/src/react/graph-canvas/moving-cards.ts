@@ -53,14 +53,28 @@ export function stackedLayers<N extends {id: string}, L extends {edge: {fromId: 
   moving: ReadonlySet<string>,
 ): StackedLayer<N, L>[] {
   const rank = new Map(cards.filter(node => moving.has(node.id)).map((node, index) => [node.id, index]))
-  // The moving card a line is drawn with: the higher of its moving ends, if it has one.
-  const carrier = (link: L) => {
-    const ends = [link.edge.fromId, link.edge.toId].filter(id => rank.has(id))
-    return ends.toSorted((a, b) => (rank.get(b) ?? 0) - (rank.get(a) ?? 0))[0]
-  }
   const staying = (id: string) => !rank.has(id)
+  // Each line by the moving card it is drawn with (the higher of its moving ends), the card its head is on and the card
+  // its origin is on: bucketed once, as this runs on every frame of a move.
+  const carried = new Map<string, L[]>(),
+    headed = new Map<string, L[]>(),
+    started = new Map<string, L[]>()
+  const still: L[] = []
+  const add = (buckets: Map<string, L[]>, id: string, link: L) => {
+    const bucket = buckets.get(id)
+    if (bucket) bucket.push(link)
+    else buckets.set(id, [link])
+  }
+  for (const link of links) {
+    const {fromId, toId} = link.edge
+    const higher = (rank.get(fromId) ?? -1) >= (rank.get(toId) ?? -1) ? fromId : toId
+    if (rank.has(higher)) add(carried, higher, link)
+    else still.push(link)
+    add(headed, toId, link)
+    add(started, fromId, link)
+  }
   const layers: StackedLayer<N, L>[] = [
-    ...links.filter(link => carrier(link) === undefined).map(link => ({kind: 'link' as const, link})),
+    ...still.map(link => ({kind: 'link' as const, link})),
     {kind: 'marks'},
     ...cards.filter(node => staying(node.id)).map(node => ({kind: 'card' as const, node})),
     {
@@ -72,14 +86,9 @@ export function stackedLayers<N extends {id: string}, L extends {edge: {fromId: 
   ]
   for (const node of cards.filter(card => rank.has(card.id))) {
     layers.push(
-      ...links.filter(link => carrier(link) === node.id).map(link => ({kind: 'link' as const, link})),
+      ...(carried.get(node.id) ?? []).map(link => ({kind: 'link' as const, link})),
       {kind: 'card', node},
-      {
-        kind: 'ends',
-        key: `card ${node.id}`,
-        headed: links.filter(link => link.edge.toId === node.id),
-        started: links.filter(link => link.edge.fromId === node.id),
-      },
+      {kind: 'ends', key: `card ${node.id}`, headed: headed.get(node.id) ?? [], started: started.get(node.id) ?? []},
     )
   }
   return layers

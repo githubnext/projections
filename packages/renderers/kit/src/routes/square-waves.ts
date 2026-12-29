@@ -4,7 +4,7 @@ import {lineSpline, type Spline} from '../splines.js'
 import {sTurn} from './s-bend.js'
 import {add} from './vector.js'
 import {arcAngleParts, arcHandleFactor, cubicPoints, layoutEpsilon, onAxisTolerance, routeRadius} from '../constants.js'
-import {waveQuarterMargin} from '../constants/square-routes.js'
+import {waveLeastShift, waveQuarterMargin} from '../constants/square-routes.js'
 
 const length = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 
@@ -40,8 +40,8 @@ function waveCourse([before, first, second, after]: Jog, half: number) {
 /**
  * The jogs of a course (`points`, its runs `legs` long, the last holding `reach` of lead-in) that `smoothRoute` draws
  * as one gentle wave rather than two quarter turns: a run across the course's first heading, between two runs on along
- * it, narrow enough for the room the runs either side leave that its S (`sTurn`) turns clearly less than a quarter
- * (`waveQuarterMargin`). Keyed by the jog's first turn, each with the room it has along the runs either side, by
+ * it, at least `waveLeastShift` wide and narrow enough for the room the runs either side leave that its S (`sTurn`)
+ * turns clearly less than a quarter (`waveQuarterMargin`). Keyed by the jog's first turn, each with the room it has along the runs either side, by
  * `smoothRoute`'s rule (`half`: all of an end run, half of one between jogs, and no more than `routeRadius`), and how
  * far its turns reach into that room (`along`), which the turns beside it leave it.
  */
@@ -84,7 +84,7 @@ function isJog(corners: readonly Point[], forward: Point): corners is Jog {
 function waveReach(jog: Jog, half: number): number | undefined {
   const {from, to, forward} = waveCourse(jog, half)
   const shape = forward ? sTurn(from, to, forward, {lead: false, band: [0, 2 * half]}) : undefined
-  if (!shape || shape.angle >= Math.PI / 2 - waveQuarterMargin) return undefined
+  if (!shape || shape.angle >= Math.PI / 2 - waveQuarterMargin || Math.abs(shape.across) < waveLeastShift) return undefined
   return shape.radius * Math.sin(shape.angle)
 }
 

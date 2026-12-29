@@ -20,3 +20,9 @@ export const drawsWindow = {back: 2, ahead: 8, far: 10} as const
  * a quarter turn and half not. About 3°.
  */
 export const waveQuarterMargin = Math.PI / 60
+/**
+ * The narrowest jog, in layout units, a moving route's frame draws as a gentle wave (`squareSpline`): narrower (a run
+ * whose ends drift a fraction of a unit apart mid-move), its two small turns differ from a wave by less than half of it,
+ * while a wave that shallow reaches along for several units and reads as a slant.
+ */
+export const waveLeastShift = 1

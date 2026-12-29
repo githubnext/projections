@@ -266,15 +266,18 @@ function routeJumps(frames: readonly Record<string, Drawn>[]): string[] {
   const jumps: string[] = []
   const keys = new Set(frames.flatMap(drawn => Object.keys(drawn).filter(key => key.startsWith('relationship '))))
   for (const key of keys) {
+    // How far it moves in each step, in view or not: a route just out of view moves on either side of one in view.
     const moves = frames.map((now, index) => {
       const [was, is] = [frames[index - 1]?.[key], now[key]]
-      if (!was?.route || !is?.route || was.opacity <= visible || is.opacity <= visible || !(was.inView || is.inView)) return 0
+      if (!was?.route || !is?.route || was.opacity <= visible || is.opacity <= visible) return 0
       const points = is.route
       return Math.max(...was.route.map(([x, y], at) => Math.hypot((points[at]?.[0] ?? x) - x, (points[at]?.[1] ?? y) - y)))
     })
     for (const [index, by] of moves.entries()) {
+      const [was, is] = [frames[index - 1]?.[key], frames[index]?.[key]]
       const beside = Math.max(moves[index - 1] ?? 0, moves[index + 1] ?? 0)
-      if (by > routeSlack + routeSpike * beside) jumps.push(`${key} jumps ${by.toFixed(1)} px at step ${index}`)
+      const seen = was?.inView === true || is?.inView === true
+      if (seen && by > routeSlack + routeSpike * beside) jumps.push(`${key} jumps ${by.toFixed(1)} px at step ${index}`)
     }
   }
   return jumps

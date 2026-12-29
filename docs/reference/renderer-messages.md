@@ -472,7 +472,8 @@ frameMessageLimits: { entries: number; grammarName: number; grammarNames: number
 ```
 
 A frame's words from catalogs (`RendererEnvironment.messages`), as a host may send them: the most locales of one
-owner (a frame's chain is two or three, with English), the most entries one catalog has, the longest key (a JSON
+owner (a frame's chain is usually two or three with English, and room is kept for a long tag's whole chain,
+`de-Latn-DE-1996`, `de-Latn-DE`, `de-Latn`, `de`, `en`, with some to spare), the most entries one catalog has, the longest key (a JSON
 Pointer into a definition, or a message ID) and text, one noun form's length (as a summary noun's), the longest name
 of a case, variant, gender or trait, and the most cases, variants or traits one noun has.
 

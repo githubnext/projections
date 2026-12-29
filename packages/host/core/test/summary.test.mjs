@@ -404,6 +404,8 @@ test("a figure that names the definition's noun says its form for each count in 
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234), '1,234 tables')
   const init = {projection: {id: 'p', title: 'P', renderer: 'graph'}, mode: 'extraction', extraction: {}}
   assert.equal(initMessage(init, undefined, 1).extendedNouns, true)
+  // An embedder's payload can't unset what the host reads.
+  assert.equal(initMessage({...init, extendedNouns: undefined}, undefined, 1).extendedNouns, true)
 })
 
 test("a merged figure finds any of its kinds' definition nouns, and a named locale says its digits", async () => {

@@ -204,33 +204,34 @@ fn const_text(value: &ConstValue) -> String {
     }
 }
 
-/// The directives applied to a declaration, as a script reads them: each its `name` (without `@`) and its `arguments`,
-/// a dict from each argument's name to its value, in the form an item's data holds.
-fn directives_value(directives: &[Directive]) -> Json {
-    let listed: Vec<String> = directives
-        .iter()
-        .map(|directive| {
-            let arguments: Vec<String> = directive
-                .arguments
-                .iter()
-                .map(|(name, value)| format!("{}:{}", Json::from(name.as_str()), const_text(value)))
-                .collect();
-            format!(
-                "{{\"name\":{},\"arguments\":{{{}}}}}",
-                Json::from(directive.name.as_str()),
-                arguments.join(",")
-            )
-        })
-        .collect();
-    numbers::parse(&format!("[{}]", listed.join(","))).unwrap_or_else(|_| json!([]))
+/// The directives applied to the declaration `id`, as a script reads them: each its `name` (without `@`) and its
+/// `arguments`, a dict from each argument's name to its value, in the form an item's data holds. A number no JSON
+/// number holds (`1e400`) fails, naming where it is, rather than being read as something else.
+fn directives_value(id: &str, directives: &[Directive]) -> anyhow::Result<Json> {
+    let mut listed = Vec::with_capacity(directives.len());
+    for directive in directives {
+        let mut arguments = serde_json::Map::new();
+        for (name, value) in &directive.arguments {
+            let text = const_text(value);
+            let read = numbers::parse(&text).map_err(|_| {
+                anyhow!(
+                    "{id}'s directive @{} has an argument {name}: {text} that no JSON number holds",
+                    directive.name
+                )
+            })?;
+            arguments.insert(name.clone(), read);
+        }
+        listed.push(json!({"name": parsed(&Json::from(directive.name.as_str())), "arguments": arguments}));
+    }
+    Ok(Json::Array(listed))
 }
 
 /// A declaration as `declarations()` and `declaration(id)` give it: a copy of its entity, its `data` as the schema
 /// wrote it, and the `directives` applied to it, which aren't part of the extraction.
-fn declaration_value<'v>(heap: Heap<'v>, declaration: &Declaration) -> Value<'v> {
+fn declaration_value<'v>(heap: Heap<'v>, declaration: &Declaration) -> anyhow::Result<Value<'v>> {
     let mut entity = declaration.entity.clone();
-    entity["directives"] = directives_value(&declaration.directives);
-    fields_to_starlark(heap, &entity, &["data", "directives"])
+    entity["directives"] = directives_value(declaration.id(), &declaration.directives)?;
+    Ok(fields_to_starlark(heap, &entity, &["data", "directives"]))
 }
 
 #[starlark_module]
@@ -252,7 +253,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
             .iter()
             .filter(|declaration| kind.is_none_or(|kind| declaration.entity["kind"] == kind))
             .map(|declaration| declaration_value(heap, declaration))
-            .collect();
+            .collect::<anyhow::Result<_>>()?;
         Ok(heap.alloc(AllocList(declarations)))
     }
 
@@ -265,7 +266,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let heap = eval.heap();
         let host = host(eval)?;
         Ok(match host.api.declarations.iter().find(|declaration| declaration.id() == id) {
-            Some(declaration) => declaration_value(heap, declaration),
+            Some(declaration) => declaration_value(heap, declaration)?,
             None => Value::new_none(),
         })
     }

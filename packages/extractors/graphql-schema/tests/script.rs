@@ -39,8 +39,13 @@ type CacheStats @internal {
 /// What `run` makes of [`SCHEMA`], in a run `trusted` or not: the normalized extraction, or its failure, and the
 /// warnings either way.
 fn run_on(trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
+    run_with(SCHEMA, trusted, run)
+}
+
+/// What `run` makes of `schema`, as [`run_on`] does of [`SCHEMA`].
+fn run_with(schema: &str, trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
     let root = tempfile::tempdir().unwrap();
-    fs::write(root.path().join("schema.graphql"), SCHEMA).unwrap();
+    fs::write(root.path().join("schema.graphql"), schema).unwrap();
     let definition = json!({"id": "graphql", "extractor": "graphql-schema", "inputs": {"team": "identity"}});
     let process = Process {
         trusted,
@@ -167,6 +172,54 @@ def limits(context):
         "{attributes}"
     );
     assert!(warnings.is_empty(), "{warnings:?}");
+}
+
+#[test]
+fn a_description_that_starts_with_the_integer_mark_is_a_string_to_the_built_in_and_a_script() {
+    let schema = "\"\u{E000}123\"\ntype Query { me: String }\n";
+    let (built_in, _) = run_with(schema, true, |cx| collect(cx, defaults));
+    let built_in = built_in.unwrap();
+    assert_eq!(entity(&built_in, "type:Query").unwrap()["data"]["description"], "\u{E000}123");
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/graphql", "graphql")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return graphql.defaults(options).after(graphql.DIRECTIVES, stage("acme/first", first))
+
+def first(context):
+    query = context.declaration("type:Query")
+    context.attribute(query["id"], "first", query["data"]["description"].splitlines()[0])
+"#
+        .to_owned(),
+    };
+    let (scripted, _) = run_with(schema, true, |cx| collect_script(cx, &script));
+    assert_eq!(
+        entity(&scripted.unwrap(), "type:Query").unwrap()["data"]["attributes"],
+        json!([{"name": "first", "value": "\u{E000}123"}])
+    );
+}
+
+#[test]
+fn a_directive_argument_no_json_number_holds_fails_at_the_script_s_line() {
+    let schema = "directive @limits(ceiling: Float) on OBJECT\n\ntype Query @limits(ceiling: 1e400) { me: String }\n";
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: "load('@projections/graphql', 'graphql')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return graphql.defaults(options).after(graphql.DIRECTIVES, stage('acme/read', read))\n\ndef read(context):\n    context.declarations()\n".to_owned(),
+    };
+    let (result, _) = run_with(schema, true, |cx| collect_script(cx, &script));
+    let error = result.unwrap_err();
+    let failed = error.downcast_ref::<Failed>().unwrap_or_else(|| panic!("{error:#}"));
+    let first = failed.first.clone().unwrap();
+    assert_eq!(first.line, Some(8), "{}", first.message);
+    assert!(
+        first
+            .message
+            .contains("type:Query's directive @limits has an argument ceiling: 1e400"),
+        "{}",
+        first.message
+    );
 }
 
 #[test]

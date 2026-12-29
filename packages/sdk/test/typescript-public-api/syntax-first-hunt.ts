@@ -1,5 +1,5 @@
-// Synthetic packages for the cases a reviewer on another model family found where syntax first gave a verdict that
-// checked wouldn't (docs/design/typescript-public-api-syntax-first.md#every-known-problem-case): a false breaking,
+// Synthetic packages built to make syntax first give a verdict that checked wouldn't
+// (docs/design/typescript-public-api-syntax-first.md#every-known-problem-case): a false breaking,
 // compatible or additive verdict, or a change missed. Each is compared with api-compatibility as `COMPARISONS` are,
 // from a checkout that lends nothing but `typescript`, and gives what checked gives with everything installed, or
 // `unknown`.
@@ -282,7 +282,7 @@ const withoutAug = (id: string, title: string, before: string, after: string, ch
   changes,
 })
 
-/** The cases a second round of review found. */
+/** A second group of cases hunted for: computations, inference and resolution behind what's missing. */
 export const SECOND_HUNT_COMPARISONS: readonly Comparison[] = [
   missing(
     'conditional-through-an-interface-or-a-default',
@@ -505,7 +505,7 @@ export const SECOND_HUNT_COMPARISONS: readonly Comparison[] = [
 /** A CommonJS package whose entry point is `src/index.cts`. */
 const cjs = (index: string): Files => pkg(index, {}, 'src/index.cts')
 
-/** The cases a third round of review found. */
+/** A third group: generic aliases, dependencies' members, augmentations and stars that read alike. */
 export const THIRD_HUNT_COMPARISONS: readonly Comparison[] = [
   missing(
     'generic-helper-computes-from-what-didnt-resolve',
@@ -627,7 +627,7 @@ const remapped = (index: string, target: string, hash = false): Files => ({
   'src/index.ts': index,
 })
 
-/** The cases a fourth round of review found. */
+/** A fourth group: overload choice, plugins that augment, barrels and configured remaps. */
 export const FOURTH_HUNT_COMPARISONS: readonly Comparison[] = [
   missing(
     'inferred-return-through-an-overload-chosen-by-what-is-missing',
@@ -742,7 +742,7 @@ const configured = (index: string, options: {paths?: Record<string, string[]>; i
   'src/index.ts': index,
 })
 
-/** The cases a fifth round of review found. */
+/** A fifth group: re-exported plugins, factories, fallback targets and forwarding modules. */
 export const FIFTH_HUNT_COMPARISONS: readonly Comparison[] = [
   {
     id: 'plugin-re-exported-by-an-installed-bridge',
@@ -819,7 +819,7 @@ export const FIFTH_HUNT_COMPARISONS: readonly Comparison[] = [
   },
 ]
 
-/** The cases a review of this round's changes found. */
+/** Cases found in code review: precedence of targets, spaced keys, undeclared names and format targets. */
 export const REVIEW_HUNT_COMPARISONS: readonly Comparison[] = [
   {
     id: 'exact-imports-key-beside-a-wildcard',

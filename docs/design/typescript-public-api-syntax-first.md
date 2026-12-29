@@ -164,9 +164,11 @@ Group 1 is the one this proposal is about, and it gets the larger change. Group
 4. **Anything the checker can't resolve is marked on the declaration that uses
    it** (`contract.native.unresolved`, the names as written), written as the
    declaration writes it, or `<unresolved>` where the type is inferred, and
-   listed in a limitation. It never fails the extraction.
-5. **Extraction fails only when an entry point can't be found or can't be
-   parsed** (and, under 0043, when two declarations would share an ID).
+   listed in a limitation, which gives a count and up to five examples. It
+   doesn't fail the extraction.
+5. **Unresolved types no longer fail extraction.** A missing or unparseable
+   entry point, two declarations that would share an ID (0043), and setup
+   failures (no TypeScript, invalid inputs or configuration) still can.
 
 The program is no longer type-checked as a whole. TypeScript's errors in it no
 longer fail the extraction or get listed, except configuration, global and
@@ -605,12 +607,15 @@ isn't in the package's tsconfig program (see the first run, above).
 
 Joe Feser reviewed the prototype at `110bab9c` with synthetic cases of his own
 (thanks to [@joefeser](https://github.com/joefeser) for the review cases). His
-first point, that comparing a checked extraction with a syntax-first one reports
-differences from the analysis alone (`class B extends A` records `A<B>` checked
-and `A` syntax first, so the comparison says "No longer extends `A<B>`"), is
-left to the design of recording which analysis produced a revision's facts; the
-release note says to compare extractions read the same way. The others are
-fixed, each with a fixture in
+first point was that comparing a checked extraction with a syntax-first one
+reported differences from the analysis alone: in the prototype then,
+`class B extends A` recorded `A<B>` checked and `A` syntax first, so the
+comparison said "No longer extends `A<B>`". It is fixed: a base that resolves is
+now recorded as the checker gives it in both analyses, so only its presentation
+differs, and an extraction records which analysis read it
+(`metadata.analysisMode`), so across analyses a modified declaration is
+`unknown` unless every finding is compatible; a removal can still break. The
+others are fixed, each with a fixture in
 [`syntax-first-review.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-review.ts)
 that failed before, and the comparisons in it run through `api-compatibility`
 ([test](../../packages/sdk/test/typescript-public-api-syntax-first-comparisons.test.ts)):
@@ -704,20 +709,21 @@ renderer kit fail checked, as before, and extract syntax first (3,476 and 3,475
 entities with 1 marked; 1,143 to 1,832 with 249 to 370 marked). With `--bare`,
 checked fails on all 15 revisions and syntax first extracts all 15 (the SDK
 2,418 to 3,255 entities with 185 to 224 marked, the state machine library 88, or
-91 through the pattern, none marked, and the renderer kit 319 to 459 marked).
-What `api-compatibility` reports across the two analyses is Joe's first point:
-it compares contracts the two analyses write differently, not changes to the
-API. Every breaking finding is a base the checker writes with what it fills in
-or qualifies and syntax first writes as the source does: `RendererBoundary` "no
-longer extends `Component<BoundaryProps, { … }, any, RendererBoundary>`" (the
-SDK's one), `B` "no longer extends `A<B>`", `extends MinifyOptions` and
-`extends Options` beside a shadowed name, and `Load`'s default `RouteId | null`
-against `import("./shape.js").RouteId | null`. The unknowns are, likewise, a
-type parameter's constraint or a parameter's type that the checker expands and
-syntax first names, and two declarations syntax first marks where checked
-accepts what didn't resolve (#1667's exception, implicit `any`). So a comparison
-across the switch is read the same way on both sides, or classified knowing
-which analysis read each.
+91 through the pattern, none marked, and the renderer kit 319 to 459 marked). At
+the time, what `api-compatibility` reported across the two analyses was Joe's
+first point: it compared contracts the two analyses wrote differently, not
+changes to the API. Every breaking finding was a base the checker writes with
+what it fills in or qualifies and syntax first writes as the source does:
+`RendererBoundary` "no longer extends
+`Component<BoundaryProps, { … }, any, RendererBoundary>`" (the SDK's one), `B`
+"no longer extends `A<B>`", `extends MinifyOptions` and `extends Options` beside
+a shadowed name, and `Load`'s default `RouteId | null` against
+`import("./shape.js").RouteId | null`. The unknowns are, likewise, a type
+parameter's constraint or a parameter's type that the checker expands and syntax
+first names, and two declarations syntax first marks where checked accepts what
+didn't resolve (#1667's exception, implicit `any`). Both have since changed: a
+base that resolves is recorded as the checker gives it in both analyses, and a
+comparison knows which analysis read each side (below).
 
 **Measured again after the known cases below were fixed**, the same way:
 
@@ -746,18 +752,19 @@ own files import `react`, which isn't there.
 
 ### Every known problem case
 
-Before deciding on syntax first, every case anyone has found where it could give
-a wrong verdict (a false break, a false compatible or additive, or a change
+Before deciding on syntax first, every case found so far where it could give a
+wrong verdict (a false break, a false compatible or additive, or a change
 missed) is listed here, with what settles it. "Fixed" means a hand-written
 fixture
 ([`syntax-first-hunt.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-hunt.ts),
 [`syntax-first-review.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-review.ts),
 [`syntax-first-ambient.ts`](../../packages/sdk/test/typescript-public-api/syntax-first-ambient.ts))
 compares through `api-compatibility` and gives what checked gives with
-everything installed, or `unknown`; it failed before the fix. Run against
-`afae7bb7`, the head before this round, 79 of the 91 comparisons from the
-reviewer's rounds fail; the 12 that pass compare cases fixed in earlier rounds.
-`unknown` is never a wrong verdict: it says the rules can't tell, and names why.
+everything installed, or `unknown`; it failed before the fix. Of the 91
+comparisons in `syntax-first-hunt.ts`, 79 failed when run against `afae7bb7`,
+before these fixes; the 12 that passed cover cases fixed before it. All 140
+syntax-first tests pass at `e6101184`. `unknown` is never a wrong verdict: it
+says the rules can't tell, and names why.
 
 **Joe Feser's review** (thanks to [@joefeser](https://github.com/joefeser), who
 found these with cases of his own):
@@ -765,7 +772,7 @@ found these with cases of his own):
 <!-- prettier-ignore -->
 | Case | Status |
 |---|---|
-| Comparing a checked extraction with a syntax-first one reports what the analyses write differently (`A<B>` against `A`) | Fixed: a syntax-first extraction records `metadata.analysisMode`, and across analyses a modified declaration is `unknown` unless every finding is compatible (`read-by-different-analyses`) |
+| Comparing a checked extraction with a syntax-first one reported what the analyses wrote differently (in the prototype, a base `A<B>` against `A`) | Fixed: a resolved base is recorded as the checker gives it in both analyses, a syntax-first extraction records `metadata.analysisMode`, and across analyses a modified declaration is `unknown` unless every finding is compatible (`read-by-different-analyses`) |
 | Predicates and a signature's own type parameters were dropped | Fixed (`predicates-and-own-type-parameters`, `predicate-and-type-parameter-removed`) |
 | An inherited member was reported removed when the base's dependency went missing | Fixed: `contract.native.incomplete` (`dependency-supplying-a-base-removed`, `inherited-member-removed`, `key-from-a-missing-dependency`, `mapped-base-from-a-missing-dependency`) |
 | An export's origin was confused with its public name | Fixed: `contract.native.origins` (`requested-name-changed`, `type-only-re-export`, `renamed-re-export-from-a-missing-module`) |
@@ -774,10 +781,10 @@ found these with cases of his own):
 | `typeRoots: ["./node_modules/@types"]`: removing an installed `@types` package reported its static's removal breaking | Fixed: explicit roots that include a `node_modules/@types` count (`rooted-ambient-types-go-missing`) |
 | `@types/demo__extensions` was looked for as `@demo/extensions`, so a real removal came out `unknown` | Fixed: compared by the directive TypeScript encodes (`member-removed-beside-a-scoped-ambient-types-package`, `scoped-ambient-types-installed`, `scoped-ambient-types-go-missing`) |
 
-**Copilot's review threads**: a `replace` that only replaced the first `*`
-(CodeQL, twice), a mapped base whose keys didn't resolve, accessors with keys
-that didn't resolve, and the scoped `@types` spelling, all fixed, the last three
-with the fixtures above; and, on this round's changes, an origin without a
+**Code review comments on the pull request**: a `replace` that only replaced the
+first `*` (CodeQL, twice), a mapped base whose keys didn't resolve, accessors
+with keys that didn't resolve, and the scoped `@types` spelling, all fixed, the
+last three with the fixtures above; and, on later changes, an origin without a
 module, an exact `imports` key beside a wildcard, `baseUrl` before
 `pathsBasePath`, a key written `[ key ]`, a name nothing declares in an inferred
 return while nothing else is unresolved, and a star reached from two format
@@ -791,24 +798,28 @@ and the checked analysis. All fixed (`augmenting-module-goes-missing`,
 `inferred-type-from-an-ambient-overload`, `declared-ambient-types-go-missing`
 read either way); see [Ambient types](#ambient-types).
 
-**Sweeps of our own.** Reading 60 hand-written cases both ways with everything
-installed gave the same verdict, except a declaration with a type error, which
-checked can't extract (see [What we lose](#what-we-lose)). Reading them with a
-dependency taken away found three false breaks, all fixed: a class behind a
-re-export, behind `export *`, and a base named through a namespace import
+**Sweeps.** Reading 60 hand-written changes both ways with everything installed
+gave the same verdict wherever checked extracted; it failed on one, a
+declaration with a type error (see [What we lose](#what-we-lose)). A later rerun
+of that set on the final code found no wrong verdict in the 58 cases both
+analyses could compare. Reading them with a dependency taken away found three
+false breaks, all fixed: a class behind a re-export, behind `export *`, and a
+base named through a namespace import
 (`dependency-behind-a-re-export-goes-missing`,
 `dependency-behind-a-star-export-goes-missing`,
 `base-through-a-namespace-import-goes-missing`). Measuring the SDK found a crash
-this round's work had introduced, on a namespace import (`typeof ns`) in either
-analysis, and an absolute path written for a module outside the repository; both
-fixed (`namespace-import-of-an-augmented-module`, and the typescript-support
-golden for a module named by an absolute path).
+the fixes themselves had introduced, on a namespace import (`typeof ns`) in
+either analysis, and an absolute path written for a module outside the
+repository; both fixed (`namespace-import-of-an-augmented-module`, and the
+typescript-support golden for a module named by an absolute path).
 
-**A reviewer on another model family**, asked to find wrong verdicts, in five
-rounds. Each finding has a fixture named after it:
+**Cases hunted for deliberately**: synthetic packages built to make syntax first
+give a wrong verdict, with a dependency, an ambient types package or a generated
+module missing before, after or on both sides. Each has a fixture named after
+it:
 
 <!-- prettier-ignore -->
-| Round | Findings | Fixtures |
+| Group | Cases | Fixtures |
 |---|---|---|
 | 1 | The same annotation text over a changed type; a conditional over a name that didn't resolve; a default spelled out taken for a lost base; a callable annotation, a constructor and private member, a base through an import type or value, a base's argument, a literal key, `export =`, a re-exported interface's augmentation, local and import-type augmentations, inferred parameters, wildcard reporters, all going missing; a default through an alias, an import renamed under the same local name, a default export, a star becoming type-only, a JSDoc import type and another overload, all changing invisibly | `HUNT_COMPARISONS` (21) and `one-format-target-not-generated` |
 | 2 | Conditionals through an interface or a default; inference from an overload missing on both sides; a private base installed again; a computed default; an inherited key; annotations, a value base, a constructor's default and a function's overloads an augmentation reaches; a generated augmentation through a `paths` alias; the same spelling in two directories; declarations removed, JavaScript kept; `export =` of a named import; a return of an alias of `void`; a local barrel; members and overloads read from a changed import; spaces inside a literal; a resolved format target after an unresolved one; a star reached at runtime and as a type; a star becoming a named re-export | `SECOND_HUNT_COMPARISONS` (19) |
@@ -827,13 +838,9 @@ a missing ambient declaration could add to being `unknown`; a declaration an
 augmentation adds recording so; and an export whose target didn't resolve being
 `unknown` when the same unread module could explain it.
 
-The reviewer's judgment after the fifth round: with everything installed, it
-found no wrong verdict in 58 comparable cases; what remains is concentrated
-where something is missing on both sides and the source changes in a way that
-interacts with it, each round's cases narrower than the last's (19, 17, 10, 8,
-then 4); and those are "substantially less frequent than the outright extraction
-failures syntax first addresses", though the synthetic hunts can't give a rate.
-The next evidence it suggests is the measurement below on real revision pairs.
+What the later cases share is something missing on both sides while the source
+changes in a way that interacts with it. How often that happens on real revision
+pairs isn't measured yet (see [Open questions](#open-questions)).
 
 **Not blockers**, each for a reason:
 
@@ -1071,11 +1078,14 @@ sketched under Migration.
   syntax can't (inferred types, what a re-export or alias resolves to).
 - A type that doesn't resolve marks the declaration that uses it
   (`contract.native.unresolved`) with a limitation, instead of failing the
-  extraction. Only an entry point that can't be found or parsed fails it.
-- Signatures change once, mostly shorter, as written: 4% to 13% of a
+  extraction. A missing or unparseable entry point, conflicting IDs and setup
+  failures still can.
+- Signatures change once, mostly shorter, as written: 4.8% to 13.1% of a
   repository's entities. IDs and `printed` don't change.
-- `api-compatibility` classifies a modified declaration marked on either side as
-  `unknown`, unless a finding is breaking.
+- `api-compatibility` normally classifies a modified declaration marked on
+  either side as `unknown`; a break its own syntax decides still stands, except
+  where its type is computed or inferred. Additions and removals keep their
+  usual verdicts unless what's missing could explain them.
 - The extractor's version changes, so a comparison across it attributes the
   changed signatures to the version
   ([0048](../../.decisions/0048-deprecation-optional-before-1-0.md)).
@@ -1128,13 +1138,13 @@ no deprecation period before 1.0.
   narrower when a package's declarations are known elsewhere (a lockfile, a
   previous extraction), so a member removed beside a missing `@types/node` is
   breaking again when `@types/node` is known not to declare it?
-- **Are there more cases?** Five rounds of review on another model family each
-  found fewer, narrower ones (19, 17, 10, 8, then 4), every one now fixed.
-  Before the default changes, the measurement should run on real revision pairs
-  from public repositories: checked with everything installed as the reference,
-  and syntax first installed, bare on both sides and bare on one, counting wrong
-  definite verdicts apart from `unknown`s and failures. The fixtures stay the
-  place to add a case anyone finds.
+- **Are there more cases?** Each deliberate hunt found fewer, narrower cases
+  than the last, and every one found has a fixture. Before the default changes,
+  the measurement should run on real revision pairs from public repositories:
+  checked with everything installed as the reference, and syntax first
+  installed, bare on both sides and bare on one, counting wrong definite
+  verdicts apart from `unknown`s and failures. The fixtures stay the place to
+  add a case anyone finds.
 - **Should type errors in declarations still be visible?** A team may want an
   extraction to fail when the API doesn't type-check, as a check. Options: keep
   the checked analysis as an input, or record a declaration's own errors (not

@@ -59,11 +59,14 @@ extension JSONParser {
                 let trail = try hex()
                 if UTF16.isTrailSurrogate(trail) {
                     let value = 0x10000 + ((UInt32(unit) - 0xD800) << 10) + (UInt32(trail) - 0xDC00)
-                    return Unicode.Scalar(value) ?? "\u{FFFD}"
+                    if let scalar = Unicode.Scalar(value) { return scalar }
                 }
                 at = resume
             }
-            return Unicode.Scalar(unit) ?? "\u{FFFD}"
+            // A surrogate without its pair is no character: refused, as the Engine refuses it, rather than read as
+            // U+FFFD, which would merge two strings that differ.
+            guard let scalar = Unicode.Scalar(unit) else { throw error("Unpaired surrogate in a string") }
+            return scalar
         default:
             at -= 1
             throw error("Invalid escape in a string")

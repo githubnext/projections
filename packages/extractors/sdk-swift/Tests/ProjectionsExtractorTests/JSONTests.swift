@@ -41,9 +41,11 @@ import Testing
         #expect(JSONValue.string("a\"\\\u{8}\u{C}\n\r\t\u{1}\u{7F}é😀/").json == written)
     }
 
-    @Test func readsSurrogatePairsAndLoneSurrogates() throws {
+    @Test func readsSurrogatePairsAndRefusesLoneSurrogates() throws {
         #expect(try JSONValue.parse(#""\ud83d\ude00""#) == "😀")
-        #expect(try JSONValue.parse(#""\ud83d""#) == "\u{FFFD}")
+        for text in [#""\ud83d""#, #""\ude00""#, #""\ud83dx""#, #""\ud83d\u0041""#] {
+            #expect(throws: JSONParseError.self, "\(text)") { try JSONValue.parse(text) }
+        }
     }
 
     @Test func comparesNumbersByValue() {

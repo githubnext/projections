@@ -92,9 +92,9 @@ subject's anchors decide the extraction's `presence`: `subjectExists`,
 Rust SDK's `Context::subject_found` does.
 
 Every read refuses a link: a file is opened without following one below the
-project's root, on macOS by the kernel at any component, and on Linux checked
-through the opened descriptor's own path. Node can't open a file relative to its
-folder on Windows, so there the path is checked before and after the read: a
+project's root, on macOS by the kernel at any component, and on Linux by opening
+each folder relative to the one before it. Node can't open a file relative to
+its folder on Windows, so there the path is checked before and after the read: a
 link or junction in the revision is refused, but one another process swaps in
 while the file is opened isn't caught. To rule that out, declare
 `extractor.linkFree: ["windows"]`: the runner then gives the request a copy of

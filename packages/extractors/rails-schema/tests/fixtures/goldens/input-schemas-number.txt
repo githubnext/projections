@@ -1,1 +1,0 @@
-inputs.schemas doesn't name schema files: name each schema to read, such as db/schema.rb, or leave it out to find the application's. First: Rails schemas must be an array

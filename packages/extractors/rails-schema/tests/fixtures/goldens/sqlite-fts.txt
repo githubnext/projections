@@ -1,1 +1,0 @@
-Database column "column:table%3A%2Fbooks_search_idx/segid" data.type must be a nonempty string without NULs

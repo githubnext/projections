@@ -1,1 +1,0 @@
-The anchor "../outside/db/schema.rb" isn't within the project; name it relative to the project

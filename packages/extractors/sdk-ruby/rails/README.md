@@ -285,8 +285,9 @@ ruby -S rake
 warning, and `rake test` runs the tests, among them
 [`test/golden_test.rb`](test/golden_test.rb) and
 [`test/routes/golden_test.rb`](test/routes/golden_test.rb), which run every case
-of `rails-schema`'s and `rails-routes`' goldens (their differential corpora,
-[schema](../../rails-schema/tests/fixtures/README.md) and
-[routes](../../rails-routes/tests/fixtures/README.md)) through the library and
-compare the extraction, or the failure, and the log byte for byte. The SDK's
-`rake` runs them too (`npm run tools -- test packages/extractors/sdk-ruby`).
+of `rails-schema`'s and `rails-routes`' differential corpora
+([schema](../../rails-schema/tests/fixtures/README.md) and
+[routes](../../rails-routes/tests/fixtures/README.md)), packed as JSON Lines,
+through the library and compare the extraction, or the failure, and the log byte
+for byte. The SDK's `rake` runs them too
+(`npm run tools -- test packages/extractors/sdk-ruby`).

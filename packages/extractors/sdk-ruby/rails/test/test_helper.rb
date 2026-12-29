@@ -14,10 +14,6 @@ module Fixtures
   Projections = GitHubNext::Projections
   Schema = GitHubNext::Projections::Rails::Schema
 
-  # The rails-schema crate's fixtures: its golden cases and their goldens.
-  ROOT = File.expand_path("../../../rails-schema/tests/fixtures", __dir__)
-
-  # The rails-routes crate's fixtures: the applications whose route tables Rails' own router printed, and its corpus.
   ROUTES = File.expand_path("../../../rails-routes/tests/fixtures", __dir__)
 
   # The rails-routes corpus: a line per repository, its files, and a line per case, its inputs and the Rust built-in's

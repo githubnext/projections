@@ -1,7 +1,7 @@
 // The parts every summary figure shares: its noun and its counts.
 import {frameMessageLimits} from '../../constants.js'
 import {rendererLimits} from '../frame.js'
-import {record, keys, label} from '../validation.js'
+import {isPropertyPath, record, keys, label} from '../validation.js'
 
 /** A noun of the renderer's domain, for one item and for any other count: `{singular: 'workspace', plural: 'workspaces'}`. */
 export interface SummaryNoun {
@@ -54,9 +54,12 @@ export function summaryNoun(value: unknown): SummaryNoun | undefined {
   return {singular: value.singular, plural: value.plural}
 }
 
-/** Whether `value` points at a definition's noun: a JSON Pointer, `/` and at most `frameMessageLimits.key` characters. */
+/**
+ * Whether `value` points at a definition's noun: an RFC 6901 JSON Pointer (`isPropertyPath`, each `~` escaping `0` or
+ * `1`) of more than `/` and at most `frameMessageLimits.key` characters.
+ */
 function nounPointer(value: unknown): value is string {
-  return typeof value === 'string' && value.startsWith('/') && value.length > 1 && value.length <= frameMessageLimits.key
+  return isPropertyPath(value) && value.length > 1 && value.length <= frameMessageLimits.key
 }
 
 /** Validates a count's noun (`SummaryCountNoun`): a figure's noun, and the definition's noun it is, if it says. */

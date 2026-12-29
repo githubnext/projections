@@ -108,6 +108,8 @@ test("a count's noun may name the definition's noun it is, and an init says whet
   const noun = {singular: 'table', plural: 'tables', definition: '/presentation/kinds/table/noun'}
   assert.deepEqual(summary(noun).items[0].noun, noun)
   assert.equal(summary({...noun, definition: 'table'}), undefined)
+  assert.equal(summary({...noun, definition: '/presentation/kinds/a~2b/noun'}), undefined)
+  assert.ok(summary({...noun, definition: '/presentation/kinds/a~1b/noun'}))
   assert.equal(summary({...noun, extra: true}), undefined)
   const init = extendedNouns =>
     parseHostMessage(

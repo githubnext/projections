@@ -448,3 +448,12 @@ test("a merged figure finds any of its kinds' definition nouns, and a named loca
   })
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1, 'ja', own), 'just one table')
 })
+
+test("a ProjectionView passes the definition's catalogs on to the view it runs", async () => {
+  const {viewOptions} = await import('../dist/ui/view/options.js')
+  const definitionCatalogs = {pl: {'/title': 'Przepływy'}}
+  const shown = {mode: 'extraction', extraction: {protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}}
+  const props = {subject: shown, projection: {id: 'p', title: 'P', renderer: 'graph'}, definitionCatalogs}
+  assert.equal(viewOptions(props, 'light', {}).definitionCatalogs, definitionCatalogs)
+  assert.equal('definitionCatalogs' in viewOptions({...props, definitionCatalogs: undefined}, 'light', {}), false)
+})

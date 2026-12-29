@@ -47,8 +47,14 @@ module GitHubNext
             @declarations = declarations.dup
           end
 
-          # Defines the statement `name`, replacing any declaration it had; answers the DSL.
+          # Defines the statement `name` (a `Declaration`, or one made of the block), replacing any declaration it had;
+          # answers the DSL. Anything else raises `ArgumentError` here, whether or not a revision uses it.
           def define(name, declaration = nil, &block)
+            raise ArgumentError, "A statement is a Declaration or a block, not both" if declaration && block
+            if declaration && !declaration.is_a?(Declaration)
+              raise ArgumentError, "A statement is a Schema::Declaration (Schema::Declaration.new { ... }) or a block, not a #{declaration.class}"
+            end
+
             @declarations[name.to_s] = declaration || Declaration.new(&block)
             self
           end

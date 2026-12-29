@@ -88,6 +88,15 @@ class ExtendTest < Minitest::Test
     assert_equal 1, (composition.added & entities.keys).length
   end
 
+  # A statement is defined as a `Schema::Declaration` or a block: anything else (a bare `Proc`) is refused when it's
+  # defined, not when a revision first uses it.
+  def test_a_statement_that_isnt_a_declaration_is_refused_when_defined
+    error = assert_raises(ArgumentError) { Schema::Dsl.active_record.define("create_hypertable", ->(_dump, _statement) {}) }
+    assert_match(/Schema::Declaration .* or a block, not a Proc/, error.message)
+    declaration = Schema::Declaration.new { |_dump, _statement| nil }
+    assert_same declaration, Schema::Dsl.active_record.define("create_hypertable", declaration)["create_hypertable"]
+  end
+
   def test_a_composition_naming_a_stage_it_lacks_fails
     error = assert_raises(ArgumentError) { Schema.defaults(Schema::Options.new).after("tables", ExtendTest.authors) }
     assert_includes error.message, "a stage after `tables`, which it doesn't have"

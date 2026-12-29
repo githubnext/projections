@@ -55,6 +55,10 @@ pub const MISSING: &str = "This Projections CLI has no copy of the Swift extract
                            extractor run with `swift run`. Install a release of Projections, or build the CLI from its \
                            checkout";
 
+/// Why a Swift extractor's package can't build: SwiftPM would build it inside the examined repository.
+const NO_BUILD_DIRECTORY: &str = "The Swift extractor's package has nowhere to build outside the repository: neither the \
+                                  projection's extractor cache nor the run's temporary directory could be made";
+
 /// The option that runs what was built before, in the build directory the command names or SwiftPM's default.
 const SKIP_BUILD: &str = "--skip-build";
 
@@ -205,11 +209,13 @@ pub fn names_sdk(environment: &[String]) -> bool {
 }
 
 /// `argv` building in [`SCRATCH`] under `cache` ([`scratch_path`]) when it builds a `package`, as it is otherwise:
-/// SwiftPM would otherwise build into the examined repository.
-pub fn built_in<'a>(argv: &'a [String], package: bool, cache: Option<&Path>) -> Cow<'a, [String]> {
+/// SwiftPM would otherwise build into the examined repository. A package build that names no build directory of its own
+/// fails without a `cache` to build in, rather than build there.
+pub fn built_in<'a>(argv: &'a [String], package: bool, cache: Option<&Path>) -> Result<Cow<'a, [String]>> {
     match cache.filter(|_| package) {
-        Some(cache) => Cow::Owned(scratch_path(argv, &cache.join(SCRATCH).to_string_lossy()).into_owned()),
-        None => Cow::Borrowed(argv),
+        Some(cache) => Ok(Cow::Owned(scratch_path(argv, &cache.join(SCRATCH).to_string_lossy()).into_owned())),
+        None if package && matches!(scratch_path(argv, ""), Cow::Owned(_)) => Err(anyhow::anyhow!(NO_BUILD_DIRECTORY)),
+        None => Ok(Cow::Borrowed(argv)),
     }
 }
 
@@ -297,6 +303,29 @@ mod tests {
             scratch_path(&argv(&["swift", "run", "--", "--scratch-path"]), "/s"),
             argv(&["swift", "run", "--scratch-path", "/s", "--", "--scratch-path"]),
             "after --, the executable's arguments"
+        );
+    }
+
+    #[test]
+    fn a_package_build_without_a_directory_outside_the_repository_fails() {
+        let run = argv(&["swift", "run", "Extract"]);
+        assert!(built_in(&run, true, None).is_err());
+        assert_eq!(*built_in(&run, false, None).unwrap(), run[..], "not a custom extractor's package");
+        for named in [
+            argv(&["swift", "run", "--scratch-path", "own", "Extract"]),
+            argv(&["swift", "run", "--skip-build", "Extract"]),
+        ] {
+            assert_eq!(*built_in(&named, true, None).unwrap(), named[..], "{named:?}");
+        }
+        assert_eq!(
+            *built_in(&run, true, Some(Path::new("/cache"))).unwrap(),
+            argv(&[
+                "swift",
+                "run",
+                "--scratch-path",
+                &Path::new("/cache").join(SCRATCH).to_string_lossy(),
+                "Extract"
+            ])[..]
         );
     }
 

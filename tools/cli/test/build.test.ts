@@ -531,7 +531,7 @@ test("test --filter gives a Ruby project's rake the pattern quoted, as the shell
   const planned = (filter: string) =>
     testPlan(workspaceRoot, {target: 'packages/extractors/sdk-ruby', filter}).runs.map(run => run.command.argv.at(-1))
   assert.deepEqual(planned('test_a|test_b'), ['TESTOPTS=--name="/test_a|test_b/"'])
-  assert.deepEqual(planned('a/b "c" $d `e` \\d'), ['TESTOPTS=--name="/a\\\\/b \\"c\\" \\$d \\`e\\` \\\\d/"'])
+  assert.deepEqual(planned('a/b "c" $d `e` \\d'), ['TESTOPTS=--name="/a/b \\"c\\" \\$d \\`e\\` \\\\d/"'])
 })
 
 test("test runs a Java project's tests on its floor JDK too, apart from the newer one's build, where CI installed it", () => {

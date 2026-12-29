@@ -150,8 +150,7 @@ module GitHubNext
         # A symbolic link is refused before the listing is read, so the refusal says why; Git objects refuse one when
         # read.
         Paths.resolve(repository_root, normalized, given: relative) unless objects
-        @revision ||= revision_names.to_h { |name| [Paths.normalize(name), true] }
-        unless @revision.key?(normalized)
+        unless revision_index.first.key?(normalized)
           raise ExtractorInputError.new(
             "#{normalized} is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative
           )
@@ -193,6 +192,43 @@ module GitHubNext
         exists = name.empty? || listing.any? { |file| file == name || file.start_with?("#{name}/") }
         @subject.record(name, exists)
         exists
+      end
+
+      # Whether `relative`, a path in the project, is a file of the revision or a folder holding some, as the Rust SDK's
+      # `Context::exists` tells. The path is read lexically: `.` and `..` segments resolve, so it may leave the project
+      # (`../shared/config/routes.rb` from a nested project), but never the repository, which raises
+      # `ExtractorInputError`. Links are never followed: a symbolic link (on Windows, a junction either) at any
+      # component of the path, the path itself included, raises `ExtractorInputError`, as reading through it would; in
+      # Git objects, a link's entry is one. Within a declared scope, a path outside it raises `ExtractorInputError`, not
+      # absence. Whether it exists is read from the revision's own files, across the repository (what `files` lists
+      # before it narrows them to the project, with the declared build outputs). The project itself always exists. It
+      # records no anchor: `subject_found` records one an extractor checked with it.
+      def exists?(relative)
+        normalized = repository_path(relative)
+        return true if normalized.empty? || normalized == project
+
+        within_scope(normalized, relative)
+        if repository["mode"] == GIT_OBJECTS
+          refuse_listed_links(normalized, relative)
+        else
+          Paths.resolve(repository_root, normalized, allow_missing: true, given: relative)
+        end
+        files, folders = revision_index
+        files.key?(normalized) || folders.key?(normalized)
+      end
+
+      # Records `anchor`, an anchor of the subject the extractor checked itself (with rules `subject_exists?` and
+      # `subject_matches?` don't have, such as a path read lexically with `exists?`), as they record theirs: toward the
+      # extraction's `presence`, and as a missing input when it doesn't `exists` and no anchor does. It is the Rust SDK's
+      # `Context::subject_found`. The anchor is recorded as given, without a leading `./` or a trailing `/`; it may name
+      # a path out of the project, never one out of the repository, which `exists?` refuses: check that it is one the
+      # extractor may read first.
+      def subject_found(anchor, exists)
+        raise TypeError, "An anchor is a string, not #{Messages.described(anchor)}" unless anchor.is_a?(String)
+        raise TypeError, "Whether an anchor exists is true or false, not #{Messages.described(exists)}" unless [true, false].include?(exists)
+
+        @subject.record(anchor.sub(%r{\A(?:\./)+}, "").sub(%r{/+\z}, ""), exists)
+        nil
       end
 
       # `subject_exists?` for a glob anchor: whether `pattern` (`*` within a folder, `**` across folders, `?` one
@@ -391,6 +427,28 @@ module GitHubNext
                 end
         outputs = repository["buildOutputs"]
         names + (outputs.is_a?(Array) ? outputs.grep(String) : [])
+      end
+
+      # The revision's own files, repository-relative, and the folders holding them, each a key, indexed once.
+      def revision_index
+        @revision_index ||= begin
+          files = revision_names.to_h { |name| [Paths.normalize(name), true] }
+          folders = {}
+          files.each_key do |name|
+            parts = name.split("/")
+            (1...parts.length).each { |count| folders[parts.first(count).join("/")] = true }
+          end
+          [files, folders]
+        end
+      end
+
+      # Fails when a component of `normalized`, the repository-relative path of `relative`, is a symbolic link of the
+      # examined commit's Git objects, as one on disk is refused.
+      def refuse_listed_links(normalized, relative)
+        parts = normalized.split("/")
+        return unless (1..parts.length).any? { |count| git_objects.link?(parts.first(count).join("/")) }
+
+        raise ExtractorInputError.new("Extractor input may not traverse symlinks: #{normalized}", relative)
       end
 
       # Fails unless `normalized`, the repository-relative path of `relative`, is within the declared scope. A scope's

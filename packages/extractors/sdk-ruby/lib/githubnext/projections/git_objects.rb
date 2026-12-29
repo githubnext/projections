@@ -56,6 +56,11 @@ module GitHubNext
         raise IOError, "Cannot read extractor input #{relative}: #{error.message}"
       end
 
+      # Whether the repository-relative `relative` is a symbolic link of the tree.
+      def link?(relative)
+        @entries[relative]&.first == SYMLINK
+      end
+
       # Ends the `git cat-file --batch` it keeps running, if any.
       def close
         @lock.synchronize do

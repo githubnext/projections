@@ -122,8 +122,10 @@ pub fn mark_warned(argv: &mut Vec<String>, this: &Path) {
         && !command.contains(&WARNED)
         && is_this(command[0], this)
     {
-        // Last, as [`command`] adds it: what reports a run reads the ID where the command wrote it.
-        argv.push(WARNED.into());
+        // Last, as [`command`] adds it, so what reports a run reads the ID where the command wrote it; but before a `--`,
+        // after which it would be an argument.
+        let at = argv.iter().position(|argument| argument == "--").unwrap_or(argv.len());
+        argv.insert(at, WARNED.into());
     }
 }
 
@@ -248,6 +250,10 @@ mod tests {
             assert_eq!(
                 marked(&[&own, "__extract", "--warned", id], &projections),
                 [own.as_str(), "__extract", "--warned", id]
+            );
+            assert_eq!(
+                marked(&[&own, "__extract", "--", id], &projections),
+                [own.as_str(), "__extract", "--warned", "--", id]
             );
             // Another `projections`, such as an older release, may not know the flag.
             assert_eq!(marked(&[&own, "__extract", id], &this), [own.as_str(), "__extract", id]);

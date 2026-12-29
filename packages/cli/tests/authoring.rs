@@ -1863,7 +1863,7 @@ fn explore_points_a_django_or_python_project_at_its_distribution() {
 }
 
 /// A Python built-in's deprecated name still runs and says so once per process, in the ledger's words: on a fresh run,
-/// on one the cache answers, through the entrypoint, and from the entrypoint on its own unless the runner said it
+/// on one the cache answers, through the entrypoint, and from the entrypoint on its own unless told it was said
 /// (decision 0102).
 #[test]
 fn a_deprecated_python_name_warns_once_naming_its_distribution() {
@@ -1901,18 +1901,23 @@ fn a_deprecated_python_name_warns_once_naming_its_distribution() {
         assert_eq!(stderr.matches(warning).count(), 1, "{stderr}");
     }
     // The entrypoint run by hand says it, unless the runner already has.
-    let entrypoint = |args: &[&str]| {
-        let output = crate::support::projections()
+    let entrypoint = |args: &[&str], said: Option<&str>| {
+        let mut command = crate::support::projections();
+        command
             .args(["__extract", "django-schema"])
             .args(args)
             .current_dir(root)
-            .stdin(std::process::Stdio::null())
-            .output()
-            .unwrap();
-        String::from_utf8_lossy(&output.stderr).matches(warning).count()
+            .stdin(std::process::Stdio::null());
+        if let Some(said) = said {
+            command.env(projections_cli::extractors::SAID_VARIABLE, said);
+        }
+        String::from_utf8_lossy(&command.output().unwrap().stderr).matches(warning).count()
     };
-    assert_eq!(entrypoint(&[]), 1);
-    assert_eq!(entrypoint(&["--warned"]), 0);
+    assert_eq!(entrypoint(&[], None), 1);
+    assert_eq!(entrypoint(&["--warned"], None), 0);
+    // Nor when the runner that starts it said it, for this built-in.
+    assert_eq!(entrypoint(&[], Some("django-schema")), 0);
+    assert_eq!(entrypoint(&[], Some("efcore-schema")), 1);
 }
 
 #[test]

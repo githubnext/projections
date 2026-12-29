@@ -116,6 +116,16 @@ import Testing
         #expect(interpolatedParameters.count == 2)
         #expect(interpolatedParameters.first?.defaultValue == "\"x \\(String(\"a,b\"))\"")
         #expect(interpolatedParameters.last?.defaultValue == "0")
+        // Nor do a comment's parentheses in an interpolation.
+        let commented = declaration([
+            ("keyword", "func"), ("text", " "), ("identifier", "f"), ("text", "(message: "),
+            ("typeIdentifier", "String"), ("text", " = \"\\(/* ( */ value)\", count: "),
+            ("typeIdentifier", "Int"), ("text", " = 0)"),
+        ])
+        let commentedParameters = Fragments.parameters(commented)
+        #expect(commentedParameters.count == 2)
+        #expect(commentedParameters.first?.defaultValue == "\"\\(/* ( */ value)\"")
+        #expect(commentedParameters.last?.defaultValue == "0")
         let alias = declaration([
             ("keyword", "typealias"), ("text", " "), ("identifier", "Rates"), ("text", " = ["),
             ("typeIdentifier", "String"),

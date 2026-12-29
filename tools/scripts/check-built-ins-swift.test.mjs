@@ -169,3 +169,17 @@ test("Swift code keeps its offsets past astral characters, and its interpolation
   assert.ok(code.includes('request.inputs') && code.includes('g(z)') && code.includes('raw'))
   assert.ok(!code.includes('x ') && !code.includes('y,') && !code.includes('not') && !code.includes(' w'))
 })
+
+test("Swift code skips an interpolation's comments, and reads imports after attributes and access levels", () => {
+  const code = swiftCode('let a = "\\(/* ) */ request.inputs)"\n')
+  assert.ok(code.includes('request.inputs'))
+  assert.deepEqual(
+    swiftImports(swiftCode('internal import Yams\n@preconcurrency import Foundation\n@testable import Mine\npublic import Other\n')),
+    [
+      {module: 'Yams', testable: false},
+      {module: 'Foundation', testable: false},
+      {module: 'Mine', testable: true},
+      {module: 'Other', testable: false},
+    ],
+  )
+})

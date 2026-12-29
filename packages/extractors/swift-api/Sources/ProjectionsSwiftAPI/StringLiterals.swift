@@ -30,14 +30,18 @@ extension Fragments {
         return chars.count
     }
 
-    /// Just past the interpolation whose `(` is at `open`: its parentheses balanced, and the string literals in it
-    /// skipped whole, so their quotes don't end the literal around it.
+    /// Just past the interpolation whose `(` is at `open`: its parentheses balanced, and the string literals and
+    /// comments in it skipped whole, so their quotes and parentheses don't count.
     private static func interpolationEnd(_ chars: [Unicode.Scalar], _ open: Int) -> Int {
         var depth = 0
         var at = open
         while at < chars.count {
             if startsLiteral(chars[at...]) {
                 at = literalEnd(chars, at)
+                continue
+            }
+            if let end = commentEnd(chars, at) {
+                at = end
                 continue
             }
             if chars[at] == "(" {
@@ -49,6 +53,32 @@ extension Fragments {
                 }
             }
             at += 1
+        }
+        return chars.count
+    }
+
+    /// Just past the comment starting at `at`: a line comment to its line's end, or a block comment, which nests; nil
+    /// when none starts there.
+    private static func commentEnd(_ chars: [Unicode.Scalar], _ at: Int) -> Int? {
+        guard chars[at] == "/", at + 1 < chars.count, chars[at + 1] == "/" || chars[at + 1] == "*" else { return nil }
+        if chars[at + 1] == "/" {
+            return chars[at...].firstIndex(of: "\n") ?? chars.count
+        }
+        var depth = 0
+        var index = at
+        while index + 1 < chars.count {
+            if chars[index] == "/" && chars[index + 1] == "*" {
+                depth += 1
+                index += 2
+            } else if chars[index] == "*" && chars[index + 1] == "/" {
+                depth -= 1
+                index += 2
+                if depth == 0 {
+                    return index
+                }
+            } else {
+                index += 1
+            }
         }
         return chars.count
     }

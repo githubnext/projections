@@ -51,13 +51,22 @@ function literalEnd(source, at, literal) {
   return source.length
 }
 
-/** The index just past the interpolation whose `(` is at `at`: its parentheses balanced, its own literals skipped. */
+/** The index just past the interpolation whose `(` is at `at`: its parentheses balanced, its own literals and comments skipped. */
 function interpolationEnd(source, at) {
   let depth = 0
   for (let index = at; index < source.length;) {
     const literal = literalAt(source, index)
     if (literal) {
       index = literalEnd(source, index, literal)
+      continue
+    }
+    if (source.startsWith('//', index)) {
+      const end = source.indexOf('\n', index)
+      index = end < 0 ? source.length : end
+      continue
+    }
+    if (source.startsWith('/*', index)) {
+      index = commentEnd(source, index)
       continue
     }
     if (source[index] === '(') depth++
@@ -113,11 +122,13 @@ export function swiftCode(source) {
   return code
 }
 
-/** The modules `code` imports: `{module, testable}`, a declaration on a line of its own. */
+/** The modules `code` imports: `{module, testable}`, a declaration on a line of its own, after any attributes (`@testable`, `@preconcurrency`) and access level. */
 export const swiftImports = code =>
-  [...code.matchAll(/^\s*(@testable\s+)?import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?(\w+)/gmu)].map(
-    ([, testable, module]) => ({module, testable: Boolean(testable)}),
-  )
+  [
+    ...code.matchAll(
+      /^\s*((?:@[\w.]+(?:\([^)]*\))?\s+|(?:public|package|internal|fileprivate|private)\s+)*)import\s+(?:(?:typealias|struct|class|enum|protocol|let|var|func)\s+)?(\w+)/gmu,
+    ),
+  ].map(([, prefix, module]) => ({module, testable: /@testable\b/u.test(prefix)}))
 
 /** The functions `code` declares: `{name, body, text, attributes}`, the attributes written before `func`. */
 export function swiftFunctions(code) {

@@ -129,7 +129,7 @@ variances:
     reason: "The extractor contract, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."
     metrics:
       filesystem.longest_line:
-        max: 428
+        max: 467
   packages/cli/src/tools/catalog.rs:
     kind: declarative
     reason: "Agent tool descriptions: each tool's description is one literal that MCP clients and the VS Code extension's language model tools receive verbatim (packages/integrations/vscode/package.json is generated from it). rustfmt can't wrap a literal."
@@ -274,30 +274,12 @@ variances:
     metrics:
       filesystem.longest_line:
         max: 410
-  tools/cli/src/lib/gates.ts:
-    kind: declarative
-    reason: "The check gates, in the order `tools check` runs them: one declarative entry each, a name, a description and the plan a module of its own makes (each SDK's in its own file), so a gate an SDK adds is a few lines here."
-    metrics:
-      scc.code_lines:
-        max: 507
   tools/scripts/reference-docs/agents.mjs:
     kind: declarative
     reason: "The agent prompt files' task steps: each step is one string, written verbatim as one list item of docs/agents/*.md. oxfmt can't wrap a string."
     metrics:
       filesystem.longest_line:
         max: 487
-  docs/contracts/extractors.md:
-    kind: declarative
-    reason: "The SDK concept table sdkgen generates: each concept is one Markdown table row, with a cell for every extractor SDK, and a table row can't wrap."
-    metrics:
-      filesystem.longest_line:
-        max: 423
-  packages/schemas/src/sdk-concepts.ts:
-    kind: declarative
-    reason: "The SDK concept table's source: one row per concept with a cell for every extractor SDK, which docs/contracts/extractors.md and the SDK contract are generated from. A row reads best whole, beside its concept."
-    metrics:
-      scc.code_lines:
-        max: 501
   docs/setup/quick-start.md:
     kind: cohesion
     reason: "The setup prompt in its ```prompt block is pasted whole into a coding agent; it stays one line so pasting it doesn't break it apart or submit it early."

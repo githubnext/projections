@@ -280,6 +280,18 @@ module GitHubNext
 
       module_function
 
+      # Whether `path` is one of `entries` (a hash by path) or within a folder one of them is: a scope a glob expanded,
+      # looked up by the path and its folders rather than scanned.
+      def within_entries?(entries, path)
+        return true if entries.key?(path)
+
+        at = path.length
+        while (at = path.rindex("/", at - 1)) && at.positive?
+          return true if entries.key?(path[0, at])
+        end
+        false
+      end
+
       # The bytes a class holds, as globset writes it in a byte regular expression: each member's UTF-8 bytes, and a
       # range from the last byte of its start to the first of its end, with the bytes around those as members of their
       # own.

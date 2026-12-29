@@ -121,7 +121,7 @@ module GitHubNext
         entries = scope&.to_h { |entry| [entry, true] }
         prefix = project.empty? ? "" : "#{project}/"
         names = revision_names.select do |path|
-          path.start_with?(prefix) && (entries.nil? || Paths.within_entries?(entries, path))
+          path.start_with?(prefix) && (entries.nil? || ScopeGlob.within_entries?(entries, path))
         end
         names.map { |path| path.delete_prefix(prefix) }.uniq.sort
       end

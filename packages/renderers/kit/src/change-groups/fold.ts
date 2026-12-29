@@ -3,7 +3,7 @@
 import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {kindCountWords} from '../counts.js'
-import {formatKitMessage, givenMessages, kitMessages, kitMessageWord, type KitMessages} from '../messages.js'
+import {formatKitMessage, givenMessages, kitMessages, kitMessageWord, localeOf, type KitMessageId, type KitMessages} from '../messages.js'
 import type {ChangeStatus, Entity, Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import {containmentOf, type Folding} from '../mass-fold/groups.js'
@@ -41,6 +41,11 @@ export interface IdenticalFold {
   open: boolean
   /** The card's label (`identicalGroupLabel`): `5 jobs modified`, `40 routes`; open, `Hide 5 modified jobs`. */
   label: string
+  /**
+   * The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is
+   * nested in (`fold.show`) isolates it where their directions differ.
+   */
+  labelLocale?: string
 }
 
 /** A model with its groups of identical changes drawn as cards (`foldIdenticalChanges`), and what each stands for. */
@@ -76,6 +81,13 @@ const sidesOf = (status: ChangeStatus): readonly Side[] => {
   if (status === 'added') return ['after']
   if (status === 'removed') return ['before']
   return sides
+}
+
+/** The kit's message an identical group's closed label is (`identicalGroupLabel`), by its collection and noun. */
+function closedLabelId(collection: 'entities' | 'relationships', noun: SummaryNoun | undefined): KitMessageId {
+  if (collection === 'relationships') return noun ? 'count.noun' : 'count.kind'
+  else if (noun) return 'fold.changed'
+  else return 'fold.changed-kind'
 }
 
 /**
@@ -168,6 +180,7 @@ export function foldIdenticalChanges<X extends Extraction>(
       presents: [...plan.items],
       open: opened,
       label,
+      labelLocale: localeOf(options.messages ?? kitMessages, closedLabelId(collection, noun)),
     })
     folding.stands.set(id, [...group.changes])
     const [first] = entityRows

@@ -392,6 +392,8 @@ fn every_link_free_built_in_names_operating_systems_once() {
         }
     }
     assert!(link_free("no-such-extractor").is_empty());
+    // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
+    assert_eq!(link_free("nestjs-routes"), ["windows"]);
 }
 
 #[test]

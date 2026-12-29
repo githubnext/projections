@@ -236,16 +236,23 @@ await run(options => defaults(options).after(NESTJS_ROUTES.CONTROLLERS, apiContr
   "id": "routes",
   "extractor": {
     "command": ["node", "tools/routes.ts"],
-    "sources": ["tools/routes.ts"]
+    "sources": ["tools/routes.ts"],
+    "access": "files",
+    "linkFree": ["windows"]
   },
   "renderer": "api"
 }
 ```
 
 Declare the script as a custom extractor run with `node`, with the SDK
-installed. Like the built-in, it reads the source as files and needs no
-`--trust`, and it takes the same inputs. `run` reports the subject's presence as
-the built-in does: a revision without a controller it discovers is absent.
+installed. Like the built-in, it reads the source as files (`"access": "files"`)
+and needs no `--trust`, and it takes the same inputs. It declares
+`"linkFree": ["windows"]`, as the built-in does: on Windows Node can't open a
+file relative to its folder, so without the runner's copy with no links in it, a
+junction another process swaps in while a file is opened can't be ruled out
+([a copy with no links in it](../../../docs/runner/link-free.md)). `run` reports
+the subject's presence as the built-in does: a revision without a controller it
+discovers is absent.
 [`nestjs-routes.test.ts`](../../sdk/test/nestjs-routes.test.ts) composes the
 same stage with the conformance harness: it keeps the built-in's extraction and
 adds only its own routes.
@@ -254,7 +261,9 @@ adds only its own routes.
 
 Node.js 20 or newer on `PATH`, which runs the library. It reads the TypeScript
 source as files: it needs no TypeScript compiler, no installed packages and no
-`--trust`.
+`--trust`. On Windows it reads the runner's copy of those files with no links in
+it ([a copy with no links in it](../../../docs/runner/link-free.md)), since Node
+can't refuse a link at every folder of a path there itself.
 
 ## Tests
 

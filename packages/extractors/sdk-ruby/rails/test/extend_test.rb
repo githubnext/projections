@@ -97,6 +97,15 @@ class ExtendTest < Minitest::Test
     assert_same declaration, Schema::Dsl.active_record.define("create_hypertable", declaration)["create_hypertable"]
   end
 
+  # A DSL made with its declarations defines each as `define` does: a symbol names its statement as a string does, and
+  # what isn't a declaration is refused when the DSL is made.
+  def test_a_dsl_made_with_declarations_defines_each
+    declaration = Schema::Declaration.new { |_dump, _statement| nil }
+    assert_same declaration, Schema::Dsl.new(create_hypertable: declaration)["create_hypertable"]
+    error = assert_raises(ArgumentError) { Schema::Dsl.new("create_hypertable" => ->(_dump, _statement) {}) }
+    assert_match(/not a Proc/, error.message)
+  end
+
   def test_a_composition_naming_a_stage_it_lacks_fails
     error = assert_raises(ArgumentError) { Schema.defaults(Schema::Options.new).after("tables", ExtendTest.authors) }
     assert_includes error.message, "a stage after `tables`, which it doesn't have"

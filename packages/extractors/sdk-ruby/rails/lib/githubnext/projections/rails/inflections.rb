@@ -292,7 +292,7 @@ module GitHubNext
 
           flags = pattern.text[((pattern.text.rindex("/") || -1) + 1)..].to_s
           folded = flags.include?("i")
-          source = SimpleFolding.pattern(anchored(source)) if folded
+          source = SimpleFolding.pattern(anchored(source), insensitive: folded)
           compiled(unicode(source), folded ? Regexp::IGNORECASE : 0, timeout: RULE_TIMEOUT)
         rescue RegexpError
           nil

@@ -912,7 +912,8 @@ formatMessageParts(source: string, locale: string, args?: Readonly<Record<string
 ```
 
 `formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
-in order, so a component can draw elements inside a message. An element isn't isolated: it is an element of its own.
+in order, so a component can draw elements inside a message. An element is isolated as any other argument is, by the
+first-strong isolates in the text around it: an inline element is no bidirectional boundary of its own.
 
 ### `FrameOptions`
 

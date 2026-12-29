@@ -49,6 +49,61 @@ test('a square route carried with its cards stays square and on both of them', (
   assert.ok(squareRoute(apart), splinePath(apart))
 })
 
+/** Points evenly spaced along a chain of cubic segments, by length: where two drawings of a route can be compared. */
+function along(route, count = 64) {
+  const flat = [route[0]]
+  for (let index = 0; index + 3 < route.length; index += 3) {
+    const [p, c1, c2, q] = route.slice(index, index + 4)
+    for (let step = 1; step <= 32; step++) {
+      const t = step / 32,
+        u = 1 - t
+      const mixed = key => u * u * u * p[key] + 3 * u * u * t * c1[key] + 3 * u * t * t * c2[key] + t * t * t * q[key]
+      flat.push({x: mixed('x'), y: mixed('y')})
+    }
+  }
+  const lengths = [0]
+  for (let index = 1; index < flat.length; index++) {
+    lengths.push(lengths[index - 1] + Math.hypot(flat[index].x - flat[index - 1].x, flat[index].y - flat[index - 1].y))
+  }
+  const total = lengths.at(-1)
+  return Array.from({length: count + 1}, (_, step) => {
+    const at = (total * step) / count
+    const index = Math.max(
+      1,
+      lengths.findIndex(length => length >= at),
+    )
+    const share = (at - lengths[index - 1]) / (lengths[index] - lengths[index - 1] || 1)
+    return {
+      x: flat[index - 1].x + (flat[index].x - flat[index - 1].x) * share,
+      y: flat[index - 1].y + (flat[index].y - flat[index - 1].y) * share,
+    }
+  })
+}
+
+/** How far apart two drawings of a route are at most, comparing points the same share of the way along each. */
+const apart = (one, other) => {
+  const [a, b] = [along(one), along(other)]
+  return Math.max(...a.map((point, index) => Math.hypot(point.x - b[index].x, point.y - b[index].y)))
+}
+
+test('a square route leaves and lands as it rests: the frames beside either end of a move draw its jogs the same way', () => {
+  // A narrow jog, drawn at rest as one clean S across most of a turn's length (`smoothRoute`): the standard drawing
+  // turns it in two tight corners instead, so a move drawn that way changed its shape in its first and last frames.
+  const before = course([0, 0], [0, 150], [12, 150], [12, 300])
+  const after = course([0, 0], [0, 170], [24, 170], [24, 300])
+  assert.ok(routesMorph(before, after))
+  for (const [mix, rest] of [
+    [0.001, before],
+    [0.999, after],
+  ]) {
+    const frame = morphRoute(before, after, mix)
+    assert.ok(apart(frame, rest) < 0.5, `the frame ${mix} of the way is ${apart(frame, rest).toFixed(2)} apart from the route at rest`)
+  }
+  // Carried a hair with its cards (a card scaling as it fades in, say), it keeps its shape too.
+  const carried = carrySquare(squareRoute(before), {x: 0.01, y: 0}, {x: 0.01, y: 0})
+  assert.ok(apart(carried, before) < 0.5, `carried, it is ${apart(carried, before).toFixed(2)} apart from the route at rest`)
+})
+
 test('two square routes no corner-by-corner morph carries are redrawn, never blended', () => {
   // One leaves its card downward, the other across: their runs don't line up.
   const downward = course([0, 0], [0, 100], [100, 100], [100, 200])

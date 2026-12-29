@@ -7,8 +7,9 @@ import {harnessInspector} from '@githubnext/projections-renderer-harness/playwri
  * Switching a graph between the Changes scope and All moves the drawing from one layout to the other on the kit's view
  * change clock (`useViewChange`). These tests step that clock one frame at a time, in the real host frame, and read
  * every card and relationship drawn at each step: nothing in view may jump (the camera snapping to the new layout's
- * framing threw every card thousands of pixels in one frame, then slid them back), nothing may pop in or out, and a card
- * both scopes draw stays where the person was looking.
+ * framing threw every card thousands of pixels in one frame, then slid them back), nothing may pop in or out, no
+ * relationship's route may change shape in one frame (as the move starts or lands, say), and a card both scopes draw
+ * stays where the person was looking.
  */
 
 declare global {
@@ -40,6 +41,12 @@ const arrivalSteps = 6
 const arrivalShare = 0.35
 /** Most of its fastest step a card may move in its last step: it comes to a stop rather than landing at speed. */
 const landingShare = 0.1
+/** Points read along each relationship's route, evenly by length: where its shape is compared from frame to frame. */
+const routeSamples = 24
+/** Pixels a route may move in a step besides `routeSpike` times the most it moves in either step beside it. */
+const routeSlack = 1
+/** How many times the most a route moves in the steps either side of one it may move in that step: more, it jumped. */
+const routeSpike = 1.5
 
 /** Replaces the renderer frame's `requestAnimationFrame` with one stepped from the test when `manual`. */
 async function controlFrames(page: Page): Promise<void> {
@@ -88,11 +95,13 @@ interface Drawn {
   height: number
   opacity: number
   inView: boolean
+  /** A relationship's route on screen: points evenly spaced along its line, by length. */
+  route?: [number, number][]
 }
 
 /** Every card and relationship drawn: where it is on screen, how opaque, and whether any of it is in the graph's view. */
 async function read(frame: Frame): Promise<Record<string, Drawn>> {
-  return frame.evaluate(() => {
+  return frame.evaluate(samples => {
     const scroller = document.querySelector('.graph-scroll')
     const view = scroller?.getBoundingClientRect()
     const drawn: Record<string, Drawn> = {}
@@ -107,10 +116,20 @@ async function read(frame: Frame): Promise<Record<string, Drawn>> {
       const box = (element.querySelector('.node-surface, path') ?? element).getBoundingClientRect()
       const inView = box.right > view.left && box.left < view.right && box.bottom > view.top && box.top < view.bottom
       const kind = element.classList.contains('graph-link') ? 'relationship' : 'card'
-      drawn[`${kind} ${key}`] = {x: box.x, y: box.y, width: box.width, height: box.height, opacity, inView}
+      const shown: Drawn = {x: box.x, y: box.y, width: box.width, height: box.height, opacity, inView}
+      const line = element.querySelector<SVGPathElement>('path[data-projections-edge="line"]')
+      const screen = line?.getScreenCTM()
+      if (kind === 'relationship' && line && screen) {
+        const length = line.getTotalLength()
+        shown.route = Array.from({length: samples + 1}, (_, index) => {
+          const point = line.getPointAtLength((length * index) / samples).matrixTransform(screen)
+          return [point.x, point.y]
+        })
+      }
+      drawn[`${kind} ${key}`] = shown
     }
     return drawn
-  })
+  }, routeSamples)
 }
 
 /** Resolves after two of the renderer frame's animation frames: whatever the last drawing scheduled has run. */
@@ -238,6 +257,29 @@ function abruptArrivals(frames: readonly Record<string, Drawn>[]): {key: string;
   return abrupt
 }
 
+/**
+ * The relationships in view whose route jumps in a step: moves further (the farthest any point along it moves) than
+ * `routeSpike` times the most it moves in the step before or after, and `routeSlack`. A route the move draws one way and
+ * the view at rest another changes shape in one frame as the move starts or lands, however little its cards move then.
+ */
+function routeJumps(frames: readonly Record<string, Drawn>[]): string[] {
+  const jumps: string[] = []
+  const keys = new Set(frames.flatMap(drawn => Object.keys(drawn).filter(key => key.startsWith('relationship '))))
+  for (const key of keys) {
+    const moves = frames.map((now, index) => {
+      const [was, is] = [frames[index - 1]?.[key], now[key]]
+      if (!was?.route || !is?.route || was.opacity <= visible || is.opacity <= visible || !(was.inView || is.inView)) return 0
+      const points = is.route
+      return Math.max(...was.route.map(([x, y], at) => Math.hypot((points[at]?.[0] ?? x) - x, (points[at]?.[1] ?? y) - y)))
+    })
+    for (const [index, by] of moves.entries()) {
+      const beside = Math.max(moves[index - 1] ?? 0, moves[index + 1] ?? 0)
+      if (by > routeSlack + routeSpike * beside) jumps.push(`${key} jumps ${by.toFixed(1)} px at step ${index}`)
+    }
+  }
+  return jumps
+}
+
 /** The cards still moving in a switch's last step: its steps ended before the change did. */
 function stillMoving(frames: readonly Record<string, Drawn>[]): string[] {
   const [was, now] = frames.slice(-2)
@@ -252,6 +294,7 @@ const changes: FilterPayload = {query: '', changesOnly: true, ids: null, scope: 
 const all: FilterPayload = {query: '', changesOnly: false, ids: null, scope: null}
 
 for (const scenario of [
+  'graph/workspace-payments-queue',
   'graph/npm-bundler-migration',
   'graph/npm-mass-removal',
   'graph/platform-worker',
@@ -283,6 +326,7 @@ for (const scenario of [
       const {jumps, pops, still} = problems(recorded)
       expect(jumps, `${name}: elements in view that jump`).toEqual([])
       expect(pops, `${name}: elements in view that pop`).toEqual([])
+      expect(routeJumps(recorded), `${name}: relationships whose route jumps`).toEqual([])
       expect(still.length, `${name}: a card in view that both scopes draw stays put`).toBeGreaterThan(0)
       expect(abruptArrivals(recorded), `${name}: cards that land at speed`).toEqual([])
       expect(stillMoving(recorded), `${name}: cards still moving once the steps end`).toEqual([])

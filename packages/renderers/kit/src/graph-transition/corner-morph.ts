@@ -1,15 +1,16 @@
 /*
  * A route morphed by its corners: where its runs would meet, moved and drawn afresh in every frame as the kit drew the
- * route (`squareRoute`: `smoothRoute`'s clean S bends or `roundedSpline`'s quarter turns, each at most half of each run
- * it joins), so a run shrinking through nothing as it changes direction straightens rather than doubling back. Corners
- * only one route has, in pairs, grow in place out of the run they jog from. Either end of the move draws exactly that
- * layout's route.
+ * route at rest (`squareRoute`: `smoothRoute`'s clean S bends or `roundedSpline`'s quarter turns, each at most half of
+ * each run it joins; see `drawBetween`), so a run shrinking through nothing as it changes direction straightens rather
+ * than doubling back. Corners only one route has, in pairs, grow in place out of the run they jog from. Either end of
+ * the move draws exactly that layout's route, and the frames next to it draw it the same way: no jog changes shape as
+ * the move starts or lands.
  */
 import type {Point} from '../edge-arrows.js'
 import type {Spline} from '../splines.js'
 import {lerpPoint} from '../padded-morph.js'
 import {pointTravel} from '../morph-clearance.js'
-import {squareRoute} from '../routes/square.js'
+import {drawBetween, squareRoute} from '../routes/square.js'
 import {unit} from '../routes/course.js'
 import {positionTolerance, routeRadius} from '../constants.js'
 import type {RouteMorphing} from './route-pieces.js'
@@ -48,7 +49,7 @@ function shareAlong(corners: readonly Point[], from: Point, to: Point): number {
  * Every morph from `a` to `b` that moves their corners (see `squareRoute`) and draws them afresh in every frame, one for
  * each way their corners line up. Corners only the one with more has, in pairs, grow in place: in the other they sit
  * as one point on the run between the corners either side, where the jog they make is along it, so the jog widens
- * out of the run rather than out of an end. Each frame between is drawn the standard way (`squareSpline`). None unless
+ * out of the run rather than out of an end. Each frame between is drawn as the routes rest (`drawBetween`). None unless
  * both routes are square and leave and reach their cards by the same faces (a route that changes face is redrawn).
  * Runs alternate
  * axes in both, so each run of a frame lies between two corners that share its axis' coordinate: every frame is square.
@@ -93,8 +94,9 @@ export function cornerMorphs(a: Spline, b: Spline): RouteMorphing[] {
     found.push({
       at: (mix: number) => {
         if (mix <= 0) return a
-        // The arrowhead's lead-in grows or shrinks along with the move, the same whichever way it runs.
-        return mix >= 1 ? b : squareA.draw(at(mix), squareA.lead + (squareB.lead - squareA.lead) * mix)
+        // Drawn as both routes rest, or the one's drawing blended into the other's (its lead-in with it): the same
+        // whichever way the move runs.
+        return mix >= 1 ? b : drawBetween(squareA, squareB, at(mix), mix)
       },
       travel,
     })

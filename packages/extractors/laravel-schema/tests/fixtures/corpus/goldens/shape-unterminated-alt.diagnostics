@@ -1,0 +1,1 @@
+database/migrations/2024_01_01_000000_m0.php:2: not applied (unterminated alternative syntax): if ($x): Schema::create('ua', function ($t) {});

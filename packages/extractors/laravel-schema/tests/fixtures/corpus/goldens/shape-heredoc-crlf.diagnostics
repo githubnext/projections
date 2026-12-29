@@ -1,0 +1,1 @@
+database/migrations/2024_01_01_000000_m0.php:6: not applied (the table name is computed): Schema::create($x, function ($t) {})

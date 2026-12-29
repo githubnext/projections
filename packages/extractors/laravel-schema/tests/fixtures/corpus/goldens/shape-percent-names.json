@@ -1,0 +1,312 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": "my conn/€"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+      "kind": "table",
+      "label": "tab le/%"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/col%2Fumn%20%231",
+      "kind": "column",
+      "label": "col/umn #1"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+        "type": "unsignedBigInteger",
+        "unsigned": true
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/x_id",
+      "kind": "column",
+      "label": "x_id"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "string",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+        "type": "string(255)",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/-_.!~*'()",
+      "kind": "column",
+      "label": "-_.!~*'()"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "col/umn #1"
+        ],
+        "databaseName": "i/d x",
+        "table": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+        "type": "index"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/index/i%2Fd%20x",
+      "kind": "constraint",
+      "label": "i/d x"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "columns": [
+          "x_id"
+        ],
+        "databaseName": "tab le/%_x_id_foreign",
+        "onDelete": null,
+        "onUpdate": null,
+        "references": [
+          "id"
+        ],
+        "table": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+        "target": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+        "type": "foreign-key"
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "id": "constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/foreign-key/tab%20le%2F%25_x_id_foreign",
+      "kind": "constraint",
+      "label": "tab le/%_x_id_foreign"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "dump": null,
+        "migrations": [
+          {
+            "applied": true,
+            "migration": "2024_01_01_000000_m0",
+            "source": "database/migrations/2024_01_01_000000_m0.php"
+          }
+        ],
+        "path": ""
+      }
+    ],
+    "authority": "Laravel migrations, applied by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The schema a new database has after the migrations in database/migrations (and inputs.paths), applied in file-name order without PHP or a database; migrations a package or a service provider's loadMigrationsFrom adds are read only when inputs.paths names their directory.",
+      "Types are Laravel's Blueprint types with the arguments Laravel gives them (string(255), decimal(8, 2)), not a database's SQL types; Schema::defaultStringLength set in a service provider isn't read, and a schema dump's SQL types are mapped back to Blueprint types.",
+      "Conditions on what the schema has (Schema::hasTable, hasColumn, hasColumns, hasIndex) are evaluated; any other condition, a loop, raw SQL (DB::statement), a computed name and a method Projections doesn't know are listed in metadata.unresolved, and statements that change rows rather than the schema in metadata.skipped.",
+      "foreignId()->constrained() references the table its column names, pluralized with English rules; foreignIdFor() a model's default table and key, not a $table or $primaryKey the model overrides.",
+      "A table no migration read creates (a package's) is shown with only the changes the migrations read make to it, marked external.",
+      "Migrations run against another connection (Schema::connection, $connection) are shown with that connection in their tables' IDs."
+    ],
+    "skipped": [],
+    "unresolved": []
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+      "id": "contains:table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25->column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/col%2Fumn%20%231",
+      "kind": "contains",
+      "to": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/col%2Fumn%20%231"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+      "id": "contains:table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25->column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/x_id",
+      "kind": "contains",
+      "to": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/x_id"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+      "id": "contains:table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25->column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/-_.!~*'()",
+      "kind": "contains",
+      "to": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/-_.!~*'()"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+      "id": "contains:table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25->constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/index/i%2Fd%20x",
+      "kind": "contains",
+      "to": "constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/index/i%2Fd%20x"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/index/i%2Fd%20x",
+      "id": "constrains:constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/index/i%2Fd%20x->column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/col%2Fumn%20%231",
+      "kind": "constrains",
+      "to": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/col%2Fumn%20%231"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+      "id": "contains:table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25->constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/foreign-key/tab%20le%2F%25_x_id_foreign",
+      "kind": "contains",
+      "to": "constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/foreign-key/tab%20le%2F%25_x_id_foreign"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/foreign-key/tab%20le%2F%25_x_id_foreign",
+      "id": "references:constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/foreign-key/tab%20le%2F%25_x_id_foreign->table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25",
+      "kind": "references",
+      "to": "table:@my%20conn%2F%E2%82%AC/tab%20le%2F%25"
+    },
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 2
+          },
+          "source": "database/migrations/2024_01_01_000000_m0.php"
+        }
+      ],
+      "from": "constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/foreign-key/tab%20le%2F%25_x_id_foreign",
+      "id": "constrains:constraint:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/foreign-key/tab%20le%2F%25_x_id_foreign->column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/x_id",
+      "kind": "constrains",
+      "to": "column:@my%20conn%2F%E2%82%AC/tab%20le%2F%25/x_id"
+    }
+  ],
+  "schema": "database/v0"
+}

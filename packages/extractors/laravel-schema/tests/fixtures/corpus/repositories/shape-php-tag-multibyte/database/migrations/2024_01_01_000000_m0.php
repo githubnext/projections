@@ -1,0 +1,1 @@
+<?éé<?php return new class { function up() { Schema::create('mb', function ($t) {}); } };

@@ -4,6 +4,10 @@
 
 # A fixture whose CRLF line endings and byte order mark are the case under test.
 packages/extractors/code-statistics/tests/fixtures/polyglot/repo/web/bom.js -text
+# laravel-schema's differential corpus: its inputs and goldens are the bytes the Rust library read and wrote, CRLF lines
+# and files that aren't UTF-8 among them.
+packages/extractors/laravel-schema/tests/fixtures/corpus/repositories/** -text
+packages/extractors/laravel-schema/tests/fixtures/corpus/goldens/** -text
 
 # laravel-routes' differential corpus: inputs whose CRLF line endings and byte order marks are among its cases.
 packages/extractors/laravel-routes/tests/fixtures/corpus/apps/** -text

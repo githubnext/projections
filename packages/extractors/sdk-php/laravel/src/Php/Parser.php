@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Php;
 
+use GitHubNext\Projections\Extractor\Extractor;
+use GitHubNext\Projections\Extractor\ExtractorFailedException;
+
 /**
  * PHP statements and expressions, read from `Lexer`'s tokens without running PHP.
  *
@@ -46,6 +49,12 @@ final class Parser
      */
     private const int MAX_NESTING = 128;
 
+    /**
+     * What the reader says of a file that ends where a control structure's body should start (`if ($ready)` and nothing
+     * after it): the file, the construct, and the line it is on.
+     */
+    private const string ENDS_BEFORE_BODY = '%s ends before the body of the `%s` on line %d';
+
     /** Why a statement nested past `MAX_NESTING` is unparsed. */
     private const string TOO_DEEP = 'nested too deeply to read';
 
@@ -55,7 +64,7 @@ final class Parser
     private int $depth = 0;
 
     /** @param list<Token> $tokens */
-    private function __construct(private readonly array $tokens, private readonly string $source) {}
+    private function __construct(private readonly array $tokens, private readonly string $source, private readonly string $path) {}
 
     /**
      * The statements of PHP `source`.
@@ -64,13 +73,15 @@ final class Parser
      *
      * @throws SyntaxException source the lexer can't read (an unterminated string, comment or heredoc), naming `path`
      *     and its line
+     * @throws ExtractorFailedException source that ends where a control structure's body should start, naming `path`,
+     *     the construct and its line
      */
     public static function parse(string $source, string $path): array
     {
         // Doc comments document; nothing here reads them.
         $tokens = array_values(array_filter(Lexer::lex($source, $path), static fn (Token $token): bool => $token->kind !== TokenKind::DocComment));
 
-        return (new self($tokens, $source))->statementsUntil(null);
+        return (new self($tokens, $source, $path))->statementsUntil(null);
     }
 
     /** A qualified name's last segment: `Route` for `Illuminate\Support\Facades\Route`. */

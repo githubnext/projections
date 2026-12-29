@@ -1,0 +1,1 @@
+<?p/*hp return new class { function up() { Schema::create('nbt', function ($t) {}); } };

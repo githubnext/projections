@@ -1,0 +1,3 @@
+database/schema/mysql-schema.sql:1: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE a ( b text  DEFAULT 'oops);
+CREATE TABLE z (id int);
+database/migrations/2024_01_01_000000_m0.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_01_000000_m0.php:5: unterminated heredoc <<<EOT): 2024_01_01_000000_m0

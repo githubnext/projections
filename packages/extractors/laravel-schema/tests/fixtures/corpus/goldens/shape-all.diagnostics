@@ -1,0 +1,79 @@
+database/migrations/2024_01_04_000000_m3.php:4: not applied (not a schema builder call): Schema::create('other_schema', function ($t) { $t->id(); })
+database/migrations/2024_01_05_000000_m4.php:3: not applied (not a schema builder call): Schema::create('nb', function ($t) {})
+database/migrations/2024_01_05_000000_m4.php:3: not applied (not a schema builder call): DB::statement('x')
+database/migrations/2024_01_07_000000_m6.php:1: not applied (the file declares no migration class with an up() method): 2024_01_07_000000_m6.php
+database/migrations/2024_01_08_000000_m7.php:1: not applied (the file declares no migration class with an up() method): 2024_01_08_000000_m7.php
+database/migrations/2024_01_09_000000_m8.php:1: not applied (the file declares no migration class with an up() method): 2024_01_09_000000_m8.php
+database/migrations/2024_01_14_000000_m13.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_14_000000_m13.php:2: unterminated string): 2024_01_14_000000_m13
+database/migrations/2024_01_15_000000_m14.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_15_000000_m14.php:3: unterminated string): 2024_01_15_000000_m14
+database/migrations/2024_01_16_000000_m15.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_16_000000_m15.php:4: unterminated comment): 2024_01_16_000000_m15
+database/migrations/2024_01_17_000000_m16.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_17_000000_m16.php:2: unterminated heredoc <<<EOT): 2024_01_17_000000_m16
+database/migrations/2024_01_18_000000_m17.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_18_000000_m17.php:2: unterminated heredoc <<<EOT): 2024_01_18_000000_m17
+database/migrations/2024_01_19_000000_m18.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_19_000000_m18.php:2: unterminated string): 2024_01_19_000000_m18
+database/migrations/2024_01_20_000000_m19.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_20_000000_m19.php:2: unterminated string): 2024_01_20_000000_m19
+database/migrations/2024_01_21_000000_m20.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_21_000000_m20.php:2: unterminated string): 2024_01_21_000000_m20
+database/migrations/2024_01_22_000000_m21.php:5: not applied (the table name is computed): Schema::create($x, function ($t) {})
+database/migrations/2024_01_23_000000_m22.php:6: not applied (the table name is computed): Schema::create($x, function ($t) {})
+database/migrations/2024_01_25_000000_m24.php:5: not applied (the table name is computed): Schema::create($x, function ($t) {})
+database/migrations/2024_01_26_000000_m25.php:7: not applied (the table name is computed): Schema::create($x, function ($t) {})
+database/migrations/2024_01_35_000000_m34.php:2: not applied (the table name is computed): Schema::create($x, function ($t) {})
+database/migrations/2024_01_35_000000_m34.php:2: not applied (not a Blueprint call): match(true) { default => $t->id() }
+database/migrations/2024_01_36_000000_m35.php:2: not applied (unexpected `)` on line 2): ))) ;
+database/migrations/2024_01_37_000000_m36.php:1: not applied (the file declares no migration class with an up() method): 2024_01_37_000000_m36.php
+database/migrations/2024_01_38_000000_m37.php:2: not applied (expected `;`, found `Schema` on line 2): Schema::create('g', function ($t) { $t->id() }) Schema::create('g3', function ($t) { $t->id(); });
+database/migrations/2024_01_39_000000_m38.php:2: not applied (unexpected `;` after -> on line 2): $t-> ;
+database/migrations/2024_01_39_000000_m38.php:2: not applied (unexpected `;` after -> on line 2): $t->string('z')-> ;
+database/migrations/2024_01_40_000000_m39.php:1: not applied (the file declares no migration class with an up() method): 2024_01_40_000000_m39.php
+database/migrations/2024_01_41_000000_m40.php:2: not applied (expected `;`, found `$t` on line 2): $t->string('a') $t->string('b');
+database/migrations/2024_01_42_000000_m41.php:1: not applied (the file declares no migration class with an up() method): 2024_01_42_000000_m41.php
+database/migrations/2024_01_43_000000_m42.php:2: not applied (expected `)`, found `}` on line 2): Schema::create('u2', function ($t) { $t->id(); ]);
+database/migrations/2024_01_44_000000_m43.php:1: not applied (the file declares no migration class with an up() method): 2024_01_44_000000_m43.php
+database/migrations/2024_01_45_000000_m44.php:2: not applied (nested too deeply to read): $t->string((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((('x')))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))…
+database/migrations/2024_01_46_000000_m45.php:2: not applied (nested too deeply to read): {{{{{{{{{{{{{{Schema::create('db', function ($t) {});}}}}}}}}}}}}}}
+database/migrations/2024_01_47_000000_m46.php:2: not applied (nested too deeply to read): if (true) {if (true) {if (true) {if (true) {if (true) {Schema::create('di', function ($t) {});}}}}}
+database/migrations/2024_01_48_000000_m47.php:2: not applied (nested too deeply to read): $t->json('j')->default([[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]);
+database/migrations/2024_01_50_000000_m49.php:2: not applied (nested too deeply to read): Schema::create(!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!'x', function ($t) {});
+database/migrations/2024_01_51_000000_m50.php:2: not applied (nested too deeply to read): Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::withoutForeignKeyConstraints(function () { Schema::create('dc', function ($t) {}); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); }); });
+database/migrations/2024_01_53_000000_m52.php:2: not applied (not a schema builder call): $c = !$a && $b || $c and $d xor $e or $f
+database/migrations/2024_01_53_000000_m52.php:2: not applied (not a schema builder call): $x?->y?->z()
+database/migrations/2024_01_53_000000_m52.php:2: not applied (not a schema builder call): $x::{'m'}()
+database/migrations/2024_01_53_000000_m52.php:2: not applied (not a schema builder call): strlen(...)
+database/migrations/2024_01_53_000000_m52.php:2: not applied (not a schema builder call): $x->$y()
+database/migrations/2024_01_53_000000_m52.php:2: not applied (not a schema builder call): $x::$y()
+database/migrations/2024_01_55_000000_m54.php:2: not applied (not a schema builder call): Route::if()
+database/migrations/2024_01_55_000000_m54.php:2: not applied (a Schema builder method Projections doesn't apply): Schema::list()
+database/migrations/2024_01_55_000000_m54.php:2: not applied (a Blueprint method Projections doesn't apply): $t->if()
+database/migrations/2024_01_55_000000_m54.php:2: not applied (a Blueprint method Projections doesn't apply): $t->class('c')
+database/migrations/2024_01_55_000000_m54.php:2: not applied (a Blueprint method Projections doesn't apply): $t->new('n')
+database/migrations/2024_01_55_000000_m54.php:2: not applied (a Blueprint method Projections doesn't apply): $t->array('a')
+database/migrations/2024_01_57_000000_m56.php:2: not applied (a loop's changes depend on its values): foreach ($a as $b): Schema::create('fe', function ($t) {}); endforeach;
+database/migrations/2024_01_57_000000_m56.php:2: not applied (a loop's changes depend on its values): while ($x): endwhile;
+database/migrations/2024_01_57_000000_m56.php:2: not applied (a loop's changes depend on its values): for (;;): endfor;
+database/migrations/2024_01_57_000000_m56.php:2: not applied (a loop's changes depend on its values): switch ($x): case 1: break; endswitch;
+database/migrations/2024_01_57_000000_m56.php:2: not applied (the condition depends on more than the schema): if ($x): else: endif;
+database/migrations/2024_01_58_000000_m57.php:2: not applied (unterminated alternative syntax): if ($x): Schema::create('ua', function ($t) {});
+database/migrations/2024_01_59_000000_m58.php:1: not applied (the file declares no migration class with an up() method): 2024_01_59_000000_m58.php
+database/migrations/2024_01_60_000000_m59.php:2: not applied (expected `:` after a case): switch ($x) { case 1 Schema::create('bc', function ($t) {}); }
+database/migrations/2024_01_61_000000_m60.php:2: not applied (expected `while` after a `do` block): do { }
+database/migrations/2024_01_66_000000_m65.php:1: not applied (the file declares no migration class with an up() method): 2024_01_66_000000_m65.php
+database/migrations/2024_01_68_000000_m67.php:2: not applied (a Blueprint method Projections doesn't apply): $t->string ('x')
+database/migrations/2024_01_70_000000_m69.php:6: not applied (not a Blueprint call): DB::statement('x y')
+database/migrations/2024_01_70_000000_m69.php:8: not applied (a loop's changes depend on its values): $a
+database/migrations/2024_01_71_000000_m70.php:1: not applied (not a Blueprint call): DB::statement('x')
+database/migrations/2024_01_72_000000_m71.php:2: not applied (runs SQL, which Projections doesn't interpret): DB::statement('a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é a very long statement é …
+database/migrations/2024_01_72_000000_m71.php:2: not applied (a column modifier Projections doesn't apply): $t->string('xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…
+database/migrations/2024_01_73_000000_m72.php:2: not applied (runs SQL, which Projections doesn't interpret): DB::statement("a b c d e")
+database/migrations/2024_01_76_000000_m75.php:1: not applied (the file declares no migration class with an up() method): 2024_01_76_000000_m75.php
+database/migrations/2024_01_80_000000_m79.php:2: not applied (an argument is computed): $t->string("lsn {$this->escape("{$wait}s")} ok")
+database/migrations/2024_01_80_000000_m79.php:2: not applied (an argument is computed): $t->string("a {$b['k}']} c")
+database/migrations/2024_01_80_000000_m79.php:2: not applied (an argument is computed): $t->string("q {$c("x\"y")} z")
+database/migrations/2024_01_81_000000_m80.php:2: not applied (unexpected `)` on line 2): $t->string('d', 1.);
+database/migrations/2024_01_81_000000_m80.php:2: not applied (expected `)`, found `e` on line 2): $t->string('f', 1e);
+database/migrations/2024_01_81_000000_m80.php:2: not applied (expected `)`, found `.3` on line 2): $t->string('g', 1.2.3);
+database/migrations/2024_01_81_000000_m80.php:2: not applied (expected `)`, found `ZZ` on line 2): $t->string('h', 0xZZ);
+database/migrations/2024_01_85_000000_m84.php:2: not applied (not a Blueprint call): $b->string('x')
+database/migrations/2024_01_89_000000_m88.php:2: not applied (the table name is computed): Schema::create($this->tables, function ($t) {})
+database/migrations/2024_01_13_000000_m12.php:2 creates table ct, which already exists; the new definition replaces it
+database/migrations/2024_01_90_000000_m89.php:2 creates table cc, which already exists; the new definition replaces it
+database/migrations/2024_01_97_000000_m96.php:2 creates table d, which already exists; the new definition replaces it
+database/migrations/2024_01_97_000000_m96.php:2 creates table D, which already exists; the new definition replaces it

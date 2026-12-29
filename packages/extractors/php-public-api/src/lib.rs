@@ -87,9 +87,13 @@ pub fn collect(cx: &Context) -> Result<Value> {
 fn without_manifest(cx: &Context) -> Result<bool> {
     let inputs = &cx.definition()["inputs"];
     let valid = |name: &str| inputs.get(name).is_none_or(|value| text(value, name).is_ok());
-    let namespaces = inputs
-        .get("namespaces")
-        .is_none_or(|namespaces| namespaces.as_array().is_some_and(Vec::is_empty));
+    let namespaces = match inputs.get("namespaces") {
+        None => true,
+        Some(Value::Array(namespaces)) => namespaces
+            .iter()
+            .all(|namespace| text(namespace, "namespaces").is_ok_and(is_namespace)),
+        Some(_) => false,
+    };
     if !namespaces || !valid("root") {
         return Ok(false);
     }
@@ -104,6 +108,21 @@ fn without_manifest(cx: &Context) -> Result<bool> {
     };
     // The subject, as the library checks it. When it exists, the program reads it and says the extraction is present.
     Ok(!cx.subject_exists(&manifest)?)
+}
+
+/// Whether `namespace` names a PHP namespace (`Acme\Ledger`), as the library's `Options::checkNamespaces` requires:
+/// once its outer backslashes are trimmed, nonempty, and each part a PHP identifier.
+fn is_namespace(namespace: &str) -> bool {
+    let trimmed = namespace.trim_matches('\\');
+    !trimmed.is_empty() && trimmed.split('\\').all(is_identifier)
+}
+
+/// Whether `name` is a PHP identifier, as the library's `Options::isIdentifier` reads one: a letter or underscore, then
+/// letters, digits and underscores, by Unicode's `Alphabetic` and numeric classes.
+fn is_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|first| first.is_alphabetic() || first == '_')
+        && chars.all(|next| next.is_alphabetic() || next.is_numeric() || next == '_')
 }
 
 /// That every declaration has its signature, as `api/v0` requires.

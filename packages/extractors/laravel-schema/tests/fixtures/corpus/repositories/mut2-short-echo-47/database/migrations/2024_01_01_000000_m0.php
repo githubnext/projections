@@ -1,0 +1,1 @@
+<?= 1 ?><?php return { Schema::create('se', function ($t) {}); } }; new class { function up() { Schema::create('se', function ($t) {}); } };#[fn () =>

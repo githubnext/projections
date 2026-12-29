@@ -1,0 +1,5 @@
+database/migrations/2024_01_01_000000_m0.php:14: not applied (expected a parameter, found `)` on line 14): Schema::create('posts', function (Be) {
+database/migrations/2024_01_01_000000_m0.php:115 changes table posts, which no migration read creates; it is shown with only the changes read
+database/migrations/2024_01_01_000000_m0.php:116 changes column a of posts, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:117 changes column missing_col of posts, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:124 changes column d of posts, which doesn't have it

@@ -1,0 +1,2 @@
+database/schema/mysql-schema.sql:1: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE ] PUBLIC . users ( id bigint )
+database/schema/mysql-schema.sql:5: not applied (a statement of the schema dump Projections doesn't read): ALTER TABLE public . users ADD PRIMARY KEY ( id )

@@ -2,8 +2,11 @@
 // and newlines kept), and what a file declares, imports and runs as tests, from text, without PHP.
 import {closing} from './bodies.mjs'
 
-/** Spaces for `text`, its newlines kept: what a comment or a string's text leaves of itself in code. */
-const blank = text => text.replaceAll(/[^\n]/gu, ' ')
+/**
+ * Spaces for `text`, its newlines kept: what a comment or a string's text leaves of itself in code. Each character
+ * leaves as many spaces as its UTF-16 code units, so the code's offsets stay the source's.
+ */
+const blank = text => text.replaceAll(/[^\n]/gu, character => ' '.repeat(character.length))
 
 /** The index just past the quoted string whose quote is at `at`; an escaped character never closes one. */
 function quotedEnd(source, at) {

@@ -1,0 +1,1 @@
+<? return 1; ?><?php return new clasnction ($t) {s { function up() { Schema::create('st', function ($t) {

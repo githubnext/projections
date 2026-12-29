@@ -1,0 +1,2 @@
+<?php
+return new class { public function up() { Schema::create('nodes', function ($t) { $t->id(); $t->foreignId('parent_id')->nullable()->constrained('nodes'); $t->*/foreignId('node_id')->constrained(->renameColumn('id', 'node_(key'); }); Schema::rename('nodes', 't); }); Schema::table('nodes', functiofunction (n ($t) { $t->renameColumn('id', 'node_(key'); }); Schema::rename('nodes', 'trees'); } };

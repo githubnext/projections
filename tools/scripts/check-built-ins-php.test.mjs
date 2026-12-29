@@ -90,6 +90,14 @@ test('a PHP entry uses only the SDK and its library, loads only their autoloader
   assert.ok(problems.some(problem => problem.includes('requires /helpers.php')))
   assert.ok(problems.some(problem => problem.includes('declares function helper')))
   assert.ok(!problems.some(problem => problem.includes('Acme\\Shop\\Shop')))
+  // An autoloader of its own is neither the SDK's nor its library's.
+  const helper = run({
+    [program]:
+      "<?php\n\nrequire __DIR__ . '/../../autoload.php';\nrequire __DIR__ . '/helpers/autoload.php';\nrequire __DIR__ . '/../../shop/autoload.php';\n\nuse Acme\\Shop\\Shop;\n\nShop::defaults();\n",
+  })
+  const requires = helper.filter(problem => problem.includes(' requires '))
+  assert.equal(requires.length, 1)
+  assert.ok(requires[0].includes(`${program} requires /helpers/autoload.php`))
 })
 
 test('the PHP conformance test uses the composition in code a test case runs, through the library', () => {
@@ -114,6 +122,10 @@ test('PHP source readers find code, not comments or strings', () => {
     ],
   )
   assert.deepEqual(phpRequires(source, code), ['/x/autoload.php'])
+  // A character past the Basic Multilingual Plane blanks to as many spaces as its UTF-16 units, keeping the offsets.
+  const emoji = "<?php\n// 🛒 the shop\nrequire __DIR__ . '/../../autoload.php';\n"
+  assert.equal(phpCode(emoji).length, emoji.length)
+  assert.deepEqual(phpRequires(emoji, phpCode(emoji)), ['/../../autoload.php'])
 })
 
 test('a PHP library: stage constants, the factories that build them and its reads of the inputs', () => {
@@ -121,6 +133,8 @@ test('a PHP library: stage constants, the factories that build them and its read
     ...files,
     [`${library}/Shop.php`]:
       "<?php\n\nnamespace Acme\\Shop;\n\nfinal class Shop\n{\n    public const string STAGE_ITEMS = 'shop/items';\n    const STAGE_TOTALS = 'shop/totals';\n    private const STAGE_HIDDEN = 'shop/hidden';\n\n    public static function items(): Stage\n    {\n        return new Stage(self::STAGE_ITEMS, static fn ($api) => $api->request->inputs());\n    }\n\n    public static function run(callable $compose): never\n    {\n        $request->inputs();\n    }\n}\n",
+    [`${library}/Basket.php`]:
+      "<?php\n\nnamespace Acme\\Shop;\n\n// $definition['inputs'] in a comment reads nothing.\nfinal class Basket\n{\n    public static function size(array $definition): int\n    {\n        return count($definition['inputs']);\n    }\n}\n",
     [`${library}/ShopOptions.php`]:
       '<?php\n\nnamespace Acme\\Shop;\n\nfinal class ShopOptions\n{\n    public static function read(object $definition): self\n    {\n        return $definition->inputs;\n    }\n}\n',
   })
@@ -129,6 +143,7 @@ test('a PHP library: stage constants, the factories that build them and its read
     findings.factories.map(problem => problem.split(' ')[0]),
     ['STAGE_TOTALS'],
   )
-  assert.deepEqual(findings.options.length, 1)
-  assert.ok(findings.options[0].includes('Shop.php:13 reads the definition'))
+  assert.deepEqual(findings.options.length, 2)
+  assert.ok(findings.options.some(problem => problem.includes('Basket.php:10 reads the definition')))
+  assert.ok(findings.options.some(problem => problem.includes('Shop.php:13 reads the definition')))
 })

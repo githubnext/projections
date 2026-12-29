@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Php;
 
+use GitHubNext\Projections\Extractor\Extractor;
+use GitHubNext\Projections\Extractor\ExtractorFailedException;
+
 /**
  * Statements: reading them until a close, recovering from one it can't read, which statement a keyword starts, and
  * the bodies a statement takes; `ControlFlow` reads `if`, loops, `switch` and `try`.
@@ -87,13 +90,18 @@ trait Statements
     }
 
     /**
+     * The body of the control structure `construct`, whose keyword is on `line`: a block, or one statement.
+     *
      * @return list<Stmt>
      *
      * @throws Unparsed
+     * @throws ExtractorFailedException the file ends where the body should start
      */
-    private function body(): array
+    private function body(string $construct, int $line): array
     {
-        if ($this->eat('{')) {
+        if ($this->peek() === null) {
+            throw Extractor::fail(sprintf(self::ENDS_BEFORE_BODY, $this->path, $construct, $line));
+        } elseif ($this->eat('{')) {
             $body = $this->statementsUntil('}');
             $this->expect('}');
 
@@ -105,18 +113,20 @@ trait Statements
     }
 
     /**
-     * A control structure's body, in braces, as one statement, or in the alternative syntax (`: … endif;`).
+     * The body of the control structure `construct`, whose keyword is on `line`, in braces, as one statement, or in the
+     * alternative syntax (`: … endif;`).
      *
      * @param list<string> $ends
      *
      * @return list<Stmt>
      *
      * @throws Unparsed
+     * @throws ExtractorFailedException the file ends where the body should start
      */
-    private function controlBody(array $ends): array
+    private function controlBody(array $ends, string $construct, int $line): array
     {
         if (!$this->eat(':')) {
-            return $this->body();
+            return $this->body($construct, $line);
         }
         $body = [];
         while (true) {

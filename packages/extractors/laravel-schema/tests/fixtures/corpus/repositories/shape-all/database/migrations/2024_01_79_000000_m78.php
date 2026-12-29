@@ -1,0 +1,1 @@
+<? return 1; ?><?php return new class { function up() { Schema::create('st', function ($t) {}); } };

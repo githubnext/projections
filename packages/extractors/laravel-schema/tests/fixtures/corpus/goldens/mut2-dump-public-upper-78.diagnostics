@@ -1,0 +1,2 @@
+database/schema/mysql-schema.sql:2: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE Public . posfunction ( ts ( id bigint )
+database/migrations/2024_01_01_000000_m0.php:1: not applied (PHP Projections can't read: database/migrations/2024_01_01_000000_m0.php:2: unterminated heredoc <<<EOT): 2024_01_01_000000_m0

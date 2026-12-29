@@ -1,0 +1,32 @@
+database/migrations/2024_01_01_000000_m0.php:29: not applied (the indexed columns are computed): $table->index($cols)
+database/migrations/2024_01_01_000000_m0.php:30: not applied (the index name is computed): $table->index('title', $name)
+database/migrations/2024_01_01_000000_m0.php:31: not applied (the index algorithm is computed): $table->index('title', 'x', $alg)
+database/migrations/2024_01_01_000000_m0.php:37: not applied (a raw index needs a name): $table->rawIndex('x')
+database/migrations/2024_01_01_000000_m0.php:38: not applied (the index expression is computed): $table->rawIndex($expr, 'y')
+database/migrations/2024_01_01_000000_m0.php:40: not applied (its arguments are spread): $table->unique(...$spread)
+database/migrations/2024_01_01_000000_m0.php:45: not applied (its arguments are spread): $table->index('email', bogus: 'x')
+database/migrations/2024_01_01_000000_m0.php:46: not applied (its arguments are spread): $table->index('a', 'b', 'c', 'd')
+database/migrations/2024_01_01_000000_m0.php:58: not applied (the index name is computed): $table->dropIndex($x)
+database/migrations/2024_01_01_000000_m0.php:61: not applied (the index name is computed): $table->dropIndex()
+database/migrations/2024_01_01_000000_m0.php:62: not applied (the index name is computed): $table->dropUnique([$x])
+database/migrations/2024_01_01_000000_m0.php:66: not applied (the names are computed): $table->renameIndex('a', $b)
+database/migrations/2024_01_01_000000_m0.php:74: not applied (the column names are computed): $table->dropColumn($x)
+database/migrations/2024_01_01_000000_m0.php:75: not applied (the column names are computed): $table->dropColumn(...$cols)
+database/migrations/2024_01_01_000000_m0.php:91: not applied (the relation name is computed): $table->dropMorphs($x)
+database/migrations/2024_01_01_000000_m0.php:55 drops missing_index from articles, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:59 drops articles_title_index from articles, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:60 drops 1 from articles, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:65 renames ARTICLES_EMAIL_UNIQUE in articles, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:67 renames nope in articles, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:70 drops articles_pkey from articles, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:73 drops column missing from articles, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:90 drops column nope_type from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:90 drops column nope_id from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:94 drops column deleted_at from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:96 drops column created_at from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:96 drops column updated_at from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:97 drops column deleted_at from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:98 drops column created_at from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:98 drops column updated_at from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:99 drops column deleted_at from morph_things, which doesn't have it
+database/migrations/2024_01_01_000000_m0.php:100 drops column deleted_at from morph_things, which doesn't have it

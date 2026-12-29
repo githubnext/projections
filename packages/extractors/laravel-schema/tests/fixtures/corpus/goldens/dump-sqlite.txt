@@ -1,0 +1,1 @@
+Database column "column:sqlite_sequence/name" data.type must be a nonempty string without NULs

@@ -1,0 +1,17 @@
+database/schema/mysql-schema.sql:65: not applied (a foreign key to a table in a schema other than the dump's default, which Projections doesn't show): CONSTRAINT fk2 FOREIGN KEY fk2name ( si ) REFERENCES db . other
+database/schema/mysql-schema.sql:67: not applied (a table constraint Projections doesn't read): CONSTRAINT chk CHECK ( ( i > 0 ) )
+database/schema/mysql-schema.sql:69: not applied (a table constraint Projections doesn't read): CHECK ( 1 = 1 )
+database/schema/mysql-schema.sql:75: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE bad_table ( CREATE TABLE migrations ( id int )
+database/schema/mysql-schema.sql:77: not applied (a table in a schema other than the dump's default, which Projections doesn't show): CREATE TABLE db . qualified ( id int )
+database/schema/mysql-schema.sql:82: not applied (a statement of the schema dump Projections doesn't read): INSERT INTO other VALUES ( 1 , x )
+database/schema/mysql-schema.sql:83: not applied (a statement of the schema dump Projections doesn't read): INSERT migrations VALUES ( 5 , no_into , 1 )
+database/schema/mysql-schema.sql:92: not applied (a statement of the schema dump Projections doesn't read): CREATE PROCEDURE p ( ) BEGIN SELECT 1
+database/schema/mysql-schema.sql:92: not applied (a statement of the schema dump Projections doesn't read): END
+database/schema/mysql-schema.sql:94: not applied (a statement of the schema dump Projections doesn't read): CREATE VIEW v AS select 1 AS 1
+database/schema/mysql-schema.sql:98: not applied (a statement of the schema dump Projections doesn't read): ALTER TABLE everything ADD COLUMN late int
+database/schema/mysql-schema.sql:103: not applied (a table constraint Projections doesn't read): ALTER TABLE everything ADD CHECK ( i > 0 )
+database/schema/mysql-schema.sql:104: not applied (a statement of the schema dump Projections doesn't read): ALTER TABLE everything DROP COLUMN t
+database/schema/mysql-schema.sql:106: not applied (a statement of the schema dump Projections doesn't read): ALTER TABLE nope ADD INDEX ( i )
+database/schema/mysql-schema.sql:107: not applied (a statement of the schema dump Projections doesn't read): ALTER VIEW v AS select 2
+database/schema/mysql-schema.sql:108: not applied (a statement of the schema dump Projections doesn't read): ALTER x
+database/schema/mysql-schema.sql:111: not applied (a statement of the schema dump Projections doesn't read): CREATE UNIQUE INDEX ci3 ON nope ( d )

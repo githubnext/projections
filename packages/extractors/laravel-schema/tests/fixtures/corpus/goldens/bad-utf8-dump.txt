@@ -1,0 +1,1 @@
+A schema dump can't be read: save it as UTF-8, at most 32 MiB, or dump it again with php artisan schema:dump. First: database/schema/mysql-schema.sql: Cannot read UTF-8 extractor input database/schema/mysql-schema.sql: invalid utf-8 sequence of 1 bytes from index 16

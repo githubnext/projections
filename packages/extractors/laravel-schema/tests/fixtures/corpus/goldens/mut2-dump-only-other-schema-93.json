@@ -1,0 +1,128 @@
+{
+  "entities": [
+    {
+      "confidence": "authoritative",
+      "data": {
+        "database": null
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "table:users",
+      "kind": "table",
+      "label": "users"
+    },
+    {
+      "confidence": "authoritative",
+      "data": {
+        "autoIncrement": false,
+        "blueprintType": "bigInteger",
+        "default": null,
+        "hasDefault": false,
+        "nullable": false,
+        "primaryKey": false,
+        "table": "table:users",
+        "type": "bigInteger",
+        "unsigned": false
+      },
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "id": "column:users/id",
+      "kind": "column",
+      "label": "id"
+    }
+  ],
+  "metadata": {
+    "applications": [
+      {
+        "dump": "database/schema/mysql-schema.sql",
+        "migrations": [
+          {
+            "applied": true,
+            "migration": "2024_01_01_000000_m0",
+            "source": "database/migrations/2024_01_01_000000_m0.php"
+          }
+        ],
+        "path": ""
+      }
+    ],
+    "authority": "Laravel schema dump and migrations, applied by Projections",
+    "framework": "laravel",
+    "limitations": [
+      "The schema a new database has after the migrations in database/migrations (and inputs.paths), applied in file-name order without PHP or a database; migrations a package or a service provider's loadMigrationsFrom adds are read only when inputs.paths names their directory.",
+      "Types are Laravel's Blueprint types with the arguments Laravel gives them (string(255), decimal(8, 2)), not a database's SQL types; Schema::defaultStringLength set in a service provider isn't read, and a schema dump's SQL types are mapped back to Blueprint types.",
+      "Conditions on what the schema has (Schema::hasTable, hasColumn, hasColumns, hasIndex) are evaluated; any other condition, a loop, raw SQL (DB::statement), a computed name and a method Projections doesn't know are listed in metadata.unresolved, and statements that change rows rather than the schema in metadata.skipped.",
+      "foreignId()->constrained() references the table its column names, pluralized with English rules; foreignIdFor() a model's default table and key, not a $table or $primaryKey the model overrides.",
+      "A table no migration read creates (a package's) is shown with only the changes the migrations read make to it, marked external.",
+      "Migrations run against another connection (Schema::connection, $connection) are shown with that connection in their tables' IDs.",
+      "5 statements were not applied; metadata.unresolved lists each."
+    ],
+    "skipped": [],
+    "unresolved": [
+      {
+        "line": 2,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CRapp . users ( id bigint NOT NULL )"
+      },
+      {
+        "line": 3,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "TE TABLE app . posts ( id bigint , user_id bigint )"
+      },
+      {
+        "line": 4,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "ALTER TABLE ONLY app . posts ADD CONSTRAINT p FOREIGN KEY ("
+      },
+      {
+        "line": 5,
+        "reason": "a statement of the schema dump Projections doesn't read",
+        "source": "database/schema/mysql-schema.sql",
+        "text": "CRE < < < EOT ATE INDEX i ON app . users"
+      },
+      {
+        "line": 1,
+        "reason": "PHP Projections can't read: database/migrations/2024_01_01_000000_m0.php:7: unterminated string",
+        "source": "database/migrations/2024_01_01_000000_m0.php",
+        "text": "2024_01_01_000000_m0"
+      }
+    ]
+  },
+  "presence": "present",
+  "protocolVersion": 0,
+  "relationships": [
+    {
+      "confidence": "authoritative",
+      "evidence": [
+        {
+          "kind": "laravel-schema",
+          "location": {
+            "line": 1
+          },
+          "source": "database/schema/mysql-schema.sql"
+        }
+      ],
+      "from": "table:users",
+      "id": "contains:table:users->column:users/id",
+      "kind": "contains",
+      "to": "column:users/id"
+    }
+  ],
+  "schema": "database/v0"
+}

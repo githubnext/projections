@@ -15,8 +15,8 @@ trait ControlFlow
     /** @throws Unparsed */
     private function doStatement(): Stmt
     {
-        $this->at++;
-        $body = $this->body();
+        $line = $this->keyword();
+        $body = $this->body('do', $line);
         if (!$this->eatWord('while')) {
             throw new Unparsed('expected `while` after a `do` block');
         }
@@ -29,15 +29,15 @@ trait ControlFlow
     /** @throws Unparsed */
     private function tryStatement(): Stmt
     {
-        $this->at++;
-        $body = $this->body();
+        $body = $this->body('try', $this->keyword());
         $catches = [];
-        while ($this->eatWord('catch')) {
+        while ($this->isWord('catch')) {
+            $line = $this->keyword();
             $this->expect('(');
             $this->skipBalanced('(');
-            $catches[] = $this->body();
+            $catches[] = $this->body('catch', $line);
         }
-        $finally = $this->eatWord('finally') ? $this->body() : null;
+        $finally = $this->isWord('finally') ? $this->body('finally', $this->keyword()) : null;
 
         return $this->made(StmtKind::Try, ['body' => $body, 'catches' => $catches, 'finally' => $finally]);
     }
@@ -45,23 +45,24 @@ trait ControlFlow
     /** @throws Unparsed */
     private function ifStatement(): Stmt
     {
-        $this->at++;
+        $line = $this->keyword();
         $branches = [];
         $condition = $this->parenthesized();
-        $body = $this->controlBody(['elseif', 'else', 'endif']);
+        $body = $this->controlBody(['elseif', 'else', 'endif'], 'if', $line);
         $branches[] = [$condition, $body];
         $otherwise = null;
         while (true) {
             $elseIf = $this->isWord('else') && ($this->peekAt(1)?->isWord('if') ?? false);
-            if ($this->eatWord('elseif') || $elseIf) {
+            if ($this->isWord('elseif') || $elseIf) {
+                $line = $this->keyword();
                 if ($elseIf) {
-                    $this->at += 2;
+                    $this->at++;
                 }
                 $condition = $this->parenthesized();
-                $body = $this->controlBody(['elseif', 'else', 'endif']);
+                $body = $this->controlBody(['elseif', 'else', 'endif'], $elseIf ? 'else if' : 'elseif', $line);
                 $branches[] = [$condition, $body];
-            } elseif ($this->eatWord('else')) {
-                $otherwise = $this->controlBody(['endif']);
+            } elseif ($this->isWord('else')) {
+                $otherwise = $this->controlBody(['endif'], 'else', $this->keyword());
                 break;
             } else {
                 break;
@@ -77,7 +78,7 @@ trait ControlFlow
     /** @throws Unparsed */
     private function loopStatement(string $keyword): Stmt
     {
-        $this->at++;
+        $line = $this->keyword();
         $this->expect('(');
         $header = [];
         while (!$this->is(')')) {
@@ -93,7 +94,7 @@ trait ControlFlow
         } elseif ($keyword === 'while' && $this->eat(';')) {
             $body = [];
         } else {
-            $body = $this->controlBody([$end]);
+            $body = $this->controlBody([$end], $keyword, $line);
         }
         if ($this->eatWord($end)) {
             $this->endOfStatement();
@@ -137,5 +138,14 @@ trait ControlFlow
                 $body[] = $this->statement();
             }
         }
+    }
+
+    /** Reads a control structure's keyword, and gives the line it is on. */
+    private function keyword(): int
+    {
+        $token = $this->peek() ?? throw new Unparsed('unexpected end of file');
+        $this->at++;
+
+        return $token->line;
     }
 }

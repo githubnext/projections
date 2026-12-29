@@ -1,0 +1,3 @@
+database/schema/mysql-schema.sql:1: not applied (a statement of the schema dump Projections doesn't read): CREATE TABLE app . users ( CREATE TABLE users ( id int
+database/schema/mysql-schema.sql:3: not applied (a statement of the schema dump Projections doesn't read): ALTER TABLE app . users ADD PRIMARY KEY ? > ( id
+database/migrations/2024_01_01_000000_m0.php:1: not applied (the file declares no migration class with an up() method): 2024_01_01_000000_m0.php

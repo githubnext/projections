@@ -1,0 +1,1 @@
+inputs.dump isn't a file's path: set it to the schema dump to start from, such as database/schema/mysql-schema.sql. First: inputs.dump must be a nonempty string

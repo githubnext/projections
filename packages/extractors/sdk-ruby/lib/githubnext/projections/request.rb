@@ -150,7 +150,7 @@ module GitHubNext
         # A symbolic link is refused before the listing is read, so the refusal says why; Git objects refuse one when
         # read.
         Paths.resolve(repository_root, normalized, given: relative) unless objects
-        unless revision_index.first.key?(normalized)
+        unless revision_files.key?(normalized)
           raise ExtractorInputError.new(
             "#{normalized} is not a file of the examined revision (it doesn't exist, or Git ignores it)", relative
           )
@@ -199,22 +199,31 @@ module GitHubNext
       # (`../shared/config/routes.rb` from a nested project), but never the repository, which raises
       # `ExtractorInputError`. Links are never followed: a symbolic link (on Windows, a junction either) at any
       # component of the path, the path itself included, raises `ExtractorInputError`, as reading through it would; in
-      # Git objects, a link's entry is one. Within a declared scope, a path outside it raises `ExtractorInputError`, not
-      # absence. Whether it exists is read from the revision's own files, across the repository (what `files` lists
-      # before it narrows them to the project, with the declared build outputs). The project itself always exists. It
-      # records no anchor: `subject_found` records one an extractor checked with it.
+      # Git objects, a link's entry is one. A path whose parent is a file (where a later revision has a folder) is
+      # absent. Within a declared scope, a path outside it raises `ExtractorInputError`, not absence, unless a glob the
+      # definition declares (`repository.declaredScope`) holds it: the revision's files then lack it, so it is absent,
+      # as the Rust SDK's `Context::subject_exists` finds it. Whether it exists is read from the revision's own files,
+      # across the repository (what `files` lists before it narrows them to the project, with the declared build
+      # outputs). The project itself always exists. It records no anchor: `subject_found` records one an extractor
+      # checked with it.
       def exists?(relative)
         normalized = repository_path(relative)
         return true if normalized.empty? || normalized == project
 
-        within_scope(normalized, relative)
+        unless in_listed_scope?(normalized)
+          # One a glob the definition declares holds that the revision's files don't (a revision before it was added)
+          # is absent, as the Rust SDK's `subject_exists` finds it; one neither holds is an error, as reading it is.
+          declared = repository["declaredScope"]
+          return false if declared && ScopeGlob.within_declared?(declared, normalized)
+
+          within_scope(normalized, relative)
+        end
         if repository["mode"] == GIT_OBJECTS
           refuse_listed_links(normalized, relative)
-        else
-          Paths.resolve(repository_root, normalized, allow_missing: true, given: relative)
+        elsif !Paths.reachable?(repository_root, normalized, given: relative)
+          return false
         end
-        files, folders = revision_index
-        files.key?(normalized) || folders.key?(normalized)
+        revision_files.key?(normalized) || revision_folders.key?(normalized)
       end
 
       # Records `anchor`, an anchor of the subject the extractor checked itself (with rules `subject_exists?` and
@@ -429,16 +438,17 @@ module GitHubNext
         names + (outputs.is_a?(Array) ? outputs.grep(String) : [])
       end
 
-      # The revision's own files, repository-relative, and the folders holding them, each a key, indexed once.
-      def revision_index
-        @revision_index ||= begin
-          files = revision_names.to_h { |name| [Paths.normalize(name), true] }
-          folders = {}
-          files.each_key do |name|
-            parts = name.split("/")
-            (1...parts.length).each { |count| folders[parts.first(count).join("/")] = true }
-          end
-          [files, folders]
+      # The revision's own files, repository-relative, each a key, indexed once.
+      def revision_files
+        @revision_files ||= revision_names.to_h { |name| [Paths.normalize(name), true] }
+      end
+
+      # The folders holding the revision's own files, repository-relative, each a key, indexed once, when `exists?`
+      # first looks for one.
+      def revision_folders
+        @revision_folders ||= revision_files.each_key.with_object({}) do |name, folders|
+          parts = name.split("/")
+          (1...parts.length).each { |count| folders[parts.first(count).join("/")] = true }
         end
       end
 
@@ -454,17 +464,23 @@ module GitHubNext
       # Fails unless `normalized`, the repository-relative path of `relative`, is within the declared scope. A scope's
       # globs can list thousands of paths: indexed once, each read checks the path and its parents.
       def within_scope(normalized, relative)
+        return if in_listed_scope?(normalized)
+
+        raise ExtractorInputError.new(
+          "The extractor read #{normalized}, outside its declared scope (#{repository["scope"].join(', ')}); declare it in the " \
+          "definition's scope", relative
+        )
+      end
+
+      # Whether `normalized`, a repository-relative path, is within the declared scope as the runner listed it
+      # (`repository.scope`), or no scope is declared.
+      def in_listed_scope?(normalized)
         scope = repository["scope"]
-        return if scope.nil?
+        return true if scope.nil?
 
         @scope ||= scope.to_h { |entry| [entry.split("/").reject { |part| ["", "."].include?(part) }.join("/"), true] }
         parts = normalized.split("/")
-        return if (1..parts.length).any? { |end_at| @scope.key?(parts.first(end_at).join("/")) }
-
-        raise ExtractorInputError.new(
-          "The extractor read #{normalized}, outside its declared scope (#{scope.join(', ')}); declare it in the " \
-          "definition's scope", relative
-        )
+        (1..parts.length).any? { |end_at| @scope.key?(parts.first(end_at).join("/")) }
       end
 
       # The examined commit's Git objects, in `git-objects` mode (`repository.git`), opened once.

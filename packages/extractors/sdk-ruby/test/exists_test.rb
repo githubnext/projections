@@ -28,6 +28,17 @@ class ExistsTest < Minitest::Test
     Fixtures.request(@root, repository: {"project" => "web", **repository})
   end
 
+  # A request for the revision in `@root` as Git objects, its tree written from the files there.
+  def git_objects
+    environment = {"GIT_CONFIG_NOSYSTEM" => "1", "GIT_CONFIG_GLOBAL" => File::NULL}
+    _, status = Open3.capture2(environment, "git", "-C", @root, "init", "-q")
+    assert status.success?
+    Open3.capture2(environment, "git", "-C", @root, "add", "-A")
+    tree, = Open3.capture2(environment, "git", "-C", @root, "write-tree")
+    Fixtures.request(nil, repository: {"mode" => "git-objects", "root" => nil, "project" => "web",
+                                       "git" => {"directory" => File.join(@root, ".git"), "tree" => tree.strip}})
+  end
+
   # What `request` reports of its subject once the extractor answers no items.
   def subject(request)
     request.finish({"entities" => [], "relationships" => []}).to_h.slice("presence", "missingInputs")
@@ -57,6 +68,42 @@ class ExistsTest < Minitest::Test
                  "scope", error.message
   end
 
+  # A revision may have a file where a later one has a folder (`config` before `config/routes.rb`): a path under it is
+  # absent, on disk and in Git objects alike.
+  def test_a_path_under_a_file_is_absent
+    File.binwrite(File.join(@root, "shared/notes"), "notes\n")
+    nested = request
+    refute nested.exists?("config/routes.rb/more")
+    refute nested.exists?("../shared/notes/config/routes.rb")
+    objects = git_objects
+    refute objects.exists?("config/routes.rb/more")
+    refute objects.exists?("../shared/notes/config/routes.rb")
+  end
+
+  # Within an expanded scope, a path only a glob the definition declares holds is absent at a revision whose files
+  # lack it (a comparison's base before the file was added), as the Rust SDK's `subject_exists` finds it.
+  def test_a_path_only_a_declared_glob_holds_is_absent
+    declared = request("scope" => [".projections-scope-matches-nothing"], "declaredScope" => ["**/config/routes.rb"])
+    refute declared.exists?("../shared/config/routes.rb")
+    refute declared.exists?("config/routes.rb")
+    error = assert_raises(Projections::ExtractorInputError) { declared.exists?("../shared/config/gone.yml") }
+    assert_match(/outside its declared scope/, error.message)
+    # Reads stay within the expanded scope.
+    assert_raises(Projections::ExtractorInputError) { declared.read_text("config/routes.rb") }
+  end
+
+  # Reading a file indexes the revision's files alone; the folders holding them are indexed when `exists?` first looks
+  # for one.
+  def test_a_read_indexes_no_folders
+    nested = request
+    assert_equal "routes\n", nested.read_text("config/routes.rb")
+    refute nested.instance_variable_defined?(:@revision_folders)
+    assert nested.exists?("config/routes.rb")
+    refute nested.instance_variable_defined?(:@revision_folders)
+    assert nested.exists?("config")
+    assert nested.instance_variable_defined?(:@revision_folders)
+  end
+
   def test_a_link_at_any_component_is_never_followed
     skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
     # A link out of the checkout, beside the project, and one to a file in it.
@@ -76,13 +123,7 @@ class ExistsTest < Minitest::Test
     skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
     File.symlink("shared", File.join(@root, "linked"))
     File.symlink("routes.rb", File.join(@root, "web/config/alias.rb"))
-    environment = {"GIT_CONFIG_NOSYSTEM" => "1", "GIT_CONFIG_GLOBAL" => File::NULL}
-    _, status = Open3.capture2(environment, "git", "-C", @root, "init", "-q")
-    assert status.success?
-    Open3.capture2(environment, "git", "-C", @root, "add", "-A")
-    tree, = Open3.capture2(environment, "git", "-C", @root, "write-tree")
-    objects = Fixtures.request(nil, repository: {"mode" => "git-objects", "root" => nil, "project" => "web",
-                                                 "git" => {"directory" => File.join(@root, ".git"), "tree" => tree.strip}})
+    objects = git_objects
     assert objects.exists?("../shared/config/routes.rb")
     {"../linked/config/routes.rb" => "linked/config/routes.rb", "../linked" => "linked",
      "config/alias.rb" => "web/config/alias.rb"}.each do |path, normalized|

@@ -237,7 +237,11 @@ module GitHubNext
         raise TypeError, "An anchor is a string, not #{Messages.described(anchor)}" unless anchor.is_a?(String)
         raise TypeError, "Whether an anchor exists is true or false, not #{Messages.described(exists)}" unless [true, false].include?(exists)
 
-        @subject.record(anchor.sub(%r{\A(?:\./)+}, "").sub(%r{/+\z}, ""), exists)
+        recorded = anchor.sub(%r{\A(?:\./)+}, "")
+        # Its trailing `/`s, by a scan rather than a pattern, which would retry each run of them from every position.
+        ending = recorded.length
+        ending -= 1 while ending.positive? && recorded[ending - 1] == "/"
+        @subject.record(recorded[0, ending], exists)
         nil
       end
 

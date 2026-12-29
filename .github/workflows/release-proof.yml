@@ -97,6 +97,11 @@ jobs:
           # The Java programs' oldest JDK, 17, except on Windows on Arm, which Temurin publishes no 17 for: its 21 runs
           # them too.
           java-version: ${{ matrix.runner == 'windows-11-arm' && '21' || '17' }}
+      - uses: ruby/setup-ruby@v1.349.0
+        with:
+          # The Rails built-ins' oldest Ruby, 3.3, except on Windows on Arm, which RubyInstaller publishes no 3.3 for:
+          # its 3.4 runs them too.
+          ruby-version: ${{ matrix.runner == 'windows-11-arm' && '3.4' || '3.3' }}
       - name: Extract the executable under its gh name
         shell: bash
         run: |
@@ -120,7 +125,7 @@ jobs:
       - name: Prove the installed binary
         shell: bash
         env:
-          PROJECTIONS_PROOF_REQUIRE: dotnet,go,java,python,typescript
+          PROJECTIONS_PROOF_REQUIRE: dotnet,go,java,python,ruby,typescript
         run: |
           # The proof's TypeScript extraction uses this checkout's compiler package.
           npm ci --ignore-scripts --no-audit --no-fund

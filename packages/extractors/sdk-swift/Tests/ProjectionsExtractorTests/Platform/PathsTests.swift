@@ -83,6 +83,24 @@ import Testing
     }
 
     #if !os(Windows)
+        @Test func resolvesTheRootOnlyWhenItIsADirectory() throws {
+            let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: base) }
+            let directory = base.appendingPathComponent("directory").path
+            let file = base.appendingPathComponent("file").path
+            let link = base.appendingPathComponent("link").path
+            let dangling = base.appendingPathComponent("dangling").path
+            try FileManager.default.createDirectory(atPath: directory, withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: URL(fileURLWithPath: file))
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: directory)
+            try FileManager.default.createSymbolicLink(atPath: dangling, withDestinationPath: "gone")
+            let resolve = { (root: String) in try RepositoryPaths.resolve(root, ".", allowMissing: false, given: ".") }
+            #expect(try resolve(link) == link)
+            #expect(throws: ExtractorInputError.self) { try resolve(file) }
+            #expect(throws: ExtractorInputError.self) { try resolve(dangling) }
+        }
+
         @Test func neverReadsThroughASymlink() throws {
             let (request, root) = try revision(["real/a.txt"], listed: ["real/a.txt", "link/a.txt", "file-link"])
             defer { try? FileManager.default.removeItem(at: root) }

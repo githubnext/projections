@@ -71,7 +71,10 @@ import Testing
         ),
         (extraction([], [Presentation(field: "")]), "/presentation/0/field must be a nonblank data key"),
         // Missing inputs: their count, then each in turn, then that they are distinct.
-        (missing((0...256).map { "file\($0)" }), "/missingInputs must be an array of at most 256 paths"),
+        // The count comes first, before a blank entry.
+        (missing([" "] + (0..<256).map { "file\($0)" }), "/missingInputs must be an array of at most 256 paths"),
+        // Blank comes before length.
+        (missing([String(repeating: " ", count: 1025)]), "/missingInputs/0 must be a nonblank path"),
         (
             missing(["a", "a", "b\u{0}c"]),
             "/missingInputs/2 must be a path of at most 1024 characters without NULs"
@@ -98,6 +101,8 @@ import Testing
         extraction([Volatile(path: "/data/~0rows/*", tolerance: Tolerance(spread: "/data/sd", factor: 2))]),
         extraction([], [Presentation(kinds: ["service"], field: "display")]),
         extraction([Volatile(path: escaped(1024))]),
+        extraction([Volatile(path: "/data/")]),
+        extraction([Volatile(path: "/data//\u{E9}")]),
         extraction([Volatile(path: "/data/~0*", tolerance: Tolerance(spread: "/data/~0*"))]),
         extraction([Volatile(path: "/data/summary", generated: true, basis: "/data/basis")]),
         missing((0..<256).map { "file\($0)" }),

@@ -1,4 +1,4 @@
-//! A definition's catalogs (decision 0099): one language's words for a projection, in
+//! A definition's catalogs (decision 0115): one language's words for a projection, in
 //! `messages/<locale>.json` beside its `projection.json`, keyed by a JSON Pointer to the definition's own text (its
 //! title, description, nouns and field phrases) or by a message ID of the kit, a renderer or the host that it rewords
 //! for its own projection. The CLI checks them against the definition and records them with its extractions

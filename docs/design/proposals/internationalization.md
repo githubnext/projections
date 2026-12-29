@@ -336,11 +336,12 @@ contract and the protocol schema describe `messages`; an `init` with and without
 
 ### 3. Catalog files for definitions
 
-> Landed. The owner settled where a definition keeps its catalog: one file per
-> language beside it, as below, with `projection.json` unchanged. The CLI reads
-> them with the definition (folder layout only), checks them against it (unknown
-> pointers, nouns without `other`, text and nouns swapped, file names that
-> aren't locale tags), reports a bad one as an
+> Landed. Where a definition keeps its catalogs is
+> [0115](../../../.decisions/0115-definition-catalogs-are-files-beside-it.md):
+> one file per language beside it, as below, with `projection.json` unchanged.
+> The CLI reads them with the definition (folder layout only), checks them
+> against it (unknown pointers, nouns without `other`, text and nouns swapped,
+> file names that aren't locale tags), reports a bad one as an
 > [invalid definition](../../contracts/definitions.md#catalogs-a-definition-in-other-languages),
 > and records them as data in each extraction's `provenance.definitionCatalogs`,
 > outside the definition digest; hosts pass the after extraction's to the view.

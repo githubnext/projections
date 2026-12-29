@@ -317,3 +317,11 @@ test("the graph canvas's counts and a list's more say their digits as before, wi
   assert.equal(formatKitMessage('graph.labels-without-room', {count: 1234}), '1234 edge labels had no room: hover an edge for its kinds.')
   assert.equal(formatKitMessage('absent.more', {count: 1234}), '1234 more')
 })
+
+test('a translated count inside an English fallback is a word of its own language, isolated', async () => {
+  const messages = resolveKitMessages(undefined, {locale: 'ar', catalogs: {ar: {'fold.unchanged-kind': '{$kind} ({$count :integer})'}}})
+  const {kitMessageWord} = await import('../dist/messages.js')
+  const word = kitMessageWord('\u0623\u0644\u0641 (3)', messages, 'fold.unchanged-kind')
+  assert.equal(word.locale, 'ar')
+  assert.equal(formatKitMessage('fold.show', {label: word}, messages), 'Show \u2067\u0623\u0644\u0641 (3)\u2069')
+})

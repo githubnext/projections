@@ -476,10 +476,20 @@ export function formatHostMessageIn<Id extends HostMessageWithArguments>(
   args: HostMessageArguments[Id],
   messages: HostMessages = hostMessages,
 ): string {
-  // The built-in English: no override or catalog gave it (`resolveHostMessages`), and its source is the built-in one.
-  const builtIn = messageLocales.get(messages)?.[id] === undefined && messages[id] === hostMessages[id]
-  const formattedIn = locale !== undefined && builtIn ? locale : localeOf(messages, id)
+  // The built-in English (no override or catalog gave it) is formatted in the caller's locale.
+  const worded = hostMessageWordedIn(id, messages)
+  const formattedIn = worded ?? locale ?? hostMessagesLocale
   return formatMessage(messages[id], formattedIn, args)
+}
+
+/**
+ * The locale an override or a catalog worded `id` in (`resolveHostMessages`); undefined for the built-in English, whose
+ * pattern says its arguments in the viewer's language.
+ */
+export function hostMessageWordedIn(id: HostMessageId, messages: HostMessages = hostMessages): string | undefined {
+  const builtIn = messageLocales.get(messages)?.[id] === undefined && messages[id] === hostMessages[id]
+  if (builtIn) return undefined
+  else return localeOf(messages, id)
 }
 
 /**

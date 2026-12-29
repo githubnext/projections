@@ -24,7 +24,7 @@ module GitHubNext
                     table_factor
                   elsif dialect.mysql? && keyword("STRAIGHT_JOIN")
                     table_factor
-                    join_constraint(optional: true)
+                    join_constraint
                   else
                     natural = keyword("NATURAL")
                     join = JOINS.find { |words| keywords(*words) }
@@ -33,18 +33,18 @@ module GitHubNext
                       break
                     end
                     table_factor
-                    join_constraint(optional: natural)
+                    join_constraint unless natural
                   end
                 end
               end
 
-              def join_constraint(optional:)
+              # A join's `ON` or `USING`, or neither, as sqlparser reads one (MySQL's and SQLite's `a JOIN b`, a cross
+              # join); a `NATURAL` join takes none.
+              def join_constraint
                 if keyword("ON")
                   expr
                 elsif keyword("USING")
                   parenthesized_identifiers
-                elsif !optional
-                  fail!("expected ON or USING")
                 end
               end
 

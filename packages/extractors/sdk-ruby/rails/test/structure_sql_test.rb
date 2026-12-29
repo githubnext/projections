@@ -23,6 +23,18 @@ class StructureSqlTest < Minitest::Test
     end
   end
 
+  # A join without `ON` or `USING` reads, as sqlparser read it in every dialect, so the view stays; a `NATURAL` join
+  # with one doesn't, as it didn't.
+  def test_a_view_joining_without_a_constraint_is_read_as_sqlparser_read_it
+    tables = "CREATE TABLE public.a (\n    id integer\n);\nCREATE TABLE public.b (\n    id integer\n);\n"
+    ["JOIN b", "INNER JOIN b", "LEFT JOIN b", "JOIN b ON a.id = b.id"].each do |join|
+      assert entities("#{tables}CREATE VIEW public.v AS SELECT a.id FROM public.a #{join};\n").key?("view:/v"), join
+    end
+    refute entities("#{tables}CREATE VIEW public.v AS SELECT a.id FROM public.a NATURAL JOIN b ON a.id = b.id;\n").key?("view:/v")
+    mysql = "CREATE TABLE `a` (\n  `id` int NOT NULL\n) ENGINE=InnoDB;\nCREATE VIEW v AS SELECT a.id FROM a JOIN b;\n"
+    assert entities(mysql).key?("view:/v")
+  end
+
   def test_an_operand_right_after_a_geometric_operator_is_read_whole
     read = entities("CREATE TABLE public.plots (\n    area box,\n    CONSTRAINT right_of CHECK ((area &>'(1,1),(0,0)'::box))\n);\n")
 

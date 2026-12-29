@@ -10,6 +10,11 @@ class JsonTest < Minitest::Test
     assert_match(/\Aduplicate key "b"/, error.message)
   end
 
+  def test_json_that_isnt_utf8_is_refused_even_inside_a_string
+    assert_raises(Json::ParseError) { Json.parse("[\"\xFF\"]".b) }
+    assert_raises(GitHubNext::Projections::RequestError) { GitHubNext::Projections::Request.parse("{\"protocolVersion\": 0, \"x\": \"\xFF\"}".b) }
+  end
+
   def test_a_number_too_large_for_a_double_is_refused
     error = assert_raises(Json::ParseError) { Json.parse('{"value": [1e400]}') }
     assert_equal "JSON numbers are finite, not Infinity", error.message

@@ -19,6 +19,14 @@ class PipelineTest < Minitest::Test
     assert_equal %w[team/one a/two], pipeline.without("team/first").without("team/last").stages.map(&:name)
   end
 
+  def test_a_name_changed_after_the_pipeline_checked_it_never_renames_its_stage
+    name = +"a/one"
+    pipeline = Projections::Pipeline.new([stage(name), stage("a/two")])
+    name.replace("a/two")
+
+    assert_equal ["a/one", "a/two"], pipeline.stages.map(&:name)
+  end
+
   def test_a_stage_the_pipeline_lacks_or_has_twice_fails_before_any_runs
     pipeline = Projections::Pipeline.new([stage("a/one")])
 

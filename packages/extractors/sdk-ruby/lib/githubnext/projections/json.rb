@@ -35,6 +35,9 @@ module GitHubNext
       # The value the JSON `text` holds, its objects as hashes with string keys; a `ParseError` says why it isn't one,
       # such as a number too large for a double, which JSON's numbers, finite, never are.
       def parse(text)
+        # Ruby's parser keeps a string's bytes as they are, so JSON that isn't UTF-8 is refused before it reads it.
+        raise ParseError, "JSON text must be UTF-8" unless text.is_a?(String) && text.dup.force_encoding(Encoding::UTF_8).valid_encoding?
+
         finite(plain(::JSON.parse(text, **STRICT, allow_nan: false, max_nesting: false)))
       rescue ::JSON::ParserError, EncodingError => error
         raise ParseError, error.message

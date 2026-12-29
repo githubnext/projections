@@ -44,6 +44,11 @@ const ISOLATED: [&str; 2] = ["--disable=rubyopt,did_you_mean,error_highlight,syn
 /// The program never gets them, even granted: it runs only the SDK, its libraries and Ruby's own.
 const SCRUBBED: [&str; 6] = ["RUBYLIB", "RUBYOPT", "RUBYGEMS_GEMDEPS", "BUNDLE_GEMFILE", "GEM_HOME", "GEM_PATH"];
 
+/// The deepest a program's extraction may nest: a value as deep as serde_json reads one on its own (127 levels), such as
+/// a JSON default, inside the extraction's objects and arrays, with room to spare; read with the recursion limit off, so
+/// bounded here.
+const MAX_NESTING: usize = 192;
+
 /// A Ruby built-in: what [`run`] runs, and what its extraction must be.
 pub struct Program {
     /// The built-in's ID, which names its program, `cmd/<id>/main.rb`.
@@ -85,8 +90,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, error))?;
-    let mut value: Value =
-        serde_json::from_str(&output.stdout).with_context(|| format!("The {} program did not write an extraction", program.id))?;
+    let mut value = written(&output.stdout).with_context(|| format!("The {} program did not write an extraction", program.id))?;
     if let Some(object) = value.as_object_mut() {
         for warning in take_warnings(object) {
             cx.warn(warning);
@@ -96,6 +100,45 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let value = exported(value, program.schema)?;
     (program.validate)(&value)?;
     Ok(value)
+}
+
+/// The extraction a program wrote, `text`. A value in it may nest as deep as serde_json reads one on its own, as a Rust
+/// built-in read it (a JSON default, which `rails-schema` keeps as its literal past that), inside the extraction's own
+/// objects and arrays, so it is read past serde_json's recursion limit, within [`MAX_NESTING`].
+fn written(text: &str) -> Result<Value> {
+    use serde::Deserialize as _;
+
+    let nesting = nesting(text);
+    anyhow::ensure!(nesting <= MAX_NESTING, "its JSON nests {nesting} levels, more than {MAX_NESTING}");
+    let mut deserializer = serde_json::Deserializer::from_str(text);
+    deserializer.disable_recursion_limit();
+    let value = Value::deserialize(&mut deserializer)?;
+    deserializer.end()?;
+    Ok(value)
+}
+
+/// How deep the arrays and objects of the JSON `text` nest, read without parsing it.
+fn nesting(text: &str) -> usize {
+    let (mut depth, mut deepest, mut string, mut escaped) = (0usize, 0usize, false, false);
+    for byte in text.bytes() {
+        if string {
+            if escaped {
+                escaped = false;
+            } else if byte == b'\\' {
+                escaped = true;
+            } else if byte == b'"' {
+                string = false;
+            }
+        } else if byte == b'"' {
+            string = true;
+        } else if byte == b'[' || byte == b'{' {
+            depth += 1;
+            deepest = deepest.max(depth);
+        } else if byte == b']' || byte == b'}' {
+            depth = depth.saturating_sub(1);
+        }
+    }
+    deepest
 }
 
 /// The environment Ruby runs with: the extractor's, with the variables the definition grants, but [`SCRUBBED`].

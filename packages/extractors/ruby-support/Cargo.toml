@@ -10,7 +10,9 @@ rust-version.workspace = true
 anyhow = "1"
 projections-extractor-sdk = { path = "../sdk" }
 regex = "1"
-serde_json = { version = "1", features = ["float_roundtrip"] }
+serde = "1"
+# unbounded_depth: the program's extraction is read past serde_json's recursion limit, within its own (program.rs).
+serde_json = { version = "1", features = ["float_roundtrip", "unbounded_depth"] }
 
 [dev-dependencies]
 projections-extractor-sdk = { path = "../sdk", features = ["testing"] }

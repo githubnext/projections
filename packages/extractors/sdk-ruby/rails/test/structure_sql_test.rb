@@ -35,4 +35,16 @@ class StructureSqlTest < Minitest::Test
 
     assert_equal literal, read.fetch("column:table%3A%2Fplots/settings")["default"]
   end
+
+  # serde_json, which read a JSON default before, nests 127 levels at most: a deeper default is its literal.
+  def test_a_json_default_nested_past_serde_jsons_limit_is_its_literal
+    deepest = "#{'[' * 127}#{']' * 127}"
+    deeper = "#{'[' * 128}#{']' * 128}"
+    read = entities("CREATE TABLE public.plots (\n    a jsonb DEFAULT '#{deepest}'::jsonb,\n    b jsonb DEFAULT '#{deeper}'::jsonb\n);\n")
+
+    nested = read.fetch("column:table%3A%2Fplots/a")["default"]
+    126.times { nested = nested.fetch(0) }
+    assert_equal [], nested
+    assert_equal deeper, read.fetch("column:table%3A%2Fplots/b")["default"]
+  end
 end

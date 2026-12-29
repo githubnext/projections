@@ -134,10 +134,11 @@ module GitHubNext
 
             found = files.reject { |file| Files.ignored?(file) }.select { |file| Files.schema_file(file) }
             # A revision without any (before the application was added) has no tables. Schema files only ignored
-            # folders hold aren't the application's, so the subject is absent then too.
+            # folders hold aren't the application's, so the subject is absent then too: each discovery glob is a missing
+            # anchor, as one that matches none of the files found is, within a declared scope too.
             anchored do
               if found.empty?
-                Files::DISCOVERED.each { |pattern| @request.subject_exists?(pattern) }
+                Files::DISCOVERED.each { |pattern| @request.subject_found(pattern, false) }
               else
                 @request.subject_matches_any?(Files::DISCOVERED)
               end
@@ -156,10 +157,16 @@ module GitHubNext
             selected.select do |file|
               # A revision before the schema existed has no tables; a declared one the revision lacks is a missing
               # input even when another is there.
-              exists = anchored { @request.subject_exists?(file) }
+              exists = anchored { subject_path?(file) }
               missing_input(file) unless exists
               exists
             end
+          end
+
+          # Whether the subject's anchor `path`, a path an input names, exists, read lexically as the Rust SDK reads one
+          # (`db/./schema.rb` is `db/schema.rb`), and recorded as the input names it.
+          def subject_path?(path)
+            Schema.subject_path?(@request, path)
           end
 
           # Of the schema files found, the ones the application keeps: for a database with both `schema.rb` and

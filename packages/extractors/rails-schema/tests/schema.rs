@@ -735,3 +735,21 @@ fn a_structure_sql_enum_is_in_the_schema_its_identifiers_name() {
     let item = entities.values().find(|entity| entity["kind"] == "enum").unwrap();
     assert_eq!(item["data"]["namespace"], json!("billing"));
 }
+
+#[test]
+fn a_json_default_is_read_as_json_to_the_depth_serde_json_reads_and_kept_as_its_literal_past_it() {
+    let nested = |depth: usize| format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+    let extraction = from_sql(&format!(
+        "CREATE TABLE public.plots (\n    a jsonb DEFAULT '{}'::jsonb,\n    b jsonb DEFAULT '{}'::jsonb\n);\n",
+        nested(127),
+        nested(128)
+    ));
+    let entities = entities(&extraction);
+    // The program's extraction nests the deepest default inside its own objects and arrays, and is still read whole.
+    let mut deepest = &entities["column:table%3A%2Fplots/a"]["data"]["default"];
+    for _ in 0..126 {
+        deepest = &deepest[0];
+    }
+    assert_eq!(deepest, &json!([]));
+    assert_eq!(entities["column:table%3A%2Fplots/b"]["data"]["default"], json!(nested(128)));
+}

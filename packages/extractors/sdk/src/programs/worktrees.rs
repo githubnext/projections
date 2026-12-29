@@ -5,14 +5,14 @@ use std::path::{Path, PathBuf};
 
 /// The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too):
 /// the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its
-/// superproject's `.git/modules`), the one the common directory's `core.worktree` names (a submodule's own), and the
+/// superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), and the
 /// common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one).
 pub fn checkouts(git: &Path) -> Vec<PathBuf> {
     let common = super::common_directory(git);
     let mut found: Vec<PathBuf> = holding(git).into_iter().collect();
     found.extend(holding(&common).filter(|holder| !found.contains(holder)));
-    if let Some(worktree) = std::fs::read(common.join("config")).ok().as_deref().and_then(core_worktree) {
-        found.push(common.join(worktree));
+    if let Ok(config) = std::fs::read(common.join("config")) {
+        found.extend(core_worktrees(&config).into_iter().map(|worktree| common.join(worktree)));
     }
     if let Ok(entries) = std::fs::read_dir(common.join("worktrees")) {
         found.extend(entries.flatten().filter_map(|entry| {
@@ -35,9 +35,10 @@ fn holding(git: &Path) -> Option<PathBuf> {
         .map(Path::to_path_buf)
 }
 
-/// The `worktree` of the `[core]` section of a Git config's bytes, as Git writes it for a submodule.
-fn core_worktree(config: &[u8]) -> Option<PathBuf> {
-    let mut core = false;
+/// Every `worktree` of a Git config's `[core]` sections, as Git writes one for a submodule: Git takes the last, but each
+/// may name a checkout of the repository, so all are kept.
+fn core_worktrees(config: &[u8]) -> Vec<PathBuf> {
+    let (mut core, mut worktrees) = (false, Vec::new());
     for line in config.split(|byte| *byte == b'\n').map(<[u8]>::trim_ascii) {
         if let Some(header) = line.strip_prefix(b"[") {
             // The section's name runs to its `]`; a comment may follow.
@@ -47,10 +48,10 @@ fn core_worktree(config: &[u8]) -> Option<PathBuf> {
             && let Some((key, value)) = line.split(|byte| *byte == b'=').collect::<Vec<_>>().split_first()
             && key.trim_ascii().eq_ignore_ascii_case(b"worktree")
         {
-            return Some(super::path_from_bytes(&config_value(&value.join(&b'='))));
+            worktrees.push(super::path_from_bytes(&config_value(&value.join(&b'='))));
         }
     }
-    None
+    worktrees
 }
 
 /// A Git config value as Git reads it: double quotes removed, `\\`, `\"`, `\n`, `\t` and `\b` unescaped, ended by

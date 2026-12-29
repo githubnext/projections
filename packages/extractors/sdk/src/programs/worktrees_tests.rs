@@ -1,6 +1,6 @@
 //! How a Git directory's checkouts are read.
 
-use super::{checkouts, config_value};
+use super::{checkouts, config_value, core_worktrees};
 use std::fs;
 
 #[test]
@@ -70,4 +70,20 @@ fn a_worktrees_own_git_directory_has_every_checkout_of_its_repository() {
     for checkout in [&one, &two] {
         assert!(found.contains(checkout), "{} not in {found:?}", checkout.display());
     }
+}
+
+#[test]
+fn every_core_worktree_is_a_checkout_the_last_one_included() {
+    let config = "[core]\n\tworktree = ../old\n[remote \"origin\"]\n\tworktree = ../not-core\n[core]\n\tworktree = ../older\n\tworktree = ../current\n";
+    let named = ["../old", "../older", "../current"].map(std::path::PathBuf::from);
+    assert_eq!(core_worktrees(config.as_bytes()), named);
+    let scratch = tempfile::tempdir().unwrap();
+    let git = scratch.path().join("modules").join("child");
+    fs::create_dir_all(&git).unwrap();
+    fs::write(git.join("config"), config).unwrap();
+    let found = checkouts(&git);
+    for worktree in &named {
+        assert!(found.contains(&git.join(worktree)), "{} not in {found:?}", worktree.display());
+    }
+    assert!(!found.contains(&git.join("..").join("not-core")));
 }

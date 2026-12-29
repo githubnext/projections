@@ -164,8 +164,8 @@ fn executable(root: &Path, inputs: &Value) -> Option<PathBuf> {
         let path = Path::new(configured);
         (path.is_absolute() && path.is_file()).then(|| path.to_owned())?
     } else {
-        // Found as the runner finds a program it starts: on Windows, never in the checkout or a relative directory.
-        crate::runtime::spawned(configured, &std::env::var_os("PATH")?, &[root])?
+        // Found as the extractor starts it: on Windows, as an `.exe`, and never in the checkout or a relative directory.
+        super::lookup::built_in_program(configured, &std::env::var_os("PATH")?, root)?
     };
     let checkout = root.canonicalize().ok()?;
     let resolved = found.canonicalize().ok()?;

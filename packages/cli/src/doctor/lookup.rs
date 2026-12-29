@@ -46,6 +46,19 @@ pub(super) fn find_program(directory: &Path, checkout: &Path, program: &str) -> 
     search(directory, checkout, program, Path::is_file)
 }
 
+/// A bare `name` on the search path `path` as a built-in extractor's own runtime starts it, never in the checkout at `root`: on Windows,
+/// Rust's `Command` finds a bare name only as an `.exe`, so only `<name>.exe` counts there, not a `.com` or a batch file
+/// the runner's own search would take first ([`crate::runtime::spawned`]). A name with a directory or an extension is
+/// looked for as it is.
+pub(super) fn built_in_program(name: &str, path: &std::ffi::OsStr, root: &Path) -> Option<PathBuf> {
+    let name = if cfg!(windows) && crate::runtime::is_bare(name) {
+        format!("{name}.exe")
+    } else {
+        name.to_owned()
+    };
+    crate::runtime::spawned(&name, path, &[root])
+}
+
 /// `program` resolved as a process starts it: like [`find_program`], but only a file it may execute (on Unix, one with
 /// an execute bit set), as a launch skips any other on `PATH` and fails on a path to one.
 pub(super) fn find_executable(directory: &Path, checkout: &Path, program: &str) -> Option<PathBuf> {
@@ -96,4 +109,30 @@ fn search(root: &Path, checkout: &Path, program: &str, accept: fn(&Path) -> bool
             accept(&candidate).then_some(candidate)
         })
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[cfg(windows)]
+    #[test]
+    fn a_built_in_programs_bare_name_is_found_only_as_the_exe_it_starts() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (first, second, repository) = (
+            scratch.path().join("first"),
+            scratch.path().join("second"),
+            scratch.path().join("repository"),
+        );
+        for directory in [&first, &second, &repository] {
+            std::fs::create_dir_all(directory).unwrap();
+        }
+        // The runner's own search would take `dotnet.com` or `dotnet.cmd` first; the extractor starts `dotnet.exe`.
+        std::fs::write(first.join("dotnet.com"), "").unwrap();
+        std::fs::write(first.join("dotnet.cmd"), "").unwrap();
+        std::fs::write(second.join("dotnet.exe"), "").unwrap();
+        let path = std::env::join_paths([&first, &second]).unwrap();
+        assert_eq!(
+            super::built_in_program("dotnet", &path, &repository),
+            Some(second.join("dotnet.exe"))
+        );
+    }
 }

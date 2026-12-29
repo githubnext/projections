@@ -329,8 +329,8 @@ fn executable(root: &Path, inputs: &Value) -> Option<Result<PathBuf, String>> {
             .then(|| path.to_owned())
             .ok_or_else(|| format!("inputs.dotnet names {configured}, which doesn't exist"))
     } else {
-        // Found as the runner finds a program it starts: on Windows, never in the checkout or a relative directory.
-        crate::runtime::spawned(configured, &std::env::var_os("PATH")?, &[root]).ok_or_else(|| {
+        // Found as the extractor starts it: on Windows, as an `.exe`, and never in the checkout or a relative directory.
+        super::lookup::built_in_program(configured, &std::env::var_os("PATH")?, root).ok_or_else(|| {
             format!("{configured} isn't on PATH: .NET extractors build with the project's own .NET SDK, which Projections never installs")
         })
     };

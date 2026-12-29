@@ -18,6 +18,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.readStdin()', 'Request.read()'],
       elixir: ['Request.read_stdin!()', 'Request.read!()'],
       php: ['Request::readStdin()', 'Request::read()'],
+      ruby: ['Request.read', 'Request.parse'],
     },
   },
   {
@@ -31,6 +32,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.root()'],
       elixir: ['Request.root()'],
       php: ['Request::root()'],
+      ruby: ['Request#root'],
     },
   },
   {
@@ -44,6 +46,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.repositoryRoot()'],
       elixir: ['Request.repository_root()'],
       php: ['Request::repositoryRoot()'],
+      ruby: ['Request#repository_root'],
     },
   },
   {
@@ -57,6 +60,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.project()'],
       elixir: ['Request.project()'],
       php: ['Request::project()'],
+      ruby: ['Request#project'],
     },
   },
   {
@@ -70,6 +74,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.files()'],
       elixir: ['Request.files()'],
       php: ['Request::files()'],
+      ruby: ['Request#files'],
     },
   },
   {
@@ -83,6 +88,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.definition()'],
       elixir: ['Request.definition()'],
       php: ['Request::definition()'],
+      ruby: ['Request#definition'],
     },
   },
   {
@@ -96,6 +102,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.inputs()'],
       elixir: ['Request.inputs()'],
       php: ['Request::inputs()'],
+      ruby: ['Request#inputs'],
     },
   },
   {
@@ -109,6 +116,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.checkout()'],
       elixir: ['Request.checkout()'],
       php: ['Request::checkout()'],
+      ruby: ['Request#checkout'],
     },
   },
   {
@@ -122,6 +130,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.cacheDirectory()'],
       elixir: ['Request.cache_directory()'],
       php: ['Request::cacheDirectory()'],
+      ruby: ['Request#cache_directory'],
     },
   },
   {
@@ -135,6 +144,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.trusted()'],
       elixir: ['Request.trusted?()'],
       php: ['Request::trusted()'],
+      ruby: ['Request#trusted?'],
     },
   },
   {
@@ -148,6 +158,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.run()', 'ToolCommand'],
       elixir: ['Request.run()'],
       php: ['Request::run()'],
+      ruby: ['Request#run'],
     },
   },
   {
@@ -161,6 +172,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.subjectExists()'],
       elixir: ['Request.subject_exists?()'],
       php: ['Request::subjectExists()'],
+      ruby: ['Request#subject_exists?'],
     },
   },
   {
@@ -174,6 +186,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.subjectMatches()'],
       elixir: ['Request.subject_matches?()'],
       php: ['Request::subjectMatches()'],
+      ruby: ['Request#subject_matches?'],
     },
   },
   {
@@ -187,6 +200,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.finish()'],
       elixir: ['Request.finish()'],
       php: ['Request::finish()'],
+      ruby: ['Request#finish'],
     },
   },
   {
@@ -200,6 +214,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.finish()'],
       elixir: ['Request.finish()'],
       php: ['Request::finish()'],
+      ruby: ['Request#finish', 'Projections.normalize'],
     },
   },
   {
@@ -213,6 +228,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.write()'],
       elixir: ['Request.write()'],
       php: ['Request::write()'],
+      ruby: ['Request#write'],
     },
   },
   {
@@ -226,6 +242,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Extractor.run()'],
       elixir: ['Extractor.run()'],
       php: ['Extractor::run()'],
+      ruby: ['Projections.run'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
@@ -241,6 +258,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Presentation'],
       elixir: ['Presentation'],
       php: ['Presentation'],
+      ruby: ['Schema::Presentation'],
     },
   },
   {
@@ -254,6 +272,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Basis.of()'],
       elixir: ['Basis.new()'],
       php: ['Basis::of()'],
+      ruby: ['Projections.basis'],
     },
   },
   {
@@ -267,6 +286,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Basis.digest()'],
       elixir: ['Basis.digest()'],
       php: ['Basis::digest()'],
+      ruby: ['Projections.basis_digest'],
     },
   },
   {
@@ -280,6 +300,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Generations.read()'],
       elixir: ['Generations.read()'],
       php: ['Generations::read()'],
+      ruby: ['Generations.read'],
     },
   },
   {
@@ -293,6 +314,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Generations.generate()'],
       elixir: ['Generations.generate()'],
       php: ['Generations::generate()'],
+      ruby: ['Generations#generate'],
     },
   },
   {
@@ -306,6 +328,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['CanonicalJson.write()'],
       elixir: ['CanonicalJSON.encode!()'],
       php: ['CanonicalJson::encode()'],
+      ruby: ['Projections.canonical_json'],
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
@@ -320,6 +343,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Written'],
       elixir: ['Written'],
       php: ['Written'],
+      ruby: ['Written'],
     },
   },
   {
@@ -333,6 +357,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Written.text()'],
       elixir: ['Written.text()'],
       php: ['Written::text()'],
+      ruby: ['Written.text'],
     },
   },
   {
@@ -346,6 +371,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Pipeline'],
       elixir: ['Pipeline'],
       php: ['Pipeline'],
+      ruby: ['Pipeline'],
     },
   },
   {
@@ -359,6 +385,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Preservation.compose()'],
       elixir: ['Preservation.compose()'],
       php: ['Preservation::compose()'],
+      ruby: ['Testing.compose'],
     },
   },
   {
@@ -372,6 +399,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.warn()'],
       elixir: ['Request.warn()'],
       php: ['Request::warn()'],
+      ruby: ['Request#warn'],
     },
   },
   {
@@ -385,6 +413,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Diagnostic'],
       elixir: ['Diagnostic'],
       php: ['Diagnostic'],
+      ruby: ['Diagnostic'],
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
@@ -399,6 +428,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Extractor.log()'],
       elixir: ['Extractor.log()'],
       php: ['Extractor::log()'],
+      ruby: ['Projections.log'],
     },
   },
   {
@@ -412,6 +442,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Extractor.fail()'],
       elixir: ['Extractor.fail()'],
       php: ['Extractor::fail()'],
+      ruby: ['Projections.fail'],
     },
   },
   {
@@ -425,6 +456,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['ExtractorFailedException'],
       elixir: ['ExtractorFailedError'],
       php: ['ExtractorFailedException'],
+      ruby: ['ExtractorFailedError'],
     },
   },
   {
@@ -438,6 +470,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Request.estimateTokens()'],
       elixir: ['Request.estimate_tokens()'],
       php: ['Request::estimateTokens()'],
+      ruby: ['Request#estimate_tokens'],
     },
   },
   {
@@ -451,6 +484,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Tokens.estimate()'],
       elixir: ['Tokens.estimate()'],
       php: ['Tokens::estimate()'],
+      ruby: ['Projections.estimate_tokens'],
     },
   },
   {
@@ -464,6 +498,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       java: ['Tokens.ESTIMATORS'],
       elixir: ['Tokens.estimators()'],
       php: ['Tokens::estimators()'],
+      ruby: ['TOKEN_ESTIMATORS'],
     },
   },
 ]

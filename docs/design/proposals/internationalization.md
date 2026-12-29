@@ -1,7 +1,8 @@
 # Proposal: internationalization
 
 Status: **proposed.** The architecture is decided in
-[0095](../../../.decisions/0095-viewers-words-resolved-at-the-edge.md); this
+[0099](../../../.decisions/0099-catalogs-are-typed-data.md) (which superseded
+[0095](../../../.decisions/0095-viewers-words-resolved-at-the-edge.md)); this
 page designs the steps that follow
 [#1699](https://github.com/githubnext/projections/pull/1699), each a pull
 request that can be reviewed on its own. They are tracked in
@@ -12,23 +13,24 @@ beyond #1699 is implemented.
 kit's `DataTable` Change heading and its change words to be localizable. They
 are only the first of many: one pull request view mixes words from the kit, a
 renderer, the definition, the Engine and comparators, an extractor SDK and the
-host, some written by GitHub and some by a customer. Decision 0095 settles how
+host, some written by GitHub and some by a customer. Decision 0099 settles how
 all of them reach a viewer in the viewer's language. This page says what to
 build, in order.
 
 ## Settled decisions this touches
 
-- [0095](../../../.decisions/0095-viewers-words-resolved-at-the-edge.md): the
-  architecture. Viewers of rendered projections are the audience, and authors'
-  tooling stays English. Producers emit structured messages
-  `{id, args, English fallback}`, and the Engine and CLI never translate.
-  Messages are MessageFormat 2 (MF2), formatted by `messageformat` until
-  browsers ship `Intl.MessageFormat`. Catalogs are separate files in one format,
-  and a noun carries every grammatical form translation needs. A repository may
-  reword built-in English. Interactive views follow the browser's locale; shared
-  artifacts take a `locale` input and a `--locale` flag. English is the only
-  official language, with per-message fallback. Fonts and full right-to-left
-  layout are open. Every slice below stays within it.
+- [0099](../../../.decisions/0099-catalogs-are-typed-data.md): the architecture.
+  Viewers of rendered projections are the audience, and authors' tooling stays
+  English. Producers emit structured messages `{id, args, English fallback}`,
+  and the Engine and CLI never translate. Messages are MessageFormat 2 (MF2),
+  formatted by `messageformat` until browsers ship `Intl.MessageFormat`.
+  Catalogs are typed data passed by the host, typed by their English, an
+  override beats a catalog, and a noun carries every grammatical form
+  translation needs. A repository may reword built-in English. Interactive views
+  follow the browser's locale; shared artifacts take a `locale` input and a
+  `--locale` flag. English is the only official language, with per-message
+  fallback. Fonts and full right-to-left layout are open. Every slice below
+  stays within it.
 - [0012](../../../.decisions/0012-additive-schemas.md): every new field in a
   schema or the renderer protocol is additive, and the English text stays
   required beside it.
@@ -90,7 +92,7 @@ Each slice is one pull request, or a short stack. Slices 1 and 2 come first; 3,
 
 ```mermaid
 flowchart LR
-  s1[1 MF2 in the kit] --> s2[2 Catalog files and resolution]
+  s1[1 MF2 in the kit] --> s2[2 Catalogs and resolution]
   s2 --> s3[3 Definition catalogs]
   s2 --> s4[4 Structured messages]
   s2 --> s5[5 Locale input and flag]
@@ -126,19 +128,26 @@ MF2 messages in `kitMessages`, each a whole sentence.
   Until slice 3 gives nouns more forms, a noun's `{singular, plural}` maps to
   CLDR's `one` and `other`, in every case.
 - A status joined from several parts (0076) is joined by a message
-  (`status.joined`). Its English keeps today's text exactly: sentence case, and
-  no serial comma (`Moved, minor upgrade and superseded`), so it doesn't use
-  `Intl.ListFormat('en')`, which adds one. Another language's message may format
-  the list with `Intl.ListFormat` for its own punctuation, and keeps each part's
-  own case, since lower-casing every part after the first is English's rule
-  (German capitalizes nouns).
+  (`status.joined`), with `:kit:list` (`Intl.ListFormat`) and `:kit:case` (see
+  [functions](#functions)). Its English keeps today's text exactly: sentence
+  case, and no serial comma (`Moved, minor upgrade and superseded`), so it
+  passes `serial=false`, since `Intl.ListFormat('en')` adds one, and
+  `:kit:case style=sentence`. Another language's message joins the list with its
+  own punctuation, and leaves `:kit:case` out to keep each part's own case,
+  since lower-casing every part after the first is English's rule (German
+  capitalizes nouns).
 - `MountOptions.messages` takes MF2 for the messages with arguments. A
-  replacement whose arguments differ from the English is an error in development
-  and falls back to the English in production.
+  replacement whose arguments differ from the English, or that isn't MF2, is
+  reported as an error (on the console, and by `kitMessageProblems` for a
+  renderer's own tests) and falls back to the English.
 
-Formatting wraps each argument in Unicode's first-strong isolate characters
-(U+2068 and U+2069), so a right-to-left label can't reorder the sentence around
-it. Snapshot and text checks expect them.
+Formatting wraps each argument that is data (a label, a path) in Unicode's
+first-strong isolate characters (U+2068 and U+2069), so a right-to-left label
+can't reorder the sentence around it. Snapshot and text checks expect them.
+Words of the message's own language aren't data, so a noun, a list or a number
+takes the direction of its locale and isn't isolated in a message of the same
+direction: in English, a fold's label keeps its length, which the graph's cards
+are sized by.
 
 A sketch of a fold's message, in English and then in French, whose adjective
 agrees with the noun's gender:
@@ -174,49 +183,57 @@ it once per renderer unless it is shared, as the fonts were
 already parsed into MF2's data model (slice 2) would let a renderer skip the
 parser.
 
-### 2. Catalog files and resolution
+### 2. Catalogs and resolution
 
 One catalog format for every owner, a resolver that falls back to English per
 message, and a protocol field that brings a renderer its resolved messages.
 
-**The format.** A catalog is a JSON file per locale, `messages/<locale>.json`,
-whose keys are message IDs and whose values are MF2 messages, except for nouns
-([slice 3](#3-catalog-files-for-definitions)). The English catalog is the
-default, and `<locale>` is a BCP 47 tag.
+**The format** ([0099](../../../.decisions/0099-catalogs-are-typed-data.md)). A
+catalog is typed data: one language's messages by ID, each MF2, whose type comes
+from its owner's English catalog (`kitMessages`, `hostMessages`, a renderer's
+`defineMessages`), so an ID the English doesn't have fails to type-check, and
+fails to mount for a plain JavaScript caller. Languages are passed as data, a
+map from a BCP 47 locale to a catalog (`MountOptions.catalogs` for a renderer):
+there is no run-time loading, real or virtual. An owner's own languages are
+TypeScript modules beside its English (`messages.fr.ts`), which its build
+imports, with notes for translators as doc comments, and a page exported with
+`--html` embeds only the catalogs it is given.
 
-```json
-{
-  "status.added": "Hinzugefügt",
-  "table.change-heading": "Änderung",
-  "graph.label": ".input {$count :integer}\n.match $count\none {{Graph, {$count} Entität}}\n* {{Graph, {$count} Entitäten}}"
+```ts
+// messages.de.ts, beside the kit's English
+export const de: KitCatalog = {
+  'status.added': 'Hinzugefügt',
+  'table.change-heading': 'Änderung',
+  /** Entität, Entitäten: the graph's word for an item. */
+  'graph.label': '.input {$count :integer}\n.match $count\none {{Graph, {$count} Entität}}\n* {{Graph, {$count} Entitäten}}',
 }
 ```
 
-JSON keeps the format one that every translation tool reads. If the
-[MF2 resource format](https://github.com/messageformat/messageformat/blob/main/mf2/resource/README.md)
-settles and translation tools read it, a later slice may accept it as well.
+JSON or XLIFF exist only at the edge: a later script may export catalogs to a
+translation service and import its work back, never as the run-time contract.
 
 **Owners and where their catalogs are.**
 
 <!-- prettier-ignore -->
 | Owner | Its catalogs | Its IDs |
 |---|---|---|
-| The kit | In the kit's package; its English is `kitMessages` | `status.added` |
-| A renderer | In its source, built into its bundle by its own build | Its own, and the kit's it replaces |
+| The kit | Modules beside `kitMessages`, its English, in the kit's package | `status.added` |
+| A renderer | Modules beside its English (`defineMessages`), which its build imports and mounts as `MountOptions.catalogs` | Its own, and the kit's it replaces |
 | A producer (Engine, comparators, SDKs) | In a browser-safe package the hosts read ([slice 4](#4-structured-messages-from-the-engine-cli-and-sdks)) | `rules.never.direct` |
-| The host | In host core | `summary.toggle` |
+| The host | Modules beside `hostMessages`, in host core | `summary.toggle` |
 | A definition | `messages/<locale>.json` beside `projection.json` | Its field paths, and any other owner's ID it rewords |
 | The repository | See [open questions](#open-questions) | Any owner's ID |
 
-**Resolution.** For each message, resolution walks the locale's fallback chain
-(`pt-BR`, then `pt`, then `en`), and takes the message from the first locale
-that has it in any catalog; within that locale, the most specific owner wins:
-repository, then definition, then renderer, then the message's own owner. So a
-repository that rewords "Change" as "Delta" in `en` changes what English readers
-see, while a German reader still gets the kit's German. A resolved message keeps
-the locale it was found in, and is formatted in that locale (its plurals, its
-nouns' forms and its numbers), so a fallback reads as correct English rather
-than English words under another language's rules.
+**Resolution.** An override of one message (`MountOptions.messages`) beats every
+catalog, message by message. Otherwise, for each message, resolution walks the
+locale's fallback chain (`pt-BR`, then `pt`, then `en`), and takes the message
+from the first locale that has it in any catalog; within that locale, the most
+specific owner wins: repository, then definition, then renderer, then the
+message's own owner. So a repository that rewords "Change" as "Delta" in `en`
+changes what English readers see, while a German reader still gets the kit's
+German. A resolved message keeps the locale it was found in, and is formatted in
+that locale (its plurals, its nouns' forms and its numbers), so a fallback reads
+as correct English rather than English words under another language's rules.
 
 - The resolver lives in the renderer SDK, below both the kit and host core
   (0008), and negotiates locales with `Intl.Locale` and the chain above, nothing
@@ -239,9 +256,10 @@ it can read, with the same rule:
   chain, the definition's and the repository's entries for kit and renderer IDs.
 - The kit, inside the frame, finishes the resolution: for each message, it walks
   the same chain, and at each locale takes the repository's entry, then the
-  definition's, then the renderer's bundled catalog (`MountOptions.messages`),
-  then the kit's own. A renderer override is never erased by a kit default the
-  host sent, because the host never sends kit defaults.
+  definition's, then the renderer's catalogs (`MountOptions.catalogs`), then the
+  kit's own, after the renderer's overrides (`MountOptions.messages`). A
+  renderer override is never erased by a kit default the host sent, because the
+  host never sends kit defaults.
 
 **Delivery to a renderer.** `init` and `environment` gain an optional
 `messages`: the frame's locale chain, and for each locale in it the definition's
@@ -318,6 +336,11 @@ contract and the protocol schema describe `messages`; an `init` with and without
 
 ### 3. Catalog files for definitions
 
+> Revisit before this slice starts: catalogs are typed data, not files read at
+> run time ([0099](../../../.decisions/0099-catalogs-are-typed-data.md)). How a
+> definition, which a repository writes as data, brings its words under that
+> rule is decided with this slice.
+
 A definition's text is worded by catalog files beside it,
 `.github/projections/<id>/messages/<locale>.json`, keyed by field path. A path
 is a JSON Pointer (RFC 6901) into the definition, so a kind or field whose name
@@ -388,10 +411,11 @@ English: an ID and its arguments.
   comment, a comparison's notes (such as a changed extractor configuration), and
   an extractor's failure summary, whose arguments are only what 0034 already
   lets a summary say. The CLI's own terminal output stays English.
-- **Producer catalogs.** Each producer's English catalog, in MF2, is a JSON file
-  that both its Rust tests and the hosts read. A test formats every English
-  message with sample arguments and compares it with Rust's fallback, so the two
-  can't drift.
+- **Producer catalogs.** Each producer's English catalog, in MF2, is data that
+  both its Rust tests and the hosts read, typed for the hosts as every catalog
+  is ([0099](../../../.decisions/0099-catalogs-are-typed-data.md)). A test
+  formats every English message with sample arguments and compares it with
+  Rust's fallback, so the two can't drift.
 - **A rule's own message.** A `message` a team writes as a CEL expression is the
   team's own words, and this slice leaves it English. A rule lives in
   `rules.yaml`, not in the definition, so slice 3's pointers into
@@ -456,9 +480,37 @@ catalogs (its definitions and custom renderers), the CLI offers the same check.
 error; a mismatched argument is an error; a pseudo-locale generated from the
 English is complete.
 
+## Functions
+
+A message's grammar is the translator's: its text, its punctuation, its
+parentheticals and its word order are message text, which each language writes
+its own way. A function exists only for something that varies by language and
+that `Intl` or a noun's grammatical forms already know, so a translator never
+spells out by hand what the platform knows, and no function hides a language's
+choices behind English ones.
+
+<!-- prettier-ignore -->
+| Function | What it does | Built on |
+|---|---|---|
+| `:integer`, `:number` with `.match` | Plurals: a variant per CLDR plural category (`one`, `few`, `many`, `other`) | MF2 built-ins, `Intl.PluralRules` |
+| `:number` options | Compact numbers (`notation=compact`), percentages (`style=percent`) and sizes (`style=unit unit=kilobyte`) | MF2 built-ins, `Intl.NumberFormat` |
+| `:kit:noun` | A noun's form for a count (`count=$count`), and its `case` and `variant` once nouns carry them (slice 3); without a count, its form for one | The noun's forms, `Intl.PluralRules` of the noun's locale |
+| `:kit:gender` | Selects on a noun's grammatical gender | The noun's forms |
+| `:kit:trait` | Selects on any other property a noun's grammar has (`name=animacy`) | The noun's forms |
+| `:kit:list` | Joins a list as the language does: `type` and `style` as `Intl.ListFormat`'s, and `serial=false` for English's `a, b and c` | `Intl.ListFormat` |
+| `:kit:case` | The case a word, or each word of a list, starts with: `style=lower` (acronyms kept), `upper` (a noun that starts a sentence) or `sentence` (the first as it is, the rest lower); a language that keeps each word's case leaves it out | `toLocaleLowerCase`, `toLocaleUpperCase` |
+| `:kit:quote` | The locale's quotation marks around a title, once a message that quotes one (`no-changes.title`) needs them | `Intl.Locale` and CLDR's delimiters |
+
+A thin `:kit:` wrapper around `:number` is added only if the kit's own rounding
+needs one. An identifier inside a message's text is MF2 markup
+(`{#code}…{/code}`), which a component draws as an element, never a function; a
+list of them, such as the files an absent revision misses, is a `:kit:list`
+whose items are the elements a component draws. The kit, its renderers and the
+host format with these functions and no others.
+
 ## Open questions
 
-These are open within 0095; none reopens it.
+These are open within 0099; none reopens it.
 
 - **Where a repository's own overrides live** before a repository-level
   configuration exists. `.github/projections/messages/` would collide with a
@@ -477,7 +529,7 @@ These are open within 0095; none reopens it.
 - **Layout under longer words.** A pseudo-locale and a right-to-left run of the
   renderer harness's layout checks, and measuring words by their font rather
   than counting characters for status cells and graph cards.
-- **Fonts and right-to-left layout** stay open in 0095: system fonts for
+- **Fonts and right-to-left layout** stay open in 0099: system fonts for
   non-Latin scripts for now, and CSS logical properties (decision 0094, in
   progress) as the base for right-to-left.
 

@@ -14,8 +14,8 @@ for how a team references them.
 > `.sha256` checksum and the release's attestation, and teams add them as a
 > local folder source. The CLI keeps bundling the .NET extractors until the
 > packages publish
-> ([0036](../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)), so
-> no definition changes yet.
+> ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
+> so no definition changes yet.
 
 ## The packages
 
@@ -30,6 +30,7 @@ with the metadata `Directory.Build.props` gives them all and its own
 | `GitHubNext.Projections.Extractors.DotnetServices` | `dotnet-di`'s library, with the prebuilt .NET helper it runs, copied beside a consumer's build |
 | `GitHubNext.Projections.Extractors.EfCore`         | `efcore-schema`'s library, with the same helper                                                |
 | `GitHubNext.Projections.Extractors.PublicApi`      | `dotnet-public-api`'s library, with the same helper                                            |
+| `GitHubNext.Projections.Extractors.Aspire`         | `aspire-app-model`'s library, which reads an AppHost's C# itself, with no helper               |
 
 Every package has the release version, in lockstep with the CLI: `<Version>` in
 `Directory.Build.props`, which `npm run tools -- version <version>` writes and
@@ -170,5 +171,5 @@ owner's, once.
 Once the packages are on NuGet.org, the CLI's interim bridges can go and
 definitions can name the packages teams reference, each in a change the owner
 approves
-([0036](../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)):
+([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
 [turning on registry publishing](registry-publishing.md) is the checklist.

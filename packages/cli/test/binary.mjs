@@ -31,7 +31,7 @@ for (const name of required) {
   if (!['dotnet', 'go', 'java', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
 }
 
-/** The oldest JDK spring-di's program runs on: the Java SDK's floor. */
+/** The oldest Java the Java built-ins' programs run on: the Java SDK's floor. */
 const JAVA_FLOOR = 17
 
 /**
@@ -310,13 +310,14 @@ try {
     proved.python = true
   }
 
-  // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build; and
-  // the Java starter, run with the embedded Java extractor SDK.
+  // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build;
+  // jpa-schema's, run with the machine's Java and no trust, which maps an entity; and the Java starter, run with the
+  // embedded Java extractor SDK.
   const javaDirectory = await toolDirectory('java')
   const javaRelease = javaDirectory && javaFeature(javaDirectory)
   if (!javaDirectory) skip('java', 'java is not on PATH')
   else if (!javaRelease) skip('java', `${path.join(javaDirectory, 'java')} doesn't run`)
-  else if (javaRelease < JAVA_FLOOR) skip('java', `java is ${javaRelease}, and spring-di needs a JDK ${JAVA_FLOOR} or newer`)
+  else if (javaRelease < JAVA_FLOOR) skip('java', `java is ${javaRelease}, and the Java built-ins need Java ${JAVA_FLOOR} or newer`)
   else {
     await mkdir(path.join(repo, 'spring'), {recursive: true})
     await writeFile(path.join(repo, 'spring/README.md'), '# Not a build\n')
@@ -329,6 +330,23 @@ try {
     const result = run(['show', '-p', 'spring', '--trust', '--json'], {status: 1, extra: [javaDirectory]})
     assert.match(result.stderr, /No Gradle or Maven build was found in the project directory/u)
     assert.ok(existsSync(path.join(await cached(), 'java-programs/projections-spring-di.jar')))
+    await mkdir(path.join(repo, 'jpa'), {recursive: true})
+    await writeFile(
+      path.join(repo, 'jpa/Order.java'),
+      'import jakarta.persistence.*;\n@Entity @Table(name = "orders") class Order { @Id Long id; }\n',
+    )
+    await mkdir(path.join(repo, '.github/projections/jpa'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/jpa/projection.json'),
+      JSON.stringify({id: 'jpa', renderer: 'database', extractor: 'jpa-schema', inputs: {sources: ['jpa']}}),
+    )
+    commit('JPA')
+    const schema = json(['show', '-p', 'jpa', '--json'], {extra: [javaDirectory]})
+    assert.ok(
+      schema.extraction.entities.some(entity => entity.id === 'table:/orders'),
+      JSON.stringify(schema.extraction.entities),
+    )
+    assert.ok(existsSync(path.join(await cached(), 'java-programs/projections-jpa-schema.jar')))
     // The Java starter: Java's source launcher runs Extract.java with the embedded SDK's jar on its class path.
     run(['init', 'java-starter', '--language', 'java', '--no-skill'], {extra: [javaDirectory]})
     commit('Java starter')
@@ -449,6 +467,36 @@ try {
         'Projections.Dotnet.dll',
         'Projections.Dotnet.runtimeconfig.json',
       ])
+      // aspire-app-model's program reads an AppHost's C# as text, so it runs without --trust, on the runtime alone.
+      await mkdir(path.join(repo, 'aspire/Shop.AppHost'), {recursive: true})
+      await writeFile(path.join(repo, 'aspire/Shop.AppHost/Shop.AppHost.csproj'), '<Project Sdk="Aspire.AppHost.Sdk/13.0.0" />\n')
+      await writeFile(
+        path.join(repo, 'aspire/Shop.AppHost/AppHost.cs'),
+        'var builder = DistributedApplication.CreateBuilder(args);\nvar cache = builder.AddRedis("cache");\nbuilder.AddContainer("api", "shop/api").WithReference(cache);\nbuilder.Build().Run();\n',
+      )
+      await mkdir(path.join(repo, '.github/projections/aspire'), {recursive: true})
+      await writeFile(
+        path.join(repo, '.github/projections/aspire/projection.json'),
+        JSON.stringify({id: 'aspire', renderer: 'architecture', extractor: 'aspire-app-model', inputs: {include: ['aspire/**']}}),
+      )
+      commit('Aspire')
+      const aspire = spawnSync(binary, ['show', '-p', 'aspire', '--json'], {
+        cwd: repo,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        env: dotnetEnvironment,
+      })
+      assert.equal(aspire.status, 0, aspire.stderr)
+      const appModel = JSON.parse(aspire.stdout).extraction
+      assert.ok(
+        appModel.relationships.some(
+          relationship =>
+            relationship.kind === 'references' &&
+            relationship.from === 'aspire/Shop.AppHost:api' &&
+            relationship.to === 'aspire/Shop.AppHost:cache',
+        ),
+        JSON.stringify(appModel.relationships),
+      )
       proved.dotnet = true
     }
   }

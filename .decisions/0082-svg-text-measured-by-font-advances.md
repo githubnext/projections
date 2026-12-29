@@ -71,8 +71,10 @@ every worker, and would make a picture's layout depend on when it was taken.
 - A script generates the table from the vendored fonts, `tools fix` regenerates
   it and a check fails when it is out of date. `fontkit` is a build-time
   dependency only, never shipped (0006).
-- The generator shapes with the same features the browser applies (`kern`,
-  `liga`, `calt` and the rest the fonts keep, and `tnum`). A substitution that
+- The generator shapes with the features a browser applies by default (`kern`,
+  `liga`, `calt`, `ccmp`, `locl`, `mark`, `mkmk`, `rlig`), and a separate table
+  with `tnum` for text set `tabular-nums`; optional features the fonts keep that
+  no SVG text asks for (`case`, `pnum`) get no table. A substitution that
   changes a width (Projector Sans's `fi`, `tt` and other ligatures) is in the
   table as a sequence with its ligature glyph's advance, which the measure
   applies before summing. A test compares the table's widths with full shaping
@@ -85,9 +87,10 @@ every worker, and would make a picture's layout depend on when it was taken.
   override (the GitHub and Copilot canvas themes set their own) changes HTML
   only.
 - Where a label has characters the bundled fonts lack (CJK, Thai, emoji), the
-  kit loads the fonts that draw them and measures those characters in them
-  before it lays the picture out, so it lays out once. Only where nothing can
-  measure them (no canvas, in Node) do they take a fixed fallback width.
+  kit loads the fonts that draw them and measures each grapheme cluster holding
+  them whole in those fonts before it lays the picture out, so it lays out once.
+  Only where nothing can measure them (no canvas, in Node) do they take a fixed
+  fallback width.
 - The renderer checks measure the text the browser drew, not the table, so a
   mismatch between the two (a feature the table missed, a fallback font) is
   caught. HTML's measures don't reach SVG labels, so a check of drawn SVG text

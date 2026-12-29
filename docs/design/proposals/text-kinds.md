@@ -145,13 +145,25 @@ type TextKind = 'prose' | 'name' | 'path' | 'pattern' | 'hash'
 // Where `text` may break, each opportunity with its level (1 is most preferred).
 function textKindBreaks(text: string, kind: TextKind): Map<number, number>
 
+// A run of a label and its kind (a `LabelText` run, a label run on a card).
+interface KindRun {
+  text: string
+  kind: TextKind
+}
+
 // The one line rule: lines at most `room` wide. `measure` is given a range of `text` by
 // its offsets, so text of mixed runs (a label's sans and mono, `labelRunLines`) measures
 // each range in its own run's font, and any text a cut inserts (an ellipsis) before or
 // after it, in the font of the run it adjoins and kerned against it, so a cut line is
-// measured as it is drawn.
+// measured as it is drawn. For runs, `kind` is the kind of text given as a string
+// and is ignored, and offsets count across all the runs' text.
+// Text of several runs, each its own kind, is given as `KindRun`s: each run's
+// opportunities come from its own kind, and a run boundary is an opportunity of the
+// preference the more permissive of the two runs gives a space (level 1 for prose,
+// a name or a path; a pattern or a hash on either side adds none). A cut keeps each
+// run's own rule: a hash run is cut in its middle, any other where the line ends.
 function textKindLines(
-  text: string,
+  text: string | readonly KindRun[],
   kind: TextKind,
   room: number,
   measure: (start: number, end: number, inserted?: {before?: string; after?: string}) => number,
@@ -230,11 +242,14 @@ measures with a generated table instead of counting characters:
   and writes each glyph's advance and every kerning pair, in thousandths of an
   em, to a generated module beside the fonts: at every weight the tokens define
   (400, 500, 600 and 700; `.node-kind` draws at 500) and for each feature set
-  the kit's SVG text is drawn with. The fonts' own features are on by default
-  (`kern`, `liga`, `calt` and the rest `fonts.py` keeps, their stylistic sets
-  frozen into the default glyphs), and `tabular-nums` (`tnum`, a card's detail)
-  gets a table of its own. Substitutions that change a width are in the table
-  too: Projector Sans's ligatures (`ff`, `fi`, `fl`, `fy`, `ti`, `tt`) as
+  the kit's SVG text is drawn with. The default table has only the features a
+  browser turns on by default (`kern`, `liga`, `calt`, `ccmp`, `locl`, `mark`,
+  `mkmk`, `rlig`, with the stylistic sets frozen into the default glyphs).
+  `fonts.py` also keeps optional features a browser applies only when CSS asks:
+  `tnum` (`tabular-nums`, a card's detail) gets a table of its own, and `case`
+  and `pnum`, which no kit SVG text asks for, get none. SVG text that sets one
+  without a table fails a check. Substitutions that change a width are in the
+  table too: Projector Sans's ligatures (`ff`, `fi`, `fl`, `fy`, `ti`, `tt`) as
   sequences with their ligature glyph's advance and the kerning either side of
   it; Projector Mono's `calt` and `liga` change no width. `tools fix`
   regenerates it; a check fails when it is stale.
@@ -252,9 +267,12 @@ measures with a generated table instead of counting characters:
 - Characters the bundled fonts don't have (CJK, Thai, emoji: `fonts.py` keeps
   Latin and the punctuation and symbols the product draws) are drawn in the
   system's fallback font, whose widths no table can know. Before a picture is
-  laid out, the kit finds them in its labels, waits for the fonts that draw them
-  (`document.fonts.load` with those characters), and measures each run of them
-  on a canvas in the SVG text's own font stack. The layout then runs once with
+  laid out, the kit finds the grapheme clusters that hold any of them
+  (`Intl.Segmenter`), waits for the fonts that draw them (`document.fonts.load`
+  with those clusters), and measures each run of whole clusters on a canvas in
+  the SVG text's own font stack. A cluster is measured whole, the characters the
+  bundled fonts do have inside it included (the `1` of the keycap `1️⃣`), and
+  none of them is counted again from the table. The layout then runs once with
   those widths, so nothing is drawn twice. Where nothing can measure them (Node
   tests, a worker without `OffscreenCanvas`), each takes a fallback width by its
   class: 1.25 em for a wide character (East Asian Wide or Fullwidth, or an emoji

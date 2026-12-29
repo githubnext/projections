@@ -377,13 +377,16 @@ try {
       path.join(repo, '.github/projections/rails-routes/projection.json'),
       JSON.stringify({id: 'rails-routes', renderer: 'api', extractor: 'rails-routes', inputs: {routes: 'rails/config/routes.rb'}}),
     )
-    commit('Rails')
-    const rails = json(['show', '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    const rails = commit('Rails')
+    // The commit, not the working tree, so each program reads it from Git objects through the embedded SDK.
+    const schema = json(['show', rails, '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    assert.equal(schema.provenance.execution.source, 'local-git-objects')
     assert.ok(
-      rails.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
-      JSON.stringify(rails.extraction.entities),
+      schema.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
+      JSON.stringify(schema.extraction.entities),
     )
-    const routes = json(['show', '-p', 'rails-routes', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    const routes = json(['show', rails, '-p', 'rails-routes', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    assert.equal(routes.provenance.execution.source, 'local-git-objects')
     assert.ok(
       routes.extraction.entities.some(entity => entity.id === 'route:rails:/users/:id GET'),
       JSON.stringify(routes.extraction.entities),

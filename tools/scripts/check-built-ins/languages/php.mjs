@@ -4,6 +4,7 @@
 // and runs their composition. A conformance test is a test class of the library's own runner (a public `test…` method),
 // in another namespace than its library's. Interim, as the bridge that runs a PHP built-in is
 // (.decisions/0102-built-ins-bundled-until-their-package-publishes.md), but for where its libraries live.
+import {posix} from 'node:path'
 import {reachable} from '../bodies.mjs'
 import {languages, phpSdk, phpSdkNamespace} from '../names.mjs'
 import {phpCode, phpFunctions, phpNamespace, phpRequires, phpRunsAtTopLevel, phpShadows, phpTypes, phpUses} from '../php-code.mjs'
@@ -106,8 +107,12 @@ export const php = {
     const problems = phpUses(code)
       .filter(found => !spaces.some(space => within(found.name, space)))
       .map(found => `${file} imports ${found.name}, which is neither its library nor public API`)
+    const autoloaders = new Set(
+      [phpSdk, ...libraries.map(library => packageOf(repo, library)).filter(Boolean)].map(directory => `${directory}/autoload.php`),
+    )
     for (const path of phpRequires(source, code)) {
-      if (!path?.endsWith('/autoload.php')) {
+      const required = path === undefined ? undefined : posix.normalize(posix.join(posix.dirname(file), path))
+      if (!autoloaders.has(required)) {
         problems.push(
           `${file} requires ${path ?? 'a path that is no literal'}: an entry loads only the SDK's and its libraries' autoload.php`,
         )
@@ -137,7 +142,8 @@ export const php = {
     const built = new Set()
     const reads = []
     for (const file of sourcesUnder(repo, library)) {
-      const code = phpCode(repo.read(file) ?? '')
+      const source = repo.read(file) ?? ''
+      const code = phpCode(source)
       names.push(...[...code.matchAll(phpConstant)].map(([, constant]) => constant))
       for (const found of phpFunctions(code)) {
         const factory =
@@ -148,8 +154,9 @@ export const php = {
       const entries = phpFunctions(code)
         .filter(found => found.name === 'run')
         .map(found => [code.indexOf(found.text), code.indexOf(found.text) + found.text.length])
-      for (const read of code.matchAll(phpReads)) {
-        if (entries.some(([start, end]) => read.index >= start && read.index < end)) continue
+      // In the source, as a string key is blanked in the code; one that starts in a comment or a string reads nothing.
+      for (const read of source.matchAll(phpReads)) {
+        if (code[read.index] !== source[read.index] || entries.some(([start, end]) => read.index >= start && read.index < end)) continue
         reads.push({file, line: lineAt(code, read.index), text: read[0].replaceAll(/\s/gu, '')})
       }
     }

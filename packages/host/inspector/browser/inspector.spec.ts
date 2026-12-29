@@ -224,7 +224,7 @@ async function setRef(page: Page, side: 'Before' | 'After' | 'Revision', ref: st
 async function chooseTheme(page: Page, name: 'System' | 'Light' | 'Dark') {
   await page.getByRole('toolbar', {name: 'Inspector'}).getByRole('button', {name: 'Settings', exact: true}).click()
   const menu = page.getByRole('menu')
-  await menu.getByRole('group', {name: 'Theme'}).getByRole('menuitemradio', {name, exact: true}).click()
+  await menu.getByRole('group', {name: 'Color mode'}).getByRole('menuitemradio', {name, exact: true}).click()
   await expect(menu).toHaveCount(0)
 }
 
@@ -888,7 +888,7 @@ test('the snapshot page presents the served document chrome-free and marks when 
   // By default one card frames the stage, the legend and the summary bar, on no page background.
   await expect(page.locator('#snapshot[data-frame="card"] .pi-snapshot-card [data-summary-bar]')).toBeVisible()
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
-  // Ready in the theme it draws in, which a capture switches in place (`--theme light,dark`): it marks itself ready again
+  // Ready in the theme it draws in, which a capture switches in place (`--color-mode light,dark`): it marks itself ready again
   // in the new one, its frames as they were.
   await expect(html).toHaveAttribute('data-projections-snapshot-theme', 'dark')
   const switched = await page.evaluate(() =>
@@ -1246,6 +1246,27 @@ test('keyboard first: the command palette, sidebar and panel shortcuts', async (
   await expect(page.getByRole('button', {name: /^Set After .* as Before$/u})).toHaveAttribute('aria-pressed', 'true')
 })
 
+test('the panel shortcut closes a panel the moment it opens', async ({page, app}, testInfo) => {
+  test.skip(testInfo.project.name.includes('mobile'), 'Keyboard shortcuts are for desktop')
+  await page.goto(app.reviewUrl)
+  await expect(page.locator('.ph[data-renderer-status="ready"]')).toBeVisible()
+  // Pressed as the panel appears, after React draws it and before its effects replace the shortcuts' listener.
+  await page.evaluate(mac => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('section[aria-label="Panel"]')) return
+      observer.disconnect()
+      dispatchEvent(new KeyboardEvent('keydown', {key: 'j', code: 'KeyJ', metaKey: mac, ctrlKey: !mac, bubbles: true}))
+      document.body.dataset.panelShortcut = 'pressed'
+    })
+    observer.observe(document.body, {childList: true, subtree: true})
+  }, process.platform === 'darwin')
+  await page.keyboard.press(`${mod}+k`)
+  await page.keyboard.type('panel diagnostics')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('body')).toHaveAttribute('data-panel-shortcut', 'pressed')
+  await expect(page.getByRole('region', {name: 'Panel'})).toHaveCount(0)
+})
+
 test('the Explorer: open by default, ⌘B toggles it, its width is remembered, a drawer on phones', async ({page, app}, testInfo) => {
   await page.goto(app.url)
   await expect(page.locator('.pi-activity[data-watching]')).toBeAttached()
@@ -1418,7 +1439,7 @@ test('the Settings gear is a toolbar item whose menu chooses the theme from the 
   await expect(menu).toBeVisible()
   await expect(gear).toHaveAttribute('aria-expanded', 'true')
   expect(await menu.evaluate(element => Boolean(element.closest('.pj-root')))).toBe(true)
-  const theme = menu.getByRole('group', {name: 'Theme'})
+  const theme = menu.getByRole('group', {name: 'Color mode'})
   await expect(theme.getByRole('menuitemradio')).toHaveText(['System', 'Light', 'Dark'])
   await expect(theme.getByRole('menuitemradio', {name: 'System'})).toHaveAttribute('aria-checked', 'true')
   await expect(theme.getByRole('menuitemradio', {name: 'System'})).toBeFocused()

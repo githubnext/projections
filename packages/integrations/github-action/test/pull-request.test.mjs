@@ -1475,6 +1475,28 @@ test('a projection neither side produced removes the sticky comment, and leaves 
   assert.ok(comparisonComment(index).includes('| `absent` | not produced at the base or the head |'))
 })
 
+test('from the manifests to the comment: a base that failed or a head that missed a projection', () => {
+  const plan = (id, base, head, withheld = false) => ({id, ...projectionPlan(base, head, withheld)})
+  const decide = (index, comment) => {
+    const rank = comparisonRank(index)
+    return commentAction({rank, notable: notable(index), head: index.head.head, comment, shown: comment ? rank : undefined}).action
+  }
+  // The base failed and the head extracted it: the comment stays and names the base.
+  const failedBase = checkIndex(comparison([stableProjection, plan('flaky', {status: 'error'}, {status: 'extracted'})]))
+  assert.equal(failedBase.projections[1].status, 'unavailable')
+  assert.equal(decide(failedBase, false), 'create')
+  assert.ok(comparisonComment(failedBase).includes('| `flaky` | not extracted at the base |'))
+  // The base failed and the head didn't produce it: neither side has it, so with nothing else to show the comment goes.
+  const neither = checkIndex(comparison([stableProjection, plan('gone', {status: 'error'}, {status: 'not-produced'})]))
+  assert.equal(neither.projections[1].status, 'absent')
+  assert.equal(decide(neither, true), 'delete')
+  // In a stack, a withheld base the head didn't produce is missing at the head, not absent: the comment stays.
+  const withheld = checkIndex(comparison([stableProjection, plan('stacked', {status: 'extracted'}, {status: 'not-produced'}, true)]))
+  assert.equal(withheld.projections[1].status, 'not-produced')
+  assert.equal(decide(withheld, false), 'create')
+  assert.ok(comparisonComment(withheld).includes('| `stacked` | not produced at the head |'))
+})
+
 test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {
   const index = checkIndex(
     comparison([

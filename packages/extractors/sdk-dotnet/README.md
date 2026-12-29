@@ -154,6 +154,7 @@ then go
 | `dotnet-di`         | `GitHubNext.Projections.Extractors.DotnetServices` | `DotnetDi.Run()`        |
 | `efcore-schema`     | `GitHubNext.Projections.Extractors.EfCore`         | `EfCoreSchema.Run()`    |
 | `dotnet-public-api` | `GitHubNext.Projections.Extractors.PublicApi`      | `DotnetPublicApi.Run()` |
+| `aspire-app-model`  | `GitHubNext.Projections.Extractors.Aspire`         | `AspireAppModel.Run()`  |
 
 To move a definition that names `efcore-schema`, say:
 
@@ -185,9 +186,11 @@ To move a definition that names `efcore-schema`, say:
    `dotnet run`. The program comes from the definition's revision, in a copy
    that holds only committed files, so a `bin/` built beforehand isn't there.
    Keep the definition's `inputs`, and name what the built-in gave it by
-   default: its renderer (`database`, `dependency-injection` or `api`), its
-   five-minute timeout (a custom extractor's default is 30 seconds), and for
-   `dotnet-public-api` its `"comparator": "api-compatibility"`:
+   default: its renderer (`database`, `dependency-injection`, `api` or
+   `architecture`), the five-minute timeout of the three that build your
+   application (a custom extractor's default is 30 seconds, as
+   `aspire-app-model`'s was), and for `dotnet-public-api` its
+   `"comparator": "api-compatibility"`:
 
    ```json
    {

@@ -21,6 +21,13 @@
       "warning": "dotnet-public-api is deprecated and goes in the next minor release: it's the NuGet package GitHubNext.Projections.Extractors.PublicApi now. Reference it from a program of your own that returns DotnetPublicApi.Run(), and run that as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name",
       "decision": "0102",
       "issue": "https://github.com/githubnext/projections/issues/1787"
+    },
+    {
+      "name": "aspire-app-model",
+      "package": "GitHubNext.Projections.Extractors.Aspire",
+      "warning": "aspire-app-model is deprecated and goes in the next minor release: it's the NuGet package GitHubNext.Projections.Extractors.Aspire now. Reference it from a program of your own that returns AspireAppModel.Run(), and run that as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name",
+      "decision": "0102",
+      "issue": "https://github.com/githubnext/projections/issues/1787"
     }
   ]
 }

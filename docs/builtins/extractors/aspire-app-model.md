@@ -20,8 +20,25 @@ container runtime, credentials or `--trust`.
 - Default timeout: 30 seconds (`execution.timeoutMs` 30000)
 - Suggested when the repository has: `**/AppHost.cs`, `**/apphost.cs`,
   `**/Program.cs`
+- Deprecated: aspire-app-model is deprecated and goes in the next minor release:
+  it's the NuGet package GitHubNext.Projections.Extractors.Aspire now. Reference
+  it from a program of your own that returns AspireAppModel.Run(), and run that
+  as the extractor command:
+  https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name
 
 <!-- end generated: facts -->
+
+> [!WARNING]
+> **`aspire-app-model` is deprecated, and goes in the next minor release.** The
+> extractor is the NuGet package `GitHubNext.Projections.Extractors.Aspire`: a
+> program of your own references it and returns `AspireAppModel.Run()`, and your
+> definition runs that program as its extractor command
+> ([from a built-in name](../../../packages/extractors/sdk-dotnet/README.md#from-a-built-in-name)).
+> The name still runs, with a warning, until then, and `projections explore`
+> lists a project it finds for it under "Not proposed", without the inputs and
+> needs a proposal would have: where this page says what explore proposes, take
+> it as what to set yourself. The rest of this page describes the extractor,
+> which the package runs the same way.
 
 ## When to use it
 

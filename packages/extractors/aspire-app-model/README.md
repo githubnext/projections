@@ -42,8 +42,8 @@ whose default composition of stages (`aspire-app-model/hosts`,
 `aspire-app-model/evaluate`, `aspire-app-model/graph`) the built-in's program
 ([`cmd/aspire-app-model`](../sdk-dotnet/cmd/aspire-app-model/Program.cs)) runs.
 `src/lib.rs` here is the descriptor, and runs the program through
-[`dotnet-support`](../dotnet-support/README.md) until the .NET packages publish
-to NuGet
+[`dotnet-support`](../dotnet-support/README.md) only for the deprecated built-in
+name, and goes with it
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)):
 
 1. **`Lexing`** splits the source into identifiers, strings, numbers and

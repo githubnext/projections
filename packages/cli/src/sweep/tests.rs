@@ -3009,7 +3009,7 @@ fn an_aspire_proposal_samples_only_the_changes_that_touch_its_app_host() {
     write("README.md", "# Shop\n");
     commit("Describe the shop");
     let runner = crate::runtime::Runner::new(root.clone(), false);
-    let candidates = crate::explore::candidates(&runner, &root).unwrap();
+    let candidates = crate::explore::explored_keeping(&runner, &root, &[], true).unwrap().candidates;
     let aspire = candidates
         .iter()
         .find(|candidate| candidate["extractor"] == "aspire-app-model")
@@ -3069,7 +3069,7 @@ fn an_aspire_proposal_reads_an_app_host_an_older_revision_holds_elsewhere() {
     );
     commit("Convert the AppHost to a file-based app");
     let runner = crate::runtime::Runner::new(root.clone(), false);
-    let candidates = crate::explore::candidates(&runner, &root).unwrap();
+    let candidates = crate::explore::explored_keeping(&runner, &root, &[], true).unwrap().candidates;
     let definition = &candidates
         .iter()
         .find(|candidate| candidate["extractor"] == "aspire-app-model")

@@ -27,8 +27,11 @@ pub(super) fn entry(id: &str, extractor: &str, project: &str, reason: &str) -> V
 
 /// The candidates whose extractor is a built-in name deprecated because it moved to its ecosystem's registry, taken out
 /// of `candidates` and returned as not proposed, each with the name's warning, so a project is pointed at the package
-/// rather than offered the name.
-pub(super) fn deprecated(candidates: &mut Vec<Value>) -> Vec<Value> {
+/// rather than offered the name. With `keep`, they stay among the candidates, for tests of the rules that find them.
+pub(super) fn deprecated(candidates: &mut Vec<Value>, keep: bool) -> Vec<Value> {
+    if keep {
+        return Vec::new();
+    }
     let warning = |candidate: &Value| candidate["extractor"].as_str().and_then(crate::extractors::deprecation);
     let (deprecated, kept): (Vec<Value>, Vec<Value>) = std::mem::take(candidates)
         .into_iter()

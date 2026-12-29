@@ -814,7 +814,7 @@ A definition to start from:
 
 ## `aspire-app-model`
 
-**Aspire app model.** The resources an Aspire AppHost declares (projects, containers, executables, databases, caches, brokers and parameters) with their references and waits, read from its C# source. See [its page](../builtins/extractors/aspire-app-model.md).
+**Aspire app model.** **Deprecated:** aspire-app-model is deprecated and goes in the next minor release: it's the NuGet package GitHubNext.Projections.Extractors.Aspire now. Reference it from a program of your own that returns AspireAppModel.Run(), and run that as the extractor command: https://github.com/githubnext/projections/blob/main/packages/extractors/sdk-dotnet/README.md#from-a-built-in-name The resources an Aspire AppHost declares (projects, containers, executables, databases, caches, brokers and parameters) with their references and waits, read from its C# source. See [its page](../builtins/extractors/aspire-app-model.md).
 
 - Schema: `architecture/v0`
 - Default renderer: `architecture`

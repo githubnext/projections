@@ -80,14 +80,14 @@ library's tests
 ([`ExtendTests`](../test/GitHubNext.Projections.Extractors.Aspire.Tests/ExtendTests.cs))
 run this example through it.
 
-Until the .NET packages publish to NuGet
-([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
-reference the library from a Projections checkout at the release you run
-(`<ProjectReference Include="…/packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractors.Aspire/GitHubNext.Projections.Extractors.Aspire.csproj" />`).
-Built ahead of extraction by a prepare step, the program runs as a custom
-extractor on .NET 10
-(`"command": ["dotnet", "tools/Shop.Projections/bin/Release/net10.0/Shop.Projections.dll"]`),
+Reference the library from NuGet.org at the version of the CLI that runs your
+extractor
+(`<PackageReference Include="GitHubNext.Projections.Extractors.Aspire" Version="0.15.0" />`).
+The program runs as a custom extractor from its source, on .NET 10
+(`"command": ["dotnet", "run", "--project", "tools/Shop.Projections", "-c", "Release"]`),
 with the `inputs` `aspire-app-model` takes.
+[From a built-in name](../README.md#from-a-built-in-name) moves a definition
+that names `aspire-app-model` to it.
 
 ## Tests
 

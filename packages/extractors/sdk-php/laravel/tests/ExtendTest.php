@@ -159,6 +159,22 @@ final class ExtendTest
         Assert::same(true, in_array([13, 'calls a method on what a macro adds'], $reasons, true), json_encode($reasons));
     }
 
+    /** A macro whose PHP ends before a control structure's body is listed at its call, as one the reader can't read. */
+    public function testAMacroWhosePhpEndsBeforeABodyIsListedAtItsCall(): void
+    {
+        $invoices = str_replace('$table->auditColumns();', '$table->guarded();', self::INVOICES);
+        $macros = self::macros()->define('guarded', new Macro(static fn (): string => 'if (true)'));
+        $compose = static fn (Options $options): Pipeline => LaravelSchema::defaults($options)
+            ->replace(LaravelSchema::STAGE_APPLY, LaravelSchema::applyStage($macros));
+        $extraction = self::extraction($compose, $invoices);
+        $source = 'database/migrations/2024_01_02_000000_create_invoices_table.php';
+        Assert::same(
+            [[13, "its macro's PHP Projections can't read: {$source} ends before the body of the `if` on line 2"]],
+            Requests::unresolved($extraction),
+        );
+        Assert::same(true, isset(Requests::entities($extraction)['column:invoices/total']));
+    }
+
     public function testEachStateKeepsItsApplicationWhenAStageReordersThem(): void
     {
         $root = Requests::repository([

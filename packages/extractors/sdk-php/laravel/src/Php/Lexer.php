@@ -105,10 +105,10 @@ final class Lexer
     /** Skips text outside PHP tags, up to and past the next `<?php` or `<?=`. */
     private function skipHtml(): void
     {
-        $rest = substr($this->source, $this->at);
         $found = null;
-        for ($index = strpos($rest, '<?'); $index !== false; $index = strpos($rest, '<?', $index + 2)) {
-            $after = substr($rest, $index + 2);
+        for ($index = strpos($this->source, '<?', $this->at); $index !== false; $index = strpos($this->source, '<?', $index + 2)) {
+            // `php` and the character after it, which is at most four bytes.
+            $after = substr($this->source, $index + 2, 7);
             if (strlen($after) >= 3 && strcasecmp(substr($after, 0, 3), 'php') === 0) {
                 $next = Unicode::charAt($after, 3);
                 if ($next === '' || Unicode::isWhitespace($next)) {
@@ -120,7 +120,7 @@ final class Lexer
                 break;
             }
         }
-        $this->advanceTo($found === null ? strlen($this->source) : $this->at + $found);
+        $this->advanceTo($found ?? strlen($this->source));
         $this->spaced = true;
     }
 

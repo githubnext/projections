@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Laravel\Schema\Blueprint;
 
+use GitHubNext\Projections\Extractor\ExtractorFailedException;
 use GitHubNext\Projections\Laravel\CannotExpandException;
 use GitHubNext\Projections\Laravel\Macro;
 use GitHubNext\Projections\Laravel\MacroCall;
@@ -276,7 +277,8 @@ final class Blueprint
         }
         try {
             $statements = Parser::parse($source, $reader->path);
-        } catch (SyntaxException $error) {
+        } catch (SyntaxException | ExtractorFailedException $error) {
+            // The macro's PHP is a string or heredoc left open, or ends before a control structure's body.
             $reader->unresolved($state, $expr, "its macro's PHP Projections can't read: {$error->getMessage()}");
 
             return;

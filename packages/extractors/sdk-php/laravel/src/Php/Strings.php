@@ -40,13 +40,12 @@ trait Strings
     /** @return array{string, bool} */
     private function doubleQuoted(string $quote, int $start, int $line): array
     {
-        $body = substr($this->source, $start + 1);
-        $end = self::closingQuote($body, $quote);
+        $end = self::closingQuote($this->source, $start + 1, $quote);
         if ($end === null) {
             throw new SyntaxException("{$this->path}:{$line}: unterminated string");
         }
-        $decoded = self::decode(substr($body, 0, $end), $quote);
-        $this->advanceTo($start + 1 + $end + 1);
+        $decoded = self::decode(substr($this->source, $start + 1, $end - $start - 1), $quote);
+        $this->advanceTo($end + 1);
 
         return $decoded;
     }
@@ -58,7 +57,9 @@ trait Strings
      */
     private function heredocLabel(): ?array
     {
-        $rest = substr($this->source, $this->at + 3);
+        // The label, its quotes and the line break after them are all on the line `<<<` is on.
+        $eol = strpos($this->source, "\n", $this->at + 3);
+        $rest = substr($this->source, $this->at + 3, $eol === false ? null : $eol + 1 - $this->at - 3);
         $trimmed = ltrim($rest, " \t");
         $skipped = strlen($rest) - strlen($trimmed);
         if ($trimmed === '') {
@@ -98,11 +99,13 @@ trait Strings
     {
         [$label, $nowdoc, $opening] = $this->heredocLabel() ?? throw new \LogicException('checked by the caller');
         $bodyStart = $this->at + $opening;
-        $body = substr($this->source, $bodyStart);
         // The closing label is the first line that, indentation aside, starts with it and continues with no name character.
         $offset = 0;
         $closing = null;
-        foreach (self::splitInclusive($body) as $text) {
+        $length = strlen($this->source);
+        for ($at = $bodyStart; $at < $length; $at += strlen($text)) {
+            $eol = strpos($this->source, "\n", $at);
+            $text = substr($this->source, $at, $eol === false ? null : $eol + 1 - $at);
             $content = ltrim($text, " \t");
             if (str_starts_with($content, $label) && !self::nameChar(Unicode::charAt($content, strlen($label)))) {
                 $closing = [$offset, strlen($text) - strlen($content)];
@@ -114,7 +117,7 @@ trait Strings
             throw new SyntaxException("{$this->path}:{$line}: unterminated heredoc <<<{$label}");
         }
         [$offset, $indentation] = $closing;
-        $raw = substr($body, 0, $offset);
+        $raw = substr($this->source, $bodyStart, $offset);
         $raw = str_ends_with($raw, "\n") ? substr($raw, 0, -1) : $raw;
         $raw = str_ends_with($raw, "\r") ? substr($raw, 0, -1) : $raw;
         $lines = array_map(static function (string $text) use ($indentation): string {
@@ -130,39 +133,19 @@ trait Strings
     }
 
     /**
-     * `text`'s lines, each with its `\n`, as `str::split_inclusive` gives them.
-     *
-     * @return list<string>
+     * The offset in `text` of the `quote` that closes a double-quoted string whose body starts at `from`, past escapes
+     * and the strings nested in its `{$…}` interpolations. It reads `text` in place, copying none of it.
      */
-    private static function splitInclusive(string $text): array
+    private static function closingQuote(string $text, int $from, string $quote): ?int
     {
-        if ($text === '') {
-            return [];
-        }
-        $lines = explode("\n", $text);
-        $last = array_pop($lines);
-        $lines = array_map(static fn (string $line): string => "{$line}\n", $lines);
-        if ($last !== '') {
-            $lines[] = $last;
-        }
-
-        return $lines;
-    }
-
-    /**
-     * The offset in `body` of the `quote` that closes a double-quoted string, past escapes and the strings nested in its
-     * `{$…}` interpolations.
-     */
-    private static function closingQuote(string $body, string $quote): ?int
-    {
-        $length = strlen($body);
+        $length = strlen($text);
         // The braces open in the current `{$…}` interpolation.
         $depth = 0;
-        for ($index = 0; $index < $length; $index++) {
-            $c = $body[$index];
-            $next = $body[$index + 1] ?? '';
+        for ($index = $from; $index < $length; $index++) {
+            $c = $text[$index];
+            $next = $text[$index + 1] ?? '';
             if ($c === '\\' && $depth === 0) {
-                $index += strlen(Unicode::charAt($body, $index + 1));
+                $index += strlen(Unicode::charAt($text, $index + 1));
             } elseif ($c === '{' && $depth === 0 && $next === '$') {
                 $depth = 1;
             } elseif ($c === '{' && $depth > 0) {
@@ -171,12 +154,11 @@ trait Strings
                 $depth--;
             } elseif (($c === '"' || $c === "'") && $depth > 0) {
                 // A string inside an interpolation: skip to its own closing quote.
-                $offset = $index + 1;
-                $nested = $c === '"' ? self::closingQuote(substr($body, $offset), '"') : self::singleQuoteEnd(substr($body, $offset));
+                $nested = $c === '"' ? self::closingQuote($text, $index + 1, '"') : self::singleQuoteEnd($text, $index + 1);
                 if ($nested === null) {
                     return null;
                 }
-                $index = $offset + $nested;
+                $index = $nested;
             } elseif ($c === $quote && $depth === 0) {
                 return $index;
             }
@@ -185,11 +167,11 @@ trait Strings
         return null;
     }
 
-    /** The offset of the `'` that closes a single-quoted string whose body is `body`, past its escapes. */
-    private static function singleQuoteEnd(string $body): ?int
+    /** The offset in `body` of the `'` that closes a single-quoted string starting at `from`, past its escapes. */
+    private static function singleQuoteEnd(string $body, int $from): ?int
     {
         $escaped = false;
-        for ($i = 0, $length = strlen($body); $i < $length; $i++) {
+        for ($i = $from, $length = strlen($body); $i < $length; $i++) {
             $c = $body[$i];
             if (!$escaped && $c === "'") {
                 return $i;

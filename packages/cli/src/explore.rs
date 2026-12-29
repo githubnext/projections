@@ -201,6 +201,11 @@ pub struct Explored {
 
 /// [`requested`], with what explore found but didn't propose.
 pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored> {
+    explored_keeping(runner, root, ids, false)
+}
+
+/// [`explored`], keeping candidates for deprecated built-in names when `deprecated` says so.
+pub(crate) fn explored_keeping(runner: &Runner, root: &Path, ids: &[String], deprecated: bool) -> Result<Explored> {
     let every = files(runner, root)?;
     let listed: Vec<String> = every.iter().filter(|path| !ignored(path)).cloned().collect();
     let marked = vendored::marked(runner, root, &listed)?;
@@ -312,7 +317,7 @@ pub fn explored(runner: &Runner, root: &Path, ids: &[String]) -> Result<Explored
     named::recount(&mut specific, &definitions);
     // A deprecated name is never proposed, nor covered: its project hears of the package that replaced it, under the ID
     // it would have had, a candidate added by name (`explore -p django-schema`) included.
-    not_proposed.extend(not_proposed::deprecated(&mut specific));
+    not_proposed.extend(not_proposed::deprecated(&mut specific, deprecated));
     // A candidate whose files a projection of the repository's own command already reads, by its scope, isn't proposed.
     let (mut specific, covered) = covered::split(specific, &definitions, ids);
     not_proposed.extend(covered);

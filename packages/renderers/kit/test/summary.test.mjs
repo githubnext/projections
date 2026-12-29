@@ -291,3 +291,15 @@ test('noun references stay while the summary fits, and go first, before any figu
   assert.equal(crowded.items.length, fitting.items.length)
   assert.equal(crowded.items.at(-1).ids.length, over.ids.length)
 })
+
+test("a count in the renderer's own noun never names the definition's, even where the words are alike", () => {
+  // A kind too long to count by key falls back to a count in the renderer's words, which match the definition's here.
+  const kind = 'k'.repeat(rendererLimits.summaryKind - 1)
+  const words = {singular: 'service', plural: 'services'}
+  const projection = {...base.projection, kinds: {[kind]: {noun: words}}}
+  const init = {...base, projection, mode: 'extraction', extraction: extraction([{id: 'a', kind}]), extendedNouns: true}
+  const summary = rendererSummary(init, {[kind]: {noun: words, distinct: () => 'x'}})
+  const counted = summary.items.find(item => item.kind === kind)
+  assert.equal(counted?.type, 'count')
+  assert.equal(counted.noun.definition, undefined)
+})

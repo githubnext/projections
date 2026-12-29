@@ -426,7 +426,8 @@ export function resolveHostMessages(
       isLocaleTag(tag) ? [[tag, wellFormed(catalog, `catalogs.${tag}`, tag)]] : [],
     ),
   )
-  const resolve = messageResolver(localeChain(locale), [translated, {[hostMessagesLocale]: hostMessages}])
+  // The catalogs alone: a message none of them words keeps the built-in English, which `formatHostMessageIn` tells apart.
+  const resolve = messageResolver(localeChain(locale), [translated])
   const resolved: Record<HostMessageId, string> = {...hostMessages}
   const locales: Partial<Record<HostMessageId, string>> = {}
   for (const id of hostMessageIds) {
@@ -434,7 +435,8 @@ export function resolveHostMessages(
     const found = override === undefined ? resolve(id) : {source: override, locale: hostMessagesLocale}
     if (found === undefined) continue
     resolved[id] = found.source
-    if (found.locale !== hostMessagesLocale) locales[id] = found.locale
+    // Every wording an override or a catalog gave, English included, so the built-in English is told from it.
+    locales[id] = found.locale
   }
   messageLocales.set(resolved, locales)
   return resolved
@@ -474,7 +476,7 @@ export function formatHostMessageIn<Id extends HostMessageWithArguments>(
   args: HostMessageArguments[Id],
   messages: HostMessages = hostMessages,
 ): string {
-  const builtIn = messages[id] === hostMessages[id] && localeOf(messages, id) === hostMessagesLocale
+  const builtIn = messageLocales.get(messages)?.[id] === undefined
   const formattedIn = locale !== undefined && builtIn ? locale : localeOf(messages, id)
   return formatMessage(messages[id], formattedIn, args)
 }

@@ -109,21 +109,23 @@ export function definitionNoun(environment: Pick<RendererEnvironment, 'locale' |
 
 /**
  * What a frame of `locale` is sent of the definition's `catalogs` (`RendererEnvironment.messages`): for each locale of
- * its chain in order (`pt-BR`, `pt`, `en`), the first `frameMessageLimits.locales` that have usable entries, one catalog
- * under its canonical tag, merged from every tag that names it (`pt-br` and `pt-BR`); none of any other locale. Undefined when it has none.
+ * its chain in order (`pt-BR`, `pt`, `en`), the first `frameMessageLimits.locales` catalogs that have usable entries,
+ * each under its full canonical tag, extensions included (`en-u-nu-arab`, whose numbers the frame formats in), merged
+ * from every tag that canonicalizes to it (`pt-br` and `pt-BR`); none of any other locale. Undefined when it has none.
  * A host finds the definition's words in the same catalogs (`definitionNoun`), so it says what the frame says.
  */
 export function frameMessages(catalogs: Readonly<Record<string, FrameCatalog>> | undefined, locale: string): FrameMessages | undefined {
-  const byLocale = new Map<string, FrameCatalog>()
+  // By base locale, which the chain names, then by full canonical tag.
+  const byLocale = new Map<string, Map<string, FrameCatalog>>()
   for (const [tag, catalog] of Object.entries(catalogs ?? {})) {
     if (!isLocaleTag(tag)) continue
-    const [canonical = tag] = localeChain(tag)
-    byLocale.set(canonical, {...byLocale.get(canonical), ...catalog})
+    const [base = tag] = localeChain(tag)
+    const full = new Intl.Locale(tag).toString()
+    const tags = byLocale.get(base) ?? new Map<string, FrameCatalog>()
+    tags.set(full, {...tags.get(full), ...catalog})
+    byLocale.set(base, tags)
   }
-  const kept = localeChain(locale).flatMap((tag): [string, FrameCatalog][] => {
-    const catalog = byLocale.get(tag)
-    return catalog ? [[tag, catalog]] : []
-  })
+  const kept = localeChain(locale).flatMap((base): [string, FrameCatalog][] => [...(byLocale.get(base) ?? [])])
   // Bounded as the frame bounds them (`parseFrameMessages`), so the host and the frame read the same entries.
   if (kept.length) return parseFrameMessages({definition: Object.fromEntries(kept)})
   else return undefined

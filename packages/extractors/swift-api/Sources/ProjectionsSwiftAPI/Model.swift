@@ -91,7 +91,7 @@ enum Model {
             relationships += graph["relationships"].items.map { (module, $0) }
         }
         var builder = Builder(sources: sources)
-        for module in modules.sorted(by: Bytes.precedes).withoutRepeats() {
+        for module in modules.map(Bytes.init).sorted().withoutRepeats().map(\.text) {
             builder.entity(
                 id: "swift:\(module)", kind: "module", label: module, signature: "module \(module)",
                 contract: ["declaration": "module", "term": "module", "visibility": "public"], evidence: nil)

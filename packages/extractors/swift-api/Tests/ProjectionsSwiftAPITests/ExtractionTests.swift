@@ -103,6 +103,22 @@ func imported(_ root: String, _ graphs: String, _ module: String) throws -> Run 
         #expect(try readonly("swift:Ledger.Account.id") == true, "{ get }")
     }
 
+    @Test func modulesWhoseNamesDifferOnlyInTheirBytesAreTwo() throws {
+        // `Café` precomposed and decomposed: equal as Swift strings, two modules as the compiler names them.
+        let scratch = try Scratch()
+        for (file, name) in [("Precomposed", "Caf\u{E9}"), ("Decomposed", "Cafe\u{301}")] {
+            try scratch.write(
+                "graphs/\(file).symbols.json",
+                #"{"metadata":{"formatVersion":{"major":0,"minor":6,"patch":0}},"module":{"name":"\#(name)"},"symbols":[],"relationships":[]}"#
+            )
+        }
+        let ran = run(
+            try request(
+                root: scratch.path, inputs: ["symbolGraphPath": "graphs"],
+                files: ["graphs/Decomposed.symbols.json", "graphs/Precomposed.symbols.json"]))
+        #expect(try ran.ids("swift:Caf").count == 2)
+    }
+
     @Test func declarationsSharingAPathAreOneValidEntityThatTellsThemApart() throws {
         let root = try Fixtures.path("constrained-extensions")
         let ran = try imported(root, "package", "Repro")

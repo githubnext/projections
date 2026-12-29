@@ -6,6 +6,7 @@ const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
 const scriptFail = {gap: '`fail()` writes it and exits'}
 const swiftGenerated = {gap: 'not yet: the generated-values tier comes next'}
 const swiftTokens = {gap: 'not yet: the tokens tier comes next'}
+const rubyGenerated = {gap: 'not yet: the generated-values tier comes next'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -21,6 +22,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.readStandardInput()'],
       elixir: ['Request.read_stdin!()', 'Request.read!()'],
       php: ['Request::readStdin()', 'Request::read()'],
+      ruby: ['Request.read', 'Request.parse'],
     },
   },
   {
@@ -35,6 +37,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.root'],
       elixir: ['Request.root()'],
       php: ['Request::root()'],
+      ruby: ['Request#root'],
     },
   },
   {
@@ -49,6 +52,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.repositoryRoot'],
       elixir: ['Request.repository_root()'],
       php: ['Request::repositoryRoot()'],
+      ruby: ['Request#repository_root'],
     },
   },
   {
@@ -63,6 +67,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.project'],
       elixir: ['Request.project()'],
       php: ['Request::project()'],
+      ruby: ['Request#project'],
     },
   },
   {
@@ -77,6 +82,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.files()'],
       elixir: ['Request.files()'],
       php: ['Request::files()'],
+      ruby: ['Request#files'],
     },
   },
   {
@@ -91,6 +97,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.definition'],
       elixir: ['Request.definition()'],
       php: ['Request::definition()'],
+      ruby: ['Request#definition'],
     },
   },
   {
@@ -105,6 +112,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.inputs'],
       elixir: ['Request.inputs()'],
       php: ['Request::inputs()'],
+      ruby: ['Request#inputs'],
     },
   },
   {
@@ -119,6 +127,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.checkout'],
       elixir: ['Request.checkout()'],
       php: ['Request::checkout()'],
+      ruby: ['Request#checkout'],
     },
   },
   {
@@ -133,6 +142,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.cacheDirectory'],
       elixir: ['Request.cache_directory()'],
       php: ['Request::cacheDirectory()'],
+      ruby: ['Request#cache_directory'],
     },
   },
   {
@@ -147,6 +157,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.trusted'],
       elixir: ['Request.trusted?()'],
       php: ['Request::trusted()'],
+      ruby: ['Request#trusted?'],
     },
   },
   {
@@ -161,6 +172,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.run()', 'ToolCommand'],
       elixir: ['Request.run()'],
       php: ['Request::run()'],
+      ruby: ['Request#run'],
     },
   },
   {
@@ -175,6 +187,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.subjectExists()'],
       elixir: ['Request.subject_exists?()'],
       php: ['Request::subjectExists()'],
+      ruby: ['Request#subject_exists?'],
     },
   },
   {
@@ -189,6 +202,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.subjectMatches()'],
       elixir: ['Request.subject_matches?()'],
       php: ['Request::subjectMatches()'],
+      ruby: ['Request#subject_matches?'],
     },
   },
   {
@@ -203,6 +217,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.finish()'],
       elixir: ['Request.finish()'],
       php: ['Request::finish()'],
+      ruby: ['Request#finish'],
     },
   },
   {
@@ -217,6 +232,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.finish()'],
       elixir: ['Request.finish()'],
       php: ['Request::finish()'],
+      ruby: ['Request#finish', 'Projections.normalize'],
     },
   },
   {
@@ -231,6 +247,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Extractor.run()'],
       elixir: ['Request.write()'],
       php: ['Request::write()'],
+      ruby: ['Request#write'],
     },
   },
   {
@@ -245,6 +262,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Extractor.run()'],
       elixir: ['Extractor.run()'],
       php: ['Extractor::run()'],
+      ruby: ['Projections.run'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
@@ -261,6 +279,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Presentation'],
       elixir: ['Presentation'],
       php: ['Presentation'],
+      ruby: ['Schema::Presentation'],
     },
   },
   {
@@ -275,6 +294,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Basis.new()'],
       php: ['Basis::of()'],
+      ruby: rubyGenerated,
     },
   },
   {
@@ -289,6 +309,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Basis.digest()'],
       php: ['Basis::digest()'],
+      ruby: rubyGenerated,
     },
   },
   {
@@ -303,6 +324,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Generations.read()'],
       php: ['Generations::read()'],
+      ruby: rubyGenerated,
     },
   },
   {
@@ -317,6 +339,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['Generations.generate()'],
       php: ['Generations::generate()'],
+      ruby: rubyGenerated,
     },
   },
   {
@@ -331,6 +354,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftGenerated,
       elixir: ['CanonicalJSON.encode!()'],
       php: ['CanonicalJson::encode()'],
+      ruby: rubyGenerated,
     },
   },
   {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
@@ -346,6 +370,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Written'],
       elixir: ['Written'],
       php: ['Written'],
+      ruby: ['Written'],
     },
   },
   {
@@ -360,6 +385,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Written.text()'],
       elixir: ['Written.text()'],
       php: ['Written::text()'],
+      ruby: ['Written.text'],
     },
   },
   {
@@ -374,6 +400,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Pipeline'],
       elixir: ['Pipeline'],
       php: ['Pipeline'],
+      ruby: ['Pipeline'],
     },
   },
   {
@@ -388,6 +415,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: {gap: 'not yet: the pipeline tier comes next'},
       elixir: ['Preservation.compose()'],
       php: ['Preservation::compose()'],
+      ruby: {gap: 'not yet: the pipeline tier comes next'},
     },
   },
   {
@@ -402,6 +430,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Request.warn()'],
       elixir: ['Request.warn()'],
       php: ['Request::warn()'],
+      ruby: ['Request#warn'],
     },
   },
   {
@@ -416,6 +445,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Diagnostic'],
       elixir: ['Diagnostic'],
       php: ['Diagnostic'],
+      ruby: ['Diagnostic'],
     },
   },
   {concept: 'The most warnings kept', constants: ['maxWarnings']},
@@ -431,6 +461,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Extractor.log()'],
       elixir: ['Extractor.log()'],
       php: ['Extractor::log()'],
+      ruby: ['Projections.log'],
     },
   },
   {
@@ -445,6 +476,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['Extractor.fail()'],
       elixir: ['Extractor.fail()'],
       php: ['Extractor::fail()'],
+      ruby: ['Projections.fail'],
     },
   },
   {
@@ -459,6 +491,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: ['ExtractorFailure'],
       elixir: ['ExtractorFailedError'],
       php: ['ExtractorFailedException'],
+      ruby: ['ExtractorFailedError'],
     },
   },
   {
@@ -473,6 +506,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftTokens,
       elixir: ['Request.estimate_tokens()'],
       php: ['Request::estimateTokens()'],
+      ruby: {gap: 'not yet: the tokens tier comes next'},
     },
   },
   {
@@ -487,6 +521,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftTokens,
       elixir: ['Tokens.estimate()'],
       php: ['Tokens::estimate()'],
+      ruby: {gap: 'not yet: the tokens tier comes next'},
     },
   },
   {
@@ -501,6 +536,7 @@ export const sdkConcepts: readonly SdkConcept[] = [
       swift: swiftTokens,
       elixir: ['Tokens.estimators()'],
       php: ['Tokens::estimators()'],
+      ruby: {gap: 'not yet: the tokens tier comes next'},
     },
   },
 ]

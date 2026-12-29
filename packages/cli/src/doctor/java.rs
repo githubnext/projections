@@ -64,7 +64,13 @@ fn feature(java: &Path) -> Option<u32> {
         }
     }
     let output = command.output().ok().filter(|output| output.status.success())?;
-    reported_feature(&String::from_utf8_lossy(&output.stderr))
+    // A JVM writes it to stderr; a wrapper may write it to stdout.
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stderr),
+        String::from_utf8_lossy(&output.stdout)
+    );
+    reported_feature(&said)
 }
 
 /// The feature release in what `java -version` says: the first quoted version, `1.<feature>` before Java 9.

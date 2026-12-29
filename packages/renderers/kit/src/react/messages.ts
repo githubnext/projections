@@ -175,7 +175,8 @@ export function defineMessages<const W extends RendererWords>(
  * `useKitMessage` as `kit/react` exported it in 0.13.0, for renderers that read one of the kit's words.
  *
  * @deprecated The kit's components read its words themselves: give its helpers the kit's words with
- * `useKitMessages()`, and say a renderer's own words with `defineMessages`' `useMessage`.
+ * `useKitMessages()`, and say a renderer's own words with `defineMessages`' `useMessage`. Its removal is tracked in
+ * githubnext/projections#2006.
  */
 export const exportedUseKitMessage = useKitMessage
 

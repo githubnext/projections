@@ -60,16 +60,39 @@ const header = () => {
   if (end < 0) return false
   const fields = leftover.subarray(0, end).toString('utf8').split(' ')
   leftover = leftover.subarray(end + 1)
-  if (fields.length !== 3 || fields[0] !== pending.blob || fields[1] !== 'blob' || !/^[0-9]+$/.test(fields[2])) {
+  // An object git doesn't have: a header alone, with no body.
+  if (fields.length === 2 && fields[1] === 'missing') {
     answer({error: missing(pending.blob)})
+    return false
+  }
+  // A header no body's size can be read from: what follows can't be kept in step, so git starts again for the next read.
+  if (fields.length !== 3 || !/^[0-9]+$/.test(fields[2])) {
+    const blob = pending.blob
+    restart()
+    answer({error: 'git answered for Git object ' + blob + ' in a form that cannot be read'})
     return false
   }
   pending.size = Number(fields[2])
   pending.remaining = pending.size + 1
   pending.chunks = []
+  // Another object, or one that isn't a file's (a tree a malformed entry names): its body is read past, then refused.
+  if (fields[0] !== pending.blob || fields[1] !== 'blob') {
+    pending.refused = 'Git object ' + pending.blob + ' in the tree ' + tree + ' is a ' + fields[1] + ', not a file'
+  }
   return true
 }
+// Stops the git in use, its answers dropped, so the next read starts another.
+const restart = () => {
+  batch.removeAllListeners('exit')
+  batch.removeAllListeners('error')
+  batch.on('error', () => {})
+  batch.stdout.removeAllListeners('data')
+  batch.kill()
+  batch = undefined
+  leftover = Buffer.alloc(0)
+}
 const finish = () => {
+  if (pending.refused) return answer({error: pending.refused})
   if (pending.size > pending.limit) return answer({error: 'exceeds ' + pending.limit + ' bytes'})
   const body = Buffer.concat(pending.chunks, pending.size + 1)
   if (body[pending.size] !== 10) return answer({error: 'Truncated Git object ' + pending.blob})
@@ -82,7 +105,7 @@ const step = () => {
     const part = leftover.subarray(0, pending.remaining)
     leftover = leftover.subarray(part.length)
     pending.remaining -= part.length
-    if (pending.size <= pending.limit) pending.chunks.push(part)
+    if (pending.size <= pending.limit && !pending.refused) pending.chunks.push(part)
     if (pending.remaining === 0) finish()
   }
 }

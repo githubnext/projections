@@ -1,6 +1,6 @@
 // Paths in the examined revision: repository-relative paths that never leave the repository, and files read without
 // following a symlink, as the Rust SDK's `paths`, the Python SDK's `_paths` and the Go SDK's do.
-import {closeSync, constants, fstatSync, lstatSync, openSync, readlinkSync, readSync, realpathSync, type Stats} from 'node:fs'
+import {closeSync, constants, fstatSync, lstatSync, openSync, readSync, realpathSync, type Stats} from 'node:fs'
 import {join} from 'node:path'
 import {O_NOFOLLOW_ANY, READ_CHUNK_BYTES} from './constants.ts'
 
@@ -84,40 +84,59 @@ export function beneath(root: string, normalized: string, given: string): void {
   }
 }
 
+/** Whether `error` is the operating system refusing a link it was told not to follow. */
+const refusedLink = (error: unknown) => error instanceof Error && 'code' in error && error.code === 'ELOOP'
+
 /**
- * How `open` reads `path` on this platform without following a link below the root: on macOS the kernel refuses one at
- * any component (`O_NOFOLLOW_ANY`); elsewhere a link at the file itself (`O_NOFOLLOW`), and on Linux the descriptor's own
- * path is checked once it is open ({@link openedWhere}). Windows has no non-blocking open, nor FIFOs to swap in.
+ * Opens `parts` below the directory `root` (already resolved) on Linux, as `openat` would: each folder relative to the
+ * descriptor of the one before it, through `/proc/self/fd`, which names the folder opened rather than a path that could
+ * change, and none of them, nor the file, through a link (`O_NOFOLLOW`). It fails closed where `/proc` can't be read.
  */
-function openFlags(): number {
-  if (process.platform === 'win32') return constants.O_RDONLY
-  // It covers the file itself too: macOS refuses it with O_NOFOLLOW.
-  else if (process.platform === 'darwin') return constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY
-  else return constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW
+function openByDescriptors(root: string, parts: readonly string[]): number {
+  const directory = constants.O_RDONLY | constants.O_DIRECTORY
+  let folder = openSync(root, directory)
+  try {
+    for (const part of parts.slice(0, -1)) {
+      let next: number
+      try {
+        next = openSync(`/proc/self/fd/${folder}/${part}`, directory | constants.O_NOFOLLOW)
+      } catch (error) {
+        // A folder that is a link now (the path was checked through directories alone) may be refused as no folder.
+        if (error instanceof Error && 'code' in error && error.code === 'ENOTDIR') {
+          throw Object.assign(new Error(`${part} is a link, not a folder`, {cause: error}), {code: 'ELOOP'})
+        }
+        throw error
+      }
+      closeSync(folder)
+      folder = next
+    }
+    return openSync(`/proc/self/fd/${folder}/${parts.at(-1) ?? ''}`, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW)
+  } finally {
+    closeSync(folder)
+  }
 }
 
 /**
- * Checks that `descriptor` is the file at `path`, where it is now, as the kernel names it, so a parent directory swapped
- * for a link while it was opened is refused: on Linux through `/proc/self/fd`, failing closed when that can't be read.
- * macOS refused any link as it opened it. Node can't ask Windows where a handle is, so there the path is checked again
- * after the read ({@link recheckedOnWindows}): a link or junction in the revision is refused, but one another process
- * swaps in and out again while the file is opened isn't caught. A definition that declares `extractor.linkFree` for
- * Windows is read from the runner's copy instead, where no link can be.
+ * Opens the file `parts` below `root` (already resolved) without following a link at any component, even one swapped in
+ * after the path was checked: on macOS the kernel refuses one at any component (`O_NOFOLLOW_ANY`), and on Linux and
+ * other systems each folder is opened relative to the last ({@link openByDescriptors}). Node can't open a file relative
+ * to its folder on Windows, so there the path is checked again after the read ({@link recheckedOnWindows}): a link or
+ * junction in the revision is refused, but one another process swaps in and out again while the file is opened isn't
+ * caught. A definition that declares `extractor.linkFree` for Windows is read from the runner's copy instead, where no
+ * link can be. Windows has no non-blocking open, nor FIFOs to swap in.
  */
-function openedWhere(descriptor: number, path: string, given: string): void {
-  if (process.platform === 'darwin' || process.platform === 'win32') return
-  let where: string
-  try {
-    where = readlinkSync(`/proc/self/fd/${descriptor}`)
-  } catch (error) {
-    throw new Error(`Cannot tell where extractor input ${given} was opened, so it isn't read`, {cause: error})
-  }
-  if (where !== path) throw new Error(`Extractor input may not traverse symlinks: ${given}`)
+function openWithoutLinks(root: string, parts: readonly string[]): number {
+  if (process.platform === 'win32') return openSync(join(root, ...parts), constants.O_RDONLY)
+  else if (process.platform === 'darwin') {
+    // It covers the file itself too: macOS refuses it with O_NOFOLLOW.
+    return openSync(join(root, ...parts), constants.O_RDONLY | constants.O_NONBLOCK | O_NOFOLLOW_ANY)
+  } else return openByDescriptors(root, parts)
 }
 
 /**
  * On Windows, checks the path again once the file is read: every component still a directory and no link, and the path
- * still the file read. It narrows the time a junction swapped in could go unseen ({@link openedWhere}); it can't close it.
+ * still the file read. It narrows the time a junction swapped in could go unseen ({@link openWithoutLinks}); it can't
+ * close it.
  */
 function recheckedOnWindows(root: string, normalized: string, given: string, path: string, opened: Stats): void {
   if (process.platform !== 'win32') return
@@ -129,24 +148,23 @@ function recheckedOnWindows(root: string, normalized: string, given: string, pat
 /**
  * The bytes of the regular file `normalized` (repository-relative) under `root`, at most `limit`. The path is checked
  * through directories alone, then opened without following a link below the root, even one swapped in after the check
- * ({@link openFlags}, {@link openedWhere}), and must still name the very file opened. A FIFO swapped in for the file is
+ * ({@link openWithoutLinks}), and must still name the very file opened. A FIFO swapped in for the file is
  * never waited on.
  */
 export function readBeneath(root: string, normalized: string, given: string, limit: number): Uint8Array {
   beneath(root, normalized, given)
   // The root is opened as given, its own links followed when each read is made, and nothing below it is.
-  const path = join(realpathSync(root), ...normalized.split('/'))
+  const real = realpathSync(root)
+  const parts = normalized.split('/')
+  const path = join(real, ...parts)
   let descriptor: number
   try {
-    descriptor = openSync(path, openFlags())
+    descriptor = openWithoutLinks(real, parts)
   } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ELOOP') {
-      throw new Error(`Extractor input may not traverse symlinks: ${given}`, {cause: error})
-    }
+    if (refusedLink(error)) throw new Error(`Extractor input may not traverse symlinks: ${given}`, {cause: error})
     throw new Error(`Cannot open ${path}: ${error instanceof Error ? error.message : String(error)}`, {cause: error})
   }
   try {
-    openedWhere(descriptor, path, given)
     const opened = fstatSync(descriptor)
     if (!opened.isFile()) throw new Error(`Not a regular file: ${path}`)
     const named = lstatSync(path)

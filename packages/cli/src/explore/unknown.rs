@@ -20,6 +20,10 @@ pub fn require_known(ids: &[String], known: &[&Value]) -> Result<()> {
         .iter()
         .filter(|id| !known.iter().any(|item| item["id"] == id.as_str()))
         .map(|id| {
+            // A deprecated built-in name is never proposed: say what replaced it.
+            if let Some(warning) = crate::extractors::deprecation(id) {
+                return format!("{id} isn't one explore proposes: {warning}");
+            }
             let meant = did_you_mean(id, known).map(|meant| format!("; {meant}")).unwrap_or_default();
             format!("{id} is neither a projection this repository defines nor one explore proposes for it{meant}")
         })

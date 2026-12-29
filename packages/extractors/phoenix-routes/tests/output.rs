@@ -235,8 +235,8 @@ fn phoenix_routes_output_is_pinned() {
     check("not-a-router", &broken, json!({}));
 }
 
-/// A revision without an application's router has no routes, and an `inputs.router` that names none, or one outside the
-/// project, is an error: the built-in says both without Elixir.
+/// A revision without an application's router, or without the routers `inputs.router` declares, has no routes, and an
+/// `inputs.router` that names none, or one outside the project, is an error: the built-in says each without Elixir.
 #[test]
 fn an_absent_revision_and_an_invalid_input_need_no_elixir() {
     let scratch = tempfile::tempdir().unwrap();
@@ -251,6 +251,18 @@ fn an_absent_revision_and_an_invalid_input_need_no_elixir() {
     let extraction = testing::extract(&cx, collect).unwrap();
     assert_eq!(extraction["presence"], "absent");
     assert_eq!(extraction["missingInputs"], json!(["**/lib/*_web/router.ex"]));
+    // Declared routers the revision lacks, named by their paths in the project, as the library names them.
+    let cx = context(
+        scratch.path(),
+        json!({"router": ["./lib/./missing_web/router.ex", "lib/x/../a_web/router.ex"]}),
+        "",
+    );
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert_eq!(extraction["presence"], "absent");
+    assert_eq!(
+        extraction["missingInputs"],
+        json!(["lib/a_web/router.ex", "lib/missing_web/router.ex"])
+    );
     for router in [
         json!([]),
         json!([""]),

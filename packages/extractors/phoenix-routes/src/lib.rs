@@ -102,13 +102,15 @@ pub fn programs(_inputs: &Value) -> Vec<projections_extractor_sdk::Program> {
 }
 
 /// The default composition of the `Projections.Phoenix` library's stages, run by its program; a revision without an
-/// application's router is absent here, as the library finds it, so it needs no Elixir.
+/// application's router, or without any router `inputs.router` declares, is absent here, as the library finds it, so it
+/// needs no Elixir.
 pub fn collect(cx: &Context) -> Result<Value> {
     // Checked here too, as the program checks it, so an invalid input fails the same way without Elixir.
-    let router = check_router(&cx.definition()["inputs"])?;
-    if router.is_none()
-        && let Some(absent) = without_routers(cx)?
-    {
+    let absent = match check_router(&cx.definition()["inputs"])? {
+        None => without_routers(cx)?,
+        Some(router) => without_declared(cx, &router)?,
+    };
+    if let Some(absent) = absent {
         return Ok(absent);
     }
     projections_extractor_elixir_support::program::run(cx, &PROGRAM)
@@ -121,6 +123,44 @@ fn without_routers(cx: &Context) -> Result<Option<Value>> {
     }
     // Records the subject's absence, as the library does: no application has a router.
     cx.subject_matches(DISCOVERED, &[])?;
+    empty().map(Some)
+}
+
+/// The extraction of a revision that has none of the routers `router` declares, as the library writes it: each is a
+/// missing input, named by its path in the project (`Projections.Elixir.Paths.normalize/1`). `None` when one may exist,
+/// or the revision can't say without the program.
+fn without_declared(cx: &Context, router: &[String]) -> Result<Option<Value>> {
+    let anchors: Vec<String> = router.iter().map(|path| normalized(path)).collect();
+    if anchors.iter().any(|anchor| cx.exists(anchor).unwrap_or(true)) {
+        return Ok(None);
+    }
+    // Records each anchor's absence, as the library does.
+    for anchor in &anchors {
+        cx.subject_exists(anchor)?;
+        cx.missing_input(anchor);
+    }
+    empty().map(Some)
+}
+
+/// `path`, which stays inside the project ([`paths::leaves_project`]), as the library normalizes it
+/// (`Projections.Elixir.Paths.normalize/1`): `.` and empty segments dropped, each `..` resolved, `.` for the project.
+fn normalized(path: &str) -> String {
+    let separators: &[char] = if cfg!(windows) { &['/', '\\'] } else { &['/'] };
+    let mut kept: Vec<&str> = Vec::new();
+    for segment in path.split(separators) {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                kept.pop();
+            }
+            segment => kept.push(segment),
+        }
+    }
+    if kept.is_empty() { ".".to_owned() } else { kept.join("/") }
+}
+
+/// The extraction with no routes, as the library writes it.
+fn empty() -> Result<Value> {
     let extraction = json!({
         "protocolVersion": 0,
         "schema": SCHEMA,
@@ -134,7 +174,7 @@ fn without_routers(cx: &Context) -> Result<Option<Value>> {
             "limitations": LIMITATIONS,
         },
     });
-    exported(extraction, SCHEMA).map(Some)
+    exported(extraction, SCHEMA)
 }
 
 /// `inputs.router`, the router files to read, or `None` to find them; failing as the program does (the library's

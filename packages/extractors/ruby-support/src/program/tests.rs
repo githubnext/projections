@@ -11,14 +11,15 @@ const ECHO: Program = Program {
     validate: |_| Ok(()),
 };
 
-/// A fresh directory under the workspace's target directory, canonical.
+/// A fresh directory under the workspace's target directory, canonical, without Windows' `\\?\` verbatim prefix,
+/// which Git can't take as a `--git-dir`, as the runner never gives one.
 pub(crate) fn scratch(name: &str) -> PathBuf {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../target/ruby-support-tests")
         .join(format!("{}-{name}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    root.canonicalize().unwrap()
+    projections_extractor_sdk::canonical(&root).unwrap()
 }
 
 fn copy(from: &Path, to: &Path) {
@@ -153,6 +154,75 @@ end
     assert_eq!(
         cx.warnings().into_iter().map(|warning| warning.message).collect::<Vec<_>>(),
         ["Something about the revision"]
+    );
+}
+
+/// Runs `git` in `directory` with no system or global configuration, answering what it prints.
+fn git(directory: &Path, arguments: &[&str]) -> String {
+    let output = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(arguments)
+        .current_dir(directory)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+#[test]
+fn a_commits_git_objects_are_read_with_the_runners_git_installation() {
+    if !ruby_here() {
+        return;
+    }
+    let installed = Installed::new(
+        "objects",
+        r#"require "githubnext/projections"
+
+GitHubNext::Projections.run do |request|
+  entities = request.files.map { |name| {"id" => "file:#{name}", "kind" => "file", "label" => request.read_text(name)} }
+  git = %w[GIT_EXEC_PATH GIT_TEMPLATE_DIR].to_h { |name| [name, ENV[name]] }
+  {"entities" => entities, "relationships" => [], "metadata" => {"git" => git}}
+end
+"#,
+    );
+    let repository = installed.root.join("repository");
+    git(&repository, &["init", "-q"]);
+    git(&repository, &["add", "-A"]);
+    git(&repository, &["commit", "-qm", "one"]);
+    let tree = git(&repository, &["rev-parse", "HEAD^{tree}"]);
+    // The working tree isn't the commit: the program reads the tree.
+    fs::write(repository.join("notes.txt"), "changed\n").unwrap();
+    let mut request = testing::request(&repository, echo(), false);
+    request["repository"] = json!({
+        "mode": "git-objects",
+        "git": {"directory": repository.join(".git"), "tree": tree},
+        "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
+    });
+    // PATH, and on Windows the system's locations Git needs there, as the runner gives every extractor; and, as it
+    // gives a built-in that reads Git objects, where Git's own programs and templates are.
+    let mut environment: BTreeMap<String, String> = ["PATH", "SystemRoot", "windir", "ComSpec", "PATHEXT"]
+        .into_iter()
+        .filter_map(|name| std::env::var(name).ok().map(|value| (name.to_owned(), value)))
+        .collect();
+    let exec_path = git(&repository, &["--exec-path"]);
+    let templates = installed.root.join("templates");
+    fs::create_dir_all(&templates).unwrap();
+    environment.insert("GIT_EXEC_PATH".to_owned(), exec_path.clone());
+    environment.insert("GIT_TEMPLATE_DIR".to_owned(), templates.to_string_lossy().into_owned());
+    let helpers = installed.root.join("collectors");
+    let cx = Context::new("echo", request)
+        .unwrap()
+        .with_environment(environment)
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    let extraction = run(&cx, &ECHO).unwrap();
+    assert_eq!(extraction["entities"][0]["id"], "file:notes.txt");
+    assert_eq!(extraction["entities"][0]["label"], "notes\n");
+    assert_eq!(extraction["metadata"]["git"]["GIT_EXEC_PATH"], exec_path);
+    assert_eq!(
+        extraction["metadata"]["git"]["GIT_TEMPLATE_DIR"],
+        templates.to_string_lossy().as_ref()
     );
 }
 

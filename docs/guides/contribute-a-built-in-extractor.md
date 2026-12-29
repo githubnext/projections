@@ -139,7 +139,7 @@ plans the tiers in full:
 <!-- prettier-ignore -->
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
-| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`, or [conventions](../contracts/conventions.md) as data, never expressions ([0068](../../.decisions/0068-extractors-take-data-conventions-not-hooks.md)) | No | Available. Each built-in declares its own inputs |
+| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`, or [conventions](../contracts/conventions.md) as data, never expressions ([0100](../../.decisions/0100-how-a-built-in-is-customized.md)) | No | Available. Each built-in declares its own inputs |
 | 2. Code | A custom extractor that composes the built-in's public library with a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
 
 For a contributor, that means:
@@ -170,9 +170,10 @@ extractor SDK ([0018](../../.decisions/0018-integrations-as-extractors.md),
 Ruby, Elixir, PHP and Swift SDKs are in progress
 ([#1787](https://github.com/githubnext/projections/issues/1787) tracks them),
 and today's Rust readers for those ecosystems (`rails-routes`, `rails-schema`,
-`phoenix-routes`, `ecto-schema`, `laravel-routes`, `laravel-schema`,
-`php-public-api` and `swift-public-api`) are moving to them. So if you're adding
-or changing an extractor for Ruby, Elixir, PHP or Swift:
+`phoenix-routes`, `ecto-schema`, `laravel-routes`, `laravel-schema` and
+`swift-public-api`) are moving to them, as `php-public-api` has moved to PHP
+([its library](../../packages/extractors/sdk-php/php-api/README.md)). So if
+you're adding or changing an extractor for Ruby, Elixir, PHP or Swift:
 
 - **Target that ecosystem's SDK**, not the Rust libraries above. Don't add a new
   Rust reader of Ruby, Elixir, PHP or Swift source.

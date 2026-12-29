@@ -11,7 +11,7 @@ import {defineConfig, type UserConfig} from 'tsdown'
 // (`./vite`), and React, Vite and Playwright are peers.
 const internal = /^@githubnext\/projections-(?!sdk(?![-\w]))/u
 const peers = ['react', 'react-dom', 'vite', '@playwright/test']
-const dependencies = ['elkjs', 'lucide', 'perfect-arrows', 'typebox']
+const dependencies = ['elkjs', 'lucide', 'messageformat', 'perfect-arrows', 'typebox']
 // The kit's layout engine is chosen by the `#layout-engine` import (this package's `imports`): a Web Worker in the
 // browser, in-process in Node. The two engines are built as entries of their own.
 const layoutEngine = '#layout-engine'
@@ -62,6 +62,7 @@ export default defineConfig([
       'extractor-testing': 'src/extractor/testing.ts',
       'extractors/effect-di': 'src/extractors/effect-di.ts',
       'extractors/nestjs-di': 'src/extractors/nestjs-di.ts',
+      'extractors/nestjs-routes': 'src/extractors/nestjs-routes.ts',
       'extractors/typescript-public-api': 'src/extractors/typescript-public-api.ts',
     },
     outDir: 'dist',

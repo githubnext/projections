@@ -54,10 +54,7 @@ module GitHubNext
             files = @request.files
             paths = schema_files(files, schemas)
             @inflections, @inflections_path = read_inflections(files, paths, inflections)
-            report = ->(rule) { Projections.log("Inflection rule not read: #{rule}") }
-            @inflections.unread.each(&report)
-            # A rule that takes too long to match a table's name is unread from then on, reported as it is found.
-            @inflections.on_unread(&report)
+            @inflections.unread.each { |rule| Projections.log("Inflection rule not read: #{rule}") }
             @sources = paths.map do |file|
               [file, read_source(file, "A schema file can't be read: save it as UTF-8, at most 32 MiB, or dump the schema again")]
             end
@@ -68,6 +65,10 @@ module GitHubNext
           def read_schemas(dsl)
             @sources.each { |path, source| @schemas << Schema.read_schema(path, source, @inflections, dsl) }
             self
+          rescue Inflections::TooSlowError => error
+            # Failed, rather than names another rule gives in its place, which a faster machine wouldn't publish.
+            Projections.fail("An inflection rule takes too long to match a table's name: simplify it, or name another " \
+                             "initializer with inputs.inflections", {"message" => error.message, "path" => @inflections_path})
           end
 
           # The entities stage: each table and view, its columns, keys and indexes, the foreign keys between them, and

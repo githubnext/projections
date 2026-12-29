@@ -138,8 +138,10 @@ module GitHubNext
           end
           private_class_method :scope, :defaults, :block_value
 
+          # A DSL of `methods`, each defined as `define` defines it: its name a string, and its method checked.
           def initialize(methods = {})
-            @methods = methods.dup
+            @methods = {}
+            methods.each { |name, method| define(name, method) }
           end
 
           # Defines the method `name` (a `Method`, or one made of the block, taking computed positional arguments when

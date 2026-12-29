@@ -129,6 +129,15 @@ class RoutesExtendTest < Minitest::Test
     assert_same method, Routes::Dsl.rails.define("health_check", method)["health_check"]
   end
 
+  # A DSL made with its methods defines each as `define` does: a symbol names its method as a string does, so the
+  # mapper finds it, and what isn't a `Routes::Method` is refused when the DSL is made.
+  def test_a_dsl_made_with_methods_defines_each
+    method = Routes::Method.new { |_mapper, _expr, _call, _options| nil }
+    assert_same method, Routes::Dsl.new(health_check: method)["health_check"]
+    error = assert_raises(ArgumentError) { Routes::Dsl.new("health_check" => ->(_mapper, _expr, _call, _options) {}) }
+    assert_match(/not a Proc/, error.message)
+  end
+
   # A helper is called where Rails' own methods are, with the call's expression, the call and its literal options (those
   # `with_options` gives it too); its arguments are checked first, and what it raises fails the extraction.
   def test_a_helper_is_called_with_the_call_and_its_options

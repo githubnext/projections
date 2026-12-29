@@ -170,8 +170,9 @@ fn first_on(program: &str, directories: &[PathBuf], windows: bool) -> Option<Pat
 /// ([`repository_directories`]), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names [`GIT`], fails unless Git
 /// was found, as the program's SDK would fail without it.
 pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, programs: &[&str]) -> Result<ChildPath> {
-    let repositories = repository_directories(cx);
-    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
+    let here = std::env::current_dir().ok();
+    let directories = excluded_from(cx, here.as_deref());
+    let excluded: Vec<&Path> = directories.iter().map(PathBuf::as_path).collect();
     let confined = child_path(environment, programs, &excluded, cfg!(windows))
         .map_err(|error| fail(UNSAFE_PATH, Some(Diagnostic::new(format!("{error:#}")))))?;
     if cx.mode() == "git-objects" && programs.contains(&GIT) && confined.found(GIT).is_none() {
@@ -185,6 +186,26 @@ pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, program
     }
     confined.apply(environment);
     Ok(confined)
+}
+
+/// The directories [`confine`] finds nothing in: the examined repository's ([`repository_directories`]) and, as the SDK
+/// finds its own Git, the checkout the directory `here` (where this process runs) is in, as Git finds it
+/// ([`super::enclosing_checkout`]), which a commit read from Git objects may not name, such as one whose Git directory is
+/// elsewhere (`git init --separate-git-dir`). The runner starts an extractor in the repository's checkout, wherever the
+/// command was run from (`-C`), so `here` is in it. Only when a `.git` is at or above `here`: a directory in no checkout
+/// (the user's home, say) holds no repository, and excluding it would pass over the machine's programs in it.
+fn excluded_from(cx: &Context, here: Option<&Path>) -> Vec<PathBuf> {
+    let mut excluded = repository_directories(cx);
+    let in_checkout = |here: &Path| {
+        here.ancestors()
+            .any(|directory| std::fs::symlink_metadata(directory.join(".git")).is_ok())
+    };
+    if let Some(here) = here.filter(|here| in_checkout(here)) {
+        let checkout = super::enclosing_checkout(here);
+        excluded.extend(checkout.canonicalize().ok());
+        excluded.push(checkout);
+    }
+    excluded
 }
 
 #[cfg(test)]

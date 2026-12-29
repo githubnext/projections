@@ -1,6 +1,6 @@
 //! The search path a bridge's program runs other programs by name from.
 
-use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, child_path, confine};
+use super::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, child_path, confine, excluded_from};
 use crate::{Failed, Summaries, testing};
 use serde_json::json;
 use std::collections::BTreeMap;
@@ -214,4 +214,60 @@ fn the_git_found_is_given_by_its_path_over_any_the_definition_grants() {
     let confined = child_path(&environment, &["node"], &[&repository], cfg!(windows)).unwrap();
     confined.apply(&mut environment);
     assert!(!environment.contains_key(GIT_VARIABLE), "{environment:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_checkout_whose_git_directory_is_elsewhere_is_excluded_from_where_the_run_is() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
+    fs::create_dir_all(&checkout).unwrap();
+    fs::write(checkout.join("notes.txt"), "notes\n").unwrap();
+    // `git init --separate-git-dir`, with no `core.worktree` naming the checkout: the request names only `metadata`.
+    let output = std::process::Command::new("git")
+        .args(["init", "-q", "--separate-git-dir"])
+        .arg(&metadata)
+        .current_dir(&checkout)
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let tree = {
+        let git = |args: &[&str]| {
+            let output = std::process::Command::new("git")
+                .args(args)
+                .current_dir(&checkout)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            String::from_utf8(output.stdout).unwrap().trim().to_owned()
+        };
+        git(&["add", "-A"]);
+        git(&["write-tree"])
+    };
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "echo", "definition": {"id": "echo", "extractor": "echo"}},
+        "repository": {
+            "mode": "git-objects",
+            "git": {"directory": metadata, "tree": tree},
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
+        },
+        "capabilities": {"trusted": false, "network": false}
+    });
+    let cx = crate::Context::new("echo", request).unwrap();
+    let planted = program(&checkout.join("bin"), GIT);
+    let git = program(&machine, GIT);
+    let environment = spelled("PATH", &[checkout.join("bin"), machine.clone()]);
+    // Run from inside the checkout, it is excluded, though the request doesn't name it.
+    let directories = excluded_from(&cx, Some(&checkout.join("bin")));
+    let excluded: Vec<&Path> = directories.iter().map(PathBuf::as_path).collect();
+    let confined = child_path(&environment, &[GIT], &excluded, false).unwrap();
+    assert_eq!(confined.found(GIT), Some(git.as_path()));
+    assert_eq!(confined.value, joined(&[&machine]));
+    // Run from elsewhere, nothing names it: the checkout's `bin` is a directory like any other.
+    let directories = excluded_from(&cx, Some(&machine));
+    let excluded: Vec<&Path> = directories.iter().map(PathBuf::as_path).collect();
+    let confined = child_path(&environment, &[GIT], &excluded, false).unwrap();
+    assert_eq!(confined.found(GIT), Some(planted.as_path()));
 }

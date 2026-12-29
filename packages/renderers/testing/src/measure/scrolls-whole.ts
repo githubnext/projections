@@ -1,4 +1,4 @@
-// Whether an item the box that scrolls it cuts would fit there whole, so a reader scrolls to see it (for the probe's
+// Whether an item the boxes that scroll it cut would fit there whole, so a reader scrolls to see it (for the probe's
 // `statusText`, see `in-view.ts`).
 import {scaleOf} from './ellipsis.js'
 
@@ -6,27 +6,36 @@ import {scaleOf} from './ellipsis.js'
 const scrollable = (overflow: string) => overflow === 'auto' || overflow === 'scroll'
 
 /**
- * Whether the nearest box round `element` that scrolls cuts it at that box's padding edge, though the item would fit
- * there whole, only on axes the reader can scroll: the reader scrolls to see it all. An item wider or taller than the
- * box (a table row whose status column a box that scrolls across leaves out), or one cut on an axis the box only clips
- * (`overflow-x: hidden` beside `overflow-y: auto`), can't be seen whole however it scrolls, so it isn't. A pixel of
- * slack.
+ * Whether some box round `element` cuts it at that box's padding edge, and the reader can scroll to every such cut: on
+ * each axis a box cuts it, that box, or one between it and the item (a canvas that scrolls inside a frame that clips),
+ * scrolls, and the item would fit both whole there. Every box out to the page counts, not only the nearest that
+ * scrolls: a card whose footer an outer canvas's foot cuts, inside a box that scrolls across but doesn't cut it, is the
+ * reader's to scroll to. An item wider or taller than a box that cuts it (a table row whose status column a box that
+ * scrolls across leaves out), or one cut on an axis no box out to the one that cuts it scrolls (`overflow-x: hidden`
+ * beside `overflow-y: auto`, or a box that only clips inside a scroller), can't be seen whole however it scrolls, so it
+ * isn't. A pixel of slack.
  */
 export function scrollsWhole(element: Element): boolean {
+  const box = element.getBoundingClientRect()
+  // The widest and tallest box so far that scrolls on that axis: the room the reader can scroll the item into.
+  let [roomAcross, roomDown] = [-Infinity, -Infinity]
+  let cut = false
   for (let node = element.parentElement; node && node !== document.documentElement; node = node.parentElement) {
     const style = getComputedStyle(node)
-    if (!scrollable(style.overflowX) && !scrollable(style.overflowY)) continue
+    const [clipsAcross, clipsDown] = [style.overflowX !== 'visible', style.overflowY !== 'visible']
+    if (!clipsAcross && !clipsDown) continue
     const outer = node.getBoundingClientRect()
     const [sx, sy] =
       node instanceof HTMLElement ? [scaleOf(outer.width, node.offsetWidth), scaleOf(outer.height, node.offsetHeight)] : [1, 1]
     const [left, top] = [outer.left + node.clientLeft * sx, outer.top + node.clientTop * sy]
-    const [right, bottom] = [left + node.clientWidth * sx, top + node.clientHeight * sy]
-    const box = element.getBoundingClientRect()
-    const fits = box.width <= right - left + 1 && box.height <= bottom - top + 1
-    const cutAcross = box.left < left - 1 || box.right > right + 1
-    const cutDown = box.top < top - 1 || box.bottom > bottom + 1
-    const reachable = (!cutAcross || scrollable(style.overflowX)) && (!cutDown || scrollable(style.overflowY))
-    return fits && (cutAcross || cutDown) && reachable
+    const [wide, tall] = [node.clientWidth * sx, node.clientHeight * sy]
+    if (scrollable(style.overflowX)) roomAcross = Math.max(roomAcross, wide)
+    if (scrollable(style.overflowY)) roomDown = Math.max(roomDown, tall)
+    const cutAcross = clipsAcross && (box.left < left - 1 || box.right > left + wide + 1)
+    const cutDown = clipsDown && (box.top < top - 1 || box.bottom > top + tall + 1)
+    if (cutAcross && box.width > Math.min(wide, roomAcross) + 1) return false
+    if (cutDown && box.height > Math.min(tall, roomDown) + 1) return false
+    cut ||= cutAcross || cutDown
   }
-  return false
+  return cut
 }

@@ -295,6 +295,7 @@
               "packages/extractors/**/*.py",
               "packages/extractors/**/*.cs",
               "packages/extractors/**/*.csproj",
+              "packages/extractors/**/*.swift",
               "packages/extractors/**/Cargo.toml",
               "packages/extractors/**/tests/fixtures/**",
               "packages/extractors/**/tests/cases/**",

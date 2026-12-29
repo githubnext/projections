@@ -35,17 +35,18 @@ grants but with the machine's `SDKROOT` (which Swift's Windows installer sets,
 and the runner passes to the built-in from its own environment), when it names a
 directory outside the repository, into a build directory of its own: in the
 per-user cache beside the helpers (`swift-builds/<helpers>-<toolchain>`), or in
-a source checkout under `target/swift-built-ins`. It is kept across runs, so
-only the first run on a machine (about a minute) builds; later ones only check
-the build is current. While it builds and runs the program it holds a shared
-lock on `swift-builds/.lock`, and `projections cache prune` (`prune`) removes an
-older CLI's build directories only once it holds the lock exclusively. Then it
-runs the program with the request on stdin and the revision's files listed for
-it, in the extractor's environment with the definition's grants, as any
-extractor runs. Its warnings are the extractor's, a failure it reports is the
-extractor's failure, in its words, and its extraction is read again here, so its
-numbers are written as a Rust built-in writes them, and checked against its
-schema and `validate`.
+a source checkout under `target/swift-built-ins`; with a helper directory
+`PROJECTIONS_COLLECTOR_ASSETS` names, which is in no cache, in the run's own
+temporary directory. It is kept across runs, so only the first run on a machine
+(about a minute) builds; later ones only check the build is current. While it
+builds and runs the program it holds a shared lock on `swift-builds/.lock`, and
+`projections cache prune` (`prune`) removes an older CLI's build directories
+only once it holds the lock exclusively. Then it runs the program with the
+request on stdin and the revision's files listed for it, in the extractor's
+environment with the definition's grants, as any extractor runs. Its warnings
+are the extractor's, a failure it reports is the extractor's failure, in its
+words, and its extraction is read again here, so its numbers are written as a
+Rust built-in writes them, and checked against its schema and `validate`.
 
 ## Requirements
 

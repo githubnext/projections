@@ -146,6 +146,17 @@ fn helpers(name: &str) -> Option<&str> {
     (hexadecimal(toolchain, TOOLCHAIN_DIGITS) && identity_version(helpers).is_some()).then_some(helpers)
 }
 
+/// The per-user cache and the helper set's identity, when `helpers` is a set the CLI unpacked there
+/// (`<cache>/helpers/<version>-<digest>`); `None` for any other directory, such as one `PROJECTIONS_COLLECTOR_ASSETS`
+/// names.
+pub(crate) fn unpacked(helpers: &Path) -> Option<(PathBuf, String)> {
+    let identity = helpers.file_name()?.to_str()?;
+    let parent = helpers.parent()?;
+    (parent.file_name()? == "helpers" && identity_version(identity).is_some())
+        .then(|| parent.parent().map(|base| (base.to_path_buf(), identity.to_owned())))
+        .flatten()
+}
+
 /// The CLI version a helper set's identity, `<version>-<digest>`, starts with.
 fn identity_version(identity: &str) -> Option<&str> {
     let (version, digest) = identity.rsplit_once('-')?;
@@ -253,6 +264,19 @@ mod tests {
             }
         );
         assert!(!base.path().join(BUILDS).exists());
+    }
+
+    #[test]
+    fn only_a_helper_set_the_cli_unpacked_has_a_per_user_cache_around_it() {
+        use super::unpacked;
+        use std::path::Path;
+        let set = format!("0.14.0-{DIGEST}");
+        assert_eq!(
+            unpacked(&Path::new("/cache/projections/helpers").join(&set)),
+            Some((Path::new("/cache/projections").to_path_buf(), set))
+        );
+        assert_eq!(unpacked(Path::new("/tmp/projections-assets")), None);
+        assert_eq!(unpacked(Path::new("/opt/helpers/custom")), None);
     }
 
     #[test]

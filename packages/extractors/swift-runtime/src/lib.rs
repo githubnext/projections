@@ -72,7 +72,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         build.insert(SDK_ROOT.into(), root.to_string_lossy().into_owned());
     }
     let (swift, version) = machine_swift(cx, program.id, &package, &build)?;
-    let (builds, _in_use) = builds(cx, &version)?;
+    let (builds, _in_use) = builds(cx, &version, &scratch.0)?;
     let swift_build = |extra: &[&str], purpose: &str| {
         cx.tool(swift.to_string_lossy())
             .args(["build", "-c", "release", "--product", program.id, "--package-path"])
@@ -204,23 +204,23 @@ fn version(said: &str) -> Option<(u64, u64)> {
 
 /// The build directory of the programs for the toolchain that said `version`, kept across runs: beside the helper
 /// directory in the per-user cache, named for the helpers and the toolchain, or, in a source checkout, below its
-/// `target`. The lock it comes with keeps `projections cache prune` from removing it until the run ends.
-fn builds(cx: &Context, version: &str) -> Result<(PathBuf, builds::InUse)> {
+/// `target`; with a helper directory of its own (`PROJECTIONS_COLLECTOR_ASSETS`), in this run's `scratch`. The lock a
+/// kept one comes with keeps `projections cache prune` from removing it until the run ends.
+fn builds(cx: &Context, version: &str, scratch: &Path) -> Result<(PathBuf, Option<builds::InUse>)> {
     let mut hasher = DefaultHasher::new();
     version.hash(&mut hasher);
     let toolchain = format!("{:0width$x}", hasher.finish(), width = builds::TOOLCHAIN_DIGITS);
     let directory = match cx.helper_directory()? {
-        Some(helpers) => {
-            let identity = helpers
-                .file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default();
-            let base = helpers
-                .parent()
-                .and_then(Path::parent)
-                .context("The helper directory has no per-user cache around it")?;
-            base.join(BUILDS).join(format!("{identity}-{toolchain}"))
-        }
+        Some(helpers) => match builds::unpacked(&helpers) {
+            Some((base, identity)) => base.join(BUILDS).join(format!("{identity}-{toolchain}")),
+            // A helper directory `PROJECTIONS_COLLECTOR_ASSETS` names is in no per-user cache: the program is built for
+            // this run alone, in its scratch directory.
+            None => {
+                let directory = scratch.join("build");
+                std::fs::create_dir_all(&directory).with_context(|| format!("Cannot create {}", directory.display()))?;
+                return Ok((directory, None));
+            }
+        },
         None => Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("..")
             .join("..")
@@ -231,7 +231,7 @@ fn builds(cx: &Context, version: &str) -> Result<(PathBuf, builds::InUse)> {
     };
     let in_use = builds::in_use(directory.parent().context("A build directory has a parent")?)?;
     std::fs::create_dir_all(&directory).with_context(|| format!("Cannot create {}", directory.display()))?;
-    Ok((directory, in_use))
+    Ok((directory, Some(in_use)))
 }
 
 /// Why `id`'s program failed to `stage` (build or run): the failure it reported, else that it failed, its error the

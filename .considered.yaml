@@ -130,7 +130,7 @@ variances:
     reason: "The CI planner's rules: each condition names the paths it covers and each matrix entry the conditions it runs for, one per line, so a new language's OS-dependent paths (the Java SDK's, then the Swift SDK's) add lines rather than logic."
     metrics:
       scc.code_lines:
-        max: 501
+        max: 502
   docs/contracts/extractors.md:
     kind: declarative
     reason: "The extractor contract, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."

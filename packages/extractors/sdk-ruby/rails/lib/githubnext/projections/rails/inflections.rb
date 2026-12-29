@@ -71,7 +71,13 @@ module GitHubNext
         # Outside a character class only, where `\b` is a word boundary rather than a backspace.
         UNICODE_BOUNDARIES = {"b" => "(?u:\\b)", "B" => "(?u:\\B)"}.freeze
 
-        # The application rules it couldn't read, as written.
+        # How long, in seconds, one of an application's own `plural` or `singular` rules may take to match one word.
+        # ActiveSupport's rules match in microseconds, and the Rust reader's regular expressions in linear time; a rule
+        # that takes longer backtracks without end, so it is unread from then on rather than stall the extraction.
+        RULE_TIMEOUT = 0.1
+
+        # The application rules it couldn't read, as written: those it doesn't read, and those that took longer than
+        # `RULE_TIMEOUT` to match a word, from then on.
         attr_reader :unread
 
         def initialize
@@ -106,6 +112,13 @@ module GitHubNext
           self
         end
 
+        # Calls the block with each rule, as written, that becomes unread after `read`: one that took longer than
+        # `RULE_TIMEOUT` to match a word. Answers the inflections.
+        def on_unread(&block)
+          @on_unread = block
+          self
+        end
+
         def pluralize(word)
           apply(word, @plurals)
         end
@@ -130,16 +143,16 @@ module GitHubNext
 
         private
 
-        def rule(pattern)
-          compiled(unicode(pattern), Regexp::IGNORECASE)
+        def rule(pattern, timeout: nil)
+          compiled(unicode(pattern), Regexp::IGNORECASE, timeout:)
         end
 
         # `source` compiled without the warning a Unicode word's overlapping properties give (a letter is alphabetic,
-        # and some marks are too), which would reach the run's log.
-        def compiled(source, options)
+        # and some marks are too), which would reach the run's log; matching for at most `timeout` seconds, when given.
+        def compiled(source, options, timeout: nil)
           verbose = $VERBOSE
           $VERBOSE = nil
-          Regexp.new(source, options)
+          Regexp.new(source, options, timeout:)
         ensure
           $VERBOSE = verbose
         end
@@ -189,14 +202,37 @@ module GitHubNext
         def apply(word, rules)
           return word if word.empty? || uncountable?(word)
 
-          rules.reverse_each do |pattern, parts|
-            match = pattern.match(word)
+          rules.reverse_each do |pattern, parts, text|
+            match = matched(pattern, word, text)
             next unless match
 
             replaced = parts.map { |part| part.is_a?(Integer) ? match[part].to_s : part }.join
             return "#{match.pre_match}#{replaced}#{match.post_match}"
           end
           word
+        ensure
+          forget_timed_out(rules)
+        end
+
+        # `pattern`'s match of `word`, or nil; nil too when the application's rule `text` takes longer than
+        # `RULE_TIMEOUT`, which is then forgotten.
+        def matched(pattern, word, text)
+          pattern.match(word)
+        rescue Regexp::TimeoutError
+          (@timed_out ||= []) << [pattern, text]
+          nil
+        end
+
+        # Each rule of `rules` that timed out, removed and unread from then on.
+        def forget_timed_out(rules)
+          return unless @timed_out
+
+          @timed_out.each do |pattern, text|
+            rules.reject! { |candidate, _| candidate.equal?(pattern) }
+            @unread << text
+            @on_unread&.call(text)
+          end
+          @timed_out = nil
         end
 
         def read_rule(statement, param)
@@ -207,15 +243,15 @@ module GitHubNext
           call = statement.as_call
           return @unread << statement.text unless call&.receiver && call.receiver.text == param
 
-          @unread << statement.text unless rule_read?(call)
+          @unread << statement.text unless rule_read?(call, statement.text)
         end
 
-        def rule_read?(call)
+        def rule_read?(call, text)
           args = call.positional
           case call.name
           when "irregular" then irregular_read?(args)
           when "uncountable" then uncountable_read?(args)
-          when "plural", "singular" then args.length == 2 && custom(call.name, *args)
+          when "plural", "singular" then args.length == 2 && custom(call.name, *args, text)
           when "acronym", "human" then true
           else false
           end
@@ -236,10 +272,11 @@ module GitHubNext
           true
         end
 
-        # A `plural` or `singular` rule: its pattern a regular expression or a string, its replacement a string.
-        def custom(name, pattern, replacement)
-          text = replacement.string
-          return false unless text
+        # A `plural` or `singular` rule, written as `text`: its pattern a regular expression or a string, its replacement
+        # a string. It matches for at most `RULE_TIMEOUT`.
+        def custom(name, pattern, replacement, text)
+          replaced = replacement.string
+          return false unless replaced
 
           regex = case pattern.kind
                   when :regex then written(pattern)
@@ -247,13 +284,13 @@ module GitHubNext
                     return false if pattern.interpolated
 
                     @uncountables.reject! { |word| word == pattern.value }
-                    rule("\\A#{Regexp.escape(pattern.value)}\\z")
+                    rule("\\A#{Regexp.escape(pattern.value)}\\z", timeout: RULE_TIMEOUT)
                   end
           return false unless regex
 
           parts = []
-          text.scan(/\\(\d)|([^\\]+|\\)/) { |group, literal| parts << (group ? group.to_i : literal) }
-          (name == "plural" ? @plurals : @singulars) << [regex, parts]
+          replaced.scan(/\\(\d)|([^\\]+|\\)/) { |group, literal| parts << (group ? group.to_i : literal) }
+          (name == "plural" ? @plurals : @singulars) << [regex, parts, text]
           true
         end
 
@@ -264,7 +301,7 @@ module GitHubNext
           return nil if source.match?(UNREADABLE)
 
           flags = pattern.text[((pattern.text.rindex("/") || -1) + 1)..].to_s
-          compiled(unicode(anchored(source)), flags.include?("i") ? Regexp::IGNORECASE : 0)
+          compiled(unicode(anchored(source)), flags.include?("i") ? Regexp::IGNORECASE : 0, timeout: RULE_TIMEOUT)
         rescue RegexpError
           nil
         end

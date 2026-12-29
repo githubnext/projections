@@ -54,7 +54,10 @@ module GitHubNext
             files = @request.files
             paths = schema_files(files, schemas)
             @inflections, @inflections_path = read_inflections(files, paths, inflections)
-            @inflections.unread.each { |rule| Projections.log("Inflection rule not read: #{rule}") }
+            report = ->(rule) { Projections.log("Inflection rule not read: #{rule}") }
+            @inflections.unread.each(&report)
+            # A rule that takes too long to match a table's name is unread from then on, reported as it is found.
+            @inflections.on_unread(&report)
             @sources = paths.map do |file|
               [file, read_source(file, "A schema file can't be read: save it as UTF-8, at most 32 MiB, or dump the schema again")]
             end

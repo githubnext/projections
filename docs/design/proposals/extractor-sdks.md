@@ -1019,7 +1019,7 @@ move to their registries first once approval comes.
 | npm       | `@githubnext/projections-sdk` (today)                                                                              | the release asset tarball, by URL (today)                                                                                                                         | npmjs.com: `publish-npm.yml` exists and awaits security approval                                                                                                         |
 | Go        | `github.com/githubnext/projections/packages/extractors/sdk-go` (today)                                             | the subdirectory tag (today)                                                                                                                                      | proxy.golang.org, automatically; `tag-go-module.yml` records each version in the checksum database                                                                       |
 | Cargo     | `projections-extractor-sdk` and the library crates (today)                                                         | `git` and `tag` (today)                                                                                                                                           | crates.io, with trusted publishing, once wanted: every dependency must be published first, the Engine and token crates included                                          |
-| PyPI      | `githubnext-projections`, imported as `projections`                                                                | `git+https://…@v<version>#subdirectory=packages/cli/python`, with the runner's copy as a fallback (today), plus a wheel attached to the release                   | PyPI, with trusted publishing                                                                                                                                            |
+| PyPI      | `githubnext-projections`, imported as `projections`                                                                | the wheels attached to the release, or `git+https://…@v<version>#subdirectory=packages/cli/python`, with the runner's copy as a fallback (today)                  | PyPI, with trusted publishing: `publish-pypi.yml` exists and awaits configuration                                                                                        |
 | RubyGems  | `githubnext-projections`                                                                                           | Bundler's `git:` with `tag:` and `glob: "packages/extractors/sdk-ruby/*.gemspec"`                                                                                 | rubygems.org, with trusted publishing                                                                                                                                    |
 | Hex       | `githubnext_projections`                                                                                           | Mix's `git:` with `tag:` and `sparse: "packages/extractors/sdk-elixir"`                                                                                           | hex.pm, with an API key in a release environment                                                                                                                         |
 | Composer  | `githubnext/projections-php`                                                                                       | the mirror repository `githubnext/projections-php`, synced from the subdirectory by the Release workflow, by its tags                                             | Packagist, which reads `composer.json` at a repository's root, from the mirror                                                                                           |
@@ -1253,7 +1253,7 @@ them is a local Rust extractor.
 After phase 1, `dotnet-di` is a C# extractor. Until its package publishes to
 NuGet, its Rust crate stays as a thin bridge that runs it and the CLI bundles
 both
-([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 Once it publishes, it has no Rust crate: its entry in `.built-ins/` names the C#
 library
 (`packages/extractors/sdk-dotnet/Projections.Extractors.DotnetServices`), its
@@ -1289,11 +1289,11 @@ team uses the first that can say what it means:
 or a value from two fields is a stage in the team's own language, not an
 expression in an option: one way to customize beyond data, in a language the
 team already uses
-([0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md),
-which removed the CEL hooks `prisma-schema` and `go-orm-schema` once took, and
-the Rust SDK's `hooks` feature,
-[#1256](https://github.com/githubnext/projections/pull/1256)). CEL stays the
-expression language of [comparators](../../contracts/comparisons.md) and
+([0100](../../../.decisions/0100-how-a-built-in-is-customized.md), which removes
+the CEL hooks `prisma-schema` and `go-orm-schema` once took, and the Rust SDK's
+`hooks` feature, [#1256](https://github.com/githubnext/projections/pull/1256)).
+CEL stays the expression language of
+[comparators](../../contracts/comparisons.md) and
 [structural rules](../../contracts/structural-rules.md).
 
 A team that outgrows one option writes that one as a stage in its local
@@ -1728,7 +1728,7 @@ once their packages publish to NuGet. Deliverables:
   their packages publish to NuGet, the CLI keeps shipping them behind their
   existing Rust entries, which run the prebuilt C# extractor, so no definition
   changes
-  ([0036](../../../.decisions/0036-dotnet-extractors-bundled-until-nuget.md)).
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
   Once the packages publish, they move out: the CLI no longer ships them or the
   helper, and a definition names the extractor, whose package the team
   references. They require a .NET 10 runtime from this release, where the helper
@@ -1953,12 +1953,12 @@ The owner's decisions:
     [extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18; superseded 2026-12-26). Whether an
     extractor's options accept an expression language was that extractor's own
-    design. Superseded by
-    [0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md):
-    extractors take conventions as data, with no expression hooks, and the CEL
-    hooks of `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks`
-    feature are removed. CEL in structural rules and custom comparators is
-    unchanged ([conventions](#conventions-options-then-code)).
+    design. Superseded by 0068, itself superseded by
+    [0100](../../../.decisions/0100-how-a-built-in-is-customized.md): extractors
+    take conventions as data, with no expression hooks, and the CEL hooks of
+    `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks` feature are
+    removed. CEL in structural rules and custom comparators is unchanged
+    ([conventions](#conventions-options-then-code)).
 
 20. **What ships bundled** (2026-12-18). The CLI bundles the extractors for
     language-neutral formats and the dependency and lockfile readers, in Rust.

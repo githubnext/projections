@@ -420,3 +420,81 @@ test('a switch taken back mid-move never draws a card outside its namespace box'
     }
   }
 })
+
+test('a link that stays where it is is redrawn when a card moves across it, and stays drawn when one only passes near', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const {linkRoute} = await import('../node_modules/.cache/test/link-geometry.js')
+  const {sampleSpline} = await import('@githubnext/projections-renderer-kit')
+  const card = (id, x, y, height) => ({
+    change: {id},
+    entity: {id, kind: 'table', label: id},
+    box: {x, y, width: 200, height},
+    header: 30,
+    status: 0,
+    opacity: 1,
+    columns: [],
+  })
+  // The link runs straight along y 180 in both frames; the card between its ends moves from `above` to `below`.
+  const layout = y => ({
+    mode: 'columns',
+    width: 1100,
+    height: 400,
+    tables: [card('orders', 0, 100, 160), card('mover', 400, y, 60), card('customers', 900, 100, 160)],
+    links: [
+      {
+        key: 'orders → customers',
+        relationship: 'orders → customers',
+        dependent: 'orders',
+        principal: 'customers',
+        type: 'many-to-one',
+        shape: 'curved',
+        points: [
+          {x: 200, y: 180},
+          {x: 300, y: 180},
+          {x: 700, y: 180},
+          {x: 900, y: 180},
+        ],
+        sides: ['right', 'left'],
+        tracks: [0, 0],
+        opacity: 1,
+        status: 'unchanged',
+      },
+    ],
+    tags: [],
+    groups: [],
+    stage: {from: 0, to: 0, mix: 0},
+  })
+  const crossings = (above, below) => {
+    const met = []
+    for (const [a, b] of [
+      [layout(above), layout(below)],
+      [layout(below), layout(above)],
+    ]) {
+      for (let index = 0; index <= 200; index++) {
+        const drawn = morphSchemaFrame(a, b, index / 200)
+        const [link] = drawn.links
+        const mover = drawn.tables.find(table => table.change.id === 'mover')
+        if (!link || link.opacity <= 0.01 || !mover || mover.opacity <= 0.01) continue
+        const {x, y, width, height} = mover.box
+        const inside = point => point.x > x + 1 && point.x < x + width - 1 && point.y > y + 1 && point.y < y + height - 1
+        if (sampleSpline(linkRoute(link)).some(inside)) met.push(index / 200)
+      }
+    }
+    return met
+  }
+  assert.deepEqual(crossings(40, 260), [], 'drawn through the card moving across it')
+  // A card that moves without reaching it leaves it drawn, whole, throughout.
+  for (let index = 0; index <= 200; index++) {
+    const [link] = morphSchemaFrame(layout(0), layout(40), index / 200).links
+    assert.equal(link?.opacity, 1, `faded though nothing crosses it, ${index / 200}`)
+  }
+})
+
+test('a switch taken back mid-move moves its tags from the frame as it was drawn, by which their layout is kept', async () => {
+  const {morphSchemaFrame} = await import('../node_modules/.cache/test/morph.js')
+  const tag = (id, opacity = 1) => ({change: {id}, opacity, label: {from: id, to: id, mix: 0}})
+  // Interrupted after its leaving tag faded out: still in the frame, at no opacity.
+  const given = {...frame(), tags: [tag('pgcrypto', 0), tag('citext')]}
+  const to = {...frame(), tags: [tag('citext'), tag('uuid')]}
+  for (const mix of [0, 0.3, 0.6, 0.9]) assert.equal(morphSchemaFrame(given, to, mix).tagMove.origin, given, `at ${mix}`)
+})

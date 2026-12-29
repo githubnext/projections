@@ -8,7 +8,7 @@ import {linkMorphStaysClear} from './link-clearance.js'
 import type {SchemaBox, SchemaPoint} from './schema.js'
 import {morphFadeMs, moveEasePower, moveMs, pixelTolerance} from './constants.js'
 import {compareIds} from '@githubnext/projections-renderer-kit'
-import {drawnAlike, drawnOf, linkPairs, samePoints, shapeOf} from './morph-links.js'
+import {drawnAlike, drawnOf, linkPairs, samePoints, shapeOf, shiftedOnly} from './morph-links.js'
 
 /**
  * Where a move between two frames is (`morphSchemaFrame`), in three phases that never overlap: what only the old frame
@@ -128,14 +128,19 @@ function morphPlan(given: SchemaFrame, target: SchemaFrame): MorphPlan {
   const placesOf = (frame: SchemaFrame) =>
     new Map(frame.tables.filter(table => !jumpers.has(table.change.id)).map(table => [table.change.id, table.box]))
   const moving = [{tables: placesOf(from)}, {tables: placesOf(to)}] as const
+  // A link that stays where it is is clear of every card that stays too (both frames route it clear of them), so it
+  // keeps clear only of the cards that move past it.
+  const passing = shiftedOnly(moving)
   for (const link of to.links) {
     const before = previous.get(link.key)
-    if (!before || samePoints(before, link)) continue
+    if (!before) continue
+    const still = samePoints(before, link)
+    if (still && passing[0].tables.size === 0) continue
     const [old, fresh] = [shapeOf(before, from.mode), shapeOf(link, to.mode)]
     const alike = drawnAlike(before, link)
     const morph = alike ? linkMorph(old, fresh) : (linkMorph(old, fresh) ?? handOverMorph(old, fresh))
     const ends = [link.dependent, link.principal]
-    const clear = morph !== undefined && linkMorphStaysClear(morph, moving, link.dependent === link.principal, ends)
+    const clear = morph !== undefined && linkMorphStaysClear(morph, still ? passing : moving, link.dependent === link.principal, ends)
     // Drawn alike, its waypoints move with the cards; otherwise one route morphs into the other. Either way only while
     // every frame of it keeps clear of the moving cards: a route above a card and one below it would cross it.
     if (!clear) redrawn.add(link.key)
@@ -353,7 +358,8 @@ export function morphSchemaFrame(given: SchemaFrame, target: SchemaFrame, mix: n
       }),
   ]
   const groups = morphGroups(from.groups, to.groups, phase, tables)
-  const tagMove = {origin: from, to: to.tags.map(tag => tag.change.id), mix: move}
+  // From the frame as it was drawn, by which `useTagMove` keeps its tags' layout, not the drawn-only copy of it.
+  const tagMove = {origin: given, to: to.tags.map(tag => tag.change.id), mix: move}
   return {
     ...to,
     // Drawn in the new layout's bounds throughout, as the stage lays it out and its kept view measures it as the new

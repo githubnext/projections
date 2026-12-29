@@ -11,7 +11,7 @@ export function drawnAlike(was: FrameLink, link: FrameLink): boolean {
   )
 }
 
-/** Whether a link is drawn through the same points in two frames: it doesn't move, so nothing can come between. */
+/** Whether a link is drawn through the same points in two frames: it doesn't move, though a card may move past it. */
 export function samePoints(was: FrameLink, link: FrameLink): boolean {
   return (
     was.points.length === link.points.length &&
@@ -20,6 +20,25 @@ export function samePoints(was: FrameLink, link: FrameLink): boolean {
       return other !== undefined && Math.abs(point.x - other.x) < pixelTolerance && Math.abs(point.y - other.y) < pixelTolerance
     })
   )
+}
+
+/**
+ * Each card's place in two frames, keeping only the cards placed in both whose place changes: the ones that move past
+ * a link that stays where it is.
+ */
+export function shiftedOnly<Box extends {x: number; y: number; width: number; height: number}>(
+  places: readonly [{tables: ReadonlyMap<string, Box>}, {tables: ReadonlyMap<string, Box>}],
+): readonly [{tables: Map<string, Box>}, {tables: Map<string, Box>}] {
+  const [a, b] = places
+  const moved = (box: Box, other: Box | undefined) =>
+    other !== undefined &&
+    (Math.abs(box.x - other.x) >= pixelTolerance ||
+      Math.abs(box.y - other.y) >= pixelTolerance ||
+      Math.abs(box.width - other.width) >= pixelTolerance ||
+      Math.abs(box.height - other.height) >= pixelTolerance)
+  const ids = new Set([...a.tables].filter(([id, box]) => moved(box, b.tables.get(id))).map(([id]) => id))
+  const only = (tables: ReadonlyMap<string, Box>) => new Map([...tables].filter(([id]) => ids.has(id)))
+  return [{tables: only(a.tables)}, {tables: only(b.tables)}]
 }
 
 /**

@@ -202,8 +202,8 @@ function listOptions(options: Record<string, unknown>): Intl.ListFormatOptions {
 const list: MessageFunction<string> = (context, options, input) => {
   const given = plainOf(input)
   // A word (`MessageWord`) is its text: a list says it as it says a string.
-  const items: readonly unknown[] = (Array.isArray(given) ? given : [given]).map(wordText)
   const locale = context.locales[0] ?? nounLocale
+  const items: readonly unknown[] = (Array.isArray(given) ? given : [given]).map(item => wordText(item, locale))
   const pieces = listPieces(items, locale, listOptions(options), serialList(plainOf(options.serial)))
   const text = pieces.map(piece => textOf(piece.value)).join('')
   const dir = getLocaleDir(locale)
@@ -232,10 +232,14 @@ export class MessageWord extends String {
   }
 }
 
-/** A list item as a list says it: a word (`MessageWord`) as its text, anything else as given. */
-function wordText(item: unknown): unknown {
-  if (item instanceof MessageWord) return item.toString()
-  else return item
+/**
+ * A list item as a list in `locale` says it: a word (`MessageWord`) as its text, in first-strong isolates where its
+ * language's direction isn't the list's, so it can't reorder the punctuation around it; anything else as given.
+ */
+function wordText(item: unknown, locale: string): unknown {
+  if (!(item instanceof MessageWord)) return item
+  else if (getLocaleDir(item.locale) === getLocaleDir(locale)) return item.toString()
+  else return `\u2068${item.toString()}\u2069`
 }
 
 /** `text`, in `locale`, as an argument a message says in that language's direction (`MessageWord`). */

@@ -27,6 +27,9 @@ export const extendingHeading = /^##\s+Extending\b/mu
 /** The Python extractors' directory, whose distributions publish the Python built-ins' libraries and programs. */
 export const pythonExtractors = 'packages/extractors/sdk-python'
 
+/** The Elixir SDK's directory, beside which the Mix projects of the Elixir built-ins' libraries and programs are. */
+export const elixirSdk = 'packages/extractors/sdk-elixir'
+
 /** The Swift SDK's modules, public API to a Swift built-in's entry. */
 export const swiftSdkModules = ['ProjectionsExtractor', 'ProjectionsExtractorTesting']
 

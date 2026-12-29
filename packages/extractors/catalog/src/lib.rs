@@ -454,8 +454,13 @@ pub fn packages(id: &str) -> Packages {
 /// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`); one in Swift on Windows,
 /// where Foundation has no open that refuses a link (`packages/extractors/sdk-swift/README.md#why-it-is-built-this-way`).
 /// One in TypeScript reads one on Windows, where Node can't open a file relative to its folder, so a junction swapped in
-/// during a read couldn't otherwise be ruled out.
-const LINK_FREE: &[(&str, &[&str])] = &[("nestjs-routes", &["windows"]), ("swift-public-api", &["windows"])];
+/// during a read couldn't otherwise be ruled out. A built-in in Elixir reads one on every operating system, since Erlang
+/// can't open a file without following a link at some component of its path (`packages/extractors/sdk-elixir/README.md`).
+const LINK_FREE: &[(&str, &[&str])] = &[
+    ("nestjs-routes", &["windows"]),
+    (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"]),
+    ("swift-public-api", &["windows"]),
+];
 
 /// The operating systems on which the built-in extractor `id` reads the revision's files from a copy with no links in
 /// it ([`LINK_FREE`]'s entry); none for any other.

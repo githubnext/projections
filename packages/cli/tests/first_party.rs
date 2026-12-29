@@ -394,13 +394,13 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         let mut command = builtin.clone();
         command["id"] = json!(format!("{id}-command"));
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
-        // Where the built-in gets the runner's copy with no links in it, so does its command.
-        let link_free = projections_extractor_catalog::link_free(id);
-        if !link_free.is_empty() {
-            command["extractor"]["linkFree"] = json!(link_free);
+        // A built-in that reads from a copy with no links in it declares so in the catalog; as a command, it declares
+        // the same systems in its definition.
+        if !extractors::link_free(id).is_empty() {
+            command["extractor"]["linkFree"] = json!(extractors::link_free(id));
         }
         // The machine's variables the runner passes the built-in, its command is granted.
-        let machine = projections_extractor_catalog::machine_variables(id);
+        let machine = extractors::machine_variables(id);
         if !machine.is_empty() {
             command["execution"]["environment"] = json!(machine);
         }

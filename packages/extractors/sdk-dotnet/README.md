@@ -84,6 +84,9 @@ double `"1e+16"`. To keep such a double one, put it in the data as a value
   [`.DotnetServices`](GitHubNext.Projections.Extractors.DotnetServices/README.md),
   [`.EfCore`](GitHubNext.Projections.Extractors.EfCore/README.md) and
   [`.PublicApi`](GitHubNext.Projections.Extractors.PublicApi/README.md)).
+- [`GitHubNext.Projections.Extractors.Aspire`](GitHubNext.Projections.Extractors.Aspire/README.md):
+  the library of `aspire-app-model`, which reads an Aspire AppHost's C# and
+  project files itself, with no helper or SDK, its named stages and `Defaults`.
 - [`GitHubNext.Projections.Extractors.Dotnet/`](GitHubNext.Projections.Extractors.Dotnet/README.md):
   the orchestration the .NET built-ins' libraries will share around the prebuilt
   helper (the project's build, the helper in its own process and failure

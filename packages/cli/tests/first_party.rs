@@ -379,6 +379,11 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         if !link_free.is_empty() {
             command["extractor"]["linkFree"] = json!(link_free);
         }
+        // The machine's variables the runner passes the built-in, its command is granted.
+        let machine = projections_extractor_catalog::machine_variables(id);
+        if !machine.is_empty() {
+            command["execution"]["environment"] = json!(machine);
+        }
         for definition in [builtin, command] {
             fs::write(
                 root.join(".projections")

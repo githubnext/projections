@@ -190,7 +190,8 @@ fn machine_swift(cx: &Context, id: &str, package: &Path, environment: &BTreeMap<
 fn machine_sdk(value: Option<std::ffi::OsString>, repositories: &[PathBuf]) -> Option<PathBuf> {
     let root = PathBuf::from(value?);
     let canonical = root.canonicalize().ok().filter(|_| root.is_absolute())?;
-    (canonical.is_dir() && !repositories.iter().any(|repository| canonical.starts_with(repository))).then_some(root)
+    // The directory checked, not a link to it, which could be pointed elsewhere after the check.
+    (canonical.is_dir() && !repositories.iter().any(|repository| canonical.starts_with(repository))).then_some(canonical)
 }
 
 /// The major and minor version `swift --version` says: `6.4` in `Apple Swift version 6.4.1 (…)` or
@@ -258,11 +259,16 @@ mod tests {
         let repositories = [repository.path().canonicalize().unwrap()];
         let inside = repository.path().join("sdk");
         std::fs::create_dir(&inside).unwrap();
-        assert_eq!(
-            machine_sdk(Some(machine.path().into()), &repositories),
-            Some(machine.path().to_path_buf())
-        );
-        assert_eq!(machine_sdk(Some(inside.into()), &repositories), None);
+        let canonical = machine.path().canonicalize().unwrap();
+        assert_eq!(machine_sdk(Some(machine.path().into()), &repositories), Some(canonical.clone()));
+        assert_eq!(machine_sdk(Some(inside.clone().into()), &repositories), None);
+        #[cfg(unix)]
+        {
+            // A link in the repository to the machine's SDK is the SDK's own directory, never the link.
+            let link = repository.path().join("link");
+            std::os::unix::fs::symlink(machine.path(), &link).unwrap();
+            assert_eq!(machine_sdk(Some(link.into()), &repositories), Some(canonical));
+        }
         assert_eq!(machine_sdk(Some("relative".into()), &repositories), None);
         assert_eq!(machine_sdk(Some(machine.path().join("missing").into()), &repositories), None);
         assert_eq!(machine_sdk(None, &repositories), None);

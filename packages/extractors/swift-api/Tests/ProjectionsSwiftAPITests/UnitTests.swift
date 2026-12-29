@@ -74,6 +74,13 @@ import Testing
         .array(parts.map { ["kind": .string($0.0), "spelling": .string($0.1)] })
     }
 
+    @Test func aPackagePathIsReadAsTheProjectsFilesAreWritten() {
+        #expect(Dumps.normalized("./Packages//Ledger/.") == "Packages/Ledger")
+        #expect(Dumps.normalized(".") == ".")
+        // A Windows path's separators are the project's `/`; elsewhere `\\` is part of a name.
+        #expect(Dumps.normalized("Packages\\Ledger") == (Paths.windows ? "Packages/Ledger" : "Packages\\Ledger"))
+    }
+
     @Test func readsTypesAndParametersFromFragments() {
         let property = declaration([
             ("keyword", "var"), ("text", " "), ("identifier", "entries"), ("text", ": "), ("typeIdentifier", "Store"),

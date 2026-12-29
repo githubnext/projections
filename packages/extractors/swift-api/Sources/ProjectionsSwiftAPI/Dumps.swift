@@ -63,10 +63,10 @@ enum Dumps {
         database.package = package
     }
 
-    /// `package` (`inputs.packagePath`) as the project's files are written: no `.` or empty segment, and `"."` for the
-    /// root.
+    /// `package` (`inputs.packagePath`) as the project's files are written: `/`-separated (a Windows path's `\\` read
+    /// as one), with no `.` or empty segment, and `"."` for the root.
     static func normalized(_ package: String) -> String {
-        let segments = package.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        let segments = Paths.slashed(package).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
             .filter { !$0.isEmpty && !Bytes.same($0, ".") }
         return segments.isEmpty ? "." : segments.joined(separator: "/")
     }

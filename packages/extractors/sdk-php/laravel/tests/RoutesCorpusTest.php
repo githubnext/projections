@@ -18,9 +18,8 @@ final class RoutesCorpusTest
 {
     public function testEveryCaseWritesWhatTheRustReaderWrote(): void
     {
-        $corpus = json_decode((string) file_get_contents(RouteCorpus::path('cases.json')), false, 512, JSON_THROW_ON_ERROR);
         [$results, $logs] = self::run();
-        $cases = [...$corpus->cases, ...$corpus->truncations];
+        $cases = [...RouteCorpus::lines('cases.jsonl'), ...RouteCorpus::lines('truncations.jsonl')];
         Assert::same(count($cases), count($results), 'cases run');
         foreach ($cases as $number => $case) {
             $name = $case->name ?? "{$case->app}/{$case->file} cut at {$case->at} with " . json_encode($case->inputs);
@@ -29,11 +28,9 @@ final class RoutesCorpusTest
                 Assert::same($case->failure, $result->failure ?? null, $name);
                 continue;
             }
-            $expected = isset($case->name)
-                ? RouteCorpus::canonical((string) file_get_contents(RouteCorpus::path("goldens/{$case->extraction}")))
-                : $case->extraction;
+            $expected = isset($case->name) ? RouteCorpus::canonical(json_encode($case->rust, JSON_THROW_ON_ERROR)) : $case->extraction;
             Assert::same($expected, $result->extraction ?? $result->failure ?? null, $name);
-            Assert::same($corpus->logs[$case->log], $logs[$number] ?? '', "{$name}: its log");
+            Assert::same($case->log, $logs[$number] ?? '', "{$name}: its log");
         }
     }
 

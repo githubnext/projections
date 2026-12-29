@@ -12,7 +12,6 @@ require __DIR__ . '/../autoload.php';
 require __DIR__ . '/RouteCorpus.php';
 
 use GitHubNext\Projections\Extractor\Json;
-use GitHubNext\Projections\Laravel\Routes\LaravelRoutes;
 use GitHubNext\Projections\Laravel\Tests\RouteCorpus;
 use GitHubNext\Projections\Laravel\Tests\RouteRequests;
 
@@ -25,23 +24,22 @@ $run = static function (string $root, object $inputs): array {
     }
 };
 
-$corpus = json_decode((string) file_get_contents(RouteCorpus::path('cases.json')), false, 512, JSON_THROW_ON_ERROR);
+$applications = RouteCorpus::applications();
 $number = 0;
-foreach ($corpus->cases as $case) {
+foreach (RouteCorpus::lines('cases.jsonl') as $case) {
     fwrite(STDERR, RouteCorpus::MARK . $number++ . "\n");
-    echo json_encode($run(RouteCorpus::path("apps/{$case->app}"), $case->inputs), JSON_THROW_ON_ERROR), "\n";
+    echo json_encode($run($applications[$case->app], $case->inputs), JSON_THROW_ON_ERROR), "\n";
 }
-// Each truncation reads a scratch copy of its application, the one file cut short.
-$copies = [];
-foreach ($corpus->truncations as $case) {
-    $copy = $copies[$case->app] ??= RouteCorpus::copy($case->app);
-    $whole = (string) file_get_contents(RouteCorpus::path("apps/{$case->app}/{$case->file}"));
-    file_put_contents("{$copy}/{$case->file}", substr($whole, 0, $case->at));
+// Each truncation reads its application with the one file cut short.
+foreach (RouteCorpus::lines('truncations.jsonl') as $case) {
+    $file = "{$applications[$case->app]}/{$case->file}";
+    $whole = (string) file_get_contents($file);
+    file_put_contents($file, substr($whole, 0, $case->at));
     fwrite(STDERR, RouteCorpus::MARK . $number++ . "\n");
-    $result = $run($copy, $case->inputs);
+    $result = $run($applications[$case->app], $case->inputs);
     if (isset($result['extraction'])) {
         $result['extraction'] = RouteCorpus::digest($result['extraction']);
     }
     echo json_encode($result, JSON_THROW_ON_ERROR), "\n";
-    file_put_contents("{$copy}/{$case->file}", $whole);
+    file_put_contents($file, $whole);
 }

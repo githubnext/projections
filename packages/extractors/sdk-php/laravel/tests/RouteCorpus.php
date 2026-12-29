@@ -23,19 +23,32 @@ final class RouteCorpus
 
     private function __construct() {}
 
-    /** A scratch copy of the corpus's application `app`, removed when the process ends. */
-    public static function copy(string $app): string
+    /**
+     * The lines of the corpus's JSON Lines file `name`, each decoded.
+     *
+     * @return list<object>
+     */
+    public static function lines(string $name): array
+    {
+        $lines = array_filter(explode("\n", (string) file_get_contents(self::path($name))), static fn (string $line): bool => $line !== '');
+
+        return array_values(array_map(static fn (string $line): object => json_decode($line, false, 512, JSON_THROW_ON_ERROR), $lines));
+    }
+
+    /**
+     * A scratch repository holding each of the corpus's applications (`apps.jsonl`), by name, removed when the process
+     * ends.
+     *
+     * @return array<string, string>
+     */
+    public static function applications(): array
     {
         $files = [];
-        $from = self::path("apps/{$app}");
-        $entries = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($from, \FilesystemIterator::SKIP_DOTS));
-        foreach ($entries as $entry) {
-            if ($entry->isFile()) {
-                $files[substr($entry->getPathname(), strlen($from) + 1)] = (string) file_get_contents($entry->getPathname());
-            }
+        foreach (self::lines('apps.jsonl') as $file) {
+            $files[$file->app][$file->path] = $file->contents;
         }
 
-        return Requests::repository($files);
+        return array_map(static fn (array $contents): string => Requests::repository($contents), $files);
     }
 
     /** The corpus's directory, or a path in it. */

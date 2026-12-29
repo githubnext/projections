@@ -36,10 +36,6 @@ exclude = [
   # several malformed on purpose, one starting with a byte order mark) and its goldens, which are extractor responses,
   # failures included, that its golden test compares byte for byte.
   "packages/extractors/sdk-java/jpa/src/test/resources/jpa/fixtures/**/*.json",
-  # laravel-routes' differential corpus: its case list, the applications its cases examine (composer.json files among
-  # them, malformed on purpose), and the extractions the Rust reader wrote, which the PHP library's corpus test compares
-  # byte for byte.
-  "packages/extractors/laravel-routes/tests/fixtures/corpus/**/*.json",
   # VS Code's MCP server configuration (JSON with comments), which has no published schema: the mcp-server extractor
   # reads it in its fixture server's revisions, and its tests are the check.
   "packages/extractors/mcp-server/tests/fixtures/**/.vscode/mcp.json",

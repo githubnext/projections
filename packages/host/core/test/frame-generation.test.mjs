@@ -178,6 +178,9 @@ test("the words from catalogs an init carries are sent again with the frame's en
   frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
   frame.setFill(!frame.sizeReport().fill)
   assert.equal(sent.findLast(message => message.type === 'environment').messages?.definition, undefined)
+  // A later init's own catalogs replace the none the environment held.
+  frame.setInit({...init(3), messages})
+  assert.deepEqual(inits(sent).at(-1).messages, messages)
 })
 
 test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {

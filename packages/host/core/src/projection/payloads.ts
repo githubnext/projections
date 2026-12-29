@@ -85,8 +85,10 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
     // The definition's catalogs of the viewer's chain, made again only when the catalogs or the locale change.
     const messagesOf = memo(frameMessages)
     // Theme and motion changes reach renderers as environment messages, not a new init: the init takes the environment
-    // of the call that makes it, and isn't remade when only the environment changes.
-    let environment: {theme: RendererTheme; reducedMotion: boolean; selectable?: false; medium?: 'static'; messages?: FrameMessages}
+    // of the call that makes it, and isn't remade when only the environment changes. Its catalogs (`messages`) stay out
+    // of it: a pane sent a kept init again (switching to diff and back) would otherwise bring back the catalogs of its
+    // day over the environment's (`RendererFrame.setInit`), which always carries them.
+    let environment: {theme: RendererTheme; reducedMotion: boolean; selectable?: false; medium?: 'static'}
     const initOf = (
       subject: ProjectionOptions['subject'],
       id: string,
@@ -150,7 +152,6 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
         reducedMotion,
         ...(selectable ? {} : {selectable: false as const}),
         ...(staticMedium ? {medium: 'static' as const} : {}),
-        ...(messages ? {messages} : {}),
       }
       const document = [
         subject,

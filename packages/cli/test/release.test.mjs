@@ -1310,6 +1310,21 @@ test('rubygems.org publishing is inert until configured, needs a protected envir
   assert.match(push, /any\(\.\[\]\?; \.number == \$version\)/u, 'a version already published is left as it is')
 })
 
+test('the gem proof expects the files Git tracks, less any deleted but not yet staged', async t => {
+  const {trackedFiles} = await import('../../extractors/sdk-ruby/scripts/check-gem.mjs')
+  const repository = await mkdtemp(path.join(tmpdir(), 'projections-ruby-tracked-'))
+  t.after(() => rm(repository, {recursive: true, force: true}))
+  await mkdir(path.join(repository, 'lib/x'), {recursive: true})
+  for (const file of ['README.md', 'LICENSE', 'lib/x.rb', 'lib/x/unused.rb', 'lib/x/untracked.rb']) {
+    await writeFile(path.join(repository, file), '')
+  }
+  const git = (...args) => spawnSync('git', args, {cwd: repository, encoding: 'utf8'})
+  git('init', '-q')
+  git('add', 'README.md', 'LICENSE', 'lib/x.rb', 'lib/x/unused.rb')
+  await rm(path.join(repository, 'lib/x/unused.rb'))
+  assert.deepEqual(trackedFiles(repository), ['LICENSE', 'README.md', 'lib/x.rb'])
+})
+
 test("the gem proof refuses a gem whose version, Ruby, dependencies or files aren't the release's", async () => {
   const {expected, gemProblems} = await import('../../extractors/sdk-ruby/scripts/check-gem.mjs')
   const files = ['LICENSE', 'README.md', 'lib/githubnext/projections.rb', 'lib/githubnext/projections/version.rb']

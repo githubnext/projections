@@ -10,6 +10,7 @@ import {clipOf, clipTo, type MaskAt} from './ghost-clips.js'
 import {becameHidden, boxToPlace, restoreAttributes, seatCopy, visibleHolder} from './glide-blocks.js'
 import {ghostClips} from './glide-covers.js'
 import {leaving} from './glide-rewrap.js'
+import {rememberOldWrap} from './glide-interrupt.js'
 import {ghostLayerStyle, glideGhostIdPrefix, glideGhostLimit} from '../constants/glide-ghosts.js'
 
 /** What a ghost needs of the old view (`GlideCapture`). */
@@ -353,6 +354,7 @@ export function drawGhosts(
     if (!ghost) return []
     placed.push([ghost, was, scale])
     copies.push([ghost, element])
+    if (follows) rememberOldWrap(element, ghost)
     const presence = captured.opacities.get(element) ?? 1
     const frames = departure.map(each => ({
       ...each,

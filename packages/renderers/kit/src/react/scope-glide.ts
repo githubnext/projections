@@ -16,6 +16,7 @@ import {settleLayoutFits} from './layout-fit.js'
 import {drawnScale} from './layout-size.js'
 import {tableClipAnimations, tableClips, tableReveals} from './table-glide.js'
 import {frameGlideAnimations, frameGlides} from './frame-glide.js'
+import {dropOldWraps, measureOldWraps} from './glide-interrupt.js'
 import {paintAnimations, repaints} from './glide-paint.js'
 import {arrivalClips, coverKeyframes, glideMovers, leavesWith} from './glide-covers.js'
 import {
@@ -122,6 +123,7 @@ export function captureGlide(root: Element): GlideCapture | undefined {
     for (const id of presents(element)) folds.set(id, drawn)
   }
   holdingNone(found, page.whole, children)
+  measureOldWraps(found, boxes, lines, opacities)
   attributes.set(
     root,
     [...root.attributes].map(({name, value}) => [name, value] as const),
@@ -160,6 +162,7 @@ function ghostLayer(root: Element, captured: GlideCapture): HTMLElement | SVGEle
 export function playGlide(root: Element, captured: GlideCapture): void {
   stopMoves(root)
   dropReturning(root)
+  dropOldWraps(root)
   // Where each block goes is where the page is painted: with what the kit marks after a commit, before paint (a token
   // longer than its line, a replacement that wraps), which can change a row's height.
   settleLayoutFits()

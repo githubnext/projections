@@ -40,6 +40,8 @@ function coverPage() {
 
 declare global {
   var holdFrames: boolean | undefined
+  /** The animations of a glide a test replaces. */
+  var firstGlide: Set<Animation> | undefined
 }
 
 /** The rows only All draws. */
@@ -436,4 +438,39 @@ test("a note that gains a word as it rewraps leaves without it, and keeps an inl
     document.querySelector<HTMLElement>('.page > .card')?.style.getPropertyPriority('margin-block-end'),
   )
   expect(priority, "the card's own margin, still important").toBe('important')
+})
+
+test('a switch reversed before a rewrapping note turns draws the note from where its old wrap shows, never missing or drawn twice', async ({
+  page,
+}) => {
+  await switchHeld(page, true)
+  // A quarter of the way, before the notes turn to their new wraps: the switch is reversed there.
+  await page.evaluate(() => {
+    const animations = document.getAnimations()
+    const duration = Math.max(...animations.map(animation => Number(animation.effect?.getComputedTiming().duration ?? 0)))
+    for (const animation of animations) {
+      animation.pause()
+      animation.currentTime = duration / 4
+    }
+  })
+  await page.evaluate(() => {
+    globalThis.firstGlide = new Set(document.getAnimations())
+  })
+  await switchHeld(page, false)
+  // What the first glide still draws leaving fades on its own clock; this reads the second glide's alone.
+  await page.evaluate(() => {
+    for (const animation of document.getAnimations()) if (globalThis.firstGlide?.has(animation)) animation.finish()
+  })
+  const glide = await readGlide(page)
+  // Never a word over itself: the note drawn twice, as its old wrap and as itself.
+  const doubled = overlaps(glide).filter(found => /^"([^"]+)" over "\1"/u.test(found))
+  expect(doubled, 'switching back to All').toEqual([])
+  // Both notes that rewrap draw each of their words at every moment, as one wrap or the other.
+  const missing = glide.flatMap(({runs}, moment) =>
+    ['alpha', 'gamma', 'epsilon'].flatMap(word => {
+      const times = runs.filter(run => run.text === word).length
+      return times < 2 ? [`${word} drawn ${times} times at moment ${moment}`] : []
+    }),
+  )
+  expect(missing.slice(0, 6)).toEqual([])
 })

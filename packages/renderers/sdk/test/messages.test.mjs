@@ -94,6 +94,12 @@ test("a message's pieces keep its element arguments in their places, each isolat
   ])
   // A word in a list is its text.
   assert.equal(formatMessage('{$names :kit:list}', 'en', {names: [messageWord('Alpha', 'en'), 'Beta']}), 'Alpha and Beta')
+  // A word of the other direction is isolated in the list, in its text and its pieces.
+  const arabic = messageWord('\u0623\u0644\u0641\u0627', 'ar')
+  assert.equal(formatMessage('{$names :kit:list}', 'en', {names: [arabic, 'Beta']}), '\u2068\u0623\u0644\u0641\u0627\u2069 and Beta')
+  assert.deepEqual(formatMessageParts('{$names :kit:list}', 'en', {names: [arabic, 'Beta']}), [
+    {type: 'text', value: '\u2068\u0623\u0644\u0641\u0627\u2069 and Beta'},
+  ])
   // A boolean argument drops the serial comma as the literal does.
   assert.equal(formatMessage('{$names :kit:list serial=$serial}', 'en', {names: ['a', 'b', 'c'], serial: false}), 'a, b and c')
 })

@@ -31,7 +31,7 @@ import Testing
     @Test func joinsPathsWithoutLeavingTheRepository() throws {
         #expect(try RepositoryPaths.join("app", "../lib/./a.swift") == "lib/a.swift")
         #expect(try RepositoryPaths.normalize("a//b/./c") == "a/b/c")
-        for path in ["../x", "/etc/passwd", "a/\0b"] {
+        for path in ["../x", "/etc/passwd", "a/\0b", "/\u{301}etc/passwd", "a/\0\u{301}b"] {
             #expect(throws: ExtractorInputError.self, "\(path)") { try RepositoryPaths.join("", path) }
         }
         #expect(throws: ExtractorInputError.self) { try RepositoryPaths.join("app", "../../x") }

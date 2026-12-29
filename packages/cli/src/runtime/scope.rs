@@ -237,7 +237,10 @@ mod tests {
         let past = nested(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH + 1);
         assert!(!valid(&past));
         assert_eq!(expand(std::slice::from_ref(&past), &files), [NOTHING]);
-        assert_eq!(expand(std::slice::from_ref(&past), std::slice::from_ref(&past)), std::slice::from_ref(&past));
+        assert_eq!(
+            expand(std::slice::from_ref(&past), std::slice::from_ref(&past)),
+            std::slice::from_ref(&past)
+        );
         assert!(!within(std::slice::from_ref(&past), "x") && within(std::slice::from_ref(&past), &past));
         assert!(!holds_anchor(std::slice::from_ref(&past), "a"));
     }

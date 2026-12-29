@@ -6,6 +6,10 @@
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+mod worktrees;
+
+pub use worktrees::checkouts;
+
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
 /// `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
 pub fn has_directory(program: &str) -> bool {
@@ -108,15 +112,44 @@ pub fn admissible(file: &Path, excluded: &[&Path]) -> bool {
         && roots(excluded).is_some_and(|roots| outside(file, &roots))
 }
 
-/// Each of `excluded` as given and with its links resolved, so a path is matched however it's named; `None` when one
-/// can't be resolved, so nothing is found rather than something in it.
+/// Each of `excluded` as given and with its links resolved, so a path is matched however it's named, and for one at the
+/// top of a checkout, its repository's other places ([`repository_places`]); `None` when one of `excluded` can't be
+/// resolved, so nothing is found rather than something in it.
 fn roots(excluded: &[&Path]) -> Option<Vec<PathBuf>> {
     let mut roots = Vec::new();
     for root in excluded {
         roots.push(root.to_path_buf());
         roots.push(root.canonicalize().ok()?);
+        for place in repository_places(root) {
+            // One Git records that is gone (a removed worktree) is kept out as named.
+            roots.extend(place.canonicalize().ok());
+            roots.push(place);
+        }
     }
     Some(roots)
+}
+
+/// The other places the repository whose checkout begins at `top` holds its code in, as Git records them: its common
+/// Git directory and every checkout of it ([`checkouts`]: the main one, each linked worktree, a submodule's own), so a
+/// sibling worktree is the repository's as much as `top` is. None when `top` holds no `.git` Git takes for a checkout's.
+fn repository_places(top: &Path) -> Vec<PathBuf> {
+    let dot_git = top.join(".git");
+    if !git_directory(&dot_git) {
+        return Vec::new();
+    }
+    let git = if dot_git.is_dir() {
+        Some(dot_git)
+    } else {
+        gitfile_target(&dot_git)
+    };
+    let Some(git) = git else {
+        return Vec::new();
+    };
+    let common = common_directory(&git);
+    let common = common.canonicalize().unwrap_or(common);
+    let mut places = checkouts(&common);
+    places.push(common);
+    places
 }
 
 /// Whether `file` and its directory, as named and with their links resolved, are all outside `roots`; a file or a
@@ -289,4 +322,4 @@ fn valid_head(head: &Path) -> bool {
 
 #[cfg(test)]
 #[path = "programs_tests.rs"]
-mod tests;
+pub(crate) mod tests;

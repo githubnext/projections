@@ -170,7 +170,7 @@ pub(crate) fn launch<'a>(
     let Some(program) = argv.first().filter(|program| launches_python(program)) else {
         return Ok(Cow::Borrowed(argv));
     };
-    let path = environment.get("PATH").map(OsString::from).unwrap_or_default();
+    let path = crate::runtime::path_of(environment).unwrap_or_default();
     let asking = match finding {
         crate::runtime::Finding::Trusted => Asking::In(cwd),
         crate::runtime::Finding::Untrusted(_) => Asking::Away,
@@ -388,12 +388,7 @@ fn reported_version(
     // that directory, not every one beside it, is kept off the probe's search path.
     let scratch = match directory {
         Some(_) => None,
-        None => Some(
-            tempfile::Builder::new()
-                .prefix("projections-probe-")
-                .tempdir_in(crate::runtime::away(excluded)?)
-                .ok()?,
-        ),
+        None => Some(crate::runtime::probe_directory(excluded)?),
     };
     let mut excluded = excluded.to_vec();
     excluded.extend(scratch.as_ref().map(tempfile::TempDir::path));

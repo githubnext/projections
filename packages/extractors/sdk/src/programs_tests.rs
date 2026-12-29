@@ -199,3 +199,43 @@ fn with_only_a_git_git_rejects_above_the_highest_one_is_the_boundary() {
     // Excluding too much is safe, and too little isn't.
     assert_eq!(enclosing_checkout(&inner.join("sub")), outer);
 }
+
+/// A main checkout in `base` with two linked worktrees beside it, as `git worktree add` lays them out: each worktree's
+/// `.git` file names its Git directory under the main one's `worktrees`, which names it back in `gitdir`.
+pub(crate) fn linked_worktrees(base: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let main = base.join("main");
+    git_directory_in(&main);
+    let mut worktrees = Vec::new();
+    for name in ["one", "two"] {
+        let worktree = base.join(name);
+        let git = main.join(".git").join("worktrees").join(name);
+        fs::create_dir_all(&git).unwrap();
+        fs::write(git.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+        fs::write(git.join("commondir"), "../..\n").unwrap();
+        fs::write(git.join("gitdir"), format!("{}\n", worktree.join(".git").display())).unwrap();
+        fs::create_dir_all(&worktree).unwrap();
+        fs::write(worktree.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+        worktrees.push(worktree);
+    }
+    let two = worktrees.pop().unwrap();
+    (main, worktrees.pop().unwrap(), two)
+}
+
+#[test]
+fn a_program_is_never_found_in_another_checkout_of_the_excluded_ones_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, one, two) = linked_worktrees(&base);
+    // As Windows names it, so no execute bit is asked for.
+    file(&two.join("bin"), "git.exe");
+    file(&main.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&two.join("bin"), &main.join("bin"), &base.join("machine")]);
+    // Examining one worktree, neither its sibling's `bin` nor the main checkout's is searched.
+    assert_eq!(search("git.exe", &searched, true, Some(&[&one])), Some(installed.clone()));
+    // Nor, examining the main checkout, its worktrees'.
+    assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
+    // A worktree Git records that is gone is no reason to find nothing.
+    fs::remove_dir_all(&two).unwrap();
+    assert!(search("git.exe", &path(&[&base.join("machine")]), true, Some(&[&one])).is_some());
+}

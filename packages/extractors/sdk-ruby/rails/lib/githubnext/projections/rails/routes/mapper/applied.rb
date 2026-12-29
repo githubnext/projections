@@ -73,12 +73,17 @@ module GitHubNext
               end
             end
 
-            # The last entry for each key, at its place: a later declaration overrides an earlier one, as Rails merges
-            # them.
+            # The last entry for each key, at its place, and every unkeyed one: a later declaration overrides an earlier
+            # one, as Rails merges them. One pass from the end keeps it linear in the constraints.
             def latest(constraints)
-              constraints.each_with_index.select do |constraint, index|
-                constraint.key.nil? || constraints[(index + 1)..].none? { |later| later.key == constraint.key }
-              end.map(&:first)
+              seen = {}
+              constraints.reverse_each.select do |constraint|
+                key = constraint.key
+                next true if key.nil?
+                next false if seen.key?(key)
+
+                seen[key] = true
+              end.reverse
             end
           end
         end

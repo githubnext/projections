@@ -36,6 +36,7 @@ const statuses = new Set([
   'error',
   'custom-comparator',
   'withheld',
+  'absent',
 ])
 
 /**
@@ -150,6 +151,7 @@ const tableResult = {
   error: "couldn't be compared",
   'custom-comparator': 'not compared: its custom comparator was unavailable',
   withheld: 'not compared: the base came from the pull request below',
+  absent: 'not produced at the base or the head',
 }
 
 /**

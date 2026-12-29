@@ -1410,6 +1410,9 @@ test('each projection is compared, drawn at the head or only reported, by what b
   assert.deepEqual(projectionPlan(undefined, {status: 'error'}), {status: 'failed', notable: true})
   assert.deepEqual(projectionPlan(extracted, {status: 'not-produced'}), {status: 'not-produced', notable: false})
   assert.deepEqual(projectionPlan({status: 'not-produced'}, extracted), {status: 'unavailable', notable: false})
+  // Produced at neither side: nothing went uncompared, so it neither keeps the comment nor makes the comparison partial.
+  assert.deepEqual(projectionPlan({status: 'not-produced'}, {status: 'not-produced'}), {status: 'absent', notable: false})
+  assert.deepEqual(projectionPlan(undefined, {status: 'not-produced'}), {status: 'absent', notable: false})
   assert.deepEqual(changeCounts({comparison: {changes: [{status: 'added'}, {status: 'added'}, {status: 'modified'}]}}), {
     added: 2,
     removed: 0,
@@ -1462,6 +1465,14 @@ test('a fully compared unchanged pull request removes its sticky comment', () =>
   const index = checkIndex(comparison([stableProjection]))
   const rank = comparisonRank(index)
   assert.equal(commentAction({rank, notable: notable(index), head: index.head.head, comment: true, shown: rank}).action, 'delete')
+})
+
+test('a projection neither side produced removes the sticky comment, and leaves the comparison complete', () => {
+  const index = checkIndex(comparison([stableProjection, {id: 'absent', status: 'absent', notable: false}]))
+  const rank = comparisonRank(index)
+  assert.equal(rank.completeness, 2)
+  assert.equal(commentAction({rank, notable: notable(index), head: index.head.head, comment: true, shown: rank}).action, 'delete')
+  assert.ok(comparisonComment(index).includes('| `absent` | not produced at the base or the head |'))
 })
 
 test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {

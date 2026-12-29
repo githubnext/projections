@@ -30,7 +30,7 @@ pub use projections_extractor_jpa_schema::starts_java as jpa_schema_starts_java;
 /// The Ruby the Ruby built-ins' bridge runs their programs with, and how it tells that Ruby is ready: `ruby` on `PATH`,
 /// outside the repository, at least Ruby 3.3.
 pub mod ruby_program {
-    pub use projections_extractor_ruby_support::program::{LAUNCHER, MINIMUM_RUBY, VERSION_PROBE, ready};
+    pub use projections_extractor_ruby_support::program::{LAUNCHER, MINIMUM_RUBY, VERSION_PROBE, probe_path, ready};
 }
 /// The application a `mix.exs` names, as `mix-dependencies` reads it: `None` for an umbrella's.
 pub use projections_extractor_mix_dependencies::application as mix_application;

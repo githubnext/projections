@@ -38,26 +38,25 @@ fn unmet(root: &Path, project: &Path, definition: &Value, path: Option<&str>) ->
         .iter()
         .filter_map(|directory| directory.canonicalize().ok())
         .collect();
-    let reason = ruby_program::ready(path, &repositories, probe).err()?;
+    let searched = ruby_program::probe_path(path, &repositories);
+    let reason = ruby_program::ready(path, &repositories, |ruby| probe(ruby, &searched)).err()?;
     let (major, minor) = ruby_program::MINIMUM_RUBY;
     Some(format!(
         "{extractor} runs its program with the machine's Ruby {major}.{minor} or newer, on PATH outside the repository, but {reason}: install Ruby {major}.{minor} or newer (https://www.ruby-lang.org/en/downloads/) on PATH, outside the repository"
     ))
 }
 
-/// What `ruby` prints for the bridge's version probe, run away from any checkout with only the search path and
-/// Windows' system directory; `None` when it doesn't run.
-fn probe(ruby: &Path) -> Option<String> {
+/// What `ruby` prints for the bridge's version probe, run away from any checkout with only `path`, the search path's
+/// directories outside the repository ([`ruby_program::probe_path`]), and Windows' system directory; `None` when it
+/// doesn't run.
+fn probe(ruby: &Path, path: &str) -> Option<String> {
     super::lookup::asked(
         Command::new(ruby)
             .args(ruby_program::VERSION_PROBE)
             .current_dir(std::env::temp_dir())
             .env_clear()
-            .envs(
-                ["PATH", "SystemRoot"]
-                    .into_iter()
-                    .filter_map(|name| Some((name, std::env::var_os(name)?))),
-            ),
+            .env("PATH", path)
+            .envs(std::env::var_os("SystemRoot").map(|root| ("SystemRoot", root))),
     )
 }
 
@@ -99,6 +98,38 @@ mod tests {
         let held = old.path().to_string_lossy().into_owned();
         let inside = super::unmet(old.path(), old.path(), &definition, Some(&held)).unwrap();
         assert!(inside.contains("only inside the repository"), "{inside}");
+    }
+
+    // A version manager's `ruby` runs its tool by name: asked its version, it finds the tool outside the checkout,
+    // never the one the checkout holds earlier on PATH.
+    #[cfg(unix)]
+    #[test]
+    fn a_version_managers_ruby_is_asked_its_version_without_what_the_checkout_holds() {
+        use std::os::unix::fs::PermissionsExt;
+        let script = |file: &std::path::Path, body: &str| {
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, format!("#!/bin/sh\n{body}\n")).unwrap();
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let marker = machine.path().join("planted-tool-ran");
+        script(
+            &checkout.path().join("bin/rubyshim-tool"),
+            &format!("echo ran > '{}'\nexit 1", marker.display()),
+        );
+        script(&machine.path().join("shims/ruby"), "exec rubyshim-tool \"$@\"");
+        script(&machine.path().join("tools/rubyshim-tool"), "printf 3.4");
+        let path = std::env::join_paths([
+            checkout.path().join("bin"),
+            machine.path().join("shims"),
+            machine.path().join("tools"),
+        ])
+        .unwrap()
+        .into_string()
+        .unwrap();
+        let definition = json!({"id": "db", "extractor": "rails-schema", "renderer": "database", "inputs": {}});
+        assert_eq!(super::unmet(checkout.path(), checkout.path(), &definition, Some(&path)), None);
+        assert!(!marker.exists(), "the checkout's tool ran");
     }
 
     #[test]

@@ -13,6 +13,8 @@ export interface FrameMeasurement {
     id: string
     opacity: number
     box: {left: number; top: number; right: number; bottom: number}
+    /** What identifies it from frame to frame: its entity ID, else its synthetic ID (`data-graph-synthetic`). */
+    key: string
     /** Where it is painted among the cards: a card with a higher `order` is drawn over one with a lower. */
     order: number
     /** A view change carries it out of a fold's card or into one (`data-fold-travel`): see `StackedCard.foldTravel`. */
@@ -58,6 +60,8 @@ export function measureFrame(root: Element): FrameMeasurement {
       const rect = surface.getBoundingClientRect()
       return {
         id: node.dataset.entityId ?? '',
+        // A synthetic card (a neighbor group's, say) has no entity ID, only its own.
+        key: node.dataset.entityId ?? `synthetic ${node.dataset.graphSynthetic ?? order}`,
         // The other items it presents: the IDs in `data-entity-aliases`, a JSON array of strings without quotes ("null"
         // when absent, which holds none).
         presents: String(node.getAttribute('data-entity-aliases'))

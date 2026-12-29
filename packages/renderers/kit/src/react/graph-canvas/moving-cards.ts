@@ -27,3 +27,60 @@ export function foldTravelers(from: GraphFrame, to: GraphFrame, folds: ReadonlyM
   }
   return new Set([...[...after].filter(id => travels(id, before, before)), ...[...before].filter(id => travels(id, after, after))])
 }
+
+/**
+ * One thing the graph draws among its cards, in paint order (`stackedLayers`): a relationship's line, the marks drawn
+ * over the lines that stay (`marks`: raised lines, junctions and boundary headings), a card, or the heads and origins
+ * of the relationships ending on the cards before it (`ends`, keyed by `key`).
+ */
+export type StackedLayer<N, L> =
+  | {kind: 'link'; link: L}
+  | {kind: 'marks'}
+  | {kind: 'card'; node: N}
+  | {kind: 'ends'; key: string; headed: readonly L[]; started: readonly L[]}
+
+/**
+ * The paint order of a graph's lines, cards and line ends while a view change carries `moving` cards elsewhere
+ * (decision 0114). First what stays: the lines between cards that stay, the marks over them, those cards and their
+ * lines' ends. Then each moving card in `cards` order (the order fixed for the move, see `morphFrames`), each with the
+ * lines it is the topmost moving end of, then itself, then the heads and origins on it. So a moving card and its lines
+ * pass over every card that stays and every moving card under it, and nothing on a card it covers is drawn over it.
+ * At rest (`moving` empty) it is the order the graph has always drawn: lines, marks, cards, ends.
+ */
+export function stackedLayers<N extends {id: string}, L extends {edge: {fromId: string; toId: string}}>(
+  cards: readonly N[],
+  links: readonly L[],
+  moving: ReadonlySet<string>,
+): StackedLayer<N, L>[] {
+  const rank = new Map(cards.filter(node => moving.has(node.id)).map((node, index) => [node.id, index]))
+  // The moving card a line is drawn with: the higher of its moving ends, if it has one.
+  const carrier = (link: L) => {
+    const ends = [link.edge.fromId, link.edge.toId].filter(id => rank.has(id))
+    return ends.toSorted((a, b) => (rank.get(b) ?? 0) - (rank.get(a) ?? 0))[0]
+  }
+  const staying = (id: string) => !rank.has(id)
+  const layers: StackedLayer<N, L>[] = [
+    ...links.filter(link => carrier(link) === undefined).map(link => ({kind: 'link' as const, link})),
+    {kind: 'marks'},
+    ...cards.filter(node => staying(node.id)).map(node => ({kind: 'card' as const, node})),
+    {
+      kind: 'ends',
+      key: 'still',
+      headed: links.filter(link => staying(link.edge.toId)),
+      started: links.filter(link => staying(link.edge.fromId)),
+    },
+  ]
+  for (const node of cards.filter(card => rank.has(card.id))) {
+    layers.push(
+      ...links.filter(link => carrier(link) === node.id).map(link => ({kind: 'link' as const, link})),
+      {kind: 'card', node},
+      {
+        kind: 'ends',
+        key: `card ${node.id}`,
+        headed: links.filter(link => link.edge.toId === node.id),
+        started: links.filter(link => link.edge.fromId === node.id),
+      },
+    )
+  }
+  return layers
+}

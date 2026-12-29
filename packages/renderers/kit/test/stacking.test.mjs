@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-const {stackingFailures} = await import('../browser/invariants/scrub.ts')
+const {stackingFailures} = await import('../browser/invariants/stacking.ts')
 
 /** A card `size` px square at `x`, `y`, painted `order`th. */
 const card = (id, x, y, order, size = 10) => ({id, order, box: {left: x, top: y, right: x + size, bottom: y + size}})
@@ -66,4 +66,55 @@ test('a card opening out of a fold is exempt, and only it', () => {
     stackingFailures(frames, (frame, index) => index !== 1),
     ['0: cards overlap at rest: opening / resting', '1: cards overlap at rest: opening / resting'],
   )
+})
+
+test('two moving cards that swap places on top before they meet fail, and cards are told apart by key', () => {
+  // `a` and `b` move down side by side, never overlapping, and swap places on top halfway.
+  const frames = [0, 10, 20, 30].map((y, index) => ({
+    progress: index / 3,
+    cards: [
+      {...card('', 0, y, index < 2 ? 1 : 0), key: 'synthetic a'},
+      {...card('', 20, y, index < 2 ? 0 : 1), key: 'synthetic b'},
+    ],
+  }))
+  assert.deepEqual(
+    stackingFailures(frames, (frame, index) => ends(frame, index, frames)),
+    ['0.6666666666666666:  and  change places on top mid-move'],
+  )
+})
+
+test('a moving card is drawn over the cards that stay, after its lines and before their ends on it', async () => {
+  const {stackedLayers} = await import('../dist/react/graph-canvas/moving-cards.js')
+  const cards = ['still', 'lower', 'upper'].map(id => ({id}))
+  const link = (fromId, toId) => ({edge: {fromId, toId}})
+  const links = [link('still', 'lower'), link('lower', 'upper'), link('still', 'still')]
+  const name = layer => {
+    if (layer.kind === 'link') return `${layer.link.edge.fromId}→${layer.link.edge.toId}`
+    else if (layer.kind === 'card') return layer.node.id
+    else if (layer.kind === 'ends') return `ends ${layer.key}: ${layer.headed.length} heads, ${layer.started.length} origins`
+    else return layer.kind
+  }
+  assert.deepEqual(stackedLayers(cards, links, new Set(['lower', 'upper'])).map(name), [
+    'still→still',
+    'marks',
+    'still',
+    'ends still: 1 heads, 2 origins',
+    'still→lower',
+    'lower',
+    'ends card lower: 1 heads, 1 origins',
+    'lower→upper',
+    'upper',
+    'ends card upper: 1 heads, 0 origins',
+  ])
+  // At rest, the order the graph has always drawn.
+  assert.deepEqual(stackedLayers(cards, links, new Set()).map(name), [
+    'still→lower',
+    'lower→upper',
+    'still→still',
+    'marks',
+    'still',
+    'lower',
+    'upper',
+    'ends still: 3 heads, 3 origins',
+  ])
 })

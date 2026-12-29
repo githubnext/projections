@@ -1,7 +1,7 @@
 // The graph drawn for one laid-out transition.
 import {opensFocusAttribute} from '../../focus.js'
 import {useMemo, useRef, useState, type CSSProperties} from 'react'
-import {entityLabels, keyed, ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {entityLabels, ownViewChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {RendererFocus} from '@githubnext/projections-renderer-sdk/protocol'
 import {emphasisInset} from '../../border.js'
 import {Notice, StatusNotice} from '../components.js'
@@ -11,14 +11,13 @@ import {playbackFooters} from './card-growth.js'
 import {useFraming, useGraphZoom} from './framing.js'
 import {focusArea, type FocusArea} from '../../graph-canvas/focus.js'
 import {boundariesHoldingChanges} from '../../graph-canvas/holds-changes.js'
-import {EntityCard} from './entity-card.js'
 import {GraphFooter, noStrip, useFocusBackOnClose, type StripRoom} from './graph-footer.js'
-import {EdgeOrigins} from './edge-origins.js'
-import {Arrowheads, drawnLinks, GraphLink, linkRecedes, RaisedLink, raisedLinks} from './graph-link.js'
-import {GroupLabels, GroupNode} from './group-node.js'
+import {drawnLinks, GraphLink, linkRecedes} from './graph-link.js'
+import {GroupNode} from './group-node.js'
 import {BlockTray} from './block-tray.js'
 import type {TransitionEdge} from '../../graph-transition.js'
 import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
+import {StackedDrawing} from './stacked-drawing.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
 import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
@@ -154,8 +153,6 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
     context: {comparing, model: props.model, borders, nodes: inView.nodes, nodeById, blocks: frame.blocks, blockOf},
   })
   const links = labels.links
-  // A card a view change carries elsewhere, and its links, are drawn over the cards that stay (decision 0114).
-  const carries = (link: (typeof links)[number]) => moving.has(link.edge.fromId) || moving.has(link.edge.toId)
   // An edge label's arrow offers each relationship it draws; the rest are inspected directly.
   const membersOf = new Map(links.flatMap(link => (link.members ? [[link.edge.key, link.members] as const] : [])))
   const inspectEdge = (edge: TransitionEdge) => {
@@ -197,23 +194,6 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
       />
     )
   }
-  // The heads of `headed` links and the origins of `started` ones, keyed by `layer` within the list of cards they're
-  // drawn among: each end is drawn with the card it touches, so a moving card covers the ends on a card it passes over.
-  const linkEnds = (headed: typeof links, started: typeof links, layer: string) => [
-    <Arrowheads key={`heads ${layer}`} links={headed} drawing={draw} junctions={frame.junctions} hot={hot} />,
-    <EdgeOrigins
-      key={`origins ${layer}`}
-      edges={started.map(link => ({
-        key: link.edge.key,
-        id: draw.props.synthetic?.(link.edge.id) ? undefined : link.edge.id,
-        start: link.arrow.start,
-        opacity: link.edge.opacity,
-        stroke: link.paint.stroke,
-        hot: hot.has(link.edge.key),
-        receded: linkRecedes(link, draw),
-      }))}
-    />,
-  ]
   const holding = leaving
     ? boundariesHoldingChanges(target.nodes, target.edges, props.emphasis)
     : boundariesHoldingChanges(nodes, edges, props.emphasis)
@@ -271,42 +251,22 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
               {frame.blocks.map(block => (
                 <BlockTray key={block.key} block={block} nodes={drawnById} drawing={draw} />
               ))}
-              {links.filter(link => !carries(link)).map(link => drawLink(link))}
-              <g className="graph-links-raised" aria-hidden="true">
-                {raisedLinks(links, draw, hot).map(link => (
-                  <RaisedLink key={link.edge.key} link={link} drawing={draw} hot={hot.has(link.edge.key)} />
-                ))}
-              </g>
-              {keyed(inView.junctions, point => `${point.x},${point.y}`).map(([key, point]) => (
-                <circle key={key} className="graph-junction" cx={point.x} cy={point.y} r="2.5" aria-hidden="true" />
-              ))}
-              {/* Boundaries' headings over the relationships that cross them, whose outlines are under them. */}
-              <GroupLabels groups={inView.nodes.filter(node => node.group)} drawing={draw} holding={holding} />
-              {/* One list, so a card keeps its element as a move starts or ends: the cards that stay with their links' heads
-                  and origins, then the links of the cards a view change carries elsewhere, those cards (last in the frame,
-                  see `morphFrames`) and their links' heads and origins, so nothing of the cards they cross is drawn over
-                  them (decision 0114). */}
-              {[
-                ...cards
-                  .filter(node => !moving.has(node.id))
-                  .map(node => <EntityCard key={`card ${node.id}`} node={node} drawing={draw} foldTravel={folding.has(node.id)} />),
-                ...linkEnds(
-                  links.filter(link => !moving.has(link.edge.toId)),
-                  links.filter(link => !moving.has(link.edge.fromId)),
-                  'still',
-                ),
-                ...links.filter(carries).map(link => drawLink(link, `link ${link.edge.key}`)),
-                ...cards
-                  .filter(node => moving.has(node.id))
-                  .map(node => <EntityCard key={`card ${node.id}`} node={node} drawing={draw} foldTravel={folding.has(node.id)} />),
-                ...(moving.size
-                  ? linkEnds(
-                      links.filter(link => moving.has(link.edge.toId)),
-                      links.filter(link => moving.has(link.edge.fromId)),
-                      'moving',
-                    )
-                  : []),
-              ]}
+              {/* One keyed list, so a card or line keeps its element as a move starts or ends: what stays, then each card a
+                  view change carries elsewhere with its lines and their ends, over it (decision 0114, see
+                  `stackedLayers`). */}
+              <StackedDrawing
+                cards={cards}
+                links={links}
+                moving={moving}
+                folding={folding}
+                drawing={draw}
+                hot={hot}
+                junctions={frame.junctions}
+                shownJunctions={inView.junctions}
+                groups={inView.nodes.filter(node => node.group)}
+                holding={holding}
+                drawLink={drawLink}
+              />
               <EdgeLabelLayer
                 placed={labels.placed}
                 opacityOf={key => labels.opacities.get(key) ?? 0}

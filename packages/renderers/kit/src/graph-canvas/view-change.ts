@@ -148,7 +148,9 @@ export function movingCards(from: GraphFrame, to: GraphFrame): ReadonlySet<strin
     to.nodes
       .filter(node => {
         const was = before.get(node.id)
+        // A boundary is drawn under every card, wherever it goes.
         return (
+          !node.group &&
           was !== undefined &&
           Math.max(carriedAlong(edges(was, 'x'), edges(node, 'x')), carriedAlong(edges(was, 'y'), edges(node, 'y'))) > movingCardLeast
         )

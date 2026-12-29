@@ -78,7 +78,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         "diff" => crate::snapshot::Mode::Diff,
         _ => crate::snapshot::Mode::SideBySide,
     });
-    let theme = if input["theme"] == "dark" {
+    let theme = if input["colorMode"] == "dark" {
         crate::snapshot::Theme::Dark
     } else {
         crate::snapshot::Theme::Light
@@ -175,7 +175,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
         text,
         json!({"projection": projection, "scenario": input["scenario"], "before": before.filter(|_| !input["scenario"].is_string()),
             "after": (!input["scenario"].is_string()).then_some(&after), "mode": mode.map(|mode| mode.name()),
-            "progress": progress, "theme": theme.name(), "width": width, "height": height,
+            "progress": progress, "theme": theme.name(), "colorMode": theme.name(), "width": width, "height": height,
             "notices": rendered.notices.iter().chain(&rendered.warnings).chain(&rendered.incomplete).collect::<Vec<_>>(),
             "complete": rendered.incomplete.is_none(), "bytes": rendered.png.len()}),
     );

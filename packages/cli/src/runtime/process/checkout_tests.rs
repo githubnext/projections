@@ -1,0 +1,99 @@
+//! Where the runner looks before it knows a checkout's root, and where a probe without trust runs.
+
+use super::{away_from, enclosing_checkout, probe_path_on, search};
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// An empty file named `name` in `directory`, made with the directory.
+fn file(directory: &Path, name: &str) -> PathBuf {
+    fs::create_dir_all(directory).unwrap();
+    let file = directory.join(name);
+    fs::write(&file, "").unwrap();
+    file
+}
+
+fn path(directories: &[&Path]) -> std::ffi::OsString {
+    std::env::join_paths(directories).unwrap()
+}
+
+/// A `.git` directory Git takes for a checkout's: one holding `HEAD`, `objects` and `refs`.
+fn git_directory_in(directory: &Path) {
+    let dot_git = directory.join(".git");
+    fs::create_dir_all(dot_git.join("objects")).unwrap();
+    fs::create_dir_all(dot_git.join("refs")).unwrap();
+    fs::write(dot_git.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+}
+
+#[test]
+fn git_is_first_found_outside_the_checkout_a_subdirectory_is_in() {
+    let scratch = tempfile::tempdir().unwrap();
+    // As the SDK names a path, which on Windows drops the verbatim prefix `canonicalize` adds.
+    let root = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("checkout");
+    git_directory_in(&root);
+    fs::create_dir_all(root.join("packages").join("app")).unwrap();
+    assert_eq!(enclosing_checkout(&root.join("packages").join("app")), root);
+    assert_eq!(enclosing_checkout(&root), root);
+    // Git passes over a `.git` it can't take for a checkout's, an empty one or one missing `objects`, and so does this.
+    fs::create_dir_all(root.join("packages").join(".git")).unwrap();
+    fs::create_dir_all(root.join("packages").join("app").join(".git").join("refs")).unwrap();
+    fs::write(root.join("packages").join("app").join(".git").join("HEAD"), "x").unwrap();
+    assert_eq!(enclosing_checkout(&root.join("packages").join("app")), root);
+    // A checkout's `.git` may be a file (a worktree, a submodule).
+    let worktree = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("worktree");
+    fs::create_dir_all(worktree.join("src")).unwrap();
+    fs::write(worktree.join(".git"), "gitdir: elsewhere\n").unwrap();
+    assert_eq!(enclosing_checkout(&worktree.join("src")), worktree);
+}
+
+#[test]
+fn a_checkout_inside_a_home_directory_checkout_still_finds_the_homes_git() {
+    // A dotfiles checkout at the home directory, Git installed under it, and the checkout examined below it.
+    let scratch = tempfile::tempdir().unwrap();
+    let home = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("home");
+    git_directory_in(&home);
+    let installed = home.join(".local").join("bin");
+    let git = file(&installed, "git");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&git, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let checkout = home.join("projects").join("app");
+    git_directory_in(&checkout);
+    fs::create_dir_all(checkout.join("src")).unwrap();
+    let root = enclosing_checkout(&checkout.join("src"));
+    assert_eq!(root, checkout);
+    // The pre-root probe excludes the checkout, not the home directory, so the home's Git is found.
+    let excluded: [&Path; 2] = [&root, &checkout.join("src")];
+    assert_eq!(search("git", &path(&[&installed]), false, Some(&excluded)), Some(git));
+}
+
+#[test]
+fn a_probes_path_drops_relative_directories_and_the_repositorys() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, machine) = (scratch.path().join("repository"), scratch.path().join("machine"));
+    fs::create_dir_all(repository.join("bin")).unwrap();
+    fs::create_dir_all(&machine).unwrap();
+    let excluded: [&Path; 1] = [&repository];
+    let search_path = path(&[&repository.join("bin"), &machine, Path::new("relative")]);
+    let environment = BTreeMap::from([("PATH".to_owned(), search_path.to_string_lossy().into_owned())]);
+    // Whatever the program: no `NoDefaultCurrentDirectoryInExePath`, which only a batch file reads.
+    assert_eq!(
+        probe_path_on(&environment, &excluded, false),
+        [("PATH".to_owned(), machine.to_string_lossy().into_owned())]
+    );
+}
+
+#[test]
+fn a_probe_without_trust_never_runs_in_a_temporary_directory_inside_the_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (repository, outside) = (scratch.path().join("repository"), scratch.path().join("outside"));
+    fs::create_dir_all(repository.join("tmp")).unwrap();
+    fs::create_dir_all(&outside).unwrap();
+    let excluded: [&Path; 1] = [&repository];
+    assert_eq!(away_from(repository.join("tmp"), &excluded), None);
+    assert_eq!(away_from(outside.clone(), &excluded), Some(outside));
+    // One that can't be resolved is never used either.
+    assert_eq!(away_from(scratch.path().join("absent"), &excluded), None);
+}

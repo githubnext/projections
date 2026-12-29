@@ -499,8 +499,57 @@ fn an_interpreters_version_is_asked_away_from_any_repository() {
     crate::test_support::write_executable(&shim, "#!/bin/sh\necho \"Python 3.12.0 in $(pwd -P)\"\n");
     let checkout = tempfile::tempdir().unwrap();
     let reported = version(&[shim.to_string_lossy().into_owned()], &[checkout.path()]).unwrap();
-    let temporary = std::env::temp_dir().canonicalize().unwrap();
-    assert_eq!(reported, format!("Python 3.12.0 in {}", temporary.display()));
+    let directory = reported.strip_prefix("Python 3.12.0 in ").unwrap();
+    assert!(away_in_a_fresh_temporary_directory(directory), "{reported}");
+    // And its own commands never find a program in a relative directory or the checkout on its PATH.
+    crate::test_support::write_executable(&shim, "#!/bin/sh\necho \"Python 3.12.0 on $PATH\"\n");
+    let environment = BTreeMap::from([(
+        "PATH".to_owned(),
+        std::env::join_paths([checkout.path(), Path::new("bin"), machine.path()])
+            .unwrap()
+            .to_string_lossy()
+            .into_owned(),
+    )]);
+    let reported = reported_version(&[shim.to_string_lossy().into_owned()], &environment, &[checkout.path()], None).unwrap();
+    assert_eq!(reported, format!("Python 3.12.0 on {}", machine.path().display()));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_report_takes_a_trusted_runs_interpreter_in_the_checkout_as_found_without_running_it() {
+    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let ran = checkout.path().join("ran.txt");
+    let venv = checkout.path().join(".venv").join("bin");
+    std::fs::create_dir_all(&venv).unwrap();
+    crate::test_support::write_executable(
+        &venv.join("python3"),
+        &format!("#!/bin/sh\necho ran > '{}'\necho Python 3.12.0\n", ran.display()),
+    );
+    // As `projections doctor` reports a trusted command's interpreter, with only the checkout's `.venv` on PATH.
+    let path = std::env::join_paths([&venv, machine.path()]).unwrap();
+    let found = trusted_interpreter("python3", &path, &own_environment(), checkout.path());
+    assert_eq!(found, Some(vec![venv.join("python3").to_string_lossy().into_owned()]));
+    assert!(!ran.exists(), "the checkout's interpreter ran");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_trusted_runs_cached_interpreter_is_looked_for_again_once_it_is_gone() {
+    let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let venv = project.path().join(".venv").join("bin");
+    std::fs::create_dir_all(&venv).unwrap();
+    for directory in [&venv, &machine.path().to_path_buf()] {
+        crate::test_support::write_executable(&directory.join("python3"), "#!/bin/sh\necho Python 3.12.0\n");
+    }
+    let path = std::env::join_paths([&venv, machine.path()]).unwrap();
+    let environment = BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]);
+    let written = argv(&["python3", "x.py"]);
+    let first = launch(&written, &environment, Finding::Trusted, project.path()).unwrap();
+    assert_eq!(first[0], venv.join("python3").to_string_lossy());
+    // A prepare step removes the virtual environment: the next launch finds the machine's.
+    std::fs::remove_dir_all(project.path().join(".venv")).unwrap();
+    let second = launch(&written, &environment, Finding::Trusted, project.path()).unwrap();
+    assert_eq!(second[0], machine.path().join("python3").to_string_lossy());
 }
 
 #[cfg(unix)]
@@ -525,14 +574,19 @@ fn a_trusted_probe_runs_where_the_command_runs_and_an_untrusted_launch_never_reu
     let untrusted = launch(&written, &environment, Finding::Untrusted(&[project.path()]), project.path()).unwrap();
     assert_eq!(*untrusted, [shim, "x.py".into()]);
     let directories = std::fs::read_to_string(&asked).unwrap();
-    let temporary = std::env::temp_dir().canonicalize().unwrap();
-    assert_eq!(
-        directories.lines().collect::<Vec<_>>(),
-        [
-            project.path().canonicalize().unwrap().to_string_lossy(),
-            temporary.to_string_lossy()
-        ]
-    );
+    let lines: Vec<&str> = directories.lines().collect();
+    assert_eq!(lines.len(), 2, "{directories}");
+    assert_eq!(lines[0], project.path().canonicalize().unwrap().to_string_lossy());
+    assert!(away_in_a_fresh_temporary_directory(lines[1]), "{directories}");
+}
+
+/// Whether `directory` is a fresh directory of its own in the temporary directory, as a probe without trust runs in.
+fn away_in_a_fresh_temporary_directory(directory: &str) -> bool {
+    let directory = Path::new(directory);
+    directory.parent() == Some(std::env::temp_dir().canonicalize().unwrap().as_path())
+        && directory
+            .file_name()
+            .is_some_and(|name| name.to_string_lossy().starts_with("projections-probe-"))
 }
 
 #[cfg(unix)]

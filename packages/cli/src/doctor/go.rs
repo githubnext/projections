@@ -162,14 +162,14 @@ fn executable(root: &Path, inputs: &Value) -> Option<PathBuf> {
     let configured = inputs["goPath"].as_str().unwrap_or("go");
     let found = if configured.contains(['/', '\\']) {
         let path = Path::new(configured);
-        (path.is_absolute() && path.is_file()).then(|| path.to_owned())?
+        path.is_absolute().then(|| path.to_owned())?
     } else {
         // Found as the extractor starts it: on Windows, as an `.exe`, and never in the checkout or a relative directory.
         super::lookup::built_in_program(configured, &std::env::var_os("PATH")?, root)?
     };
-    let checkout = root.canonicalize().ok()?;
-    let resolved = found.canonicalize().ok()?;
-    (!resolved.starts_with(&checkout)).then_some(found)
+    // Named or found, only the file that starts as it is, outside the checkout ([`crate::runtime::admissible`]): on
+    // Windows, a path Rust would start `<path>.exe` for instead isn't probed.
+    crate::runtime::admissible(&found, &[root]).then_some(found)
 }
 
 /// What `go env GOVERSION` reports for `go` (`go1.27.4`), asked away from any checkout with `GOTOOLCHAIN=local`, so it
@@ -185,8 +185,8 @@ fn version(go: &Path, root: &Path) -> Option<String> {
         .chain(ASKED_WITH)
         .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
         .collect();
-    // Were a batch-file `go` ever asked, it would run without the working directory or the checkout in its own search.
-    let batch = crate::runtime::batch_environment(&go.to_string_lossy(), &environment, &[root]);
+    // What it runs by a bare name is never found in the checkout or a relative directory.
+    let searched = crate::runtime::probe_path(&environment, &[root]);
     // Away from the checkout, in a temporary directory outside it, or not at all.
     let away = crate::runtime::away(&[root])?;
     let reported = super::lookup::asked(
@@ -195,7 +195,7 @@ fn version(go: &Path, root: &Path) -> Option<String> {
             .current_dir(away)
             .env_clear()
             .envs(environment)
-            .envs(batch)
+            .envs(searched)
             .env(go_toolchain::VARIABLE, go_toolchain::LOCAL)
             .env(WORKSPACE_VARIABLE, "off"),
     );
@@ -253,6 +253,12 @@ mod tests {
         let tools = tempfile::tempdir().unwrap();
         let go = tools.path().join("go");
         std::fs::write(&go, "").unwrap();
+        // Doctor asks only a `go` that would start ([`crate::runtime::admissible`]).
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&go, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
         (checkout, tools, go)
     }
 
@@ -368,5 +374,24 @@ mod tests {
         let deps = json!({"extractor": "go-dependencies", "inputs": {"module": "server", "goPath": go.display().to_string()}});
         assert_eq!(super::unmet(root.path(), root.path(), &deps, |_| None, false, &[], version), None);
         assert!(!asked.get());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_named_go_is_asked_only_when_it_would_start_as_named_outside_the_checkout() {
+        use std::os::unix::fs::PermissionsExt;
+        let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let named = |go: &Path| json!({"goPath": go.display().to_string()});
+        let inside = checkout.path().join("go");
+        let outside = machine.path().join("go");
+        for go in [&inside, &outside] {
+            std::fs::write(go, "").unwrap();
+            std::fs::set_permissions(go, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(super::executable(checkout.path(), &named(&outside)), Some(outside.clone()));
+        assert_eq!(super::executable(checkout.path(), &named(&inside)), None);
+        // One that wouldn't start isn't asked.
+        std::fs::set_permissions(&outside, std::fs::Permissions::from_mode(0o644)).unwrap();
+        assert_eq!(super::executable(checkout.path(), &named(&outside)), None);
     }
 }

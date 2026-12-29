@@ -2,7 +2,7 @@
 //! the directory the process runs in or a relative directory, and never by the system's own lookup; a batch file's
 //! arguments escaped by Rust for `cmd.exe`, and its own bare commands never found in the directory it runs in.
 
-use super::{Finding, away_from, batch_environment_on, enclosing_checkout, is_bare, located_on, own_program, resolve_bare, search, within};
+use super::{Finding, batch_environment_on, is_bare, located_on, own_program, resolve_bare, search, within};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -531,30 +531,21 @@ fn a_file_only_another_user_may_run_is_passed_over() {
 }
 
 #[test]
-fn git_is_first_found_outside_the_checkout_a_subdirectory_is_in() {
+fn a_bare_name_is_as_rusts_own_lookup_reads_it_so_any_dot_gives_it_an_extension() {
+    for name in [".cmd", ".Bat", "python3.12", "tool.cmd"] {
+        assert!(!is_bare(name), "{name}");
+    }
+    // `python3.12` on Windows is found as written, never with `.exe` appended, as Rust's `Command` finds it.
     let scratch = tempfile::tempdir().unwrap();
-    // As the SDK names a path, which on Windows drops the verbatim prefix `canonicalize` adds.
-    let root = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("checkout");
-    std::fs::create_dir_all(root.join(".git")).unwrap();
-    std::fs::create_dir_all(root.join("packages").join("app")).unwrap();
-    assert_eq!(enclosing_checkout(&root.join("packages").join("app")), root);
-    assert_eq!(enclosing_checkout(&root), root);
-    // A checkout's `.git` may be a file (a worktree, a submodule).
-    let worktree = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("worktree");
-    std::fs::create_dir_all(worktree.join("src")).unwrap();
-    std::fs::write(worktree.join(".git"), "gitdir: elsewhere\n").unwrap();
-    assert_eq!(enclosing_checkout(&worktree.join("src")), worktree);
-}
-
-#[test]
-fn a_probe_without_trust_never_runs_in_a_temporary_directory_inside_the_repository() {
-    let scratch = tempfile::tempdir().unwrap();
-    let (repository, outside) = (scratch.path().join("repository"), scratch.path().join("outside"));
-    fs::create_dir_all(repository.join("tmp")).unwrap();
-    fs::create_dir_all(&outside).unwrap();
-    let excluded: [&Path; 1] = [&repository];
-    assert_eq!(away_from(repository.join("tmp"), &excluded), None);
-    assert_eq!(away_from(outside.clone(), &excluded), Some(outside));
-    // One that can't be resolved is never used either.
-    assert_eq!(away_from(scratch.path().join("absent"), &excluded), None);
+    let exe = scratch.path().join("exe");
+    file(&exe, "python3.12.exe");
+    assert!(located_on("python3.12", Some(&path(&[&exe])), Finding::Untrusted(&[]), true).is_err());
+    let named = file(&scratch.path().join("named"), "python3.12");
+    let found = located_on(
+        "python3.12",
+        Some(&path(&[&scratch.path().join("named")])),
+        Finding::Untrusted(&[]),
+        true,
+    );
+    assert_eq!(found.unwrap(), named.to_string_lossy());
 }

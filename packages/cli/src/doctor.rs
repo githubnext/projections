@@ -166,7 +166,8 @@ fn command_extractor(root: &Path, project: &Path, command: &[Value]) -> Value {
 /// run. A bare python3 or python runs whichever Python 3 the machine has (crate::python::launch).
 fn extractor_program(root: &Path, project: &Path, program: &str) -> Result<PathBuf, String> {
     if crate::python::launches_python(program) {
-        return crate::python::find(program, root)
+        // The command runs under --trust: its interpreter is the trusted run's, one in the checkout reported unverified.
+        return crate::python::find_trusted(program, root)
             .map(|prefix| PathBuf::from(prefix.join(" ")))
             .ok_or_else(|| {
                 format!("{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; Projections never installs it")

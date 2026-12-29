@@ -26,9 +26,9 @@ pub(in crate::runtime) const WINDOWS_EXTENSIONS: [&str; 4] = ["com", "exe", "bat
 
 /// Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on
 /// Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of
-/// [`WINDOWS_EXTENSIONS`].
+/// [`WINDOWS_EXTENSIONS`]. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one.
 pub(crate) fn is_bare(program: &str) -> bool {
-    !program.is_empty() && !has_directory(program) && !program.contains(':') && Path::new(program).extension().is_none()
+    !program.is_empty() && !has_directory(program) && !program.contains([':', '.'])
 }
 
 /// The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
@@ -313,6 +313,20 @@ fn batch_environment_on(
     if !(windows && is_batch(program)) {
         return Vec::new();
     }
+    let mut kept = probe_path_on(environment, excluded, windows);
+    kept.insert(0, ("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()));
+    kept
+}
+
+/// The `PATH` a program started without trust (a version probe, a batch file) runs with, beside `environment`: without
+/// relative directories or one in `excluded`, so the commands it runs by a bare name are never found in the repository
+/// or where it runs.
+pub(crate) fn probe_path(environment: &std::collections::BTreeMap<String, String>, excluded: &[&Path]) -> Vec<(String, String)> {
+    probe_path_on(environment, excluded, cfg!(windows))
+}
+
+/// [`probe_path`] as `windows` would, or not.
+fn probe_path_on(environment: &std::collections::BTreeMap<String, String>, excluded: &[&Path], windows: bool) -> Vec<(String, String)> {
     let name = environment
         .keys()
         .find(|name| name.eq_ignore_ascii_case("PATH"))
@@ -332,13 +346,13 @@ fn batch_environment_on(
             .collect(),
         None => Vec::new(),
     };
-    // A directory `PATH` can't hold (one with a `"` on Windows) leaves the batch file no search path rather than one
-    // that may hold a directory it shouldn't search.
+    // A directory `PATH` can't hold (one with a `"` on Windows) leaves the program no search path rather than one that
+    // may hold a directory it shouldn't search.
     let kept = match std::env::join_paths(kept) {
         Ok(kept) => kept.to_string_lossy().into_owned(),
         Err(_) => String::new(),
     };
-    vec![("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()), (name, kept)]
+    vec![(name, kept)]
 }
 
 /// Whether `program` runs as a batch file here: on Windows, one [`is_batch`] names. `projections doctor` and explore,
@@ -356,16 +370,33 @@ fn is_batch(program: &str) -> bool {
     trimmed.ends_with(".bat") || trimmed.ends_with(".cmd")
 }
 
-/// The nearest directory at or above `path` that holds a `.git` (a checkout's directory or file), as Git would find the
-/// checkout; `path` itself when there is none.
+/// The nearest directory at or above `path` whose `.git` Git would take for a checkout's, as Git finds the checkout;
+/// `path` itself when there is none.
 pub(in crate::runtime) fn enclosing_checkout(path: &Path) -> PathBuf {
     let start = projections_extractor_sdk::canonical(path).unwrap_or_else(|_| path.to_path_buf());
     start
         .ancestors()
-        .find(|directory| std::fs::symlink_metadata(directory.join(".git")).is_ok())
+        .find(|directory| git_directory(&directory.join(".git")))
         .map_or_else(|| path.to_path_buf(), Path::to_path_buf)
+}
+
+/// Whether Git takes `dot_git` for a checkout's: a `.git` file (a worktree's, a submodule's), or a directory holding
+/// `HEAD`, `objects` and `refs`, as Git's own `is_git_directory` asks. Git passes over any other, an empty one too, and
+/// looks further up.
+fn git_directory(dot_git: &Path) -> bool {
+    match std::fs::symlink_metadata(dot_git) {
+        Ok(metadata) if metadata.is_dir() => {
+            dot_git.join("HEAD").is_file() && dot_git.join("objects").is_dir() && dot_git.join("refs").is_dir()
+        }
+        Ok(metadata) => metadata.is_file(),
+        Err(_) => false,
+    }
 }
 
 #[cfg(test)]
 #[path = "program_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "checkout_tests.rs"]
+mod checkout_tests;

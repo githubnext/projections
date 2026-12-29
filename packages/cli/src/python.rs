@@ -201,6 +201,32 @@ pub fn find(program: &str, root: &Path) -> Option<Vec<String>> {
     )
 }
 
+/// The Python 3 a bare `program` runs as in a trusted run in the checkout at `root` (a custom extractor's command, a
+/// `prepare` step), as a report such as `projections doctor` says it without running repository code: each launcher in
+/// turn, found as the trusted run finds it ([`crate::runtime::trusted`]). One outside the checkout is asked its version
+/// as [`find`] asks it; one inside it (an activated `.venv`) counts as found, unverified, and never runs.
+pub fn find_trusted(program: &str, root: &Path) -> Option<Vec<String>> {
+    trusted_interpreter(program, &std::env::var_os("PATH")?, &own_environment(), root)
+}
+
+/// [`find_trusted`] on the search path `path`, a launcher outside the checkout asked with `environment`.
+fn trusted_interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
+    let other = if program == "python3" { "python" } else { "python3" };
+    [(program, None), (other, None), ("py", Some("-3"))]
+        .into_iter()
+        .find_map(|(name, argument)| {
+            let executable = std::path::absolute(crate::runtime::trusted(name, path)?).ok()?;
+            let prefix: Vec<String> = std::iter::once(executable.into_os_string().into_string().ok()?)
+                .chain(argument.map(str::to_owned))
+                .collect();
+            let file = Path::new(&prefix[0]);
+            let checked = crate::runtime::admissible(file, &[root]);
+            let inside = !checked && crate::runtime::admissible(file, &[]);
+            let unasked = checked && crate::runtime::runs_as_batch(&prefix[0]);
+            (inside || unasked || (checked && is_python3(&prefix, environment, &[root], None))).then_some(prefix)
+        })
+}
+
 /// This process's `PATH` and `SystemRoot`, which a launcher needs to start, for reports such as `projections doctor`.
 fn own_environment() -> BTreeMap<String, String> {
     ["PATH", "SystemRoot"]
@@ -260,13 +286,12 @@ fn interpreter(
         .expect("interpreter lock")
         .get(&key)
         .cloned();
-    // One found earlier is used again only while the runner would still start it ([`crate::runtime::admissible`]).
+    // One found earlier is used again only while the runner would still start it ([`crate::runtime::admissible`]): under
+    // --trust, while it is still there, so one a prepare step removed is looked for again.
     if let Some(found) = cached
-        && excluded.is_none_or(|excluded| {
-            found
-                .as_ref()
-                .is_none_or(|prefix| crate::runtime::admissible(Path::new(&prefix[0]), excluded))
-        })
+        && found
+            .as_ref()
+            .is_none_or(|prefix| crate::runtime::admissible(Path::new(&prefix[0]), excluded.unwrap_or_default()))
     {
         return found;
     }
@@ -345,19 +370,27 @@ fn reported_version(
     if !Path::new(&prefix[0]).is_absolute() {
         return None;
     }
-    // Without trust, only from a temporary directory outside the repository, or not at all.
-    let temporary = match directory {
+    // Without trust, only from a fresh directory in a temporary directory outside the repository, or not at all; only
+    // that directory, not every one beside it, is kept off the probe's search path.
+    let scratch = match directory {
         Some(_) => None,
-        None => Some(crate::runtime::away(excluded)?),
+        None => Some(
+            tempfile::Builder::new()
+                .prefix("projections-probe-")
+                .tempdir_in(crate::runtime::away(excluded)?)
+                .ok()?,
+        ),
     };
     let mut excluded = excluded.to_vec();
-    excluded.extend(temporary.as_deref());
+    excluded.extend(scratch.as_ref().map(tempfile::TempDir::path));
     let Ok(mut child) = Command::new(&prefix[0])
-        .current_dir(directory.or(temporary.as_deref())?)
+        .current_dir(directory.or(scratch.as_ref().map(tempfile::TempDir::path))?)
         .args(&prefix[1..])
         .arg("--version")
         .env_clear()
         .envs(environment)
+        // What it runs by a bare name is never found in the repository or a relative directory either.
+        .envs(crate::runtime::probe_path(environment, &excluded))
         .envs(crate::runtime::batch_environment(&prefix[0], environment, &excluded))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

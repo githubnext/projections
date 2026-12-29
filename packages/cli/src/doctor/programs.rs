@@ -12,15 +12,33 @@ use std::path::Path;
 pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
     let extractor = definition["extractor"].as_str().unwrap_or_default();
     let mut seen = std::collections::BTreeSet::new();
+    // Found as the extractor's own run finds it: under --trust, which runs repository code anyway, the plain search.
+    let trusted = crate::extractors::requires_trust(definition);
     crate::extractors::programs(definition)
         .into_iter()
         .filter(|program| seen.insert(program.program.clone()))
-        .filter_map(|program| unmet(root, project, extractor, &program, super::toolchains::granted(definition, variable)))
+        .filter_map(|program| {
+            unmet(
+                root,
+                project,
+                extractor,
+                &program,
+                trusted,
+                super::toolchains::granted(definition, variable),
+            )
+        })
         .collect()
 }
 
-/// Why `program` can't run for `extractor`, if it can't.
-fn unmet(root: &Path, project: &Path, extractor: &str, program: &Program, variable: impl Fn(&str) -> Option<String>) -> Option<String> {
+/// Why `program` can't run for `extractor`, if it can't: looked for as a `trusted` run, or a run without trust, finds it.
+fn unmet(
+    root: &Path,
+    project: &Path,
+    extractor: &str,
+    program: &Program,
+    trusted: bool,
+    variable: impl Fn(&str) -> Option<String>,
+) -> Option<String> {
     let name = &program.program;
     let instead = program
         .input
@@ -43,9 +61,13 @@ fn unmet(root: &Path, project: &Path, extractor: &str, program: &Program, variab
         .directory
         .as_deref()
         .map_or_else(|| project.to_owned(), |directory| project.join(directory));
-    let found = std::iter::once(name)
-        .chain(&program.alternatives)
-        .any(|candidate| super::lookup::find_executable(&directory, root, candidate).is_some());
+    let found = std::iter::once(name).chain(&program.alternatives).any(|candidate| {
+        if trusted {
+            super::lookup::find_trusted(&directory, candidate).is_some_and(|found| super::lookup::executable(&found))
+        } else {
+            super::lookup::find_executable(&directory, root, candidate).is_some()
+        }
+    });
     (!found).then(|| {
         let place = if name.contains(['/', '\\']) {
             let shown = directory
@@ -168,7 +190,7 @@ mod tests {
         let missing = projections_extractor_sdk::Program::fixed("programs-test-no-such-python", "install Python");
         let found = missing.clone().or(&["git"]);
         assert_eq!(
-            super::unmet(project.path(), project.path(), "python-public-api", &found, none),
+            super::unmet(project.path(), project.path(), "python-public-api", &found, false, none),
             None
         );
         let unmet = super::unmet(
@@ -176,6 +198,7 @@ mod tests {
             project.path(),
             "python-public-api",
             &missing.or(&["programs-test-no-such-py"]),
+            false,
             none,
         )
         .unwrap();

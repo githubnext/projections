@@ -23,8 +23,12 @@ directories, the examined repository, the revision's workspace and the command's
 directory, by its absolute path, or the command doesn't start. On Windows a bare
 name such as `npm` is found either way with `.com`, `.exe`, `.bat` and `.cmd` in
 that order. A bare `python3` or `python`'s interpreter is found the same way;
-`doctor` asks it its version from the temporary directory, and never runs a
-batch file. A batch file runs through Rust's spawning, which escapes each
+`doctor` asks it its version from a fresh directory in the temporary directory,
+with a `PATH` without relative directories or the repository's, and never runs a
+batch file. For a command that runs under `--trust`, `doctor` reports the
+program that run would find, the repository's own included, but starts only one
+outside the repository: an interpreter in an activated `.venv` counts as found,
+unverified. A batch file runs through Rust's spawning, which escapes each
 argument for `cmd.exe`, with `NoDefaultCurrentDirectoryInExePath` set and
 relative directories (and without trust, the repository's) left off its `PATH`.
 An explicit path like `.venv/bin/python` runs as written, and commands inside a

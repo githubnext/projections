@@ -69,7 +69,10 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
             return None;
         }
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
-        let environment = extraction_environment(base, scratch.path(), cfg!(windows));
+        let mut environment = extraction_environment(base, scratch.path(), cfg!(windows));
+        // What it runs by a bare name is never found in the checkout or a relative directory.
+        let searched = crate::runtime::probe_path(&environment, &[root]);
+        environment.extend(searched);
         answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT)
     })?;
     let said = match said {

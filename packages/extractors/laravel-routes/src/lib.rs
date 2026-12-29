@@ -109,6 +109,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
             "schema": SCHEMA,
             "entities": [],
             "relationships": [],
+            "presence": "absent",
             "metadata": {
                 "framework": "laravel",
                 "authority": "Laravel route files, evaluated statically by Projections",

@@ -110,7 +110,7 @@ test('the PHP conformance test uses the composition in code a test case runs, th
 
 test('PHP source readers find code, not comments or strings', () => {
   const source =
-    "<?php\nuse A\\B; // use C\\D;\n/* use E\\F; */\n$s = 'use G\\H;';\n$h = <<<EOT\nuse I\\J;\nEOT;\nuse K\\{L, M as N};\nrequire (__DIR__ . '/x/autoload.php');\n$f = function () use ($s) {};\n"
+    "<?php\nuse A\\B; // use C\\D;\n/* use E\\F; */\n$s = 'use G\\H;';\n$h = <<<EOT\nuse I\\J;\nEOT;\nuse K\\{L, M as N};\nuse O\\P, Q\\R as S;\nrequire (__DIR__ . '/x/autoload.php');\n$f = function () use ($s) {};\n"
   const code = phpCode(source)
   assert.equal(code.length, source.length)
   assert.deepEqual(
@@ -119,6 +119,8 @@ test('PHP source readers find code, not comments or strings', () => {
       ['A\\B', 'B'],
       ['K\\L', 'L'],
       ['K\\M', 'N'],
+      ['O\\P', 'P'],
+      ['Q\\R', 'S'],
     ],
   )
   assert.deepEqual(phpRequires(source, code), ['/x/autoload.php'])

@@ -6,6 +6,7 @@ namespace GitHubNext\Projections\PhpApi\Tests;
 
 use GitHubNext\Projections\Extractor\Tests\Assert;
 use GitHubNext\Projections\PhpApi\Composer;
+use GitHubNext\Projections\PhpApi\JsonReader;
 
 /** What a package's `composer.json` ships: the files its `autoload` names, less tests, development paths and exclusions. */
 final class ComposerTest
@@ -58,5 +59,13 @@ final class ComposerTest
     {
         $manifest = Composer::manifest('{"autoload": {"psr-4": {"A\\\\": "src/", "B\\\\": "src/b"}, "classmap": ["lib"]}}');
         Assert::same(['pkg/lib', 'pkg/src'], Composer::sourceRoots($manifest, 'pkg'));
+    }
+
+    public function testAManifestsIntegersAreIntegersWithin64BitsAndFloatsPastThem(): void
+    {
+        Assert::same(
+            [0, -0.0, 12, PHP_INT_MAX, PHP_INT_MIN, 9223372036854775808.0, -9223372036854775809.0, 1.5],
+            JsonReader::read('[0, -0, 12, 9223372036854775807, -9223372036854775808, 9223372036854775808, -9223372036854775809, 1.5]'),
+        );
     }
 }

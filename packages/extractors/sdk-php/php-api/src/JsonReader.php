@@ -382,8 +382,11 @@ final class JsonReader
             }
         }
         if ($fraction === '' && $exponent === null) {
-            $integer = filter_var(($positive ? '' : '-') . $digits, FILTER_VALIDATE_INT);
-            if ($integer !== false && ($positive || $integer !== 0)) {
+            // An integer that round-trips through PHP's: one past 64 bits saturates, and `-0` reads as zero, so neither
+            // does, and each is read as a float. A cast, as `ext-filter` isn't among the extensions PHP always has.
+            $written = ($positive ? '' : '-') . $digits;
+            $integer = (int) $written;
+            if ((string) $integer === $written) {
                 return $integer;
             }
         }

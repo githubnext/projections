@@ -52,6 +52,8 @@ paths:
   - "packages/extractors/django-schema/**"
   - "packages/extractors/django-migrations/**"
   - "packages/extractors/python-public-api/**"
+  - "packages/extractors/python-api/**"
+  - "packages/extractors/django/**"
   - "packages/extractors/spring-di/**"
   - "packages/extractors/sdk-dotnet/**"
   - "packages/extractors/sdk-python/**"

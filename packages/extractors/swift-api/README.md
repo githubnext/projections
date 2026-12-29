@@ -74,8 +74,9 @@ use.
   package's own whose identifiers don't name another module. It moves the
   package's members and conformances of the types it leaves out to extension
   blocks and returns the modules each module re-exports from outside the
-  package. The re-exports stage runs it with the project's files; a team that
-  wants the re-exported declarations as the package's drops the stage
+  package, a `(module, sources)` record for each, in the byte order of its name.
+  The re-exports stage runs it with the project's files; a team that wants the
+  re-exported declarations as the package's drops the stage
   (`without(SwiftAPI.stageReexports)`).
 
 Strings compare, hash and sort by their UTF-8 bytes throughout, never by Swift's

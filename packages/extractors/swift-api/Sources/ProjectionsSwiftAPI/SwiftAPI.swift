@@ -131,7 +131,9 @@ public enum SwiftAPI {
     }
 
     /// Leaves out of each graph the symbols declared outside the `package`'s modules, and returns the modules each
-    /// graph's module re-exports from outside it, by the identifiers of what it leaves out (``declaringModule(_:)``).
+    /// graph's module re-exports from outside it, by the identifiers of what it leaves out (``declaringModule(_:)``):
+    /// a record for each module, in the byte order of its name, so two names Swift's `String` holds equal (`Café`
+    /// precomposed and decomposed) stay two.
     ///
     /// A symbol is the package's when the module that declares it is one of the package's; when its identifier doesn't
     /// say, when `located` accepts its location's URI (it is in the package's own files); and when it is a member of one
@@ -142,13 +144,11 @@ public enum SwiftAPI {
     /// protocol outside it can't be told from the type's own, so it is left out with the type.
     public static func leaveOutReexported(
         _ graphs: inout [JSONValue], package: [String], located: (String) -> Bool
-    ) -> [String: [String]] {
+    ) -> [(module: String, sources: [String])] {
         let reexported = Reexports.leaveOut(&graphs, package: Set(package.map(Bytes.init)), located: located)
-        var modules: [String: [String]] = [:]
-        for (module, sources) in reexported {
-            modules[module.text] = sources.sorted().map(\.text)
+        return reexported.keys.sorted().map { module in
+            (module: module.text, sources: (reexported[module] ?? []).sorted().map(\.text))
         }
-        return modules
     }
 
     /// The re-exports stage's work: see ``reexports()``. The package's modules are every graph's when they were dumped

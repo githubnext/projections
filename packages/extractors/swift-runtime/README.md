@@ -31,8 +31,10 @@ directory in `PROJECTIONS_SWIFT_SDK`, as a custom Swift extractor's package
 finds the SDK
 ([0091](../../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
 The build runs in the extractor's base environment, without the definition's
-grants, into a build directory of its own: in the per-user cache beside the
-helpers (`swift-builds/<helpers>-<toolchain>`), or in a source checkout under
+grants but with the machine's `SDKROOT` (which Swift's Windows installer sets),
+when it names a directory outside the repository, into a build directory of its
+own: in the per-user cache beside the helpers
+(`swift-builds/<helpers>-<toolchain>`), or in a source checkout under
 `target/swift-built-ins`. It is kept across runs, so only the first run on a
 machine (about a minute) builds; later ones only check the build is current.
 While it builds and runs the program it holds a shared lock on

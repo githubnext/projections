@@ -171,7 +171,8 @@ import Testing
         let reexported = SwiftAPI.leaveOutReexported(&graphs, package: ["Facade", "Core"]) { _ in true }
         #expect(
             graphs[0]["symbols"].items.compactMap { $0["identifier"]["precise"].stringValue } == ["s:4Core6AmountV"])
-        #expect(reexported["Facade"] == ["DepKit"])
+        #expect(reexported.map(\.module) == ["Facade"])
+        #expect(reexported.first?.sources == ["DepKit"])
     }
 
     @Test func aConformanceBeforeTheMembersOfACTypeStillMovesToItsBlock() {

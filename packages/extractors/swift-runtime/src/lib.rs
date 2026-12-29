@@ -10,7 +10,8 @@
 //! a build directory of its own kept across runs, then runs it with the request on stdin. The package depends on the
 //! SDK by the path `PROJECTIONS_SWIFT_SDK` names, as a custom extractor's starter does
 //! (`.decisions/0091-sdks-bundled-until-their-registry-publishes.md`). The build runs in an environment of the
-//! extractor's base variables alone, without the definition's grants; the program gets those, as any extractor does.
+//! extractor's base variables and the machine's `SDKROOT` alone, without the definition's grants; the program gets
+//! those, as any extractor does.
 //! Its extraction is read again here with `serde_json`, its exact numbers as the numbers they are
 //! (`numbers::read_written`), so its numbers are what a Rust built-in writes.
 
@@ -33,6 +34,9 @@ pub const EXTRACTORS_ASSET: &str = "helpers/swift-extractors/swift-api";
 
 /// The variable the built-ins' manifest reads the SDK's directory from.
 pub const SDK_VARIABLE: &str = "PROJECTIONS_SWIFT_SDK";
+
+/// The machine's Swift SDK, which Swift's Windows installer sets and its compiler needs to find its standard library.
+pub const SDK_ROOT: &str = "SDKROOT";
 
 /// The program that builds and runs a built-in's program, found on `PATH`.
 pub const SWIFT: &str = "swift";
@@ -63,6 +67,10 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let scratch = Scratch::temporary("swift")?;
     let mut build = cx.environment(&[]);
     build.insert(SDK_VARIABLE.into(), sdk.to_string_lossy().into_owned());
+    let repositories = projections_extractor_python_support::repositories(cx);
+    if let Some(root) = machine_sdk(std::env::var_os(SDK_ROOT), &repositories) {
+        build.insert(SDK_ROOT.into(), root.to_string_lossy().into_owned());
+    }
     let (swift, version) = machine_swift(cx, program.id, &package, &build)?;
     let (builds, _in_use) = builds(cx, &version)?;
     let swift_build = |extra: &[&str], purpose: &str| {
@@ -177,6 +185,14 @@ fn machine_swift(cx: &Context, id: &str, package: &Path, environment: &BTreeMap<
     }
 }
 
+/// The machine's Swift SDK, `value` (`SDKROOT` as this process has it), for the program's build: an absolute directory
+/// outside the examined `repositories`, as the machine's Swift is, so the repository never chooses what builds it.
+fn machine_sdk(value: Option<std::ffi::OsString>, repositories: &[PathBuf]) -> Option<PathBuf> {
+    let root = PathBuf::from(value?);
+    let canonical = root.canonicalize().ok().filter(|_| root.is_absolute())?;
+    (canonical.is_dir() && !repositories.iter().any(|repository| canonical.starts_with(repository))).then_some(root)
+}
+
 /// The major and minor version `swift --version` says: `6.4` in `Apple Swift version 6.4.1 (…)` or
 /// `Swift version 6.4 (swift-6.4-RELEASE)`.
 fn version(said: &str) -> Option<(u64, u64)> {
@@ -233,7 +249,24 @@ fn program_failure(id: &str, stage: &str, error: anyhow::Error) -> anyhow::Error
 
 #[cfg(test)]
 mod tests {
-    use super::version;
+    use super::{machine_sdk, version};
+
+    #[test]
+    fn the_build_gets_the_machines_sdk_never_one_in_the_repository() {
+        let machine = tempfile::tempdir().unwrap();
+        let repository = tempfile::tempdir().unwrap();
+        let repositories = [repository.path().canonicalize().unwrap()];
+        let inside = repository.path().join("sdk");
+        std::fs::create_dir(&inside).unwrap();
+        assert_eq!(
+            machine_sdk(Some(machine.path().into()), &repositories),
+            Some(machine.path().to_path_buf())
+        );
+        assert_eq!(machine_sdk(Some(inside.into()), &repositories), None);
+        assert_eq!(machine_sdk(Some("relative".into()), &repositories), None);
+        assert_eq!(machine_sdk(Some(machine.path().join("missing").into()), &repositories), None);
+        assert_eq!(machine_sdk(None, &repositories), None);
+    }
 
     #[test]
     fn reads_the_version_swift_says() {

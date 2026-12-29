@@ -118,6 +118,16 @@ function frameColumns(
 }
 
 /**
+ * Whether a card is drawn on top at this frame (decision 0114): it changes namespace in the step under way, or, held at
+ * a stage, in the step either side of it. A step's holds keep the stacking its move drew, which draws the same at rest
+ * (no two cards overlap there), so the order of the cards on top never changes within a step.
+ */
+function inTransit(models: readonly SchemaModel[], {from, to}: Stage, id: string): boolean {
+  if (from !== to) return movesNamespace(models[from], models[to], id)
+  else return movesNamespace(models[from - 1], models[from], id) || movesNamespace(models[from], models[from + 1], id)
+}
+
+/**
  * Every visible card at this frame, between its two stages' boxes, with its rows. A card that changes namespace glides
  * from its place in one box to its place in the other, over the cards between, drawn on top of them with its links
  * (`raised`, decision 0114).
@@ -150,7 +160,7 @@ export function frameTables(staged: Staged, t: number, stage: Stage, placed: Pla
     // it leaves, then the one it reaches.
     const version = current(change, timeline.local(id, t))
     const entity = jumper ? (staged.states[drawnStage]?.entities.get(id) ?? version) : version
-    tables.push({change, entity, box, header, status, opacity, columns, ...(jumper ? {raised: true} : {})})
+    tables.push({change, entity, box, header, status, opacity, columns, ...(inTransit(models, stage, id) ? {raised: true} : {})})
   }
   return tables
 }

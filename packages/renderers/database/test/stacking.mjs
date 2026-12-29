@@ -2,7 +2,7 @@
 // the view paints them (`paintOrder`).
 import {paintOrder} from '../node_modules/.cache/test/stacking.js'
 
-const {stackingFailures} = await import('../../kit/browser/invariants/scrub.ts')
+const {stackingFailures} = await import('../../kit/browser/invariants/stacking.ts')
 
 /** A frame's visible cards as `stackingFailures` reads them, bottom first. */
 export const stackedFrame = (frame, label) => ({

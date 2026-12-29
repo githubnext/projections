@@ -229,9 +229,10 @@ cargo test -p projections-extractor-rails-schema
 
 They run the program with the machine's Ruby 3.3 or newer, as an extraction
 does. `tests/output.rs` pins the extraction (or failure) and the diagnostics the
-built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
-byte, but for the order of the entities and relationships, which the Ruby SDK
-writes by ID, the order an extraction is read in. `tests/library.rs` runs the
-library's own tests, among them its extension conformance test and its golden
-test, which compares every golden byte for byte, in the order the Rust reader
-wrote it.
+built-in writes for each case of its differential corpus, packed as JSON Lines
+in `tests/fixtures/corpus`
+([`tests/fixtures/README.md`](tests/fixtures/README.md)), byte for byte, but for
+the order of the entities and relationships, which the Ruby SDK writes by ID,
+the order an extraction is read in. `tests/library.rs` runs the library's own
+tests, among them its extension conformance test and its golden test, which
+compares every capture byte for byte, in the order the Rust reader wrote it.

@@ -1,41 +1,55 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
+require_relative "corpus"
+require "tmpdir"
 
-# Every golden of the rails-schema crate (tests/fixtures/goldens.json), the Rust built-in's output, written byte for
-# byte by this library's default composition: the extraction, or the failure, and the log. `PROJECTIONS_UPDATE_GOLDEN=1`
-# writes them instead: this test is their writer, as the crate's output test compares them in ID order.
+# Every case of the rails-schema crate's differential corpus (tests/fixtures/corpus), the Rust reader's capture, written
+# byte for byte by this library's default composition: the extraction, or the failure, and the log, each repository
+# materialized into a directory of its own. `PROJECTIONS_UPDATE_GOLDEN=1` rewrites the captures in place instead: this
+# test is their writer, as the crate's output test compares them in ID order.
 class GoldenTest < Minitest::Test
   include Fixtures
 
-  CASES = Projections::Json.parse(File.read(File.join(Fixtures::ROOT, "goldens.json")))["cases"]
-  GOLDENS = File.join(Fixtures::ROOT, "goldens")
+  CASES = Corpus.cases
+  REPOSITORIES = Corpus.repositories
+  # What each case wrote, by name, for `PROJECTIONS_UPDATE_GOLDEN=1`.
+  WRITTEN = {}
 
-  # Writes `text` to `path`, or removes it when `text` is nil.
-  def self.write(path, text)
-    if text
-      File.binwrite(path, text)
-    elsif File.exist?(path)
-      File.delete(path)
+  # A case's capture: what the Rust reader wrote.
+  CAPTURE = %w[extraction failure diagnostics].freeze
+
+  # With `PROJECTIONS_UPDATE_GOLDEN=1`, each case that ran has its capture rewritten, in place.
+  Minitest.after_run do
+    next unless ENV["PROJECTIONS_UPDATE_GOLDEN"] == "1" && !WRITTEN.empty?
+
+    Corpus.write_cases(CASES.map { |entry| WRITTEN.key?(entry["name"]) ? entry.except(*CAPTURE).merge(WRITTEN[entry["name"]]) : entry })
+  end
+
+  # The output of the case `entry`: what the library writes for its repository and inputs.
+  def output(entry)
+    if entry.key?("directory")
+      return Fixtures.output(Fixtures.request(File.join(Corpus::FIXTURES, entry["directory"]), entry["inputs"])) do |given|
+        Schema.extract(given)
+      end
+    end
+
+    Dir.mktmpdir do |root|
+      Corpus.materialize(REPOSITORIES.fetch(entry["repository"]), root)
+      Fixtures.output(Fixtures.request(File.realpath(root), entry["inputs"])) { |given| Schema.extract(given) }
     end
   end
 
   CASES.each do |entry|
     define_method("test_#{entry['name'].tr('-', '_')}") do
-      request = Fixtures.request(File.join(Fixtures::ROOT, entry["repository"]), entry["inputs"])
-      written, log, failed = Fixtures.output(request) { |given| Schema.extract(given) }
-      extraction = File.join(GOLDENS, "#{entry['name']}.json")
-      failure = File.join(GOLDENS, "#{entry['name']}.txt")
-      diagnostics = File.join(GOLDENS, "#{entry['name']}.diagnostics.txt")
-      if ENV["PROJECTIONS_UPDATE_GOLDEN"] == "1"
-        GoldenTest.write(extraction, failed ? nil : written)
-        GoldenTest.write(failure, failed ? written : nil)
-        GoldenTest.write(diagnostics, log.empty? ? nil : log)
-      end
-      expected = failed ? failure : extraction
-      assert File.exist?(expected), "#{expected} doesn't exist; set PROJECTIONS_UPDATE_GOLDEN=1 to write it"
-      assert_equal File.binread(expected).force_encoding(Encoding::UTF_8), written, expected
-      assert_equal File.exist?(diagnostics) ? File.read(diagnostics) : "", log, diagnostics
+      written, log, failed = output(entry)
+      captured = failed ? "failure" : "extraction"
+      WRITTEN[entry["name"]] = {captured => written, "diagnostics" => (log unless log.empty?)}.compact
+      next if ENV["PROJECTIONS_UPDATE_GOLDEN"] == "1"
+
+      assert entry.key?(captured), "#{entry['name']} has no #{captured}; set PROJECTIONS_UPDATE_GOLDEN=1 to write it"
+      assert_equal entry[captured], written, "#{entry['name']}'s #{captured}"
+      assert_equal entry.fetch("diagnostics", ""), log, "#{entry['name']}'s diagnostics"
     end
   end
 end

@@ -179,8 +179,8 @@ ruby -S rake
 `rake check` checks that every file parses and the library loads without a
 warning, and `rake test` runs the tests, among them
 [`test/golden_test.rb`](test/golden_test.rb), which runs every case of
-`rails-schema`'s goldens (its
-[differential corpus](../../rails-schema/tests/fixtures/README.md) included)
-through the library and compares the extraction, or the failure, and the log
-byte for byte. The SDK's `rake` runs them too
+`rails-schema`'s
+[differential corpus](../../rails-schema/tests/fixtures/README.md), packed as
+JSON Lines, through the library and compares the extraction, or the failure, and
+the log byte for byte. The SDK's `rake` runs them too
 (`npm run tools -- test packages/extractors/sdk-ruby`).

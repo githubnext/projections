@@ -11,9 +11,6 @@ module Fixtures
   Projections = GitHubNext::Projections
   Schema = GitHubNext::Projections::Rails::Schema
 
-  # The rails-schema crate's fixtures: its golden cases and their goldens.
-  ROOT = File.expand_path("../../../rails-schema/tests/fixtures", __dir__)
-
   module_function
 
   # A request for the revision in `root`, a directory read as it is, with `inputs`.

@@ -1,9 +1,0 @@
-db/structure.sql:135: not a schema declaration Projections reads: DELIMITER ;;
-db/structure.sql:136: not a schema declaration Projections reads: *!50003 CREATE*/ /*!50017 DEFINER=`root`@`localhost`*/ /*!50003 TRIGGER `accounts_touch` BEFORE UPDATE ON `accounts` FOR EACH ROW BEGIN
-db/structure.sql:138: not a schema declaration Projections reads: END */;;
-db/structure.sql:139: not a schema declaration Projections reads: DELIMITER ;
-db/structure.sql:144: not a schema declaration Projections reads: *!50003 DROP PROCEDURE IF EXISTS `archive_accounts` */;
-db/structure.sql:146: not a schema declaration Projections reads: DELIMITER ;;
-db/structure.sql:147: not a schema declaration Projections reads: CREATE DEFINER=`root`@`localhost` PROCEDURE `archive_accounts`(IN cutoff DATETIME)
-db/structure.sql:150: not a schema declaration Projections reads: END ;;
-db/structure.sql:151: not a schema declaration Projections reads: DELIMITER ;

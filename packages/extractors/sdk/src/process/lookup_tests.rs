@@ -173,3 +173,27 @@ fn an_untrusted_extractors_node_never_runs_from_the_checkout() {
     assert!(format!("{error:#}").contains("without --trust"), "{error:#}");
     assert!(!marker.exists(), "the checkout's node ran");
 }
+
+#[test]
+fn on_windows_the_batch_files_path_replaces_every_spelling_the_tool_had() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    program(&base.join("node"), "npm.cmd");
+    let joined = std::env::join_paths([Path::new("relative"), &base.join("node")]).unwrap();
+    let environment = BTreeMap::from([("Path".to_owned(), joined.to_string_lossy().into_owned())]);
+    let found = lookup(true, &[]).find_on("npm", &base, &environment, true).unwrap();
+    let merged = crate::process::with_overrides(&environment, found.environment.clone(), true);
+    // One spelling, which the child sees: the absolute directory alone.
+    let kept = base.join("node").to_string_lossy().into_owned();
+    assert_eq!(
+        merged,
+        BTreeMap::from([
+            ("NoDefaultCurrentDirectoryInExePath".to_owned(), "1".to_owned()),
+            ("PATH".to_owned(), kept.clone()),
+        ])
+    );
+    assert_eq!(path_of(&merged, true).unwrap(), kept.as_str());
+    // Elsewhere `Path` is another variable, which stays.
+    let merged = crate::process::with_overrides(&environment, found.environment, false);
+    assert_eq!(merged["Path"], joined.to_string_lossy());
+}

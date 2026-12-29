@@ -270,9 +270,24 @@ pub(crate) fn run_invocation(invocation: &crate::Invocation<'_>, lookup: &Lookup
         tool: program.to_owned(),
         error,
     })?;
-    let mut environment = (*environment).clone();
-    environment.extend(found.environment);
+    let environment = with_overrides(environment, found.environment, cfg!(windows));
     spawn_as(found.program.as_os_str(), argv, cwd, *stdin, &environment, *max_stdout)
+}
+
+/// `environment` with `overrides` in place of the variables they name: on `windows`, whose variable names ignore case,
+/// every spelling of one (`Path` for `PATH`) is dropped first, since a child takes the last spelling it is given and
+/// would otherwise see the one replaced.
+pub(crate) fn with_overrides(
+    environment: &BTreeMap<String, String>,
+    overrides: Vec<(String, String)>,
+    windows: bool,
+) -> BTreeMap<String, String> {
+    let mut merged = environment.clone();
+    for (name, value) in overrides {
+        merged.retain(|existing, _| !(windows && existing.eq_ignore_ascii_case(&name)));
+        merged.insert(name, value);
+    }
+    merged
 }
 
 /// `error` from running `tool`, in context. A tool that ran and failed said

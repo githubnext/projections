@@ -94,10 +94,13 @@ import Testing
         // Alternatives that write nothing, nested however deeply, are left out, without a deep tree or a deep stack.
         let depth = 200_000
         let empty = String(repeating: "{", count: depth) + String(repeating: "}", count: depth) + "x"
-        let started = Date()
-        #expect(ScopeGlob.withinDeclared([empty], "x"))
-        #expect(!ScopeGlob.withinDeclared([empty], "y"))
-        #expect(Date().timeIntervalSince(started) < 10)
+        let elapsed = ContinuousClock().measure {
+            #expect(ScopeGlob.withinDeclared([empty], "x"))
+            #expect(!ScopeGlob.withinDeclared([empty], "y"))
+        }
+        // Well under a second here in a debug build; a slow CI runner gets room, while rescanning each group's
+        // emptiness (quadratic in the depth) would take minutes.
+        #expect(elapsed < .seconds(3))
         // Ones that write something compile 124 deep, as the runner's do; one deeper matches only itself, as a path.
         let nested = { (depth: Int) in
             String(repeating: "{a,", count: depth) + "x" + String(repeating: "}", count: depth)

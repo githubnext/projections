@@ -4,13 +4,9 @@ import ProjectionsExtractor
 extension WellFormed {
     /// The extraction's optional fields, each of its shape.
     static func fields(_ document: JSONObject) throws {
-        let objects = { (value: JSONValue) in value.arrayValue?.allSatisfy { $0.objectValue != nil } ?? false }
+        try declarations(document)
         if let vocabularies = document["vocabularies"], !uniqueTexts(vocabularies) {
             throw malformed("/vocabularies must be distinct vocabulary names")
-        } else if let volatile = document["volatile"], !objects(volatile) {
-            throw malformed("/volatile must be an array of objects")
-        } else if let presentation = document["presentation"], !objects(presentation) {
-            throw malformed("/presentation must be an array of objects")
         } else if let missing = document["missingInputs"], !uniqueTexts(missing) {
             throw malformed("/missingInputs must be distinct nonblank paths")
         } else if let metadata = document["metadata"], metadata.objectValue == nil {

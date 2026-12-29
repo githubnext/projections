@@ -1,6 +1,6 @@
 import Foundation
 
-/// The environment a tool ``Request/run(_:requireTrust:)`` runs runs with: the base one, and the variables the
+/// The environment a tool ``Request/run(_:requireTrust:)`` runs with: the base one, and the variables the
 /// definition grants.
 enum ToolEnvironment {
     /// The variables every tool's base environment copies from this process when it has them: the search path, the

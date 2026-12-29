@@ -43,8 +43,10 @@ module GitHubNext
             dsl
           end
 
+          # A DSL of `declarations`, each defined as `define` defines it: its name a string, and its declaration checked.
           def initialize(declarations = {})
-            @declarations = declarations.dup
+            @declarations = {}
+            declarations.each { |name, declaration| define(name, declaration) }
           end
 
           # Defines the statement `name` (a `Declaration`, or one made of the block), replacing any declaration it had;

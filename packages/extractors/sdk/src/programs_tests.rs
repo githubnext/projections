@@ -239,3 +239,28 @@ fn a_program_is_never_found_in_another_checkout_of_the_excluded_ones_repository(
     fs::remove_dir_all(&two).unwrap();
     assert!(search("git.exe", &path(&[&base.join("machine")]), true, Some(&[&one])).is_some());
 }
+
+#[cfg(unix)]
+#[test]
+fn a_main_checkout_whose_git_links_elsewhere_is_still_kept_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, one) = (base.join("main"), base.join("one"));
+    // The main checkout's metadata lives elsewhere, its `.git` a link to it, and a worktree is recorded through the link.
+    let metadata = base.join("metadata");
+    git_directory_in(&metadata);
+    fs::rename(metadata.join(".git"), base.join("store")).unwrap();
+    fs::create_dir_all(&main).unwrap();
+    std::os::unix::fs::symlink(base.join("store"), main.join(".git")).unwrap();
+    let git = main.join(".git").join("worktrees").join("one");
+    fs::create_dir_all(&git).unwrap();
+    fs::write(git.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+    fs::write(git.join("commondir"), "../..\n").unwrap();
+    fs::write(git.join("gitdir"), format!("{}\n", one.join(".git").display())).unwrap();
+    fs::create_dir_all(&one).unwrap();
+    fs::write(one.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+    file(&main.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&main.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&one])), Some(installed));
+}

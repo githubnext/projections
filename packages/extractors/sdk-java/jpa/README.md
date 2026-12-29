@@ -15,7 +15,7 @@ JDK alone, from Java 17.
 
 It isn't published to a Maven repository yet; when it is, its artifact will be
 `com.githubnext.projections:projections-jpa`
-([decision 0058](../../../../.decisions/0058-java-sdk-jdk-alone.md)).
+([the Java SDK's names](../README.md#why-it-is-built-this-way)).
 
 The `jpa-schema` built-in is this library's default composition: its program,
 [`cmd/jpa-schema`](../cmd/jpa-schema), is `JpaSchema.run(JpaSchema::defaults)`,

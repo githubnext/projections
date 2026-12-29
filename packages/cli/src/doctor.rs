@@ -61,7 +61,11 @@ fn projection(
         toolchains::granted(definition, variable),
     ));
     items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
-    items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
+    // aspire-app-model starts no program on a checkout without C#, so it needs nothing installed there, and nothing is asked.
+    let reads_nothing = dotnet::reads_no_csharp(definition, files);
+    if !reads_nothing {
+        items.extend(dotnet::runtime_need(root, &project, definition).map(|message| item("fail", ".NET runtime", message)));
+    }
     items.extend(dotnet::nuget_need(root, definition).map(|(status, message)| item(status, "NuGet", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
     items.extend(java::need(root, &project, definition).map(|message| item("fail", "Java", message)));

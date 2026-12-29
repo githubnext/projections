@@ -151,24 +151,33 @@ interface KindRun {
   kind: TextKind
 }
 
-// The one line rule: lines at most `room` wide. `measure` is given a range of `text` by
-// its offsets, so text of mixed runs (a label's sans and mono, `labelRunLines`) measures
-// each range in its own run's font, and any text a cut inserts (an ellipsis) before or
-// after it, in the font of the run it adjoins and kerned against it, so a cut line is
-// measured as it is drawn. For runs, `kind` is the kind of text given as a string
-// and is ignored, and offsets count across all the runs' text.
-// Text of several runs, each its own kind, is given as `KindRun`s: each run's
-// opportunities come from its own kind, and a run boundary is an opportunity of the
-// preference the more permissive of the two runs gives a space (level 1 for prose,
-// a name or a path; a pattern or a hash on either side adds none). A cut keeps each
-// run's own rule: a hash run is cut in its middle, any other where the line ends.
+// A piece of a laid-out line: a range of the source text by its offsets, or text a cut
+// inserts (an ellipsis), drawn in the font of the run it sits beside (`at`, an offset).
+type LinePiece = {start: number; end: number} | {inserted: string; at: number}
+
+// The one line rule: lines at most `room` wide, each a list of pieces, so a caller draws
+// each range in its own run's font (a `tspan` per run, as `card-label.tsx` does with
+// `labelRunLines` today) and a cut line's ellipsis where it was measured, without cutting
+// again. `measure` is given the pieces of a candidate line and returns its width: each
+// range in its own run's font, inserted text in the font of the run beside it, kerned
+// against its neighbors, so a cut line is measured as it is drawn.
+//
+// Text of several runs, each its own kind (a label's sans and mono runs), is given as
+// `KindRun`s. Its opportunities are worked out on the whole text, the runs joined, each
+// position by the kind of the run it falls in, so a separator next to a run boundary is
+// seen as it is in one run. A run boundary is not an opportunity of its own: the same name
+// split across two runs (`Storefront.Plugin.Discount` + `Rules.CustomerSegments`) breaks
+// where it would in one. Every opportunity, the last resort included, is a grapheme
+// boundary of the whole text, so a combining mark or a ZWJ emoji that spans two runs stays
+// together. A cut keeps each run's own rule: a hash run is cut in its middle, any other
+// where the line ends. `kind` applies to text given as a string, and is ignored for runs.
 function textKindLines(
   text: string | readonly KindRun[],
   kind: TextKind,
   room: number,
-  measure: (start: number, end: number, inserted?: {before?: string; after?: string}) => number,
+  measure: (line: readonly LinePiece[]) => number,
   options?: {balance?: boolean; lines?: number},
-): string[]
+): LinePiece[][]
 
 // HTML data text by its kind: `BreakableText` renamed, every prop kept.
 function DataText(props: {

@@ -51,7 +51,11 @@ class RoutesGoldenTest < Minitest::Test
         request = Fixtures.request(root, entry["inputs"], id: "routes", extractor: "rails-routes")
         Fixtures.output(request) { |given| Routes.extract(given, &compose) }
       end
-      RoutesGoldenTest.record(index, RoutesGoldenTest.line(entry, written, log, failed)) if ENV["PROJECTIONS_UPDATE_GOLDEN"] == "1"
+      if ENV["PROJECTIONS_UPDATE_GOLDEN"] == "1"
+        # Recorded, not compared: the capture in memory is the one just replaced.
+        RoutesGoldenTest.record(index, RoutesGoldenTest.line(entry, written, log, failed))
+        next
+      end
       expected = failed ? entry["failure"] : entry["extraction"]
       refute_nil expected, "#{entry['name']} has no #{failed ? 'failure' : 'extraction'}; set PROJECTIONS_UPDATE_GOLDEN=1 to write it"
       assert_equal expected, written, entry["name"]

@@ -411,6 +411,15 @@ export function kitMessageWord(text: string, messages: KitMessages, id: KitMessa
   return messageWord(text, localeOf(messages, id))
 }
 
+/**
+ * The kit's words a label helper was given (`massFoldLabel`, `identicalGroupLabel`): its `messages`, or a BCP 47 locale
+ * string from before the kit's words could be replaced, which says the kit's English (`kitMessages`).
+ */
+export function givenMessages(given: KitMessages | string): KitMessages {
+  if (typeof given === 'string') return kitMessages
+  else return given
+}
+
 /** The ID of one of the kit's messages with arguments (`KitMessageArguments`). */
 export type KitMessageWithArguments = keyof KitMessageArguments
 

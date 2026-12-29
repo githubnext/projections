@@ -147,8 +147,9 @@ def _starts_with(file: str, directory: str) -> bool:
 
 
 def _on_path(program: str, path: str | None) -> list[str]:
-    """Every file named `program` (or, on Windows, `program.exe`) in the directories of `path`, in order, as absolute
-    paths, so the file checked is the one that runs from any directory."""
+    """Every file named `program` (or, on Windows, `program.exe`) in the absolute directories of `path`, in order. A
+    relative one names a directory from wherever the caller runs, which may be the repository, so it is passed over, as
+    the runner's own lookup and `projections doctor`'s pass it over."""
     if path is None:
         return []
     names = [program]
@@ -157,7 +158,8 @@ def _on_path(program: str, path: str | None) -> list[str]:
     return [
         candidate
         for directory in _split_path(path, os.name == "nt")
-        for candidate in (os.path.abspath(os.path.join(directory, name)) for name in names)
+        if os.path.isabs(directory)
+        for candidate in (os.path.join(directory, name) for name in names)
         if os.path.isfile(candidate)
     ]
 

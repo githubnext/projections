@@ -6,7 +6,8 @@
 // crates come from the root package.json's `workspaces` and Cargo.toml's `members`, the Python packages from the
 // `pyproject.toml` manifests `.sdks/` names and the distributions of the Python libraries `.built-ins/` declares, the
 // .NET packages from the `Directory.Build.props` manifest `.sdks/` names, the Maven artifacts from the `pom.xml` files of
-// an SDK whose manifest is one, and the Hex packages from the `mix.exs` manifests `.sdks/` names, so nothing here lists
+// an SDK whose manifest is one, the Hex packages from the `mix.exs` manifests `.sdks/` names and the Mix projects of
+// the Elixir libraries `.built-ins/` declares, and the Ruby gems from its `version.rb` manifests, so nothing here lists
 // paths.
 import {existsSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
@@ -121,6 +122,9 @@ export interface PythonPackage extends VersionedManifest {
   dependencies: {name: string; value: string; index: number}[]
 }
 
+/** The Ruby gems in `packages/`: their `version.rb`, and the `VERSION` in it, which the gemspec builds at. */
+export type RubyPackage = VersionedManifest
+
 /** The .NET packages in `packages/`: their `Directory.Build.props`, and the `<Version>` in it, which every project shares. */
 export type DotnetPackages = VersionedManifest
 
@@ -148,6 +152,7 @@ export interface Release {
   maven: MavenPackage[]
   composer: ComposerPackage[]
   mix: MixPackage[]
+  ruby: RubyPackage[]
 }
 
 const isSdkDeclaration = shape({manifest: optional(isString), root: optional(isString)})
@@ -233,14 +238,11 @@ function sdkManifests(root: string, suffix: string): string[] {
 
 const isBuiltInDeclaration = shape({parts: optional(recordOf(shape({library: optional(either(isString, arrayOf(isString)))})))})
 
-/**
- * The `pyproject.toml` of each distribution that ships a Python library a built-in declares (`.built-ins/`): the nearest
- * one above a library that is a package (it has an `__init__.py`).
- */
-function builtInDistributions(root: string): string[] {
+/** The libraries the built-ins declare (`.built-ins/`), in the order their declarations list them. */
+function builtInLibraries(root: string): string[] {
   const directory = join(root, '.built-ins', 'extractors')
   if (!existsSync(directory)) return []
-  const libraries = readdirSync(directory)
+  return readdirSync(directory)
     .filter(name => name.endsWith('.yaml'))
     .toSorted()
     .flatMap(name => {
@@ -248,7 +250,14 @@ function builtInDistributions(root: string): string[] {
       if (!isBuiltInDeclaration(declared)) return []
       return Object.values(declared.parts ?? {}).flatMap(part => [part.library ?? []].flat())
     })
-  return libraries.flatMap(library => {
+}
+
+/**
+ * The `pyproject.toml` of each distribution that ships a Python library a built-in declares (`.built-ins/`): the nearest
+ * one above a library that is a package (it has an `__init__.py`).
+ */
+function builtInDistributions(root: string): string[] {
+  return builtInLibraries(root).flatMap(library => {
     if (readText(root, `${library}/__init__.py`) === undefined) return []
     const parts = library.split('/')
     for (let length = parts.length - 1; length > 0; length--) {
@@ -333,13 +342,37 @@ export function mixVersion(text: string): {value: string; index: number} | undef
   return match && value !== undefined ? {value, index: match.index + match[0].length - value.length - 1} : undefined
 }
 
-/** The Hex packages that release: each `mix.exs` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+/**
+ * The Hex packages that release: each `mix.exs` in `packages/` an extractor SDK (`.sdks/`) names as its manifest, or
+ * that is a built-in's Elixir library (`.built-ins/`), a Mix project.
+ */
 export function mixPackages(root: string): MixPackage[] {
-  return sdkManifests(root, 'mix.exs').flatMap(file => {
+  const libraries = builtInLibraries(root)
+    .map(library => `${library}/mix.exs`)
+    .filter(file => readText(root, file) !== undefined)
+  return [...new Set([...sdkManifests(root, 'mix.exs'), ...libraries])].flatMap(file => {
     if (!isReleased(file)) return []
     const text = readText(root, file)
     if (text === undefined) return []
     return [{file, text, version: mixVersion(text)}]
+  })
+}
+
+/** `VERSION = "…"` in a Ruby file: its value and the index of the value in the file. */
+export function rubyVersion(text: string): {value: string; index: number} | undefined {
+  const match = /^\s*VERSION = "([^"]*)"$/mu.exec(text)
+  const value = match?.[1]
+  if (!match || value === undefined) return undefined
+  return {value, index: match.index + match[0].length - value.length - 1}
+}
+
+/** The Ruby gems that release: each `version.rb` in `packages/` an extractor SDK (`.sdks/`) names as its manifest. */
+export function rubyPackages(root: string): RubyPackage[] {
+  return sdkManifests(root, 'version.rb').flatMap(file => {
+    if (!isReleased(file)) return []
+    const text = readText(root, file)
+    if (text === undefined) return []
+    return [{file, text, version: rubyVersion(text)}]
   })
 }
 
@@ -375,5 +408,6 @@ export function readRelease(root: string): Release {
     maven: mavenPackages(root),
     composer: composerPackages(root),
     mix: mixPackages(root),
+    ruby: rubyPackages(root),
   }
 }

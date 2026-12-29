@@ -2256,25 +2256,16 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-aspire"
-version = "0.14.0"
-dependencies = [
- "anyhow",
- "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-aspire-app-model"
 version = "0.14.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
  "projections-engine",
- "projections-extractor-aspire",
+ "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2536,6 +2527,7 @@ name = "projections-extractor-dotnet-support"
 version = "0.14.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
  "windows-sys 0.61.2",
@@ -2565,23 +2557,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-ecto"
-version = "0.14.0"
-dependencies = [
- "anyhow",
- "projections-extractor-elixir-support",
- "projections-extractor-sdk",
- "regex",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-ecto-schema"
 version = "0.14.0"
 dependencies = [
  "anyhow",
- "projections-extractor-ecto",
+ "projections-extractor-elixir-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -2612,6 +2592,9 @@ name = "projections-extractor-elixir-support"
 version = "0.14.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-sdk",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -2898,19 +2881,8 @@ name = "projections-extractor-nestjs-routes"
 version = "0.14.0"
 dependencies = [
  "anyhow",
- "projections-extractor-nestjs-routing",
  "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "projections-extractor-nestjs-routing"
-version = "0.14.0"
-dependencies = [
- "anyhow",
- "projections-extractor-sdk",
- "serde",
+ "projections-extractor-typescript-support",
  "serde_json",
  "tempfile",
 ]

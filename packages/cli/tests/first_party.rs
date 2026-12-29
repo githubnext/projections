@@ -80,6 +80,20 @@ fn go() -> bool {
             )
 }
 
+/// Whether `aspire-app-model`'s program, which the CLI's build embeds when it is published, runs here: on a .NET 10
+/// runtime on PATH.
+fn aspire_program() -> bool {
+    let published = extractors().join("sdk-dotnet/cmd/publish/Projections.AspireAppModel.dll").is_file();
+    published
+        && Command::new("dotnet").arg("--list-runtimes").output().is_ok_and(|output| {
+            String::from_utf8_lossy(&output.stdout).lines().any(|line| {
+                line.strip_prefix("Microsoft.NETCore.App ")
+                    .and_then(|version| version.split('.').next()?.parse::<u32>().ok())
+                    .is_some_and(|major| major >= 10)
+            })
+        })
+}
+
 fn node() -> bool {
     Command::new("node")
         .arg("--version")
@@ -228,7 +242,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"whatIfJsonPath": "azure/what-if.json", "templateJsonPath": "azure/main.json"}),
         ),
         ("kubernetes-resources", json!({"paths": ["kubernetes/**/*.yaml"]})),
-        ("aspire-app-model", json!({"include": ["aspire/**/*.cs"]})),
         ("rust-public-api", json!({"rustdocJson": "rust/rustdoc.json"})),
         ("github-actions-jobs", json!({"workflowPath": "workflows/ci.yml"})),
         ("github-agentic-workflows", json!({"paths": ["agentic/.github/workflows/*.md"]})),
@@ -244,7 +257,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("phoenix-routes", json!({"router": "phoenix/lib/storefront_web/router.ex"})),
         ("laravel-schema", json!({"application": "laravel"})),
         ("laravel-routes", json!({"application": "laravel"})),
-        ("nestjs-routes", json!({"sources": "nestjs/src"})),
         ("sql-schema", json!({"migrations": "sql/db/migrations"})),
         ("drizzle-schema", json!({"out": "drizzle/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
@@ -301,6 +313,11 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
     } else {
         eprintln!("go-orm-schema is not compared: it needs Go on PATH, which runs its program");
     }
+    if aspire_program() {
+        cases.push(("aspire-app-model", json!({"include": ["aspire/**/*.cs"]})));
+    } else {
+        eprintln!("aspire-app-model is not compared: its program needs publishing and a .NET 10 runtime on PATH");
+    }
     if python_toolchain() {
         copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
         cases.push(("python-public-api", json!({"root": "python-api"})));
@@ -334,8 +351,11 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ));
         copy(&extractors().join("typescript-support/test/fixtures/effect"), &root.join("effects"));
         cases.push(("effect-di", json!({"tsconfig": "effects/tsconfig.json"})));
+        cases.push(("nestjs-routes", json!({"sources": "nestjs/src"})));
     } else {
-        eprintln!("typescript-public-api and effect-di are not compared: they need Node.js and the built Node helper (npm run build)");
+        eprintln!(
+            "typescript-public-api, effect-di and nestjs-routes are not compared: they need Node.js and the built Node helper (npm run build)"
+        );
     }
     cases
 }
@@ -353,6 +373,11 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         let mut command = builtin.clone();
         command["id"] = json!(format!("{id}-command"));
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
+        // A built-in that reads from a copy with no links in it declares so in the catalog; as a command, it declares
+        // the same systems in its definition.
+        if !extractors::link_free(id).is_empty() {
+            command["extractor"]["linkFree"] = json!(extractors::link_free(id));
+        }
         for definition in [builtin, command] {
             fs::write(
                 root.join(".projections")
@@ -386,6 +411,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| go() || *id != "go-orm-schema")
         .filter(|id| node() || *id != "mcp-server")
+        .filter(|id| aspire_program() || *id != "aspire-app-model")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
 

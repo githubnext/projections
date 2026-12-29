@@ -32,7 +32,6 @@ fn canary_fixture(id: &str, root: &std::path::Path, url: &str) -> Option<&'stati
         "mix-dependencies" => Some(("phoenix-app/v1", "mix.exs", "#")),
         "composer-dependencies" => Some(("storefront/v1", "composer.json", "json")),
         "terraform-modules" => Some(("moves", "main.tf", "#")),
-        "aspire-app-model" => Some(("shop/before", "src/Shop.AppHost/AppHost.cs", "//")),
         "github-agentic-workflows" => Some(("public", ".github/workflows/firewall.md", "markdown")),
         "django-migrations" => Some(("bookshop", "bookshop/catalog/migrations/0001_initial.py", "#")),
         "prisma-schema" => Some((".", "schema.prisma", "//")),
@@ -224,13 +223,24 @@ fn files_only_extractors_leave_repository_urls_inert() {
         // repository with the sources on stdin. django-migrations runs its program with the same Python, isolated, and the
         // program reads the migrations as text through the SDK and runs nothing else. That one tool run is each one's
         // exception, in the isolation check too.
-        if matches!(extractor.id, "python-public-api" | "django-migrations") {
+        // ecto-schema runs its program with the machine's Elixir, which compiles the SDK and its libraries in memory and
+        // reads the sources as text through the SDK, from the runner's copy with no links in it, and runs nothing else.
+        if matches!(extractor.id, "python-public-api" | "django-migrations" | "ecto-schema") {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
         // is run with the machine's Go outside the repository, isolated from the user's Go settings, with no proxy. That
         // one tool run is its exception; its native test runs it.
         if extractor.id == "go-orm-schema" {
+            continue;
+        }
+        // nestjs-routes reads every source through its library, the TypeScript SDK's, which the Node helper shipped with
+        // Projections runs with the machine's Node.js, outside the repository: it reads the revision's files through the
+        // request and runs nothing else. That one tool run is its exception; its tests run it.
+        // aspire-app-model reads every source through its program, the .NET SDK's, run with the machine's `dotnet`
+        // outside the repository, with no trust and no network. That one tool run is its exception; its native test runs
+        // it.
+        if extractor.id == "nestjs-routes" || extractor.id == "aspire-app-model" {
             continue;
         }
         let subject_root = scratch.path().join(extractor.id);
@@ -386,6 +396,8 @@ fn every_link_free_built_in_names_operating_systems_once() {
         }
     }
     assert!(link_free("no-such-extractor").is_empty());
+    // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
+    assert_eq!(link_free("nestjs-routes"), ["windows"]);
 }
 
 #[test]
@@ -423,6 +435,9 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     // Nothing, for a built-in that reads files or runs only the project's own compiler, or a custom extractor.
     assert!(network(&definition("typescript-public-api", json!({}))).is_none());
     assert!(network(&definition("github-actions-jobs", json!({}))).is_none());
+    // A built-in that reads files with the machine's Node.js names it, so doctor and explore can say when it's missing.
+    assert!(network(&definition("nestjs-routes", json!({}))).is_none());
+    assert_eq!(programs(&definition("nestjs-routes", json!({})))[0].program, "node");
     assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
 }
 

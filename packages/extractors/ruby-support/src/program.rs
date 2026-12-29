@@ -199,10 +199,20 @@ fn program_environment(cx: &Context) -> Result<std::collections::BTreeMap<String
     Ok(environment)
 }
 
-/// Takes `PATH` out of `environment`, whatever its case: Windows spells it `Path`, as it was received.
+/// Takes `PATH` out of `environment`, every spelling of it (Windows spells it `Path`, as it was received), so none is
+/// left to stand beside the one put back: the value spelled `PATH`, else the first other spelling's.
 fn take_path(environment: &mut std::collections::BTreeMap<String, String>) -> Option<String> {
-    let name = environment.keys().find(|name| name.eq_ignore_ascii_case("PATH")).cloned();
-    name.and_then(|name| environment.remove(&name))
+    let names: Vec<String> = environment
+        .keys()
+        .filter(|name| name.eq_ignore_ascii_case("PATH"))
+        .cloned()
+        .collect();
+    let mut values: Vec<(String, String)> = names
+        .into_iter()
+        .filter_map(|name| environment.remove(&name).map(|value| (name, value)))
+        .collect();
+    let exact = values.iter().position(|(name, _)| name == "PATH").unwrap_or(0);
+    (!values.is_empty()).then(|| values.swap_remove(exact).1)
 }
 
 /// The directories of `path` a program run without trust may search ([`programs::kept_directories`]): the absolute

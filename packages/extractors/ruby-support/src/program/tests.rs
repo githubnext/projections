@@ -398,6 +398,24 @@ fn a_relative_directory_on_path_is_never_searched_even_outside_the_repository() 
     assert_eq!(probe_path(Some(&absolute), &interpreter::repositories(&cx)), absolute);
 }
 
+// Windows spells it `Path`: given both spellings, the program gets one `PATH`, filtered, and no other spelling beside it.
+#[test]
+fn every_spelling_of_path_gives_way_to_one_filtered_path() {
+    let installed = Installed::new("spellings", "");
+    let outside = installed.root.join("tools");
+    let inside = installed.root.join("repository/bin");
+    fs::create_dir_all(&outside).unwrap();
+    fs::create_dir_all(&inside).unwrap();
+    let both = std::env::join_paths([&inside, &outside]).unwrap().into_string().unwrap();
+    let cx = installed.context(vec![], echo(), &[("PATH", &both), ("Path", &inside.to_string_lossy())]);
+    let environment = program_environment(&cx).unwrap();
+    let spellings: Vec<&String> = environment.keys().filter(|name| name.eq_ignore_ascii_case("PATH")).collect();
+    assert_eq!(spellings, ["PATH"]);
+    let kept: Vec<PathBuf> = std::env::split_paths(&environment["PATH"]).collect();
+    assert!(kept.contains(&outside), "{kept:?}");
+    assert!(!kept.contains(&inside), "{kept:?}");
+}
+
 #[test]
 fn a_program_loads_nothing_the_repository_holds_even_when_granted() {
     if !ruby_here() {

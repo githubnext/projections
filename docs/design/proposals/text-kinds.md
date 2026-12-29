@@ -94,13 +94,13 @@ A kind says what a value is, and so where it may break. Each kind lists its
 break opportunities in order of preference; anywhere is every kind's last
 resort.
 
-| Kind      | For                                                         | Breaks, most preferred first                                                                                          | Where lines are limited (SVG)    |
-| --------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
-| `prose`   | descriptions, messages, human labels                        | 1. after a space; 2. after a hyphen between letters                                                                   | ellipsis at the end              |
-| `name`    | identifiers, qualified names, expressions; default for code | 1. after a space; 2. after `. - _ : ,` (not inside `3.11`) and before an argument bracket; 3. before a camelCase hump | keeps the end (`cutKeepingEnd`)  |
-| `path`    | file paths, URLs, routes                                    | 1. after a space; 2. after `/ ? & #`; 3. after `. - _ = :` inside a segment; 4. before a hump                         | keeps the end                    |
-| `pattern` | regular expressions, globs                                  | 1. after a space; nothing else                                                                                        | ellipsis at the end              |
-| `hash`    | digests, commits                                            | never                                                                                                                 | start and end: `9151dddd1a…5c6d` |
+| Kind      | For                                                         | Breaks, most preferred first                                                                                                                             | Where lines are limited (SVG)    |
+| --------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `prose`   | descriptions, messages, human labels                        | 1. after a space; 2. after a hyphen between letters                                                                                                      | ellipsis at the end              |
+| `name`    | identifiers, qualified names, expressions; default for code | 1. after a space; 2. after `. - _ : ,` (not inside `3.11`) and before an argument bracket; 3. before a camelCase hump                                    | keeps the end (`cutKeepingEnd`)  |
+| `path`    | file paths, URLs, routes                                    | 1. after a space; 2. after `/ ? & #`; 3. inside a segment as a name breaks: after `. - _ : ,` and before an argument bracket; 4. before a camelCase hump | keeps the end                    |
+| `pattern` | regular expressions, globs                                  | 1. after a space; nothing else                                                                                                                           | ellipsis at the end              |
+| `hash`    | digests, commits                                            | never                                                                                                                                                    | start and end: `9151dddd1a…5c6d` |
 
 ### The line rule
 
@@ -242,6 +242,17 @@ measures with a generated table instead of counting characters:
   `.node-detail`), which has its own table. It is synchronous and the same in
   the browser, a worker, Node tests and the CLI's snapshots, before any font has
   loaded, so PNG baselines and layouts don't depend on timing.
+- Characters the bundled fonts don't have (CJK, Thai, emoji: `fonts.py` keeps
+  Latin and the punctuation and symbols the product draws) are drawn in the
+  system's fallback font, whose widths no table can know. The measure gives each
+  one a fallback advance by its class: a wide character (East Asian Wide or
+  Fullwidth, or an emoji presented as one) 1.25 em, any other the font's widest
+  advance, each a constant. Both are at least as wide as the system fonts draw
+  them, so a label with them may leave slack but never runs past its card. The
+  width test's corpus includes such labels (`Deploy 🚀 target`, a CJK name, a
+  Thai word), and checks that the measure is never narrower than what fontkit
+  shapes with a common fallback font; the drawn-SVG-text check catches any
+  system font wider still.
 - Size: Projector Sans has about 5,400 kerning pairs per weight (45 KB, 18 KB
   gzipped); Projector Mono has none (under 1 KB). Pairs could be stored by class
   to shrink it further.

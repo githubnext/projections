@@ -279,3 +279,41 @@ fn a_checkout_whose_git_links_into_another_keeps_that_one_out_too() {
     let searched = path(&[&other.join("bin"), &base.join("machine")]);
     assert_eq!(search("git.exe", &searched, true, Some(&[&top])), Some(installed));
 }
+
+/// A bare repository `repo.git` in `base` with linked worktrees `one` and `two` beside it, as `git worktree add` lays
+/// them out from one.
+pub(crate) fn bare_with_worktrees(base: &Path) -> (PathBuf, PathBuf, PathBuf) {
+    let bare = base.join("repo.git");
+    for directory in ["objects", "refs"] {
+        fs::create_dir_all(bare.join(directory)).unwrap();
+    }
+    fs::write(bare.join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    let mut worktrees = Vec::new();
+    for name in ["one", "two"] {
+        let worktree = base.join(name);
+        let git = bare.join("worktrees").join(name);
+        fs::create_dir_all(&git).unwrap();
+        fs::write(git.join("HEAD"), "ref: refs/heads/topic\n").unwrap();
+        fs::write(git.join("commondir"), "../..\n").unwrap();
+        fs::write(git.join("gitdir"), format!("{}\n", worktree.join(".git").display())).unwrap();
+        fs::create_dir_all(&worktree).unwrap();
+        fs::write(worktree.join(".git"), format!("gitdir: {}\n", git.display())).unwrap();
+        worktrees.push(worktree);
+    }
+    let two = worktrees.pop().unwrap();
+    (bare, worktrees.pop().unwrap(), two)
+}
+
+#[test]
+fn a_bare_repository_excluded_alone_keeps_its_worktrees_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (bare, _, two) = bare_with_worktrees(&base);
+    file(&two.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&two.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&bare])), Some(installed.clone()));
+    // So does a worktree's own Git directory under `worktrees`, excluded alone.
+    let own = bare.join("worktrees").join("one");
+    assert_eq!(search("git.exe", &searched, true, Some(&[&own])), Some(installed));
+}

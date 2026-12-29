@@ -131,18 +131,10 @@ fn roots(excluded: &[&Path]) -> Option<Vec<PathBuf>> {
 
 /// The other places the repository whose checkout begins at `top` holds its code in, as Git records them: its common
 /// Git directory and every checkout of it ([`checkouts`]: the main one, each linked worktree, a submodule's own), so a
-/// sibling worktree is the repository's as much as `top` is. None when `top` holds no `.git` Git takes for a checkout's.
+/// sibling worktree is the repository's as much as `top` is. None when `top` is neither a checkout's top nor a Git
+/// directory ([`git_directory_of`]).
 fn repository_places(top: &Path) -> Vec<PathBuf> {
-    let dot_git = top.join(".git");
-    if !git_directory(&dot_git) {
-        return Vec::new();
-    }
-    let git = if dot_git.is_dir() {
-        Some(dot_git)
-    } else {
-        gitfile_target(&dot_git)
-    };
-    let Some(git) = git else {
+    let Some(git) = git_directory_of(top) else {
         return Vec::new();
     };
     // As named and resolved both: a `.git` that links to metadata elsewhere names the checkout it is in, and the one
@@ -155,6 +147,23 @@ fn repository_places(top: &Path) -> Vec<PathBuf> {
     }
     places.push(common);
     places
+}
+
+/// The Git directory `top` stands for: its `.git` when Git takes that for a checkout's (a directory, or a file naming
+/// one), else `top` itself when it is a Git directory (a bare repository, or a worktree's own under `worktrees`).
+fn git_directory_of(top: &Path) -> Option<PathBuf> {
+    let dot_git = top.join(".git");
+    if git_directory(&dot_git) {
+        if dot_git.is_dir() {
+            Some(dot_git)
+        } else {
+            gitfile_target(&dot_git)
+        }
+    } else if is_git_directory(top) {
+        Some(top.to_path_buf())
+    } else {
+        None
+    }
 }
 
 /// Whether `file` and its directory, as named and with their links resolved, are all outside `roots`; a file or a

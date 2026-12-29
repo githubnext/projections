@@ -138,7 +138,24 @@ import Testing
         ),
     ]
 
+    /// An extraction that names `paths` as missing.
+    static func missing(_ paths: [String]) -> Extraction {
+        var extraction = Extraction()
+        extraction.missingInputs = paths
+        return extraction
+    }
+
+    static let refusedInputs: [Extraction] = [
+        missing((0...256).map { "file\($0)" }),
+        missing([String(repeating: "\u{E9}", count: 1025)]),
+        missing(["a\u{0}b"]),
+        missing(["a", "a"]),
+    ]
+
     static let accepted: [Extraction] = [
+        missing((0..<256).map { "file\($0)" }),
+        // 1,024 scalars, though 2,048 bytes.
+        missing([String(repeating: "\u{E9}", count: 1024)]),
         extraction([Volatile(path: "/data/~0rows/*", tolerance: Tolerance(spread: "/data/sd", factor: 2))]),
         extraction([], [Presentation(kinds: ["service"], field: "display")]),
         extraction([Volatile(path: escaped(1024))]),
@@ -158,6 +175,13 @@ import Testing
         for (extraction, expected) in Self.refused {
             let refusal = Self.refusal(extraction)
             #expect(refusal?.contains(expected) == true, "\(expected): \(refusal ?? "accepted")")
+        }
+    }
+
+    @Test func refusesMissingInputsTheEngineRefuses() {
+        for extraction in Self.refusedInputs {
+            let refusal = Self.refusal(extraction)
+            #expect(refusal?.contains("/missingInputs must be at most 256") == true, "\(refusal ?? "accepted")")
         }
     }
 

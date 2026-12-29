@@ -16,6 +16,13 @@ const noop = () => undefined
  * `dist/client`, and `/api/`, `/renderers/` and `/custom-renderers/` from a real `projections serve --stdio` backend
  * over JSON-RPC, serving the same build's renderer bundles.
  */
+/**
+ * How long a page's first paint may take from navigation when it does the most cold work: it boots the engine, may run
+ * extractions, and loads each pane's renderer, a bundle the harness serves through the backend (2.8 MB for the graph)
+ * that WebKit then compiles. On loaded CI runners in Linux WebKit that took past the default expect timeout.
+ */
+export const firstPaint = {timeout: 30_000}
+
 export interface Harness {
   /** The page, with a placeholder fragment so callers can insert a query before it. */
   url: string

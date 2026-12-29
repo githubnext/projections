@@ -11,11 +11,12 @@ export const distsCheck = 'packages/extractors/sdk-python/scripts/check-dists.mj
 const sources = /^(?:packages\/cli\/python\/|packages\/extractors\/sdk-python\/(?:django|python|scripts)\/)/u
 
 /**
- * The distributions built and proved when anything they're built from changed, or always without a change to compare;
- * without Python 3, a problem in CI and a skip elsewhere.
+ * The distributions built and proved when anything they're built from changed, deletions included, or always without a
+ * change to compare; without Python 3, a problem in CI and a skip elsewhere.
  */
 export function pythonDistsPlan(context: GateContext): Plan {
-  if (context.affected && !(context.files ?? []).some(path => sources.test(path))) return {skip: 'no Python distribution changed'}
+  const touched = [...(context.files ?? []), ...(context.deleted ?? [])]
+  if (context.affected && !touched.some(path => sources.test(path))) return {skip: 'no Python distribution changed'}
   if (!onPath('python3')) {
     if (!process.env.CI) return {skip: 'needs Python 3.9 or newer, as python3 (https://www.python.org/downloads/)'}
     return {

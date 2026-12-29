@@ -29,6 +29,8 @@ export interface GateContext {
   units: readonly Unit[]
   affected?: Affected | undefined
   files?: readonly string[] | undefined
+  /** The paths the change deletes, which `files` leaves out, when it is scoped. */
+  deleted?: readonly string[] | undefined
   /** `check --fast`: only what changed, without building it or its dependants. */
   fast?: boolean | undefined
   /** The commit the change is compared with (`--since`, else the merge base), when there is one. */

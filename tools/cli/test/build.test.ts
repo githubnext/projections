@@ -74,8 +74,15 @@ test('--fast leaves out every gate that builds, tests or reads the whole tree', 
 })
 
 test('the Python distributions gate proves them only when what they are built from changed', () => {
-  const context = (files: string[]) => ({root: '.', units: [], affected: affected([], [], []), files})
+  const context = (files: string[], deleted: string[] = []) => ({root: '.', units: [], affected: affected([], [], []), files, deleted})
   assert.equal(skipOf(plan('python-dists', context(['docs/README.md', 'packages/cli/src/python.rs']))), 'no Python distribution changed')
+  assert.equal(
+    skipOf(plan('python-dists', context([], ['docs/old.md']))),
+    'no Python distribution changed',
+    'a deletion elsewhere is still nothing of theirs',
+  )
+  const deletion = plan('python-dists', context([], ['packages/cli/python/projections/_tools.py']))
+  assert.ok(!('skip' in deletion) || deletion.skip.includes('needs Python'), 'a deleted module, which an import may still name')
   for (const file of [
     'packages/cli/python/projections/_tools.py',
     'packages/extractors/sdk-python/django/pyproject.toml',

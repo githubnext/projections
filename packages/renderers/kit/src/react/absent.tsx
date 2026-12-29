@@ -4,7 +4,7 @@ import {useDrawnPart} from './drawn-report.js'
 import {nothingDrawn} from '../drawn.js'
 import {absentNamed} from '../constants/react.js'
 import {messageNodes, useKitMessages} from './messages.js'
-import {formatKitMessage, formatKitMessageParts, type KitMessages} from '../messages.js'
+import {formatKitMessage, formatKitMessageParts, kitWord, type KitMessages} from '../messages.js'
 
 /** A missing input's last segment, which the absent state names: `v2-router.yml` for `.github/workflows/v2-router.yml`. */
 const baseName = (path: string) =>
@@ -86,7 +86,7 @@ export function AbsentDomain({
       {baseName(path)}
     </code>
   ))
-  if (missing.length > absentNamed) named.push(formatKitMessage('absent.more', {count: missing.length - absentNamed}, messages))
+  if (missing.length > absentNamed) named.push(kitWord(formatKitMessage('absent.more', {count: missing.length - absentNamed}, messages)))
   // The names, each an element, in the kit's sentence for them: `a, b and c don't exist at this revision.`
   const said = formatKitMessageParts('absent.missing', {count: missing.length, change: transition ?? 'none', names: named}, messages)
   return (

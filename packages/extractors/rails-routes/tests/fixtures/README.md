@@ -4,23 +4,34 @@ description: "rails-routes' goldens: a differential corpus of routes files and t
 
 # rails-routes' goldens
 
-Each case in [`goldens.json`](goldens.json) is a repository (`repository`, a
-directory here) and the definition's `inputs`. Its golden, in
-[`goldens/`](goldens), is what `rails-routes` writes for it, byte for byte: the
-extraction as `<name>.json`, or the failure as `<name>.txt`, and the
-diagnostics it logs as `<name>.diagnostics.txt` when it logs any. A case with
-`"dsl": "helpers"` is an extension's: the built-in's composition with its
-evaluate stage made with a team's routing helpers (`api_version`,
-`health_check`, `probes`, `versioned`, `restricted`, `legacy`, `feature` and
-`twice`, without `direct`), one for each utility a helper uses.
+The corpus is two JSON Lines files in [`corpus/`](corpus), so that its hundreds
+of small files are a few in the repository:
+
+- [`repositories.jsonl`](corpus/repositories.jsonl): a line per repository, its
+  `name` and its `files`, each a `path` and its `text`, byte for byte (CRLF line
+  endings and a byte order mark included), or its bytes as `base64` when they
+  aren't UTF-8. No repository holds a link.
+- [`cases.jsonl`](corpus/cases.jsonl): a line per case, its `name`, the
+  `repository` it examines and the definition's `inputs`, and what
+  `rails-routes` writes for it, byte for byte: the `extraction`, or the
+  `failure`, and the `diagnostics` it logs when it logs any. A case with
+  `"dsl": "helpers"` is an extension's: the built-in's composition with its
+  evaluate stage made with a team's routing helpers (`api_version`,
+  `health_check`, `probes`, `versioned`, `restricted`, `legacy`, `feature` and
+  `twice`, without `direct`), one for each utility a helper uses.
+
+The tests write each case's repository into a directory of its own and compare
+what the built-in writes there with the case's output. The applications whose
+route tables Rails' own router printed (`storefront`, `api`,
+[`expected/`](expected), [`oracle.rb`](oracle.rb)) stay files, as other tests
+read them too; the corpus holds them as well.
 
 The cases are a differential corpus: their goldens are the output of the Rust
 reader that `rails-routes` was before it moved to Ruby, so the Ruby reader is
 held to it. They cover:
 
 - the fixtures the built-in started with (`storefront`, `api`), whose route
-  tables ActionPack's own router printed ([`expected/`](expected),
-  [`oracle.rb`](oracle.rb)), and the cases its Rust tests pinned (`monorepo`
+  tables ActionPack's own router printed, and the cases its Rust tests pinned (`monorepo`
   through `unread-inflection`, `gems-and-ruby` through `winning-staff`);
 - realistic applications: a SaaS application with its routes split into
   `config/routes/` files, mounts, concerns, direct and resolve (`saas`), and a
@@ -61,21 +72,26 @@ The routes files are written by hand, as Rails applications write them.
 
 The Rust reader is gone: the Ruby library's golden test
 ([`test/routes/golden_test.rb`](../../../sdk-ruby/rails/test/routes/golden_test.rb))
-holds the library to every golden, byte for byte, the extension's cases with
-the same helpers written in Ruby
+holds the library to every case's output, byte for byte, the extension's cases
+with the same helpers written in Ruby
 ([`test/routes/helpers.rb`](../../../sdk-ruby/rails/test/routes/helpers.rb)),
 and this crate's `tests/output.rs` holds the built-in, the program run through
-its bridge, to the built-in's, its items in ID order. A golden changes only when
-the output should: the library's golden test writes them,
+its bridge, to the built-in's, its items in ID order. An output changes only
+when it should: the library's golden test rewrites the outputs in
+`cases.jsonl`, in place, each case's line as it was but for them,
 
 ```sh
 cd packages/extractors/sdk-ruby/rails
 PROJECTIONS_UPDATE_GOLDEN=1 ruby -S rake test TESTOPTS=--name=/RoutesGoldenTest/
 ```
 
-and every file it changed is read in review. A new case is an entry in
-`goldens.json` and its repository here; its golden is then the Ruby reader's,
-not a differential one.
+and every case it changed is read in review. A new case is a line in
+`cases.jsonl` (its outputs then the Ruby reader's, not differential ones) and,
+when it examines a new repository, a line in `repositories.jsonl`.
+
+The corpus was packed from the files it was first written as (a directory per
+repository, `goldens.json` and a golden file per output) at commit `e86856aea`,
+each file and output checked equal, byte for byte, before they were removed.
 
 These cases were left out of the corpus, as no port is held to them byte for
 byte: a routes file that isn't UTF-8, which fails with each SDK's own words for

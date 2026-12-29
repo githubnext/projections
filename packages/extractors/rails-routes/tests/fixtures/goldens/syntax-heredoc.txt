@@ -1,1 +1,0 @@
-A routes file doesn't parse as Ruby: fix it, or report it if Ruby runs it. First: config/routes.rb:5: heredoc NOTE is not terminated

@@ -1,1 +1,0 @@
-The inflections initializer doesn't parse as Ruby: fix it, or report it if Ruby runs it. First: config/initializers/inflections.rb:1: this block is never closed

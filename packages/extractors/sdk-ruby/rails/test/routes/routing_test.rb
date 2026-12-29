@@ -12,7 +12,6 @@ class RoutingTest < Minitest::Test
   Routes = Projections::Rails::Routes
 
   STOREFRONT = File.join(Fixtures::ROUTES, "storefront")
-  MONOREPO = File.join(Fixtures::ROUTES, "repositories", "monorepo")
 
   # What `compose` (the built-in's without a block) writes for the revision in `root`: the extraction, as JSON, or the
   # failure, the log and whether it failed.
@@ -43,7 +42,7 @@ class RoutingTest < Minitest::Test
   # A declared scope that holds only an ignored application's routes file (an engine's dummy app) finds no routes, and
   # the subject is absent, as the glob discovered with matched none of the applications' files.
   def test_a_scope_holding_only_an_ignored_application_is_absent
-    drawn = extraction(MONOREPO, repository: {"scope" => ["spec/dummy"]})
+    drawn = Fixtures.routes_repository("monorepo") { |root| extraction(root, repository: {"scope" => ["spec/dummy"]}) }
     assert_equal "absent", drawn["presence"]
     assert_equal ["**/config/routes.rb"], drawn["missingInputs"]
     assert_empty drawn["entities"]

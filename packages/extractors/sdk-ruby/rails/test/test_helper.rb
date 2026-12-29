@@ -1,7 +1,10 @@
 # frozen_string_literal: true
 
 require "minitest/autorun"
+require "fileutils"
+require "json"
 require "stringio"
+require "tmpdir"
 require "githubnext/projections"
 require "githubnext/projections/rails"
 
@@ -14,10 +17,36 @@ module Fixtures
   # The rails-schema crate's fixtures: its golden cases and their goldens.
   ROOT = File.expand_path("../../../rails-schema/tests/fixtures", __dir__)
 
-  # The rails-routes crate's fixtures: its golden cases and their goldens.
+  # The rails-routes crate's fixtures: the applications whose route tables Rails' own router printed, and its corpus.
   ROUTES = File.expand_path("../../../rails-routes/tests/fixtures", __dir__)
 
+  # The rails-routes corpus: a line per repository, its files, and a line per case, its inputs and the Rust built-in's
+  # output (tests/fixtures/README.md).
+  ROUTES_CORPUS = File.join(ROUTES, "corpus")
+
   module_function
+
+  # The rails-routes corpus' repositories, by name: each a list of files, a path and its `text` (or its bytes, as
+  # `base64`).
+  def routes_repositories
+    @routes_repositories ||= File.foreach(File.join(ROUTES_CORPUS, "repositories.jsonl")).to_h do |line|
+      repository = JSON.parse(line)
+      [repository["name"], repository["files"]]
+    end
+  end
+
+  # Writes the corpus repository `name` into a new temporary directory, its files byte for byte, and yields the
+  # directory, removed after.
+  def routes_repository(name)
+    Dir.mktmpdir("rails-routes-") do |root|
+      routes_repositories.fetch(name).each do |file|
+        path = File.join(root, file["path"])
+        FileUtils.mkdir_p(File.dirname(path))
+        File.binwrite(path, file.key?("base64") ? file["base64"].unpack1("m0") : file["text"])
+      end
+      yield root
+    end
+  end
 
   # A request for the revision in `root`, a directory read as it is, with `inputs`, for the projection `id` of the
   # built-in `extractor`, its repository described by `repository` too (a `scope`, say).

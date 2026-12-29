@@ -3,25 +3,36 @@
 require_relative "../test_helper"
 require_relative "helpers"
 
-# Every golden of the rails-routes crate (tests/fixtures/goldens.json), the Rust built-in's output, written byte for byte
-# by this library's default composition, or, for a case with `"dsl": "helpers"`, its evaluate stage made with a team's
-# helpers (`RouteHelpers`): the extraction, or the failure, and the log. `PROJECTIONS_UPDATE_GOLDEN=1` writes them
-# instead: this test is their writer, as the crate's output test compares them in ID order.
+# Every case of the rails-routes corpus (tests/fixtures/corpus/cases.jsonl) and the Rust built-in's output it holds,
+# written byte for byte by this library's default composition, or, for a case with `"dsl": "helpers"`, its evaluate
+# stage made with a team's helpers (`RouteHelpers`): the extraction, or the failure, and the log, its repository written
+# out of repositories.jsonl. `PROJECTIONS_UPDATE_GOLDEN=1` rewrites the outputs in place instead: this test is their
+# writer, as the crate's output test compares them in ID order.
 class RoutesGoldenTest < Minitest::Test
   include Fixtures
 
   Routes = GitHubNext::Projections::Rails::Routes
 
-  CASES = Projections::Json.parse(File.read(File.join(Fixtures::ROUTES, "goldens.json")))["cases"]
-  GOLDENS = File.join(Fixtures::ROUTES, "goldens")
+  CASES_FILE = File.join(Fixtures::ROUTES_CORPUS, "cases.jsonl")
+  CASES = File.foreach(CASES_FILE).map { |line| JSON.parse(line) }
 
-  # Writes `text` to `path`, or removes it when `text` is nil.
-  def self.write(path, text)
-    if text
-      File.binwrite(path, text)
-    elsif File.exist?(path)
-      File.delete(path)
-    end
+  # The outputs a case holds.
+  OUTPUTS = %w[extraction failure diagnostics].freeze
+
+  # A case as its line in cases.jsonl writes it, its outputs those `written`: its name, repository, inputs and DSL,
+  # then the extraction or the failure, and the diagnostics when there are any.
+  def self.line(entry, written, log, failed)
+    line = entry.except(*OUTPUTS)
+    line[failed ? "failure" : "extraction"] = written
+    line["diagnostics"] = log unless log.empty?
+    JSON.generate(line)
+  end
+
+  # Writes the case at `index` with its new outputs into cases.jsonl, every other line as it is.
+  def self.record(index, line)
+    lines = File.binread(CASES_FILE).force_encoding(Encoding::UTF_8).split("\n")
+    lines[index] = line
+    File.binwrite(CASES_FILE, "#{lines.join("\n")}\n")
   end
 
   # The composition a case's `dsl` names: the built-in's, or its evaluate stage made with the helpers.
@@ -33,24 +44,18 @@ class RoutesGoldenTest < Minitest::Test
     end
   end
 
-  CASES.each do |entry|
+  CASES.each_with_index do |entry, index|
     define_method("test_#{entry['name'].tr('-', '_')}") do
-      request = Fixtures.request(File.join(Fixtures::ROUTES, entry["repository"]), entry["inputs"], id: "routes",
-                                                                                                    extractor: "rails-routes")
       compose = RoutesGoldenTest.composition(entry["dsl"])
-      written, log, failed = Fixtures.output(request) { |given| Routes.extract(given, &compose) }
-      extraction = File.join(GOLDENS, "#{entry['name']}.json")
-      failure = File.join(GOLDENS, "#{entry['name']}.txt")
-      diagnostics = File.join(GOLDENS, "#{entry['name']}.diagnostics.txt")
-      if ENV["PROJECTIONS_UPDATE_GOLDEN"] == "1"
-        RoutesGoldenTest.write(extraction, failed ? nil : written)
-        RoutesGoldenTest.write(failure, failed ? written : nil)
-        RoutesGoldenTest.write(diagnostics, log.empty? ? nil : log)
+      written, log, failed = Fixtures.routes_repository(entry["repository"]) do |root|
+        request = Fixtures.request(root, entry["inputs"], id: "routes", extractor: "rails-routes")
+        Fixtures.output(request) { |given| Routes.extract(given, &compose) }
       end
-      expected = failed ? failure : extraction
-      assert File.exist?(expected), "#{expected} doesn't exist; set PROJECTIONS_UPDATE_GOLDEN=1 to write it"
-      assert_equal File.binread(expected).force_encoding(Encoding::UTF_8), written, expected
-      assert_equal File.exist?(diagnostics) ? File.read(diagnostics) : "", log, diagnostics
+      RoutesGoldenTest.record(index, RoutesGoldenTest.line(entry, written, log, failed)) if ENV["PROJECTIONS_UPDATE_GOLDEN"] == "1"
+      expected = failed ? entry["failure"] : entry["extraction"]
+      refute_nil expected, "#{entry['name']} has no #{failed ? 'failure' : 'extraction'}; set PROJECTIONS_UPDATE_GOLDEN=1 to write it"
+      assert_equal expected, written, entry["name"]
+      assert_equal entry["diagnostics"] || "", log, "#{entry['name']}: diagnostics"
     end
   end
 end

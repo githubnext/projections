@@ -186,8 +186,9 @@ cargo test -p projections-extractor-rails-routes
 They run the program with the machine's Ruby 3.3 or newer, as an extraction
 does. `tests/output.rs` pins the extraction (or failure) and the diagnostics the
 built-in writes for each case of its differential corpus
-([`tests/fixtures/README.md`](tests/fixtures/README.md)) in
-`tests/fixtures/goldens`, byte for byte, but for the order of the entities,
+([`tests/fixtures/README.md`](tests/fixtures/README.md)), held in
+`tests/fixtures/corpus/cases.jsonl` with each case's repository in
+`corpus/repositories.jsonl`, byte for byte, but for the order of the entities,
 which the Ruby SDK writes by ID, the order an extraction is read in.
 `tests/library.rs` runs the library's routes tests, among them its extension
 conformance test, its route table tests and its golden test, which compares

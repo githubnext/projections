@@ -1,1 +1,0 @@
-inputs.inflections isn't a file's path: set it to the inflections initializer's, such as config/initializers/inflections.rb. First: inputs.inflections must be a nonempty string without NULs

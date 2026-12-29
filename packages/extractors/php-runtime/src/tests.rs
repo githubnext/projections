@@ -196,3 +196,60 @@ fn with_no_git_found_the_program_is_told_so_and_refuses_one_by_name() {
         "git is needed on PATH, outside the repository: install Git"
     );
 }
+
+#[test]
+fn php_is_found_in_paths_own_order_and_probed_with_gits_directory_first() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let helpers = base.join("collectors");
+    let extractors = helpers.join(EXTRACTORS_ASSET);
+    fs::create_dir_all(extractors.join("cmd/echo")).unwrap();
+    fs::write(extractors.join("autoload.php"), "").unwrap();
+    fs::write(extractors.join("cmd/echo/main.php"), "").unwrap();
+    let (good, legacy) = (base.join("good"), base.join("legacy"));
+    // `legacy` holds the machine's Git and an older PHP, after `good`'s PHP on PATH.
+    for (directory, names) in [(&good, &[PHP][..]), (&legacy, &[PHP, "git"][..])] {
+        fs::create_dir_all(directory).unwrap();
+        for name in names {
+            let file = directory.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+            fs::write(&file, "").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+    }
+    let root = base.join("repository");
+    fs::create_dir_all(&root).unwrap();
+    let path = std::env::join_paths([&good, &legacy]).unwrap().into_string().unwrap();
+    let runs = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = runs.clone();
+    let cx = Context::new("echo", testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false))
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(helpers.clone())))
+        .with_tools(move |invocation| {
+            let path = invocation.environment.get("PATH").cloned().unwrap_or_default();
+            recorded.lock().unwrap().push((invocation.argv[0].clone(), path));
+            let stdout = if invocation.argv.iter().any(|argument| argument.ends_with("main.php")) {
+                r#"{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}"#.to_owned()
+            } else if invocation.argv[0].contains("legacy") {
+                "8.1".to_owned()
+            } else {
+                "8.3".to_owned()
+            };
+            Ok(projections_extractor_sdk::Output {
+                stdout,
+                stderr: String::new(),
+            })
+        });
+    run(&cx, &ECHO).unwrap();
+    let ran = runs.lock().unwrap().clone();
+    // `good`'s PHP is probed and runs the program, never `legacy`'s, though Git's directory comes first on the PATH
+    // both run with.
+    assert!(ran.iter().all(|(program, _)| program.contains("good")), "{ran:?}");
+    let confined = std::env::join_paths([&legacy, &good]).unwrap().into_string().unwrap();
+    assert!(ran.iter().all(|(_, path)| *path == confined), "{ran:?}");
+}

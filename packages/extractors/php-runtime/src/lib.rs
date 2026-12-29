@@ -62,9 +62,11 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
     // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
     // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
+    // PHP itself is found on the extractor's own `PATH`, in its order.
     let mut environment = cx.environment(&cx.granted()?);
+    let path = search_path(&environment, cfg!(windows));
     programs::confine(cx, &mut environment, &[programs::GIT])?;
-    let php = machine_php(cx, program.id, &directory, &environment)?;
+    let php = machine_php(cx, program.id, &directory, path.as_deref(), &environment)?;
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -124,13 +126,18 @@ fn located(cx: &Context, program: &Program) -> Result<PathBuf> {
     ))
 }
 
-/// The machine's PHP, at least [`MINIMUM_PHP`]: `php` on `environment`'s `PATH`, outside the examined repository, asked
+/// The machine's PHP, at least [`MINIMUM_PHP`]: `php` on the search path `path`, outside the examined repository, asked
 /// its version with `environment`.
-fn machine_php(cx: &Context, id: &str, directory: &Path, environment: &std::collections::BTreeMap<String, String>) -> Result<PathBuf> {
-    let path = search_path(environment, cfg!(windows));
+fn machine_php(
+    cx: &Context,
+    id: &str,
+    directory: &Path,
+    path: Option<&str>,
+    environment: &std::collections::BTreeMap<String, String>,
+) -> Result<PathBuf> {
     let repositories = projections_extractor_python_support::repositories(cx);
     let (major, minor) = MINIMUM_PHP;
-    let reason = match projections_extractor_python_support::resolve(PHP, path.as_deref(), &repositories) {
+    let reason = match projections_extractor_python_support::resolve(PHP, path, &repositories) {
         Err(error) => format!("{error:#}"),
         Ok(file) => {
             let probed = cx

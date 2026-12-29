@@ -91,9 +91,11 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
     // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
     // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
+    // Python itself is found on the extractor's own `PATH`, in its order.
     let mut environment = cx.environment(&cx.granted()?);
+    let search = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
     programs::confine(cx, &mut environment, &[programs::GIT])?;
-    let (python, arguments) = machine_python(cx, program.id, &directory, &environment)?;
+    let (python, arguments) = machine_python(cx, program.id, &directory, search.as_deref(), &environment)?;
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -167,16 +169,21 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     ))
 }
 
-/// The machine's Python 3, at least [`MINIMUM_PYTHON`]: the first of [`DEFAULT_LAUNCHERS`] on `environment`'s `PATH`,
+/// The machine's Python 3, at least [`MINIMUM_PYTHON`]: the first of [`DEFAULT_LAUNCHERS`] on the search path `path`,
 /// outside the examined repository, that says it is, asked with `environment`. Its file and the launcher's arguments
 /// (`-3` for `py`).
-fn machine_python(cx: &Context, id: &str, directory: &Path, environment: &BTreeMap<String, String>) -> Result<(PathBuf, Vec<String>)> {
-    let path = programs::path_of(environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
+fn machine_python(
+    cx: &Context,
+    id: &str,
+    directory: &Path,
+    path: Option<&str>,
+    environment: &BTreeMap<String, String>,
+) -> Result<(PathBuf, Vec<String>)> {
     let repositories = repositories(cx);
     let mut reasons = Vec::new();
     for launcher in DEFAULT_LAUNCHERS {
         let name = launcher.join(" ");
-        let file = match interpreter::resolve(launcher[0], path.as_deref(), &repositories) {
+        let file = match interpreter::resolve(launcher[0], path, &repositories) {
             Ok(file) => file,
             Err(error) => {
                 reasons.push(format!("{error:#}"));

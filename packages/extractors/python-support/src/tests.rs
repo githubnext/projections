@@ -74,7 +74,9 @@ impl Installed {
 fn python_here() -> bool {
     let installed = Installed::new("");
     let cx = installed.context(vec![]);
-    machine_python(&cx, "echo", installed.scratch.path(), &cx.environment(&[])).is_ok()
+    let environment = cx.environment(&[]);
+    let path = environment.get("PATH").cloned();
+    machine_python(&cx, "echo", installed.scratch.path(), path.as_deref(), &environment).is_ok()
 }
 
 #[test]
@@ -435,7 +437,9 @@ result([], metadata={"signal": os.environ.get("PROJECTIONS_GIT"), "refused": ref
 "#,
     );
     let cx = installed.context(vec![]);
-    let (python, _) = machine_python(&cx, "echo", installed.scratch.path(), &cx.environment(&[])).unwrap();
+    let environment = cx.environment(&[]);
+    let path = environment.get("PATH").cloned();
+    let (python, _) = machine_python(&cx, "echo", installed.scratch.path(), path.as_deref(), &environment).unwrap();
     let Some(alone) = interpreter_alone(&python, installed.scratch.path()) else {
         eprintln!("skipped: {} sits beside a git", python.display());
         return;
@@ -450,4 +454,85 @@ result([], metadata={"signal": os.environ.get("PROJECTIONS_GIT"), "refused": ref
         extraction["metadata"]["refused"],
         "git is needed on PATH, outside the repository: install Git"
     );
+}
+
+#[test]
+fn python_is_found_in_paths_own_order_and_probed_with_gits_directory_first() {
+    let installed = Installed::new("");
+    let (good, legacy) = (installed.scratch.path().join("good"), installed.scratch.path().join("legacy"));
+    // `legacy` holds the machine's Git and an older Python, after `good`'s Python on PATH.
+    for (directory, names) in [(&good, &["python3"][..]), (&legacy, &["python3", "git"][..])] {
+        fs::create_dir_all(directory).unwrap();
+        for name in names {
+            let file = directory.join(format!("{name}{}", std::env::consts::EXE_SUFFIX));
+            fs::write(&file, "").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+    }
+    let path = std::env::join_paths([&good, &legacy]).unwrap().into_string().unwrap();
+    let runs = Arc::new(Mutex::new(Vec::new()));
+    let recorded = runs.clone();
+    let cx = installed
+        .context(vec![])
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path)]))
+        .with_tools(move |invocation| {
+            let path = invocation.environment.get("PATH").cloned().unwrap_or_default();
+            recorded.lock().unwrap().push((invocation.argv[0].clone(), path));
+            let stdout = if invocation.argv.iter().any(|argument| argument.ends_with("main.py")) {
+                r#"{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}"#.to_owned()
+            } else if invocation.argv[0].contains("legacy") {
+                "3.8\n".to_owned()
+            } else {
+                "3.12\n".to_owned()
+            };
+            Ok(Output {
+                stdout,
+                stderr: String::new(),
+            })
+        });
+    run(&cx, &ECHO).unwrap();
+    let ran = runs.lock().unwrap().clone();
+    // `good`'s Python is probed and runs the program, never `legacy`'s, though Git's directory comes first on the
+    // PATH both run with.
+    assert!(ran.iter().all(|(program, _)| program.contains("good")), "{ran:?}");
+    let confined = std::env::join_paths([&legacy, &good]).unwrap().into_string().unwrap();
+    assert!(ran.iter().all(|(_, path)| *path == confined), "{ran:?}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_shim_that_runs_a_versioned_interpreter_by_name_finds_it_after_gits_directory() {
+    if !python_here() {
+        return;
+    }
+    let installed = Installed::new("from projections import result\n\nresult([], metadata={'ran': True})\n");
+    let root = installed.scratch.path().join("repository").canonicalize().unwrap();
+    let base = installed.scratch.path().canonicalize().unwrap();
+    let machine = std::env::var_os("PATH").unwrap_or_default();
+    let real = std::env::split_paths(&machine)
+        .map(|directory| directory.join("python3"))
+        .find(|file| file.is_file())
+        .unwrap();
+    // A shim `python3` that runs a versioned interpreter by name, which sits in a directory of its own after it on
+    // PATH, and Git's directory last, which the confined PATH puts first.
+    let (shims, versions, git) = (base.join("shims"), base.join("versions"), base.join("git"));
+    script(&shims.join("python3"), "exec projections-python3.9 \"$@\"");
+    // The versioned interpreter, which hands over to the machine's (a link wouldn't do: macOS's `python3` runs by name).
+    script(
+        &versions.join("projections-python3.9"),
+        &format!("exec '{}' \"$@\"", real.display()),
+    );
+    script(&git.join("git"), "exit 1");
+    let path = std::env::join_paths([shims, versions, git]).unwrap();
+    let helpers = installed.helpers();
+    let cx = Context::new("echo", testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false))
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    assert_eq!(run(&cx, &ECHO).unwrap()["metadata"]["ran"], true);
 }

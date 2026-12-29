@@ -174,7 +174,8 @@ export class Revision {
     const path = repositoryPath(project, relative)
     if (!path) return true
     this.#noLinkOnTheWay(path, relative)
-    return this.#listedDirectories().has(path)
+    // A link there is one of the revision's files, never followed: no folder, whatever the listing held below it.
+    return !this.#isLink(path) && this.#listedDirectories().has(path)
   }
 
   /**

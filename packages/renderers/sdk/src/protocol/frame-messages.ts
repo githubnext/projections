@@ -48,6 +48,21 @@ export interface FrameMessages {
   definition?: Readonly<Record<string, FrameCatalog>>
 }
 
+/** The first `limit` entries of `value` that `parse` takes, parsed, in order: it parses none past them. */
+function firstWellFormed<T>(
+  value: Record<string, unknown>,
+  parse: (key: string, entry: unknown) => T | undefined,
+  limit: number,
+): [string, T][] {
+  const kept: [string, T][] = []
+  for (const [key, entry] of Object.entries(value)) {
+    if (kept.length >= limit) break
+    const parsed = parse(key, entry)
+    if (parsed !== undefined) kept.push([key, parsed])
+  }
+  return kept
+}
+
 /** Whether `value` is text a catalog may hold: not blank, and at most `frameMessageLimits.text` code points. */
 function catalogText(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0 && Array.from(value).length <= frameMessageLimits.text
@@ -78,12 +93,9 @@ function nounWord(value: unknown): value is string {
 /** The well-formed entries of a map by grammar name (`cases`, `variants`, `traits`), parsed by `parse`. */
 function parseNamed<T>(value: unknown, parse: (entry: unknown) => T | undefined): Readonly<Record<string, T>> | undefined {
   if (!record(value)) return undefined
-  const named = Object.entries(value).flatMap(([name, entry]): [string, T][] => {
-    const parsed = grammarName(name) ? parse(entry) : undefined
-    return parsed === undefined ? [] : [[name, parsed]]
-  })
+  const named = firstWellFormed(value, (name, entry) => (grammarName(name) ? parse(entry) : undefined), frameMessageLimits.grammarNames)
   // Own entries whatever their names, `__proto__` included, which an assignment would take as the prototype.
-  if (named.length) return Object.fromEntries(named.slice(0, frameMessageLimits.grammarNames))
+  if (named.length) return Object.fromEntries(named)
   else return undefined
 }
 
@@ -129,11 +141,12 @@ function parseCatalog(value: unknown): FrameCatalog | undefined {
 /** An owner's catalogs by BCP 47 locale, keeping at most `frameMessageLimits.locales` well-formed ones. */
 function parseCatalogs(value: unknown): Readonly<Record<string, FrameCatalog>> | undefined {
   if (!record(value)) return undefined
-  const catalogs = Object.entries(value).flatMap(([locale, catalog]): [string, FrameCatalog][] => {
-    const parsed = isLocaleTag(locale) ? parseCatalog(catalog) : undefined
-    return parsed ? [[locale, parsed]] : []
-  })
-  if (catalogs.length) return Object.fromEntries(catalogs.slice(0, frameMessageLimits.locales))
+  const catalogs = firstWellFormed(
+    value,
+    (locale, catalog) => (isLocaleTag(locale) ? parseCatalog(catalog) : undefined),
+    frameMessageLimits.locales,
+  )
+  if (catalogs.length) return Object.fromEntries(catalogs)
   else return undefined
 }
 

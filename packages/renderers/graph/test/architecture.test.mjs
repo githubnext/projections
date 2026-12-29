@@ -697,3 +697,20 @@ test("a lone boundary's card presents it to the host", () => {
   assert.deepEqual(aliases('route:GET /healthz'), ['routes:/healthz'])
   assert.equal(aliases('routes:/healthz'), undefined)
 })
+
+test("a kind's fold counts its components in the noun's form for the count, as a catalog of the frame's language gave it", async () => {
+  const {foldCards} = await import('../node_modules/.cache/test/architecture/folds.js')
+  const service = {
+    singular: 'usługa',
+    plural: 'usługi',
+    forms: {one: 'usługa', few: 'usługi', many: 'usług', other: 'usługi'},
+    locale: 'pl',
+  }
+  const ids = Array.from({length: 25}, (_, index) => `s${index}`)
+  const {cards} = foldCards(
+    [['service', ids]],
+    () => false,
+    () => service,
+  )
+  assert.equal(cards[0].label, '25 usług')
+})

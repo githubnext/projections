@@ -27,6 +27,7 @@ extension WellFormed {
         /// What makes two volatile declarations the same, as the Engine keys them: their collection, path, and kinds
         /// joined with NUL, so `["a", "b"]` and `["a\u{0}b"]` are the same kinds there.
         var volatileKey: [[UInt8]] {
+            // Follows the Engine's key; https://github.com/githubnext/projections/issues/2017 changes it to the kinds list.
             let joined = (kinds ?? []).joined(separator: "\u{0}")
             return [Array(collection.utf8), Array((object.string("path") ?? "").utf8), Array(joined.utf8)]
                 + [[kinds == nil ? 0 : 1]]

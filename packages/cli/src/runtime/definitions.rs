@@ -92,6 +92,11 @@ impl Runner {
                         "Duplicate projection {id}: another definition file defines it"
                     );
                     Ok((id, definition))
+                })
+                // Its catalogs are part of it: one that isn't valid makes it invalid, reported at the catalog's file.
+                .and_then(|(id, definition)| {
+                    self.check_catalogs(revision, &relative, &file, &id, &definition)?;
+                    Ok((id, definition))
                 });
             match checked {
                 Ok((id, definition)) => {
@@ -113,7 +118,7 @@ impl Runner {
                     {
                         definitions.remove(id);
                     }
-                    invalid.push(invalid_definition(&file.path, &text, id, &error));
+                    invalid.push(super::catalogs::invalid_file(&file.path, &text, id, &error));
                 }
             }
         }
@@ -357,7 +362,7 @@ fn package_file(path: &std::path::Path, value: &Value) -> Option<&'static str> {
     (name == "package.json" || (!definition && fields.iter().any(|field| value.get(*field).is_some()))).then_some("an npm package manifest")
 }
 
-fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow::Error) -> Value {
+pub(super) fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow::Error) -> Value {
     let pointer = artifact::error_pointer(error);
     let (line, column) = pointer
         .as_deref()

@@ -10,6 +10,7 @@
 //!   rules.test.yaml        their tests
 //!   comparator.yaml        a custom comparator, which the definition names
 //!   comparator.test.yaml   its tests
+//!   messages/<locale>.json its catalogs: the definition's words in each language
 //!   ...                    the projection's own code, scenarios and fixtures
 //! ```
 //!
@@ -33,6 +34,9 @@ pub const RULE_TESTS: [&str; 2] = ["rules.test.yaml", "rules.test.yml"];
 pub const COMPARATOR: &str = "comparator.yaml";
 /// The tests beside [`COMPARATOR`].
 pub const COMPARATOR_TESTS: &str = "comparator.test.yaml";
+/// A projection folder's directory of catalogs, one `<locale>.json` per language
+/// ([`crate::artifact::validate_catalog`]). A flat definition has none.
+pub const MESSAGES: &str = "messages";
 /// The command that moves flat projections into their folders.
 pub const MIGRATE: &str = "projections migrate";
 
@@ -113,6 +117,11 @@ pub fn definition_files_on_disk(root: &Path, directory: &str) -> Vec<(PathBuf, L
 /// Projection `id`'s definition file in `directory` in the folder layout.
 pub fn folder_definition(directory: &str, id: &str) -> String {
     format!("{directory}/{id}/{DEFINITION}")
+}
+
+/// Projection `id`'s directory of catalogs in `directory`, beside its folder's definition.
+pub fn catalog_directory(directory: &str, id: &str) -> String {
+    format!("{directory}/{id}/{MESSAGES}")
 }
 
 /// Projection `id`'s definition file in `directory` in the deprecated flat layout.

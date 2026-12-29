@@ -523,3 +523,96 @@ fn list_marks_built_in_defaults_at_any_revision_and_leaves_out_built_ins_defined
     assert_eq!(list["invalid"][0]["id"], "github-actions-jobs-ci");
     assert_eq!(built_in_ids(&list), ["workspace-dependencies"]);
 }
+
+/// A projection `map` whose definition has a title and a noun, committed with `catalogs` (`(locale file, text)`) in its
+/// `messages` folder.
+fn translated(catalogs: &[(&str, &str)]) -> tempfile::TempDir {
+    let repo = repository();
+    let root = repo.path();
+    write(
+        root,
+        ".github/projections/map/projection.json",
+        r#"{"id": "map", "title": "Map", "extractor": "repository-map", "renderer": "file-packing",
+            "presentation": {"noun": {"singular": "file", "plural": "files"}}}"#,
+    );
+    for (name, text) in catalogs {
+        write(root, &format!(".github/projections/map/messages/{name}"), text);
+    }
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    repo
+}
+
+/// The saved extraction of projection `map` at the working tree.
+fn shown(root: &Path) -> Value {
+    serde_json::from_str(&succeed(cli(root, &["show", "-p", "map", "--json"])).0).unwrap()
+}
+
+#[test]
+fn catalogs_are_recorded_with_the_definition_outside_its_digest() {
+    let spanish = r#"{"/title": "Mapa", "/presentation/noun": {"forms": {"one": "archivo", "other": "archivos"}, "gender": "masculine"}}"#;
+    let repo = translated(&[
+        ("es.json", spanish),
+        ("pt-BR.json", r#"{"/title": "Mapa", "kit.summary.none": "Nada"}"#),
+    ]);
+    let root = repo.path();
+    let document = shown(root);
+    assert_eq!(
+        document["provenance"]["definitionCatalogs"],
+        serde_json::json!({"es": serde_json::from_str::<Value>(spanish).unwrap(),
+            "pt-BR": {"/title": "Mapa", "kit.summary.none": "Nada"}})
+    );
+    // Words never keep two extractions from being compared: without its catalogs, the definition digests the same.
+    fs::remove_dir_all(root.join(".github/projections/map/messages")).unwrap();
+    let untranslated = shown(root);
+    assert_eq!(untranslated["provenance"].get("definitionCatalogs"), None, "{untranslated}");
+    assert_eq!(
+        untranslated["provenance"]["definitionDigest"],
+        document["provenance"]["definitionDigest"]
+    );
+}
+
+#[test]
+fn a_catalog_that_does_not_fit_its_definition_makes_it_invalid() {
+    for (name, text, message) in [
+        ("fr.json", r#"{"/description": "Carte"}"#, "names no text the definition has"),
+        (
+            "fr.json",
+            r#"{"/presentation/noun": {"forms": {"one": "fichier"}}}"#,
+            "has no other",
+        ),
+        ("fr.json", r#"{"/presentation/noun": "fichiers"}"#, "is a noun"),
+        ("french.json", "{}", "isn't named after a BCP 47 locale tag"),
+    ] {
+        let repo = translated(&[(name, text)]);
+        let (list, _) = listed(repo.path());
+        let (id, said) = only_invalid(&list);
+        assert_eq!(id, "map");
+        assert!(said.contains(message), "{name}: {said}");
+        assert_eq!(
+            list["invalid"][0]["path"],
+            format!(".github/projections/map/messages/{name}"),
+            "{list}"
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_catalog_or_catalogs_folder_is_refused() {
+    let repo = translated(&[]);
+    let root = repo.path();
+    write(root, "elsewhere/fr.json", r#"{"/title": "Carte"}"#);
+    std::os::unix::fs::symlink(root.join("elsewhere"), root.join(".github/projections/map/messages")).unwrap();
+    let (list, _) = listed(root);
+    assert!(only_invalid(&list).1.contains("not a file or a symlink"), "{list}");
+    fs::remove_file(root.join(".github/projections/map/messages")).unwrap();
+    fs::create_dir(root.join(".github/projections/map/messages")).unwrap();
+    std::os::unix::fs::symlink(
+        root.join("elsewhere/fr.json"),
+        root.join(".github/projections/map/messages/fr.json"),
+    )
+    .unwrap();
+    let (list, _) = listed(root);
+    assert!(only_invalid(&list).1.contains("must be a regular file, not a symlink"), "{list}");
+}

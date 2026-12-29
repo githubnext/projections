@@ -44,6 +44,9 @@ pub(crate) struct GitObjects {
     /// ([`GitObjects::entries`]): an extractor that hands the revision to a program of its own, which reads the tree
     /// itself, never pays for a listing it doesn't use.
     entries: OnceLock<BTreeMap<String, (String, String)>>,
+    /// Held while the tree is listed, so threads that first need it together share one `git ls-tree`; a listing that
+    /// fails is not kept, so the next one lists the tree again.
+    listing: Mutex<()>,
     batch: Mutex<Option<Batch>>,
     /// The sizes looked up so far ([`GitObjects::size`]), on a `git cat-file --batch-check` of their own.
     sizes: Mutex<(Option<Batch>, BTreeMap<String, u64>)>,
@@ -114,6 +117,7 @@ impl GitObjects {
             directory: directory.to_path_buf(),
             tree: tree.to_owned(),
             entries: OnceLock::new(),
+            listing: Mutex::new(()),
             batch: Mutex::new(None),
             sizes: Mutex::new((None, BTreeMap::new())),
         })
@@ -122,6 +126,11 @@ impl GitObjects {
     /// Each file of the tree, by its repository-relative path: its mode and blob, listed with `git ls-tree` the first
     /// time they're asked for.
     fn entries(&self) -> Result<&BTreeMap<String, (String, String)>> {
+        if let Some(entries) = self.entries.get() {
+            return Ok(entries);
+        }
+        let _listing = self.listing.lock().map_err(|_| anyhow!("Git reader lock"))?;
+        // Another thread may have listed it while this one waited.
         if let Some(entries) = self.entries.get() {
             return Ok(entries);
         }

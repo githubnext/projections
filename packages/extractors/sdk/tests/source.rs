@@ -57,11 +57,25 @@ fn git_objects_are_listed_only_when_first_needed() {
     fs::rename(&directory, root.path().join("moved.git")).unwrap();
     let cx = Context::new("t", request(repository)).unwrap();
     assert!(cx.files().is_err());
+    // A failed listing isn't kept: once the directory is back, the same context lists the tree.
     fs::rename(root.path().join("moved.git"), &directory).unwrap();
+    assert_eq!(cx.read_source("a.txt").unwrap(), "alpha");
     assert_eq!(
         objects(root.path(), &tree, None).files().unwrap(),
         [".gitignore", "a.txt", "src/b.json"]
     );
+}
+
+#[test]
+fn threads_that_first_read_git_objects_together_share_one_listing() {
+    let (root, tree) = repository();
+    let cx = objects(root.path(), &tree, None);
+    std::thread::scope(|scope| {
+        let readers: Vec<_> = (0..4).map(|_| scope.spawn(|| cx.read_source("a.txt").unwrap())).collect();
+        for reader in readers {
+            assert_eq!(reader.join().unwrap(), "alpha");
+        }
+    });
 }
 
 #[test]

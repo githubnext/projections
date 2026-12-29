@@ -130,9 +130,12 @@ One function lays out every kind, given a width to fill and a way to measure:
    middle never read the same.
 5. HTML values wrap as far as they need: a changed value is never cut, except a
    hash. Where lines are limited (SVG titles at 3 lines, density cuts), the last
-   line is cut as the table says. Breaking and cutting are the two ways text
-   stays in its box (0080); which one applies is the kind's and the place's, and
-   a cut always keeps the whole text in its title.
+   line of an unchanged value is cut as the table says. A changed value cut at a
+   line limit is an excerpt instead, whatever its kind: its lines start where
+   its two sides differ (`cutChange`, `changedValueLines`), so the cut never
+   hides what changed (0080). Breaking and cutting are the two ways text stays
+   in its box (0080); which one applies is the kind's and the place's, and a cut
+   always keeps the whole text in its title.
 
 ### API
 
@@ -142,12 +145,14 @@ type TextKind = 'prose' | 'name' | 'path' | 'pattern' | 'hash'
 // Where `text` may break, each opportunity with its level (1 is most preferred).
 function textKindBreaks(text: string, kind: TextKind): Map<number, number>
 
-// The one line rule: lines at most `room` wide, measured by `measure`.
+// The one line rule: lines at most `room` wide. `measure` is given a range of `text` by
+// its offsets, so text of mixed runs (a label's sans and mono, `labelRunLines`) measures
+// each range in its own run's font.
 function textKindLines(
   text: string,
   kind: TextKind,
   room: number,
-  measure: (text: string) => number,
+  measure: (start: number, end: number) => number,
   options?: {balance?: boolean; lines?: number},
 ): string[]
 

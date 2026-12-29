@@ -37,6 +37,11 @@ export interface SummaryFigure {
   key: string
   /** Its words; a count figure of a kind nothing names has none. */
   noun?: SummaryCountNoun
+  /**
+   * The renderer's own words, where the definition's catalogs worded `noun` in the viewer's language
+   * (`definitionNouns`): a count message worded in another language says these instead, never mixing two.
+   */
+  sourceNoun?: SummaryCountNoun
   /** The kinds a count figure counts; none for a fact. */
   kinds: SummaryKind[]
   count: number

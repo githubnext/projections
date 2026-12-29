@@ -455,6 +455,13 @@ test("a merged figure finds any of its kinds' definition nouns, and a named loca
   // An English wording that repeats the built-in one is a wording all the same: its own digits, not the caller's.
   const repeated = resolveHostMessages({'summary.count': '{$count :integer} {$noun :kit:noun count=$count}'})
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234, 'de-DE', repeated), '1,234 tables')
+  // A count message worded in another language than the definition's noun says the renderer's words, never a mix.
+  assert.equal(figureText(polish, 5, 'pl', own), '5 workflows')
+  const polishCount = resolveHostMessages(undefined, {
+    locale: 'pl',
+    catalogs: {pl: {'summary.count': '{$count :integer} {$noun :kit:noun count=$count}'}},
+  })
+  assert.equal(figureText(polish, 5, 'pl', polishCount), '5 przepływów')
 })
 
 test("a ProjectionView passes the definition's catalogs on to the view it runs", async () => {

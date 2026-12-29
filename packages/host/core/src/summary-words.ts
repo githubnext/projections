@@ -1,7 +1,8 @@
 // A summary figure in words: its count, and what pressing its toggles does.
 import {summaryCountText, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
 import type {SummaryFigure} from './summary.js'
-import {formatHostMessage, formatHostMessageIn, hostMessages, type HostMessages} from './messages.js'
+import type {SummaryCountNoun} from '@githubnext/projections-renderer-sdk/protocol'
+import {formatHostMessage, formatHostMessageIn, hostMessageWordedIn, hostMessages, type HostMessages} from './messages.js'
 
 /**
  * `count` of a figure's items in its words, in the host's `messages` (its English by default): `3 tables`
@@ -10,13 +11,35 @@ import {formatHostMessage, formatHostMessageIn, hostMessages, type HostMessages}
  * message.
  */
 export function figureText(
-  figure: Pick<SummaryFigure, 'noun' | 'kinds'>,
+  figure: Pick<SummaryFigure, 'noun' | 'sourceNoun' | 'kinds'>,
   count: number,
   locale?: string,
   messages: HostMessages = hostMessages,
 ): string {
-  if (figure.noun) return formatHostMessageIn(locale, 'summary.count', {count, noun: figure.noun}, messages)
+  if (figure.noun) return formatHostMessageIn(locale, 'summary.count', {count, noun: countNoun(figure, figure.noun, messages)}, messages)
   else return summaryCountText(count, figure.noun, locale, figure.kinds[0]?.kind ?? '')
+}
+
+/** The language subtag of `locale` (`pt` of `pt-BR`). */
+const languageOf = (locale: string): string => new Intl.Locale(locale).language
+
+/** The locale a noun's words are in, where a catalog gave them (`catalogNounData`). */
+function nounLocale(noun: SummaryCountNoun): string | undefined {
+  const locale: unknown = Reflect.get(noun, 'locale')
+  if (typeof locale === 'string') return locale
+  else return undefined
+}
+
+/**
+ * The noun `summary.count` says: the viewer's (`noun`), unless an override or a catalog worded the message in another
+ * language than the noun's, which then says the renderer's own words (`sourceNoun`) rather than mix two languages.
+ */
+function countNoun(figure: Pick<SummaryFigure, 'sourceNoun'>, noun: SummaryCountNoun, messages: HostMessages): SummaryCountNoun {
+  const worded = hostMessageWordedIn('summary.count', messages)
+  const said = nounLocale(noun)
+  if (!figure.sourceNoun || worded === undefined || said === undefined) return noun
+  else if (languageOf(worded) === languageOf(said)) return noun
+  else return figure.sourceNoun
 }
 
 /**

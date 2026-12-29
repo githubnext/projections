@@ -26,7 +26,8 @@ export function definitionNouns(
     // figure started with.
     const pointers = figure.kinds.flatMap(kind => (kind.definition === undefined ? [] : [kind.definition]))
     const noun = firstWorded(locales, pointers)
-    if (noun) return {...figure, noun}
+    if (noun && figure.noun) return {...figure, noun, sourceNoun: figure.noun}
+    else if (noun) return {...figure, noun}
     else return figure
   })
 }

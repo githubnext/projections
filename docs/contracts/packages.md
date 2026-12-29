@@ -124,9 +124,9 @@ package in a `projections-swift/` directory, which a team unpacks and depends on
 by path until the mirror syncs
 ([installing](../../packages/extractors/sdk-swift/README.md#installing)). It
 depends on Foundation alone, from Swift 6.4
-([decision 0090](../../.decisions/0090-swift-sdk-foundation-alone.md)). The
-`swift` gate packs and proves the archive on every change, and the release proof
-does it again on the attached archive.
+([why it is built this way](../../packages/extractors/sdk-swift/README.md#why-it-is-built-this-way)).
+The `swift` gate packs and proves the archive on every change, and the release
+proof does it again on the attached archive.
 
 ## The PHP extractor SDK
 

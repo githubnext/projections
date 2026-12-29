@@ -91,6 +91,13 @@ public enum RepositoryPaths {
     static func resolve(_ root: String, _ relative: String, allowMissing: Bool, given: String) throws -> String {
         var cursor = root
         let parts = try segments(relative)
+        var directory: ObjCBool = false
+        // The root itself, when the path names it, must be a directory as much as any path below it.
+        if parts.isEmpty, !allowMissing,
+            !FileManager.default.fileExists(atPath: root, isDirectory: &directory) || !directory.boolValue
+        {
+            throw ExtractorInputError(message: "Cannot access extractor input \(relative)", path: given)
+        }
         for (index, segment) in parts.enumerated() {
             cursor = (cursor as NSString).appendingPathComponent(segment)
             let type: FileAttributeType?

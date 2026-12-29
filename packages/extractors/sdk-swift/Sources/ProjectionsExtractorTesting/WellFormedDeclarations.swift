@@ -1,38 +1,17 @@
 import ProjectionsExtractor
 
-// The extraction's volatile and presentation declarations, closed, as the extraction schema defines them and
-// ``WellFormed`` checks them.
+// The extraction's volatile and presentation declarations, each of the shape the extraction schema defines, as
+// ``WellFormed`` checks them. What they mean together, and against the items' data, is the Engine's to check.
 extension WellFormed {
     /// The most declarations of each kind an extraction holds.
     static let maxDeclarations = 256
 
-    /// Checks the declarations in the Engine's order: each volatile one on its own and against those before it, their
-    /// bases against their paths, then each presentation one the same way.
-    ///
-    /// - Returns: The volatile declarations, parsed once, in the Engine's canonical order.
-    static func declarations(_ document: JSONObject) throws -> [Declared] {
-        var volatile: [Declared] = []
-        var seen = Set<[[UInt8]]>()
-        try list(document["volatile"], "/volatile") { object, at in
-            let declaration = try volatileDeclaration(object, at)
-            guard seen.insert(declaration.volatileKey).inserted else {
-                throw malformed("\(at) repeats another declaration's collection, kinds and path")
-            }
-            volatile.append(declaration)
+    static func declarations(_ document: JSONObject) throws {
+        try list(document["volatile"], "/volatile", volatileDeclaration)
+        try list(document["presentation"], "/presentation") { declaration, at in
+            try scoped(declaration, at, ["collection", "kinds", "field"])
+            guard text(declaration["field"]) else { throw malformed("\(at)/field must be a nonblank data key") }
         }
-        try unvariedBases(volatile)
-        volatile.sort { $0.order.lexicographicallyPrecedes($1.order) { $0.lexicographicallyPrecedes($1) } }
-        seen = []
-        try list(document["presentation"], "/presentation") { object, at in
-            try scoped(object, at, ["collection", "kinds", "field"])
-            guard text(object["field"]) else { throw malformed("\(at)/field must be a nonblank data key") }
-            let declaration = Declared(object)
-            guard seen.insert(declaration.presentationKey).inserted else {
-                throw malformed("\(at) repeats another declaration's collection, kinds and field")
-            }
-            try unaddressed(declaration, by: volatile, at)
-        }
-        return volatile
     }
 
     private static func list(_ value: JSONValue?, _ at: String, _ check: (JSONObject, String) throws -> Void) throws {
@@ -57,42 +36,27 @@ extension WellFormed {
         }
     }
 
-    private static func volatileDeclaration(_ declaration: JSONObject, _ at: String) throws -> Declared {
+    private static func volatileDeclaration(_ declaration: JSONObject, _ at: String) throws {
         try scoped(declaration, at, ["collection", "kinds", "path", "tolerance", "generated", "basis"])
         let generated = declaration["generated"]
-        guard let path = segments(declaration["path"]) else {
+        guard pointer(declaration["path"]) else {
             throw malformed("\(at)/path must be a pointer under /data/ of at most \(maxPointerBytes) bytes")
         }
-        var basis: [Segment]?
-        var spread: [Segment]?
         if let generated, generated != .bool(true) {
             throw malformed("\(at)/generated must be true")
         } else if (generated == nil) != (declaration["basis"] == nil) {
             throw malformed("\(at) is a generated value exactly when it has a basis")
-        } else if let value = declaration["basis"] {
-            basis = try dependent(value, on: path, "\(at)/basis")
+        } else if let basis = declaration["basis"], !pointer(basis) {
+            throw malformed("\(at)/basis must be a pointer under /data/ of at most \(maxPointerBytes) bytes")
         }
         if generated != nil, declaration["tolerance"] != nil {
             throw malformed("\(at) is a generated value, which has no tolerance")
         } else if let tolerance = declaration["tolerance"] {
-            spread = try self.tolerance(tolerance, path, "\(at)/tolerance")
+            try self.tolerance(tolerance, "\(at)/tolerance")
         }
-        return Declared(declaration, path: path, basis: basis, spread: spread)
     }
 
-    /// A basis or spread: a pointer under `/data/` that uses only the `*` segments its declaration's `path` has.
-    private static func dependent(_ value: JSONValue, on path: [Segment], _ at: String) throws -> [Segment] {
-        guard let inner = segments(value) else {
-            throw malformed("\(at) must be a pointer under /data/ of at most \(maxPointerBytes) bytes")
-        }
-        guard wildcards(inner) <= wildcards(path) else {
-            throw malformed("\(at) may only use the * segments its path has")
-        }
-        return inner
-    }
-
-    /// - Returns: The tolerance's spread, if it has one.
-    private static func tolerance(_ value: JSONValue, _ path: [Segment], _ at: String) throws -> [Segment]? {
+    private static func tolerance(_ value: JSONValue, _ at: String) throws {
         let bound = { (value: JSONValue?) in
             value.map { $0.numberValue.map { $0.doubleValue.isFinite && $0.doubleValue >= 0 } ?? false } ?? true
         }
@@ -106,10 +70,8 @@ extension WellFormed {
             throw malformed("\(at)'s bounds must be numbers from 0")
         } else if tolerance["factor"] != nil, tolerance["spread"] == nil {
             throw malformed("\(at)/factor needs a spread")
-        } else if let spread = tolerance["spread"] {
-            return try dependent(spread, on: path, "\(at)/spread")
-        } else {
-            return nil
+        } else if let spread = tolerance["spread"], !pointer(spread) {
+            throw malformed("\(at)/spread must be a pointer under /data/ of at most \(maxPointerBytes) bytes")
         }
     }
 }

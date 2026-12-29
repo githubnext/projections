@@ -147,7 +147,7 @@ pub(super) fn for_viewer(record: &registry::Record, tool: &str, input: &mut serd
     }
     ensure!(
         input.get("theme").is_none(),
-        "The running viewer was started by an earlier version of Projections, which draws screenshots in no theme but its own: run projections view show to restart it"
+        "The running viewer was started by an earlier version of Projections, which draws screenshots in no theme but its own: stop it with projections view stop, then start this version's with projections view show"
     );
     if let Some(color_mode) = input.as_object_mut().and_then(|input| input.remove("colorMode")) {
         input["theme"] = color_mode;
@@ -304,7 +304,7 @@ mod tests {
         assert_eq!(input, serde_json::json!({"viewer": "v", "theme": "dark"}));
         let mut themed = serde_json::json!({"colorMode": "dark", "theme": "github"});
         let refused = format!("{:#}", for_viewer(&earlier, "screenshot", &mut themed).unwrap_err());
-        assert!(refused.contains("restart it"), "{refused}");
+        assert!(refused.contains("projections view stop"), "{refused}");
         for_viewer(&record(false, false), "screenshot", &mut themed).unwrap();
         assert_eq!(themed, serde_json::json!({"colorMode": "dark", "theme": "github"}));
         // Asking what it shows extracts nothing, so its switches needn't match; replacing it keeps its trust.

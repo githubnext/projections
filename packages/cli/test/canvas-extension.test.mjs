@@ -87,7 +87,7 @@ test(
       await writeFile(
         cli,
         `#!/bin/sh
-if [ "$1" = mcp ]; then [ -n "$STAND_IN_OUTSIDE" ] || echo '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"builtInThemes":["projector","github"]}}}'; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
+if [ "$1" = mcp ] || [ "$3" = mcp ]; then { [ -z "$STAND_IN_OUTSIDE" ] || [ "$1" = --root ]; } && echo '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"builtInThemes":["projector","github"]}}}'; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
 echo "$*" >> "$STAND_IN_LOG"
 case " $* " in *" --color-mode "*) if [ -n "$STAND_IN_OLD" ]; then echo "error: unexpected argument '--color-mode' found" >&2; exit 2; fi;; esac
 previous=""
@@ -142,6 +142,15 @@ echo Rendered
       delete process.env.STAND_IN_OUTSIDE
       await outside.handler({instanceId: 'shot', input: {viewer: 'v', theme: 'github'}, session: {workingDirectory: workspace}})
       assert.equal((await calls()).at(-1).replace(/--out \S+ /u, ''), 'view screenshot --viewer v --theme github')
+      // An action that names its project (`--root`) asks the CLI there.
+      process.env.STAND_IN_OUTSIDE = '1'
+      await outside.handler({
+        instanceId: 'shot',
+        input: {viewer: 'v', theme: 'github', project: workspace},
+        session: {workingDirectory: workspace},
+      })
+      delete process.env.STAND_IN_OUTSIDE
+      assert.equal((await calls()).at(-1).replace(/--out \S+ /u, ''), `--root ${workspace} view screenshot --viewer v --theme github`)
     } finally {
       if (saved.cli === undefined) delete process.env.PROJECTIONS_CLI
       else process.env.PROJECTIONS_CLI = saved.cli

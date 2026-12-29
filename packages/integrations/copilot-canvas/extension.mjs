@@ -39,17 +39,18 @@ function run(args, cwd, timeout = 300_000) {
 }
 
 /**
- * What the CLI says of a directory, from `projections mcp` started there: the tools' schemas and descriptions (its
+ * What the CLI says of a directory, from `projections mcp` started there (with `root`, `--root PROJECT`, for an action
+ * that names its project): the tools' schemas and descriptions (its
  * `tools/list`), so the actions take exactly what the tools take, the repository it answers for (its
  * `initialize`'s `_meta.repository`) and the built-in themes' names (`_meta.builtInThemes`). The canvas asks the CLI,
  * never Git. Without the CLI the actions still exist, and
  * say how to install it.
  */
-function describe(cwd) {
+function describe(cwd, root = []) {
   return new Promise(resolve => {
     let child
     try {
-      child = spawn(cli, ['mcp'], {cwd, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true})
+      child = spawn(cli, [...root, 'mcp'], {cwd, stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true})
     } catch {
       resolve({tools: [], themes: []})
       return
@@ -182,7 +183,7 @@ async function call({cwd, root}, name, input, themes) {
       const keys = ['projection', 'before', 'after', 'mode', 'progress', 'width', 'height', 'viewer']
       // Started outside any repository, `projections mcp` named no themes; the project the action names has them.
       let names = themes
-      if (!names.length && typeof input.theme === 'string') names = (await describe(cwd)).themes
+      if (!names.length && typeof input.theme === 'string') names = (await describe(cwd, root)).themes
       const {colorMode, theme} = screenshotLook(input, names)
       // The color mode is `--color-mode`, which a CLI from before it refuses before doing anything, having named it
       // `--theme`; such a CLI draws in no theme but its own, so a screenshot asking for one fails rather than drawing

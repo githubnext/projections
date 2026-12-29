@@ -6,9 +6,6 @@ extension WellFormed {
     /// The most declarations of each kind an extraction holds.
     static let maxDeclarations = 256
 
-    /// The longest pointer, in characters.
-    static let maxPointerLength = 1024
-
     static func declarations(_ document: JSONObject) throws {
         if let volatile = document["volatile"] {
             try list(volatile, "/volatile", volatileDeclaration)
@@ -42,23 +39,34 @@ extension WellFormed {
     private static func volatileDeclaration(_ declaration: JSONObject, _ at: String) throws {
         try scoped(declaration, at, ["collection", "kinds", "path", "tolerance", "generated", "basis"])
         let generated = declaration["generated"]
-        if !pointer(declaration["path"]) {
-            throw malformed("\(at)/path must be a pointer under /data/")
-        } else if let generated, generated != .bool(true) {
+        guard let path = segments(declaration["path"]) else {
+            throw malformed("\(at)/path must be a pointer under /data/ of at most \(maxPointerBytes) bytes")
+        }
+        if let generated, generated != .bool(true) {
             throw malformed("\(at)/generated must be true")
         } else if (generated == nil) != (declaration["basis"] == nil) {
             throw malformed("\(at) is a generated value exactly when it has a basis")
-        } else if let basis = declaration["basis"], !pointer(basis) {
-            throw malformed("\(at)/basis must be a pointer under /data/")
-        } else if generated != nil, declaration["tolerance"] != nil {
-            throw malformed("\(at) is a generated value, which has no tolerance")
+        } else if let basis = declaration["basis"] {
+            try dependent(basis, on: path, "\(at)/basis")
         }
-        if let tolerance = declaration["tolerance"] {
-            try self.tolerance(tolerance, "\(at)/tolerance")
+        if generated != nil, declaration["tolerance"] != nil {
+            throw malformed("\(at) is a generated value, which has no tolerance")
+        } else if let tolerance = declaration["tolerance"] {
+            try self.tolerance(tolerance, path, "\(at)/tolerance")
         }
     }
 
-    private static func tolerance(_ value: JSONValue, _ at: String) throws {
+    /// A basis or spread: a pointer under `/data/` that uses only the `*` segments its declaration's `path` has.
+    private static func dependent(_ value: JSONValue, on path: [Segment], _ at: String) throws {
+        guard let inner = segments(value) else {
+            throw malformed("\(at) must be a pointer under /data/ of at most \(maxPointerBytes) bytes")
+        }
+        guard wildcards(inner) <= wildcards(path) else {
+            throw malformed("\(at) may only use the * segments its path has")
+        }
+    }
+
+    private static func tolerance(_ value: JSONValue, _ path: [Segment], _ at: String) throws {
         let bound = { (value: JSONValue?) in
             value.map { $0.numberValue.map { $0.doubleValue.isFinite && $0.doubleValue >= 0 } ?? false } ?? true
         }
@@ -70,28 +78,15 @@ extension WellFormed {
         }
         if !bound(tolerance["absolute"]) || !bound(tolerance["relative"]) || !bound(tolerance["factor"]) {
             throw malformed("\(at)'s bounds must be numbers from 0")
-        } else if let spread = tolerance["spread"], !pointer(spread) {
-            throw malformed("\(at)/spread must be a pointer under /data/")
         } else if tolerance["factor"] != nil, tolerance["spread"] == nil {
             throw malformed("\(at)/factor needs a spread")
+        } else if let spread = tolerance["spread"] {
+            try dependent(spread, on: path, "\(at)/spread")
         }
     }
 
     private static func presentationDeclaration(_ declaration: JSONObject, _ at: String) throws {
         try scoped(declaration, at, ["collection", "kinds", "field"])
         guard text(declaration["field"]) else { throw malformed("\(at)/field must be a nonblank data key") }
-    }
-
-    /// Whether `value` is a JSON pointer under `/data/`, its `~` escapes as RFC 6901 writes them.
-    private static func pointer(_ value: JSONValue?) -> Bool {
-        guard let pointer = value?.stringValue, pointer.unicodeScalars.count <= maxPointerLength,
-            pointer.utf8.starts(with: "/data/".utf8)
-        else {
-            return false
-        }
-        let scalars = Array(pointer.unicodeScalars)
-        return scalars.indices.allSatisfy { index in
-            scalars[index] != "~" || (index + 1 < scalars.count && ["0", "1"].contains(scalars[index + 1]))
-        }
     }
 }

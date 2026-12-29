@@ -5,6 +5,7 @@ extension WellFormed {
     /// The extraction's optional fields, each of its shape.
     static func fields(_ document: JSONObject) throws {
         try declarations(document)
+        try volatility(document)
         if let vocabularies = document["vocabularies"], !uniqueTexts(vocabularies) {
             throw malformed("/vocabularies must be distinct vocabulary names")
         } else if let missing = document["missingInputs"], !uniqueTexts(missing) {

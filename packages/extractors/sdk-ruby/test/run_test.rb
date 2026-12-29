@@ -121,6 +121,18 @@ class RunTest < Minitest::Test
     assert_equal "The extractor failed with RuntimeError", Projections::Json.parse(stdout)["failure"]["summary"]
   end
 
+  def test_a_signal_ends_the_process_as_it_would_without_the_sdk_never_as_a_failure_report
+    [Interrupt.new, SignalException.new("TERM")].each do |signal|
+      stdout = StringIO.new
+      raised = assert_raises(signal.class) do
+        Projections.run(stdin: StringIO.new(Projections::Json.generate(Fixtures.request_json(@root))), stdout:,
+                        stderr: StringIO.new) { raise signal }
+      end
+      assert_same signal, raised
+      assert_equal "", stdout.string
+    end
+  end
+
   def test_a_schema_that_is_not_a_string_is_refused_not_defaulted
     error = assert_raises(ArgumentError) { Projections.normalize({schema: false}) }
     assert_equal 'schema must name a domain schema, such as "graph/v0", not false', error.message

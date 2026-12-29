@@ -178,9 +178,22 @@ test("the words from catalogs an init carries are sent again with the frame's en
   frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'en'})
   frame.setFill(!frame.sizeReport().fill)
   assert.equal(sent.findLast(message => message.type === 'environment').messages?.definition, undefined)
-  // A later init's own catalogs replace the none the environment held.
-  frame.setInit({...init(3), messages})
-  assert.deepEqual(inits(sent).at(-1).messages, messages)
+  // A later init's new catalogs replace the none the environment held.
+  const refreshed = {definition: {fr: {'/title': 'Flux de travail'}}}
+  frame.setInit({...init(3), messages: refreshed})
+  assert.deepEqual(inits(sent).at(-1).messages, refreshed)
+})
+
+test("an init sent again with the catalogs it had keeps a newer environment's words", () => {
+  const {frame, sent, answer, init} = setup()
+  answer({type: 'ready', capabilities: {changeHighlighting: 'supported'}})
+  const english = {definition: {en: {'/title': 'Workflows'}}}
+  const polish = {definition: {pl: {'/title': 'Przepływy'}}}
+  frame.setInit({...init(2), messages: english})
+  frame.setEnvironment({theme: {colorMode: 'light', tokens: {}}, reducedMotion: false, locale: 'pl', messages: polish})
+  frame.setInit({...init(3), messages: english})
+  assert.equal(inits(sent).at(-1).locale, 'pl')
+  assert.deepEqual(inits(sent).at(-1).messages, polish)
 })
 
 test("an init that changes whether the view is selectable clears or replays the selection, and the host's environment wins", () => {

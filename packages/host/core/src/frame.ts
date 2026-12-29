@@ -81,6 +81,8 @@ export class RendererFrame {
   private init: InitPayload
   /** The environment the host last set (`setEnvironment`), which a new `init` keeps: its covers, say. */
   private environment: RendererEnvironment | undefined
+  /** The catalogs the last init brought, so an init sent again with them doesn't undo a newer environment's. */
+  private initMessages: InitPayload['messages']
   private progress: ProgressPayload | undefined
   private selection: string | null
   private selectionPath: string | undefined
@@ -105,6 +107,7 @@ export class RendererFrame {
     this.view = options.window ?? options.container.ownerDocument.defaultView ?? globalThis.window
     this.onEvent = options.onEvent ?? noop
     this.init = options.init
+    this.initMessages = options.init.messages
     this.progress = options.progress
     this.selection = options.selection ?? null
     this.options = options.options ?? {}
@@ -146,8 +149,11 @@ export class RendererFrame {
     // A new init (refreshed documents, a new focus) keeps the environment the host set since, such as the theme tokens
     // that say what covers the frame, which the host doesn't send again while they're unchanged.
     const was = this.init
-    // Catalogs the init brings replace those the environment held (none, after one without them).
-    const brought = init.messages ? {messages: init.messages} : {}
+    // Catalogs the init brings replace those the environment held (none, after one without them), but only when they
+    // changed since the last init: an init sent again (a refresh, a new focus) keeps the newer environment's words.
+    const changed = init.messages !== undefined && init.messages !== this.initMessages
+    this.initMessages = init.messages
+    const brought = changed ? {messages: init.messages} : {}
     this.init = this.environment ? {...init, ...this.environment, ...brought} : init
     this.progress = progress
     this.flow.reset()

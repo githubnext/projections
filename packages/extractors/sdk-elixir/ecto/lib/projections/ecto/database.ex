@@ -23,6 +23,7 @@ defmodule Projections.Ecto.Database do
     Migrations,
     Options,
     Reader,
+    Reads,
     SchemaStart,
     Source
   }
@@ -84,8 +85,9 @@ defmodule Projections.Ecto.Database do
       request
       |> Request.files()
       |> Enum.filter(&(chosen.(&1) or (in_lib?(&1) and not ignored?(&1))))
+      |> Enum.reject(&Reads.left_out?(request, &1))
       |> Enum.reduce(database, fn path, database ->
-        text = read(request, path)
+        text = Reads.read!(request, path)
         schema = chosen.(path) and SchemaStart.declares?(text)
 
         if schema or configures_schemas?(text) do
@@ -145,12 +147,13 @@ defmodule Projections.Ecto.Database do
           do: String.ends_with?(file, ".exs") and Enum.any?(directories, &under?(file, &1)),
           else: migration?(file) and not ignored_outside_priv?(file)
       end)
+      |> Enum.reject(&Reads.left_out?(request, &1))
       # Migrations run in their timestamps' order, which their names start with.
       |> Enum.sort_by(&{&1 |> String.split("/") |> List.last(), &1})
 
     database =
       Enum.reduce(files, database, fn path, database ->
-        case Projections.Elixir.parse(read(request, path), path) do
+        case Projections.Elixir.parse(Reads.read!(request, path), path) do
           {:ok, statements} ->
             %{database | migrations: Migrations.apply(database.migrations, path, statements)}
 
@@ -270,15 +273,4 @@ defmodule Projections.Ecto.Database do
   # Whether source text defines a `__using__` macro, which may configure the schemas that use it or alias their
   # associations' modules.
   defp configures_schemas?(text), do: String.contains?(text, "defmacro __using__")
-
-  # The source at `path`, failing with what to do when it can't be read as one.
-  defp read(request, path) do
-    Request.read_text!(request, path)
-  rescue
-    error in [Projections.ExtractorInputError] ->
-      Extractor.fail(
-        "An Elixir source can't be read: save it as UTF-8, at most 32 MiB, or leave it out with inputs.paths or inputs.migrations",
-        %{message: Exception.message(error), path: path}
-      )
-  end
 end

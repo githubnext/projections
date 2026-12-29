@@ -191,6 +191,54 @@ defmodule Projections.Ecto.OutputTest do
     assert first == "inputs.paths must stay inside the project, and `lib/../../shared` leaves it"
   end
 
+  # Making a link on Windows can need a privilege the run lacks; the skipping doesn't depend on the system.
+  @tag skip: match?({:win32, _}, :os.type()) && "links need a privilege on Windows"
+  test "a link the runner's copy leaves out is skipped, and the files it holds are read", %{
+    tmp_dir: scratch
+  } do
+    # The revision holds a schema and a migration as links; the runner's copy with no links in it leaves them out.
+    revision = Path.join(scratch, "revision")
+    copy = Path.join(scratch, "copy")
+    # The links name files outside the repository by absolute path: none is left behind in it.
+    on_exit(fn -> File.rm_rf!(scratch) end)
+
+    for root <- [revision, copy] do
+      write(
+        root,
+        "lib/shop/user.ex",
+        ~s(defmodule Shop.User do\n  use Ecto.Schema\n  schema "users" do\n    field :email, :string\n  end\nend\n)
+      )
+
+      write(
+        root,
+        "priv/repo/migrations/20250101000000_create_users.exs",
+        "defmodule Shop.Repo.Migrations.CreateUsers do\n  use Ecto.Migration\n  def change do\n    create table(:users) do\n      add :email, :string\n    end\n  end\nend\n"
+      )
+    end
+
+    elsewhere = Path.join(scratch, "elsewhere")
+
+    write(
+      elsewhere,
+      "order.ex",
+      ~s(defmodule Shop.Order do\n  use Ecto.Schema\n  schema "orders" do\n  end\nend\n)
+    )
+
+    write(elsewhere, "create_orders.exs", "defmodule Shop.Repo.Migrations.CreateOrders do\nend\n")
+    File.ln_s!(Path.join(elsewhere, "order.ex"), Path.join(revision, "lib/shop/order.ex"))
+
+    File.ln_s!(
+      Path.join(elsewhere, "create_orders.exs"),
+      Path.join(revision, "priv/repo/migrations/20250102000000_create_orders.exs")
+    )
+
+    {status, written, _logged} = run(revision, %{}, copy)
+    assert status == 0, inspect(written)
+    tables = for %{"kind" => "table", "label" => label} <- written["entities"], do: label
+    assert tables == ["users"]
+    assert written["metadata"]["migrations"] == 1
+  end
+
   defp write(root, path, text) do
     path = Path.join(root, path)
     File.mkdir_p!(Path.dirname(path))
@@ -232,15 +280,21 @@ defmodule Projections.Ecto.OutputTest do
       else: assert(File.read!(file) == actual, "#{file} differs:\n#{actual}")
   end
 
-  # The built-in run as its process is, on `root`: its status, what it wrote and its log.
-  defp run(root, inputs) do
+  # The built-in run as its process is, on `root` (read from `copy`, when given): its status, what it wrote and its log.
+  defp run(root, inputs, copy \\ nil) do
     request = Testing.fixture_request(root, id: "database", inputs: inputs)
+    # The runner's copy with no links in it, when it isn't the fixture itself.
+    json =
+      if copy,
+        do: put_in(request.json, ["repository", "linkFree", "root"], copy),
+        else: request.json
+
     {:ok, stdout} = StringIO.open("")
 
     {status, logged} =
       with_io(:stderr, fn ->
         Projections.Ecto.run(&Projections.Ecto.defaults/1,
-          stdin: request.json |> JSON.encode!() |> IO.iodata_to_binary(),
+          stdin: json |> JSON.encode!() |> IO.iodata_to_binary(),
           stdout: stdout,
           halt: false
         )

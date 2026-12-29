@@ -224,8 +224,15 @@ fn selection_exists(cx: &Context, files: &[String], selection: &str) -> Option<b
         let glob = projections_extractor_sdk::glob(selection).ok()?;
         Some(files.iter().any(|file| glob.is_match(file)))
     } else {
-        cx.exists(selection).ok()
+        cx.exists(selection).ok().or_else(|| declared_subject(cx, selection))
     }
+}
+
+/// Whether the anchor `selection` exists as `Context::subject_exists` tells, which `Context::exists` refuses outside
+/// the scope this revision expands to though the declared scope's globs cover it (a file the revision doesn't have
+/// yet). It is asked of a scratch context, so this check records no anchor of the subject.
+fn declared_subject(cx: &Context, selection: &str) -> Option<bool> {
+    Context::new(ID, cx.request().clone()).ok()?.subject_exists(selection).ok()
 }
 
 /// The extraction of a revision that has none of what `inputs.sources` names (one from before the application):

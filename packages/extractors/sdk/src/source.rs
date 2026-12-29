@@ -5,7 +5,8 @@
 //! a temporary materialization (every file under it belongs to the revision) or
 //! a checkout (the user's working tree, read in place, or a workspace), whose
 //! revision is what Git lists: tracked and untracked files that aren't ignored.
-//! Git objects are read with one `git cat-file --batch` process, on demand.
+//! Git objects are read with one `git cat-file --batch` process, on demand, and
+//! the tree is listed when the extractor first lists or reads it.
 //! A declared scope narrows the files and refuses reads outside it.
 
 use crate::paths::{path, read_beneath, repository_files, repository_path};
@@ -14,7 +15,7 @@ use std::collections::BTreeMap;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 /// One file of the examined revision.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -39,8 +40,10 @@ pub(crate) struct GitObjects {
     directory: PathBuf,
     tree: String,
     /// Each file's mode and blob, listed without sizes: in a partial clone, Git would fetch every blob it lacks, one
-    /// request at a time, to size it, however few of them the extractor reads.
-    entries: BTreeMap<String, (String, String)>,
+    /// request at a time, to size it, however few of them the extractor reads. Listed when first needed
+    /// ([`GitObjects::entries`]): an extractor that hands the revision to a program of its own, which reads the tree
+    /// itself, never pays for a listing it doesn't use.
+    entries: OnceLock<BTreeMap<String, (String, String)>>,
     batch: Mutex<Option<Batch>>,
     /// The sizes looked up so far ([`GitObjects::size`]), on a `git cat-file --batch-check` of their own.
     sizes: Mutex<(Option<Batch>, BTreeMap<String, u64>)>,
@@ -107,7 +110,26 @@ impl GitObjects {
             tree.len() >= 40 && tree.bytes().all(|byte| byte.is_ascii_hexdigit()),
             "repository.git.tree must be a Git object ID"
         );
-        let listing = git_output(git(Some(directory), None, &["ls-tree", "-r", "-z", "--full-tree", tree]))?;
+        Ok(Self {
+            directory: directory.to_path_buf(),
+            tree: tree.to_owned(),
+            entries: OnceLock::new(),
+            batch: Mutex::new(None),
+            sizes: Mutex::new((None, BTreeMap::new())),
+        })
+    }
+
+    /// Each file of the tree, by its repository-relative path: its mode and blob, listed with `git ls-tree` the first
+    /// time they're asked for.
+    fn entries(&self) -> Result<&BTreeMap<String, (String, String)>> {
+        if let Some(entries) = self.entries.get() {
+            return Ok(entries);
+        }
+        let listing = git_output(git(
+            Some(&self.directory),
+            None,
+            &["ls-tree", "-r", "-z", "--full-tree", &self.tree],
+        ))?;
         let mut entries = BTreeMap::new();
         for line in std::str::from_utf8(&listing)
             .context("Git tree paths are not UTF-8")?
@@ -127,13 +149,7 @@ impl GitObjects {
             }
             entries.insert(name.to_owned(), (parts[0].to_owned(), parts[2].to_owned()));
         }
-        Ok(Self {
-            directory: directory.to_path_buf(),
-            tree: tree.to_owned(),
-            entries,
-            batch: Mutex::new(None),
-            sizes: Mutex::new((None, BTreeMap::new())),
-        })
+        Ok(self.entries.get_or_init(|| entries))
     }
 
     /// A `git cat-file` reading object IDs from its standard input, one per line.
@@ -176,8 +192,8 @@ impl GitObjects {
         Ok(size)
     }
 
-    fn files(&self) -> Vec<String> {
-        self.entries.keys().cloned().collect()
+    fn files(&self) -> Result<Vec<String>> {
+        Ok(self.entries()?.keys().cloned().collect())
     }
 
     fn blob(&self, object: &str, maximum: usize) -> Result<Vec<u8>> {
@@ -243,7 +259,7 @@ impl Reader {
         match self {
             Self::Directory { root, listed: false } => repository_files(root),
             Self::Directory { root, listed: true } => checkout_files(root),
-            Self::Objects(objects) => Ok(objects.files()),
+            Self::Objects(objects) => objects.files(),
         }
     }
 
@@ -259,7 +275,7 @@ impl Reader {
             }
             Self::Objects(objects) => {
                 let (mode, object) = objects
-                    .entries
+                    .entries()?
                     .get(relative)
                     .with_context(|| format!("Cannot access extractor input {relative}"))?;
                 Ok(FileEntry {
@@ -280,7 +296,7 @@ impl Reader {
             }
             Self::Objects(objects) => {
                 let (mode, object) = objects
-                    .entries
+                    .entries()?
                     .get(relative)
                     .with_context(|| format!("Cannot open extractor input {relative}"))?;
                 if mode == "120000" {
@@ -338,7 +354,9 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let directory = root.path().join("pj-canary-git-dir");
         std::fs::create_dir(&directory).unwrap();
-        let Err(error) = super::GitObjects::open(&directory, &"0".repeat(40)) else {
+        // Git runs when the tree is first listed.
+        let objects = super::GitObjects::open(&directory, &"0".repeat(40)).unwrap();
+        let Err(error) = objects.files() else {
             panic!("an empty directory is not a Git directory");
         };
         assert!(error.downcast_ref::<crate::Failure>().is_some(), "{error:#}");

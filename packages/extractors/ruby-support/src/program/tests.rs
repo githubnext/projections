@@ -131,6 +131,63 @@ end
     );
 }
 
+/// Runs `git` in `directory` with no system or global configuration, answering what it prints.
+fn git(directory: &Path, arguments: &[&str]) -> String {
+    let output = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+        .args(arguments)
+        .current_dir(directory)
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    String::from_utf8(output.stdout).unwrap().trim().to_owned()
+}
+
+#[test]
+fn a_commits_git_objects_are_listed_once_by_the_program() {
+    if !ruby_here() {
+        return;
+    }
+    let installed = Installed::new(
+        "objects",
+        r#"require "githubnext/projections"
+
+GitHubNext::Projections.run do |request|
+  entities = request.files.map { |name| {"id" => "file:#{name}", "kind" => "file", "label" => request.read_text(name)} }
+  {"entities" => entities, "relationships" => [], "metadata" => {"listing" => request.repository.key?("files")}}
+end
+"#,
+    );
+    let repository = installed.root.join("repository");
+    git(&repository, &["init", "-q"]);
+    git(&repository, &["add", "-A"]);
+    git(&repository, &["commit", "-qm", "one"]);
+    let tree = git(&repository, &["rev-parse", "HEAD^{tree}"]);
+    // The working tree isn't the commit: the program reads the tree.
+    fs::write(repository.join("notes.txt"), "changed\n").unwrap();
+    fs::write(repository.join("untracked.txt"), "untracked\n").unwrap();
+    let mut request = testing::request(&repository, echo(), false);
+    request["repository"] = json!({
+        "mode": "git-objects",
+        "git": {"directory": repository.join(".git"), "tree": tree},
+        "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
+    });
+    let helpers = installed.root.join("collectors");
+    let path = BTreeMap::from([("PATH".to_owned(), std::env::var("PATH").unwrap_or_default())]);
+    let cx = Context::new("echo", request)
+        .unwrap()
+        .with_environment(path)
+        .with_helpers(move || Ok(Some(helpers.clone())));
+    let extraction = run(&cx, &ECHO).unwrap();
+    assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
+    assert_eq!(extraction["entities"][0]["id"], "file:notes.txt");
+    assert_eq!(extraction["entities"][0]["label"], "notes\n");
+    // The bridge hands the program no listing of its own: the program lists the tree, which the bridge never did.
+    assert_eq!(extraction["metadata"]["listing"], false);
+}
+
 #[test]
 fn a_program_loads_nothing_the_repository_holds_even_when_granted() {
     if !ruby_here() {

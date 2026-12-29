@@ -49,6 +49,22 @@ fn objects(root: &Path, tree: &str, scope: Option<Value>) -> Context {
 }
 
 #[test]
+fn git_objects_are_listed_only_when_first_needed() {
+    let (root, tree) = repository();
+    let directory = root.path().join(".git");
+    let repository = json!({"mode": "git-objects", "git": {"directory": directory, "tree": tree}});
+    // Without its Git directory, the context still opens, as nothing has listed the tree yet; a listing then fails.
+    fs::rename(&directory, root.path().join("moved.git")).unwrap();
+    let cx = Context::new("t", request(repository)).unwrap();
+    assert!(cx.files().is_err());
+    fs::rename(root.path().join("moved.git"), &directory).unwrap();
+    assert_eq!(
+        objects(root.path(), &tree, None).files().unwrap(),
+        [".gitignore", "a.txt", "src/b.json"]
+    );
+}
+
+#[test]
 fn git_objects_list_and_read_the_tree_with_nothing_on_disk() {
     let (root, tree) = repository();
     // Changing the working tree changes nothing: the tree is read from objects.

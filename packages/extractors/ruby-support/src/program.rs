@@ -33,6 +33,9 @@ const VERSION_PROBE: [&str; 3] = ["--disable=gems,rubyopt", "-e", "print RUBY_VE
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
 
+/// The repository mode of a commit read from Git's object store, which the program lists itself.
+const GIT_OBJECTS: &str = "git-objects";
+
 /// The options a program runs with: `RUBYOPT` and the gems Ruby loads for itself (`did_you_mean`, `error_highlight`,
 /// `syntax_suggest`) off, and its standard streams and source UTF-8. RubyGems stays on, for the standard library's
 /// bundled gems (Fiddle, from Ruby 3.5), from the machine's own gem directories: the environment names none of the
@@ -66,14 +69,18 @@ pub struct Program {
 /// failure.
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
-    // The program lists the revision's files as this context does, whoever made the request, and runs in its own
-    // directory, never the repository.
+    // The program runs in its own directory, never the repository.
     let scratch = Scratch::temporary("ruby")?;
     let ruby = machine_ruby(cx, program.id, &scratch.0)?;
-    let listing = scratch.0.join(LISTING);
-    std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
-    request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
+    // A revision on disk is listed as this context lists it, whoever made the request. A commit's Git objects are
+    // listed by the program itself, from the same tree, as the Ruby SDK reads them: it needs their object IDs, so
+    // listing them here too would scan the whole tree twice.
+    if cx.mode() != GIT_OBJECTS {
+        let listing = scratch.0.join(LISTING);
+        std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
+        request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
+    }
     // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");

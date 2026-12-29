@@ -36,7 +36,8 @@ renderer has drawn it, moves each block from where it was to where it is:
   the lines it had. Each wrap covers what it passes while it is drawn, so two
   blocks drawn again side by side never show their new wraps over each other. At
   most as many are drawn again as a switch draws leaving (those the page shows
-  first); past that, the rest glide as any block does.
+  first); past that, the rest glide as any block does. A switch reversed before
+  the turn draws the block from where its old wrap shows, as it shows it.
 - A `Group` or `Frame` that clips what it holds and that the new view draws
   another height eases from its old height to its new one as its rows glide, so
   no row both views draw is cut off on its way, a list scrolled to its end

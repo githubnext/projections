@@ -237,7 +237,8 @@ pub fn machine_path(cx: &Context) -> Result<(String, String)> {
 
 /// The directories holding the examined repository, canonical: its root and the working checkout, where there are any
 /// on disk, and, for a commit read from Git objects, its Git directory and every checkout of it. No interpreter inside
-/// them runs ([`resolve`]), nor the Swift that builds a Swift built-in's program.
+/// them runs ([`interpreter::resolve`]), nor the Swift that builds a Swift built-in's program. The PHP built-ins' bridge
+/// finds its PHP outside them too.
 pub fn repositories(cx: &Context) -> Vec<PathBuf> {
     let repository = &cx.request()["repository"];
     let mut directories: Vec<PathBuf> = ["root", "checkout"]

@@ -97,7 +97,7 @@ extension Request {
     private func requireInScope(_ normalized: String, _ relative: String) throws {
         guard let scope = json.object("repository")?.array("scope")?.compactMap(\.stringValue) else { return }
         let paths = try scope.map(RepositoryPaths.normalize)
-        guard paths.contains(where: { normalized.isExactly($0) || normalized.startsExactly(with: $0 + "/") }) else {
+        guard Subject.inScope(paths, normalized) else {
             throw ExtractorInputError(
                 message:
                     "The extractor read \(normalized), outside its declared scope (\(paths.joined(separator: ", "))); "

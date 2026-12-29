@@ -33,6 +33,7 @@ module GitHubNext
           def read_files(routes, inflections)
             Inputs.check_routes(routes) unless routes.nil?
             Inputs.check_inflections(inflections)
+            @inflections_input = inflections
             routes_files(routes).each do |path|
               root = Routes.application_root(path) || ""
               read = read_inflections(root, inflections)
@@ -54,6 +55,12 @@ module GitHubNext
               application = Application.new(root: file.root, path: file.path, source: file.source, api_only: file.api_only,
                                             inflections: file.inflections, read:)
               Routes.evaluated(application, dsl)
+            rescue Inflections::TooSlowError => error
+              # Failed, rather than names another rule gives in its place, which a faster machine wouldn't publish.
+              Projections.fail("An inflection rule takes too long to match a resource's name: simplify it, or name " \
+                               "another initializer with inputs.inflections",
+                               {"message" => error.message,
+                                "path" => @inflections_input || "#{file.root}config/initializers/inflections.rb"})
             end
             self
           end
@@ -163,10 +170,7 @@ module GitHubNext
               Ruby.parse(source, path)
             end
             inflections.read(statements)
-            report = ->(rule) { Projections.log("#{path}: inflection rule not read: #{rule}") }
-            inflections.unread.each(&report)
-            # A rule that takes too long to match a resource's name is unread from then on, reported as it is found.
-            inflections.on_unread(&report)
+            inflections.unread.each { |rule| Projections.log("#{path}: inflection rule not read: #{rule}") }
             inflections
           end
         end

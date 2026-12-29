@@ -126,20 +126,28 @@ class RoutingTest < Minitest::Test
     end
   end
 
-  # A repository's own `plural` or `singular` rule that backtracks without end is unread from the moment it takes too
-  # long to match a resource's name, reported as an unread rule is, and the routes are read on.
-  def test_an_inflection_rule_that_takes_too_long_is_unread
+  # A repository's own `plural` or `singular` rule that backtracks without end fails the extraction, naming the rule
+  # and its initializer, rather than publish the names another rule gives in its place, which a faster machine wouldn't.
+  def test_an_inflection_rule_that_takes_too_long_fails_the_extraction_naming_it
     Dir.mktmpdir do |root|
       FileUtils.mkdir_p(File.join(root, "config/initializers"))
       File.write(File.join(root, "config/initializers/inflections.rb"),
                  "ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.singular(/^(a{1,9}){1,30}$/, '\\1')\nend\n")
       name = "#{'a' * 30}bs"
       File.write(File.join(root, "config/routes.rb"), "Rails.application.routes.draw do\n  resources :#{name}, only: :show\nend\n")
-      written, log, failed = Timeout.timeout(10) { run_composition(root) }
-      refute failed, written
-      drawn = Projections::Json.parse(written)
-      assert_equal ["#{name}#show as #{'a' * 30}b"], drawn["entities"].map { |entity| entity["data"]["signature"] }
-      assert_equal "config/initializers/inflections.rb: inflection rule not read: inflect.singular(/^(a{1,9}){1,30}$/, '\\1')\n", log
+      request = Fixtures.request(root, {}, id: "routes", extractor: "rails-routes")
+      previous = $stderr
+      $stderr = StringIO.new
+      error = begin
+        Timeout.timeout(10) { assert_raises(StandardError) { Routes.extract(request) } }
+      ensure
+        $stderr = previous
+      end
+
+      said = Fixtures.failure(error)
+      assert_match(/\AAn inflection rule takes too long to match a resource's name/, said.message)
+      assert_equal "config/initializers/inflections.rb", said.first.path
+      assert_equal "Inflection rule takes too long to match a word: inflect.singular(/^(a{1,9}){1,30}$/, '\\1')", said.first.message
     end
   end
 

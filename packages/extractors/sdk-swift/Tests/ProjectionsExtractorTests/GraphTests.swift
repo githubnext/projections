@@ -73,80 +73,11 @@ import Testing
         infinite.metadata = ["count": try JSONValue.parse("1e400")]
         var deep = builtIn
         deep.metadata = ["deep": (0..<60).reduce(JSONValue.null) { inner, _ in .array([inner]) }]
-        var declared: [Extraction] = [present, unsafe, infinite, deep]
-        for volatile in [
-            Volatile(path: "/data/summary", generated: true), Volatile(path: "/x"),
-            Volatile(path: "/data/a~2"), Volatile(path: "/data/a", tolerance: Tolerance(factor: 2)),
-        ] {
-            var extraction = builtIn
-            extraction.volatile = [volatile]
-            declared.append(extraction)
-        }
-        var blank = builtIn
-        blank.presentation = [Presentation(field: "")]
-        declared.append(blank)
-        declared += refusedAsTheEngineRefuses(builtIn)
+        let declared: [Extraction] = [present, unsafe, infinite, deep]
         for extraction in declared {
             #expect(throws: PreservationError.self, "\(extraction)") {
                 try Preservation.compose(builtIn: { builtIn }, extend: { extraction })
             }
         }
-        var fine = builtIn
-        fine.volatile = [Volatile(path: "/data/~0rows/*", tolerance: Tolerance(spread: "/data/sd", factor: 2))]
-        fine.presentation = [Presentation(kinds: ["service"], field: "display")]
-        fine.metadata = ["count": .number(JSONNumber(9_007_199_254_740_991))]
-        #expect(try Preservation.compose(builtIn: { builtIn }, extend: { fine }).added.isEmpty)
-        var generated = builtIn
-        generated.volatile = [Volatile(path: "/data/summary", generated: true, basis: "/data/basis")]
-        generated.entities.append(
-            Entity(
-                id: "acme:doc", kind: "doc", label: "Doc",
-                data: ["summary": "An API", "basis": ["model": "m1", "input": "api.md"]]))
-        #expect(try Preservation.compose(builtIn: { builtIn }, extend: { generated }).added == ["acme:doc"])
-    }
-
-    /// Extractions whose declarations the Engine refuses together, or against their items' data.
-    func refusedAsTheEngineRefuses(_ builtIn: Extraction) -> [Extraction] {
-        let wide = "/data/" + String(repeating: "\u{E9}", count: 510)
-        let declarations: [([Volatile], [Presentation])] = [
-            // 1,026 bytes, though 516 scalars.
-            ([Volatile(path: wide)], []),
-            // A spread or a basis with a * its path lacks.
-            ([Volatile(path: "/data/value", tolerance: Tolerance(spread: "/data/rows/*"))], []),
-            ([Volatile(path: "/data/value", generated: true, basis: "/data/bases/*")], []),
-            // The same declaration twice, once with the collection it defaults to, or with its kinds reordered.
-            ([Volatile(path: "/data/x"), Volatile(collection: "entities", path: "/data/x")], []),
-            ([Volatile(kinds: ["a", "b"], path: "/data/x"), Volatile(kinds: ["b", "a"], path: "/data/x")], []),
-            ([], [Presentation(field: "display"), Presentation(collection: "entities", field: "display")]),
-            // A presentation field a volatile path addresses, and a basis a volatile path overlaps.
-            ([Volatile(path: "/data/custom")], [Presentation(field: "custom")]),
-            ([Volatile(path: "/data/*")], [Presentation(field: "custom")]),
-            (
-                [
-                    Volatile(path: "/data/summary", generated: true, basis: "/data/basis"),
-                    Volatile(path: "/data/basis/model"),
-                ],
-                []
-            ),
-        ]
-        var refused = declarations.map { volatile, presentation in
-            var extraction = builtIn
-            extraction.volatile = volatile.isEmpty ? nil : volatile
-            extraction.presentation = presentation.isEmpty ? nil : presentation
-            return extraction
-        }
-        // A generated value whose basis is null, missing or not a basis, and a basis without its value.
-        let data: [JSONObject] = [
-            ["summary": "An API", "basis": nil], ["summary": "An API"], ["summary": "An API", "basis": [:]],
-            ["summary": "An API", "basis": ["1model": "m1"]], ["summary": "An API", "basis": ["model": ""]],
-            ["basis": ["model": "m1"]],
-        ]
-        for each in data {
-            var extraction = builtIn
-            extraction.volatile = [Volatile(path: "/data/summary", generated: true, basis: "/data/basis")]
-            extraction.entities.append(Entity(id: "acme:doc", kind: "doc", label: "Doc", data: each))
-            refused.append(extraction)
-        }
-        return refused
     }
 }

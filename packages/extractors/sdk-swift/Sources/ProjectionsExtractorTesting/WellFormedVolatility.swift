@@ -1,25 +1,49 @@
 import ProjectionsExtractor
 
-// What the Engine checks across an extraction's declarations, and against its items' data, once each declaration is
-// well formed on its own (WellFormedDeclarations.swift), as ``WellFormed`` checks it.
+// What the Engine checks across an extraction's declarations once each is well formed on its own
+// (WellFormedDeclarations.swift), as ``WellFormed`` checks it.
 extension WellFormed {
     /// A volatile or presentation declaration as the Engine normalizes it: its collection (`entities` unless it names
-    /// one) and its kinds (nil for every kind).
+    /// one), its kinds (nil for every kind) sorted by UTF-16 code units, and a volatile one's pointers, parsed once.
     struct Declared {
         let collection: String
         let kinds: [String]?
         let object: JSONObject
+        let path: [Segment]
+        let basis: [Segment]?
+        let spread: [Segment]?
 
-        init(_ object: JSONObject) {
+        init(_ object: JSONObject, path: [Segment] = [], basis: [Segment]? = nil, spread: [Segment]? = nil) {
             self.object = object
             collection = object.string("collection") ?? "entities"
-            kinds = object.array("kinds")?.compactMap(\.stringValue)
+            kinds = object.array("kinds")?.compactMap(\.stringValue).sorted {
+                $0.utf16.lexicographicallyPrecedes($1.utf16)
+            }
+            self.path = path
+            self.basis = basis
+            self.spread = spread
         }
 
-        /// What tells two declarations of one kind apart besides `field`, in bytes: one with the same key repeats it.
-        func key(_ field: String) -> [[UInt8]] {
-            let sorted = (kinds ?? []).map { Array($0.utf8) }.sorted { $0.lexicographicallyPrecedes($1) }
-            return [Array(collection.utf8), Array(field.utf8), [kinds == nil ? 0 : 1]] + sorted
+        /// What makes two volatile declarations the same, as the Engine keys them: their collection, path, and kinds
+        /// joined with NUL, so `["a", "b"]` and `["a\u{0}b"]` are the same kinds there.
+        var volatileKey: [[UInt8]] {
+            let joined = (kinds ?? []).joined(separator: "\u{0}")
+            return [Array(collection.utf8), Array((object.string("path") ?? "").utf8), Array(joined.utf8)]
+                + [[kinds == nil ? 0 : 1]]
+        }
+
+        /// What makes two presentation declarations the same, as the Engine keys them: their collection, field and
+        /// kinds.
+        var presentationKey: [[UInt8]] {
+            [Array(collection.utf8), Array((object.string("field") ?? "").utf8), [kinds == nil ? 0 : 1]]
+                + (kinds ?? []).map { Array($0.utf8) }
+        }
+
+        /// A volatile declaration's place in the Engine's canonical order: by collection, path, then kinds (every kind
+        /// first), each by UTF-16 code units.
+        var order: [[UInt16]] {
+            [Array(collection.utf16), Array((object.string("path") ?? "").utf16), [kinds == nil ? 0 : 1]]
+                + (kinds ?? []).map { Array($0.utf16) }
         }
 
         /// Whether the two apply to one item: the same collection, and a kind in common (none is every kind).
@@ -28,45 +52,28 @@ extension WellFormed {
             guard let kinds, let others = other.kinds else { return true }
             return kinds.contains { kind in others.contains { $0.utf8.elementsEqual(kind.utf8) } }
         }
-
-        var path: [Segment] { segments(object["path"]) ?? [] }
-        var basis: [Segment]? { segments(object["basis"]) }
-        var spread: [Segment]? { object.object("tolerance").flatMap { segments($0["spread"]) } }
     }
 
-    static func volatility(_ document: JSONObject) throws {
-        let volatile = (document.array("volatile") ?? []).compactMap(\.objectValue).map(Declared.init)
-        let presentation = (document.array("presentation") ?? []).compactMap(\.objectValue).map(Declared.init)
-        try unrepeated(volatile, "/volatile") { $0.object.string("path") ?? "" }
-        try unrepeated(presentation, "/presentation") { $0.object.string("field") ?? "" }
+    /// Fails when a volatile path overlaps a basis, which never varies.
+    static func unvariedBases(_ volatile: [Declared]) throws {
         for (index, declaration) in volatile.enumerated() {
             guard let basis = declaration.basis else { continue }
             if volatile.contains(where: { declaration.shares($0) && overlap(basis, $0.path) }) {
                 throw malformed("/volatile/\(index)/basis can't be volatile, and a volatile path overlaps it")
             }
         }
-        for (index, declaration) in presentation.enumerated() {
-            let field = declaration.object.string("field") ?? ""
-            for other in volatile where declaration.shares(other) {
-                let addressed = [other.path, other.basis, other.spread].compactMap { $0?.first }.contains { first in
-                    first == .any || first == .key(field)
-                }
-                if addressed {
-                    throw malformed(
-                        "/presentation/\(index)/field \(field) can't be presentation: a volatile pointer addresses it")
-                }
-            }
-        }
-        try bases(document, volatile)
     }
 
-    private static func unrepeated(_ declarations: [Declared], _ at: String, _ field: (Declared) -> String) throws {
-        var seen = Set<[[UInt8]]>()
-        for (index, declaration) in declarations.enumerated()
-        where !seen.insert(declaration.key(field(declaration))).inserted {
-            throw malformed(
-                "\(at)/\(index) repeats another declaration's collection, kinds and \(at == "/volatile" ? "path" : "field")"
-            )
+    /// Fails when a volatile pointer that applies to `presentation`'s items addresses its field.
+    static func unaddressed(_ presentation: Declared, by volatile: [Declared], _ at: String) throws {
+        let field = presentation.object.string("field") ?? ""
+        for other in volatile where presentation.shares(other) {
+            let addressed = [other.path, other.basis, other.spread].compactMap { $0?.first }.contains { first in
+                first == .any || first == .key(field)
+            }
+            if addressed {
+                throw malformed("\(at)/field \(field) can't be presentation: a volatile pointer addresses it")
+            }
         }
     }
 }

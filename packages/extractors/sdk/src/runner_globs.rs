@@ -7,7 +7,7 @@
 //! globset compiles it: [`glob`] and [`matcher`] refuse one that nests too deep, and [`or_literal`] takes it as the path
 //! it names, which only that path matches.
 
-use anyhow::{Result, ensure};
+use anyhow::{Result, bail};
 use globset::{Glob, GlobBuilder, GlobMatcher};
 
 /// The deepest that alternatives (`{a,b}`) which write something may nest in a glob. globset writes each as two nested
@@ -18,17 +18,16 @@ pub const MAX_ALTERNATES_DEPTH: usize = 124;
 
 /// The deepest a glob's regular expression may nest: regex-syntax's limit, which globset's regex compiler keeps. A class,
 /// a repetition or a sequence inside alternatives nests a level more, so a glob within [`MAX_ALTERNATES_DEPTH`] can still
-/// pass this one (`{a{a{…},b},b}` does at 84 groups).
+/// nest past this one (`{a{a{…},b},b}` does at 84 groups).
 const MAX_EXPRESSION_NESTING: u32 = 250;
 
 /// `glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than
 /// [`MAX_ALTERNATES_DEPTH`], or its regular expression nests deeper than globset's regex parser takes.
 pub fn glob(glob: &str) -> Result<Glob> {
     let built = parsed(glob)?;
-    ensure!(
-        compiles(&built),
-        "the glob {glob} nests too deep to match: alternatives may nest {MAX_ALTERNATES_DEPTH} deep at most"
-    );
+    if let Some(reason) = too_deep(&built) {
+        bail!("the glob {glob} nests too deep to match: {reason}");
+    }
     Ok(built)
 }
 
@@ -41,7 +40,7 @@ pub fn matcher(glob: &str) -> Option<GlobMatcher> {
 /// that doesn't parse is still an error.
 pub fn or_literal(glob: &str) -> Result<Glob> {
     let built = parsed(glob)?;
-    if compiles(&built) {
+    if too_deep(&built).is_none() {
         Ok(built)
     } else {
         Ok(parsed(&globset::escape(glob))?)
@@ -52,16 +51,26 @@ fn parsed(glob: &str) -> Result<Glob, globset::Error> {
     GlobBuilder::new(glob).literal_separator(true).build()
 }
 
-/// Whether globset compiles `glob`'s matcher without panicking, and within the depth every SDK holds.
-fn compiles(glob: &Glob) -> bool {
-    alternates_depth(glob.glob()) <= MAX_ALTERNATES_DEPTH
-        && regex_syntax::ParserBuilder::new()
-            .utf8(false)
-            .dot_matches_new_line(true)
-            .nest_limit(MAX_EXPRESSION_NESTING)
-            .build()
-            .parse(glob.regex())
-            .is_ok()
+/// Why globset can't compile `glob`'s matcher without panicking, or past the depth every SDK holds; `None` when it can.
+fn too_deep(glob: &Glob) -> Option<String> {
+    let depth = alternates_depth(glob.glob());
+    if depth > MAX_ALTERNATES_DEPTH {
+        return Some(format!(
+            "its alternatives nest {depth} deep, and may nest {MAX_ALTERNATES_DEPTH} deep at most"
+        ));
+    }
+    let parsed = regex_syntax::ParserBuilder::new()
+        .utf8(false)
+        .dot_matches_new_line(true)
+        .nest_limit(MAX_EXPRESSION_NESTING)
+        .build()
+        .parse(glob.regex());
+    parsed.err().map(|_| {
+        format!(
+            "the regular expression it matches with would nest past {MAX_EXPRESSION_NESTING} levels, the most its \
+             parser takes (a sequence, class or `*` inside alternatives nests a level more)"
+        )
+    })
 }
 
 /// How deep the alternatives in `glob`, a glob globset parses, nest, counting only those that write something. Read as
@@ -166,6 +175,11 @@ mod tests {
         let glob = format!("{}x{}", "{a".repeat(84), ",b}".repeat(84));
         assert!(alternates_depth(&glob) <= MAX_ALTERNATES_DEPTH);
         assert!(super::matcher(&glob).is_none());
+        // Each refusal says which limit it passed.
+        let error = super::glob(&glob).unwrap_err().to_string();
+        assert!(error.contains("past 250 levels"), "{error}");
+        let error = super::glob(&nested(MAX_ALTERNATES_DEPTH + 1)).unwrap_err().to_string();
+        assert!(error.contains("nest 125 deep, and may nest 124 deep at most"), "{error}");
         assert!(super::matcher(&format!("{}x{}", "{a".repeat(83), ",b}".repeat(83))).is_some());
     }
 }

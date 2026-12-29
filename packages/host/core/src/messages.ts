@@ -476,7 +476,8 @@ export function formatHostMessageIn<Id extends HostMessageWithArguments>(
   args: HostMessageArguments[Id],
   messages: HostMessages = hostMessages,
 ): string {
-  const builtIn = messageLocales.get(messages)?.[id] === undefined
+  // The built-in English: no override or catalog gave it (`resolveHostMessages`), and its source is the built-in one.
+  const builtIn = messageLocales.get(messages)?.[id] === undefined && messages[id] === hostMessages[id]
   const formattedIn = locale !== undefined && builtIn ? locale : localeOf(messages, id)
   return formatMessage(messages[id], formattedIn, args)
 }

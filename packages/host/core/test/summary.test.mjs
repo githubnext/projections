@@ -443,12 +443,15 @@ test("a merged figure finds any of its kinds' definition nouns, and a named loca
   assert.equal(figureText(definitionNouns(summaryFigures(workflows, jobs), both, 'pl')[0], 5), '5 przepływów')
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234, 'de-DE'), '1.234 tables')
   // Wording of the host's own, English included, keeps its plurals under a named locale.
-  const {resolveHostMessages} = await import('../dist/index.js')
+  const {hostMessages, resolveHostMessages} = await import('../dist/index.js')
   const own = resolveHostMessages({
     'summary.count':
       '.input {$count :integer}\n.match $count\none {{just one {$noun :kit:noun}}}\n* {{{$count} {$noun :kit:noun count=$count}}}',
   })
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1, 'ja', own), 'just one table')
+  // Wording given directly, spread over the built-in words, keeps its plurals too.
+  const spread = {...hostMessages, 'summary.count': own['summary.count']}
+  assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1, 'ja', spread), 'just one table')
   // An English wording that repeats the built-in one is a wording all the same: its own digits, not the caller's.
   const repeated = resolveHostMessages({'summary.count': '{$count :integer} {$noun :kit:noun count=$count}'})
   assert.equal(figureText({noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}]}, 1234, 'de-DE', repeated), '1,234 tables')

@@ -148,26 +148,88 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, PathBuf)> {
     ))
 }
 
+/// Why the machine's Swift can't build a built-in's program.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Unusable {
+    /// No `swift` is on `PATH`.
+    NotOnPath,
+    /// The only `swift` on `PATH` is inside the examined repository, which controls what it runs.
+    OnlyInRepository(PathBuf),
+    /// The `swift` on `PATH` didn't run.
+    DidntRun(PathBuf),
+    /// The `swift` on `PATH` didn't say its version.
+    NoVersion(PathBuf),
+    /// The `swift` on `PATH` is older than [`MINIMUM_SWIFT`].
+    TooOld(PathBuf, (u64, u64)),
+}
+
+impl Unusable {
+    /// The failure's summary for the built-in `id`: what to do, naming the real cause and the version it needs.
+    fn summary(&self, id: &str) -> String {
+        let (major, minor) = MINIMUM_SWIFT;
+        let needs = format!("{id} needs Swift {major}.{minor} or newer on PATH, which builds its program");
+        match self {
+            Self::NotOnPath => format!("{needs}: install Swift ({INSTALL})"),
+            Self::OnlyInRepository(_) => {
+                format!(
+                    "{needs}, outside the repository: the only swift on PATH is the repository's, which it never runs; install Swift ({INSTALL})"
+                )
+            }
+            Self::DidntRun(_) => format!("{needs}, and the swift on PATH didn't run: check that it works, or install Swift ({INSTALL})"),
+            Self::NoVersion(_) => {
+                format!("{needs}, and the swift on PATH didn't say its version: check that it works, or install Swift ({INSTALL})")
+            }
+            Self::TooOld(_, (found_major, found_minor)) => {
+                format!("{needs}, and the swift on PATH is Swift {found_major}.{found_minor}: install a newer Swift ({INSTALL})")
+            }
+        }
+    }
+
+    /// The failure's first error: which `swift` it found, and what it said or did.
+    fn detail(&self, id: &str) -> String {
+        let (major, minor) = MINIMUM_SWIFT;
+        let reason = match self {
+            Self::NotOnPath => format!("{SWIFT} isn't on PATH"),
+            Self::OnlyInRepository(swift) => {
+                format!(
+                    "{SWIFT} is on PATH only inside the repository ({}), which controls what it runs",
+                    swift.display()
+                )
+            }
+            Self::DidntRun(swift) => format!("{} didn't run", swift.display()),
+            Self::NoVersion(swift) => format!("{} didn't say its version", swift.display()),
+            Self::TooOld(swift, (found_major, found_minor)) => format!("{} is Swift {found_major}.{found_minor}", swift.display()),
+        };
+        format!("`{id}` builds and runs its program with the machine's Swift {major}.{minor} or newer, outside the repository: {reason}")
+    }
+
+    fn failure(&self, id: &str) -> anyhow::Error {
+        fail(self.summary(id), Some(Diagnostic::new(self.detail(id))))
+    }
+}
+
+/// Where to install Swift.
+const INSTALL: &str = "https://www.swift.org/install/";
+
 /// The machine's Swift, at least [`MINIMUM_SWIFT`]: the first `swift` on `PATH` outside the examined repository, which
 /// says its version in `environment`, run in the package's directory, and what it said.
 fn machine_swift(cx: &Context, id: &str, package: &Path, environment: &BTreeMap<String, String>) -> Result<(PathBuf, String)> {
-    let (major, minor) = MINIMUM_SWIFT;
-    let missing = |reason: String| {
-        fail(
-            format!(
-                "{id} needs Swift {major}.{minor} or newer on PATH, which builds its program: install Swift (https://www.swift.org/install/)"
-            ),
-            Some(Diagnostic::new(format!(
-                "`{id}` builds and runs its program with the machine's Swift {major}.{minor} or newer, outside the repository: {reason}"
-            ))),
-        )
-    };
     let path = environment
         .iter()
         .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
         .map(|(_, value)| value.as_str());
-    let swift = projections_extractor_python_support::resolve(SWIFT, path, &projections_extractor_python_support::repositories(cx))
-        .map_err(|error| missing(format!("{error:#}")))?;
+    let repositories = projections_extractor_python_support::repositories(cx);
+    let swift = match projections_extractor_python_support::resolve(SWIFT, path, &repositories) {
+        Ok(swift) => swift,
+        // One the repository holds is never run, so it is named rather than called missing.
+        Err(_) => {
+            let unusable = match projections_extractor_python_support::resolve(SWIFT, path, &[]) {
+                Ok(inside) => Unusable::OnlyInRepository(inside),
+                Err(_) => Unusable::NotOnPath,
+            };
+            return Err(unusable.failure(id));
+        }
+    };
     let said = cx
         .tool(swift.to_string_lossy())
         .arg("--version")
@@ -176,12 +238,12 @@ fn machine_swift(cx: &Context, id: &str, package: &Path, environment: &BTreeMap<
         .envs(environment.clone())
         .skip_trust_check()
         .run_reporting()
-        .map_err(|_| missing(format!("{} didn't run", swift.display())))?;
+        .map_err(|_| Unusable::DidntRun(swift.clone()).failure(id))?;
     let said = format!("{}\n{}", said.stdout, said.stderr);
     match version(&said) {
         Some(found) if found >= MINIMUM_SWIFT => Ok((swift, said.trim().to_owned())),
-        Some((found_major, found_minor)) => Err(missing(format!("{} is Swift {found_major}.{found_minor}", swift.display()))),
-        None => Err(missing(format!("{} didn't say its version", swift.display()))),
+        Some(found) => Err(Unusable::TooOld(swift, found).failure(id)),
+        None => Err(Unusable::NoVersion(swift).failure(id)),
     }
 }
 
@@ -250,7 +312,36 @@ fn program_failure(id: &str, stage: &str, error: anyhow::Error) -> anyhow::Error
 
 #[cfg(test)]
 mod tests {
-    use super::{machine_sdk, version};
+    use super::{Unusable, machine_sdk, version};
+    use std::path::PathBuf;
+
+    #[test]
+    fn a_swift_that_cant_build_the_program_is_said_as_it_is() {
+        let swift = PathBuf::from("/opt/swift/bin/swift");
+        let summary = |unusable: Unusable| unusable.summary("swift-public-api");
+        for unusable in [
+            Unusable::NotOnPath,
+            Unusable::OnlyInRepository(swift.clone()),
+            Unusable::DidntRun(swift.clone()),
+            Unusable::NoVersion(swift.clone()),
+            Unusable::TooOld(swift.clone(), (5, 10)),
+        ] {
+            assert!(
+                summary(unusable.clone()).starts_with("swift-public-api needs Swift 6.4 or newer on PATH"),
+                "{unusable:?}"
+            );
+        }
+        assert!(summary(Unusable::NotOnPath).ends_with(": install Swift (https://www.swift.org/install/)"));
+        assert!(summary(Unusable::OnlyInRepository(swift.clone())).contains("the only swift on PATH is the repository's"));
+        assert!(summary(Unusable::DidntRun(swift.clone())).contains("the swift on PATH didn't run"));
+        assert!(summary(Unusable::NoVersion(swift.clone())).contains("didn't say its version"));
+        assert!(summary(Unusable::TooOld(swift.clone(), (5, 10))).contains("the swift on PATH is Swift 5.10: install a newer Swift"));
+        assert!(
+            Unusable::OnlyInRepository(swift)
+                .detail("swift-public-api")
+                .contains("only inside the repository (/opt/swift/bin/swift)")
+        );
+    }
 
     #[test]
     fn the_build_gets_the_machines_sdk_never_one_in_the_repository() {

@@ -106,6 +106,8 @@ test('the Swift conformance test uses the composition in code a test case runs, 
     'struct T {\n    @Test func a() {}\n\n    static func unused() throws { _ = try Shop.defaults(0) }\n}\n',
     'struct T {\n    @Test func a() {}\n\n    @Test(.disabled("later")) func b() throws {\n        _ = try Shop.defaults(0)\n    }\n}\n',
     'struct T {\n    @Test func a() throws {\n        let Shop = Other()\n        _ = try Shop.defaults(0)\n    }\n}\n',
+    // The library's `Shop.items()` isn't the file's own `items`, which uses the composition but no test case calls.
+    'struct T {\n    @Test func a() { _ = Shop.items() }\n\n    static func items() throws { _ = try Shop.defaults(0) }\n}\n',
   ]) {
     assert.ok(
       run(extend(body)).some(problem => problem.includes(uses)),

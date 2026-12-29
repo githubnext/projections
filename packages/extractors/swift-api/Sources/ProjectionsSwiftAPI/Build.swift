@@ -29,6 +29,13 @@ enum Build {
         var line: UInt64
         var column: UInt64?
         var message: String
+
+        /// The same error, its path and message the same bytes: a file and a message that differ only in their
+        /// Unicode normalization are two, as the compiler's bytes say.
+        static func == (left: CompilerError, right: CompilerError) -> Bool {
+            Bytes(left.path) == Bytes(right.path) && left.inProject == right.inProject && left.line == right.line
+                && left.column == right.column && Bytes(left.message) == Bytes(right.message)
+        }
     }
 
     /// The failure `error` reports, wherever it is in its chain.

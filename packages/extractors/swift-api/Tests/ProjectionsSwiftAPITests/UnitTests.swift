@@ -157,6 +157,9 @@ import Testing
                 Build.CompilerError(
                     path: "/elsewhere/A.swift", inProject: false, line: 3, column: nil, message: "expected '}'"),
             ])
+        // Files whose names differ only in their Unicode normalization are two, as their bytes are.
+        let twoFiles = "/w/Caf\u{E9}.swift:1:1: error: expected '}'\n/w/Cafe\u{301}.swift:1:1: error: expected '}'\n"
+        #expect(Build.errors(twoFiles, root: "/w").count == 2)
         #expect(Build.authored("no such module 'Network'") == "no such module Network")
         #expect(Build.authored("no such module 'Net work'") == "no such module")
         #expect(Build.authored("no such module '\(String(repeating: "N", count: 65))'") == "no such module")

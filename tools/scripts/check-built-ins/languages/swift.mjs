@@ -35,10 +35,12 @@ function usesComposition(code, modules, composition) {
   if (!member) return false
   const imported = swiftImports(code).some(({module}) => modules.includes(module))
   const names = [...(imported && !swiftTypes(code).includes(type) ? [type] : []), ...modules.map(module => `${module}.${type}`)]
-  // A call through `Self.`, `self.` or a type of the file reads as a bare one, so reachability follows it.
+  // A call through `Self.`, `self.` or a type the file declares reads as a bare one, so reachability follows it; one
+  // through another type, such as the library's (`Shop.items()`), never reaches a function of the file by its name.
+  const qualifier = new RegExp(String.raw`\b(?:${['self', 'Self', ...swiftTypes(code)].map(escape).join('|')})\.(?=[a-z_])`, 'gu')
   const functions = swiftFunctions(code).map(original => ({
     ...original,
-    body: original.body.replaceAll(/\b(?:self|[A-Z]\w*)\.(?=[a-z_])/gu, match => ' '.repeat(match.length)),
+    body: original.body.replaceAll(qualifier, match => ' '.repeat(match.length)),
     original,
   }))
   const roots = functions.filter(({original}) => swiftTestCases([original]).length)

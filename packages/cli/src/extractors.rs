@@ -117,32 +117,27 @@ fn built_in(definition: &Value) -> Option<&str> {
 /// `this` executable, which knows the flag: another `projections`, such as an older release, is left as written.
 pub fn mark_warned(argv: &mut Vec<String>, this: &Path) {
     let command: Vec<&str> = argv.iter().map(String::as_str).collect();
-    if let Some((at, id)) = entrypoint(&command)
+    if let Some((_, id)) = entrypoint(&command)
         && deprecation(id).is_some()
         && !command.contains(&WARNED)
         && is_this(command[0], this)
     {
-        argv.insert(at + 1, WARNED.into());
+        // Last, as [`command`] adds it: what reports a run reads the ID where the command wrote it.
+        argv.push(WARNED.into());
     }
 }
 
-/// Whether `program`, a path or a name found on `PATH`, is the executable at `this`.
+/// Whether `program`, a path or a name found on `PATH` (with Windows' executable extensions), is the executable at
+/// `this`.
 fn is_this(program: &str, this: &Path) -> bool {
-    let same = |path: &Path| {
-        path.canonicalize()
-            .ok()
-            .is_some_and(|path| this.canonicalize().ok().is_some_and(|this| path == this))
-    };
     let path = Path::new(program);
-    if path.components().count() > 1 {
-        return same(path);
-    }
-    std::env::var_os("PATH").is_some_and(|paths| {
-        std::env::split_paths(&paths)
-            .map(|directory| directory.join(program))
-            .find(|candidate| candidate.is_file())
-            .is_some_and(|found| same(&found))
-    })
+    let found = if path.components().count() > 1 {
+        Some(path.to_path_buf())
+    } else {
+        crate::runtime::which(program)
+    };
+    let canonical = |path: &Path| path.canonicalize().ok();
+    found.is_some_and(|found| canonical(&found).is_some_and(|found| canonical(this) == Some(found)))
 }
 
 /// Says once per process, when `definition` runs a built-in whose extractor moved to its ecosystem's registry, that
@@ -248,7 +243,7 @@ mod tests {
         if let Some(id) = super::IDS.iter().find(|id| super::deprecation(id).is_some()) {
             assert_eq!(
                 marked(&[&own, "-C", "app", "__extract", id], &projections),
-                [own.as_str(), "-C", "app", "__extract", "--warned", id]
+                [own.as_str(), "-C", "app", "__extract", id, "--warned"]
             );
             assert_eq!(
                 marked(&[&own, "__extract", "--warned", id], &projections),

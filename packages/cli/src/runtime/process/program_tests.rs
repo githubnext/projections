@@ -570,3 +570,15 @@ fn the_path_searched_and_kept_is_the_one_the_child_sees() {
     let only = BTreeMap::from([("Path".to_owned(), path(&[&last]).to_string_lossy().into_owned())]);
     assert_eq!(probe_path_on(&only, &[], false), [("PATH".to_owned(), String::new())]);
 }
+
+#[test]
+fn a_program_only_in_the_repository_with_relative_directories_skipped_says_both() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = fs::canonicalize(scratch.path()).unwrap().join("repository");
+    file(&repository.join("bin"), "tool.exe");
+    let searched = path(&[&repository.join("bin"), Path::new("relative")]);
+    let error = located_on("tool", Some(&searched), Finding::Untrusted(&[&repository]), true).unwrap_err();
+    let said = error.to_string();
+    assert!(said.contains("only inside the examined repository"), "{said}");
+    assert!(said.contains("relative directories were skipped"), "{said}");
+}

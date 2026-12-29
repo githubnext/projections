@@ -114,8 +114,11 @@ fn located_on(program: &str, path: Option<&std::ffi::OsStr>, finding: Finding<'_
     let excluded_only = matches!(finding, Finding::Untrusted(_)) && search(program, path, windows, Some(&[])).is_some();
     let relative = std::env::split_paths(path).any(|directory| !directory.is_absolute());
     let message = match (excluded_only, relative) {
-        (true, _) => format!(
+        (true, false) => format!(
             "{program} is on PATH only inside the examined repository or the directory it runs in, which the runner never starts a program from without --trust: install it elsewhere on PATH"
+        ),
+        (true, true) => format!(
+            "{program} is on PATH only inside the examined repository or the directory it runs in, which the runner never starts a program from without --trust, and its relative directories were skipped: install it elsewhere on PATH, or name the directory by its absolute path"
         ),
         (false, true) => format!(
             "{program} isn't on PATH outside its relative directories, which the runner never searches: name the directory by its absolute path"

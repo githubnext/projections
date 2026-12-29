@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from projections_python._toml import TomlError, loads
-from projections_python.api.interpreter import InterpreterError, _checkouts, _config_value, _split_path, resolve
+from projections_python.api.interpreter import InterpreterError, _absolute, _checkouts, _config_value, _split_path, resolve
 from projections_python.api.requires import Requirement, declared, oldest, unmet
 
 
@@ -154,6 +154,16 @@ class InterpreterTest(unittest.TestCase):
             ["C:\\Windows", "C:\\Program Files\\Python", "D:\\a;b", ""],
         )
         self.assertEqual(_split_path('/usr/bin:"/opt/x"', False), ["/usr/bin", '"/opt/x"'])
+
+    def test_an_absolute_directory_is_one_rust_takes_for_absolute(self):
+        self.assertTrue(_absolute("C:\\Tools", True))
+        self.assertTrue(_absolute("\\\\server\\share\\Tools", True))
+        # Relative to the current drive, or to the drive's current directory: not absolute.
+        self.assertFalse(_absolute("\\Tools", True))
+        self.assertFalse(_absolute("C:Tools", True))
+        self.assertFalse(_absolute("tools", True))
+        self.assertTrue(_absolute("/usr/bin", False))
+        self.assertFalse(_absolute("bin", False))
 
     def test_a_relative_path_entry_is_passed_over_and_an_absolute_one_after_it_found(self):
         with tempfile.TemporaryDirectory() as scratch:

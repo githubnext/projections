@@ -8,7 +8,7 @@ symlinks, before it runs, and one inside the repository is passed over or refuse
 from __future__ import annotations
 
 import os
-from pathlib import PurePath
+from pathlib import PurePath, PurePosixPath, PureWindowsPath
 
 
 class InterpreterError(Exception):
@@ -158,10 +158,17 @@ def _on_path(program: str, path: str | None) -> list[str]:
     return [
         candidate
         for directory in _split_path(path, os.name == "nt")
-        if os.path.isabs(directory)
+        if _absolute(directory, os.name == "nt")
         for candidate in (os.path.join(directory, name) for name in names)
         if os.path.isfile(candidate)
     ]
+
+
+def _absolute(directory: str, windows: bool) -> bool:
+    """Whether `directory` is absolute as Rust's `Path::is_absolute` reads it: on Windows, with a drive and a root
+    (`C:\\Tools`), never one relative to the current drive (`\\Tools`), which `os.path.isabs` takes for absolute before
+    Python 3.13."""
+    return (PureWindowsPath(directory) if windows else PurePosixPath(directory)).is_absolute()
 
 
 def _split_path(path: str, windows: bool) -> list[str]:

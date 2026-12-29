@@ -369,11 +369,13 @@ try {
       path.join(repo, '.github/projections/rails/projection.json'),
       JSON.stringify({id: 'rails', renderer: 'database', extractor: 'rails-schema', inputs: {schema: 'rails/db/structure.sql'}}),
     )
-    commit('Rails')
-    const rails = json(['show', '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    const rails = commit('Rails')
+    // The commit, not the working tree, so the program reads it from Git objects through the embedded SDK.
+    const schema = json(['show', rails, '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    assert.equal(schema.provenance.execution.source, 'local-git-objects')
     assert.ok(
-      rails.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
-      JSON.stringify(rails.extraction.entities),
+      schema.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
+      JSON.stringify(schema.extraction.entities),
     )
     const helpers = await cached()
     for (const name of ['ruby-extractors/cmd/rails-schema/main.rb', 'ruby-sdk/githubnext/projections.rb']) {

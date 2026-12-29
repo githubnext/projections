@@ -1,6 +1,16 @@
 // SDK-wide constants: named sizes, thresholds, limits and timings (docs/maintainers/linting.md#rules-of-our-own), grouped
 // by the module that uses them.
-import {maxRendererNests, maxRendererPaceStepMs, minRendererPaceStepMs} from '@githubnext/projections-schemas'
+import {
+  maxCatalogEntries,
+  maxCatalogKeyLength,
+  maxCatalogNounWordLength,
+  maxCatalogTextLength,
+  maxGrammarNameLength,
+  maxGrammarNames,
+  maxRendererNests,
+  maxRendererPaceStepMs,
+  minRendererPaceStepMs,
+} from '@githubnext/projections-schemas'
 
 /** Steps per CSS pixel that coordinates and sizes a renderer reports are rounded to: hundredths of a pixel. */
 export const pixelSteps = 100
@@ -228,16 +238,17 @@ export const rendererLimits = {
  * owner (a frame's chain is usually two or three with English, and room is kept for a long tag's whole chain,
  * `de-Latn-DE-1996`, `de-Latn-DE`, `de-Latn`, `de`, `en`, with some to spare), the most entries one catalog has, the longest key (a JSON
  * Pointer into a definition, or a message ID) and text, one noun form's length (as a summary noun's), the longest name
- * of a case, variant, gender or trait, and the most cases, variants or traits one noun has.
+ * of a case, variant, gender or trait, and the most cases, variants or traits one noun has: a definition's catalog
+ * files' own bounds (the schemas' `maxCatalogEntries` and its siblings), so a frame keeps every entry a valid file has.
  */
 export const frameMessageLimits = {
   locales: 8,
-  entries: 1024,
-  key: 512,
-  text: 2000,
-  nounWord: rendererLimits.summaryNoun,
-  grammarName: 32,
-  grammarNames: 16,
+  entries: maxCatalogEntries,
+  key: maxCatalogKeyLength,
+  text: maxCatalogTextLength,
+  nounWord: maxCatalogNounWordLength,
+  grammarName: maxGrammarNameLength,
+  grammarNames: maxGrammarNames,
 }
 
 // schedule.ts

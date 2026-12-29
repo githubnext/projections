@@ -524,6 +524,13 @@
       },
       {
         "fileMatch": [
+          ".github/projections/*/messages/*.json",
+          ".projections/*/messages/*.json"
+        ],
+        "url": "./dist/schemas/definition-catalog/v0.json"
+      },
+      {
+        "fileMatch": [
           ".github/projections/environment.json",
           ".projections/environment.json"
         ],

@@ -412,7 +412,9 @@ fn patterns(items: &[String]) -> Option<GlobSet> {
         } else if item.is_empty() {
             "**/*".to_owned()
         } else {
-            format!("{item}/**/*")
+            // A directory that nests too deep is the path it names, and still holds everything under it.
+            let directory = projections_extractor_sdk::runner_globs::or_literal(item).ok()?;
+            format!("{}/**/*", directory.glob())
         };
         set.add(projections_extractor_sdk::runner_globs::or_literal(&pattern).ok()?);
     }
@@ -491,6 +493,15 @@ mod tests {
         let set = patterns(&[past.clone(), "src/**/*".to_owned()]).unwrap();
         let matched = ["a.ts", past.as_str(), "src/c.ts"].map(|path| set.is_match(path));
         assert_eq!(matched, [false, true, true]);
+        // A directory entry that nests too deep still holds the files under the path it names.
+        let directory = format!(
+            "{}x{}",
+            "{a/".repeat(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH + 1),
+            "}".repeat(projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH + 1)
+        );
+        let set = patterns(std::slice::from_ref(&directory)).unwrap();
+        let matched = [format!("{directory}/child.ts"), "a/x/child.ts".to_owned()].map(|path| set.is_match(path));
+        assert_eq!(matched, [true, false]);
     }
 
     #[test]

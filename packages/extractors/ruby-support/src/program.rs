@@ -12,7 +12,7 @@ mod interpreter;
 pub use interpreter::LAUNCHER;
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
+use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
 use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
@@ -40,6 +40,9 @@ const GIT_OBJECTS: &str = "git-objects";
 /// (`docs/contracts/extractor-environment.md`): the program, which lists and reads them with `git`, gets them too, as
 /// the Rust SDK's reader in this process has them.
 const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
+
+/// The Git the Ruby SDK runs by name to read a commit from Git objects: on Windows `git.exe` alone, never a batch file.
+const GIT: &str = if cfg!(windows) { "git.exe" } else { "git" };
 
 /// The options a program runs with: `RUBYOPT` and the gems Ruby loads for itself (`did_you_mean`, `error_highlight`,
 /// `syntax_suggest`) off, and its standard streams and source UTF-8. RubyGems stays on, for the standard library's
@@ -94,7 +97,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .dir(&scratch.0)
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
-        .envs(environment(cx)?)
+        .envs(program_environment(cx)?)
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, error))?;
@@ -159,6 +162,45 @@ fn environment(cx: &Context) -> Result<std::collections::BTreeMap<String, String
     let mut environment = cx.environment(&names);
     environment.retain(|name, _| !SCRUBBED.iter().any(|scrubbed| scrubbed.eq_ignore_ascii_case(name)));
     Ok(environment)
+}
+
+/// The environment the program runs with: [`environment`]'s, but with a `PATH` of only the directory of [`GIT`], which
+/// the Ruby SDK runs by name to read a commit from Git objects, found outside the examined repository
+/// ([`git_directory`]); an empty one when there is none, which fails a read of Git objects. On Windows, `PATHEXT` names
+/// `.exe` alone.
+fn program_environment(cx: &Context) -> Result<std::collections::BTreeMap<String, String>> {
+    let mut environment = environment(cx)?;
+    // Windows spells it `Path`, as it was received: one `PATH`, which the lookup here reads.
+    let name = environment.keys().find(|name| name.eq_ignore_ascii_case("PATH")).cloned();
+    let path = name.and_then(|name| environment.remove(&name));
+    let directory = git_directory(cx, path.as_deref());
+    if cx.mode() == GIT_OBJECTS && directory.is_none() {
+        return Err(fail(
+            "Reading a commit from Git objects needs git on PATH, outside the repository: install Git",
+            Some(Diagnostic::new(format!(
+                "The Ruby built-ins read a commit from Git objects with `{GIT}`, which isn't on PATH outside the repository"
+            ))),
+        ));
+    }
+    let searched = directory
+        .map(|directory| directory.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    environment.insert("PATH".into(), searched);
+    if cfg!(windows) {
+        environment.retain(|name, _| !name.eq_ignore_ascii_case("PATHEXT"));
+        environment.insert("PATHEXT".into(), ".EXE".into());
+    }
+    Ok(environment)
+}
+
+/// The directory of the first [`GIT`] on `path` that the examined repository doesn't hold, found as an extractor finds
+/// the Git it reads a revision with ([`programs::search`]): never from a relative directory, nor in, or linking into, a
+/// directory of the repository.
+fn git_directory(cx: &Context, path: Option<&str>) -> Option<PathBuf> {
+    let repositories = interpreter::repositories(cx);
+    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
+    programs::search(GIT, std::ffi::OsStr::new(path.unwrap_or_default()), cfg!(windows), Some(&excluded))
+        .and_then(|file| file.parent().map(Path::to_path_buf))
 }
 
 /// `program`'s `main.rb` and the directories it requires from, first on its load path: the SDK's, then each library's.

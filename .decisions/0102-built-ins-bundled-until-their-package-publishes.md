@@ -58,6 +58,9 @@ paths:
   - "packages/extractors/php-runtime/**"
   - "packages/extractors/sdk-php/cmd/**"
   - "packages/extractors/sdk-php/php-api/**"
+  - "packages/extractors/laravel-schema/**"
+  - "packages/extractors/laravel-routes/**"
+  - "packages/extractors/sdk-php/laravel/**"
   - "packages/extractors/swift-public-api/**"
   - "packages/extractors/swift-api/**"
   - "packages/extractors/swift-runtime/**"
@@ -143,9 +146,11 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     reader `githubnext_projections_elixir` (`Projections.Elixir`); hex.pm;
     Elixir 1.16 or newer on Erlang/OTP 25 or newer, which compiles the embedded
     sources in memory; `helpers/elixir-extractors`.
-  - **PHP**: `php-public-api`; `githubnext/projections-php-api`
-    (`GitHubNext\Projections\PhpApi`); Packagist; PHP 8.3 or newer, run without
-    php.ini (`php -n`); `helpers/php-extractors`.
+  - **PHP**: `php-public-api`, `laravel-schema` and `laravel-routes`;
+    `githubnext/projections-php-api` (`GitHubNext\Projections\PhpApi`) and
+    `githubnext/projections-laravel` (`GitHubNext\Projections\Laravel`);
+    Packagist; PHP 8.3 or newer, run without php.ini (`php -n`);
+    `helpers/php-extractors`.
   - **Swift**: `swift-public-api`; `projections-swift-api`
     (`ProjectionsSwiftAPI`); its mirror, `githubnext/projections-swift-api`;
     Swift 6.4 or newer on `PATH`, with which the bridge builds the program into

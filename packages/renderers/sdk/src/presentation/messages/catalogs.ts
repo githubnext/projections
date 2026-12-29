@@ -47,14 +47,24 @@ export function localeChain(locale: string | undefined): string[] {
   return [...new Set([...chain, nounLocale])]
 }
 
-/** `catalogs` with each locale's key canonical, so `pt-br` finds `pt-BR`; a key that isn't a BCP 47 tag is left out. */
+/** One catalog under the locale it is keyed by: its full canonical tag, extensions included (`en-u-nu-arab`). */
+interface TaggedCatalog<T> {
+  tag: string
+  catalog: Readonly<Record<string, T>>
+}
+
+/**
+ * `catalogs` by each key's canonical base locale, so `pt-br` finds `pt-BR` and `en-u-nu-arab` finds `en`, each keeping
+ * its full canonical tag, which a message found in it is formatted in (its numbering system included); in the order
+ * given. A key that isn't a BCP 47 tag is left out.
+ */
 function byCanonicalLocale<T>(
   catalogs: Readonly<Record<string, Readonly<Record<string, T>>>>,
-): ReadonlyMap<string, Readonly<Record<string, T>>> {
-  const found = new Map<string, Readonly<Record<string, T>>>()
+): ReadonlyMap<string, readonly TaggedCatalog<T>[]> {
+  const found = new Map<string, TaggedCatalog<T>[]>()
   for (const [key, catalog] of Object.entries(catalogs)) {
-    const tag = canonical(key)
-    if (tag !== undefined) found.set(tag, {...found.get(tag), ...catalog})
+    const base = canonical(key)
+    if (base !== undefined) found.set(base, [...(found.get(base) ?? []), {tag: new Intl.Locale(key).toString(), catalog}])
   }
   return found
 }
@@ -70,8 +80,10 @@ export function messageResolver(chain: readonly string[], owners: readonly Messa
   return id => {
     for (const locale of chain) {
       for (const layer of layers) {
-        const source = layer.get(locale)?.[id]
-        if (typeof source === 'string') return {source, locale}
+        for (const {tag, catalog} of layer.get(locale) ?? []) {
+          const source = Object.hasOwn(catalog, id) ? catalog[id] : undefined
+          if (typeof source === 'string') return {source, locale: tag}
+        }
       }
     }
     return undefined
@@ -97,10 +109,10 @@ export function entryFinder<C>(
   const layer = byCanonicalLocale(catalogs)
   return <T extends C>(key: string, accepts: (entry: C) => entry is T) => {
     for (const locale of chain) {
-      const catalog = layer.get(locale)
-      if (!catalog || !Object.hasOwn(catalog, key)) continue
-      const entry = catalog[key]
-      if (entry !== undefined && accepts(entry)) return {entry, locale}
+      for (const {tag, catalog} of layer.get(locale) ?? []) {
+        const entry = Object.hasOwn(catalog, key) ? catalog[key] : undefined
+        if (entry !== undefined && accepts(entry)) return {entry, locale: tag}
+      }
     }
     return undefined
   }

@@ -44,3 +44,10 @@ test('an English message a Japanese viewer falls back to is formatted with Engli
   const task = {singular: 'zadanie', plural: 'zadania', locale: 'pl'}
   assert.equal(formatMessage('{$noun :kit:noun count=$count}', 'en', {count: 1, noun: task}), 'zadanie')
 })
+
+test('a catalog keyed with extensions is found by its base locale and formats in its own, its numbering system included', () => {
+  const resolve = messageResolver(localeChain('en'), [{'en-u-nu-arab': {count: '{$count :integer} items'}}])
+  const found = resolve('count')
+  assert.equal(found.locale, 'en-u-nu-arab')
+  assert.equal(formatMessage(found.source, found.locale, {count: 1234}), '\u0661\u066c\u0662\u0663\u0664 items')
+})

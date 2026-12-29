@@ -464,6 +464,20 @@ pub fn link_free(id: &str) -> &'static [&'static str] {
         .map_or(&[], |(_, systems)| systems)
 }
 
+/// The built-ins that build their program with a runtime on the machine, and the variables that say where that
+/// runtime's own parts are, which the runner passes to them from its own environment without a grant: Swift's Windows
+/// installer sets `SDKROOT`, without which the machine's Swift can't find its SDK.
+const MACHINE_VARIABLES: &[(&str, &[&str])] = &[("swift-public-api", &[projections_extractor_swift_runtime::SDK_ROOT])];
+
+/// The variables of the machine's runtime the built-in extractor `id` receives from the runner's environment
+/// ([`MACHINE_VARIABLES`]' entry); none for any other.
+pub fn machine_variables(id: &str) -> &'static [&'static str] {
+    MACHINE_VARIABLES
+        .iter()
+        .find(|(listed, _)| *listed == id)
+        .map_or(&[], |(_, names)| names)
+}
+
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
 /// exists: the one it declares, or `environmental` when a `pure` extractor's
 /// inputs make it run a tool, whose output depends on the toolchain.

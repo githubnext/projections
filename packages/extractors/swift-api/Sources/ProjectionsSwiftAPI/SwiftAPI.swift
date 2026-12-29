@@ -254,8 +254,8 @@ extension SwiftAPI {
         public var relationships: [JSONValue] = []
         /// More metadata of the extraction, beside its ecosystem.
         public var metadata = JSONObject()
-        /// Runs a tool for the graphs stage and returns its stdout: in the runner's supervision, unless a test stands in
-        /// for it.
+        /// Runs a tool for the graphs stage and returns its stdout, its stderr written to the run's log: in the runner's
+        /// supervision, unless a test stands in for it.
         var tools: (ToolCommand) throws -> String
         /// Writes a line to the run's log.
         var log: (String) -> Void = { Extractor.log($0) }
@@ -263,7 +263,15 @@ extension SwiftAPI {
         /// What stages start from for the revision `request` examines.
         public init(request: Request) {
             self.request = request
-            tools = { try request.run($0).standardOutput }
+            tools = { command in
+                let output = try request.run(command)
+                // What a tool that succeeds writes to stderr, such as the compiler's and the manifest's warnings.
+                let written = output.standardError
+                if !written.isEmpty {
+                    Extractor.log(written.hasSuffix("\n") ? String(written.dropLast()) : written)
+                }
+                return output.standardOutput
+            }
         }
     }
 }

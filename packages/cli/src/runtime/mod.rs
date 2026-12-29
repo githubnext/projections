@@ -598,6 +598,16 @@ impl Runner {
         Ok(environment)
     }
 
+    /// Adds this process's values of the variables the built-in `id` needs of the machine's runtime
+    /// ([`projections_extractor_catalog::machine_variables`]) to `environment`, unless it has them already.
+    pub fn add_machine_variables(id: &str, environment: &mut BTreeMap<String, String>) {
+        for name in projections_extractor_catalog::machine_variables(id) {
+            if let Ok(value) = std::env::var(name) {
+                environment.entry((*name).to_owned()).or_insert(value);
+            }
+        }
+    }
+
     /// Adds this process's values of [`GIT_INSTALLATION`] to `environment`,
     /// for a process that runs Git. They come from this process, as `PATH`
     /// does, because they belong to the Git that `PATH` finds.

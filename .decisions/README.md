@@ -87,6 +87,17 @@ Every change must uphold these. CI, lint or a test enforces most of them.
   read shell text that a repository file contains, such as a Containerfile's
   `RUN` lines, as data to extract, provided it never runs that text and redacts
   what it puts in the extraction. ([0055](0055-shell-text-as-data.md))
+- Every extractor SDK and built-in resolves a path a definition declares in the
+  same way. The path is resolved from the project lexically, without asking the
+  file system, with `/` and `\` both as separators and `.` and `..` as steps. It
+  may leave the project but never the repository: an absolute path, or one whose
+  `..` steps climb above the repository's root, is an input error. It is never
+  read through a symlink or junction at any component, either by opening each
+  component relative to the directory before it
+  ([0073](0073-reads-open-relative-to-each-directory.md)) or by reading the
+  runner's copy with no links in it
+  ([0072](0072-runner-gives-a-link-free-copy.md)).
+  ([0112](0112-declared-paths-stay-in-the-repository.md))
 
 <!-- end generated: invariants -->
 

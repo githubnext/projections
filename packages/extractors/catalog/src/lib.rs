@@ -451,11 +451,15 @@ pub fn packages(id: &str) -> Packages {
 /// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
 /// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`). One in TypeScript reads
 /// one on Windows, where Node can't open a file relative to its folder, so a junction swapped in during a read couldn't
-/// otherwise be ruled out. One in Java reads one on macOS and Windows, where the Java SDK reads without following links
-/// only from Java 22, and the machine's Java may be 17 to 21. Each entry also says, given the definition's inputs,
-/// whether its runtime reads the revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
+/// otherwise be ruled out. A built-in in Elixir reads one on every operating system, since Erlang can't open a file
+/// without following a link at some component of its path (`packages/extractors/sdk-elixir/README.md`). One in Java
+/// reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
+/// machine's Java may be 17 to 21. Each entry also says, given the definition's inputs, whether its runtime reads the
+/// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
 const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
     ("nestjs-routes", &["windows"], always),
+    (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"], always),
+    (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
     (
         projections_extractor_jpa_schema::ID,
         &["macos", "windows"],

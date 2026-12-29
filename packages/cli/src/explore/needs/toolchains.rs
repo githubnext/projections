@@ -30,7 +30,7 @@ fn of(root: &Path, project: &Path, files: &[String], definition: &Value, variabl
     found.extend(python::need(root, project, definition));
     found.extend(go::need(root, project, definition));
     found.extend(java::need(root, project, files, definition));
-    found.extend(crate::doctor::programs::missing(project, definition, variable));
+    found.extend(crate::doctor::programs::missing(root, project, definition, variable));
     // rustup reads the pin from where Cargo runs: the manifest's directory, or above it.
     let manifest = definition["inputs"]["manifestPath"]
         .as_str()

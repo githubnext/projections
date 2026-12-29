@@ -1008,6 +1008,21 @@ test('the Python distributions are named as PEP 440 spells the release, and the 
   )
 })
 
+test('the Python distributions are built from the files Git tracks, less any deleted but not yet staged', async t => {
+  const {trackedFiles} = await import('../../extractors/sdk-python/scripts/release-asset.mjs')
+  const repository = await mkdtemp(path.join(tmpdir(), 'projections-python-tracked-'))
+  t.after(() => rm(repository, {recursive: true, force: true}))
+  await mkdir(path.join(repository, 'dist/pkg'), {recursive: true})
+  for (const file of ['pyproject.toml', 'pkg/__init__.py', 'pkg/unused.py', 'untracked.py']) {
+    await writeFile(path.join(repository, 'dist', file), '')
+  }
+  const git = (...args) => spawnSync('git', args, {cwd: repository, encoding: 'utf8'})
+  git('init', '-q')
+  git('add', 'dist/pyproject.toml', 'dist/pkg')
+  await rm(path.join(repository, 'dist/pkg/unused.py'))
+  assert.deepEqual(trackedFiles('dist', repository), ['pkg/__init__.py', 'pyproject.toml'])
+})
+
 test('PyPI publishing is inert until configured, needs a protected environment, and publishes only the attested release assets', async t => {
   const pypi = await workflow('publish-pypi.yml')
   assert.deepEqual(pypi.permissions, {})

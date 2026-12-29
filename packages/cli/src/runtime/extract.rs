@@ -213,7 +213,9 @@ impl Runner {
                         argv[0] = placement.cwd.join(&resolved).to_string_lossy().into_owned();
                     }
                 }
-                extractors::mark_warned(&mut argv);
+                if self.isolation.is_none() {
+                    extractors::mark_warned(&mut argv, &self.executable()?);
+                }
                 argv
             }
         })

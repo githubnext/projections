@@ -112,16 +112,37 @@ fn built_in(definition: &Value) -> Option<&str> {
     entrypoint(&command).map(|(_, id)| id)
 }
 
-/// Tells a command that runs a deprecated built-in through the entrypoint that the runner said it's deprecated
-/// ([`warn_deprecated`]), so a failure that replays its stderr doesn't say it twice.
-pub fn mark_warned(argv: &mut Vec<String>) {
+/// Tells a command that runs a deprecated built-in through this executable's entrypoint that the runner said it's
+/// deprecated ([`warn_deprecated`]), so a failure that replays its stderr doesn't say it twice. Only when its program is
+/// `this` executable, which knows the flag: another `projections`, such as an older release, is left as written.
+pub fn mark_warned(argv: &mut Vec<String>, this: &Path) {
     let command: Vec<&str> = argv.iter().map(String::as_str).collect();
     if let Some((at, id)) = entrypoint(&command)
         && deprecation(id).is_some()
         && !command.contains(&WARNED)
+        && is_this(command[0], this)
     {
         argv.insert(at + 1, WARNED.into());
     }
+}
+
+/// Whether `program`, a path or a name found on `PATH`, is the executable at `this`.
+fn is_this(program: &str, this: &Path) -> bool {
+    let same = |path: &Path| {
+        path.canonicalize()
+            .ok()
+            .is_some_and(|path| this.canonicalize().ok().is_some_and(|this| path == this))
+    };
+    let path = Path::new(program);
+    if path.components().count() > 1 {
+        return same(path);
+    }
+    std::env::var_os("PATH").is_some_and(|paths| {
+        std::env::split_paths(&paths)
+            .map(|directory| directory.join(program))
+            .find(|candidate| candidate.is_file())
+            .is_some_and(|found| same(&found))
+    })
 }
 
 /// Says once per process, when `definition` runs a built-in whose extractor moved to its ecosystem's registry, that
@@ -210,26 +231,35 @@ mod tests {
     }
 
     #[test]
-    fn the_runner_marks_an_entrypoint_command_for_a_deprecated_name_once() {
-        let marked = |command: &[&str]| {
+    fn the_runner_marks_an_entrypoint_command_for_a_deprecated_name_once_and_only_its_own() {
+        let this = std::env::current_exe().unwrap();
+        let program = this.to_string_lossy().into_owned();
+        let marked = |command: &[&str], this: &std::path::Path| {
             let mut argv: Vec<String> = command.iter().map(|argument| (*argument).to_owned()).collect();
-            super::mark_warned(&mut argv);
+            super::mark_warned(&mut argv, this);
             argv
         };
+        // Its program must be named `projections` to be the entrypoint at all; a test binary isn't, so one is made.
+        let directory = tempfile::tempdir().unwrap();
+        let projections = directory.path().join(if cfg!(windows) { "projections.exe" } else { "projections" });
+        std::fs::copy(&this, &projections).unwrap();
+        let own = projections.to_string_lossy().into_owned();
         // Any built-in the ledger lists; none while it lists none.
         if let Some(id) = super::IDS.iter().find(|id| super::deprecation(id).is_some()) {
             assert_eq!(
-                marked(&["projections", "-C", "app", "__extract", id]),
-                ["projections", "-C", "app", "__extract", "--warned", id]
+                marked(&[&own, "-C", "app", "__extract", id], &projections),
+                [own.as_str(), "-C", "app", "__extract", "--warned", id]
             );
             assert_eq!(
-                marked(&["projections", "__extract", "--warned", id]),
-                ["projections", "__extract", "--warned", id]
+                marked(&[&own, "__extract", "--warned", id], &projections),
+                [own.as_str(), "__extract", "--warned", id]
             );
+            // Another `projections`, such as an older release, may not know the flag.
+            assert_eq!(marked(&[&own, "__extract", id], &this), [own.as_str(), "__extract", id]);
         }
         assert_eq!(
-            marked(&["projections", "__extract", "workspace-dependencies"]),
-            ["projections", "__extract", "workspace-dependencies"]
+            marked(&[&program, "__extract", "workspace-dependencies"], &this),
+            [program.as_str(), "__extract", "workspace-dependencies"]
         );
     }
 }

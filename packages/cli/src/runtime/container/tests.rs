@@ -172,7 +172,8 @@ fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_i
             .any(|pair| pair == ["--tmpfs", crate::swift::CONTAINER_SCRATCH_MOUNT]),
         "{own:?}"
     );
-    // Nor does the host path the runner named for a package it can't mount, here one whose path has a comma.
+    // A package the runner gives that a mount can't name, here one whose path has a comma, fails the run unless the
+    // image names an SDK of its own; either way the host path never reaches the container.
     let comma = root.path().join("projections,swift");
     let injected = BTreeMap::from([(crate::swift::VARIABLE.to_owned(), comma.display().to_string())]);
     let unmounted = super::ContainerRun {
@@ -193,7 +194,9 @@ fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_i
         },
         ..unmounted
     };
-    for (run, image) in [(&unmounted, &image[..]), (&unmounted, &[]), (&granted, &image[..]), (&granted, &[])] {
+    let refused = super::create_argv("docker", "i", "n", &unmounted, super::paths(&unmounted).unwrap(), &[]).unwrap_err();
+    assert!(refused.to_string().contains(crate::cache::VARIABLE), "{refused}");
+    for (run, image) in [(&unmounted, &image[..]), (&granted, &image[..]), (&granted, &[])] {
         let created = super::create_argv("docker", "i", "n", run, super::paths(run).unwrap(), image).unwrap();
         assert!(!created.iter().any(|argument| argument.starts_with(&named)), "{created:?}");
     }

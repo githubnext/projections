@@ -4,7 +4,7 @@
 
 use std::{collections::BTreeMap, path::Path};
 
-use anyhow::{Context, Result, anyhow, ensure};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use serde_json::{Value, json};
 
 use super::{ProcessFailure, ProcessOutput, Runner};
@@ -276,10 +276,16 @@ fn create_argv(
     if crate::swift::runs_package(&argv) {
         create.extend(["--tmpfs".into(), crate::swift::CONTAINER_SCRATCH_MOUNT.into()]);
         let own = crate::swift::names_sdk(image_environment);
-        let mounted = swift.and_then(Path::to_str).filter(|package| !package.contains(','));
-        if let Some(package) = mounted
-            && !own
-        {
+        if let Some(package) = swift.filter(|_| !own) {
+            // A mount can't name a path with a comma: the run fails here, saying so, rather than without its SDK later.
+            let Some(package) = package.to_str().filter(|package| !package.contains(',')) else {
+                bail!(
+                    "The Swift extractor SDK's package is at {}, a path a container mount can't name (it has a comma); \
+                     set {} to a directory whose path has none",
+                    package.display(),
+                    crate::cache::VARIABLE
+                );
+            };
             create.extend([
                 "--mount".into(),
                 format!("type=bind,src={package},dst={},readonly", crate::swift::CONTAINER_DIRECTORY),

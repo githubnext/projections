@@ -58,5 +58,5 @@ revision's files there by path, which no link can redirect; run tools in
 operating system, and in `git-objects` mode, where nothing is on disk. The Java
 SDK's `Request.readBytes` and `Request.readText`, the PHP SDK's
 `Request::readBytes` and `Request::readText`, and the Swift SDK's
-`Request.readBytes(_:maxBytes:)` and `Request.readText(_:)` read from it when
+`Request.readBytes(_:maxBytes:)` and `Request.readText(_:)`, read from it when
 it's present ([the request](../contracts/extractors.md)).

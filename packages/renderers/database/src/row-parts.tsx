@@ -119,8 +119,14 @@ function ListChangeText({list, fits, wrap}: {list: ListChange; fits: boolean; wr
   const {text, fragments} = listChangeText(list)
   const wrapped = wrap('type', text, fits, 'value')
   const lines = listChangeLines(fragments, wrapped)
-  // Each item's last part, which the words after it follow when a line break splits it.
-  const lastParts = new Map(lines.flat().map(fragment => [fragment.item, fragment] as const))
+  // Each item's last marked part (not its sign or its punctuation), which the words after it follow when a line break
+  // splits it.
+  const lastParts = new Map(
+    lines
+      .flat()
+      .filter(marked)
+      .map(fragment => [fragment.item, fragment] as const),
+  )
   // Cut short (an item wider than a whole line), the list is whole in its tooltip, as `Breakable` text is.
   return (
     <code className="database-list-change" title={wrapCut(text, wrapped) ? text : undefined} {...changedValue} {...identifier}>
@@ -131,6 +137,11 @@ function ListChangeText({list, fits, wrap}: {list: ListChange; fits: boolean; wr
       ))}
     </code>
   )
+}
+
+/** Whether `fragment` is drawn as its item's mark (`fragmentNode`): a gained or lost item's text, not its sign or punctuation. */
+function marked(fragment: ListFragment): boolean {
+  return Boolean(fragment.change) && fragment.role !== 'punctuation' && fragment.role !== 'sign'
 }
 
 /** One fragment of a drawn list change: plain, or a gained or lost item's mark, which draws its sign (so the sign's own fragment draws nothing). */

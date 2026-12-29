@@ -83,4 +83,32 @@ class SubjectTest < Minitest::Test
     assert_equal ["table:/users"], extraction["entities"].map { |entity| entity["id"] }
     assert_equal "exports/./schema.json", extraction["metadata"]["snapshot"]
   end
+
+  # A nested project's schema whose foreign key's default column follows an irregular plural (`cactus`, `cacti`).
+  NESTED = {
+    "web/db/schema.rb" => "ActiveRecord::Schema[7.1].define(version: 1) do\n  create_table \"cacti\"\n  " \
+                          "create_table \"pots\" do |t|\n    t.bigint \"cactus_id\"\n  end\n  add_foreign_key \"pots\", \"cacti\"\nend\n",
+    "shared/inflections.rb" => "ActiveSupport::Inflector.inflections(:en) do |inflect|\n  inflect.irregular \"cactus\", \"cacti\"\nend\n"
+  }.freeze
+
+  def test_a_named_initializer_out_of_the_project_is_read
+    extraction = finished(NESTED, {"inflections" => "../shared/inflections.rb"}, {"project" => "web"})
+
+    assert_equal "../shared/inflections.rb", extraction["metadata"]["inflections"]
+    assert_nil extraction["missingInputs"]
+    assert_includes extraction["entities"].map { |entity| entity["id"] },
+                    "constraint:table%3A%2Fpots/foreign-key/%5B%22cactus_id%22%5D/table%3A%2Fcacti"
+  end
+
+  def test_a_named_initializer_the_revision_lacks_is_missing_and_one_out_of_the_repository_is_not_read
+    missing = finished(NESTED, {"inflections" => "../shared/missing.rb"}, {"project" => "web"})
+
+    assert_equal ["../shared/missing.rb"], missing["missingInputs"]
+    assert_nil missing["metadata"]["inflections"]
+    # As the Rust built-in, which read an initializer it can't check as not there, without recording it missing.
+    outside = finished(NESTED, {"inflections" => "../../inflections.rb"}, {"project" => "web"})
+
+    assert_nil outside["missingInputs"]
+    assert_nil outside["metadata"]["inflections"]
+  end
 end

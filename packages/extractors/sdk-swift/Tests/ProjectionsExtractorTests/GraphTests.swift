@@ -65,5 +65,8 @@ import Testing
                     builtIn: { builtIn }, extend: { Extraction(entities: builtIn.entities + [entity]) })
             }
         }
+        var present = builtIn
+        present.presence = Presence(rawValue: "typo")
+        #expect(throws: PreservationError.self) { try Preservation.compose(builtIn: { builtIn }, extend: { present }) }
     }
 }

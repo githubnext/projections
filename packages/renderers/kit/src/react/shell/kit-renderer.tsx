@@ -2,7 +2,7 @@ import {presentedEnvironment} from './environment.js'
 import {useCallback, useEffect, useMemo, useRef, type ComponentProps, type ComponentType, type KeyboardEvent, type ReactNode} from 'react'
 import {interactionCapabilities} from '@githubnext/projections-renderer-sdk/interactions'
 import {useRenderer} from '@githubnext/projections-renderer-sdk/react'
-import {localizedProjection, sideAbsent, subjectPresence, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
+import {sideAbsent, subjectPresence, type SummaryNouns} from '@githubnext/projections-renderer-sdk/presentation'
 import {AbsentDomain} from '../absent.js'
 import {NoChanges} from '../no-changes.js'
 import {RendererBoundary} from '../components.js'
@@ -14,6 +14,7 @@ import {isChanged} from '../../emphasis.js'
 import {declaredKindNoun, refinedNouns} from '../../summary.js'
 import {declaredFieldPhrase} from '../../field-phrases.js'
 import {useDocumentModel, useTimeline} from './document.js'
+import {useLocalizedProjection} from './definition-words.js'
 import {
   ContentAspect,
   ContentWidth,
@@ -145,7 +146,7 @@ export function KitRenderer({
   // A kind's declared words for the renderer's own text (a fold's `48 tables removed`), as the summary bar words its
   // count; none where neither the definition nor the renderer declares them (`kindCountText`).
   // The definition's own text in the frame's language, from the catalogs the host sends (`localizedProjection`).
-  const projection = useMemo(() => init && localizedProjection(init.projection, frameEnvironment), [init, frameEnvironment])
+  const projection = useLocalizedProjection(init?.projection, frameEnvironment)
   const definitionKinds = projection?.kinds
   const kindIcons = useMemo(
     () => new Map(Object.entries(definitionKinds ?? {}).flatMap(([kind, entry]) => (entry.icon ? [[kind, entry.icon] as const] : []))),

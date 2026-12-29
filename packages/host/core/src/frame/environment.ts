@@ -63,6 +63,12 @@ export function keptEnvironment(environment: RendererEnvironment): RendererEnvir
   }
 }
 
+/** The catalogs `init` brings over the environment's: its own, when they aren't the ones the last init brought (`last`). */
+export function broughtMessages(init: InitPayload, last: InitPayload['messages']): Pick<InitPayload, 'messages'> {
+  if (init.messages === undefined || init.messages === last) return {}
+  else return {messages: init.messages}
+}
+
 /**
  * The selection and hover a change of `selectable` sends, past the frame's gate: cleared as the view stops being
  * selectable, so nothing stays marked, and what the host holds replayed as it becomes selectable again.

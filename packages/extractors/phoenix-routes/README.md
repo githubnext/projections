@@ -163,7 +163,7 @@ end)
 {
   "id": "routes",
   "extractor": {
-    "command": ["mix", "run", "extract.exs"],
+    "command": ["elixir", "tools/routes/extract.exs"],
     "access": "files",
     "linkFree": ["linux", "macos", "windows"],
     "sources": ["tools/routes"]
@@ -172,10 +172,12 @@ end)
 }
 ```
 
-The [library's README](../sdk-elixir/phoenix/README.md) says how to add it to
-the script's Mix project, and describes the core (the `Evaluator`, the `Dsl` and
-what a macro uses: `expand`, `scope`, `route`, `resources`, `arguments`), the
-stages, and the complete example its extension conformance test runs.
+The script is `tools/routes/extract.exs`, which the machine's `elixir` runs from
+the project root. The [library's README](../sdk-elixir/phoenix/README.md) says
+how it installs the library, from a checkout of the release's tag and offline,
+and describes the core (the `Evaluator`, the `Dsl` and what a macro uses:
+`expand`, `scope`, `route`, `resources`, `arguments`), the stages, and the
+complete example its extension conformance test runs.
 
 ## Tests
 

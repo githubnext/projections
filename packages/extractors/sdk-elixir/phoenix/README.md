@@ -31,30 +31,45 @@ of Elixir source the Elixir built-ins share,
 [`githubnext_projections_elixir`](../elixir/README.md). None of them is on Hex
 yet: until they are, the CLI bundles all three to run the built-in
 ([0102](../../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
-and an extension adds them from this repository at the release of the
-Projections that runs it, overriding the paths by which this package names the
-other two:
+and an extension adds them from this repository, at the tag of the Projections
+release that runs it. The extension is one script that the machine's `elixir`
+runs from the project root. `Mix.install` gives it the library as a path
+dependency on a sparse checkout of that tag, so it needs no Mix project, and the
+extraction itself never reaches the network. Check the tag out once, outside the
+extraction (in CI, a setup step), and keep the checkout and Mix's cache out of
+Git:
 
-```elixir
-defp deps do
-  repository = "https://github.com/githubnext/projections.git"
-
-  [
-    {:githubnext_projections, git: repository, tag: "vVERSION", sparse: "packages/extractors/sdk-elixir", override: true},
-    {:githubnext_projections_elixir,
-     git: repository, tag: "vVERSION", sparse: "packages/extractors/sdk-elixir/elixir", override: true},
-    {:githubnext_projections_phoenix, git: repository, tag: "vVERSION", sparse: "packages/extractors/sdk-elixir/phoenix"}
-  ]
-end
+```sh
+git clone --depth 1 --branch vVERSION --filter=blob:none --sparse https://github.com/githubnext/projections.git tools/routes/projections
+git -C tools/routes/projections sparse-checkout set packages/extractors/sdk-elixir
+printf '/tools/routes/projections/\n/tools/routes/.mix/\n' >> .gitignore
 ```
 
-Its definition reads the revision's files from the runner's copy with no links
-in it, as every Elixir extractor does
+The script, `tools/routes/extract.exs`, starts by installing the library:
+
+```elixir
+# Mix keeps its home and the compiled dependencies beside the script, since the runner gives an extractor no HOME.
+System.put_env("MIX_HOME", Path.expand(".mix", __DIR__))
+System.put_env("MIX_INSTALL_DIR", Path.expand(".mix/installs", __DIR__))
+
+Mix.install([
+  {:githubnext_projections_phoenix, path: Path.expand("projections/packages/extractors/sdk-elixir/phoenix", __DIR__)}
+])
+```
+
+The library names the SDK and the reader by their paths beside it, so the one
+dependency brings all three. The first run compiles them into
+`tools/routes/.mix/installs`, and later runs reuse them. The definition runs the
+script and reads the revision's files from the runner's copy with no links in
+it, as every Elixir extractor does
 ([the SDK's README](../README.md#reading-the-revisions-files)):
 
 ```json
-"extractor": {"command": ["mix", "run", "extract.exs"], "access": "files", "linkFree": ["linux", "macos", "windows"], "sources": ["tools/routes"]}
+"extractor": {"command": ["elixir", "tools/routes/extract.exs"], "access": "files", "linkFree": ["linux", "macos", "windows"], "sources": ["tools/routes"]}
 ```
+
+On Windows, Elixir installs `elixir.bat`, which the runner doesn't yet find by
+its bare name: name `elixir.bat` in the command there.
 
 ## The core
 

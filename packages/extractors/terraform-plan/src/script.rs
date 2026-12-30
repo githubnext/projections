@@ -59,6 +59,8 @@ const RULES: GraphRules = GraphRules {
         "values",
         "source",
     ],
+    // Addresses, which have no namespace of their own: what a script adds is checked against the IDs drawn here.
+    drawn_ids: &[],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

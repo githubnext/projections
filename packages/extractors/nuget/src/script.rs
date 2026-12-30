@@ -50,6 +50,7 @@ const RULES: GraphRules = GraphRules {
     // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["name", "path", "framework", "version", "target", "type"],
+    drawn_ids: &["nuget-project:", "nuget-target:", "nuget-library:"],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

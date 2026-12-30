@@ -35,9 +35,20 @@ pub struct GraphRules {
     /// The names in an entity's `data` that stage writes from what it reads, which a script doesn't set.
     pub drawn_values: &'static [&'static str],
     /// The IDs that stage gives what it draws, in any revision: a prefix ending in `:` names a namespace
-    /// (`package:`), anything else one ID (`project-root`). What a script adds takes none of them as its ID or a
-    /// previous ID, so a comparison never matches it to an entity the built-in drew in another revision.
+    /// (`package:`), [`UNNAMESPACED`] every ID without one (a Terraform address), anything else one ID (`project-root`).
+    /// What a script adds takes none of them as its ID or a previous ID, so a comparison never matches it to an entity
+    /// the built-in drew in another revision.
     pub drawn_ids: &'static [&'static str],
+}
+
+/// In [`GraphRules::drawn_ids`], every ID that doesn't start with a namespace of its own: a name of letters, digits,
+/// `-` and `_`, then `:` (`team:`). An address (`aws_instance.web`, `/subscriptions/…`) never does.
+pub const UNNAMESPACED: &str = "*";
+
+/// Whether `id` starts with a namespace of its own ([`UNNAMESPACED`]).
+fn namespaced(id: &str) -> bool {
+    id.split_once(':')
+        .is_some_and(|(name, _)| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
 }
 
 /// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
@@ -51,8 +62,6 @@ pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
 /// What [`DrawnValues`] keeps.
 #[derive(Default)]
 struct Recorded {
-    /// The names in each entity's `data`, by the entity's ID.
-    names: BTreeMap<String, BTreeSet<String>>,
     /// Each entity's kind, by its ID.
     kinds: BTreeMap<String, String>,
     /// The names in the `data` of any entity of a kind, by the kind.
@@ -70,35 +79,28 @@ impl DrawnValues {
         for entity in entities {
             let Some(id) = entity["id"].as_str() else { continue };
             let kind = entity["kind"].as_str().unwrap_or_default().to_owned();
-            let names: BTreeSet<String> = entity["data"]
-                .as_object()
-                .map(|data| data.keys().cloned().collect())
-                .unwrap_or_default();
-            drawn.by_kind.entry(kind.clone()).or_default().extend(names.iter().cloned());
+            let names = entity["data"].as_object().into_iter().flat_map(|data| data.keys().cloned());
+            drawn.by_kind.entry(kind.clone()).or_default().extend(names);
             drawn.kinds.insert(id.to_owned(), kind);
-            drawn.names.insert(id.to_owned(), names);
         }
         *recorded = Some(drawn);
     }
 
     /// Whether the drawing stage drew the entity `id`, even if a script has since removed it.
     fn drew(&self, id: &str) -> bool {
-        self.0.borrow().as_ref().is_some_and(|recorded| recorded.names.contains_key(id))
+        self.0.borrow().as_ref().is_some_and(|recorded| recorded.kinds.contains_key(id))
     }
 
-    /// Whether the value `name` of the entity `id` is the drawing stage's: it wrote it there, or on another entity of
-    /// that kind it drew.
+    /// Whether the value `name` of the entity `id` is the drawing stage's: it wrote it on an entity of that kind it drew,
+    /// this one or another.
     fn holds(&self, id: &str, name: &str) -> bool {
         let recorded = self.0.borrow();
         let Some(recorded) = recorded.as_ref() else { return false };
-        let kind_has = || {
-            recorded
-                .kinds
-                .get(id)
-                .and_then(|kind| recorded.by_kind.get(kind))
-                .is_some_and(|names| names.contains(name))
-        };
-        recorded.names.get(id).is_some_and(|names| names.contains(name)) || kind_has()
+        recorded
+            .kinds
+            .get(id)
+            .and_then(|kind| recorded.by_kind.get(kind))
+            .is_some_and(|names| names.contains(name))
     }
 }
 
@@ -164,7 +166,9 @@ fn known<'e>(entities: &'e [Json], id: &str, noun: &str) -> anyhow::Result<&'e J
 /// Whether `id` is the drawing stage's: in one of its [`GraphRules::drawn_ids`], in any revision, or one it drew in this
 /// one, even if a script stage has removed it since.
 fn claimed(host: &GraphHost, id: &str) -> bool {
-    let named = |drawn: &&str| id.strip_prefix(*drawn).is_some_and(|rest| drawn.ends_with(':') || rest.is_empty());
+    let named = |drawn: &&str| {
+        (*drawn == UNNAMESPACED && !namespaced(id)) || id.strip_prefix(*drawn).is_some_and(|rest| drawn.ends_with(':') || rest.is_empty())
+    };
     host.rules.drawn_ids.iter().any(named) || host.recorded.is_some_and(|recorded| recorded.drew(id))
 }
 

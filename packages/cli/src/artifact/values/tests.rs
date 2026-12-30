@@ -153,6 +153,12 @@ fn a_new_extraction_records_its_built_ins_field_phrases_where_the_definition_dec
     for kind in ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] {
         assert_eq!(npm[kind], json!({"fields": requires}), "{kind}");
     }
+    // A definition that gives the built-in a script reads with the same words.
+    let scripted =
+        json!({"id": "x", "extractor": {"builtin": "workspace-dependencies", "script": "extract.star"}, "renderer": "dependencies"});
+    let scripted = crate::artifact::recorded_definition(&scripted)["presentation"].clone();
+    assert_eq!(scripted["kinds"], npm, "{scripted}");
+    assert!(scripted.get("noun").is_some(), "{scripted}");
     assert_eq!(
         recorded("go-dependencies", Value::Null),
         json!({"depends-on": {"fields": requires}})

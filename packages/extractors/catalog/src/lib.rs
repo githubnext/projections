@@ -5,7 +5,7 @@ use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
-pub use named::{builtin, scripted_definition};
+pub use named::{builtin, runs_tools, scripted_definition};
 pub use projections_extractor_sdk::{Program, Trust};
 pub use projections_extractor_starlark::Script;
 
@@ -327,10 +327,12 @@ pub fn default_definitions() -> Vec<Value> {
 }
 
 /// The default relevance hints of the built-in extractor a definition names, for its inputs: globs, relative to its
-/// project, naming the files whose changes may change what it shows. Empty for a custom extractor, and for a built-in
-/// any file may change. Soft: they never limit what an extractor reads.
+/// project, naming the files whose changes may change what it shows. Empty for a custom extractor, for a built-in
+/// any file may change, and for a scripted definition, whose script may read other files and is one itself. Soft:
+/// they never limit what an extractor reads.
 pub fn relevance(definition: &Value) -> Vec<String> {
     builtin(definition)
+        .filter(|_| !scripted_definition(definition))
         .and_then(find)
         .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
 }

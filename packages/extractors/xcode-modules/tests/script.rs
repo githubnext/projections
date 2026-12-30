@@ -121,6 +121,21 @@ def pin(context):
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("\"version\" is a value"), "{}", failed.message);
+
+    // Only a package has a location, and a script can't give a target one.
+    let failed = first(
+        r#"load("@projections/xcode", "xcode")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return xcode.defaults(options).after(xcode.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "target")[0]["id"], "location", "https://example.test/kit.git")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"location\" is a value"), "{}", failed.message);
 }
 
 #[test]

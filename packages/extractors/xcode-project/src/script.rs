@@ -46,8 +46,24 @@ const RULES: GraphRules = GraphRules {
     noun: "target or package",
     drawn_by: STAGE_GRAPH,
     drawn_from: "the projects and Package.resolved",
-    // What the pins say of a package, even where they say none (an unpinned dependency).
-    drawn_values: &["version", "revision", "branch", "resolved", "requirement", "transitive"],
+    // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
+    // them: a script never supplies one, even where the built-in drew none.
+    drawn_values: &[
+        "project",
+        "type",
+        "module",
+        "sdk",
+        "configuration",
+        "imports",
+        "source",
+        "location",
+        "requirement",
+        "transitive",
+        "version",
+        "revision",
+        "branch",
+        "resolved",
+    ],
 };
 
 /// The extraction `script` composes, of the Xcode projects the definition selects at the revision `cx` examines: as

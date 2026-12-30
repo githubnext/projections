@@ -124,14 +124,14 @@ test('a static view says so in the environment every pane is sent; an interactiv
 test("the definition's catalogs reach panes in the environment alone, so a kept init never brings back old ones", () => {
   const select = createRendererPayloads()
   const catalogs = {en: {'/title': 'Workflows'}}
-  const first = select(input({definitionCatalogs: catalogs}))
+  const first = select(input({options: options({definitionCatalogs: catalogs})}))
   assert.ok(first.environment.messages)
   assert.equal('messages' in first.init, false)
   // Replacing them, then switching to diff and back, sends the kept init again: it carries none to restore.
-  const replaced = select(input({definitionCatalogs: {en: {'/title': 'Pipelines'}}}))
+  const replaced = select(input({options: options({definitionCatalogs: {en: {'/title': 'Pipelines'}}})}))
   assert.equal(replaced.init, first.init)
   assert.equal(replaced.environment.messages.definition.en['/title'], 'Pipelines')
-  const diff = select(input({mode: 'diff', definitionCatalogs: {en: {'/title': 'Pipelines'}}}))
+  const diff = select(input({mode: 'diff', options: options({definitionCatalogs: {en: {'/title': 'Pipelines'}}})}))
   assert.equal('messages' in diff.init, false)
   assert.equal('messages' in diff.pairedInit, false)
 })

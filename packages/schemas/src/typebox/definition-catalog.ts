@@ -22,7 +22,8 @@ export const LocaleTag = define(
   'locale',
   Type.String({
     pattern:
-      '^(?!.*-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})-(?:[A-Za-z0-9]{4,8}-)*\\1(?:-|$))' +
+      // A variant said twice, looked for only before the first singleton: an extension or private use may repeat a subtag.
+      '^(?!(?:[A-Za-z0-9]{2,8}-)*([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})-(?:[A-Za-z0-9]{4,8}-)*\\1(?:-|$))' +
       '[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*' +
       '(-[0-9A-SU-WYZa-su-wyz](-[A-Za-z0-9]{2,8})+)*(-[Xx](-[A-Za-z0-9]{1,8})+)?$',
     description:

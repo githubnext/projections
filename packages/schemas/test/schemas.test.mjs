@@ -550,6 +550,8 @@ test("a definition's catalog words its text by JSON Pointer and its nouns with t
   assert.equal(recorded({'en-1996-1996': {'/title': 'Services'}}), false)
   assert.equal(recorded({'sl-rozaj-biske-rozaj': {'/title': 'Storitve'}}), false)
   assert.equal(recorded({'en-t-de': {'/title': 'Services'}}), false)
+  // An extension or a private use may repeat a subtag.
+  assert.equal(recorded({'en-x-hello-hello': {'/title': 'Services'}, 'en-a-hello-hello': {'/title': 'Services'}}), true)
 })
 
 test("a definition's graph metrics are structured options, without relaxing scalar controls", () => {

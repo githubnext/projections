@@ -25,11 +25,6 @@ export interface RendererPayloadsInput {
   highlighting: Highlighting
   theme: RendererTheme
   reducedMotion: boolean
-  /**
-   * The definition's catalogs (`options.definitionCatalogs`) as a snapshot compared by value, so a host that edits them
-   * in place still words the frame anew, and the summary bar reads the same snapshot.
-   */
-  definitionCatalogs: ProjectionOptions['definitionCatalogs']
 }
 
 /** What the stage sends its renderers (see `createRendererPayloads`). */
@@ -140,7 +135,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
     // A static diff gets no scrubbing progress. Turning highlighting off reaches it as one progress at 1 with no emphasis;
     // once that was sent, turning it back on sends full emphasis again.
     const diffHighlightingChanged = cell(false)
-    return ({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion, definitionCatalogs}) => {
+    return ({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion}) => {
       const {subject, projection} = options
       const comparing = subject.mode === 'comparison'
       const endpointHighlighting = comparing && highlighting !== 'off' ? 1 : 0
@@ -151,7 +146,7 @@ export function createRendererPayloads(): Selector<[RendererPayloadsInput], Rend
       const staticMedium = options.medium === 'static'
       // The viewer's locale, read once, so the environment and its catalogs are made again when it changes.
       const viewerLocale = locale()
-      const messages = messagesOf(definitionCatalogs, viewerLocale)
+      const messages = messagesOf(options.definitionCatalogs, viewerLocale)
       environment = {
         theme,
         reducedMotion,

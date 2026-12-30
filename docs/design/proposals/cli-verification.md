@@ -1,7 +1,8 @@
 # Proposal: names for what the CLI verifies
 
-Status: **proposed**. Nothing here is implemented. It precedes, and changes the
-first two open questions of, the
+Status: **proposed; its recommendation is decided** ([decided](#decided)).
+Nothing here is implemented. It precedes, and settles the first two open
+questions of, the
 [extractor testing proposal](https://github.com/githubnext/projections/blob/agorischek-extractor-testing-proposal/docs/design/proposals/extractor-testing.md)
 on its branch.
 
@@ -32,24 +33,28 @@ and command structure that say what each kind costs (part 2).
 
 ## Recommendation in brief
 
-Name each kind of verification by what it does, so the command says what it
-costs and whether it runs code:
+Name each kind of verification by what it does, and match the command to its
+files' names:
 
-| Command                | What it does                                                                                                                                             | Runs an extractor, a build or a browser? | Needs `--trust`?    | Takes               |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------- | ------------------- |
-| `projections check`    | Reads definitions, rules, comparators, their tests and supplied extractions, and judges them                                                             | Never                                    | Never               | About a second      |
-| `projections test`     | Runs extractors and renderers and observes what they produce: extractor tests, the working tree's extraction and its audits, renderer tests in a browser | Yes                                      | For repository code | Seconds to minutes  |
-| `projections enforce`  | Judges a revision's extraction by its structural rules (unchanged)                                                                                       | When it extracts                         | When it extracts    | As its extraction   |
-| `projections validate` | Validates a saved document (unchanged)                                                                                                                   | Never                                    | Never               | A tenth of a second |
-| `projections doctor`   | Diagnoses what this machine needs (unchanged)                                                                                                            | Probes toolchains only                   | Never               | Seconds             |
+| Command                                                              | What it does                                                                                                                                                                  | Runs test cases or code? | Needs `--trust`?                                                                                              | Takes                            |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------- | -------------------------------- |
+| `projections check`                                                  | Validates: definitions, rules files and comparator files, renderer manifests and bundles, a supplied extraction and its rules                                                 | Neither                  | Never                                                                                                         | About a second                   |
+| `projections test [comparators \| rules \| extractors \| renderers]` | Runs every `*.test.yaml` and everything that runs code: comparator and rule tests, the working tree's extraction and its audits, extractor tests, renderer tests in a browser | Yes                      | For repository code, a built-in's program or tool; without it, runs what needs none and lists what it skipped | Milliseconds per case to minutes |
+| `projections enforce`                                                | Judges a revision's extraction by its structural rules (unchanged)                                                                                                            | When it extracts         | When it extracts                                                                                              | As its extraction                |
+| `projections validate`                                               | Validates a saved document (unchanged)                                                                                                                                        | Neither                  | Never                                                                                                         | A tenth of a second              |
+| `projections doctor`                                                 | Diagnoses what this machine needs (unchanged)                                                                                                                                 | Probes toolchains only   | Never                                                                                                         | Seconds                          |
 
-`check` keeps its name and narrows to what never runs an extractor, a build or a
-browser, which is what the word promises. Everything that does moves to a new
-`projections test`. Extractor tests land in `projections test`. The narrowing is
-a behavior change, so it comes in three releases, and no gate turns green
-silently: first `test` arrives and `check` warns about each step that's moving;
-then a bare `check` fails, asking for `--static` or `--all` (today's whole run);
-last, a bare `check` means `--static`
+`check` keeps its name and narrows to validation, which is what the word
+promises: it runs no test cases, extractor, build or browser. A file named
+`*.test.yaml` is run by `projections test`, as `cargo test` runs a crate's tests
+while `cargo check` only checks that it compiles. Extractor tests land in
+`projections test extractors`. A team's pipeline is `projections check`, then
+`projections test --trust` (`check --static` during the migration). The
+narrowing is a behavior change, so it comes in three releases: first `test`
+arrives and `check` warns about each step that's moving; then a bare `check`
+fails, asking for `--static` or `--all` (today's whole run), so an unchanged
+script can't pass on less; last, a bare `check` means `--static`, and still
+names the tests it doesn't run
 ([0048](../../../.decisions/0048-deprecation-optional-before-1-0.md)).
 
 ## Settled decisions this touches
@@ -209,10 +214,11 @@ protocol rather than verifying anything.
    it.
 4. **"Test" already means cases with expected outcomes.** Comparator tests and
    rule tests run in a sandbox, in milliseconds, yet they're tests in the
-   ordinary sense, and VS Code's Testing view already lists them beside
-   `check`'s steps. The structural verification guide uses "test" for running
-   code and observing it; a comparator or rule test runs the team's own rules,
-   which are code of a kind, sandboxed.
+   ordinary sense: their files are `comparator.test.yaml` and `rules.test.yaml`,
+   their formats `projections.comparator-tests` and `projections.rule-tests`,
+   and VS Code's Testing view lists them as tests. The structural verification
+   guide uses "test" for running code and observing it; a comparator or rule
+   test runs the team's own rules, which are code of a kind, sandboxed.
 5. **This repository's own tooling already splits it this way.** `tools check`
    is lint, typecheck and format, with no builds or tests; `tools test` runs
    tests ([AGENTS.md](../../../AGENTS.md)). Cargo (`check`, `test`), Go (`vet`,
@@ -221,105 +227,162 @@ protocol rather than verifying anything.
 
 ## Part 2: names
 
+### Decided
+
+The owner chose option 1, with one change from the draft: anything whose file
+says "test" runs under `projections test`, even when it runs no program. In his
+words, "if we have like comparator dot test dot yaml or whatever I wouldn't
+expect the command to be called check when the file says test". So `check`
+validates and runs no test cases, and `test` runs every `*.test.yaml` and
+everything that runs code. That's Cargo's split: `cargo check` compiles and
+reports errors without running anything, and `cargo test` runs the crate's
+tests, its pure unit tests included. The options below are kept as considered,
+with option 1 as decided.
+
 ### What a name should tell
 
-- **Whether it runs code.** A command that never runs an extractor, a build or a
-  browser needs no `--trust`, and a team can run it on every save, in a
-  pre-commit hook or on a fork's pull request.
-- **Roughly what it costs.** About a second, seconds per extraction, or minutes
-  in a browser.
-- **What it judges.** Files, a revision's extraction, or a program's behavior.
+- **Whether it runs test cases or code.** `check` runs neither: it needs no
+  `--trust`, and a team can run it on every save, in a pre-commit hook or on a
+  fork's pull request. `test` runs cases, and code when it's trusted.
+- **What its files are called.** `comparator.test.yaml`, `rules.test.yaml` and
+  `extractor.test.yaml` hold tests, so `projections test` runs them. Their names
+  don't change.
+- **Roughly what it costs.** About a second for `check`; milliseconds per case
+  for comparator and rule tests; seconds per extraction; minutes in a browser.
 
 ### The kinds
 
 | Kind                  | Items                                                                                                                                                                                     | Verb today                                 | Cost                                        |
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------- |
-| Static                | Definitions, comparator files and their fixture tests (with coverage), rules files and their tests, renderer manifests and bundles' freshness, a supplied extraction and its rules        | `check`, `check --from`                    | About a second                              |
+| Validation            | Definitions; that rules files and comparator files are valid; renderer manifests, bundle freshness, a renderer package's SDK version, diff mode; a supplied extraction and its rules      | `check`, `check --from`                    | About a second                              |
 | Documents             | A saved extraction, comparison or scenarios document                                                                                                                                      | `validate`                                 | A tenth of a second                         |
+| Sandboxed test cases  | Comparator tests (fixture cases, with coverage and snapshots), rule tests                                                                                                                 | `check`                                    | Milliseconds per case                       |
 | Rules over a revision | Structural rules on a revision's extraction                                                                                                                                               | `enforce`, `show --all`, `check`'s `rules` | As the extraction, then milliseconds        |
 | Extractor runs        | The working tree's extraction and its audits (determinism, scope, own files, data churn), the comparison with `HEAD`, parity, comparator `{revision}` cases, the proposed extractor tests | `check`                                    | Seconds per extraction, several extractions |
 | Renderer runs         | A custom renderer's build, renderer checks over scenarios, images                                                                                                                         | `check`, `show`                            | Seconds to minutes                          |
 | Environment           | Toolchains, workspaces, a browser                                                                                                                                                         | `doctor`                                   | Seconds                                     |
 
-### Option 1, recommended: `check` for static, `test` for runs
+### Option 1, decided: `check` validates, `test` runs tests
 
-- **`projections check`** is the static kind and nothing else, for every
-  projection or those `-p` names: definitions, rules files and their tests,
-  comparator files and their fixture tests (`--update`, `--coverage`), renderer
-  manifests and bundle freshness. With `-p ID --from FILE`, it judges a supplied
-  extraction as the projection's, as today: identity, validity, declared inputs,
-  data churn and rules. It never runs an extractor, a build or a browser, and
-  takes no `--trust`: a stale custom renderer is reported, with the command that
-  builds it, and a comparator case of a revision is reported as moved to
-  `projections test`.
-- **`projections test [extractors | renderers]`** runs things and observes them.
+- **`projections check`** validates, for every projection or those `-p` names,
+  and runs no test cases: definitions; that rules files and comparator files
+  load and type-check, even when they have no tests; renderer manifests, bundle
+  freshness, a renderer package's SDK version and diff mode. With
+  `-p ID --from FILE`, it judges a supplied extraction as the projection's, as
+  today: identity, validity, declared inputs, data churn and rules. It never
+  runs an extractor, a build or a browser, and takes no `--trust`. A stale
+  custom renderer is reported with the command that builds it; a bundle a
+  declared build hasn't produced yet is reported as pending, not failed, so a
+  fresh checkout passes `check` and `test renderers` validates what it builds; a
+  missing committed bundle still fails. Validating rules and comparator files
+  without running their cases is new wiring: today that happens only on the way
+  to running tests or enforcing rules
+  ([`rules.rs`](../../../packages/cli/src/check/rules.rs),
+  [`comparator_tests/step.rs`](../../../packages/cli/src/comparator_tests/step.rs)).
+- **`projections test [comparators | rules | extractors | renderers]`** runs
+  every `*.test.yaml` and everything that runs code. With no kind, all of them.
+  - `comparators`: each `comparator.test.yaml`'s fixture cases, in the
+    comparator's sandbox, with `--coverage`. A `{revision}` case extracts its
+    revision, so it needs what that extraction needs.
+  - `rules`: each `rules.test.yaml`'s cases, in the rules interpreter, and the
+    check that every rule fires and has a conforming witness.
   - `extractors`: the working tree's extraction and the rules over it, the
     audits (determinism, scope, own files, data churn), the comparison with
-    `HEAD`, comparator `{revision}` cases, `--parity`, and the proposed
-    `extractor.test.yaml` cases.
+    `HEAD`, `--parity`, and the proposed `extractor.test.yaml` cases.
   - `renderers`: a custom renderer's build, then the renderer checks over the
     working tree, `HEAD` and `scenarios.json` (`--scenario`, `--only`,
     `--timeout`, the browser options), or over `--from FILE`. With
     `--no-browser`, only the build, so a broken build still fails where no
     browser runs, as it does in `check --no-render` and VS Code's Testing view
     today.
-  - With neither, both. It takes `--trust` and the execution options
-    (`--container-image`, `--workspace`, `--remote`, …).
-  - In a CI job, it examines only the checked-out commit and fixtures (0003): a
-    comparator case of another revision and `--parity` are local tools, which
-    `test` skips in CI with a note. The comparison with `HEAD` stays, since
-    `HEAD` is the commit checked out.
+  - **`--update`** rewrites snapshots, and only with a kind that has them named
+    (`test comparators --update`, and `test extractors --update` once extractor
+    tests exist), so it never writes files a person didn't ask about. Every file
+    it writes is listed.
+  - **Trust.** Trust belongs to each operation and what it needs, not to the
+    kind ([0098](../../../.decisions/0098-programs-need-trust-per-input.md)).
+    Without `--trust`, `test` runs what needs none: comparator fixture cases and
+    rule cases (sandboxed), a built-in extractor that only reads files, and a
+    built-in renderer on scenarios whose data needs no gated extraction. It
+    lists everything it skipped and why (a custom extractor, a built-in's
+    program or external tool such as Helm, a revision case whose extraction
+    needs trust, a scenario that depends on one), so a run without trust is
+    visibly partial. `--trust` lifts only the trust restriction; it doesn't
+    override CI's restriction below or a missing browser.
+  - **CI.** In a CI job, `test` examines only the checked-out commit and
+    fixtures (0003). Before any revision-backed case runs, it resolves the
+    revision to a commit and skips it, with a note, unless that's the commit
+    checked out; `--parity` is skipped the same way. `HEAD`, and any revision
+    that resolves to the checked-out commit, run in place, with what the job
+    built, as the Action's `--in-place` does. Where an option or the checkout's
+    state prevents that (container isolation runs on a read-only copy; a
+    checkout may lack what its preparation recorded), the report says which,
+    rather than quietly running on a copy. `check --all`, the compatibility mode
+    below, is a way to keep today's gate while migrating, not a way to
+    meet 0003.
+  - It takes `-p`, `--json` and the execution options (`--container-image`,
+    `--workspace`, `--remote`, …).
 - **`enforce`**, **`validate`**, **`doctor`** stay as they are. **`--png`**,
   which only draws, moves to `show`, which already draws images, with `--from`
   too.
+- **File names** don't change: `comparator.test.yaml`, `rules.test.yaml` and the
+  proposed `extractor.test.yaml`, with their formats
+  (`projections.comparator-tests`, `projections.rule-tests`).
+
+A team's pipeline is then `projections check`, then `projections test --trust`
+(`projections check --static` while the migration below is under way).
 
 Its tradeoffs:
 
-- For: each verb says what it costs and whether it runs code; `check` becomes
-  safe anywhere, needing no trust or browser; it matches the CLI's own tooling
-  and the ecosystems a team uses; extractor tests have an obvious home.
-- Against: what today's `check` does changes, which needs a careful
-  three-release migration; a team runs two commands in CI where it ran one;
-  "renderer checks" become tests run by `test`, a name to settle (open question
-  3).
+- For: the command matches its files' names, so a test file is run by `test`;
+  `check` is safe anywhere, needing no trust, browser or cases; it matches Cargo
+  and this repository's own `tools check` and `tools test`; extractor tests have
+  an obvious home beside comparator and rule tests.
+- Against: what today's `check` does changes, comparator and rule tests
+  included, which needs a careful three-release migration; a team runs two
+  commands where it ran one; comparator and rule tests, which take milliseconds,
+  sit in the same command as minutes of renderer tests, so the kinds
+  (`test comparators rules`) are the fast loop.
 
 ### Option 2: one `check`, tiered by flags
 
-`projections check` runs only the static kind by default, and opts into more:
-`--extract` (extractor runs, audits, extractor tests) and `--render` (renderer
-checks), with `--all` for today's behavior.
+`projections check` runs only validation and the sandboxed tests by default, and
+opts into more: `--extract` (extractor runs, audits, extractor tests) and
+`--render` (renderer checks), with `--all` for today's behavior.
 
 - For: one verb, one report, one JSON format; fewer documents to change; flags
   name the cost.
-- Against: `check --extract --render` still calls running a program and driving
-  a browser a check, the confusion this proposal is about; and a script's
-  `projections check` silently does less, unless the default stays "all", which
-  keeps the problem.
+- Against: a command called `check` runs files called `*.test.yaml`, and
+  `check --extract --render` calls running a program and driving a browser a
+  check; a script's `projections check` silently does less, unless the default
+  stays "all", which keeps the problem.
 
 ### Option 3: a verb per part
 
 Group by what's verified, under nouns the CLI partly has
 (`projections extractor list|view`): `projections extractor test`,
 `projections renderer test`, `projections comparator test`,
-`projections rules test`, and `check` for the static whole.
+`projections rules test`, and `check` for validation.
 
 - For: each part's verification is found beside the part; a renderer team runs
   only `renderer test`.
-- Against: up to five commands where a team wants one or two before it pushes;
-  `extractor` today lists built-ins, not a team's extractors; comparator and
-  rule tests take milliseconds and run nothing, so they'd sit under `test` here
-  but under `check` in option 1, blurring the line by cost that motivates this.
+- Against: up to five commands where a team wants two before it pushes;
+  `extractor` today lists built-ins, not a team's extractors. Option 1's
+  `test comparators` and `test renderers` give the same narrowing under one
+  verb.
 
 ### Comparison
 
-|                                     | Option 1: `check` and `test`    | Option 2: tiered `check`      | Option 3: per part           |
-| ----------------------------------- | ------------------------------- | ----------------------------- | ---------------------------- |
-| Verb says whether code runs         | Yes                             | Only through flags            | Mostly                       |
-| Commands a team runs before pushing | Two                             | One                           | Up to five                   |
-| Static check safe without `--trust` | Yes                             | Yes, by default               | Yes                          |
-| Change to today's `check`           | It narrows, over three releases | Its default narrows           | It narrows                   |
-| Extractor tests                     | `projections test extractors`   | `projections check --extract` | `projections extractor test` |
-| Renderer checks                     | `projections test renderers`    | `projections check --render`  | `projections renderer test`  |
+|                                     | Option 1 (decided): `check` and `test`  | Option 2: tiered `check`      | Option 3: per part                          |
+| ----------------------------------- | --------------------------------------- | ----------------------------- | ------------------------------------------- |
+| Command matches its files' names    | Yes                                     | No                            | Yes                                         |
+| Verb says whether cases or code run | Yes                                     | Only through flags            | Mostly                                      |
+| Commands a team runs before pushing | Two                                     | One                           | Up to five                                  |
+| `check` safe without `--trust`      | Yes                                     | Yes, by default               | Yes                                         |
+| Change to today's `check`           | It narrows, over three releases         | Its default narrows           | It narrows                                  |
+| Comparator and rule tests           | `projections test comparators`, `rules` | `projections check`           | `projections comparator test`, `rules test` |
+| Extractor tests                     | `projections test extractors`           | `projections check --extract` | `projections extractor test`                |
+| Renderer checks                     | `projections test renderers`            | `projections check --render`  | `projections renderer test`                 |
 
 ### Verbs considered and not proposed
 
@@ -329,110 +392,129 @@ Group by what's verified, under nouns the CLI partly has
 - **`lint`**: suggests style; only data churn is lint-like, and it needs an
   extraction.
 - **`audit`**: suits determinism, scope, own files and data churn, which judge
-  an extractor's hygiene rather than its output. Proposed as the name of that
-  group of steps inside `test extractors` ("audits"), not as a command.
+  an extractor's hygiene rather than its output. It names that group of steps
+  inside `test extractors` ("audits"), not a command.
 - **Folding `validate` into `check FILE`**: `validate` has its own contract
   (standard input, `--quiet`, `--comparator`, raw extractor output, any of three
   document kinds), and the word fits it. It stays.
 
 ### Where extractor tests land
 
-Under option 1, `extractor.test.yaml` runs with `projections test extractors`,
-and with plain `projections test`. That answers the extractor testing proposal's
-first two open questions differently from its draft: extractor tests don't join
-`check`, and `--tests` isn't needed. Comparator tests and rule tests, which run
-nothing, stay with `check`. The draft's `--case`, `--keep` and `--update` (for
-extractor snapshots) become flags of `test`; `check --update` keeps rewriting
-comparator snapshots.
+`extractor.test.yaml` runs with `projections test extractors`, and with plain
+`projections test --trust`, beside comparator and rule tests. This settles the
+[extractor testing proposal](https://github.com/githubnext/projections/blob/agorischek-extractor-testing-proposal/docs/design/proposals/extractor-testing.md)'s
+first two open questions, which asked whether to add `--tests` to `check` and
+whether plain `check` should run extractor tests: neither, since extractor tests
+run under `test`. The draft's `--case`, `--keep` and `--update` (for extractor
+snapshots) become flags of `test`. That proposal is to be revised to match; this
+note records the settlement until then.
 
 ### The GitHub Action
 
 The Action extracts the commit its job checked out and enforces rules
 (`show --all`), and stays that way (0002, 0003): its `enforce` and
 `fail-on-error` inputs keep their names, and it runs neither `check` nor `test`.
-A team runs `projections check` and `projections test` in its own test job, as
-it runs its other tests, separate from the job that produces the projection
-artifact. The CI setup guide says so.
+A team runs `projections check` and `projections test --trust` in its own test
+job, as it runs its other tests, separate from the job that produces the
+projection artifact. The CI setup guide says so.
 
 ## Migration
 
-Under option 1, over three releases, with the old behavior reachable until the
-last and no gate turning green unnoticed:
+Over three releases, with the old behavior reachable until the last. A caller
+that upgrades through the second release can't have a gate turn green unnoticed;
+one that skips it gets the third release's reminder:
 
-1. **The first release** adds `projections test` (`extractors`, `renderers`).
-   Today's `check` keeps running every step, and each step that will move says
-   so, naming the `projections test` command that will run it. `check --all`
-   arrives too, meaning exactly today's `check`. First-party callers switch in
-   this release: the VS Code extension's Testing view and Problems panel, the
-   MCP `check` tool (which gains a `test` sibling), the agent skill, the CI
-   setup guide and the guides.
+1. **The first release** adds `projections test` with its four kinds, and
+   `check --static`, which runs only validation. Today's bare `check` keeps
+   running every step, and each step that will move (comparator tests and rule
+   tests included) says so, naming the `projections test` command that will run
+   it. `check --all` arrives too, meaning exactly today's `check`. First-party
+   callers switch in this release to `check --static` and `test`: the VS Code
+   extension's Testing view and Problems panel, the MCP tools, the agent skill,
+   the CI setup guide (`projections check --static`, then
+   `projections test --trust`) and the guides. The MCP `check` tool gains a
+   `scope` input: `all`, its default through the second release, keeps today's
+   behavior, and first-party callers pass `static` or move to the `test` tool
+   explicitly.
 2. **The next minor release** makes the caller choose, so an unchanged script
-   fails rather than passing on less. `check --static` runs only the static
-   kind; `check --all` runs everything, as today. A bare `check` of a projection
-   with steps that moved fails, naming `--static`, `--all` and the
-   `projections test` command that runs those steps. A flag only `test` takes
-   (`--trust`, `--strict-determinism`, `--parity`, `--scenario`, `--only`,
-   `--timeout`, `--no-render`, `--browser`, `--browser-no-sandbox`, the
-   execution options) fails the same way, unless `--all` is given.
-3. **A later release** makes a bare `check` mean `--static`, keeps `--static` as
-   an alias, and removes `--all`. Each step opens its removal issue (0048), and
-   the release notes list it under behavior changes. A test per first-party
-   caller shows that a failing extractor, rule or renderer build still fails its
-   gate after each step.
+   fails rather than passing on less. `check --static` runs only validation;
+   `check --all` runs everything, as today. A bare `check` of a projection with
+   steps that moved fails, naming `--static`, `--all` and the `projections test`
+   command that runs those steps. A flag only `test` takes (`--trust`,
+   `--update`, `--coverage`, `--strict-determinism`, `--parity`, `--scenario`,
+   `--only`, `--timeout`, `--no-render`, `--browser`, `--browser-no-sandbox`,
+   `--png`, the execution options) fails the same way, unless `--all` is given.
+3. **A later release** makes a bare `check` mean `--static` (and the MCP tool's
+   default `static`), keeps `--static` as an alias, and removes `--all`. From
+   then on, a `check` that passes ends by naming each kind `test` has to run
+   here (an extraction, a renderer, test files) and the command that runs it,
+   and its document lists them as not run, so a caller that skipped the second
+   release still sees what `check` no longer covers. The MCP tool in static mode
+   rejects renderer inputs (`render`, `scenarios`, `checks`), naming the `test`
+   call that takes them. Each step opens its removal issue (0048), and the
+   release notes list it under behavior changes. A test per first-party caller
+   shows that a failing comparator case, rule test, extractor, rule or renderer
+   build still fails its gate after each step.
 
 `check --all` is exactly today's `check`, so it can still run `--parity` and
 extract the revisions comparator cases name; a CI job that uses it keeps what it
 has today, and moves to `test`, which honors 0003 in CI, as the guide says.
 
-| Today                                                                                            | Under option 1                                                                                                  |
-| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| `projections check`                                                                              | `projections check` and `projections test`; `projections check --all` until its removal                         |
-| `-p ID`, `--json`                                                                                | On both commands                                                                                                |
-| `projections check --no-render`                                                                  | `projections check` and `projections test --no-browser`                                                         |
-| `projections check --scenario S`, `--only C`, `--timeout N`, `--browser`, `--browser-no-sandbox` | `projections test renderers` with the same flags                                                                |
-| `projections check --strict-determinism`, `--parity REV`                                         | `projections test extractors` with the same flags                                                               |
-| `projections check --trust`, the execution options                                               | `projections test`                                                                                              |
-| `projections check -p ID --from FILE`                                                            | Unchanged for the static judgments; `projections test renderers -p ID --from FILE` to run renderer checks on it |
-| `projections check --update`, `--coverage`                                                       | Unchanged for fixture cases; `projections test extractors` for `{revision}` cases                               |
-| `projections check --png FILE`                                                                   | `projections show --png FILE`                                                                                   |
-| `projections validate`, `enforce`, `doctor`                                                      | Unchanged                                                                                                       |
-| MCP tool `check` (VS Code calls it without a browser)                                            | `check` (static) and a new `test` tool, with `browser: false` for VS Code                                       |
-| `projections.check` document                                                                     | Unchanged in shape, with the static steps; `projections.test` is new                                            |
+| Today                                                                                            | Decided                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `projections check`                                                                              | `projections check` and `projections test --trust`; `projections check --all` until its removal                                                                                                                                                                                                                                                                          |
+| `-p ID`, `--json`                                                                                | On both commands                                                                                                                                                                                                                                                                                                                                                         |
+| Comparator tests and rule tests in `check`                                                       | `projections test comparators` and `projections test rules`                                                                                                                                                                                                                                                                                                              |
+| `projections check --update`, `--coverage`                                                       | `projections test comparators --update`, `--coverage`                                                                                                                                                                                                                                                                                                                    |
+| `projections check --no-render`                                                                  | `projections check` and `projections test --no-browser`                                                                                                                                                                                                                                                                                                                  |
+| `projections check --scenario S`, `--only C`, `--timeout N`, `--browser`, `--browser-no-sandbox` | `projections test renderers` with the same flags                                                                                                                                                                                                                                                                                                                         |
+| `projections check --strict-determinism`, `--parity REV`                                         | `projections test extractors` with the same flags                                                                                                                                                                                                                                                                                                                        |
+| `projections check --trust`, the execution options                                               | `projections test`                                                                                                                                                                                                                                                                                                                                                       |
+| `projections check -p ID --from FILE`                                                            | Unchanged for the static judgments; to keep today's whole gate, also `projections test comparators rules -p ID`, and `projections test renderers -p ID --from FILE` for renderer checks on it                                                                                                                                                                            |
+| `projections check --png FILE`                                                                   | `projections show --png FILE`                                                                                                                                                                                                                                                                                                                                            |
+| `projections validate`, `enforce`, `doctor`                                                      | Unchanged                                                                                                                                                                                                                                                                                                                                                                |
+| MCP tool `check` (VS Code calls it without a browser)                                            | `check` (validation) and a new `test` tool taking the kinds, with `browser: false` for VS Code                                                                                                                                                                                                                                                                           |
+| MCP tool `run_comparator_tests`                                                                  | The `test` tool's `comparators` kind; kept as an alias for a release                                                                                                                                                                                                                                                                                                     |
+| MCP tool `update_snapshots`                                                                      | Unchanged: a separate tool that previews the changes, writes only with a matching confirmation token, and only on a trusted backend ([`snapshots.rs`](../../../packages/cli/src/tools/authoring/snapshots.rs)); its follow-up points at the `test` tool's `comparators` kind instead of `run_comparator_tests`                                                           |
+| VS Code's Testing view                                                                           | Unchanged routes for cases: the stdio backend's file- and case-scoped comparator and rule test runs (standalone comparator suites, rule witness coverage, the trusted snapshot-update profile) stay; projection steps come from `check` and `test`, whose diagnostics the Problems panel merges, so a validation-only run never clears outstanding structural violations |
+| `projections.check` document                                                                     | Unchanged in shape, with the validation steps; `projections.test` is new                                                                                                                                                                                                                                                                                                 |
 
 Docs to change: the generated [CLI reference](../../reference/cli.md) and
-[commands](../../runner/commands.md); the 68 pages that mention
-`projections check` (16 guides, among them
-[write an extractor](../../guides/write-an-extractor.md),
+[commands](../../runner/commands.md); the
+[comparator tests](../../runner/stdio-backend.md#comparator-tests) and
+[rule tests](../../runner/structural-rules.md) runner pages and the
+[comparator tests contract](../../contracts/comparisons.md#comparator-tests),
+which say `check` runs them; the 68 pages that mention `projections check` (16
+guides, among them [write an extractor](../../guides/write-an-extractor.md),
 [develop a renderer](../../guides/develop-a-renderer.md),
 [renderer checks](../../guides/renderer-checks.md),
 [comparators](../../guides/comparators.md) and
 [structural verification](../../guides/structural-verification.md); the runner
 and contract pages; eight built-in renderer pages); the agent skill
-([`SKILL.md`](../../../packages/cli/templates/SKILL.md)); the
-[CI setup](../../setup/ci.md); and the extractor testing proposal's first two
-open questions.
+([`SKILL.md`](../../../packages/cli/templates/SKILL.md)); and the
+[CI setup](../../setup/ci.md).
 
 ## Open questions
 
-1. **Which option?** Recommendation: option 1. It's the only one in which the
-   verb alone tells a person, an agent or a CI author whether repository code
-   will run.
-2. **Should plain `projections test` run renderer tests?** They take minutes.
-   Recommendation: yes, since a team asking for tests wants all of them, with
-   `test extractors` as the fast loop; revisit if CI times say otherwise.
-3. **Are renderer checks renamed renderer tests?** Recommendation: the command
-   is `test renderers`, and the step and guide say "renderer tests"; each check
+Settled by the decision above: which option (option 1); where comparator and
+rule tests run (`test`); that `test` in CI examines only the checked-out commit
+(option 1's CI rule); and, for the extractor testing proposal, its open
+questions 1 and 2 (extractor tests run under `test`).
+
+1. **Should plain `projections test --trust` run renderer tests?** They take
+   minutes. Recommendation: yes, since a team asking for tests wants all of
+   them, with `test comparators rules extractors` as the faster loop; revisit if
+   CI times say otherwise.
+2. **Are renderer checks renamed renderer tests?** Recommendation: the kind is
+   `test renderers`, and the step and guide say "renderer tests"; each check
    keeps its ID (`opens-fitted`, `--only opens-fitted`), since a test run is
    made of checks. The renderer testing package's API keeps its names until a
    change of its own.
-4. **Does `test` skip other revisions in CI?** Recommendation: yes, as option 1
-   says, so a team's test job never extracts a commit it didn't check out;
-   locally, comparator cases of revisions and `--parity` run as today.
-5. **How long does the explicit-choice release last?** Recommendation: one minor
+3. **How long does the explicit-choice release last?** Recommendation: one minor
    release, as 0041 gave `--ci`. Unlike a rename, an unchanged script fails
    loudly in it rather than passing on less, so one release is enough for a team
    to notice and choose.
-6. **Do the built-ins' cases move to `test`?** Their runner
+4. **Do the built-ins' cases move to `test`?** Their runner
    ([0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md)) calls
    `show` and `compare` offline and checks expected failures. Recommendation:
    leave it until `test` can express those cases, including expected failures

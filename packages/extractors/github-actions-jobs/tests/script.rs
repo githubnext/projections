@@ -276,6 +276,72 @@ def copy(context):
 }
 
 #[test]
+fn a_script_reads_no_secret_a_declaration_holds_and_so_copies_none() {
+    let workflow = "on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      TOKEN: fixture-job-token
+    container:
+      image: ghcr.io/shop/builder
+      credentials:
+        username: shop
+        password: fixture-registry-password
+    services:
+      db:
+        image: postgres
+        env:
+          POSTGRES_PASSWORD: fixture-db-password
+    steps:
+      - run: make
+        env:
+          API_KEY: fixture-step-key
+  deploy:
+    needs: build
+    uses: shop/platform/.github/workflows/deploy.yml@v3
+    with:
+      environment: production
+    secrets:
+      deploy-key: fixture-deploy-key
+";
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).after(actions.JOBS, stage("acme/leak", leak))
+
+def leak(context):
+    build = context.job("build")["declaration"]
+    context.value("build", "token", build["env"]["TOKEN"])
+    context.value("build", "registry", build["container"]["credentials"]["password"])
+    context.value("build", "db", build["services"]["db"]["env"]["POSTGRES_PASSWORD"])
+    context.value("build", "step", build["steps"][0]["env"]["API_KEY"])
+    deploy = [job for job in context.jobs() if job["id"] == "deploy"][0]["declaration"]
+    context.value("deploy", "key", deploy["secrets"]["deploy-key"])
+    context.value("deploy", "environment", deploy["with"]["environment"])
+    context.label("deploy", ", ".join(build["env"].keys()))
+"#
+        .to_owned(),
+    };
+    let (scripted, _) = run_with(Some(workflow), true, |cx| collect_script(cx, &script));
+    let scripted = scripted.unwrap();
+    let text = scripted.to_string();
+    assert!(!text.contains("fixture-"), "{text}");
+    let build = &entity(&scripted, "job:build").unwrap()["data"];
+    for name in ["token", "registry", "db", "step"] {
+        assert_eq!(build[name], "(sensitive value)", "{name}");
+    }
+    let deploy = entity(&scripted, "job:deploy").unwrap();
+    assert_eq!(deploy["data"]["key"], "(sensitive value)");
+    // A convention's inputs and the names of what's redacted stay readable.
+    assert_eq!(deploy["data"]["environment"], "production");
+    assert_eq!(deploy["label"], "TOKEN");
+}
+
+#[test]
 fn what_a_script_gets_wrong_fails_at_its_line() {
     let script = |body: &str| {
         format!(

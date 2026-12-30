@@ -43,6 +43,14 @@ pub const BINDING: Binding = Binding {
     members: actions_module,
 };
 
+/// What a value the built-in never copies reads in a script's copy of a declaration, as the other built-ins write it.
+const SENSITIVE: &str = "(sensitive value)";
+
+/// The mappings of a job's declaration whose values may be secrets, at any depth: environment variables (`env`, of the
+/// job, a step, its container or a service), a registry's login (`credentials`) and what a reusable workflow call
+/// passes (`secrets`). The built-in keeps only their names, and a script reads only those too.
+const SENSITIVE_MAPPINGS: [&str; 3] = ["env", "credentials", "secrets"];
+
 /// Where a script's stage runs, which says what its context can do.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Window {
@@ -239,11 +247,29 @@ fn known<'j>(jobs: &'j mut [Job], id: &str) -> anyhow::Result<&'j mut Job> {
         .ok_or_else(|| anyhow!("The workflow declares no job {id:?}"))
 }
 
-/// A job as a script reads it (a copy): its `id`, `label` and `needs`, its `declaration` as the workflow writes it,
-/// and its `data`, what its entity is drawn with.
+/// `value`, part of a job's declaration, with the values of its [`SENSITIVE_MAPPINGS`] read [`SENSITIVE`], at any depth.
+fn redact(value: &mut Json) {
+    match value {
+        Json::Object(fields) => {
+            for (key, field) in fields.iter_mut() {
+                match field.as_object_mut().filter(|_| SENSITIVE_MAPPINGS.contains(&key.as_str())) {
+                    Some(entries) => entries.values_mut().for_each(|entry| *entry = json!(SENSITIVE)),
+                    None => redact(field),
+                }
+            }
+        }
+        Json::Array(items) => items.iter_mut().for_each(redact),
+        _ => {}
+    }
+}
+
+/// A job as a script reads it (a copy): its `id`, `label` and `needs`, its `declaration` as the workflow writes it but
+/// for the values that may be secrets ([`SENSITIVE_MAPPINGS`]), and its `data`, what its entity is drawn with.
 fn readable(job: &Job) -> Json {
     let mut view = parsed(&json!({"id": job.id, "label": job.label, "needs": job.needs}));
-    view["declaration"] = Json::Object(job.declaration.clone());
+    let mut declaration = Json::Object(job.declaration.clone());
+    redact(&mut declaration);
+    view["declaration"] = declaration;
     view["data"] = Json::Object(job.data.clone());
     view
 }

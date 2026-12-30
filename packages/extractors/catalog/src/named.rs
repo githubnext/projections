@@ -15,3 +15,12 @@ pub fn builtin(definition: &Value) -> Option<&str> {
 pub fn scripted_definition(definition: &Value) -> bool {
     definition["extractor"]["script"].is_string()
 }
+
+/// Whether the built-in `definition` runs (named, or composed by its script) runs a tool with its inputs, such as a
+/// NuGet restore: what `projections doctor` checks the toolchain for. A script runs a tool only as the definition's
+/// inputs say, so this is the built-in's own answer, whatever the script's need for trust.
+pub fn runs_tools(definition: &Value) -> bool {
+    builtin(definition)
+        .and_then(crate::find)
+        .is_some_and(|extractor| (extractor.requires_trust)(&definition["inputs"]))
+}

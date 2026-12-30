@@ -72,10 +72,17 @@ impl Workflow {
 }
 
 /// A group's entity: `group:<name>`, listing its workflows by name, sorted.
-pub fn group_entity(group: &str, mut workflows: Vec<&str>) -> Value {
-    workflows.sort();
+pub fn group_entity(group: &str, workflows: Vec<&str>) -> Value {
     json!({
         "id": format!("group:{group}"), "kind": "group", "label": group, "confidence": "authoritative",
-        "data": {"workflows": workflows},
+        "data": members(workflows),
     })
+}
+
+/// A group's data: the labels of its workflows, sorted, in the form the extraction's writer reads (they're file names,
+/// so a label is written as it is, never as a number).
+pub fn members(mut workflows: Vec<&str>) -> Value {
+    workflows.sort();
+    let data = json!({"workflows": workflows});
+    projections_extractor_sdk::numbers::parse(&data.to_string()).unwrap_or(data)
 }

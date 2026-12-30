@@ -79,10 +79,26 @@ def teams(team):
 fn teams() -> Stage {
     Stage::new("acme/teams", |database| {
         let model = &mut database.model;
-        model.entities.retain(|entity| entity["id"] != PROTECT_CREDENTIALS);
+        // The policy, the probes it declares and the selectors they filter by.
+        let reached = |relationships: &[Value], kind: &str, from: &BTreeSet<String>| -> Vec<String> {
+            relationships
+                .iter()
+                .filter(|r| r["kind"] == kind && r["from"].as_str().is_some_and(|id| from.contains(id)))
+                .filter_map(|r| r["to"].as_str().map(str::to_owned))
+                .collect()
+        };
+        let policy = BTreeSet::from([PROTECT_CREDENTIALS.to_owned()]);
+        let probes: BTreeSet<String> = reached(&model.relationships, "declares", &policy).into_iter().collect();
+        let mut removed = policy;
+        removed.extend(reached(&model.relationships, "filters", &probes));
+        removed.extend(probes);
         model
-            .relationships
-            .retain(|r| r["from"] != PROTECT_CREDENTIALS && r["to"] != PROTECT_CREDENTIALS);
+            .entities
+            .retain(|entity| !entity["id"].as_str().is_some_and(|id| removed.contains(id)));
+        model.relationships.retain(|r| {
+            let touches = |end: &str| r[end].as_str().is_some_and(|id| removed.contains(id));
+            !touches("from") && !touches("to")
+        });
         model.identities.remove(PROTECT_CREDENTIALS);
         model.scopes.retain(|(policy, _)| policy != PROTECT_CREDENTIALS);
         model.resources.remove(PROTECT_CREDENTIALS);
@@ -118,6 +134,19 @@ fn a_script_composes_the_same_extraction_as_the_same_stage_in_rust() {
     };
     assert!(covers(&built_in).contains(PROTECT_CREDENTIALS));
     assert!(!covers(&script).contains(PROTECT_CREDENTIALS));
+    // Its probes and selectors went with it, and the hooks they attached to stay.
+    let declared: BTreeSet<&str> = items(&built_in, "relationships", "declares")
+        .iter()
+        .filter(|r| r["from"] == PROTECT_CREDENTIALS)
+        .filter_map(|r| r["to"].as_str())
+        .collect();
+    assert!(!declared.is_empty());
+    assert!(
+        items(&script, "entities", "probe")
+            .iter()
+            .all(|probe| !declared.contains(probe["id"].as_str().unwrap()))
+    );
+    assert_eq!(items(&script, "entities", "hook").len(), items(&built_in, "entities", "hook").len());
     assert_eq!(script["metadata"]["policies"], json!(3));
 }
 
@@ -177,6 +206,25 @@ def read(context):
 def rewrite(context):
     agent = context.entities(kind = "agent")[0]
     context.value(agent["id"], "policyFilter", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(13), "{}", failed.message);
+    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    // An ID a script added and removed is the built-in's again once a later stage draws it.
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/scratch", scratch))
+    return pipeline.after(tetragon.AGENT, stage("acme/rewrite", rewrite))
+
+def scratch(context):
+    context.add({"id": "agent:tetragon", "kind": "note", "label": "scratch"})
+    context.remove("agent:tetragon")
+
+def rewrite(context):
+    context.value("agent:tetragon", "policyFilter", True)
 "#,
     );
     assert_eq!(failed.line, Some(13), "{}", failed.message);

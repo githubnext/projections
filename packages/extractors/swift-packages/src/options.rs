@@ -120,6 +120,9 @@ fn invalid_swift_path(error: &anyhow::Error) -> anyhow::Error {
 pub(crate) fn check_mode(mode: &Mode) -> Result<()> {
     match mode {
         Mode::Static => Ok(()),
+        Mode::Imported(path) if rooted(path) => Err(invalid_manifest_json_path(&anyhow::anyhow!(
+            "inputs.manifestJsonPath names a file relative to the project, not {path}"
+        ))),
         Mode::Imported(path) => text(&json!(path), "inputs.manifestJsonPath")
             .map(|_| ())
             .map_err(|error| invalid_manifest_json_path(&error)),
@@ -157,4 +160,9 @@ pub(crate) fn stage_options(given: &Value) -> Result<Options> {
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
     options(&serde_json::json!({ "inputs": inputs }))
+}
+
+/// Whether `path` starts at a root or a drive (`/tmp/x`, `\\share\x`, `C:\x`), so it can't be relative to the project.
+fn rooted(path: &str) -> bool {
+    path.starts_with(['/', '\\']) || path.as_bytes().get(1) == Some(&b':')
 }

@@ -208,7 +208,9 @@ def relate(context):
     context.relate("references", machine, interface)
 
 def read(context):
-    context.relationships()
+    ids = [r["id"] for r in context.relationships()]
+    if len(ids) != len(set(ids)):
+        fail("an ID twice: %s" % ids)
 "#,
     );
     let extraction = extraction.unwrap();

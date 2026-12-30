@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
-import {hostTheme} from '@githubnext/projections-host'
+import {rendererTheme} from '@githubnext/projections-host'
 import {shadcnRendererTokens, SummaryBar} from '@githubnext/projections-host/ui'
 import {ScopedRoot} from '@githubnext/projections-host/ui/components'
 import {withDefaultFrame} from '../../src/default-frame.js'
@@ -23,7 +23,7 @@ type Story = StoryObj<typeof meta>
 const panels: IconPanel[] = (['light', 'dark'] as const).map(mode => ({
   id: mode,
   title: mode === 'light' ? 'Light' : 'Dark',
-  theme: hostTheme(mode, shadcnRendererTokens(mode)),
+  theme: rendererTheme(mode, shadcnRendererTokens(mode)),
   frame: content => (
     <ScopedRoot colorMode={mode} className="sb-icon-frame">
       {content}

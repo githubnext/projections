@@ -71,7 +71,8 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     if let Some(root) = machine_sdk(std::env::var_os(SDK_ROOT), &repositories) {
         build.insert(SDK_ROOT.into(), root.to_string_lossy().into_owned());
     }
-    let (swift, version) = machine_swift(cx, program.id, &package, &build)?;
+    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
+    let (swift, version) = machine_swift(cx, program.id, &package, &mut build, &excluded)?;
     let (builds, _in_use) = builds(cx, &version, &scratch.0)?;
     let swift_build = |extra: &[&str], purpose: &str| {
         cx.tool(swift.to_string_lossy())
@@ -107,7 +108,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .dir(&scratch.0)
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
-        .envs(cx.environment(&cx.granted()?))
+        .envs(confined(cx.environment(&cx.granted()?), &swift, &excluded, cfg!(windows))?)
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, "program", error))?;
@@ -145,6 +146,52 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, PathBuf)> {
             missing.display()
         ))),
     ))
+}
+
+/// The variable whose presence stops Windows' lookup of a bare name searching the working directory first.
+const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath";
+
+/// The file the machine's `swift` runs as from the search path `path`, outside `excluded` (the examined repository):
+/// on `windows` `swift.exe` alone, the file that then starts, so the one checked is the one run; or why there is none.
+fn find_swift(path: &std::ffi::OsStr, excluded: &[&Path], windows: bool) -> std::result::Result<PathBuf, Unusable> {
+    use projections_extractor_sdk::programs::search;
+    let name = if windows { format!("{SWIFT}.exe") } else { SWIFT.to_owned() };
+    if let Some(swift) = search(&name, path, windows, Some(excluded)) {
+        return Ok(swift);
+    }
+    // One the repository holds is never run, so it is named rather than called missing.
+    match search(&name, path, windows, None) {
+        Some(inside) => Err(Unusable::OnlyInRepository(inside)),
+        None => Err(Unusable::NotOnPath),
+    }
+}
+
+/// `environment` with the only search path a launch of `swift` (the version probe, the build, the program) runs with:
+/// `swift`'s own directory first, then the absolute directories of `environment`'s `PATH` outside `excluded`
+/// (`kept_directories`). Nothing the repository holds is found by name, and on Windows no DLL there loads through
+/// `PATH`; [`NO_CURRENT_DIRECTORY`] keeps Windows' lookup out of the working directory too.
+fn confined(
+    mut environment: BTreeMap<String, String>,
+    swift: &Path,
+    excluded: &[&Path],
+    windows: bool,
+) -> Result<BTreeMap<String, String>> {
+    use projections_extractor_sdk::programs::{kept_directories, path_of};
+    let path = path_of(&environment, windows).unwrap_or_default();
+    let mut directories: Vec<PathBuf> = swift.parent().map(Path::to_path_buf).into_iter().collect();
+    for directory in kept_directories(&path, excluded, windows) {
+        if !directories.contains(&directory) {
+            directories.push(directory);
+        }
+    }
+    let joined = std::env::join_paths(&directories)
+        .context("A directory on PATH can't be put on a search path")?
+        .into_string()
+        .map_err(|_| anyhow::anyhow!("A directory on PATH isn't UTF-8"))?;
+    environment.retain(|name, _| !name.eq_ignore_ascii_case("PATH") && !name.eq_ignore_ascii_case(NO_CURRENT_DIRECTORY));
+    environment.insert("PATH".to_owned(), joined);
+    environment.insert(NO_CURRENT_DIRECTORY.to_owned(), "1".to_owned());
+    Ok(environment)
 }
 
 /// Why the machine's Swift can't build a built-in's program.
@@ -210,25 +257,20 @@ impl Unusable {
 /// Where to install Swift.
 const INSTALL: &str = "https://www.swift.org/install/";
 
-/// The machine's Swift, at least [`MINIMUM_SWIFT`]: the first `swift` on `PATH` outside the examined repository, which
-/// says its version in `environment`, run in the package's directory, and what it said.
-fn machine_swift(cx: &Context, id: &str, package: &Path, environment: &BTreeMap<String, String>) -> Result<(PathBuf, String)> {
-    let path = environment
-        .iter()
-        .find(|(name, _)| name.eq_ignore_ascii_case("PATH"))
-        .map(|(_, value)| value.as_str());
-    let repositories = projections_extractor_python_support::repositories(cx);
-    let swift = match projections_extractor_python_support::resolve(SWIFT, path, &repositories) {
-        Ok(swift) => swift,
-        // One the repository holds is never run, so it is named rather than called missing.
-        Err(_) => {
-            let unusable = match projections_extractor_python_support::resolve(SWIFT, path, &[]) {
-                Ok(inside) => Unusable::OnlyInRepository(inside),
-                Err(_) => Unusable::NotOnPath,
-            };
-            return Err(unusable.failure(id));
-        }
-    };
+/// The machine's Swift, at least [`MINIMUM_SWIFT`]: the first `swift` on `PATH` outside the examined repository
+/// (`excluded`), which says its version in `environment`, run in the package's directory, and what it said.
+/// `environment` is then [`confined`] to it, for the build: what it runs by name is never the repository's either.
+fn machine_swift(
+    cx: &Context,
+    id: &str,
+    package: &Path,
+    environment: &mut BTreeMap<String, String>,
+    excluded: &[&Path],
+) -> Result<(PathBuf, String)> {
+    let windows = cfg!(windows);
+    let path = projections_extractor_sdk::programs::path_of(environment, windows).unwrap_or_default();
+    let swift = find_swift(&path, excluded, windows).map_err(|unusable| unusable.failure(id))?;
+    *environment = confined(std::mem::take(environment), &swift, excluded, windows)?;
     let said = cx
         .tool(swift.to_string_lossy())
         .arg("--version")
@@ -311,8 +353,66 @@ fn program_failure(id: &str, stage: &str, error: anyhow::Error) -> anyhow::Error
 
 #[cfg(test)]
 mod tests {
-    use super::{Unusable, machine_sdk, version};
-    use std::path::PathBuf;
+    use super::{NO_CURRENT_DIRECTORY, Unusable, confined, find_swift, machine_sdk, version};
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+
+    /// A file at `path`, executable on Unix, as a program on PATH is.
+    fn program(path: &Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+
+    #[test]
+    fn every_launch_searches_only_swifts_directory_and_path_outside_the_repository() {
+        let machine = tempfile::tempdir().unwrap();
+        let repository = tempfile::tempdir().unwrap();
+        let toolchain = machine.path().join("toolchain/bin");
+        let other = machine.path().join("bin");
+        let inside = repository.path().join("bin");
+        program(&toolchain.join("swift"));
+        std::fs::create_dir_all(&other).unwrap();
+        // A DLL-named file in the repository, on PATH ahead of the toolchain's directory.
+        program(&inside.join("swiftCore.dll"));
+        let excluded = [repository.path()];
+        let path = std::env::join_paths([inside.as_path(), Path::new("relative"), other.as_path(), toolchain.as_path()]).unwrap();
+        let environment = BTreeMap::from([
+            ("Path".to_owned(), path.to_string_lossy().into_owned()),
+            ("KEPT".to_owned(), "1".to_owned()),
+        ]);
+        let confined = confined(environment, &toolchain.join("swift"), &excluded, true).unwrap();
+        let expected = std::env::join_paths([toolchain.as_path(), other.as_path()]).unwrap();
+        assert_eq!(
+            confined,
+            BTreeMap::from([
+                ("KEPT".to_owned(), "1".to_owned()),
+                (NO_CURRENT_DIRECTORY.to_owned(), "1".to_owned()),
+                ("PATH".to_owned(), expected.to_string_lossy().into_owned()),
+            ])
+        );
+    }
+
+    #[test]
+    fn on_windows_the_swift_checked_is_the_swift_exe_that_runs() {
+        let machine = tempfile::tempdir().unwrap();
+        let repository = tempfile::tempdir().unwrap();
+        let outside = machine.path().join("bin");
+        let inside = repository.path().join("bin");
+        // An extensionless `swift` outside the repository, and the `swift.exe` Rust would start inside it.
+        program(&outside.join("swift"));
+        program(&inside.join("swift.exe"));
+        let excluded = [repository.path()];
+        let path = std::env::join_paths([outside.as_path(), inside.as_path()]).unwrap();
+        assert!(matches!(find_swift(&path, &excluded, true), Err(Unusable::OnlyInRepository(_))));
+        program(&outside.join("swift.exe"));
+        assert_eq!(find_swift(&path, &excluded, true).ok(), Some(outside.join("swift.exe")));
+        assert_eq!(find_swift(&path, &excluded, false).ok(), Some(outside.join("swift")));
+    }
 
     #[test]
     fn a_swift_that_cant_build_the_program_is_said_as_it_is() {

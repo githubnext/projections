@@ -30,10 +30,10 @@ export async function read(request: Request, options: Options): Promise<ReadResu
   const {out, journal, snapshots} = folder
   if (journal) {
     const format = 'drizzle-kit 0.x journal'
-    const database = await readJournal(request.root, journal, snapshots)
+    const database = readJournal(request, journal, snapshots)
     if (!database) return {sources: [journal], migrations: out, format}
     return snapshot(database, out, format)
   }
-  const database = await readFolders(request.root, snapshots)
+  const database = await readFolders(request, snapshots)
   return snapshot(database, out, 'drizzle-kit 1.0 migration folders')
 }

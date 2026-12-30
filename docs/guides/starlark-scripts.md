@@ -1,8 +1,8 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0100](../../.decisions/0100-how-a-built-in-is-customized.md)),
-> offered by the built-ins whose sections follow and those
+> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
+> the built-ins whose sections follow and those
 > [built-in modules for Starlark scripts](starlark-modules.md) lists. What a
 > script can call may change in any release; the changelog says when it does.
 

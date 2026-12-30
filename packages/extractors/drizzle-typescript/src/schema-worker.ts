@@ -3,9 +3,10 @@ import {pathToFileURL} from 'node:url'
 import {inspect} from 'node:util'
 import {parentPort, workerData} from 'node:worker_threads'
 import {parseOptions} from '@githubnext/projections-sdk/extractor/options'
-import {generateDrizzleJson, up} from 'drizzle-kit/api-postgres'
+import {generateDrizzleJson} from 'drizzle-kit/api-postgres'
 import {requireObject, type Fields} from './json.ts'
 import {SCHEMA_OPTIONS, type SchemaOptions} from './options.ts'
+import {upgrade} from './upgrade.ts'
 
 export type SchemaResult = {ddl: unknown[]; version: string} | {failure: 'casing'} | {failure: 'legacy-kit' | 'invalid'; detail: string}
 
@@ -26,7 +27,7 @@ function legacySchema(fromSchema: NodeJS.Require, schema: Fields, casing: Schema
     return {failure: 'legacy-kit', detail: inspect(cause, {customInspect: false})}
   }
   const snapshot = generator(schema, undefined, undefined, casing)
-  return {ddl: up(requireObject(snapshot, 'drizzle-kit 0.x snapshot')).snapshot.ddl, version}
+  return {ddl: upgrade(requireObject(snapshot, 'drizzle-kit 0.x snapshot')), version}
 }
 
 async function generate({schema: file, casing}: SchemaOptions): Promise<SchemaResult> {

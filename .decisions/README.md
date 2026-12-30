@@ -89,8 +89,9 @@ Every change must uphold these. CI, lint or a test enforces most of them.
   what it puts in the extraction. ([0055](0055-shell-text-as-data.md))
 - Every extractor SDK and built-in resolves a path a definition declares in the
   same way. The path is resolved from the project lexically, without asking the
-  file system, with `/` and `\` both as separators and `.` and `..` as steps. It
-  may leave the project but never the repository: an absolute path, or one whose
+  file system, with `/` as its only separator and `.` and `..` as steps: a
+  declared path that contains `\` is an input error that says to use `/`. It may
+  leave the project but never the repository: an absolute path, or one whose
   `..` steps climb above the repository's root, is an input error. It is never
   read through a symlink or junction at any component, either by opening each
   component relative to the directory before it

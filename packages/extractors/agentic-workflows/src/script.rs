@@ -82,6 +82,7 @@ const RULES: GraphRules = GraphRules {
         "group",
         "workflows",
     ],
+    drawn_ids: &["workflow:", "group:"],
 };
 
 /// The extraction `script` composes, of the workflows the definition selects at the revision `cx` examines: as

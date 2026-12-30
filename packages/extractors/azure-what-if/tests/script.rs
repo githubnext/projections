@@ -261,6 +261,22 @@ def rewrite(context):
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
     assert!(failed.message.contains("drew from"), "{}", failed.message);
+
+    // A resource what-if leaves alone (NoChange) has no action, and a script can't give it one.
+    let failed = first(
+        r#"load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return azure.defaults(options).after(azure.CONTAINMENT, stage("acme/create", create))
+
+def create(context):
+    nic = context.entities(type = "Microsoft.Network/networkInterfaces")[0]
+    context.value(nic["id"], "action", "create")
+"#,
+    );
+    assert_eq!(failed.line, Some(9), "{}", failed.message);
+    assert!(failed.message.contains("\"action\" is a value"), "{}", failed.message);
 }
 
 #[test]

@@ -1,10 +1,10 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0100](../../.decisions/0100-how-a-built-in-is-customized.md)),
-> offered by `openapi-spec`, `kubernetes-resources`, `sql-schema`,
-> `graphql-schema`, `terraform-modules` and `github-actions-jobs`. What a script
-> can call may change in any release; the changelog says when it does.
+> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
+> `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`,
+> `terraform-modules` and `github-actions-jobs`. What a script can call may
+> change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
 OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
@@ -67,6 +67,14 @@ it shouldn't be considered secure against malicious code, and its memory
 management uses `unsafe` Rust. Running scripts in a sandbox the operating system
 enforces is what would let them run without `--trust`
 ([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
+
+Otherwise the CLI treats a scripted definition as its built-in:
+`projections doctor` checks the programs the built-in runs with the definition's
+inputs, and the network it reaches with them is declared and gated (`--offline`,
+`--remote`) as the built-in's is. One difference: the files the built-in's
+inputs name don't limit what a script's stages read, so only the definition's
+own `execution.scope` scopes it, and `projections doctor` doesn't check the
+version of a lockfile the inputs name, since the script may read another.
 
 ## What a script has
 
@@ -307,6 +315,7 @@ checks that it gives exactly the extraction the library's Rust stage does.
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entities(kind = None, type = None)` | The modules and declarations, each an `architecture/v0` entity, its arguments as written in `data["values"]`, secrets already replaced. `kind` is `module` (a module's directory or a module call), `resource`, `data-source`, `variable`, `output` or `local`; `type` a resource's or data source's type, such as `aws_s3_bucket`. |
 | `entity(id)`                         | One module or declaration, or `None`.                                                                                                                                                                                                                                                                                               |
+| `relationships(kind = None)`         | The relationships drawn, each a dict (`id`, `kind`, `from`, `to`, …). With `kind`, only those of it, such as `contains`.                                                                                                                                                                                                            |
 | `remove(id)`                         | Removes a module or declaration, what a module's directory contains, and every relationship to them.                                                                                                                                                                                                                                |
 | `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage draws from the files, such as `type` or `values`, isn't a script's to set.                                                                                                                                                 |
 | `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`, as for OpenAPI.                                                                                                                                                                                                                                                      |

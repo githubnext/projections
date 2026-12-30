@@ -13,9 +13,9 @@ Type: map of string or [`noun`](#noun). At most 1024 properties.
 
 ### `locale`
 
-A BCP 47 locale tag: a language, then optionally a script, a region and variants (`pt-BR`, `zh-Hant-TW`).
+A BCP 47 locale tag: a language, then optionally a script, a region, variants and extensions (`pt-BR`, `zh-Hant-TW`, `en-u-nu-latn`).
 
-Type: string. Pattern `^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$`.
+Type: string. Pattern `^(?!(?:[A-Za-z0-9]{2,8}-)*([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})-(?:[A-Za-z0-9]{4,8}-)*\1(?:-|$))[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*(-[0-9A-SU-WYZa-su-wyz](-[A-Za-z0-9]{2,8})+)*(-[Xx](-[A-Za-z0-9]{1,8})+)?$`.
 
 ### `nounForms`
 

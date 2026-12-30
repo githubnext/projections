@@ -202,10 +202,21 @@ fn rules_are_found_in_the_folder_and_the_flat_layout() {
 fn migrate_moves_flat_projections_with_git_mv_once_and_dry_runs_change_nothing() {
     let repo = repository();
     let root = repo.path();
+    // A definition laid out one key to a line, as one usually is: Git finds a rename by how much of the file stays the
+    // same, and rewriting the comparator's path changes one line of it. Written on a single line, the definition kept
+    // only half of itself, right at Git's threshold, so one Git found the rename and another didn't.
     write(
         root,
         ".github/projections/map.json",
-        r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing", "comparator": ".github/projections/map.comparator.yaml"}"#,
+        r#"{
+  "id": "map",
+  "title": "Repository map",
+  "description": "Every file in the repository, packed by folder and sized by its lines.",
+  "extractor": "repository-map",
+  "renderer": "file-packing",
+  "comparator": ".github/projections/map.comparator.yaml"
+}
+"#,
     );
     write(
         root,
@@ -583,6 +594,7 @@ fn a_catalog_that_does_not_fit_its_definition_makes_it_invalid() {
         ),
         ("fr.json", r#"{"/presentation/noun": "fichiers"}"#, "is a noun"),
         ("french.json", "{}", "isn't named after a BCP 47 locale tag"),
+        ("iw.json", "{}", "use he.json"),
     ] {
         let repo = translated(&[(name, text)]);
         let (list, _) = listed(repo.path());
@@ -611,6 +623,30 @@ fn a_catalog_that_is_not_utf_8_makes_its_definition_invalid() {
     let (id, said) = only_invalid(&list);
     assert_eq!(id, "map");
     assert!(said.contains("isn't UTF-8 text"), "{said}");
+}
+
+#[test]
+fn a_catalog_git_skips_is_refused_as_a_symlink_on_windows_is() {
+    // A gitlink is a special entry Git lists but nothing materializes, on every platform, as a symlink is on Windows.
+    let repo = translated(&[]);
+    let root = repo.path();
+    let head = String::from_utf8(
+        std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(root)
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    // Checked out, a submodule is a directory.
+    fs::create_dir_all(root.join(".github/projections/map/messages/fr.json")).unwrap();
+    let entry = format!("160000,{},.github/projections/map/messages/fr.json", head.trim());
+    git(root, &["update-index", "--add", "--cacheinfo", &entry]);
+    let (list, _) = listed(root);
+    let (id, said) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(said.contains("not a symlink or another special entry"), "{said}");
 }
 
 #[cfg(unix)]

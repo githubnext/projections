@@ -44,7 +44,7 @@ paths:
   - docs/design/proposals/extractor-sdks.md
 links:
   - "https://github.com/githubnext/projections/pull/1343"
-  - ".decisions/0100-how-a-built-in-is-customized.md"
+  - ".decisions/0117-conventions-are-code.md"
   - docs/design/proposals/embedded-transform-language.md
 ---
 
@@ -57,7 +57,7 @@ are a single predicate or value, checked and cost-bounded before it runs.
 Anything that needs a stage (multi-step logic, or adding, removing or relating
 items) is code: a Starlark script for a built-in whose format has no language of
 its own, or the team's SDK language otherwise
-([0100](0100-how-a-built-in-is-customized.md)).
+([0117](0117-conventions-are-code.md)).
 
 ## Why
 
@@ -71,7 +71,7 @@ versioning.
 ## Implications
 
 - Scope note: extractor options take no CEL at all
-  ([0100](0100-how-a-built-in-is-customized.md)), so the `prisma-schema` and
+  ([0117](0117-conventions-are-code.md)), so the `prisma-schema` and
   `go-orm-schema` hooks below are removed. This record still sets the size of a
   structural rule's or custom comparator's expression.
 - Whether an extractor's options accept an expression at all is still its own

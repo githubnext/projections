@@ -7,8 +7,8 @@ export {quiet} from '../constants.js'
  * Sets the marker `projections snapshot` waits for, with the failure's message, or the playback turn (see
  * `SnapshotSettings.turnFrameMs`) when it was asked for. Ready, it names the page's `viewport` (`WIDTHxHEIGHT`, CSS px)
  * its frames were painted for, so a capture that resized the page waits for the marker of its new size rather than
- * taking the one from before; the `theme` it was painted in (`data-projections-snapshot-theme`), so a capture that
- * switched it (`snapshotThemeEvent`) waits for the marker of the new one; the recording's `step` it was painted for
+ * taking the one from before; the `colorMode` it was painted in (`data-projections-snapshot-color-mode`), so a capture
+ * that switched it (`snapshotColorModeEvent`) waits for the marker of the new one; the recording's `step` it was painted for
  * (`data-projections-snapshot-step`), so a recording that stepped the playback in place (`snapshotPlaybackEvent`)
  * waits for the marker of the new sample; and how much the picture draws (`snapshotDrawn`) when its renderer says, as
  * `{"items", "changes"}` in `data-projections-snapshot-drawn`, with `"focused"` when the renderers say whether they
@@ -20,14 +20,14 @@ export function markSnapshot(
   turn?: readonly PlaybackFrame[],
   viewport?: string,
   drawn?: DrawnSize,
-  theme?: 'light' | 'dark',
+  colorMode?: 'light' | 'dark',
   step?: string,
 ): void {
   const data = document.documentElement.dataset
   if (state === 'ready' && viewport) data.projectionsSnapshotViewport = viewport
   else delete data.projectionsSnapshotViewport
-  if (state === 'ready' && theme) data.projectionsSnapshotTheme = theme
-  else delete data.projectionsSnapshotTheme
+  if (state === 'ready' && colorMode) data.projectionsSnapshotColorMode = colorMode
+  else delete data.projectionsSnapshotColorMode
   if (state === 'ready' && step) data.projectionsSnapshotStep = step
   else delete data.projectionsSnapshotStep
   if (drawn) data.projectionsSnapshotDrawn = JSON.stringify({items: drawn.items, changes: drawn.changes, focused: drawn.focused})

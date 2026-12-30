@@ -30,7 +30,7 @@ fn unmet(
     path: Option<&str>,
     version: impl Fn(&[String]) -> Option<String>,
 ) -> Option<String> {
-    if definition["extractor"] != EXTRACTOR {
+    if crate::extractors::builtin(definition) != Some(EXTRACTOR) {
         return None;
     }
     let inputs = &definition["inputs"];

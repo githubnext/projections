@@ -237,3 +237,78 @@ fn an_elixir_too_old_says_what_it_found() {
         assert!(first.contains(found), "{first}");
     }
 }
+
+#[test]
+fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_inside_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    // Without Windows' `\\?\` prefix, which Git refuses.
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
+    fs::create_dir_all(&checkout).unwrap();
+    fs::write(checkout.join("notes.txt"), "notes\n").unwrap();
+    let git = |args: &[&std::ffi::OsStr]| {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&checkout)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    };
+    // `git init --separate-git-dir`, with no `core.worktree` naming the checkout: the request names only `metadata`.
+    git(&["init".as_ref(), "-q".as_ref(), "--separate-git-dir".as_ref(), metadata.as_os_str()]);
+    git(&["add".as_ref(), "-A".as_ref()]);
+    let tree = git(&["write-tree".as_ref()]);
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "echo", "definition": {"id": "echo", "extractor": "echo"}},
+        "repository": {
+            "mode": "git-objects",
+            "git": {"directory": metadata, "tree": tree},
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
+        },
+        "capabilities": {"trusted": false, "network": false}
+    });
+    let cx = Context::new("echo", request).unwrap();
+    // `elixir` and `erl` in the checkout's `bin`, ahead of the machine's on PATH.
+    for program in [ELIXIR, "erl"] {
+        for directory in [checkout.join("bin"), machine.clone()] {
+            fs::create_dir_all(&directory).unwrap();
+            let file = directory.join(if cfg!(windows) {
+                format!("{program}.bat")
+            } else {
+                program.to_owned()
+            });
+            fs::write(&file, "#!/bin/sh\n").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
+    }
+    let path = std::env::join_paths([checkout.join("bin"), machine.clone()])
+        .unwrap()
+        .into_string()
+        .unwrap();
+    // From inside the checkout, as the runner starts an extractor, both are passed over for the machine's.
+    let inside = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&checkout));
+    let elixir = launcher::resolve(ELIXIR, Some(&path), &inside).unwrap();
+    assert_eq!(elixir.parent(), Some(machine.as_path()));
+    let searched = launcher::search_path(&["erl"], Some(&path), &inside).unwrap();
+    assert_eq!(searched, machine.to_string_lossy());
+    // Run from elsewhere, nothing names the checkout.
+    let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
+    let elixir = launcher::resolve(ELIXIR, Some(&path), &elsewhere).unwrap();
+    assert_eq!(elixir.parent(), Some(checkout.join("bin").as_path()));
+}
+
+#[test]
+fn the_programs_environment_keeps_one_path_whatever_spellings_it_received() {
+    let installed = Installed::new("");
+    // A second spelling, as a Windows environment may hold beside `PATH`.
+    let cx = installed.context(vec![], &[("Path", "elsewhere")]);
+    let (environment, _) = environment(&cx).unwrap();
+    let spellings: Vec<&String> = environment.keys().filter(|name| name.eq_ignore_ascii_case("PATH")).collect();
+    assert_eq!(spellings, ["PATH"], "{environment:?}");
+}

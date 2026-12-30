@@ -14,6 +14,7 @@ pub use interpreter::LAUNCHER;
 use anyhow::{Context as _, Result};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, programs, take_warnings};
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 /// Where an installed distribution keeps the Ruby SDK's library (`githubnext/projections.rb` and its files), relative to
@@ -40,9 +41,6 @@ const GIT_OBJECTS: &str = "git-objects";
 /// (`docs/contracts/extractor-environment.md`): the program, which lists and reads them with `git`, gets them too, as
 /// the Rust SDK's reader in this process has them.
 const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
-
-/// The Git the Ruby SDK runs by name to read a commit from Git objects: on Windows `git.exe` alone, never a batch file.
-const GIT: &str = if cfg!(windows) { "git.exe" } else { "git" };
 
 /// The options a program runs with: `RUBYOPT` and the gems Ruby loads for itself (`did_you_mean`, `error_highlight`,
 /// `syntax_suggest`) off, and its standard streams and source UTF-8. RubyGems stays on, for the standard library's
@@ -79,7 +77,8 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
     // The program runs in its own directory, never the repository.
     let scratch = Scratch::temporary("ruby")?;
-    let ruby = machine_ruby(cx, program.id, &scratch.0)?;
+    let (environment, search) = confined(cx)?;
+    let ruby = machine_ruby(cx, program.id, &scratch.0, search.as_deref(), &environment)?;
     let mut request = cx.request().clone();
     // A revision on disk is listed as this context lists it, whoever made the request. A commit's Git objects are
     // listed by the program itself, from the same tree, as the Ruby SDK reads them: it needs their object IDs, so
@@ -101,7 +100,7 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
         .dir(&scratch.0)
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
-        .envs(program_environment(cx)?)
+        .envs(environment)
         .skip_trust_check()
         .run_reporting()
         .map_err(|error| program_failure(program.id, error))?;
@@ -156,9 +155,25 @@ fn nesting(text: &str) -> usize {
     deepest
 }
 
+/// The environment the program and Ruby's version probe run with ([`environment`]), and the extractor's own `PATH`, which
+/// Ruby is found on in its order ([`machine_ruby`]). The SDK runs Git to read a commit from Git objects, and a version
+/// manager's `ruby` its own tools, by name: they search only `PATH`'s absolute directories outside the repository, Git's
+/// first, every other spelling of `PATH` removed, and the SDK starts Git by the path `PROJECTIONS_GIT` names
+/// ([`programs::confine`]). On Windows, `PATHEXT` names `.exe` alone.
+fn confined(cx: &Context) -> Result<(BTreeMap<String, String>, Option<String>)> {
+    let mut environment = environment(cx)?;
+    let search = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
+    programs::confine(cx, &mut environment, &[programs::GIT])?;
+    if cfg!(windows) {
+        environment.retain(|name, _| !name.eq_ignore_ascii_case("PATHEXT"));
+        environment.insert("PATHEXT".into(), ".EXE".into());
+    }
+    Ok((environment, search))
+}
+
 /// The environment Ruby runs with: the extractor's, with the variables the definition grants, and for a commit read from
 /// Git objects [`GIT_INSTALLATION`], but [`SCRUBBED`].
-fn environment(cx: &Context) -> Result<std::collections::BTreeMap<String, String>> {
+fn environment(cx: &Context) -> Result<BTreeMap<String, String>> {
     let mut names = cx.granted()?;
     if cx.mode() == GIT_OBJECTS {
         names.extend(GIT_INSTALLATION.map(str::to_owned));
@@ -168,59 +183,6 @@ fn environment(cx: &Context) -> Result<std::collections::BTreeMap<String, String
     Ok(environment)
 }
 
-/// The environment the program runs with: [`environment`]'s, but with a `PATH` of the directory of [`GIT`], which the
-/// Ruby SDK runs by name to read a commit from Git objects, found outside the examined repository ([`git_directory`]),
-/// and then the directories [`kept_directories`] keeps, so a version manager's `ruby` finds its own tools outside the
-/// repository; a read of Git objects without such a `git` fails. On Windows, `PATHEXT` names `.exe` alone.
-fn program_environment(cx: &Context) -> Result<std::collections::BTreeMap<String, String>> {
-    let mut environment = environment(cx)?;
-    let path = take_path(&mut environment);
-    let directory = git_directory(cx, path.as_deref());
-    if cx.mode() == GIT_OBJECTS && directory.is_none() {
-        return Err(fail(
-            "Reading a commit from Git objects needs git on PATH, outside the repository: install Git",
-            Some(Diagnostic::new(format!(
-                "The Ruby built-ins read a commit from Git objects with `{GIT}`, which isn't on PATH outside the repository"
-            ))),
-        ));
-    }
-    // `git`'s directory first, so no other `git` on the kept ones runs in its place.
-    let mut directories: Vec<PathBuf> = directory.into_iter().collect();
-    for kept in kept_directories(cx, path.as_deref()) {
-        if !directories.contains(&kept) {
-            directories.push(kept);
-        }
-    }
-    environment.insert("PATH".into(), joined(&directories));
-    if cfg!(windows) {
-        environment.retain(|name, _| !name.eq_ignore_ascii_case("PATHEXT"));
-        environment.insert("PATHEXT".into(), ".EXE".into());
-    }
-    Ok(environment)
-}
-
-/// Takes `PATH` out of `environment`, every spelling of it (Windows spells it `Path`, as it was received), so none is
-/// left to stand beside the one put back: the value spelled `PATH`, else the first other spelling's.
-fn take_path(environment: &mut std::collections::BTreeMap<String, String>) -> Option<String> {
-    let names: Vec<String> = environment
-        .keys()
-        .filter(|name| name.eq_ignore_ascii_case("PATH"))
-        .cloned()
-        .collect();
-    let mut values: Vec<(String, String)> = names
-        .into_iter()
-        .filter_map(|name| environment.remove(&name).map(|value| (name, value)))
-        .collect();
-    let exact = values.iter().position(|(name, _)| name == "PATH").unwrap_or(0);
-    (!values.is_empty()).then(|| values.swap_remove(exact).1)
-}
-
-/// The directories of `path` a program run without trust may search ([`programs::kept_directories`]): the absolute
-/// ones outside the examined repository.
-fn kept_directories(cx: &Context, path: Option<&str>) -> Vec<PathBuf> {
-    kept(path, &interpreter::repositories(cx))
-}
-
 /// The directories of `path` outside `repositories` (canonical) that a program run without trust may search: the
 /// absolute ones outside every one of them ([`programs::kept_directories`]).
 fn kept(path: Option<&str>, repositories: &[PathBuf]) -> Vec<PathBuf> {
@@ -228,29 +190,15 @@ fn kept(path: Option<&str>, repositories: &[PathBuf]) -> Vec<PathBuf> {
     programs::kept_directories(std::ffi::OsStr::new(path.unwrap_or_default()), &excluded, cfg!(windows))
 }
 
-/// The `PATH` the machine's Ruby is asked its version with, from `path`, for a repository at `repositories`
-/// (canonical): only the directories [`kept`] keeps, so a version manager's `ruby` (a script that runs `rbenv` or
-/// `asdf` by name) finds nothing the repository holds. `projections doctor` asks it with this `PATH` too.
+/// The `PATH` `projections doctor` asks the machine's Ruby its version with, from `path`, for a repository at
+/// `repositories` (canonical): only the directories [`kept`] keeps, as the bridge's probe searches
+/// ([`programs::confine`]), so a version manager's `ruby` (a script that runs `rbenv` or `asdf` by name) finds nothing
+/// the repository holds.
 pub fn probe_path(path: Option<&str>, repositories: &[PathBuf]) -> String {
-    joined(&kept(path, repositories))
-}
-
-/// `directories` as a search path; an empty one when they can't be joined.
-fn joined(directories: &[PathBuf]) -> String {
-    std::env::join_paths(directories)
+    std::env::join_paths(kept(path, repositories))
         .ok()
         .and_then(|path| path.into_string().ok())
         .unwrap_or_default()
-}
-
-/// The directory of the first [`GIT`] on `path` that the examined repository doesn't hold, found as an extractor finds
-/// the Git it reads a revision with ([`programs::search`]): never from a relative directory, nor in, or linking into, a
-/// directory of the repository.
-fn git_directory(cx: &Context, path: Option<&str>) -> Option<PathBuf> {
-    let repositories = interpreter::repositories(cx);
-    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
-    programs::search(GIT, std::ffi::OsStr::new(path.unwrap_or_default()), cfg!(windows), Some(&excluded))
-        .and_then(|file| file.parent().map(Path::to_path_buf))
 }
 
 /// `program`'s `main.rb` and the directories it requires from, first on its load path: the SDK's, then each library's.
@@ -279,13 +227,9 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
     ))
 }
 
-/// The machine's Ruby, at least [`MINIMUM_RUBY`]: [`LAUNCHER`] on `PATH`, outside the examined repository ([`ready`]),
-/// asked its version with a `PATH` of only the directories [`kept_directories`] keeps, so a version manager's `ruby`
-/// finds nothing the repository holds.
-fn machine_ruby(cx: &Context, id: &str, directory: &Path) -> Result<PathBuf> {
-    let mut environment = environment(cx)?;
-    let path = take_path(&mut environment);
-    environment.insert("PATH".into(), joined(&kept_directories(cx, path.as_deref())));
+/// The machine's Ruby, at least [`MINIMUM_RUBY`]: [`LAUNCHER`] on `path`, the extractor's own `PATH`, outside the
+/// examined repository ([`ready`]), asked its version with `environment`, the one the program runs with.
+fn machine_ruby(cx: &Context, id: &str, directory: &Path, path: Option<&str>, environment: &BTreeMap<String, String>) -> Result<PathBuf> {
     let (major, minimum) = MINIMUM_RUBY;
     let probe = |file: &Path| {
         cx.tool(file.to_string_lossy())
@@ -298,7 +242,7 @@ fn machine_ruby(cx: &Context, id: &str, directory: &Path) -> Result<PathBuf> {
             .ok()
             .map(|output| output.stdout)
     };
-    ready(path.as_deref(), &interpreter::repositories(cx), probe).map_err(|reason| {
+    ready(path, &interpreter::repositories(cx), probe).map_err(|reason| {
         fail(
             format!("{id} needs Ruby {major}.{minimum} or newer on PATH, which runs its program: install Ruby"),
             Some(Diagnostic::new(format!(

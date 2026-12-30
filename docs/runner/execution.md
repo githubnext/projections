@@ -367,11 +367,9 @@ extractor reads a commit from Git objects, and before the runner copies a commit
 out (for a fresh workspace or a container), the runner fetches the files the
 commit holds within the definition's scope that the clone lacks, in one request,
 and that time doesn't count against the extractor's timeout. If that fetch
-fails, a built-in written in Rust still fetches each file as it reads it; an
-extractor written with an SDK fails, saying a Git object is missing from the
-tree, until the clone's files are fetched as below. A tool that reads other
-files, or reads them another way, still fetches them one at a time, within its
-timeout.
+fails, a Rust built-in still fetches each file as it reads it, but an SDK's
+extractor fails until the files are fetched as below. A tool that reads other
+files, or reads them another way, still fetches each one within its timeout.
 
 When an extractor in a partial clone times out, or fails because Git couldn't
 fetch a file, the error says the clone is partial and how to fetch everything at
@@ -461,7 +459,9 @@ matching file or directory added later is in scope, and everything below names
 those paths (`repository.scope`, a sparse workspace, `check`'s copy and the
 cache key), whichever SDK an extractor bundles. A directory a glob matches holds
 everything in it, as `packages/features/**/tasker/trigger` does. A glob that
-matches nothing reads nothing.
+matches nothing reads nothing. Alternatives (`{a,b}`) may nest 124 deep: the
+runner refuses a definition whose glob nests them deeper, and an SDK given one
+in `repository.declaredScope` matches it only as the path it names.
 
 A few built-ins infer a default scope from their inputs: `github-actions-jobs`
 scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or

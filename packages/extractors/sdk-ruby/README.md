@@ -90,15 +90,20 @@ an extension test on it before the release attaches it
   runner gives as Git objects, with nothing on disk (`repository.mode`
   `git-objects`), is listed from its tree and read with `git`, as the Rust SDK
   reads it: a symbolic link is listed but never read, a submodule isn't a file,
-  and `root` and `resolve_path` say the request has no `repository.root`.
-  `exists?(path)` tells whether a path is a file of the revision or a folder
-  holding some, and `subject_found(anchor, exists)` records an anchor of the
-  subject the extractor checked itself, as the Rust SDK's `Context::exists` and
-  `Context::subject_found` do. `exists?` reads a path lexically: it may leave
-  the project (`../shared` from a nested project) but never the repository, it
-  follows no link (one at any component of the path raises
-  `ExtractorInputError`), a path under a file (where a later revision has a
-  folder) is absent, and a path outside the declared scope raises
+  and `root` and `resolve_path` say the request has no `repository.root`. The
+  `git` it runs is the one the `PROJECTIONS_GIT` variable names, by its absolute
+  path, when it is set, else `git` on `PATH`. The runner sets it, for a built-in
+  it runs without `--trust`, to the Git it found on `PATH` outside the examined
+  repository, or to `-` when it found none: then reading the revision fails
+  ("git is needed on PATH, outside the repository: install Git") and never runs
+  one by name. You don't set it. `exists?(path)` tells whether a path is a file
+  of the revision or a folder holding some, and `subject_found(anchor, exists)`
+  records an anchor of the subject the extractor checked itself, as the Rust
+  SDK's `Context::exists` and `Context::subject_found` do. `exists?` reads a
+  path lexically: it may leave the project (`../shared` from a nested project)
+  but never the repository, it follows no link (one at any component of the path
+  raises `ExtractorInputError`), a path under a file (where a later revision has
+  a folder) is absent, and a path outside the declared scope raises
   `ExtractorInputError` rather than being absent, unless a glob the definition
   declares holds it (`repository.declaredScope`, as the Rust SDK's
   `Context::subject_exists` reads it): it is then absent from a revision whose

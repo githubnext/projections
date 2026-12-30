@@ -232,10 +232,10 @@ fn files_only_extractors_leave_repository_urls_inert() {
         ) {
             continue;
         }
-        // php-public-api runs its program with the machine's PHP outside the repository, without php.ini, and the
-        // program reads the sources as text through the PHP SDK and runs nothing else. That one tool run is its
-        // exception; its own tests run it.
-        if extractor.id == "php-public-api" {
+        // php-public-api, laravel-schema and laravel-routes run their programs with the machine's PHP outside the
+        // repository, without php.ini, and each program reads the sources as text through the PHP SDK and runs nothing
+        // else. That one tool run is each one's exception; their own tests run them.
+        if matches!(extractor.id, "php-public-api" | "laravel-schema" | "laravel-routes") {
             continue;
         }
         // rails-schema and rails-routes read their schema and routes files through their programs, which use only Ruby's

@@ -182,6 +182,21 @@ def rewrite(context):
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
     assert!(failed.message.contains("drew from"), "{}", failed.message);
+
+    // A resource the plan leaves alone has no action, and a script can't give it one.
+    let failed = first(
+        r#"load("@projections/plan", "plan")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return plan.defaults(options).after(plan.GRAPH, stage("acme/destroy", destroy))
+
+def destroy(context):
+    context.value("aws_ssm_parameter.database_url", "action", "delete")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"action\" is a value"), "{}", failed.message);
 }
 
 #[test]

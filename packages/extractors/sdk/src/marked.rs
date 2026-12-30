@@ -18,9 +18,27 @@ pub fn mark_data(entities: &mut [Value]) {
 }
 
 /// `value`, in the form [`parse`] reads (a document parsed with `parse_yaml`, say), as literal JSON: each string as its
-/// document wrote it, and an integer past 64 bits as the nearest number JSON holds.
+/// document wrote it, and an integer past 64 bits as the nearest number JSON holds, which for one past any float's
+/// range is the largest float of its sign. Each value is converted alone, so one such integer leaves the rest literal.
 pub fn literal(value: &Value) -> Value {
-    serde_json::from_str(&text(value)).unwrap_or_else(|_| value.clone())
+    match value {
+        Value::Array(items) => Value::Array(items.iter().map(literal).collect()),
+        // `parse` leaves keys as written.
+        Value::Object(fields) => Value::Object(fields.iter().map(|(key, value)| (key.clone(), literal(value))).collect()),
+        leaf => {
+            let written = text(leaf);
+            serde_json::from_str(&written).unwrap_or_else(|_| saturated(&written))
+        }
+    }
+}
+
+/// The largest float of the sign of `digits`, an integer past any float's range.
+fn saturated(digits: &str) -> Value {
+    if digits.starts_with('-') {
+        Value::from(f64::MIN)
+    } else {
+        Value::from(f64::MAX)
+    }
 }
 
 #[cfg(test)]
@@ -41,5 +59,18 @@ mod tests {
         assert_eq!(entities[1], json!({"id": "b"}));
         let parsed = parse(r#"{"version": "\uE000123", "count": 2}"#).unwrap();
         assert_eq!(literal(&parsed), json!({"version": "\u{E000}123", "count": 2}));
+    }
+
+    #[test]
+    fn an_integer_past_any_float_saturates_and_leaves_the_rest_literal() {
+        let wide = "9".repeat(400);
+        let parsed = parse(&format!(
+            r#"{{"wide": {wide}, "narrow": -{wide}, "name": "\uE000123", "list": ["\uE0007"]}}"#
+        ))
+        .unwrap();
+        assert_eq!(
+            literal(&parsed),
+            json!({"wide": f64::MAX, "narrow": f64::MIN, "name": "\u{E000}123", "list": ["\u{E000}7"]})
+        );
     }
 }

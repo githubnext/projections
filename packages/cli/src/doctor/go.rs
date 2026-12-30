@@ -98,7 +98,7 @@ fn unmet(
 ) -> Option<String> {
     let inputs = &definition["inputs"];
     // A prebuilt helper runs Go as it finds it, not with the built-ins' environment.
-    if !BUILTINS.contains(&definition["extractor"].as_str()?) || inputs.get("goHelperPath").is_some() {
+    if !BUILTINS.contains(&crate::extractors::builtin(definition)?) || inputs.get("goHelperPath").is_some() {
         return None;
     }
     let module = project.join(inputs["module"].as_str().unwrap_or_default());

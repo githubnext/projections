@@ -467,6 +467,25 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
 }
 
 #[test]
+fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
+    let inputs = json!({"helm": {"chart": "charts/app"}});
+    let named = json!({"extractor": "kubernetes-resources", "inputs": inputs});
+    let scripted = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": inputs});
+    assert_eq!(builtin(&scripted), Some("kubernetes-resources"));
+    assert_eq!(programs(&scripted), programs(&named));
+    assert!(!programs(&scripted).is_empty());
+    assert_eq!(network(&scripted), network(&named));
+    assert!(network(&scripted).is_some());
+    assert_eq!(relevance(&scripted), relevance(&named));
+    // A script is repository code, even over inputs the built-in reads without trust.
+    let files = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": {"paths": ["deploy/*.yaml"]}});
+    assert!(requires_trust(&files));
+    assert!(!requires_trust(
+        &json!({"extractor": "kubernetes-resources", "inputs": {"paths": ["deploy/*.yaml"]}})
+    ));
+}
+
+#[test]
 fn offline_hints_for_a_snapshot_name_the_input_rather_than_a_command() {
     for id in ["dotnet-di", "dotnet-public-api", "efcore-schema", "spring-di"] {
         let need = network(&json!({"extractor": id, "inputs": {"project": "App"}})).unwrap();

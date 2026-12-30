@@ -5,10 +5,12 @@ use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
+pub use named::{builtin, scripted_definition};
 pub use projections_extractor_sdk::{Program, Trust};
 pub use projections_extractor_starlark::Script;
 
 mod inputs;
+mod named;
 mod phrases;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
 
@@ -326,8 +328,7 @@ pub fn default_definitions() -> Vec<Value> {
 /// project, naming the files whose changes may change what it shows. Empty for a custom extractor, and for a built-in
 /// any file may change. Soft: they never limit what an extractor reads.
 pub fn relevance(definition: &Value) -> Vec<String> {
-    definition["extractor"]
-        .as_str()
+    builtin(definition)
         .and_then(find)
         .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
 }
@@ -337,9 +338,7 @@ pub fn relevance(definition: &Value) -> Vec<String> {
 /// Each extraction records their digests (with the definition's own `configuration`), so a comparison can say when they
 /// differ. Empty for a custom extractor and for built-ins that read no such file.
 pub fn configuration(definition: &Value) -> Vec<String> {
-    definition["extractor"]
-        .as_str()
-        .map_or_else(Vec::new, |id| configuration_of(id, &definition["inputs"]))
+    builtin(definition).map_or_else(Vec::new, |id| configuration_of(id, &definition["inputs"]))
 }
 
 /// The built-in extractor `id`'s own configuration globs for `inputs`, from its crate.
@@ -360,8 +359,9 @@ fn hints(extractor: &Extractor, inputs: &Value) -> Vec<String> {
 }
 
 /// Read-only eligibility; extractors still enforce trust immediately before executing tools.
+/// A script is repository code, so a scripted definition always needs it, as a custom extractor does.
 pub fn requires_trust(definition: &Value) -> bool {
-    let Some(id) = definition["extractor"].as_str() else {
+    let Some(id) = builtin(definition).filter(|_| !scripted_definition(definition)) else {
         return true;
     };
     find(id).is_some_and(|extractor| (extractor.requires_trust)(&definition["inputs"]))
@@ -557,7 +557,7 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 /// `workspace-dependencies` reads, say), as extracting would fail with it; `read` reads a file relative to the project.
 /// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors.
 pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    if definition["extractor"] != projections_extractor_workspace_dependencies::ID {
+    if builtin(definition) != Some(projections_extractor_workspace_dependencies::ID) {
         return None;
     }
     projections_extractor_workspace_dependencies::unsupported_lockfile(definition, read)

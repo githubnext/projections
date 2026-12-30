@@ -68,6 +68,13 @@ management uses `unsafe` Rust. Running scripts in a sandbox the operating system
 enforces is what would let them run without `--trust`
 ([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
 
+Otherwise the CLI treats a scripted definition as its built-in:
+`projections doctor` checks the programs the built-in runs with the definition's
+inputs, and the network it reaches with them is declared and gated (`--offline`,
+`--remote`) as the built-in's is. One difference: the files the built-in's
+inputs name don't limit what a script's stages read, so only the definition's
+own `execution.scope` scopes it.
+
 ## What a script has
 
 - **`pipeline(options, inputs)`**, which the script defines, returns the

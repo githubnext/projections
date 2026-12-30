@@ -1,4 +1,5 @@
 import {basename, dirname} from 'node:path'
+import type {Request} from '@githubnext/projections-sdk/extractor'
 import {reconstruct} from 'drizzle-kit/api-postgres'
 import {DrizzleError, invalidSnapshot} from './failure.ts'
 import {isStringArray} from './json.ts'
@@ -57,14 +58,14 @@ function singleTip(tips: Map<string, Source>, dialect: Dialect): Source {
   )
 }
 
-export async function readFolders(root: string, sources: string[]): Promise<Database> {
+export async function readFolders(request: Request, sources: string[]): Promise<Database> {
   const history: Source[] = []
   const tips = new Map<string, Source>()
   const seen = new Set<string>()
   let dialect: Dialect | undefined
 
   for (const path of sources) {
-    const source = await readJson(root, path)
+    const source = readJson(request, path)
     const current = dialectOf(source, '1.0')
     if (dialect && dialect !== current) {
       throw new DrizzleError(

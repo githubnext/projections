@@ -2,7 +2,7 @@
 // (app-theme.ts) they map to.
 
 import type {ColorMode, ThemeTokenName} from '@githubnext/projections-renderer-sdk/protocol'
-import {appThemeTokens, srgb} from './app-theme.js'
+import {themeColorTokens, srgb} from './app-theme.js'
 import {parseColor} from './color.js'
 import {systemColorMode} from './theme.js'
 
@@ -31,7 +31,7 @@ export interface CopilotCanvasTheme {
 }
 
 /**
- * Renderer theme token overrides from the app's canvas variables (`appThemeTokens`): the stage is
+ * Renderer theme token overrides from the app's canvas variables (`themeColorTokens`): the stage is
  * `--background-color-default`, text and muted text `--text-color-default` and `--text-color-muted`, rules
  * `--border-color-default` as the app draws it (its links and controls keep 3:1), the accent and focus ring `--color-focus-outline` (else `--true-color-blue`), and the
  * families `--font-sans` and `--font-mono`. Without `--background-color-default` there is no app theme, and no
@@ -39,7 +39,7 @@ export interface CopilotCanvasTheme {
  */
 export function copilotCanvasThemeTokens(variables: CopilotCanvasVariables, colorMode: ColorMode): Partial<Record<ThemeTokenName, string>> {
   const accent = [variables['--color-focus-outline'], variables['--true-color-blue']].find(value => parseColor(value?.trim()))
-  return appThemeTokens(
+  return themeColorTokens(
     {
       background: variables['--background-color-default'],
       text: variables['--text-color-default'],

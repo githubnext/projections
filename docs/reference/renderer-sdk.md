@@ -921,8 +921,9 @@ first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorde
 formatMessageParts(source: string, locale: string, args?: Readonly<Record<string, unknown>>, formatting?: MessageFormatting): Array<MessagePiece>
 ```
 
-`formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
-in order, so a component can draw elements inside a message. An element is isolated as any other argument is, by the
+`formatMessage`'s pieces: the message's text, its code (`{#code}` markup, a `:kit:list item=code`'s items), and each
+argument given as anything but text (an element) as itself, in order, so a component can draw elements inside a
+message. An element is isolated as any other argument is, by the
 first-strong isolates in the text around it: an inline element is no bidirectional boundary of its own.
 
 ### `frameMessages`
@@ -1373,10 +1374,12 @@ interface MessageFormatting
 ```
 
 How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
-assistive technology), which have no bidirectional reordering to guard against.
+assistive technology), which have no bidirectional reordering to guard against; `code: 'markdown'` for text shown as
+Markdown (a pull request comment).
 
 | Member | Signature | Description |
 |---|---|---|
+| `code` | `code?: "markdown" \| "text"` | How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as a Markdown code span, in backticks with each backtick and backslash in it escaped. |
 | `isolate` | `isolate?: boolean` | Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. |
 
 ### `messageFunctions`
@@ -1401,10 +1404,11 @@ A string is a noun with one form for every count.
 ### `MessagePiece`
 
 ```ts
-type MessagePiece = { type: "text"; value: string } | { type: "value"; value: unknown }
+type MessagePiece = { type: "code"; value: string } | { type: "text"; value: string } | { type: "value"; value: unknown }
 ```
 
-One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given.
+One piece of a formatted message (`formatMessageParts`): its own text, an argument's value as it was given, or code:
+the text inside `{#code}…{/code}` markup, or an item of a `:kit:list item=code`, which a component draws as code.
 
 ### `messageResolver`
 

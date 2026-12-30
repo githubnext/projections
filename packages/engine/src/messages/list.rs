@@ -1,7 +1,6 @@
 //! `:kit:list` in English, as the renderer kit's `:kit:list` joins a list in `en` (`Intl.ListFormat`): `a and b`,
-//! `a, b, and c`, or `a, b and c` with `serial=false`; `type=disjunction` says `or`. Two options the kit doesn't read
-//! yet: `item=code` says each item as code, and `separator` joins the items with a literal instead of words (a path's
-//! `| → |`).
+//! `a, b, and c`, or `a, b and c` with `serial=false`; `type=disjunction` says `or`; `item=code` says each item as
+//! code; and `separator` joins the items with a literal instead of words (a path's `| → |`).
 
 use super::format::code_span;
 use serde_json::Value;

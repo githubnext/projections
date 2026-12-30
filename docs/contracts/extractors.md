@@ -391,9 +391,12 @@ the SDK contract's shared messages, and every SDK runs the same cases
 those an extractor gives, as one set in byte order, and leaves a `missingInputs`
 that isn't an array of strings for the runner to report.
 
-Swift has no extractor SDK yet. Its `projections init` starter speaks the
-protocol directly: it decodes the request and encodes the extraction with
-Foundation, and lists the revision's files as `Request.files()` does.
+Swift's is the SwiftPM package `projections-swift`, with the library
+`ProjectionsExtractor` (`packages/extractors/sdk-swift`). Its
+`projections init --language swift` starter is a SwiftPM package that depends on
+it: on the copy the CLI bundles, which the runner names in
+`PROJECTIONS_SWIFT_SDK`, until the SDK's mirror repository publishes it
+([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
 
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and
@@ -428,25 +431,25 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` | `PROTOCOL_VERSION` | `protocolVersion` | `Contract.protocol_version()` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` |
 | The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` | `DEFAULT_SCHEMA` | `defaultSchema` | `Contract.default_schema()` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` |
 | A presentation declaration | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Schema::Presentation` |
-| A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` | — not yet: the generated-values tier comes next | `Basis.new()` | `Basis::of()` | `Projections.basis` |
-| Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` | `Basis.digest()` | — not yet: the generated-values tier comes next | `Basis.digest()` | `Basis::digest()` | `Projections.basis_digest` |
-| The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` | `Generations.read()` | — not yet: the generated-values tier comes next | `Generations.read()` | `Generations::read()` | `Generations.read` |
-| Reuse or generate a value | `Generations.generate` | `Generations.generate` | `Generations::generate` | `Generate` | `Generations.Generate()` | `Generations.generate()` | — not yet: the generated-values tier comes next | `Generations.generate()` | `Generations::generate()` | `Generations#generate` |
-| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` | `CanonicalJson.write()` | — not yet: the generated-values tier comes next | `CanonicalJSON.encode!()` | `CanonicalJson::encode()` | `Projections.canonical_json` |
+| A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` | `Basis` | `Basis.new()` | `Basis::of()` | `Projections.basis` |
+| Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` | `Basis.digest()` | `Basis.digest` | `Basis.digest()` | `Basis::digest()` | `Projections.basis_digest` |
+| The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` | `Generations.read()` | `Generations.read()` | `Generations.read()` | `Generations::read()` | `Generations.read` |
+| Reuse or generate a value | `Generations.generate` | `Generations.generate` | `Generations::generate` | `Generate` | `Generations.Generate()` | `Generations.generate()` | `Generations.generate()` | `Generations.generate()` | `Generations::generate()` | `Generations#generate` |
+| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` | `CanonicalJson.write()` | `JSONValue.canonicalJSON` | `CanonicalJSON.encode!()` | `CanonicalJson::encode()` | `Projections.canonical_json` |
 | The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `maxBasisParts`, `maxBasisPartBytes` | `Contract.max_basis_parts()`, `Contract.max_basis_part_bytes()` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` |
 | Write a declaration's written form | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` |
 | A written form's text | `writtenText()` | `written_text()` | `written_text` | `WrittenText` | `Written.Text()` | `Written.text()` | `Written.text()` | `Written.text()` | `Written::text()` | `Written.text` |
 | Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` |
-| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | — not yet: the pipeline tier comes next | `Preservation.compose()` | `Preservation::compose()` | `Testing.compose` |
+| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation::compose()` | `Testing.compose` |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` | `Request.warn()` | `Request.warn()` | `Request::warn()` | `Request#warn` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` | `maxWarnings` | `Contract.max_warnings()` | `MAX_WARNINGS` | `MAX_WARNINGS` |
 | Write to the run's log | `log()` | `log()` | — `eprintln!` writes to stderr, the run's log | `Log` | `Extractor.Log()` | `Extractor.log()` | `Extractor.log()` | `Extractor.log()` | `Extractor::log()` | `Projections.log` |
 | Report a failure | `fail()` | `fail()` | `fail` | `Fail` | `Extractor.Fail()` | `Extractor.fail()` | `Extractor.fail()` | `Extractor.fail()` | `Extractor::fail()` | `Projections.fail` |
 | The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` | `ExtractorFailedException` | `ExtractorFailedException` | `ExtractorFailure` | `ExtractorFailedError` | `ExtractorFailedException` | `ExtractorFailedError` |
-| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` | — not yet: the tokens tier comes next | `Request.estimate_tokens()` | `Request::estimateTokens()` | `Request#estimate_tokens` |
-| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` | `Tokens.Estimate()` | `Tokens.estimate()` | — not yet: the tokens tier comes next | `Tokens.estimate()` | `Tokens::estimate()` | `Projections.estimate_tokens` |
-| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` | `Tokens.Estimators` | `Tokens.ESTIMATORS` | — not yet: the tokens tier comes next | `Tokens.estimators()` | `Tokens::estimators()` | `TOKEN_ESTIMATORS` |
+| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Request::estimateTokens()` | `Request#estimate_tokens` |
+| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` | `Tokens.Estimate()` | `Tokens.estimate()` | `Tokens.estimate()` | `Tokens.estimate()` | `Tokens::estimate()` | `Projections.estimate_tokens` |
+| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` | `Tokens.Estimators` | `Tokens.ESTIMATORS` | `Tokens.estimators` | `Tokens.estimators()` | `Tokens::estimators()` | `TOKEN_ESTIMATORS` |
 
 <!-- end generated: sdk-concepts -->
 
@@ -483,7 +486,7 @@ lists both):
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
-| `pipeline` | `composition`, `preservation` |
+| `pipeline` | `composition`, `preservation`, `well-formed` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->
@@ -500,6 +503,16 @@ lists both):
   value it uses.
 - **`tokens`**: the token estimator's cases
   ([`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json)).
+- **`well-formed`**: an extraction the extension conformance harness reads,
+  checked for the structure every harness promises: closed fields, numbers
+  within the safe integers outside `data` and `metadata`, nesting within 50
+  levels, `missingInputs` (at most 256, then each in input order, then no two
+  the same), and `volatile` and `presentation` as arrays of objects. A case
+  expects it well formed, or the shared message for the first problem, which is
+  the one the Engine finds first. The cases are generated from the Engine's
+  reading (`packages/extractors/sdk/tests/well_formed.rs`), so they can't drift
+  from it. Schema names, vocabularies and what declarations mean are the
+  Engine's to check, so no case is about them.
 
 Each SDK declares itself in `.sdks/<language>.yaml`: its packages, its
 conformance driver, and the tiers it implements. `core` is always required, and

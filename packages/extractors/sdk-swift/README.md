@@ -8,11 +8,14 @@ description: The Swift extractor SDK (Swift 6.4, Foundation alone), its conforma
 ([#1787](https://github.com/githubnext/projections/issues/1787), the plan in
 [extractor SDKs](../../../docs/design/proposals/extractor-sdks.md)). It needs
 Swift 6.4 or newer, on Linux, macOS or Windows, and depends on Foundation alone.
-It passes the `core` tier of the
+It passes every tier of the
 [conformance suite](../../../docs/contracts/extractors.md#conformance)
 (`.sdks/swift.yaml`; the cases Swift rules out are declared in
-[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). It isn't published yet.
-Why it is built this way is [below](#why-it-is-built-this-way).
+[`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Every release attaches it
+as a SwiftPM package ([installing](#installing)). The
+[API reference](../../../docs/reference/swift-extractor-sdk.md) lists every
+public declaration. Why it is built this way is
+[below](#why-it-is-built-this-way).
 
 ```swift
 import ProjectionsExtractor
@@ -58,8 +61,37 @@ Foundation it uses.
 
 ## Installing
 
-The SDK isn't published yet. Until it is, depend on it by path from a checkout
-of this repository:
+A custom extractor needs nothing installed: `projections init --language swift`
+writes a package, `Package.swift` and `Sources/Extract.swift`, which need Swift
+6.4 or newer, that the CLI builds and runs with `swift run`. The CLI carries a
+copy of the SDK and names its directory in `PROJECTIONS_SWIFT_SDK` for the
+package's manifest, which depends on it by path when that's set
+(`.package(name: "projections-swift", path:)`, named so that a directory of any
+name serves, read from `Context.environment`), else on the mirror by URL at the
+CLI's version (`.package(url:exact:)`). Your repository holds only your own
+source.
+
+SwiftPM would otherwise build into the package's `.build`, inside the examined
+repository, so the runner names a build directory in the projection's extractor
+cache (`--scratch-path`) for an extractor whose command is the bare name `swift`
+with the subcommand `run`, unless the command names one or skips the build. An
+SDK the extractor's environment names in `PROJECTIONS_SWIFT_SDK` (a granted
+variable, or one its container image sets) comes first, and gets the same build
+directory. In a container, the bundled package is mounted read-only and the
+build goes to a tmpfs that may run what it holds.
+
+A starter built outside the runner (from Xcode, say) resolves the SDK from the
+mirror, so it builds that way only once the mirror publishes. Until then, the
+runner's build works, as does setting `PROJECTIONS_SWIFT_SDK` to a copy of the
+SDK.
+
+To depend on it yourself: the SDK is a SwiftPM package, `projections-swift`, at
+the CLI's version, with two libraries: `ProjectionsExtractor`, and
+`ProjectionsExtractorTesting`, the extension harness. Every release attaches it
+as a source archive, `githubnext-projections-swift-<version>.tar.gz`, with its
+`.sha256`: download both from the release, check the archive with
+`shasum -a 256 --check`, and unpack it into your repository, which gives a
+`projections-swift/` directory to depend on by path:
 
 ```swift
 // swift-tools-version: 6.4
@@ -68,15 +100,22 @@ import PackageDescription
 let package = Package(
     name: "my-extractor",
     platforms: [.macOS(.v15)],
-    dependencies: [.package(path: "../projections/packages/extractors/sdk-swift")],
+    dependencies: [.package(path: "Vendor/projections-swift")],
     targets: [
         .executableTarget(
             name: "MyExtractor",
-            dependencies: [.product(name: "ProjectionsExtractor", package: "sdk-swift")]
+            dependencies: [.product(name: "ProjectionsExtractor", package: "projections-swift")]
         )
     ]
 )
 ```
+
+Once its mirror repository, `githubnext/projections-swift`, syncs (each release
+tags it with its version without the `v`), depend on it by URL instead, under
+the same package name:
+`.package(url: "https://github.com/githubnext/projections-swift", exact: "<version>")`.
+From a checkout of this repository, depend on `packages/extractors/sdk-swift` by
+path, whose package is `sdk-swift`.
 
 ## The API
 
@@ -95,9 +134,24 @@ let package = Package(
   anchors (`subjectExists`, `subjectMatches`), warnings (`warn`, `Diagnostic`),
   the extraction finished and written (`finish`, `encode`), and tools run
   without a shell with bounded output (`run`, `ToolCommand`, `ToolOutput`,
-  `ToolError`), after checking trust. A commit the runner gives as Git objects,
-  with nothing on disk (`repository.mode` `git-objects`), is listed from its
-  tree, and `Request.root` says the request has no `repository.root`.
+  `ToolError`), after checking trust, with the definition's environment grants
+  (`grantedVariables`, `toolEnvironment`).
+- Paths and reads: `repositoryPath`, `resolvePath`, `readBytes` and `readText`
+  keep a path inside the repository and read only the revision's own files
+  within the declared scope, never through a symlink: each directory is opened
+  relative to the one before it with `O_NOFOLLOW`. A refusal is an
+  `ExtractorInputError`. A commit the runner gives as Git objects, with nothing
+  on disk (`repository.mode` `git-objects`), is listed from its tree and read
+  with one `git cat-file --batch`: a symbolic link is listed but never read, and
+  `Request.root` says the request has no `repository.root`. Foundation has no
+  no-follow open on Windows, so there a read from a revision on disk is refused
+  rather than risked; Git objects read everywhere.
+- Generated values: `Basis` (each part SHA-256, `model` kept verbatim), its
+  `digest`, `Generations.read(from:)` and `generate(path:basis:_:)`, and
+  `JSONValue.canonicalJSON` (RFC 8785).
+- Token estimates: `Tokens.estimate(_:estimator:family:)`,
+  `Request.estimateTokens`, and `Tokens.estimators`, a port of the reference
+  estimator with every version's weight table.
 - The protocol's types: `Extraction`, `Entity`, `Relationship`, `Evidence`,
   `ExtractorRequest` and the rest, generated as `Codable` structs. Decoding is
   lenient: a field this SDK doesn't know is kept in `unknownFields` and written
@@ -118,8 +172,18 @@ let package = Package(
   compares paths and IDs by their code units instead, as the Engine and the file
   system do.
 - `Pipeline` and `Stage`: named stages over a context of your own type, so a
-  reader written in plain Swift slots in as a stage. A stage's error is a
-  `StageError` naming it.
+  reader written in plain Swift slots in as a stage. `before`, `after`,
+  `replacing` and `without` each return a new pipeline, and one that names a
+  stage the pipeline doesn't have, or would leave it two stages with one name,
+  fails before any stage runs. A stage's error is a `StageError` naming it.
+  `Graph` keeps the items stages draw once by ID, in order, and
+  `ExtensionNamespace` the namespaces a team's items go in.
+- `ProjectionsExtractorTesting`, a product of its own: the extension conformance
+  harness. `Preservation.compose(builtIn:extend:)` runs a built-in once and an
+  extension twice, and throws a `PreservationError` unless the extension keeps
+  the built-in's schema and every one of its items, draws a well-formed
+  extraction, and draws the same one again; it returns the IDs the extension
+  adds.
 - `Contract`: the contract's constants (`Contract.protocolVersion`,
   `Contract.maxWarnings`).
 
@@ -145,7 +209,16 @@ build and test it, with no package to fetch. `tools check --only swift` builds
 it with its tests and every warning an error, builds the conformance driver, and
 holds the sources to `swift format lint`, as `.swift-format` configures it;
 `tools test packages/extractors/sdk-swift` runs its tests, and
-`tools test sdk-conformance` the suite. CI does all three on Linux and macOS.
+`tools test sdk-conformance` the suite. CI does all three on Linux and macOS,
+and runs the tests on Windows. `tools/scripts/swift-toolchain.mjs install`
+installs the toolchain CI uses, swift.org's 6.4.4, checked against its pinned
+digests. `npm run docs:generate` draws the API reference with the
+`swift-public-api` built-in.
+
+`scripts/release-asset.mjs` packs the source archive a release attaches, and
+`scripts/check-package.mjs` proves it by building an extractor on it, as the
+`swift` gate and the release do
+([the Swift mirror](../../../docs/maintainers/swift-mirror.md)).
 
 ## Why it is built this way
 
@@ -155,12 +228,13 @@ it depends on its language alone, generates its types with `tools/sdkgen`, and
 follows its language's idioms. What that means here:
 
 The Swift extractor SDK depends on Foundation alone and needs Swift 6.4. It is a
-SwiftPM package with one library product and module, `ProjectionsExtractor`. Its
-core carries its own strict JSON reader and writer, and `Encoder` and `Decoder`
-over its JSON values. Its protocol and domain types are `Codable` structs
-generated by `tools/sdkgen`. It builds in the Swift 6 language mode, tests with
-Swift Testing, and is linted with the toolchain's `swift format`. Its names
-follow Swift's API Design Guidelines where they differ from the other SDKs':
+SwiftPM package with one library product and module, `ProjectionsExtractor`, and
+its testing harness, `ProjectionsExtractorTesting`. Its core carries its own
+strict JSON reader and writer, and `Encoder` and `Decoder` over its JSON values.
+Its protocol and domain types are `Codable` structs generated by `tools/sdkgen`.
+It builds in the Swift 6 language mode, tests with Swift Testing, and is linted
+with the toolchain's `swift format`. Its names follow Swift's API Design
+Guidelines where they differ from the other SDKs':
 
 - Members in lowerCamelCase, constants included (`Contract.protocolVersion`),
   types in UpperCamelCase, and acronyms in one case (`previousIDs`, `API`).
@@ -213,6 +287,11 @@ follow Swift's API Design Guidelines where they differ from the other SDKs':
   `Package.swift` at its root, and a source archive attached to each release.
 - An error holding several has no standard Swift form, so the conformance cases
   that need one are declared gaps.
+- Foundation has no no-follow open on Windows (`openat` with `O_NOFOLLOW`, or
+  `NtCreateFile` relative to a directory's handle), so a read from a revision on
+  disk is refused there rather than risked; Git objects read everywhere.
+- Foundation has no SHA-256 on Linux or Windows, so the SDK carries one for a
+  basis's digest.
 
 ### Rejected alternatives
 

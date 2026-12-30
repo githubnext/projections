@@ -200,7 +200,7 @@ def rewrite(context):
 }
 
 #[test]
-fn a_removed_package_s_id_stays_the_built_in_s() {
+fn the_ids_the_built_in_gives_are_never_a_script_s() {
     // A copy of a drawn package with another version, added back under its ID once the original is removed, would
     // pass for what the lockfile says.
     let failed = first(
@@ -217,7 +217,22 @@ def swap(context):
 "#,
     );
     assert_eq!(failed.line, Some(10), "{}", failed.message);
-    assert!(failed.message.contains("though removed"), "{}", failed.message);
+    assert!(failed.message.contains("gives what it draws"), "{}", failed.message);
+
+    // Nor can it take an ID the built-in gives a gem another revision may have, which a comparison would match to it.
+    let failed = first(
+        r#"load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/ghost", ghost))
+
+def ghost(context):
+    context.add({"id": "package:ghost", "kind": "package", "label": "ghost"})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"package:ghost\" is an ID"), "{}", failed.message);
 
     // Nor can what a script adds claim a drawn package as its previous ID, which would make it a modified package.
     let failed = first(
@@ -234,6 +249,20 @@ def rename(context):
 "#,
     );
     assert_eq!(failed.line, Some(10), "{}", failed.message);
+    assert!(failed.message.contains("no previous ID"), "{}", failed.message);
+
+    let failed = first(
+        r#"load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/rename", rename))
+
+def rename(context):
+    context.add({"id": "team:ghost", "kind": "package", "label": "ghost", "previousIds": ["package:ghost"]})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("no previous ID"), "{}", failed.message);
 }
 

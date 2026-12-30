@@ -11,6 +11,7 @@ import {majorTagMove} from '../../../tools/scripts/major-tag.mjs'
 import {changelogAnchors, checkReleaseBody, fitReleaseBody, releaseBodyLimit} from '../../../tools/scripts/release-notes.mjs'
 import {normalizedChecksums} from '../../../tools/scripts/release-checksums.mjs'
 import {assetName, vsce} from '../../integrations/vscode/scripts/release-asset.mjs'
+import {NPM_PACKAGES} from '../../sdk/scripts/manifest.mjs'
 
 const read = file => readFile(new URL(`../../../${file}`, import.meta.url), 'utf8')
 const workflow = async file => YAML.parse(await read(`.github/workflows/${file}`))
@@ -384,7 +385,7 @@ test('the release pull request fails when its notes would be too long for a GitH
   )
 })
 
-test('every release attaches the package tarball, proved with the release CLI in a scaffolded renderer and without React', async () => {
+test('every release attaches the npm packages, the SDK proved with the release CLI in a scaffolded renderer and without React', async () => {
   const {steps, permissions} = (await workflow('release-proof.yml')).jobs.package
   assert.deepEqual(permissions, {contents: 'read'})
   const run = name => steps.find(step => step.name === name)?.run ?? ''
@@ -395,7 +396,11 @@ test('every release attaches the package tarball, proved with the release CLI in
   const check = steps.find(step => step.name === 'Check the version')
   assert.match(check.env.TAG, /fromJson\(inputs\.plan\)\.announcement_tag/u)
   assert.match(check.run, /tools -- version \$\{tag:\+--tag "\$tag"\}/u)
-  assert.match(run('Build and pack the package'), /node packages\/sdk\/scripts\/release-asset\.mjs release\n/u)
+  const pack = run('Build and pack the packages')
+  assert.match(pack, /node packages\/sdk\/scripts\/release-asset\.mjs release\n/u)
+  // Each package the release attaches is built first, so release-asset.mjs packs it.
+  const built = new Set(/for workspace in ([^;]+); do/u.exec(pack)[1].split(' '))
+  for (const directory of NPM_PACKAGES) assert.ok(built.has(directory), `${directory} is built`)
   const proof = 'Prove the tarball in a scaffolded renderer and a renderer without React'
   const prove = run(proof)
   assert.match(prove, /cli\/scripts\/release-asset\.mjs dist-archives x86_64-unknown-linux-musl projections cli-release/u)
@@ -404,9 +409,13 @@ test('every release attaches the package tarball, proved with the release CLI in
     prove,
     /PROJECTIONS_CLI="\$PWD\/cli-release\/projections" node packages\/sdk\/scripts\/check-pack\.mjs --tarball "release\/\$ASSET"/u,
   )
+  assert.equal(
+    run("Prove the Prisma extractor's tarball installed with the SDK's"),
+    'node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release release',
+  )
   const upload = steps.at(-1)
-  assert.equal(upload.with.name, 'artifacts-npm-package', 'announce publishes every artifacts-* artifact')
-  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/${{ env.ASSET }}', 'release/${{ env.ASSET }}.sha256'])
+  assert.equal(upload.with.name, 'artifacts-npm-packages', 'announce publishes every artifacts-* artifact')
+  assert.deepEqual(upload.with.path.trim().split('\n'), ['release/*.tgz', 'release/*.tgz.sha256'])
 })
 
 test('every release attaches the .NET packages, packed with the helper it embeds, checked and installed from a local folder', async () => {
@@ -598,6 +607,27 @@ test('npm publishing, once configured, needs a protected npm environment', async
   assert.equal(protection.if, "steps.check.outputs.ready == 'true'")
   assert.deepEqual(protection.env, {GH_TOKEN: '${{ github.token }}', ENVIRONMENT: 'npm', TAGS: 'v*.*.*'})
   await assertEnvironmentCheck(t, protection.run, 'npm')
+})
+
+test('npm publishing publishes every npm package the release attaches, each after those it requires', async () => {
+  const {steps} = (await workflow('publish-npm.yml')).jobs.publish
+  const prepare = steps.find(step => step.id === 'prepare')
+  assert.deepEqual(prepare.env.PACKAGES.split(' '), NPM_PACKAGES)
+  assert.match(prepare.run, /node packages\/sdk\/scripts\/manifest\.mjs strip "\$\{unpublished\[@\]\}"/u)
+  const order = NPM_PACKAGES.map(directory =>
+    JSON.parse(readFileSync(new URL(`../../../${directory}/package.json`, import.meta.url), 'utf8')),
+  )
+  for (const [index, manifest] of order.entries()) {
+    const required = Object.keys({...manifest.dependencies, ...manifest.peerDependencies})
+    for (const later of order.slice(index + 1)) assert.ok(!required.includes(later.name), `${manifest.name} publishes after ${later.name}`)
+  }
+  const build = steps.find(step => step.name === 'Build and check the packages').run
+  for (const directory of NPM_PACKAGES) assert.ok(build.includes(` ${directory}`), `${directory} is built`)
+  for (const name of ['Publish with trusted publishing', 'Publish with a token']) {
+    const publish = steps.find(step => step.name === name)
+    assert.equal(publish.env.PACKAGES, '${{ steps.prepare.outputs.packages }}')
+    assert.match(publish.run, /for directory in \$PACKAGES; do\n.*publish --workspace "\$directory"/su)
+  }
 })
 
 test('every release attaches the Java SDK as a Maven repository, proved on Java 17 with its jars alone', async () => {

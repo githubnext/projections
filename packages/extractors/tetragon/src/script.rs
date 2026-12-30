@@ -51,7 +51,8 @@ const RULES: GraphRules = GraphRules {
     noun: "entity",
     drawn_by: STAGE_POLICIES,
     drawn_from: "the policies",
-    drawn_values: &[],
+    // The deployment stages after the policies stage add findings to a policy's or hook's list.
+    drawn_values: &["findings"],
 };
 
 /// The extraction `script` composes, of the policies the definition selects at the revision `cx` examines: as

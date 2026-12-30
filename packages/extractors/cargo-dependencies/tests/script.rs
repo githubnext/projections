@@ -211,10 +211,17 @@ fn a_script_runs_cargo_only_as_the_definition_s_inputs_say() {
     let (result, _) = scripted(
         "load('@projections/cargo', 'cargo')\n\ndef pipeline(options, inputs):\n    return cargo.defaults(options).replace(cargo.METADATA, cargo.metadata(cargo = 'cargo'))\n",
     );
-    let error = format!("{:#}", result.unwrap_err());
+    let error = result.unwrap_err();
+    // A reported failure, which the CLI shows, not only "the extractor failed".
+    let failed = error
+        .downcast_ref::<Failed>()
+        .unwrap_or_else(|| panic!("not a reported failure: {error:#}"));
     assert!(
-        error.contains("runs cargo metadata with options the definition's inputs don't name"),
-        "{error}"
+        failed
+            .summary
+            .contains("runs cargo metadata with options the definition's inputs don't name"),
+        "{}",
+        failed.summary
     );
     // Another saved file runs nothing: one the revision lacks gives an absent extraction.
     let (result, _) = scripted(

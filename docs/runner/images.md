@@ -106,7 +106,8 @@ match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `chromium-browser`, `microsoft-edge`, `msedge` (plus `chrome.exe` and
 `msedge.exe` on Windows), found as the runner finds a program without `--trust`
 ([program search](program-search.md)): only in absolute directories, never in
-the checkout the command runs in or another checkout of its repository, and
+the checkout the command runs in, the one it examines (`-C`), or another
+checkout of their repository (a directory in no checkout excludes nothing), and
 finally standard install paths (`/Applications/*.app` on macOS, Program Files
 and local AppData on Windows, `/opt/google/chrome` on Linux). If none is found,
 the command fails and mentions `--browser`. GitHub-hosted runners include Chrome

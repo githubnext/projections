@@ -104,6 +104,7 @@ included.
 release notes; pass a version (`npm run tools -- changelog 0.3.2`) to preview
 them for that release. It reads files only, so each entry the release would look
 up shows `(credit unresolved: #271)`; add `--remote` to look the credit up with
-`gh`, as the release does. `tools check` runs the same check as its `changelog`
-gate. On pull requests, the Changelog workflow requires a fragment or the
-`no changelog` label.
+`gh`, as the release does. Its `sections` counts use each section's current key,
+so a fragment that says `behaviour-changes` counts under `behavior-changes`.
+`tools check` runs the same check as its `changelog` gate. On pull requests, the
+Changelog workflow requires a fragment or the `no changelog` label.

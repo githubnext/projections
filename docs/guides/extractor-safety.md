@@ -257,8 +257,12 @@ These are where the SDKs don't yet do what this page asks. Until one does:
 - **Programs found outside the repository.** Only the Rust SDK skips relative
   `PATH` entries and, without trust, the repository. The others search `PATH`
   much as the operating system would, and most of them start `git` by its bare
-  name when they read Git objects. Keep relative entries, such as `.`, off the
-  `PATH` an extractor runs with.
+  name when they read Git objects. So keep relative entries, such as `.`, off
+  the `PATH` an extractor runs with, and, for a run without trust, every
+  directory in the repository or its workspaces, an activated `.venv/bin` or
+  `node_modules/.bin` included, whether named directly or through a link. On
+  Windows, the system can also find a bare name in the directory a program
+  starts in, so start a run without trust outside the repository.
 - **A network helper.** Read `capabilities.network` from the request.
 - **Credentials in URLs.** Remove the user name and password from a URL before
   it reaches the extraction or a message.

@@ -213,8 +213,7 @@ What the request gives you:
 - `request.readText(path)` and `request.readBytes(path)` read one of those
   files: within the definition's scope, never through a symbolic link, and only
   a file of the revision, so a file Git ignores isn't read. Read the revision
-  only through them, never with `readFileSync` on a path under `root`, which
-  follows a link the revision holds out of the repository
+  only through them, never `readFileSync`, which follows links
   ([keep an extractor safe](extractor-safety.md)). A built-in that declares
   `access: files` may be given a commit as Git objects, with nothing on disk:
   `request.files()` lists its tree and these read its blobs with `git`, while
@@ -238,6 +237,7 @@ read step can load it from the examined revision and ask the library about it,
 as its own tools do, rather than parse the source:
 
 ```ts
+import {join} from 'node:path'
 import {pathToFileURL} from 'node:url'
 
 const schema: Record<string, unknown> = await import(pathToFileURL(join(request.root, options.schema)).href)

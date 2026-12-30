@@ -40,6 +40,8 @@ mod graph;
 mod options;
 mod pipeline;
 mod runs;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod tables;
 
 pub use csv::{Csv, comments, parse};
@@ -275,7 +277,9 @@ impl<'c> Database<'c> {
             packages,
             ..drawing(self.cx, root)?
         };
+        let before = drawn(&self.graph);
         uses(&mut self.graph, &self.tables, &drawing);
+        mark_new(&mut self.graph, &before);
         Ok(())
     }
 
@@ -287,7 +291,9 @@ impl<'c> Database<'c> {
             projects: projects.clone(),
             ..drawing(self.cx, None)?
         };
+        let before = drawn(&self.graph);
         dependencies(&mut self.graph, &self.tables, &drawing);
+        mark_new(&mut self.graph, &before);
         Ok(())
     }
 
@@ -332,6 +338,31 @@ pub fn drawing(cx: &Context, root: Option<&str>) -> Result<Drawing> {
         project: cx.project().to_owned(),
         root: source_root(cx, root)?,
     })
+}
+
+/// The IDs of the entities and relationships `graph` has drawn.
+fn drawn(graph: &Graph) -> (BTreeSet<String>, BTreeSet<String>) {
+    (
+        graph.entities.keys().cloned().collect(),
+        graph.relationships.keys().cloned().collect(),
+    )
+}
+
+/// Marks the data of what `graph` drew since it had `before` ([`drawn`]): the tables are read as literal text, so a
+/// value is drawn in the form the extraction's writer reads, and written as the table has it, never as a number. A
+/// stage only adds entities and relationships, so what it drew is what it marks.
+fn mark_new(graph: &mut Graph, before: &(BTreeSet<String>, BTreeSet<String>)) {
+    let (entities, relationships) = before;
+    for (id, entity) in &mut graph.entities {
+        if !entities.contains(id) {
+            projections_extractor_sdk::numbers::mark_data(std::slice::from_mut(entity));
+        }
+    }
+    for (id, relationship) in &mut graph.relationships {
+        if !relationships.contains(id) {
+            projections_extractor_sdk::numbers::mark_data(std::slice::from_mut(relationship));
+        }
+    }
 }
 
 /// The extraction `compose(options)` makes of the revision `cx` examines, the definition's inputs read into [`Options`]

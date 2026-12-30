@@ -115,6 +115,11 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_mcp_server::SCRIPT_MODULE,
         collect: projections_extractor_mcp_server::collect_script,
     },
+    Scripted {
+        id: projections_extractor_openrewrite_data_tables::ID,
+        module: projections_extractor_openrewrite_data_tables::SCRIPT_MODULE,
+        collect: projections_extractor_openrewrite_data_tables::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

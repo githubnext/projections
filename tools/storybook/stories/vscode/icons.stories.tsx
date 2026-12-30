@@ -1,5 +1,5 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
-import {hostTheme} from '@githubnext/projections-host'
+import {rendererTheme} from '@githubnext/projections-host'
 import {SummaryBar, vscodeColorMode, vscodeThemeKindOf, vscodeThemeTokens} from '@githubnext/projections-host-vscode'
 import {IconGallery, IconVariantGallery, type IconPanel} from '../../src/icon-gallery.js'
 import {badgeGroups, outlineGroups} from '../../src/icon-vocabulary.js'
@@ -25,7 +25,7 @@ const panels: IconPanel[] = vscodeThemes.map(theme => {
   return {
     id: theme.id,
     title: theme.name,
-    theme: hostTheme(vscodeColorMode(kind), vscodeThemeTokens(theme.variables, kind)),
+    theme: rendererTheme(vscodeColorMode(kind), vscodeThemeTokens(theme.variables, kind)),
     frame: content => (
       <VscodeThemeFrame theme={theme} className="sb-icon-frame">
         {content}

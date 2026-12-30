@@ -143,6 +143,13 @@ never one a `TableName()` names, and foreign keys follow. See
 [Conventions](../../../packages/extractors/go-orm-schema/README.md#conventions)
 and [the contract](../../contracts/conventions.md).
 
+`inputs.conventions` is deprecated
+([decision 0117](../../../.decisions/0117-conventions-are-code.md)): it keeps
+working here until `go-orm-schema` moves out of the CLI as a Go module. How your
+ORM is configured, such as GORM's table prefix, is an option rather than a
+convention: once it moves, its Go package takes that as an option of its own and
+doesn't read `inputs.conventions`.
+
 For what a rule can't say, the built-in is composable: it is composed from the
 Go SDK's public [`goorm`](../../../packages/extractors/sdk-go/goorm/README.md)
 package, so a stage of your own renames the tables the ORM named after the

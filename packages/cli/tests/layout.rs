@@ -202,10 +202,21 @@ fn rules_are_found_in_the_folder_and_the_flat_layout() {
 fn migrate_moves_flat_projections_with_git_mv_once_and_dry_runs_change_nothing() {
     let repo = repository();
     let root = repo.path();
+    // A definition laid out one key to a line, as one usually is: Git finds a rename by how much of the file stays the
+    // same, and rewriting the comparator's path changes one line of it. Written on a single line, the definition kept
+    // only half of itself, right at Git's threshold, so one Git found the rename and another didn't.
     write(
         root,
         ".github/projections/map.json",
-        r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing", "comparator": ".github/projections/map.comparator.yaml"}"#,
+        r#"{
+  "id": "map",
+  "title": "Repository map",
+  "description": "Every file in the repository, packed by folder and sized by its lines.",
+  "extractor": "repository-map",
+  "renderer": "file-packing",
+  "comparator": ".github/projections/map.comparator.yaml"
+}
+"#,
     );
     write(
         root,

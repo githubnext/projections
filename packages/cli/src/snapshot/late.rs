@@ -41,7 +41,7 @@ pub(super) fn as_it_stands(browser: &mut Browser, session: &str, options: &mut C
         &page_state(browser, session, deadline)?,
         options.width,
         options.height,
-        options.theme,
+        options.color_mode,
         options.step.as_ref(),
     ) {
         return Err(readiness::PageFailed(message).into());
@@ -75,7 +75,7 @@ pub(super) fn past(error: anyhow::Error, options: &Capture, deadline: Instant) -
             &readiness::Mark::default(),
             options.width,
             options.height,
-            options.theme,
+            options.color_mode,
             options.step.as_ref(),
             options.timeout,
         )
@@ -108,7 +108,7 @@ mod tests {
                 &readiness::Mark::default(),
                 2560,
                 800,
-                super::super::Theme::Light,
+                super::super::ColorMode::Light,
                 None,
                 Duration::from_secs(60),
             )

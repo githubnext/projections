@@ -95,3 +95,29 @@ test('PostgreSQL renames carry the primary key, index and foreign key to titles.
   assert.equal(primary?.evidence?.[0]?.location?.line, 170)
   assert.ok(!entities.some(item => item.id === 'table:public/books'))
 })
+
+test('a PostgreSQL schema with long foreign key names and backslashes in strings reads the same from 0.x and 1.0', async () => {
+  const legacy = await run(join(fixtures, 'edge-cases/0.x'))
+  const current = await run(join(fixtures, 'edge-cases/1.0'))
+  const items = ({entities, relationships}: BuiltExtraction) =>
+    [...entities, ...relationships].map(({evidence: _source, ...item}) => item).toSorted((a, b) => a.id.localeCompare(b.id))
+  assert.deepEqual(items(legacy), items(current))
+
+  // PostgreSQL keeps 63 bytes of a name; a name drizzle-kit made, whole, cut or hashed, isn't shown.
+  const keys = legacy.entities.filter(item => item.data?.type === 'foreign-key')
+  const names = keys.map(item => [item.data?.columns, item.data?.databaseName])
+  assert.deepEqual(
+    names.toSorted((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+    [
+      [['requester_member_id'], 'interlibrary_loan_requests_awaiting_review_requester_member_ref'],
+      [['reviewing_librarian_member_id_first'], null],
+      [['reviewing_librarian_member_id_second'], null],
+    ],
+  )
+  assert.equal(new Set(keys.map(item => item.id)).size, keys.length)
+
+  const expected = String.raw`"separator" <> '\' AND "label" <> 'see "library_members"."label"'`
+  const constraint = (type: string) => legacy.entities.find(item => item.data?.type === type)?.data
+  assert.equal(constraint('check')?.expression, expected)
+  assert.equal(constraint('index')?.where, expected)
+})

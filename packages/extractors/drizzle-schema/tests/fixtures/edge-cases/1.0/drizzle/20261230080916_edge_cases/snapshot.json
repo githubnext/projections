@@ -2,7 +2,7 @@
   "type": "base",
   "version": "10",
   "dialect": "postgres",
-  "id": "bb0033a6-55ba-4f5c-9965-b96381da957f",
+  "id": "5a49322b-7c4f-4113-8452-b0da53ba93fa",
   "prevIds": [
     "00000000-0000-0000-0000-000000000000"
   ],
@@ -20,7 +20,9 @@
         "e|tbl|public.library_members",
         "n|rel|public.library_members",
         "n|type|public.library_members",
-        "n|rel|public.library_members_pkey"
+        "n|rel|public.library_members_pkey",
+        "n|rel|public.library_members_card_number_must_be_unique_across_every_branch_and_region",
+        "n|rel|public.library_members_preferred_interlibrary_pickup_branch_identifier_key"
       ],
       "reads": [
         "n|sch|public"
@@ -63,6 +65,27 @@
         "n|tbl|public.library_members",
         "n|sch|public",
         "n|col|public.library_members.label"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "library_members",
+        "library_members_label_and_separator_lookup_for_the_review_dashboard"
+      ],
+      "writes": [
+        "s|idx|public.library_members_label_and_separator_lookup_for_the_review_dashboard",
+        "n|idx|public.library_members_label_and_separator_lookup_for_the_review_dashboard",
+        "e|idx|public.library_members_label_and_separator_lookup_for_the_review_dashboard",
+        "n|rel|public.library_members_label_and_separator_lookup_for_the_review_dashboard"
+      ],
+      "reads": [
+        "n|tbl|public.library_members",
+        "n|sch|public",
+        "n|col|public.library_members.label",
+        "n|col|public.library_members.separator"
       ]
     },
     {
@@ -189,6 +212,32 @@
     },
     {
       "schema": "public",
+      "table": "library_members",
+      "name": "preferred_interlibrary_pickup_branch_identifier",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
+      "table": "library_members",
+      "name": "card_number",
+      "type": "text",
+      "typeSchema": null,
+      "notNull": false,
+      "dimensions": 0,
+      "default": null,
+      "generated": null,
+      "identity": null,
+      "entityType": "columns"
+    },
+    {
+      "schema": "public",
       "table": "interlibrary_loan_requests_awaiting_review",
       "name": "id",
       "type": "integer",
@@ -255,6 +304,33 @@
       ],
       "isUnique": false,
       "where": "\"separator\" <> '\\' AND \"label\" <> 'see \"library_members\".\"label\"'",
+      "with": "",
+      "method": "btree",
+      "entityType": "indexes"
+    },
+    {
+      "schema": "public",
+      "table": "library_members",
+      "name": "library_members_label_and_separator_lookup_for_the_review_dashboard",
+      "nameExplicit": true,
+      "columns": [
+        {
+          "value": "label",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        },
+        {
+          "value": "separator",
+          "isExpression": false,
+          "asc": true,
+          "nullsFirst": false,
+          "opclass": null
+        }
+      ],
+      "isUnique": false,
+      "where": null,
       "with": "",
       "method": "btree",
       "entityType": "indexes"
@@ -333,8 +409,37 @@
     {
       "schema": "public",
       "table": "library_members",
+      "name": "library_members_card_number_must_be_unique_across_every_branch_and_region",
+      "nameExplicit": true,
+      "columns": [
+        "card_number"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "library_members",
+      "name": "library_members_preferred_interlibrary_pickup_branch_identifier_key",
+      "nameExplicit": false,
+      "columns": [
+        "preferred_interlibrary_pickup_branch_identifier"
+      ],
+      "nullsNotDistinct": false,
+      "entityType": "uniques"
+    },
+    {
+      "schema": "public",
+      "table": "library_members",
       "name": "members_label_check",
       "value": "\"separator\" <> '\\' AND \"label\" <> 'see \"library_members\".\"label\"'",
+      "entityType": "checks"
+    },
+    {
+      "schema": "public",
+      "table": "library_members",
+      "name": "library_members_card_number_is_present_whenever_a_label_has_been_assigned",
+      "value": "\"label\" IS NULL OR \"card_number\" IS NOT NULL",
       "entityType": "checks"
     }
   ]

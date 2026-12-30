@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import {symlinkSync, writeFileSync} from 'node:fs'
+import path from 'node:path'
+import test, {type TestContext} from 'node:test'
+import ts from 'typescript'
+import {
+  analyze,
+  type Extraction,
+  type ExtractorContext,
+  type Json,
+  revisionHost,
+} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {extractAt, scratch, writeFiles, type Files} from './typescript-public-api/package.ts'
+
+const COMPOSITE = {strict: true, module: 'nodenext', target: 'es2022', composite: true, declaration: true, outDir: 'dist', rootDir: 'src'}
+
+/** A package whose entry point infers its types from a project it references, which nothing has built. */
+const REFERENCING: Files = {
+  'package.json': JSON.stringify({name: '@fixture/widgets', type: 'module'}),
+  'tsconfig.json': JSON.stringify({compilerOptions: COMPOSITE, include: ['src'], references: [{path: './core'}]}),
+  'src/index.ts': "import {make} from '../core/src/index.js'\nexport const point = make()\n",
+  'core/package.json': JSON.stringify({name: '@fixture/core', type: 'module'}),
+  'core/tsconfig.json': JSON.stringify({compilerOptions: COMPOSITE, include: ['src']}),
+  'core/src/index.ts': 'export function make(): {x: number; y: number} {\n  return {x: 1, y: 2}\n}\n',
+}
+
+/** Each entity's `contract.printed`, by its ID. */
+function printedTexts(extraction: Extraction): Map<string, Json | undefined> {
+  return new Map(
+    extraction.entities.map(entity => {
+      const contract = entity.data?.contract
+      const facts = typeof contract === 'object' && contract !== null && !Array.isArray(contract) ? contract : {}
+      return [entity.id, facts.printed]
+    }),
+  )
+}
+
+/** `files` written to a new repository in a new directory (`parent`), with room outside it beside it (`outside`). */
+function repository(t: TestContext, files: Files): {root: string; parent: string; outside: string; listed: string[]} {
+  const parent = scratch(t, 'host-')
+  const root = path.join(parent, 'repository')
+  writeFiles(root, files)
+  return {root, parent, outside: path.join(parent, 'outside'), listed: Object.keys(files)}
+}
+
+const POINT = 'export declare const point: {\n    x: number;\n    y: number;\n};'
+
+test("files on disk that aren't the revision's don't change the published API, and project references resolve", async t => {
+  const {root, parent, listed} = repository(t, REFERENCING)
+  const before = await extractAt(root, listed)
+  assert.equal(printedTexts(before).get('ts-api:%40fixture%2Fwidgets:.:point'), POINT)
+  // A stale build of the referenced project, which Git ignores, and types in an ancestor's `node_modules`.
+  writeFiles(root, {'core/dist/index.d.ts': 'export declare function make(): {stale: true};\n'})
+  writeFiles(parent, {'node_modules/@types/stray/index.d.ts': 'declare const stray: {stray: true};\n'})
+  assert.deepEqual(await extractAt(root, listed), before)
+})
+
+test('a link out of the repository is never followed', async t => {
+  const {root, outside, listed} = repository(t, REFERENCING)
+  const before = await extractAt(root, listed)
+  writeFiles(outside, {'index.d.ts': 'export declare function make(): {secret: true};\n'})
+  symlinkSync(outside, path.join(root, 'core/dist'), 'junction')
+  const after = await extractAt(root, listed)
+  assert.deepEqual(after, before)
+  assert.doesNotMatch(JSON.stringify(after), /secret/u)
+})
+
+const DEPENDENT: Files = {
+  'package.json': JSON.stringify({name: '@fixture/widgets', type: 'module'}),
+  'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, module: 'nodenext', target: 'es2022', noEmit: true}, include: ['src']}),
+}
+
+test("an installed dependency's types still resolve, from the revision's node_modules", async t => {
+  const {root, listed} = repository(t, {...DEPENDENT, 'src/index.ts': "import {make} from 'shapes'\nexport const shape = make()\n"})
+  // Installed, so not one of the revision's files.
+  writeFiles(root, {
+    'node_modules/shapes/package.json': JSON.stringify({name: 'shapes', type: 'module', types: 'index.d.ts'}),
+    'node_modules/shapes/index.d.ts': 'export interface Shape {sides: number}\nexport declare function make(): Shape;\n',
+  })
+  const printed = printedTexts(await extractAt(root, listed))
+  assert.equal(printed.get('ts-api:%40fixture%2Fwidgets:.:shape'), 'export declare const shape: import("shapes").Shape;')
+})
+
+test("an installed dependency's types still resolve, from the checkout", async t => {
+  const source =
+    "import {createScanner, ScriptTarget} from 'typescript'\nexport const scanner = createScanner(ScriptTarget.Latest, false)\n"
+  const {root, listed} = repository(t, {...DEPENDENT, 'src/index.ts': source})
+  const printed = printedTexts(await extractAt(root, listed))
+  assert.equal(printed.get('ts-api:%40fixture%2Fwidgets:.:scanner'), 'export declare const scanner: import("typescript").Scanner;')
+})
+
+test('a revision host serves what the analysis read and the revision files the request allows, and nothing else', async t => {
+  const {root, parent, outside, listed} = repository(t, {
+    ...REFERENCING,
+    'notes/plan.md': '# Plan\n',
+    'docs/guide.md': '# Guide\n',
+  })
+  writeFiles(root, {'core/dist/index.d.ts': 'export declare const built: true;\n'})
+  writeFiles(outside, {'linked/index.d.ts': 'export declare const secret: true;\n'})
+  writeFiles(parent, {'node_modules/@types/stray/index.d.ts': 'declare const stray: true;\n'})
+  symlinkSync(path.join(outside, 'linked'), path.join(root, 'src/linked'), 'junction')
+  const checkout = path.resolve(import.meta.dirname, '../../..')
+  // The revision's own files, as the runner lists them: the stale build isn't one.
+  const listing = path.join(outside, 'files.json')
+  writeFileSync(listing, JSON.stringify(listed.toSorted()))
+  const revision = {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false} as const
+  const definition = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {entrypoints: {'.': 'src/index.ts'}}}
+  const request: ExtractorContext['input'] = {
+    protocolVersion: 0,
+    projection: {id: 'api', definition},
+    repository: {
+      root,
+      mode: 'materialized',
+      revision,
+      files: {file: listing},
+      scope: ['src', 'core', 'notes', 'package.json', 'tsconfig.json'],
+    },
+    capabilities: {trusted: false, network: false},
+  }
+  const context: ExtractorContext = {
+    extractor: 'typescript-public-api',
+    files: listed,
+    toolchain: {checkout},
+    input: {...request, repository: {root, mode: 'materialized', revision}},
+    request,
+  }
+  const analysis = await analyze(context)
+  const [program] = analysis.project.programs
+  assert.ok(program)
+  const host = revisionHost(analysis, program)
+  const at = (file: string) => path.join(root, file)
+  const library = ts.getDefaultLibFilePath(program.getCompilerOptions())
+  assert.equal(host.served(library), 'library')
+  assert.equal(host.served(at('src/index.ts')), 'analysis')
+  assert.equal(host.getSourceFile(at('src/index.ts'), ts.ScriptTarget.Latest), program.getSourceFile(at('src/index.ts')))
+  assert.equal(host.served(at('notes/plan.md')), 'revision')
+  assert.equal(host.readFile(at('notes/plan.md')), '# Plan\n')
+  // Outside the scope, ignored by Git, through a link, and outside the repository.
+  for (const refused of [
+    at('docs/guide.md'),
+    at('core/dist/index.d.ts'),
+    at('src/linked/index.d.ts'),
+    path.join(outside, 'linked/index.d.ts'),
+  ]) {
+    assert.equal(host.served(refused), undefined, refused)
+    assert.equal(host.fileExists(refused), false, refused)
+    assert.equal(host.readFile(refused), undefined, refused)
+  }
+  assert.equal(host.directoryExists(at('src')), true)
+  assert.equal(host.directoryExists(at('core/dist')), false)
+  assert.equal(host.directoryExists(path.join(parent, 'node_modules/@types')), false)
+  assert.equal(host.fileExists(path.join(parent, 'node_modules/@types/stray/index.d.ts')), false)
+  const directories = host.getDirectories(root)
+  for (const directory of ['core', 'notes', 'src']) assert.ok(directories.includes(directory), directory)
+  assert.ok(!directories.includes('docs'))
+  assert.throws(() => host.writeFile(at('src/index.d.ts'), '', false), /writes nothing/u)
+})

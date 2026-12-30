@@ -214,6 +214,21 @@ def late(context):
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("put this stage before it"), "{}", failed.message);
+
+    // Between that graph stage and the jobs stage, there are no jobs to read yet.
+    let failed = first(
+        r#"load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).without(actions.GRAPH).before(actions.JOBS, actions.graph()).before(actions.JOBS, stage("acme/between", between))
+
+def between(context):
+    context.jobs()
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("put this stage after it"), "{}", failed.message);
 }
 
 #[test]

@@ -82,14 +82,15 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     extraction
 }
 
-/// Where a stage runs, after the jobs stage (`read`) and the graph stage (`drawn`) have run or not.
+/// Where a stage runs, after the jobs stage (`read`) and the graph stage (`drawn`) have run or not: no jobs before the
+/// jobs stage, whatever ran before it.
 fn window(read: bool, drawn: bool) -> Window {
-    if drawn {
-        Window::Drawn
-    } else if read {
-        Window::Jobs
-    } else {
+    if !read {
         Window::BeforeJobs
+    } else if drawn {
+        Window::Drawn
+    } else {
+        Window::Jobs
     }
 }
 

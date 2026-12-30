@@ -145,25 +145,28 @@ const LIMITATIONS: [&str; 5] = [
 
 /// The extraction of a revision the library would find nothing to read in, with nothing it needs Node to read: absent,
 /// as the library's is. That is one where `inputs.out`, or else `inputs.config`, names nothing the revision has, or, for
-/// a definition that names neither, one with no config, journal or snapshot. `None` for any other revision or definition,
-/// and for an input the library refuses (one that leaves the project, say), which it reports.
+/// a definition that names neither, one with no config or migrations folder. `None` for any other revision or
+/// definition, and for an input the library refuses (one that leaves the project, say), which it reports.
 fn without_migrations(cx: &Context) -> Result<Option<Value>> {
     let inputs = &cx.definition()["inputs"];
     let named = ["out", "config"].into_iter().find_map(|key| inputs.get(key));
     match named {
-        Some(Value::String(path)) if plain(path) => {
-            if cx.exists(path)? {
+        Some(Value::String(path)) => {
+            // The project itself always exists, so the library reads it.
+            let Some(path) = project_path(path).filter(|path| path != ".") else {
+                return Ok(None);
+            };
+            if cx.exists(&path)? {
                 return Ok(None);
             }
-            cx.subject_exists(path)?;
-            cx.missing_input(path);
+            cx.subject_exists(&path)?;
+            cx.missing_input(&path);
         }
         Some(_) => return Ok(None),
         None if inputs.as_object().is_some_and(|inputs| !inputs.is_empty()) => return Ok(None),
         None => {
             let files = cx.files()?;
-            let candidate = |file: &String| is_config(file) || (!ignored(file) && (file.ends_with(JOURNAL) || basename(file) == SNAPSHOT));
-            if files.iter().any(candidate) {
+            if files.iter().any(|file| is_config(file) || migration_root(file, files).is_some()) {
                 return Ok(None);
             }
             cx.subject_matches_any(&DISCOVERED, &[])?;
@@ -178,14 +181,24 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
     Ok(Some(extraction("database/v0", vec![], vec![], Some(metadata))))
 }
 
-/// Whether `path` is a plain project-relative path, as the library reads one without refusing it: forward slashes, no
-/// drive, no `.` or `..` segment, no trailing slash.
-fn plain(path: &str) -> bool {
-    !path.is_empty()
-        && !path.starts_with('/')
-        && !path.ends_with('/')
-        && !path.contains(['\\', ':'])
-        && path.split('/').all(|segment| !matches!(segment, "" | "." | ".."))
+/// `path` as a project-relative path, read lexically as the library's `projectPath` reads it (`./drizzle/` is
+/// `drizzle`, and the project itself is `.`), or `None` for one the library refuses: absolute, with a backslash or a
+/// drive, or leaving the project.
+fn project_path(path: &str) -> Option<String> {
+    if path.starts_with('/') || path.contains(['\\', ':']) {
+        return None;
+    }
+    let mut segments: Vec<&str> = vec![];
+    for segment in path.split('/') {
+        match segment {
+            "" | "." => {}
+            ".." => {
+                segments.pop()?;
+            }
+            segment => segments.push(segment),
+        }
+    }
+    Some(if segments.is_empty() { ".".to_owned() } else { segments.join("/") })
 }
 
 #[cfg(test)]

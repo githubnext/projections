@@ -37,6 +37,9 @@ fn context(root: &Path, inputs: Value) -> Context {
 fn a_revision_without_migrations_is_absent_as_the_library_writes_it() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(root.path().join("README.md"), "No database yet\n").unwrap();
+    // A snapshot that isn't beside a migration.sql, a test's say, is no migration, as the library reads it.
+    std::fs::create_dir_all(root.path().join("tests/__snapshots__")).unwrap();
+    std::fs::write(root.path().join("tests/__snapshots__/snapshot.json"), "{}\n").unwrap();
     let extraction = testing::extract(&context(root.path(), json!({})), |cx| Ok(without_migrations(cx)?.unwrap())).unwrap();
     let golden: Value = serde_json::from_str(&std::fs::read_to_string(fixtures().join("expected/empty.json")).unwrap()).unwrap();
     assert_eq!(extraction, golden);
@@ -46,6 +49,10 @@ fn a_revision_without_migrations_is_absent_as_the_library_writes_it() {
         (json!({"out": "db/migrations"}), "db/migrations"),
         (json!({"config": "db/drizzle.config.ts"}), "db/drizzle.config.ts"),
         (json!({"out": "db/migrations", "config": "drizzle.config.ts"}), "db/migrations"),
+        // Read lexically, as the library reads it.
+        (json!({"out": "./db/migrations/"}), "db/migrations"),
+        (json!({"out": "apps/../db/migrations"}), "db/migrations"),
+        (json!({"config": "./db/drizzle.config.ts"}), "db/drizzle.config.ts"),
     ] {
         let extraction = testing::extract(&context(root.path(), inputs), |cx| Ok(without_migrations(cx)?.unwrap())).unwrap();
         let mut expected = golden.clone();
@@ -59,6 +66,8 @@ fn a_revision_without_migrations_is_absent_as_the_library_writes_it() {
         json!({}),
         json!({"config": "drizzle.config.ts"}),
         json!({"out": "../elsewhere"}),
+        json!({"out": "apps/../../elsewhere"}),
+        json!({"out": "./"}),
         json!({"out": 2}),
     ] {
         assert!(

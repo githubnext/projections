@@ -49,6 +49,7 @@ const RULES: GraphRules = GraphRules {
     drawn_values: &[
         "path", "version", "source", "revision", "branch", "tag", "ref", "package", "scm", "managers",
     ],
+    drawn_ids: &["project:", "package:", "project-root"],
 };
 
 /// The extraction `script` composes, of the projects the definition selects at the revision `cx` examines: as

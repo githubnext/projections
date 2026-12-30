@@ -103,9 +103,20 @@ function validationError(error: unknown, label: string): PrismaFailure {
 function firstError(message: string): Diagnostic {
   const [head = message] = message.replace(/^error: /u, '').split('\n', 1)
   const text = head.replace(/^Error validating: /u, '').trim() || message.trim()
-  const at = /-->\s+(?<path>\S.*):(?<line>\d+)\s*$/mu.exec(message)?.groups
-  if (at?.path === undefined || at.line === undefined) return {message: text}
-  else return {message: text, path: at.path, line: Number(at.line)}
+  const at = location(message)
+  if (at === undefined) return {message: text}
+  else return {message: text, ...at}
+}
+
+/** The file and line of the first `-->  path:line` line in Prisma's report `message`, read without a regular expression. */
+function location(message: string): {path: string; line: number} | undefined {
+  const arrow = message.split('\n').find(line => line.trimStart().startsWith('-->'))
+  if (arrow === undefined) return undefined
+  const where = arrow.trimStart().slice('-->'.length).trim()
+  const colon = where.lastIndexOf(':')
+  const line = Number(where.slice(colon + 1))
+  if (colon <= 0 || !Number.isInteger(line) || line < 1) return undefined
+  else return {path: where.slice(0, colon), line}
 }
 
 /** The datasource's provider, as Prisma's configuration resolves it, else as the schema writes it. */

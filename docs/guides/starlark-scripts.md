@@ -327,6 +327,35 @@ def pipeline(options, inputs):
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
 
+## Terraform plans
+
+`terraform-infrastructure` offers the same, as `@projections/plan`:
+`"extractor": {"builtin": "terraform-infrastructure", "script": "<path>.star"}`.
+Its `options` are `planJsonPath`, or `terraformPath` with `planPath`, or
+`terraformPath` with `directory` and `planArguments`, as the built-in read them.
+
+- **`load("@projections/plan", "plan")`** gives `plan.defaults(options)`; the
+  stage names `plan.PLAN` and `plan.GRAPH`; a factory for each
+  (`plan.plan(path = None, saved = None, terraform = None, directory = None, arguments = None)`,
+  `plan.graph()`); and `plan.VERSION`.
+- **The context** is the graph context the lockfile readers share (below), over
+  the resources, data sources and modules the plan changes, after `plan.GRAPH`.
+  A value Terraform marks sensitive already reads `(sensitive value)`, so a
+  script can't copy it; what the plan says stays as it says it.
+
+```python
+load("@projections/plan", "plan")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return plan.defaults(options).after(plan.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for resource in context.entities(kind = "resource"):
+        if resource["data"]["type"].startswith("aws_db_"):
+            context.value(resource["id"], "owner", "data-platform")
+```
+
 ## Dependency lockfiles
 
 The lockfile readers offer the same, each as its own module, with the stage

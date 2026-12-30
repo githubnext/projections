@@ -64,16 +64,15 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let options = options(definition)?;
     let inputs = crate::options::script_inputs(definition);
     let (stages, runtime) = compose(script, &BINDING, &options_json(&options), &inputs)?;
-    let mut window = Window::BeforeJobs;
+    // Once the graph stage has run, the jobs are drawn, whatever runs after it.
+    let (mut read, mut drawn) = (false, false);
     let mut made_stages = Vec::with_capacity(stages.len());
     for stage in stages {
-        let next = match &stage {
-            Composed::Builtin { name, .. } if name == STAGE_JOBS => Window::Jobs,
-            Composed::Builtin { name, .. } if name == STAGE_GRAPH => Window::Drawn,
-            _ => window,
-        };
-        made_stages.push(made(stage, &runtime, window)?);
-        window = next;
+        let named = |wanted: &str| matches!(&stage, Composed::Builtin { name, .. } if name == wanted);
+        let (reads, draws) = (named(STAGE_JOBS), named(STAGE_GRAPH));
+        made_stages.push(made(stage, &runtime, window(read, drawn))?);
+        read |= reads;
+        drawn |= draws;
     }
     let pipeline = Pipeline::from(made_stages);
     let extraction = extract(cx, |_| pipeline);
@@ -81,6 +80,17 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
         cx.warn(warning);
     }
     extraction
+}
+
+/// Where a stage runs, after the jobs stage (`read`) and the graph stage (`drawn`) have run or not.
+fn window(read: bool, drawn: bool) -> Window {
+    if drawn {
+        Window::Drawn
+    } else if read {
+        Window::Jobs
+    } else {
+        Window::BeforeJobs
+    }
 }
 
 /// The options a script's `pipeline` receives, as the built-in read them.
@@ -97,6 +107,10 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, window: Window) -> Result<Sta
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |workflow| {
+                // A revision without the workflow (before it was added) has no jobs, and the built-in's stages skip it.
+                if workflow.absent {
+                    return Ok(());
+                }
                 let mut host = Host {
                     path: workflow.path.clone(),
                     name: workflow.document.get("name").cloned().unwrap_or(Json::Null),

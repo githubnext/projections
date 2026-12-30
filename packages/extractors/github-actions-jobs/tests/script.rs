@@ -41,16 +41,28 @@ jobs:
 /// What `run` makes of [`WORKFLOW`], in a run `trusted` or not: the normalized extraction, or its failure, and the
 /// warnings either way.
 fn run_on(trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
+    run_with(Some(WORKFLOW), trusted, run)
+}
+
+/// What `run` makes of `workflow` at [`PATH`], or of a revision without it, as [`run_on`] does of [`WORKFLOW`].
+fn run_with(
+    workflow: Option<&str>,
+    trusted: bool,
+    run: impl FnOnce(&Context) -> anyhow::Result<Value>,
+) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
     let root = tempfile::tempdir().unwrap();
     let path = root.path().join(PATH);
     fs::create_dir_all(path.parent().unwrap()).unwrap();
-    fs::write(&path, WORKFLOW).unwrap();
+    if let Some(workflow) = workflow {
+        fs::write(&path, workflow).unwrap();
+    }
     let definition = json!({"id": "release", "extractor": "github-actions-jobs", "inputs": {"workflowPath": PATH, "team": "shop"}});
     let process = Process {
         trusted,
         ..Process::new(root.path())
     };
-    let context = process.context(root.path(), definition).with_files(vec![PATH.to_owned()]);
+    let files = workflow.map(|_| PATH.to_owned()).into_iter().collect();
+    let context = process.context(root.path(), definition).with_files(files);
     let extraction = run(&context)
         .and_then(|extraction| context.finish(extraction))
         .map(|extraction| projections_engine::normalize(&extraction, "").unwrap());
@@ -185,6 +197,64 @@ def late(context):
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
     assert!(failed.message.contains("put this stage before it"), "{}", failed.message);
+}
+
+#[test]
+fn a_stage_after_a_graph_stage_moved_before_the_jobs_still_cant_change_them() {
+    let failed = first(
+        r#"load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).without(actions.GRAPH).before(actions.JOBS, actions.graph()).after(actions.JOBS, stage("acme/late", late))
+
+def late(context):
+    context.value("build", "owner", "shop")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("put this stage before it"), "{}", failed.message);
+}
+
+#[test]
+fn a_script_s_stage_skips_a_revision_without_the_workflow_as_the_built_in_does() {
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: DEPLOYS.replace(
+            "    for job in context.jobs():",
+            "    context.remove(\"lint\")\n    for job in context.jobs():",
+        ),
+    };
+    let (scripted, _) = run_with(None, true, |cx| collect_script(cx, &script));
+    let (built_in, _) = run_with(None, true, |cx| extract(cx, defaults));
+    let scripted = scripted.unwrap();
+    assert_eq!(scripted, built_in.unwrap());
+    assert_eq!(scripted["entities"], json!([]));
+}
+
+#[test]
+fn a_job_name_that_starts_with_the_integer_mark_is_its_label_as_written() {
+    let workflow = "on: push\njobs:\n  build:\n    name: \"\u{E000}123\"\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n";
+    let (built_in, _) = run_with(Some(workflow), true, |cx| extract(cx, defaults));
+    assert_eq!(entity(&built_in.unwrap(), "job:build").unwrap()["label"], "\u{E000}123");
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).after(actions.JOBS, stage("acme/copy", copy))
+
+def copy(context):
+    context.value("build", "copied", context.job("build")["label"])
+"#
+        .to_owned(),
+    };
+    let (scripted, _) = run_with(Some(workflow), true, |cx| collect_script(cx, &script));
+    let scripted = scripted.unwrap();
+    let build = entity(&scripted, "job:build").unwrap();
+    assert_eq!(build["label"], "\u{E000}123");
+    assert_eq!(build["data"]["copied"], "\u{E000}123");
 }
 
 #[test]

@@ -431,6 +431,11 @@ extraction on every machine, so its extractions are cached like the built-in's.
 - **No files, network, processes, clock, randomness or environment.** It loads
   only the bundled modules above, and has no `print`. It reads the revision only
   through the context.
+- **No tool its definition doesn't run.** A stage that runs a tool (such as
+  `cargo metadata`) runs it only as the definition's own inputs say, because the
+  CLI checks the program, declares and gates its network and keys the cache by
+  them before the script runs. A factory that would run it otherwise fails
+  before anything runs; one that reads a saved file instead is fine.
 - **Bounded.** A script has an execution budget (ten million steps, each a
   function call or loop iteration) across its whole run, and a call depth of
   100, and it runs in the built-in's own process under its memory ceiling and

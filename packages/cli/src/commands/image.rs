@@ -22,7 +22,6 @@ mod pages;
 mod theme;
 
 pub use color_mode::ColorMode;
-pub use theme::ThemeArgument;
 pub(super) use theme::{screenshot_theme, theme_argument};
 
 #[derive(Clone, Copy, ValueEnum)]
@@ -78,20 +77,15 @@ impl Png {
         })
     }
 
-    /// The color modes images draw in, in order: `--color-mode`'s, or the deprecated `--theme`'s; light without either.
+    /// The color modes images draw in, in order: `--color-mode`'s; light without it.
     fn color_modes(&self) -> Vec<ColorMode> {
-        let former = self.former_color_modes();
-        match color_mode::given(&self.color_mode, &former) {
-            [] => vec![ColorMode::Light],
-            modes => modes.to_vec(),
-        }
+        theme::color_modes(&self.color_mode)
     }
 
-    /// The color mode the `--html` page opens in: the one mode `--color-mode` (or the deprecated `--theme`) gives; none
-    /// for both or neither, so the page follows its reader's system.
+    /// The color mode the `--html` page opens in: the one mode `--color-mode` gives; none for both or neither, so the
+    /// page follows its reader's system.
     fn page_color_mode(&self) -> Option<&'static str> {
-        let former = self.former_color_modes();
-        match color_mode::given(&self.color_mode, &former) {
+        match self.color_mode.as_slice() {
             [mode] => Some(mode.name()),
             _ => None,
         }
@@ -185,10 +179,9 @@ pub struct Png {
     /// (`./github` for a file named github), `{"light": {"background": …, "border": …}, "dark": {…}}`, as `view --theme`
     /// takes one. The page takes it in the color modes it covers, whichever mode it opens in (see --color-mode), a theme
     /// in its URL's `?theme=` overrides it mode by mode, and a framing page's `theme` message overrides both. A seed's fonts are family names the reader already has: the page loads none. The --pr-artifact page is
-    /// drawn in `github`. `light`, `dark` and `light,dark` are --color-mode's former form, deprecated [default: the
-    /// page's own theme, projector]
+    /// drawn in `github` [default: the page's own theme, projector]
     #[arg(long, value_name = "THEME", value_parser = theme_argument)]
-    pub theme: Vec<ThemeArgument>,
+    pub theme: Option<String>,
     /// How the image frames the renderer's content
     #[arg(long, value_enum, default_value = "card", requires = "image")]
     pub frame: ImageFrame,
@@ -322,7 +315,7 @@ pub(super) async fn draw_with(
     let exported = document.clone();
     let export = {
         let (document, revision, bundle) = (document.clone(), override_revision.clone(), renderer_bundle.clone());
-        let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.page_theme().map(str::to_owned));
+        let (repo, trust, theme) = (runner.repo.clone(), runner.trust, png.theme.clone());
         let color_mode = png.page_color_mode();
         move |target: html_export::Target| html_export::Request {
             document: document.clone(),
@@ -389,7 +382,7 @@ pub(super) async fn draw_with(
         progress: png.progress,
         focus: png.focus(),
         color_mode: png.color_modes()[0].snapshot(),
-        page_theme: png.page_theme().map(str::to_owned),
+        page_theme: png.theme.clone(),
         fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,

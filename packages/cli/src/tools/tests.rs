@@ -403,7 +403,7 @@ fn shown() -> ViewDefaults {
         parts: json!({"extractor": "workspace-dependencies", "comparator": null, "renderer": "graph"}),
         mode: Some("swipe".into()),
         progress: Some(0.5),
-        theme: Some("dark".into()),
+        color_mode: Some("dark".into()),
         width: Some(5000),
         height: Some(600),
         definition_revision: None,

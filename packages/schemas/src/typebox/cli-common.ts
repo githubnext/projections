@@ -11,9 +11,14 @@ export const Sha256Digest = Type.String({pattern: '^sha256:[0-9a-f]{64}$'})
 /** A value the CLI passes through from another component without shaping it here. */
 export const Passed = (description: string) => Type.Unknown({description})
 
-/** A CLI document's kind and version: `format` names it, `version` is its major version. */
-export function Document<F extends string, P extends TProperties>(format: F, properties: P, options: {description: string}) {
-  return Closed({format: Type.Literal(format), version: Type.Literal(0), ...properties}, options)
+/** A CLI document's kind and version: `format` names it, `version` is its major version (0 unless given). */
+export function Document<F extends string, P extends TProperties>(
+  format: F,
+  properties: P,
+  options: {description: string; version?: number},
+) {
+  const {version = 0, ...rest} = options
+  return Closed({format: Type.Literal(format), version: Type.Literal(version), ...properties}, rest)
 }
 
 // Errors ---------------------------------------------------------------------------------------------------------

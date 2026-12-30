@@ -2791,22 +2791,9 @@ fn arguments_are_checked_before_any_work() {
         ])
         .contains("both once each")
     );
-    // --theme light|dark is --color-mode's former name: it still works, saying once that it's deprecated.
-    let former = run(&["show", "-p", "files", "--png", "x.png", "--theme", "light,light"]);
-    assert!(former.contains("both once each"), "{former}");
-    assert_eq!(
-        former.matches("--theme light, dark or light,dark is deprecated").count(),
-        1,
-        "{former}"
-    );
-    assert!(former.contains("use --color-mode"), "{former}");
-    assert!(
-        run(&["show", "-p", "files", "--png", "x.png", "--theme", "dark", "--color-mode", "light"]).contains("give --color-mode alone")
-    );
-    assert!(
-        run(&["view", "screenshot", "--out", "x.png", "--theme", "dark", "--color-mode", "light"])
-            .contains("give --color-mode light or dark alone")
-    );
+    // --theme takes a theme, never a color mode: light or dark there names --color-mode.
+    assert!(run(&["show", "-p", "files", "--png", "x.png", "--theme", "light,dark"]).contains("use --color-mode light,dark"));
+    assert!(run(&["view", "screenshot", "--out", "x.png", "--theme", "dark"]).contains("use --color-mode dark"));
     assert!(
         run(&[
             "show",
@@ -3183,9 +3170,9 @@ fn a_pr_artifact_path_is_checked_before_anything_is_written() {
 }
 
 /// `--theme` takes a theme for the `--html` page, as `view --theme` does: a built-in theme's name or a seed, checked and
-/// trimmed, which the page holds; a `--pr-artifact` page written beside it is drawn in `github`. A theme beside an image
-/// or without the page, `--theme light|dark` (`--color-mode`'s former name) beside a theme or without an image, and a
-/// theme the page would refuse are refused before anything is written. Writing a page runs no browser.
+/// trimmed, which the page holds; a `--pr-artifact` page written beside it is drawn in `github`. A theme with nothing it
+/// colors, two themes, and a theme the page would refuse are refused before anything is written. Writing a page runs no
+/// browser.
 #[test]
 fn a_theme_colors_the_html_page_alone() {
     if !assets().join("renderers/index.json").is_file() {
@@ -3216,14 +3203,9 @@ fn a_theme_colors_the_html_page_alone() {
         "the --pr-artifact page is drawn in GitHub's theme",
     );
     refused(&["--theme", "claude"], "needs --png, --apng, --frames or --html FILE");
-    refused(&["--html", &page, "--theme", "dark"], "needs --png, --apng or --frames");
     refused(
-        &["--html", &page, "--png", &file("page.png"), "--theme", "claude", "--theme", "dark"],
-        "--theme takes one theme",
-    );
-    refused(
-        &["--png", &file("page.png"), "--theme", "dark", "--color-mode", "light"],
-        "give --color-mode alone",
+        &["--html", &page, "--theme", "claude", "--theme", "github"],
+        "cannot be used multiple times",
     );
     refused(&["--html", &page, "--theme", "sepia"], "neither a built-in theme");
     refused(

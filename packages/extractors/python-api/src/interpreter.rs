@@ -12,7 +12,7 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// The interpreter file `program` names, approved as the runner approves a program it starts without trust
-/// ([`programs::admissible`]): an absolute path that may run outside the repository, or the interpreter a name without a
+/// ([`programs::admissible`]): an absolute path to a file that may run outside the repository, never a missing one, or the interpreter a name without a
 /// directory finds on `path` by the SDK's rule ([`programs::interpreter`]: `program` itself, on Windows `program.exe`,
 /// whether the name is dotted, `python3.12`, or not). Never one in, or linking into, `repositories` (canonical
 /// directories) or another place their repository holds code (its other worktrees, its main checkout, its common Git
@@ -23,14 +23,16 @@ pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> R
     let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
     let named = Path::new(program);
     if named.is_absolute() {
-        let missing_outside = !named.exists()
-            && !repositories
-                .iter()
-                .any(|repository| programs::within(named, repository, cfg!(windows)));
-        if programs::admissible(named, &excluded) || missing_outside {
+        if programs::admissible(named, &excluded) {
             return Ok(named.to_path_buf());
         }
-        bail!("{program} is inside the repository, which controls what it runs; name an interpreter outside it in inputs.python");
+        // Admissible with nothing excluded, it fails only for being in the repository; otherwise it can't run at all,
+        // and a missing one is never returned, which on Windows could start a `.exe` beside it.
+        if programs::admissible(named, &[]) {
+            bail!("{program} is inside the repository, which controls what it runs; name an interpreter outside it in inputs.python");
+        } else {
+            bail!("{program} isn't a program that can run here; name an interpreter on PATH or by its absolute path");
+        }
     }
     if program.contains(['/', '\\']) {
         bail!(
@@ -82,6 +84,14 @@ mod tests {
         let outside = std::env::join_paths([tools.clone()]).unwrap();
         assert_eq!(resolve("python3", outside.to_str(), &repositories).unwrap(), tools.join(&python3));
         assert!(resolve("python9", outside.to_str(), &repositories).is_err());
+        // A missing absolute path is refused, so nothing starts in its place: even one whose `.exe` sibling, which
+        // Windows would start for it, is in the repository.
+        let missing = tools.join("python4");
+        let error = format!("{:#}", resolve(missing.to_str().unwrap(), None, &repositories).unwrap_err());
+        assert!(error.contains("isn't a program that can run here"), "{error}");
+        let beside = repository.join("bin").join("python");
+        fs::copy(repository.join("bin").join(&python3), beside.with_extension("exe")).unwrap();
+        assert!(resolve(beside.to_str().unwrap(), None, &repositories).is_err());
         // A dotted name is found with the platform's executable suffix too, as the Python built-ins find it.
         let versioned = tools.join(format!("python3.12{}", std::env::consts::EXE_SUFFIX));
         fs::copy(tools.join(&python3), &versioned).unwrap();

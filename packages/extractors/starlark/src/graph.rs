@@ -65,6 +65,11 @@ impl DrawnValues {
         }
     }
 
+    /// Whether the drawing stage drew the entity `id`, even if a script stage has removed it since.
+    fn drew(&self, id: &str) -> bool {
+        self.0.borrow().as_ref().is_some_and(|recorded| recorded.contains_key(id))
+    }
+
     /// Whether the drawing stage wrote the value `name` on the entity `id`.
     fn holds(&self, id: &str, name: &str) -> bool {
         self.0
@@ -308,6 +313,25 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(previous) = fields
+            .get("previousIds")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .find(|previous| host.recorded.is_some_and(|recorded| recorded.drew(previous)))
+        {
+            bail!(
+                "{previous:?} is a {} {} drew, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
+                host.rules.noun,
+                host.rules.drawn_by
+            );
+        } else if host.recorded.is_some_and(|recorded| recorded.drew(&id)) {
+            bail!(
+                "{id:?} is a {} {} drew, though removed: give what the script adds a prefix of its own, such as \"team:\"",
+                host.rules.noun,
+                host.rules.drawn_by
+            );
         }
         let mut all = match fields.remove("evidence") {
             Some(Json::Array(items)) => items,

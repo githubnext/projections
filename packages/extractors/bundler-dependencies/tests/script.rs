@@ -200,6 +200,44 @@ def rewrite(context):
 }
 
 #[test]
+fn a_removed_package_s_id_stays_the_built_in_s() {
+    // A copy of a drawn package with another version, added back under its ID once the original is removed, would
+    // pass for what the lockfile says.
+    let failed = first(
+        r#"load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/swap", swap))
+
+def swap(context):
+    package = [p for p in context.entities(kind = "package") if "version" in p["data"]][0]
+    context.remove(package["id"])
+    context.add({"id": package["id"], "kind": "package", "label": package["label"], "data": {"version": "0"}})
+"#,
+    );
+    assert_eq!(failed.line, Some(10), "{}", failed.message);
+    assert!(failed.message.contains("though removed"), "{}", failed.message);
+
+    // Nor can what a script adds claim a drawn package as its previous ID, which would make it a modified package.
+    let failed = first(
+        r#"load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/rename", rename))
+
+def rename(context):
+    package = context.entities(kind = "package")[0]
+    context.remove(package["id"])
+    context.add({"id": "team:" + package["label"], "kind": "package", "label": package["label"], "previousIds": [package["id"]]})
+"#,
+    );
+    assert_eq!(failed.line, Some(10), "{}", failed.message);
+    assert!(failed.message.contains("no previous ID"), "{}", failed.message);
+}
+
+#[test]
 fn what_a_script_gets_wrong_fails_at_its_line() {
     let failed = first(
         r#"load("@projections/bundler", "bundler")

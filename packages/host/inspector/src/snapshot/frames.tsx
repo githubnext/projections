@@ -110,7 +110,7 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
 
   if (frame === 'none') {
     return (
-      <ScopedRoot colorMode={settings.theme} className="pi pi-snapshot">
+      <ScopedRoot colorMode={settings.colorMode} className="pi pi-snapshot">
         <main id="snapshot" data-mode={mode} data-frame="none" style={{...main, background: 'var(--projections-color-bg)'}}>
           {alert ??
             (settings.hug ? (
@@ -127,7 +127,7 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
 
   if (frame === 'page') {
     return (
-      <ScopedRoot colorMode={settings.theme} className="pi pi-snapshot">
+      <ScopedRoot colorMode={settings.colorMode} className="pi pi-snapshot">
         <main id="snapshot" data-mode={mode} data-frame="page" style={{...main, background: 'var(--projections-color-bg)'}}>
           {alert ?? (
             <>
@@ -142,7 +142,7 @@ export function SnapshotFrame({projection, settings, comparing, failure, labels}
   }
 
   return (
-    <ScopedRoot colorMode={settings.theme} className="pi pi-snapshot" style={{background: 'transparent'}}>
+    <ScopedRoot colorMode={settings.colorMode} className="pi pi-snapshot" style={{background: 'transparent'}}>
       {/* A pixel of the image's room (`room`), so the card's anti-aliased edge is never cut by the image's. */}
       <main id="snapshot" data-mode={mode} data-frame="card" style={{...main, padding: settings.room ?? 1}}>
         <div

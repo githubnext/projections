@@ -91,6 +91,13 @@ subject's anchors decide the extraction's `presence`: `subjectExists`,
 `subjectFound(anchor, exists)` records one the extractor checked itself, as the
 Rust SDK's `Context::subject_found` does.
 
+To list a checkout or read a commit from Git objects, the SDK runs Git: the one
+the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
+`git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
+to the Git it found on `PATH` outside the examined repository, or to `-` when it
+found none: then whatever needs Git fails ("git is needed on PATH, outside the
+repository: install Git") and never runs one by name. You don't set it.
+
 Every read refuses a link: a file is opened without following one below the
 project's root, on macOS by the kernel at any component, and on Linux by opening
 each folder relative to the one before it. Node can't open a file relative to

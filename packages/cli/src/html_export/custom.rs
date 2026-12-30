@@ -160,6 +160,7 @@ mod tests {
             renderer_bundle: Some(bundle.path().to_path_buf()),
             withhold,
             theme: None,
+            color_mode: None,
             target: Target::File,
         };
         assert!(carries_custom(&request(&document, None)).unwrap());

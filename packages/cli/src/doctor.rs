@@ -20,6 +20,7 @@ mod prepare;
 pub(crate) mod programs;
 pub(crate) mod python;
 mod renderer;
+pub(crate) mod ruby;
 pub(crate) mod toolchains;
 
 use lookup::find_trusted;
@@ -69,6 +70,7 @@ fn projection(
     items.extend(dotnet::nuget_need(root, definition).map(|(status, message)| item(status, "NuGet", message)));
     items.extend(python::need(root, &project, definition).map(|message| item("fail", "Python", message)));
     items.extend(java::need(root, &project, files, definition).map(|message| item("fail", "Java", message)));
+    items.extend(ruby::need(root, &project, definition).map(|message| item("fail", "Ruby", message)));
     items.extend(lockfiles::unsupported(root, files, definition).map(|message| item("fail", "Lockfile", message)));
     items.extend(
         programs::missing(root, &project, definition, variable)

@@ -78,6 +78,7 @@ test(
   async () => {
     const workspace = await mkdtemp(join(tmpdir(), 'projections-canvas-test-'))
     const saved = {cli: process.env.PROJECTIONS_CLI, log: process.env.STAND_IN_LOG, old: process.env.STAND_IN_OLD}
+    delete process.env.STAND_IN_OUTSIDE
     try {
       const cli = join(workspace, 'projections')
       const log = join(workspace, 'calls.log')
@@ -86,7 +87,7 @@ test(
       await writeFile(
         cli,
         `#!/bin/sh
-if [ "$1" = mcp ]; then echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
+if [ "$1" = mcp ] || [ "$3" = mcp ]; then { [ -z "$STAND_IN_OUTSIDE" ] || [ "$1" = --root ]; } && echo '{"jsonrpc":"2.0","id":1,"result":{"_meta":{"builtInThemes":["projector","github"]}}}'; echo '{"jsonrpc":"2.0","id":2,"result":{"tools":[]}}'; cat >/dev/null; exit 0; fi
 echo "$*" >> "$STAND_IN_LOG"
 case " $* " in *" --color-mode "*) if [ -n "$STAND_IN_OLD" ]; then echo "error: unexpected argument '--color-mode' found" >&2; exit 2; fi;; esac
 previous=""
@@ -108,6 +109,20 @@ echo Rendered
         ['view screenshot --viewer v --color-mode dark'],
       )
 
+      // A theme goes to --theme, beside the color mode; `light` or `dark` is an earlier agent's color mode.
+      await rm(log)
+      const take = async input => {
+        await screenshot.handler({instanceId: 'shot', input: {viewer: 'v', ...input}, session: {workingDirectory: workspace}})
+        return (await calls()).at(-1).replace(/--out \S+ /u, '')
+      }
+      assert.equal(await take({colorMode: 'dark', theme: 'github'}), 'view screenshot --viewer v --color-mode dark --theme github')
+      assert.equal(await take({theme: 'light'}), 'view screenshot --viewer v --color-mode light')
+      // Never a file: anything but a name the CLI lists or JSON is refused before the CLI runs, a bare word included.
+      const before = (await calls()).length
+      await assert.rejects(() => take({theme: '../site.json'}))
+      await assert.rejects(() => take({theme: 'site'}))
+      assert.equal((await calls()).length, before)
+
       await rm(log)
       process.env.STAND_IN_OLD = '1'
       assert.equal((await shoot()).resultType, 'success')
@@ -115,6 +130,27 @@ echo Rendered
         (await calls()).map(call => call.replace(/--out \S+ /u, '')),
         ['view screenshot --viewer v --color-mode dark', 'view screenshot --viewer v --theme dark'],
       )
+      // A theme such a CLI can't draw in fails, rather than drawing without it.
+      const tried = (await calls()).length
+      await assert.rejects(() => take({colorMode: 'dark', theme: 'github'}))
+      assert.equal((await calls()).length, tried + 1)
+
+      // Started outside any repository, the canvas asks the CLI for the themes' names in the project it draws.
+      delete process.env.STAND_IN_OLD
+      process.env.STAND_IN_OUTSIDE = '1'
+      const outside = (await load(workspace)).actions.find(action => action.name === 'screenshot')
+      delete process.env.STAND_IN_OUTSIDE
+      await outside.handler({instanceId: 'shot', input: {viewer: 'v', theme: 'github'}, session: {workingDirectory: workspace}})
+      assert.equal((await calls()).at(-1).replace(/--out \S+ /u, ''), 'view screenshot --viewer v --theme github')
+      // An action that names its project (`--root`) asks the CLI there.
+      process.env.STAND_IN_OUTSIDE = '1'
+      await outside.handler({
+        instanceId: 'shot',
+        input: {viewer: 'v', theme: 'github', project: workspace},
+        session: {workingDirectory: workspace},
+      })
+      delete process.env.STAND_IN_OUTSIDE
+      assert.equal((await calls()).at(-1).replace(/--out \S+ /u, ''), `--root ${workspace} view screenshot --viewer v --theme github`)
     } finally {
       if (saved.cli === undefined) delete process.env.PROJECTIONS_CLI
       else process.env.PROJECTIONS_CLI = saved.cli

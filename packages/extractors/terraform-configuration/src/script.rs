@@ -13,21 +13,15 @@
 use crate::pipeline::{Pipeline, STAGE_CONFIGURATION, STAGE_FILES, STAGE_GRAPH, Stage, files, graph_stage};
 use crate::{Options, Secret, extract, options};
 use anyhow::{Result, anyhow, bail};
-use projections_extractor_sdk::{Context, Diagnostic, glob, relationship};
+use projections_extractor_sdk::{Context, glob};
 use projections_extractor_starlark::{
-    Binding, Composed, Runtime, builtin_stage, compose, item_to_starlark, new_pipeline, to_data, to_json,
+    Binding, Composed, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
 };
 use serde_json::{Value as Json, json};
-use starlark::any::ProvidesStaticType;
-use starlark::environment::{GlobalsBuilder, Methods, MethodsBuilder};
-use starlark::eval::Evaluator;
-use starlark::values::dict::DictRef;
-use starlark::values::list::{AllocList, UnpackList};
-use starlark::values::none::{NoneOr, NoneType};
-use starlark::values::{Heap, NoSerialize, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
-use starlark::{starlark_module, starlark_simple_value};
-use std::collections::BTreeSet;
-use std::fmt::{self, Display};
+use starlark::environment::GlobalsBuilder;
+use starlark::starlark_module;
+use starlark::values::list::UnpackList;
+use starlark::values::{Heap, Value};
 use std::rc::Rc;
 
 pub use projections_extractor_starlark::Script;
@@ -48,7 +42,16 @@ pub const BINDING: Binding = Binding {
     members: terraform_module,
 };
 
-/// The values of an entity the graph stage writes from what the files declare: a script setting one would misstate it.
+/// What the graph context says and keeps for `terraform-modules`: the values of an entity the graph stage writes from
+/// what the files declare, which a script setting would misstate.
+const RULES: GraphRules = GraphRules {
+    noun: "module or declaration",
+    drawn_by: STAGE_GRAPH,
+    drawn_from: "the files",
+    drawn_values: &DRAWN,
+};
+
+/// The values of an entity the graph stage writes from what the files declare.
 const DRAWN: [&str; 9] = [
     "address",
     "module",
@@ -101,12 +104,13 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool) -> Result<Stage>
             let runtime = Rc::clone(runtime);
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {
-                let mut host = Host {
+                let mut host = GraphHost {
                     entities: &mut database.entities,
                     relationships: &mut database.relationships,
                     runtime: &runtime,
                     stage: &stage,
                     drawn,
+                    rules: &RULES,
                 };
                 runtime.run_stage(&stage, &run, GraphContext, &mut host)
             }))
@@ -203,280 +207,4 @@ fn terraform_module(builder: &mut GlobalsBuilder) {
     fn graph<'v>(heap: Heap<'v>) -> anyhow::Result<Value<'v>> {
         Ok(builtin_stage(heap, STAGE_GRAPH, json!({})))
     }
-}
-
-/// What a script's stage reads and changes through its context: the entities and relationships the graph stage drew,
-/// whether it has drawn them yet, and the run it's part of. The evaluator holds it while the stage runs, and the
-/// context's methods reach it there.
-#[derive(ProvidesStaticType)]
-struct Host<'a> {
-    entities: &'a mut Vec<Json>,
-    relationships: &'a mut Vec<Json>,
-    runtime: &'a Runtime,
-    stage: &'a str,
-    drawn: bool,
-}
-
-/// The context a script's stage function receives: its methods read and change the entities the stage runs over.
-#[derive(Debug, ProvidesStaticType, NoSerialize, allocative::Allocative, StarlarkPagablePanic)]
-struct GraphContext;
-
-starlark_simple_value!(GraphContext);
-
-impl Display for GraphContext {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "terraform.context")
-    }
-}
-
-#[starlark_value(type = "terraform.context")]
-impl<'v> StarlarkValue<'v> for GraphContext {
-    fn get_methods() -> Option<&'static Methods> {
-        starlark::methods_static!(METHODS = context_methods);
-        Some(METHODS.methods())
-    }
-}
-
-/// The run's host, which the evaluator holds while a stage runs, once the graph stage has drawn the entities.
-fn host<'a, 'e>(eval: &'a mut Evaluator<'_, '_, 'e>) -> anyhow::Result<&'a mut Host<'e>> {
-    let host = eval
-        .extra_mut
-        .as_deref_mut()
-        .and_then(|extra| extra.downcast_mut::<Host<'e>>())
-        .ok_or_else(|| anyhow!("The context is only usable while its stage runs"))?;
-    if !host.drawn {
-        bail!("The entities are drawn by {STAGE_GRAPH}: put this stage after it");
-    }
-    Ok(host)
-}
-
-/// The entity `id`, or a failure saying no entity is named so.
-fn known<'e>(entities: &'e [Json], id: &str) -> anyhow::Result<&'e Json> {
-    entities
-        .iter()
-        .find(|entity| entity["id"] == id)
-        .ok_or_else(|| anyhow!("No module or declaration is named {id:?}"))
-}
-
-/// Whether an item, an entity or a relationship, already has the ID `id`: they share one namespace.
-fn taken(host: &Host, id: &str) -> bool {
-    host.entities.iter().any(|entity| entity["id"] == id) || host.relationships.iter().any(|r| r["id"] == id)
-}
-
-#[starlark_module]
-fn context_methods(builder: &mut MethodsBuilder) {
-    /// The modules and declarations drawn, in order, as dicts (copies): each an `architecture/v0` entity. With `kind`,
-    /// only those of that kind (`module`, a module's directory or a module call; `resource`, `data-source`, `variable`,
-    /// `output` or `local`); with `type`, only
-    /// resources and data sources of that type (`aws_s3_bucket`).
-    fn entities<'v>(
-        #[starlark(this)] _this: Value<'v>,
-        #[starlark(require = named, default = NoneOr::None)] kind: NoneOr<&str>,
-        #[starlark(require = named, default = NoneOr::None)] r#type: NoneOr<&str>,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<Value<'v>> {
-        let heap = eval.heap();
-        let host = host(eval)?;
-        let (kind, wanted) = (kind.into_option(), r#type.into_option());
-        let entities: Vec<Value<'v>> = host
-            .entities
-            .iter()
-            .filter(|entity| kind.is_none_or(|kind| entity["kind"] == kind))
-            .filter(|entity| wanted.is_none_or(|wanted| entity["data"]["type"] == wanted))
-            .map(|entity| item_to_starlark(heap, entity))
-            .collect();
-        Ok(heap.alloc(AllocList(entities)))
-    }
-
-    /// The module or declaration `id`, as a dict (a copy), or `None`.
-    fn entity<'v>(
-        #[starlark(this)] _this: Value<'v>,
-        #[starlark(require = pos)] id: &str,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<Value<'v>> {
-        let heap = eval.heap();
-        let host = host(eval)?;
-        let found = host.entities.iter().find(|entity| entity["id"] == id);
-        Ok(item_to_starlark(heap, found.unwrap_or(&Json::Null)))
-    }
-
-    /// Removes the module or declaration `id`, what it contains when it is a module, and every relationship to or from
-    /// them.
-    fn remove<'v>(
-        #[starlark(this)] _this: Value<'v>,
-        #[starlark(require = pos)] id: &str,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<NoneType> {
-        let host = host(eval)?;
-        known(host.entities, id)?;
-        let mut removed = BTreeSet::from([id.to_owned()]);
-        loop {
-            let contained: Vec<String> = host
-                .relationships
-                .iter()
-                .filter(|r| r["kind"] == "contains" && r["from"].as_str().is_some_and(|from| removed.contains(from)))
-                .filter_map(|r| r["to"].as_str().map(str::to_owned))
-                .filter(|to| !removed.contains(to))
-                .collect();
-            if contained.is_empty() {
-                break;
-            }
-            removed.extend(contained);
-        }
-        host.entities
-            .retain(|entity| !entity["id"].as_str().is_some_and(|id| removed.contains(id)));
-        host.relationships.retain(|r| {
-            let touches = |end: &str| r[end].as_str().is_some_and(|id| removed.contains(id));
-            !touches("from") && !touches("to")
-        });
-        Ok(NoneType)
-    }
-
-    /// Sets the value `name` of the module or declaration `id` (its `data[name]`): a string, number, bool or `None`.
-    /// The values the graph stage draws from the files, such as a resource's `type` or its arguments' `values`, aren't
-    /// a script's to set.
-    fn value<'v>(
-        #[starlark(this)] _this: Value<'v>,
-        #[starlark(require = pos)] id: &str,
-        #[starlark(require = pos)] name: &str,
-        #[starlark(require = pos)] value: Value<'v>,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<NoneType> {
-        let value = to_data(value, "a value")?;
-        if value.is_array() || value.is_object() {
-            bail!("A module's or declaration's value is a string, number, bool or None, not a list or dict");
-        } else if name.is_empty() {
-            bail!("A value's name is a nonempty string, such as \"owner\"");
-        } else if DRAWN.contains(&name) {
-            bail!("{name:?} is a value the graph stage draws from the files: name the script's own, such as \"owner\"");
-        }
-        let host = host(eval)?;
-        known(host.entities, id)?;
-        let entity = host
-            .entities
-            .iter_mut()
-            .find(|entity| entity["id"] == id)
-            .ok_or_else(|| anyhow!("No module or declaration is named {id:?}"))?;
-        if !entity["data"].is_object() {
-            entity["data"] = json!({});
-        }
-        entity["data"][name] = value;
-        Ok(NoneType)
-    }
-
-    /// Adds `entity`, a dict with at least an `id`, `kind` and `label`. Its evidence is that of the entities
-    /// `evidence_from` names, then the script's line that added it; its confidence `derived` unless it says otherwise.
-    fn add<'v>(
-        #[starlark(this)] _this: Value<'v>,
-        #[starlark(require = pos)] entity: Value<'v>,
-        #[starlark(require = named, default = UnpackList::default())] evidence_from: UnpackList<String>,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<NoneType> {
-        // Its `data` is free-form data, which the writer writes with its numbers exact; the rest is literal.
-        let Some(dict) = DictRef::from_value(entity) else {
-            bail!("add takes a dict: {{\"id\": ..., \"kind\": ..., \"label\": ...}}");
-        };
-        let mut fields = serde_json::Map::new();
-        for (key, value) in dict.iter() {
-            let Some(key) = key.unpack_str() else {
-                bail!("add's entity's keys are strings, not {}", key.to_repr());
-            };
-            let field = if key == "data" {
-                if DictRef::from_value(value).is_none() {
-                    bail!("add's entity's data is a dict, not {} ({})", value.to_repr(), value.get_type());
-                }
-                to_data(value, "add's entity's data")?
-            } else {
-                to_json(value, &format!("add's entity's {key}"))?
-            };
-            fields.insert(key.to_owned(), field);
-        }
-        drop(dict);
-        let evidence = script_evidence(eval)?;
-        let host = host(eval)?;
-        for field in ["id", "kind", "label"] {
-            if !fields
-                .get(field)
-                .is_some_and(|value| value.as_str().is_some_and(|text| !text.is_empty()))
-            {
-                bail!("add's entity needs a nonempty string {field:?}");
-            }
-        }
-        let id = fields["id"].as_str().unwrap_or_default().to_owned();
-        if taken(host, &id) {
-            bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
-        }
-        let mut all = match fields.remove("evidence") {
-            Some(Json::Array(items)) => items,
-            None => vec![],
-            Some(_) => bail!("add's entity's evidence is a list"),
-        };
-        for from in &evidence_from.items {
-            let source =
-                known(host.entities, from).map_err(|_| anyhow!("evidence_from names {from:?}, which no module or declaration is"))?;
-            all.extend(source["evidence"].as_array().cloned().unwrap_or_default());
-        }
-        all.push(evidence);
-        fields.insert("evidence".into(), Json::Array(all));
-        fields
-            .entry("confidence")
-            .or_insert_with(|| json!(projections_extractor_starlark::DERIVED));
-        host.entities.push(Json::Object(fields));
-        Ok(NoneType)
-    }
-
-    /// Relates `source` to `target` with a relationship of `kind`, such as `contains`.
-    fn relate<'v>(
-        #[starlark(this)] _this: Value<'v>,
-        #[starlark(require = pos)] kind: &str,
-        #[starlark(require = pos)] source: &str,
-        #[starlark(require = pos)] target: &str,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<NoneType> {
-        let evidence = script_evidence(eval)?;
-        let host = host(eval)?;
-        if kind.is_empty() {
-            bail!("A relationship's kind is a nonempty string, such as \"contains\"");
-        }
-        known(host.entities, source)?;
-        known(host.entities, target)?;
-        let mut related = relationship(kind, source, target);
-        let id = related["id"].as_str().unwrap_or_default().to_owned();
-        if taken(host, &id) {
-            bail!("{source:?} is already related to {target:?} by {kind:?}, or an item is named {id:?}");
-        }
-        related["confidence"] = json!(projections_extractor_starlark::DERIVED);
-        related["evidence"] = json!([evidence]);
-        host.relationships.push(related);
-        Ok(NoneType)
-    }
-
-    /// Reports `message` as one of the extraction's warnings, at the declaration `at` names (where its file declares
-    /// it), or else at the script's line.
-    fn warn<'v>(
-        #[starlark(this)] _this: Value<'v>,
-        #[starlark(require = pos)] message: &str,
-        #[starlark(require = named, default = NoneOr::None)] at: NoneOr<&str>,
-        eval: &mut Evaluator<'v, '_, '_>,
-    ) -> anyhow::Result<NoneType> {
-        let evidence = script_evidence(eval)?;
-        let host = host(eval)?;
-        let located = match at.into_option() {
-            Some(id) => known(host.entities, id)?["evidence"][0].clone(),
-            None => evidence,
-        };
-        let mut warning = Diagnostic::new(message);
-        if let Some(source) = located["source"].as_str() {
-            warning = warning.at(source, located["location"]["line"].as_u64());
-        }
-        warning.code = Some(host.stage.to_owned());
-        host.runtime.warn(warning);
-        Ok(NoneType)
-    }
-}
-
-/// The evidence of the script's line a context method was called from.
-fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
-    let runtime = host(eval)?.runtime;
-    Ok(runtime.evidence(eval))
 }

@@ -1,6 +1,7 @@
 // Readers of Go, Rust, Python, TypeScript and JavaScript source for the built-ins check (../check-built-ins.mjs):
 // imports, declarations and code, from text, without a toolchain.
 import {pythonCode} from './python.mjs'
+import {rubyCode} from './ruby.mjs'
 import {rustCode} from './rust.mjs'
 
 export * from './go.mjs'
@@ -20,6 +21,11 @@ export function codeLines(path, source) {
   if (path.endsWith('.py')) {
     const code = pythonCode(source).split('\n')
     return code.filter(line => line.trim()).length
+  }
+  if (path.endsWith('.rb')) {
+    return rubyCode(source)
+      .split('\n')
+      .filter(line => line.trim()).length
   }
   const text = path.endsWith('.rs') ? rustCode(source) : source.replaceAll(/\/\*[\s\S]*?\*\//gu, ' ')
   return text.split('\n').filter(line => line.trim() && !/^\s*\/\//u.test(line)).length

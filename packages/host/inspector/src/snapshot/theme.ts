@@ -2,7 +2,7 @@
 import {useEffect, useState} from 'react'
 import type {SnapshotSettings} from './settings.js'
 
-type Theme = SnapshotSettings['theme']
+type Theme = SnapshotSettings['colorMode']
 
 /**
  * The event `--png` dispatches on the snapshot page's window to draw it again in another theme, its `detail` `light` or

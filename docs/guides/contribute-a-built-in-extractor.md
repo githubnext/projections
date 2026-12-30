@@ -296,6 +296,9 @@ whether a change reads as a modification or as a removal and an addition:
 
 ## Running safely and reproducibly
 
+Every rule in [keep an extractor safe](extractor-safety.md) applies to a
+built-in; this section adds what a built-in declares.
+
 ### Trust
 
 Built-ins that only read files run without `--trust`, because their code ships
@@ -545,6 +548,7 @@ A pull request that adds a built-in extractor merges when it has:
 
 ## Related
 
+- [Keep an extractor safe](extractor-safety.md)
 - [Write your first extractor](first-extractor.md), and the
   [Rust](../reference/extractor-sdk.md), [Go](../reference/go-extractor-sdk.md)
   and [Swift](../reference/swift-extractor-sdk.md) extractor SDK references

@@ -16,7 +16,7 @@ import {InspectorRequestError, type InspectorTransport} from '../transport.js'
 import {addBundledFonts} from '../fonts.js'
 import {setRendererDocuments} from '@githubnext/projections-host'
 import {createJsEngine, type JsModuleFactory} from '@githubnext/projections-engine/browser'
-import {bundledTheme} from '../viewer/theme.js'
+import {bundledTheme, urlColorMode} from '../viewer/theme.js'
 import {readExport, unpackExport, type ExportData} from './data.js'
 import {httpNotFound} from '../constants.js'
 import {watchLoading} from './loading.js'
@@ -149,11 +149,13 @@ export function mountExport(element: HTMLElement, held: ExportData, nonce: strin
   }
   if (data.frames === 'srcdoc') srcdocFrames(data, nonce)
   // The page takes the theme it was written with (GitHub's, `github`, on a pull request artifact, a page that names the
-  // pull request's base and head), or the one in its URL (`exportPageTheme`). A page that frames the file may give it
-  // its own color mode and colors over the embedding bridge, over either.
+  // pull request's base and head), or the one in its URL (`exportPageTheme`), and opens in the color mode its URL names
+  // (`?color-mode=`), else the one written into it. A page that frames the file may give it its own color mode and
+  // colors over the embedding bridge, over all of them.
   const bridge = embedding?.bridge
   const own = exportPageTheme(data.theme, location.search).modes
-  const theme = bridge || Object.keys(own).length ? bundledTheme(document, own, bridge?.theme) : undefined
+  const pinned = urlColorMode(location.search) ?? data.colorMode
+  const theme = bridge || pinned || Object.keys(own).length ? bundledTheme(document, own, bridge?.theme, pinned) : undefined
   const annotations = bridge && {
     get: bridge.annotations.get,
     subscribe: bridge.annotations.subscribe,

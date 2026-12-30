@@ -63,7 +63,6 @@ exclude:
     - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/schema/**'
     - 'packages/extractors/sdk-java/extractor/src/main/java/com/githubnext/projections/extractor/domains/**'
     - 'packages/extractors/sdk-swift/Sources/ProjectionsExtractor/Generated/**'
-    - 'packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/Generated/**'
     - 'packages/extractors/sdk-elixir/lib/projections/contract.ex'
     - 'packages/extractors/sdk-elixir/lib/projections/messages.ex'
     - 'packages/extractors/sdk-elixir/lib/projections/token_weights.ex'

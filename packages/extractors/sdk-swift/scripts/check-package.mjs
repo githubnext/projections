@@ -2,8 +2,7 @@
 // projections-swift/ directory, with Package.swift at its root, the license and the README, whose links all point at
 // this repository at the release's tag; the conformance driver and the scripts stay out; the manifest declares the
 // library products; and an extractor package outside the repository that depends on the unpacked archive by path builds
-// with every warning an error and runs: it writes its extraction for a request, and its extension passes the testing
-// harness.
+// with every warning an error and runs: it writes its extraction for a request.
 //
 //   node packages/extractors/sdk-swift/scripts/check-package.mjs [--archive FILE]
 //
@@ -37,43 +36,25 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "Proof",
-            dependencies: [
-                .product(name: "ProjectionsExtractor", package: "${packageName}"),
-                .product(name: "ProjectionsExtractorTesting", package: "${packageName}"),
-            ]
+            dependencies: [.product(name: "ProjectionsExtractor", package: "${packageName}")]
         )
     ],
     swiftLanguageModes: [.v6]
 )
 `
 
-/** The proof extractor: an entity per file, checked by the harness against an extension that adds one more. */
+/** The proof extractor: an entity per file. */
 const proof = `import ProjectionsExtractor
-import ProjectionsExtractorTesting
-
-func extract(_ request: Request, extended: Bool) throws -> Extraction {
-    var extraction = Extraction()
-    for path in try request.files() {
-        extraction.entities.append(Entity(id: "file:\\(path)", kind: "file", label: path))
-    }
-    if extended {
-        extraction.entities.append(Entity(id: "proof:extended", kind: "note", label: "extended"))
-    }
-    return extraction
-}
 
 @main
 struct Proof {
     static func main() {
         Extractor.run { request in
-            let composition = try Preservation.compose(
-                builtIn: { try extract(request, extended: false) },
-                extend: { try extract(request, extended: true) }
-            )
-            guard composition.added == ["proof:extended"] else {
-                throw Extractor.fail("The harness found \\(composition.added) added")
+            var extraction = Extraction()
+            for path in try request.files() {
+                extraction.entities.append(Entity(id: "file:\\(path)", kind: "file", label: path))
             }
-            return try extract(request, extended: false)
+            return extraction
         }
     }
 }

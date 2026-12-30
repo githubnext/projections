@@ -7,8 +7,8 @@
 //
 // Optional ecosystem helpers are proved when their tools are on PATH: `dotnet` (.NET 8+
 // SDK and the .NET 10 runtime, for a binary that ships the .NET built-ins' programs), `go`,
-// `java` (a JDK 17+), `python` and `node` with this checkout's `typescript`. Name tools that
-// must be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,java,python,typescript);
+// `java` (a JDK 17+), `python`, `ruby` (3.3+) and `node` with this checkout's `typescript`. Name tools
+// that must be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,java,python,ruby,typescript);
 // PROJECTIONS_REQUIRE_HELPERS=1 requires the .NET proof as before.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -28,11 +28,22 @@ const built = path.resolve(values.binary ?? path.join(source, 'packages/cli/dist
 const required = new Set((process.env.PROJECTIONS_PROOF_REQUIRE ?? '').split(',').filter(Boolean))
 if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') required.add('dotnet')
 for (const name of required) {
-  if (!['dotnet', 'go', 'java', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
+  if (!['dotnet', 'go', 'java', 'python', 'ruby', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
 }
 
 /** The oldest Java the Java built-ins' programs run on: the Java SDK's floor. */
 const JAVA_FLOOR = 17
+
+/** The oldest Ruby rails-schema's program runs on, as `[major, minor]`: the Ruby SDK's floor. */
+const RUBY_FLOOR = [3, 3]
+
+/** The `[major, minor]` version of the `ruby` at `file`, or null when it doesn't run. */
+function rubyVersion(file) {
+  const result = spawnSync(file, ['-e', 'print RUBY_VERSION'], {encoding: 'utf8'})
+  const version = /^(\d+)\.(\d+)/u.exec(result.stdout ?? '')
+  if (result.status !== 0 || !version) return null
+  else return [Number(version[1]), Number(version[2])]
+}
 
 /**
  * The feature release of the `java` in `directory` (`17` for `17.0.2`, `8` for `1.8.0`), or null when it doesn't run,
@@ -356,6 +367,39 @@ try {
       JSON.stringify(starter.extraction.entities),
     )
     proved.java = true
+  }
+
+  // Ruby: rails-schema's embedded program, with the embedded Ruby SDK, run with the machine's Ruby, without trust.
+  const ruby = find('ruby')
+  const rubyRelease = ruby && rubyVersion(ruby)
+  if (!ruby) skip('ruby', 'ruby is not on PATH')
+  else if (!rubyRelease) skip('ruby', `${ruby} doesn't run`)
+  else if (rubyRelease[0] < RUBY_FLOOR[0] || (rubyRelease[0] === RUBY_FLOOR[0] && rubyRelease[1] < RUBY_FLOOR[1])) {
+    skip('ruby', `ruby is ${rubyRelease.join('.')}, and rails-schema needs Ruby ${RUBY_FLOOR.join('.')} or newer`)
+  } else {
+    await mkdir(path.join(repo, 'rails/db'), {recursive: true})
+    await writeFile(
+      path.join(repo, 'rails/db/structure.sql'),
+      'CREATE TABLE public.users (id bigint NOT NULL);\nALTER TABLE ONLY public.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);\n',
+    )
+    await mkdir(path.join(repo, '.github/projections/rails'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/rails/projection.json'),
+      JSON.stringify({id: 'rails', renderer: 'database', extractor: 'rails-schema', inputs: {schema: 'rails/db/structure.sql'}}),
+    )
+    const rails = commit('Rails')
+    // The commit, not the working tree, so the program reads it from Git objects through the embedded SDK.
+    const schema = json(['show', rails, '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    assert.equal(schema.provenance.execution.source, 'local-git-objects')
+    assert.ok(
+      schema.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
+      JSON.stringify(schema.extraction.entities),
+    )
+    const helpers = await cached()
+    for (const name of ['ruby-extractors/cmd/rails-schema/main.rb', 'ruby-sdk/githubnext/projections.rb']) {
+      assert.ok(existsSync(path.join(helpers, name)), `${name} isn't unpacked`)
+    }
+    proved.ruby = true
   }
 
   // TypeScript: the embedded helper bundle run with the repository's own Node and compiler.

@@ -391,11 +391,16 @@ impl Runner {
         Some(document)
     }
 
-    /// Gives a reused extraction this run's revision record and definition.
+    /// Gives a reused extraction this run's revision record and definition,
+    /// without the catalogs of the definition it was made with, which this
+    /// run's may not word ([`Runner::record_catalogs`] records this run's).
     pub(super) fn restamp(document: &mut Value, examined: &Revision, definition: &Value) {
         let id = definition["id"].as_str().unwrap_or_default();
         document["provenance"]["revision"] = examined.repository.clone();
         document["provenance"]["definition"] = artifact::recorded_definition(definition);
+        if let Some(provenance) = document["provenance"].as_object_mut() {
+            provenance.remove("definitionCatalogs");
+        }
         document["projection"] = json!({"id": id,
             "title": definition["title"].as_str().unwrap_or(id), "renderer": definition["renderer"]});
     }

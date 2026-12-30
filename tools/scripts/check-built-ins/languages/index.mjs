@@ -18,14 +18,15 @@ import {go} from './go.mjs'
 import {java} from './java.mjs'
 import {php} from './php.mjs'
 import {python} from './python.mjs'
+import {ruby} from './ruby.mjs'
 import {rust} from './rust.mjs'
 import {typescript} from './typescript.mjs'
 
 /**
  * The adapters, in the order a library's kind is decided: an npm specifier, a crate, a C# project, a Java project, a Go
- * package, a Python package, a Mix project, then a PHP package.
+ * package, a Python package, a Mix project, a PHP package, then a Ruby module.
  */
-export const adapters = [typescript, rust, csharp, java, go, python, elixir, php]
+export const adapters = [typescript, rust, csharp, java, go, python, elixir, php, ruby]
 
 /** The adapter whose library `library` is, or undefined. */
 export const adapterOfLibrary = (repo, library) => adapters.find(adapter => adapter.libraryKind(repo, library))

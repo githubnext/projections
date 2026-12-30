@@ -1,15 +1,21 @@
 //! Reads the declarative Ruby that Rails and other Ruby tools keep their
-//! configuration in (`db/schema.rb`, `config/routes.rb`) without running Ruby.
+//! configuration in (`config/routes.rb`) without running Ruby, and runs the
+//! Ruby built-ins' programs.
 //!
 //! [`parse`] turns source into statements: calls with their arguments and
 //! blocks, literals, constants, lambdas and conditionals. What it doesn't
 //! model, it keeps as text ([`Kind::Other`], [`Stmt::Other`]), so a reader
 //! can report what it didn't evaluate instead of guessing.
+//!
+//! [`program::run`] runs a Ruby built-in's program (`rails-schema`'s), with the
+//! machine's Ruby, isolated: interim, until the Ruby extractors publish to
+//! RubyGems (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 
 mod ast;
 pub mod inflect;
 mod lex;
 mod parse;
+pub mod program;
 
 pub use ast::{Arg, Block, Call, Expr, Kind, Stmt};
 pub use parse::parse;

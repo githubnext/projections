@@ -2223,18 +2223,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-active-record"
-version = "0.14.0"
-dependencies = [
- "anyhow",
- "projections-extractor-ruby-support",
- "projections-extractor-sdk",
- "projections-extractor-sql-ddl",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-agentic-workflows"
 version = "0.14.0"
 dependencies = [
@@ -2387,6 +2375,7 @@ dependencies = [
  "projections-extractor-rails-schema",
  "projections-extractor-renderer-scenarios",
  "projections-extractor-repository-map",
+ "projections-extractor-ruby-support",
  "projections-extractor-rust-public-api",
  "projections-extractor-scip-file-references",
  "projections-extractor-sdk",
@@ -2615,9 +2604,12 @@ dependencies = [
 name = "projections-extractor-github-actions"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2630,6 +2622,7 @@ dependencies = [
  "projections-extractor-github-actions",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -3134,7 +3127,7 @@ version = "0.14.0"
 dependencies = [
  "anyhow",
  "projections-engine",
- "projections-extractor-active-record",
+ "projections-extractor-ruby-support",
  "projections-extractor-sdk",
  "serde_json",
  "tempfile",
@@ -3179,7 +3172,10 @@ name = "projections-extractor-ruby-support"
 version = "0.14.0"
 dependencies = [
  "anyhow",
+ "projections-extractor-sdk",
  "regex",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -3,11 +3,11 @@
 //! (and its target framework's runtime, when its build runs the application), the rustup toolchain its
 //! `rust-toolchain.toml` pins, a Python as new as the project's `requires-python` for one that parses with Python, a
 //! `go` as new as the Go module's `go.mod` requires for one that runs Go, a `java` 17 or newer outside the checkout for
-//! `jpa-schema`, and each program its extractor runs
-//! (`terraform`, `helm`). Each is an `install` need, beside those the TypeScript
+//! `jpa-schema`, a Ruby at least 3.3 outside the checkout for one whose program runs on Ruby, and each program its
+//! extractor runs (`terraform`, `helm`). Each is an `install` need, beside those the TypeScript
 //! proposals find.
 
-use crate::doctor::{dotnet, go, java, python, toolchains};
+use crate::doctor::{dotnet, go, java, python, ruby, toolchains};
 use serde_json::Value;
 use std::path::Path;
 
@@ -30,6 +30,7 @@ fn of(root: &Path, project: &Path, files: &[String], definition: &Value, variabl
     found.extend(python::need(root, project, definition));
     found.extend(go::need(root, project, definition));
     found.extend(java::need(root, project, files, definition));
+    found.extend(ruby::need(root, project, definition));
     found.extend(crate::doctor::programs::missing(root, project, definition, variable));
     // rustup reads the pin from where Cargo runs: the manifest's directory, or above it.
     let manifest = definition["inputs"]["manifestPath"]

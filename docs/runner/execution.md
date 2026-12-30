@@ -367,8 +367,9 @@ extractor reads a commit from Git objects, and before the runner copies a commit
 out (for a fresh workspace or a container), the runner fetches the files the
 commit holds within the definition's scope that the clone lacks, in one request,
 and that time doesn't count against the extractor's timeout. If that fetch
-fails, each file is still fetched as it's read. A tool that reads other files,
-or reads them another way, still fetches them one at a time, within its timeout.
+fails, a Rust built-in still fetches each file as it reads it, but an SDK's
+extractor fails until the files are fetched as below. A tool that reads other
+files, or reads them another way, still fetches each one within its timeout.
 
 When an extractor in a partial clone times out, or fails because Git couldn't
 fetch a file, the error says the clone is partial and how to fetch everything at
@@ -429,8 +430,8 @@ CI runner or a laptop has, so a runaway extraction fails rather than the
 machine.
 
 The ceiling counts only that process, never the tools it starts, such as the Go,
-.NET or Node helpers some built-ins run, which their timeout bounds instead. A
-custom extractor isn't measured: it relies on its own limits.
+.NET, Node, Python or Ruby programs some built-ins run, which their timeout
+bounds instead. A custom extractor isn't measured: it relies on its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the

@@ -119,11 +119,12 @@ now fails to load and says what replaced it.
   on its own.
 - **No extractor runs downstream of another.** An extractor never runs another
   extractor, receives its extraction or reads its output.
-- **To customize a built-in for a format with no language of its own**, such as
-  `openapi-spec`, write a Starlark script that composes its pipeline
+- **To customize a built-in with no programming language of its own**, whether
+  it reads a format, such as `openapi-spec`, or the repository itself or a
+  tool's output, write a Starlark script that composes its pipeline
   ([customize a built-in with a Starlark script](../guides/starlark-scripts.md)).
   It's experimental and runs only with `--trust`
-  ([0117](../../.decisions/0117-conventions-are-code.md),
+  ([0120](../../.decisions/0120-every-built-in-can-be-customized.md),
   [0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
 
 ## Limitations

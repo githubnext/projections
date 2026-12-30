@@ -176,6 +176,30 @@ def read(context):
     let group = &items(&annotated, "entities", "group")[0];
     assert_eq!(group["data"]["owner"], "docs", "{group}");
     assert_eq!(group["data"]["workflows"].as_array().unwrap().len(), 4, "{group}");
+    // A group a script adds is its own: a later stage leaves the members it gave it.
+    let (own, _) = scripted(
+        r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = agentic.defaults(options).after(agentic.GRAPH, stage("acme/group", group))
+    return pipeline.after("acme/group", stage("acme/noop", noop))
+
+def group(context):
+    context.add({"id": "acme:external", "kind": "group", "label": "external", "data": {"workflows": ["external"]}})
+
+def noop(context):
+    pass
+"#,
+    );
+    let own = own.unwrap();
+    let added = own["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "acme:external")
+        .unwrap();
+    assert_eq!(added["data"]["workflows"], json!(["external"]), "{added}");
 }
 
 #[test]

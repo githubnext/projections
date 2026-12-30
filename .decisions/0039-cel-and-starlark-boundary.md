@@ -45,6 +45,7 @@ paths:
 links:
   - "https://github.com/githubnext/projections/pull/1343"
   - ".decisions/0117-conventions-are-code.md"
+  - ".decisions/0120-every-built-in-can-be-customized.md"
   - docs/design/proposals/embedded-transform-language.md
 ---
 
@@ -55,9 +56,9 @@ links:
 CEL is for structural rules, custom comparators and extractor option values that
 are a single predicate or value, checked and cost-bounded before it runs.
 Anything that needs a stage (multi-step logic, or adding, removing or relating
-items) is code: a Starlark script for a built-in whose format has no language of
-its own, or the team's SDK language otherwise
-([0117](0117-conventions-are-code.md)).
+items) is code: a Starlark script for a built-in with no programming language of
+its own to be customized in, or the team's SDK language otherwise
+([0120](0120-every-built-in-can-be-customized.md)).
 
 ## Why
 

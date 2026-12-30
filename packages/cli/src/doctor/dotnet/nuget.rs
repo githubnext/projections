@@ -45,7 +45,7 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 /// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
     let id = crate::extractors::builtin(definition)?;
-    if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
+    if !BUILTINS.contains(&id) || !crate::extractors::runs_tools(definition) {
         return None;
     }
     // Whatever it builds or restores, even none named: `nuget-dependencies` without `inputs.projects` restores every
@@ -249,6 +249,17 @@ fn drain(mut pipe: impl Read + Send + 'static) -> std::sync::mpsc::Receiver<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_scripted_import_needs_no_dotnet() {
+        let scratch = tempfile::tempdir().unwrap();
+        let import = serde_json::json!({
+            "extractor": {"builtin": "nuget-dependencies", "script": "deps.star"},
+            "inputs": {"assetsPaths": ["obj/project.assets.json"]},
+        });
+        assert_eq!(need(scratch.path(), &import), None);
+        assert_eq!(super::super::need(scratch.path(), scratch.path(), &import), None);
+    }
 
     #[test]
     fn the_probe_runs_with_the_environment_extraction_gives_dotnet() {

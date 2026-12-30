@@ -220,7 +220,9 @@ fn a_script_runs_dotnet_only_as_the_definition_s_inputs_say() {
     let (result, _) = scripted(
         "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return nuget.defaults(options).replace(nuget.ASSETS, nuget.assets(paths = ['missing.json']))\n",
     );
-    assert!(!format!("{:?}", result).contains("runs dotnet restore"));
+    // The script's path is the one read: the revision lacks it, so it's a missing input.
+    let extraction = result.unwrap();
+    assert_eq!(extraction["missingInputs"], serde_json::json!(["missing.json"]), "{extraction}");
 }
 
 #[test]
@@ -267,4 +269,37 @@ fn the_readme_s_script_runs() {
         .expect("a Starlark block in the README");
     let (extraction, _) = scripted(block);
     extraction.unwrap();
+}
+
+#[test]
+fn a_stage_after_the_graph_skips_a_revision_without_the_subject() {
+    let (result, _) = scripted(
+        r#"load("@projections/nuget", "nuget")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return nuget.defaults(options).replace(nuget.ASSETS, nuget.assets(paths = ['missing.json'])).after(nuget.GRAPH, stage("acme/add", add))
+
+def add(context):
+    context.add({"id": "team:platform", "kind": "team", "label": "platform"})
+"#,
+    );
+    let extraction = result.unwrap();
+    assert_eq!(extraction["presence"], "absent", "{extraction}");
+    assert_eq!(extraction["entities"], serde_json::json!([]), "{extraction}");
+}
+
+#[test]
+fn a_rooted_path_fails_at_the_factory_s_line() {
+    let failed = first(
+        "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return [nuget.assets(paths = ['/tmp/project.assets.json'])]\n",
+    );
+    assert_eq!(failed.line, Some(4), "{}", failed.message);
+    assert!(failed.message.contains("inputs.assetsPaths"), "{}", failed.message);
+    // A path relative to the project may still leave it, into the repository.
+    let (result, _) = scripted(
+        "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return [nuget.assets(paths = ['../shared/project.assets.json'])]\n",
+    );
+    let error = result.err().map(|error| format!("{error:#}")).unwrap_or_default();
+    assert!(!error.contains("relative to the project, not"), "{error}");
 }

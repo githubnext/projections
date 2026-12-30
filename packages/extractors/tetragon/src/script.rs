@@ -25,7 +25,7 @@ use starlark::starlark_module;
 use starlark::values::list::UnpackList;
 use starlark::values::none::NoneOr;
 use starlark::values::{Heap, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 pub use projections_extractor_starlark::Script;
@@ -172,6 +172,7 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
     let mut entities = std::mem::take(&mut model.entities);
     entities.extend(std::mem::take(&mut model.hooks).into_values());
     entities.extend(std::mem::take(&mut model.subjects).into_values());
+    let owned = owned(&model.relationships);
     let ran = script(&mut entities, &mut model.relationships);
     let mut kept = BTreeSet::new();
     for entity in entities {
@@ -189,7 +190,42 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
     model.identities.retain(|policy, _| !removed.contains(policy));
     model.scopes.retain(|(policy, _)| !removed.contains(policy));
     model.resources.retain(|policy, _| !removed.contains(policy));
+    // A removed policy's probes and selectors are its own, so they go with it; the hooks and subjects they reach may be
+    // another policy's too, so they stay.
+    let orphaned: BTreeSet<&String> = removed.iter().filter_map(|policy| owned.get(*policy)).flatten().collect();
+    model
+        .entities
+        .retain(|entity| !entity["id"].as_str().is_some_and(|id| orphaned.contains(&id.to_owned())));
+    model.relationships.retain(|r| {
+        let touches = |end: &str| r[end].as_str().is_some_and(|id| orphaned.contains(&id.to_owned()));
+        !touches("from") && !touches("to")
+    });
     ran
+}
+
+/// The probes each policy declares and the selectors those probes filter by, by the policy's ID: what's the policy's own
+/// and goes with it.
+fn owned(relationships: &[Json]) -> BTreeMap<String, BTreeSet<String>> {
+    let edges = |kind: &str| -> Vec<(&str, &str)> {
+        relationships
+            .iter()
+            .filter(|r| r["kind"] == kind)
+            .filter_map(|r| Some((r["from"].as_str()?, r["to"].as_str()?)))
+            .collect()
+    };
+    let filters = edges("filters");
+    let mut owned: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for (policy, probe) in edges("declares") {
+        let entry = owned.entry(policy.to_owned()).or_default();
+        entry.insert(probe.to_owned());
+        entry.extend(
+            filters
+                .iter()
+                .filter(|(from, _)| *from == probe)
+                .map(|(_, selector)| (*selector).to_owned()),
+        );
+    }
+    owned
 }
 
 /// The built-in's own stage `name`, made by its factory from `given`, its part of the options: the sources stage runs

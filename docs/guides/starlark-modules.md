@@ -159,8 +159,9 @@ def owners(context):
   the policies, probes, selectors, hooks and subjects, after
   `tetragon.POLICIES`, and what the deployment stages after it add (the agent,
   kernels and workloads, and their findings). What the policies say stays as
-  they say it. A policy a script removes is left out of the later stages too, so
-  the workloads stage relates no workload to it.
+  they say it. A policy a script removes takes its probes and selectors with it,
+  and the later stages leave it out, so the workloads stage relates no workload
+  to it.
 
 ```python
 load("@projections/tetragon", "tetragon")

@@ -85,6 +85,14 @@ impl DrawnValues {
     fn added_by_script(&self, id: &str) {
         self.0.borrow_mut().added.insert(id.to_owned());
     }
+
+    /// That a script removed the entities `ids`: what it set and added on them is forgotten, so an entity a later stage
+    /// of the built-in draws under one of those IDs is the built-in's.
+    fn removed_by_script(&self, ids: &BTreeSet<String>) {
+        let mut recorded = self.0.borrow_mut();
+        recorded.added.retain(|id| !ids.contains(id));
+        recorded.set.retain(|(id, _)| !ids.contains(id));
+    }
 }
 
 /// What a script's stage reads and changes through a graph context: the entities and relationships drawn, whether
@@ -233,6 +241,9 @@ fn context_methods(builder: &mut MethodsBuilder) {
             let touches = |end: &str| r[end].as_str().is_some_and(|id| removed.contains(id));
             !touches("from") && !touches("to")
         });
+        if let Some(recorded) = host.recorded {
+            recorded.removed_by_script(&removed);
+        }
         Ok(NoneType)
     }
 

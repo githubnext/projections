@@ -131,7 +131,7 @@ npm ci
 for workspace in packages/schemas packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk; do
   npm run build --workspace "$workspace"
 done
-node packages/sdk/scripts/release-asset.mjs ../packs   # npm pack, as the release packs it
+node packages/sdk/scripts/release-asset.mjs ../packs packages/sdk   # npm pack, as the release packs it
 ```
 
 Point your renderer's `package.json` at the resulting tarball using a relative

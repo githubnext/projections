@@ -1,8 +1,10 @@
 // The Prisma 5–7 reader as an extractor process: what runs it, or a team's extractor built on it, under Projections'
 // custom extractor protocol.
 import {fail, readRequest, result, type Pipeline} from '@githubnext/projections-sdk/extractor'
-import {extractSchema, schemaDefaults} from './pipeline.ts'
-import {schemaRequest, type SchemaAnalysis, type SchemaOptions} from './read.ts'
+import {extractSchema} from './extract.ts'
+import type {SchemaOptions} from './options.ts'
+import {schemaDefaults} from './pipeline.ts'
+import {schemaRequest, type SchemaAnalysis} from './read.ts'
 
 /**
  * Run a build of the Prisma 5–7 reader as an extractor process: read the request on stdin, read the revision's schema

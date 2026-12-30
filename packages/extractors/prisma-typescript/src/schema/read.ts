@@ -3,11 +3,11 @@
 import {lstatSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import type {Request} from '@githubnext/projections-sdk/extractor'
-import {parseOptions} from '@githubnext/projections-sdk/extractor/options'
-import {Type, type Static} from 'typebox'
 import {MAX_CONTRACT_BYTES} from '../constants.ts'
+import {prisma8Schemas} from '../locate.ts'
 import {parseDatamodel, type Datamodel} from './dmmf.ts'
 import {loadEngine, type SchemaEngine, type SchemaFiles} from './engine.ts'
+import type {SchemaOptions} from './options.ts'
 import {scan, type Spans} from './spans.ts'
 
 /** What the reader reads of a run: the examined revision, the definition's inputs, and where packages are installed. */
@@ -36,27 +36,6 @@ export function schemaRequest(request: Request): SchemaRequest {
   return {root: request.root, files: request.files(), inputs: request.inputs, checkout: request.checkout}
 }
 
-/** The Prisma 5–7 reader's options, the definition's `inputs`, as JSON Schema (TypeBox). */
-export const SCHEMA_OPTIONS = Type.Object(
-  {
-    /** A schema file, or a folder of them; otherwise every `.prisma` file. */
-    schema: Type.Optional(Type.String({minLength: 1, description: 'Prisma schema file or folder; otherwise every .prisma file'})),
-    /** Several schema files or folders, read together. */
-    schemas: Type.Optional(
-      Type.Array(Type.String({minLength: 1}), {minItems: 1, description: 'Several schema files or folders, read together'}),
-    ),
-  },
-  {additionalProperties: false},
-)
-
-/** The Prisma 5–7 reader's options, read. */
-export type SchemaOptions = Static<typeof SCHEMA_OPTIONS>
-
-/** The definition's options, parsed once against `SCHEMA_OPTIONS`; an `OptionsError` names each problem. */
-export function schemaOptions(request: SchemaRequest): SchemaOptions {
-  return parseOptions(SCHEMA_OPTIONS, request.inputs)
-}
-
 /** The schema files discovered without `inputs.schema` or `inputs.schemas`. */
 export const DISCOVERED = '**/*.prisma'
 
@@ -76,7 +55,7 @@ function inside(relative: string): string {
  * (nested ones included), or, with neither input, every `.prisma` file. A named path the revision lacks is left out,
  * and listed in `missing`.
  */
-export function schemaFiles(request: SchemaRequest, options: SchemaOptions = schemaOptions(request)): {files: string[]; missing: string[]} {
+export function schemaFiles(request: SchemaRequest, options: SchemaOptions): {files: string[]; missing: string[]} {
   const named = options.schemas ?? (options.schema === undefined ? undefined : [options.schema])
   if (named === undefined) return {files: request.files.filter(file => file.endsWith('.prisma')).toSorted(), missing: [DISCOVERED]}
   const files: string[] = []
@@ -127,17 +106,31 @@ function provider(engine: SchemaEngine, files: SchemaFiles, spans: Spans): strin
   return typeof active === 'string' ? active : (spans.provider ?? null)
 }
 
-/** The reader: the revision's schema, read by the project's Prisma, or `undefined` when it has no schema files. */
-export function read(
-  request: SchemaRequest,
-  options: SchemaOptions = schemaOptions(request),
-  given?: SchemaEngine,
-): SchemaAnalysis | undefined {
-  const {files: names} = schemaFiles(request, options)
-  if (!names.length) return undefined
+/** The schema files `options` select (`schemaFiles`), read as text. */
+export function readSchemaFiles(request: SchemaRequest, options: SchemaOptions): SchemaFiles {
+  return schemaFiles(request, options).files.map(name => [name, readText(request.root, name)] as const)
+}
+
+/**
+ * The reader: the revision's schema, read by the project's Prisma, or `undefined` when it has no schema files.
+ * `options` are the definition's inputs, parsed (`schemaOptions`); `given` is the engine to read with, else the
+ * project's own. A Prisma 8 schema (`// use prisma-8`) is read from its contract instead (`extractProject`).
+ */
+export function read(request: SchemaRequest, options: SchemaOptions, given?: SchemaEngine): SchemaAnalysis | undefined {
+  return readFiles(request, readSchemaFiles(request, options), given)
+}
+
+/** The reader over schema files already read (`readSchemaFiles`): `undefined` when there are none. */
+export function readFiles(request: SchemaRequest, files: SchemaFiles, given?: SchemaEngine): SchemaAnalysis | undefined {
+  if (!files.length) return undefined
+  const [marked] = prisma8Schemas(files)
+  if (marked !== undefined) {
+    throw new Error(
+      `${marked} is a Prisma 8 schema, which this reader doesn't read: read it from the contract Prisma emits from it, with @githubnext/projections-prisma (or extractProject)`,
+    )
+  }
   const engine = given ?? loadEngine(request.checkout ?? request.root)
   const started = performance.now()
-  const files: SchemaFiles = names.map(name => [name, readText(request.root, name)] as const)
   const label = `prisma ${engine.version}`
   let datamodel: Datamodel
   try {

@@ -11,10 +11,9 @@ import {pathToFileURL} from 'node:url'
 import type {Analysis} from './items.ts'
 import {EMIT_TIMEOUT_MS, MAX_CONTRACT_BYTES, MAX_EMIT_OUTPUT_BYTES} from './constants.ts'
 import type {Request} from '@githubnext/projections-sdk/extractor'
-import {OptionsError, parseOptions} from '@githubnext/projections-sdk/extractor/options'
-import {Type, type Static} from 'typebox'
 import {parseContract} from './contract.ts'
 import {nameEveryNamespace} from './ids.ts'
+import type {Options} from './options.ts'
 
 /** What the reader reads of a run: the examined revision and the definition's inputs. */
 export interface ContractRequest {
@@ -35,37 +34,8 @@ export function contractRequest(request: Request): ContractRequest {
   return {root: request.root, files: request.files(), inputs: request.inputs, trusted: request.trusted, checkout: request.checkout}
 }
 
-/** The contract reader's options, the definition's `inputs`, as JSON Schema (TypeBox). */
-export const CONTRACT_OPTIONS = Type.Object(
-  {
-    /** The committed contract to read; otherwise the revision's one `contract.json` that Prisma emitted. */
-    contract: Type.Optional(Type.String({minLength: 1, description: 'The committed contract.json to read'})),
-    /** Emit the contract with the project's Prisma 8 instead of reading a committed one. Needs `--trust`. */
-    emit: Type.Optional(Type.Boolean({description: "Emit the contract with the project's own Prisma 8; needs --trust"})),
-    /** The Prisma config to emit with; otherwise Prisma's own default, `prisma.config.ts`. */
-    config: Type.Optional(Type.String({minLength: 1, description: 'With emit, the Prisma config to emit with'})),
-    /** `all`: name the default database schema in IDs too (`table:public/User`); otherwise it's left out. */
-    namespaces: Type.Optional(
-      Type.Union([Type.Literal('all'), Type.Literal('named')], {description: 'Whether IDs name the default database schema'}),
-    ),
-  },
-  {additionalProperties: false},
-)
-
-/** The definition's inputs, read. */
-export type Options = Static<typeof CONTRACT_OPTIONS>
-
 /** The default `config` Prisma's CLI reads, named in evidence for an emitted contract. */
 const DEFAULT_CONFIG = 'prisma.config.ts'
-
-/** The definition's options, parsed once against `CONTRACT_OPTIONS`; an `OptionsError` names each problem. */
-export function contractOptions(request: ContractRequest): Options {
-  const options = parseOptions(CONTRACT_OPTIONS, request.inputs)
-  if (options.contract !== undefined && options.emit === true) {
-    throw new OptionsError([{path: 'inputs.emit', message: 'is an alternative to inputs.contract: name one'}])
-  }
-  return options
-}
 
 /** A repository-relative path, `/`-separated, that stays within the repository. */
 function inside(relative: string): string {
@@ -171,8 +141,11 @@ export function emitted(request: ContractRequest, options: Options): {source: st
   }
 }
 
-/** The reader: the contract a run reads, or `undefined` when the revision has none to read. */
-export function read(request: ContractRequest, options: Options = contractOptions(request)): Analysis | undefined {
+/**
+ * The reader: the contract a run reads, or `undefined` when the revision has none to read. `options` are the
+ * definition's inputs, parsed (`contractOptions`).
+ */
+export function read(request: ContractRequest, options: Options): Analysis | undefined {
   const found = options.emit ? emitted(request, options) : committed(request, options)
   if (found === undefined) return undefined
   const contract = parseContract(found.text, found.source)

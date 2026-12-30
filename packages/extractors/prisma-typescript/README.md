@@ -66,11 +66,13 @@ When you upgrade the CLI, install both again at its version.
 | `emit`       | `true`: have the project's own Prisma 8 emit the contract for the run instead (`prisma contract emit --output-path`, offline, telemetry off). That runs the project's Prisma config, so it needs `--trust`.                                                                                                                                                   |
 | `config`     | With `emit`, the Prisma config to emit with; Prisma's default is `prisma.config.ts`.                                                                                                                                                                                                                                                                          |
 | `namespaces` | `"all"`: name the default database schema in IDs too (`table:public/User`), as `prisma-schema` does for a Prisma 7 model that declares `@@schema("public")`. The contract can't tell that from the default, so a project moving from a multi-schema Prisma 7 schema sets it to keep its items' history. Otherwise (`"named"`) the default schema is left out. |
+| `snapshot`   | A pre-exported `database/v0` extraction to read instead of a contract, as it is: its authority is `pre-exported database schema` and `metadata.snapshot` names it. A revision without it is absent.                                                                                                                                                           |
 
 The extractor parses its inputs once, against `CONTRACT_OPTIONS` (JSON Schema,
 written with TypeBox): an unknown input, or one of the wrong type, fails naming
-it (`inputs.emit must be boolean`). A revision without the contract gives an
-absent extraction, so a comparison can add or remove one. A contract whose
+it (`inputs.emit must be boolean`). `contract`, `emit` and `snapshot` are
+alternatives: give one at most. A revision without the contract gives an absent
+extraction, so a comparison can add or remove one. A contract whose
 `formatVersion` is newer than the extractor reads fails before anything else is
 read, naming the version. `emit` without the project's `@prisma/orm-toolchain`
 installed fails with what to install. The extractor installs and downloads
@@ -128,10 +130,11 @@ source locations.
 Everything the default extractor runs is exported, so a team's own extractor
 imports it and adds its conventions, without forking it:
 
-- **The reader.** `read(request)` reads the revision's contract (or emits it),
-  typed as `Contract`, and records where it came from.
-  `parseContract(text, source)` checks and types one, naming `source` (its path)
-  in what it reports. `tables(contract)` lists each table with its namespace.
+- **The reader.** `read(request, options)` reads the revision's contract (or
+  emits it), typed as `Contract`, and records where it came from. `options` are
+  the parsed inputs (`contractOptions(request)`). `parseContract(text, source)`
+  checks and types one, naming `source` (its path) in what it reports.
+  `tables(contract)` lists each table with its namespace.
 - **The default build.** `defaults(options)` is a pipeline of the named stages
   `prisma/enums`, `prisma/tables`, `prisma/keys`, `prisma/foreign-keys` and
   `prisma/many-to-many` (`PRISMA.ENUMS` and the rest), each made by its factory
@@ -145,9 +148,19 @@ imports it and adds its conventions, without forking it:
   the IDs the default build uses, so your stage can link to what it built.
 - **The default entry point.** `extract(request, compose?)` reads and builds an
   extraction, by default with `defaults`; `compose` gets the parsed options.
-  `contractRequest(request)` turns the SDK's `Request` (from stdin, or
+  `extractWith(request, options, compose?)` does the same with options already
+  parsed. `contractRequest(request)` turns the SDK's `Request` (from stdin, or
   `fixtureRequest` in a test) into what the reader reads. `run(compose?)` runs
   it as an extractor process: the request on stdin and the extraction on stdout.
+
+A contract's late-bound namespace (`unbound`, or `__unbound__` as earlier Prisma
+8 releases spell it) is the database's default schema, as PostgreSQL's `public`
+is, so it's left out of IDs.
+
+`@githubnext/projections-prisma/library` exports the same building blocks
+without the options' JSON Schema (`CONTRACT_OPTIONS`, which loads TypeBox),
+`extract` and `run`, for a host that bundles them, such as Projections' own
+`prisma-schema`.
 
 The default build's IDs start with `table:`, `column:`, `constraint:` and
 `enum:`. Add your items in a namespace of your own with `context.graph.draw`,
@@ -205,26 +218,38 @@ same schema: same IDs, same data, same evidence lines.
 ```
 
 `schema` names a schema file or a folder of them, and `schemas` several. With
-neither, the reader reads every `.prisma` file, as `prisma-schema` does. The
-reader parses its inputs once, against `SCHEMA_OPTIONS`; any other input fails,
-naming it, including `prisma-schema`'s `snapshot` and `conventions`, which this
-reader doesn't support. A revision without schema files gives an absent
-extraction. An invalid schema fails with Prisma's own message. Without the
-project's `prisma` installed, it fails with what to install; it installs and
-downloads nothing.
+neither, the reader reads every `.prisma` file, as `prisma-schema` does.
+`snapshot`, an alternative to both, names a pre-exported `database/v0`
+extraction to read as it is, as the contract reader's does. The reader parses
+its inputs once, against `SCHEMA_OPTIONS`; any other input fails, naming it,
+including `prisma-schema`'s `conventions`, which this reader doesn't take (draw
+documentation tags with [`tags`](#documentation-tags) instead). A revision
+without schema files gives an absent extraction. An invalid schema fails with
+Prisma's own message. Without the project's `prisma` installed, it fails with
+what to install; it installs and downloads nothing.
 
-- **The reader.** `read(request)` returns Prisma's data model (DMMF, typed as
-  `Datamodel`), the datasource's provider, the schema's files and their `spans`.
-  Prisma's DMMF has no source locations, so a light scanner records where each
-  block, field and block attribute is, and what DMMF leaves out: which blocks
-  are views, an enum's `@@schema`, and, for Prisma 5, `@db.*` native types and
-  `onUpdate`.
+- **The reader.** `read(request, options)` returns Prisma's data model (DMMF,
+  typed as `Datamodel`), the datasource's provider, the schema's files and their
+  `spans`. Prisma's DMMF has no source locations, so a light scanner records
+  where each block, field and block attribute is, and what DMMF leaves out:
+  which blocks are views, an enum's `@@schema`, and, for Prisma 5, `@db.*`
+  native types and `onUpdate`.
 - **The default build.** `schemaDefaults()` is a pipeline of the same named
   stages as the Prisma 8 reader's (`PRISMA.ENUMS`, `PRISMA.TABLES` and the
   rest); `tableId`, `columnId` and `enumId` give their IDs.
 - **The default entry point.** `extractSchema(request, compose?)` reads and
   builds, giving `compose` the parsed options (`schemaRequest` turns a `Request`
-  into what it reads); `runSchema(compose?)` runs it as an extractor process.
+  into what it reads); `extractSchemaWith(request, options, compose?)` takes
+  them parsed, and `runSchema(compose?)` runs it as an extractor process.
+- **A project of either generation.**
+  `extractProject(request, options, builds?)` reads a project as `prisma-schema`
+  does: the schema files `options` select, with the project's Prisma, or, for
+  Prisma 8 schema files (marked `// use prisma-8`), the contract beside them
+  (`locateContract`), else the revision's only `contract.json`, with the
+  contract reader. `builds.schema` and `builds.contract` compose each reader's
+  build. Schema files of both generations read together fail, naming the schema
+  to select. `@githubnext/projections-prisma/schema/library` exports these
+  building blocks without the options' JSON Schema and entry points.
 
 DMMF keeps each model's, field's and enum value's `///` documentation comments,
 so a team's stage reads its conventions there. This one marks each column whose
@@ -253,3 +278,29 @@ await runSchema(options => schemaDefaults(options).after(PRISMA.TABLES, pii))
 [`schema.test.ts`](https://github.com/githubnext/projections/blob/main/packages/extractors/prisma-typescript/test/schema.test.ts)
 checks the reader against every fixture `prisma-schema`'s own tests pin, and
 checks this stage.
+
+### Documentation tags
+
+The convention Prisma teams most often have, a tag in a documentation comment,
+is a ready-made stage: `tags(spec)`, named `prisma/tags` (`PRISMA.TAGS`), draws
+each tag as data on the tables, views, columns and enums it documents: `true`
+for the tag alone (`/// @pii`), its text when it has some (`/// @owner payments`
+is `"payments"`), nothing without it. A tag written twice keeps its first. Put
+it after the tables:
+
+```ts
+import {PRISMA, runSchema, schemaDefaults, tags} from '@githubnext/projections-prisma/schema'
+
+await runSchema(options => schemaDefaults(options).after(PRISMA.TABLES, tags({pii: 'column', owner: ['table', 'view']})))
+```
+
+Each key of `spec` is the data key, drawn on the kinds it names (`'table'`,
+`'view'`, `'column'` or `'enum'`, or a list of them); `{on, tag}` reads a tag of
+another name (`{note: {on: 'column', tag: 'deprecated'}}`). `tags` throws,
+before it draws anything, on a key or tag that isn't a name (a letter, then
+letters, digits, `_`, `-` or `.`), a kind it isn't drawn on, or data the default
+build already draws on that kind, such as a column's `type`. A value a tag can't
+give as written, such as `@retention 30` as a number of days, is a stage of your
+own, like the one above; `annotate(context, id, key, value)` gives an item the
+default build drew data of your own, as `tags` does. A Prisma 8 contract records
+no documentation comments, so the contract reader has no tags to read.

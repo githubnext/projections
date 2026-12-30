@@ -1,0 +1,94 @@
+// A pre-exported schema (`inputs.snapshot`): a `database/v0` extraction the project's own tooling wrote, read as it is,
+// in place of reading Prisma's schema or contract. prisma-schema reads it the same way.
+import {lstatSync, readFileSync} from 'node:fs'
+import path from 'node:path'
+import type {Extraction} from '@githubnext/projections-sdk/schemas'
+import {MAX_SNAPSHOT_BYTES} from './constants.ts'
+
+/** The authority a snapshot's extraction names, as prisma-schema's does. */
+export const SNAPSHOT_AUTHORITY = 'pre-exported database schema'
+
+/** The schema a snapshot must be. */
+const SNAPSHOT_SCHEMA = 'database/v0'
+
+/** What a snapshot is read from: the examined revision. */
+export interface SnapshotRequest {
+  readonly root: string
+  readonly files: readonly string[]
+}
+
+type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
+
+const isObject = (value: unknown): value is Record<string, Json> => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** A repository-relative path, `/`-separated, that stays within the repository. */
+function inside(relative: string): string {
+  const segments = relative
+    .replaceAll('\\', '/')
+    .split('/')
+    .filter(segment => segment !== '' && segment !== '.')
+  if (relative.startsWith('/') || /^[A-Za-z]:/u.test(relative) || segments.includes('..') || relative.includes('\0')) {
+    throw new Error(`inputs.snapshot must stay within the repository: ${relative}`)
+  }
+  return segments.join('/')
+}
+
+/** Why `value` isn't a `database/v0` extraction, as prisma-schema checks a snapshot; `undefined` when it is one. */
+function problem(value: unknown): string | undefined {
+  if (!isObject(value) || value.protocolVersion !== 0 || value.schema !== SNAPSHOT_SCHEMA) {
+    return `Exported extraction must have protocolVersion 0, schema ${SNAPSHOT_SCHEMA}, entities and relationships`
+  }
+  const {entities, relationships, metadata} = value
+  if (!Array.isArray(entities) || !Array.isArray(relationships)) {
+    return `Exported extraction must have protocolVersion 0, schema ${SNAPSHOT_SCHEMA}, entities and relationships`
+  }
+  for (const item of [...entities, ...relationships]) {
+    if (!isObject(item)) return 'Exported item must be an object'
+    if (typeof item.id !== 'string' || typeof item.kind !== 'string') return 'Exported item requires id and kind'
+    if (item.data !== undefined && !isObject(item.data)) return 'Exported item data must be an object'
+    if (item.kind === 'column' && (!isObject(item.data) || typeof item.data.type !== 'string' || !item.data.type)) {
+      return `Database column ${item.id} data.type must be a nonempty string`
+    }
+  }
+  if (metadata !== undefined && !isObject(metadata)) return 'Schema metadata must be an object'
+  return undefined
+}
+
+/**
+ * The pre-exported schema `snapshot` names, read as it is: its authority `pre-exported database schema` and its
+ * `metadata.snapshot` the file. A revision without it (one from before it was added) is absent, the snapshot its
+ * missing input. One that isn't a `database/v0` extraction fails, saying what is wrong.
+ */
+export function readSnapshot(request: SnapshotRequest, snapshot: string): Extraction {
+  const relative = inside(snapshot)
+  const metadata = {authority: SNAPSHOT_AUTHORITY, snapshot}
+  if (!request.files.includes(relative)) {
+    return {
+      protocolVersion: 0,
+      schema: SNAPSHOT_SCHEMA,
+      presence: 'absent',
+      missingInputs: [snapshot],
+      entities: [],
+      relationships: [],
+      metadata,
+    }
+  }
+  const file = path.join(request.root, relative)
+  const stat = lstatSync(file)
+  if (!stat.isFile() || stat.size > MAX_SNAPSHOT_BYTES) {
+    throw new Error(`The snapshot inputs.snapshot names, ${snapshot}, must be a regular file of at most ${MAX_SNAPSHOT_BYTES} bytes`)
+  }
+  let value: unknown
+  try {
+    value = JSON.parse(readFileSync(file, 'utf8'))
+  } catch (error) {
+    throw new Error(`The snapshot inputs.snapshot names, ${snapshot}, isn't JSON: export it again`, {cause: error})
+  }
+  const wrong = problem(value)
+  if (wrong !== undefined || !isObject(value)) {
+    throw new Error(`The snapshot inputs.snapshot names, ${snapshot}, isn't a database extraction: export it again. ${wrong ?? ''}`.trim())
+  }
+  const given = isObject(value.metadata) ? value.metadata : {}
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- `problem` checked it is a database/v0 extraction.
+  return {...value, metadata: {...given, ...metadata}} as unknown as Extraction
+}

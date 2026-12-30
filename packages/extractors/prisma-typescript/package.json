@@ -32,6 +32,14 @@
       "types": "./dist/schema/index.d.ts",
       "import": "./dist/schema/index.js"
     },
+    "./library": {
+      "types": "./dist/library.d.ts",
+      "import": "./dist/library.js"
+    },
+    "./schema/library": {
+      "types": "./dist/schema/library.d.ts",
+      "import": "./dist/schema/library.js"
+    },
     "./run": "./dist/run.js",
     "./run-schema": "./dist/run-schema.js",
     "./package.json": "./package.json"

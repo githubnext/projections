@@ -3,8 +3,10 @@
 // module the runner preloads into an extractor it runs with `node`.
 import {fail, readRequest, result, type Pipeline} from '@githubnext/projections-sdk/extractor'
 import type {Analysis} from './items.ts'
-import {defaults, extract} from './pipeline.ts'
-import {contractRequest, type Options} from './read.ts'
+import {extract} from './extract.ts'
+import {defaults} from './pipeline.ts'
+import type {Options} from './options.ts'
+import {contractRequest} from './read.ts'
 
 /**
  * Run a build as an extractor process: read the request on stdin, read (or, with `inputs.emit`, emit) the revision's

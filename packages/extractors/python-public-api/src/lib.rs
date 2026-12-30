@@ -12,8 +12,9 @@
 
 use anyhow::Result;
 use projections_extractor_python_support::{DEFAULT_LAUNCHERS, Program};
-use projections_extractor_sdk::{Context, Descriptor, Trust, extraction, repository_path, text};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Trust, extraction, fail, programs, repository_path, text};
 use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
 
 pub const ID: &str = "python-public-api";
 
@@ -25,6 +26,10 @@ const ECOSYSTEM: &str = "python";
 
 /// The project's manifest, the subject: a revision without it has no API.
 const PYPROJECT: &str = "pyproject.toml";
+
+/// Why the interpreter `inputs.python` names doesn't run, as the program says it: it isn't one that can run, or the
+/// repository holds it.
+const UNRUNNABLE: &str = "The Python inputs.python names can't run here: name one on PATH or by its absolute path, outside the repository";
 
 /// The interpreter `projections doctor` and `explore` look for when `inputs.python` names none.
 const DEFAULT_PYTHON: &str = "python3";
@@ -109,7 +114,36 @@ pub fn collect(cx: &Context) -> Result<Value> {
     if without_manifest(cx)? {
         return Ok(extraction(SCHEMA, vec![], vec![], Some(json!({"ecosystem": ECOSYSTEM}))));
     }
+    approve_interpreter(cx)?;
     projections_extractor_python_support::run(cx, &PROGRAM)
+}
+
+/// What an absolute `inputs.python` must be before the program runs it, as the runner finds a program it starts
+/// without trust ([`programs::admissible`]): a file that may run, outside every directory of the examined repository
+/// ([`programs::repository_directories`]: its root and checkout, the checkout this runs in, its Git directory and every
+/// checkout of it, the other worktrees too), as named and with its links resolved, so a case the file system ignores
+/// names nothing of the repository's either. A name the program finds on the `PATH` it runs with, which holds only
+/// directories outside the repository, needs nothing more.
+fn approve_interpreter(cx: &Context) -> Result<()> {
+    let Some(named) = cx.definition()["inputs"].get("python").and_then(Value::as_str) else {
+        return Ok(());
+    };
+    let file = Path::new(named);
+    if !file.is_absolute() {
+        return Ok(());
+    }
+    let repository = programs::repository_directories(cx);
+    let excluded: Vec<&Path> = repository.iter().map(PathBuf::as_path).collect();
+    if programs::admissible(file, &excluded) {
+        return Ok(());
+    }
+    // Admissible with nothing excluded, it fails only for being in the repository; otherwise it can't run at all.
+    let why = if programs::admissible(file, &[]) {
+        format!("{named} is inside the repository, which controls what it runs; name an interpreter outside it in inputs.python")
+    } else {
+        format!("{named} isn't a program that can run here; name an interpreter on PATH or by its absolute path")
+    };
+    Err(fail(UNRUNNABLE, Some(Diagnostic::new(why))))
 }
 
 /// Whether the revision lacks the manifest the library reads, when that is all it would find: valid inputs that name

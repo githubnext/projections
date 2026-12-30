@@ -41,9 +41,8 @@ pub fn install_prisma(root: &Path) {
     }
     let exclude = root.join(".git/info/exclude");
     std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
-    let mut ignored = std::fs::read_to_string(&exclude).unwrap_or_default();
-    ignored.push_str("node_modules\n");
-    std::fs::write(exclude, ignored).unwrap();
+    let mut ignored = std::fs::OpenOptions::new().create(true).append(true).open(exclude).unwrap();
+    std::io::Write::write_all(&mut ignored, b"\nnode_modules\n").unwrap();
 }
 
 /// The execution policy of an Inspector a test starts: the default, with [`cache`] as its per-user cache.

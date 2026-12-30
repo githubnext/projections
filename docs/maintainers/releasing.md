@@ -277,11 +277,11 @@ first release:
    the tagged commit has none (it isn't the bump's commit, or that run failed),
    run the Projections workflow on the tag
    (`gh workflow run ci.yml --ref v0.2.0`) and re-run the approval once it
-   passes. The newest candidate is the last known good commit, which
-   [the `last-known-good` branch](last-known-good.md) will track once it's set
-   up (until then, find it by hand as that page says); a proposal to cut
-   releases from it, so a release's code and notes are pinned once approved, is
-   in
+   passes. Before opening the version pull request, check
+   [the last known good commit](last-known-good.md#releasing): if `main` has
+   failed full runs since it, the bump's own run is likely to fail too. A
+   proposal to cut releases from that commit instead, so a release's code and
+   notes are pinned once approved, is in
    [pinning a release](../design/proposals/last-known-good.md#pinning-a-release).
 3. Create and push the tag. Tag rulesets restrict `v*.*.*` creation to
    maintainers and prevent moving or deleting tags afterward:

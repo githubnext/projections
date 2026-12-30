@@ -34,11 +34,10 @@ recent commit was known to be good everywhere, which a release needs.
 
 `last-known-good` is a long-lived branch that only ever fast-forwards, and only
 to a `main` commit whose full CI run passed, and that no full run had failed on
-when it moved. It's the newest candidate for a release, not a guarantee: a later
-run can still fail on its commit, and `last-known-good` can't move back. Before
-using its commit, check by hand that no full run of it has failed since. The
-release approval doesn't check that yet: it accepts any passing full run, and
-the proposal's release-approval check adds it.
+when it moved. It's the newest commit known to be good everywhere, not a
+guarantee: a later run can still fail on its commit, and `last-known-good` can't
+move back. Before relying on its commit, check by hand that no full run of it
+has failed since.
 
 - `main` stays the default branch. Every pull request targets it, and everyone
   clones it. It may be red between full runs.
@@ -48,12 +47,11 @@ the proposal's release-approval check adds it.
   of `main` (or equal to it). When the two are equal, `main` is good everywhere
   right now.
 - A release is tagged only on a `main` commit whose own full run passed (0027).
-  Every commit `last-known-good` reaches is such a commit, so it's the place to
-  look for one. If a later run fails on the commit `last-known-good` points at,
-  that commit isn't released until `last-known-good` moves past it. To release
-  sooner, look back through the commits `last-known-good` held, newest first,
-  and recheck each: use the first that still has no failed full run, since an
-  earlier one may have failed since too.
+  Today that's the version bump's own commit ([releasing](#releasing)), so
+  `last-known-good` doesn't pick the release's commit; it shows whether `main`
+  is in a state worth releasing. Cutting a release from it is
+  [proposed](../design/proposals/last-known-good.md#pinning-a-release), not
+  available yet.
 - Neither a re-run nor a second run counts. A test that fails and then passes on
   the same commit, in the same run or another, is a flaky test
   ([0014](../../.decisions/0014-failing-check-is-evidence.md),
@@ -164,9 +162,16 @@ out pull requests.
 ## Releasing
 
 [Releasing](releasing.md#cutting-a-release) describes how a release is cut
-today. `last-known-good` changes one thing: the commit to cut from is the one
-`last-known-good` points at, once you've checked that no full run of it has
-failed since it moved. Until the branch exists, use the commit you found by hand
-as above. How a release pins its code and its approved notes together, so later
-merges can't change either, is designed in the proposal's
+today, and `last-known-good` doesn't change it: the version bump merges into
+`main`, and the tag goes on the bump's own commit once that commit's full run
+passes. Use the last known good commit (the branch, or the commit you found by
+hand until it exists) as a check before opening the version pull request: if
+`main` has failed full runs since it, fix those first, or the bump's own full
+run is likely to fail too.
+
+Cutting the release from the last known good commit instead, so that its code
+and its approved notes are pinned together and later merges can't change either,
+is proposed in
 [pinning a release](../design/proposals/last-known-good.md#pinning-a-release).
+It needs changes to `tools version`, the `release-fragments` gate and the
+release approval that haven't been made, so don't release that way yet.

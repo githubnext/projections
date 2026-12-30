@@ -187,14 +187,23 @@ the design still assumes that text can carry planted instructions:
 - **Rules rest on data, not text.** Moving `last-known-good` is the workflow's,
   and the keeper's own rule-based decisions come from runs and commits it
   fetches, as above.
-- **What it can't do at all**, as above: no pushes to `main` or
+- **What it's told never to do**, as above: no pushes to `main` or
   `last-known-good`, no merges, tags, release approvals or re-runs.
 - **No outside code runs.** The keeper and its fix sessions work on `main` and
   their own branches. They never check out or run a fork's pull request.
-- **The worst case.** An injected instruction can make the keeper post a
-  misleading comment or start a bad fix pull request under the owner's name. A
-  maintainer reads both before anything merges, and the coordinator's report
-  shows what the keeper did.
+- **The limits above are the keeper's brief, not an enforced boundary.** The
+  keeper and its fix sessions run with the owner's `gh` login on the owner's
+  Mac, so a steered keeper could in principle do anything those allow: merge or
+  close pull requests, push to branches the owner can push to, edit issues, or
+  read local files and credentials and send them out in a comment or a pull
+  request. A report or a review only catches that afterward.
+- **The worst case, then,** is an action with the owner's full permissions. What
+  makes it unlikely is that nothing public starts the keeper, and that it reads
+  CI logs and pull request text only for the failures it's attributing. What
+  would bound it is a narrower credential: a fine-grained token for the keeper
+  alone, scoped to this repository with only the permissions its steps need and
+  no administration or workflows, used instead of the owner's login. That's
+  worth adding before the keeper runs unattended for long.
 
 ### Cost
 

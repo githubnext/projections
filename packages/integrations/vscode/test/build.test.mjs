@@ -101,7 +101,7 @@ test('localizing keeps fragments and leaves other URLs alone; mixed bases are re
   assert.throws(() => schemaBase([{file: 'a/v0.json', schema: {$id: 'https://one.test/b/v0.json'}}]), /no \$id ending/u)
 })
 
-test('the manifest contributes the bundled schemas for definitions and comparator files', () => {
+test('the manifest contributes the bundled schemas for definitions, their catalogs and comparator files', () => {
   assert.deepEqual(manifest.contributes.jsonValidation, [
     {
       fileMatch: [
@@ -113,6 +113,10 @@ test('the manifest contributes the bundled schemas for definitions and comparato
         '!.projections/environment.json',
       ],
       url: './dist/schemas/definition/v0.json',
+    },
+    {
+      fileMatch: ['.github/projections/*/messages/*.json', '.projections/*/messages/*.json'],
+      url: './dist/schemas/definition-catalog/v0.json',
     },
     {fileMatch: ['.github/projections/environment.json', '.projections/environment.json'], url: './dist/schemas/environment/v0.json'},
   ])

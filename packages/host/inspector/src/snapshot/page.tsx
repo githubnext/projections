@@ -126,6 +126,7 @@ export function SnapshotPage({
     rendererDocuments,
     rendererNotice: resolution.notice,
     presentation,
+    ...(shown.provenance.definitionCatalogs ? {definitionCatalogs: shown.provenance.definitionCatalogs} : {}),
     ...(settings.focus ? {focus: settings.focus} : {}),
     // A snapshot is a static image or recording (`RendererEnvironment.medium`).
     medium: 'static',

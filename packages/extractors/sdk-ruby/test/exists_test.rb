@@ -1,0 +1,156 @@
+# frozen_string_literal: true
+
+require_relative "test_helper"
+
+# `Request#exists?` and `Request#subject_found`, the Rust SDK's `Context::exists` and `Context::subject_found`: a path
+# read lexically, which may leave the project but never the repository, never through a link, and the anchor an
+# extractor checked with it, recorded as the SDK's own checks record theirs.
+class ExistsTest < Minitest::Test
+  Projections = GitHubNext::Projections
+
+  def setup
+    @root = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(@root, "web/config"))
+    File.binwrite(File.join(@root, "web/config/routes.rb"), "routes\n")
+    FileUtils.mkdir_p(File.join(@root, "shared/config"))
+    File.binwrite(File.join(@root, "shared/config/routes.rb"), "shared\n")
+    @outside = Dir.mktmpdir
+    FileUtils.mkdir_p(File.join(@outside, "config"))
+    File.binwrite(File.join(@outside, "config/routes.rb"), "s3cr3t\n")
+  end
+
+  def teardown
+    FileUtils.remove_entry(@root)
+    FileUtils.remove_entry(@outside)
+  end
+
+  def request(**repository)
+    Fixtures.request(@root, repository: {"project" => "web", **repository})
+  end
+
+  # A request for the revision in `@root` as Git objects, its tree written from the files there.
+  def git_objects
+    environment = {"GIT_CONFIG_NOSYSTEM" => "1", "GIT_CONFIG_GLOBAL" => File::NULL}
+    _, status = Open3.capture2(environment, "git", "-C", @root, "init", "-q")
+    assert status.success?
+    Open3.capture2(environment, "git", "-C", @root, "add", "-A")
+    tree, = Open3.capture2(environment, "git", "-C", @root, "write-tree")
+    Fixtures.request(nil, repository: {"mode" => "git-objects", "root" => nil, "project" => "web",
+                                       "git" => {"directory" => File.join(@root, ".git"), "tree" => tree.strip}})
+  end
+
+  # What `request` reports of its subject once the extractor answers no items.
+  def subject(request)
+    request.finish({"entities" => [], "relationships" => []}).to_h.slice("presence", "missingInputs")
+  end
+
+  def test_a_path_is_read_lexically_out_of_the_project_but_never_out_of_the_repository
+    nested = request
+    ["config/routes.rb", "./config/./routes.rb", "config//routes.rb", "x/../config/routes.rb", "config", "config/", ".", "",
+     "../shared/config/routes.rb", "../shared", "../web/config/routes.rb"].each do |path|
+      assert nested.exists?(path), path
+    end
+    refute nested.exists?("config/gone.rb")
+    refute nested.exists?("../shared/config/gone.rb")
+    refute nested.exists?("../config")
+    ["../../outside", "/etc/passwd", "../../#{File.basename(@outside)}/config/routes.rb"].each do |path|
+      error = assert_raises(Projections::ExtractorInputError, path) { nested.exists?(path) }
+      assert_equal "Path must stay within the repository: #{path}", error.message
+    end
+  end
+
+  def test_within_a_declared_scope_a_path_outside_it_is_an_error_not_absence
+    scoped = request("scope" => %w[web shared/config])
+    assert scoped.exists?("../shared/config/routes.rb")
+    refute scoped.exists?("../shared/config/gone.rb")
+    error = assert_raises(Projections::ExtractorInputError) { request("scope" => ["web"]).exists?("../shared/config/routes.rb") }
+    assert_equal "The extractor read shared/config/routes.rb, outside its declared scope (web); declare it in the definition's " \
+                 "scope", error.message
+  end
+
+  # A revision may have a file where a later one has a folder (`config` before `config/routes.rb`): a path under it is
+  # absent, on disk and in Git objects alike.
+  def test_a_path_under_a_file_is_absent
+    File.binwrite(File.join(@root, "shared/notes"), "notes\n")
+    nested = request
+    refute nested.exists?("config/routes.rb/more")
+    refute nested.exists?("../shared/notes/config/routes.rb")
+    objects = git_objects
+    refute objects.exists?("config/routes.rb/more")
+    refute objects.exists?("../shared/notes/config/routes.rb")
+  end
+
+  # Within an expanded scope, a path only a glob the definition declares holds is absent at a revision whose files
+  # lack it (a comparison's base before the file was added), as the Rust SDK's `subject_exists` finds it.
+  # A name the file system can't hold, such as `**/config/routes.rb` on Windows, where `*` isn't allowed: no file has it.
+  def test_a_name_the_file_system_refuses_is_absent
+    require "minitest/mock"
+    refuse = ->(path) { path.include?("*") ? raise(Errno::EINVAL, path) : File::Stat.new(path) }
+
+    File.stub(:lstat, refuse) { refute request.exists?("**/config/routes.rb") }
+  end
+
+  def test_a_path_only_a_declared_glob_holds_is_absent
+    declared = request("scope" => [".projections-scope-matches-nothing"], "declaredScope" => ["**/config/routes.rb"])
+    refute declared.exists?("../shared/config/routes.rb")
+    refute declared.exists?("config/routes.rb")
+    error = assert_raises(Projections::ExtractorInputError) { declared.exists?("../shared/config/gone.yml") }
+    assert_match(/outside its declared scope/, error.message)
+    # Reads stay within the expanded scope.
+    assert_raises(Projections::ExtractorInputError) { declared.read_text("config/routes.rb") }
+  end
+
+  # Reading a file indexes the revision's files alone; the folders holding them are indexed when `exists?` first looks
+  # for one.
+  def test_a_read_indexes_no_folders
+    nested = request
+    assert_equal "routes\n", nested.read_text("config/routes.rb")
+    refute nested.instance_variable_defined?(:@revision_folders)
+    assert nested.exists?("config/routes.rb")
+    refute nested.instance_variable_defined?(:@revision_folders)
+    assert nested.exists?("config")
+    assert nested.instance_variable_defined?(:@revision_folders)
+  end
+
+  def test_a_link_at_any_component_is_never_followed
+    skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
+    # A link out of the checkout, beside the project, and one to a file in it.
+    File.symlink(@outside, File.join(@root, "linked"))
+    File.symlink(File.join(@root, "web/config/routes.rb"), File.join(@root, "web/config/alias.rb"))
+    nested = request
+    {"../linked/config/routes.rb" => "linked/config/routes.rb", "../linked" => "linked",
+     "config/alias.rb" => "web/config/alias.rb"}.each do |path, normalized|
+      error = assert_raises(Projections::ExtractorInputError, path) { nested.exists?(path) }
+      assert_equal "Extractor input may not traverse symlinks: #{normalized}", error.message
+      assert_equal path, error.path
+      assert_raises(Projections::ExtractorInputError, path) { nested.read_text(path) }
+    end
+  end
+
+  def test_a_link_in_git_objects_is_never_followed
+    skip "creating a symbolic link needs a privilege on Windows" if Gem.win_platform?
+    File.symlink("shared", File.join(@root, "linked"))
+    File.symlink("routes.rb", File.join(@root, "web/config/alias.rb"))
+    objects = git_objects
+    assert objects.exists?("../shared/config/routes.rb")
+    {"../linked/config/routes.rb" => "linked/config/routes.rb", "../linked" => "linked",
+     "config/alias.rb" => "web/config/alias.rb"}.each do |path, normalized|
+      error = assert_raises(Projections::ExtractorInputError, path) { objects.exists?(path) }
+      assert_equal "Extractor input may not traverse symlinks: #{normalized}", error.message
+    end
+  end
+
+  def test_an_anchor_found_by_the_extractor_is_recorded_as_given
+    absent = request
+    absent.subject_found("./../shared/./gone.rb/", absent.exists?("../shared/./gone.rb"))
+    assert_equal({"presence" => "absent", "missingInputs" => ["../shared/./gone.rb"]}, subject(absent))
+
+    present = request
+    present.subject_found("../shared/config/routes.rb", present.exists?("../shared/config/routes.rb"))
+    present.subject_found("config/gone.rb", present.exists?("config/gone.rb"))
+    assert_equal({"presence" => "present"}, subject(present))
+
+    assert_raises(TypeError) { request.subject_found(3, true) }
+    assert_raises(TypeError) { request.subject_found("config/routes.rb", nil) }
+  end
+end

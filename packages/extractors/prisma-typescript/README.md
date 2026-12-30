@@ -1,8 +1,8 @@
 ---
-description: A Projections extractor for Prisma. Reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema. Experimental.
+description: A Projections extractor for Prisma. Reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema.
 ---
 
-# @githubnext/projections-prisma (experimental)
+# @githubnext/projections-prisma
 
 A Projections extractor for Prisma, versioned and installed separately from
 Projections: a project adds it with its package manager, like any other
@@ -16,9 +16,6 @@ built-in `database` renderer draws, with two readers:
   own installed Prisma (`@githubnext/projections-prisma/schema`; see
   [Prisma 5–7](#prisma-57)).
 
-The package isn't published yet, and it stays experimental until Prisma 8.0
-ships.
-
 Prisma 8 writes its schema in a new Prisma Schema Language or in TypeScript, and
 emits `contract.json` from either: a deterministic, versioned description of the
 database that Prisma documents for tools
@@ -30,9 +27,22 @@ This package adds emitting the contract (`emit`) and stages in TypeScript.
 
 ## Use it
 
+The package is released with the CLI and has the same version, and it requires
+`@githubnext/projections-sdk` at exactly that version. Install the version that
+matches your `projections --version`. Neither is on npm yet: each
+[GitHub release](https://github.com/githubnext/projections/releases) attaches
+them as `githubnext-projections-prisma-<version>.tgz` and
+`githubnext-projections-sdk-<version>.tgz`, each with a `.sha256` and the
+release's attestation. Install both from their URLs in one command, so npm finds
+the SDK the package requires:
+
 ```sh
-npm install --save-dev @githubnext/projections-prisma @githubnext/projections-sdk
+version=$(projections --version | cut -d' ' -f2)
+release="https://github.com/githubnext/projections/releases/download/v$version"
+npm install --save-dev "$release/githubnext-projections-prisma-$version.tgz" "$release/githubnext-projections-sdk-$version.tgz"
 ```
+
+When you upgrade the CLI, install both again at its version.
 
 `.github/projections/schema/projection.json` runs its default extractor:
 
@@ -141,7 +151,7 @@ which rejects the default build's.
 
 ## A team's extractor
 
-[`examples/extractors/prisma-soft-delete`](../../../examples/extractors/prisma-soft-delete/README.md)
+[`examples/extractors/prisma-soft-delete`](https://github.com/githubnext/projections/blob/main/examples/extractors/prisma-soft-delete/README.md)
 is a team's repository whose tables with a `deleted_at` column are soft-deleted.
 Its extractor is one file that imports this package and adds one stage:
 
@@ -166,8 +176,8 @@ await run(options => defaults(options).after(PRISMA.TABLES, softDelete))
 
 Its definition runs that file instead of the default extractor. Its extraction
 keeps every item this package builds and adds `soft-delete:customers`.
-[`example.test.ts`](test/example.test.ts) runs both through the extractor
-protocol and checks exactly that.
+[`example.test.ts`](https://github.com/githubnext/projections/blob/main/packages/extractors/prisma-typescript/test/example.test.ts)
+runs both through the extractor protocol and checks exactly that.
 
 ## Prisma 5–7
 
@@ -236,5 +246,6 @@ const pii: SchemaStage = {
 await runSchema(options => schemaDefaults(options).after(PRISMA.TABLES, pii))
 ```
 
-[`schema.test.ts`](test/schema.test.ts) checks the reader against every fixture
-`prisma-schema`'s own tests pin, and checks this stage.
+[`schema.test.ts`](https://github.com/githubnext/projections/blob/main/packages/extractors/prisma-typescript/test/schema.test.ts)
+checks the reader against every fixture `prisma-schema`'s own tests pin, and
+checks this stage.

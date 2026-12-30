@@ -13,8 +13,11 @@ changed.
 > which reads Prisma 8's `contract.json` and Prisma 5–7 schemas with the
 > project's own Prisma, and gives this built-in's IDs, so a project's history
 > carries over. This built-in keeps working until the package ships and covers
-> its `snapshot` input and explore's proposals, and is then removed with its
-> Rust library.
+> its `snapshot` input, explore's proposals and its IDs for a Prisma 8
+> contract's late-bound `unbound` namespace (which, until then, the package
+> identifies differently:
+> [#2053](https://github.com/githubnext/projections/issues/2053)), and is then
+> removed with its Rust library.
 
 <!-- generated: facts -->
 

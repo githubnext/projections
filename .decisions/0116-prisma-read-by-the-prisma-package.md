@@ -120,9 +120,11 @@ over.
 - `prisma-schema` keeps working, deprecated, until the package ships (as a
   release tarball, [#2048](https://github.com/githubnext/projections/pull/2048),
   later on npm) and covers what the built-in still does alone: its `snapshot`
-  input, and explore proposing a Prisma project, which then proposes the
-  package. Its Rust library is removed with it. The deprecation has a tracking
-  issue for the removal
+  input, explore proposing a Prisma project, which then proposes the package,
+  and the built-in's IDs for every contract it reads, a PostgreSQL contract's
+  late-bound namespace (`unbound`) included. Until then, a project whose
+  contract uses that namespace gets other IDs from the package. Its Rust library
+  is removed with it. The deprecation has a tracking issue for the removal
   ([#2053](https://github.com/githubnext/projections/issues/2053),
   [0048](0048-deprecation-optional-before-1-0.md)).
 - A project that moves its definition from the built-in to the package, or from

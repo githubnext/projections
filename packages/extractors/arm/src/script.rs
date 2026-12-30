@@ -56,7 +56,8 @@ const RULES: GraphRules = GraphRules {
     noun: "resource",
     drawn_by: STAGE_CONTAINMENT,
     drawn_from: "the what-if result",
-    drawn_values: &[],
+    // What the deployment does to a resource, which what-if omits for one it leaves alone (NoChange, Ignore).
+    drawn_values: &["action"],
 };
 
 /// The extraction `script` composes, of the what-if result the definition names at the revision `cx` examines: as

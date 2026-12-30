@@ -155,6 +155,27 @@ def remove(context):
     assert_eq!(items(&none, "entities", "group")[0]["data"]["workflows"], json!([]));
     assert_eq!(none["metadata"]["workflows"], json!(0));
     assert_eq!(none["metadata"]["compilers"], json!([]));
+    // What a script sets on a group stays through the later stages.
+    let (annotated, _) = scripted(
+        r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = agentic.defaults(options).after(agentic.GRAPH, stage("acme/owner", owner))
+    return pipeline.after("acme/owner", stage("acme/read", read))
+
+def owner(context):
+    context.value("group:docs-bot", "owner", "docs")
+
+def read(context):
+    if context.entity("group:docs-bot")["data"]["owner"] != "docs":
+        fail("lost")
+"#,
+    );
+    let annotated = annotated.unwrap();
+    let group = &items(&annotated, "entities", "group")[0];
+    assert_eq!(group["data"]["owner"], "docs", "{group}");
+    assert_eq!(group["data"]["workflows"].as_array().unwrap().len(), 4, "{group}");
 }
 
 #[test]

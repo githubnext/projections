@@ -12,9 +12,9 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 /// The interpreter file `program` names, approved as the runner approves a program it starts without trust
-/// ([`programs::admissible`]): an absolute path to a file that may run outside the repository, never a missing one, or the interpreter a name without a
-/// directory finds on `path` by the SDK's rule ([`programs::interpreter`]: `program` itself, on Windows `program.exe`,
-/// whether the name is dotted, `python3.12`, or not). Never one in, or linking into, `repositories` (canonical
+/// ([`programs::admissible`]): an absolute path to a file that may run outside the repository, never a missing one, or
+/// the interpreter a name without a directory finds on `path` by the SDK's rule ([`programs::interpreter`]: `program`
+/// itself, on Windows `program.exe`, whether the name is dotted, `python3.12`, or not). Never one in, or linking into, `repositories` (canonical
 /// directories) or another place their repository holds code (its other worktrees, its main checkout, its common Git
 /// directory), as named or with its links resolved; a relative directory of `path`, which names a different directory
 /// from each place a caller runs, is passed over. A relative path with a separator (`.venv/bin/python`) names a file

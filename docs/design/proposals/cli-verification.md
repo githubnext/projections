@@ -1,8 +1,10 @@
 # Proposal: names for what the CLI verifies
 
 Status: **decided** ([decided](#decided),
-[settled questions](#settled-questions)). Nothing here is implemented. It
-precedes, and settles the first two open questions of, the
+[settled questions](#settled-questions)), and recorded in
+[0121](../../../.decisions/0121-check-validates-test-runs-tests.md). Nothing
+here is implemented. It precedes, and settles the first two open questions of,
+the
 [extractor testing proposal](https://github.com/githubnext/projections/blob/agorischek-extractor-testing-proposal/docs/design/proposals/extractor-testing.md)
 on its branch.
 

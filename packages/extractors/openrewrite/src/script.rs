@@ -46,7 +46,14 @@ const RULES: GraphRules = GraphRules {
     noun: "entity",
     drawn_by: STAGE_USES,
     drawn_from: "the data tables",
-    drawn_values: &[],
+    // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
+    // them: a script never supplies one, even where the built-in drew none.
+    drawn_values: &[
+        "sourceSet",
+        "qualifiedName",
+        "version",
+        "versions",
+    ],
 };
 
 /// The extraction `script` composes, of the data tables the definition selects at the revision `cx` examines: as

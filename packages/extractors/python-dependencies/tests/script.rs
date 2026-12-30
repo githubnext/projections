@@ -181,7 +181,22 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
+
+    // The fixture's packages come from the default index, so none has a source, and a script can't give one.
+    let failed = first(
+        r#"load("@projections/python", "python")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return python.defaults(options).after(python.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "package")[0]["id"], "source", "https://example.test/simple")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"source\" is a value"), "{}", failed.message);
 }
 
 #[test]

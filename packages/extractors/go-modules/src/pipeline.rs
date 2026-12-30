@@ -37,15 +37,7 @@ pub fn requirements() -> Stage {
 
 /// The graph stage ([`STAGE_GRAPH`]): the module and each module it requires.
 pub fn graph() -> Stage {
-    Stage::new(STAGE_GRAPH, |modules| {
-        let drawn = modules.entities.len();
-        modules.draw()?;
-        // What the lockfile says is drawn as it says it, never as a number.
-        if let Some(entities) = modules.entities.get_mut(drawn..) {
-            projections_extractor_sdk::numbers::mark_data(entities);
-        }
-        Ok(())
-    })
+    Stage::new(STAGE_GRAPH, |modules| modules.draw())
 }
 
 /// The `go-dependencies` built-in: its stages, in order, the manifest stage given [`Options::module`].

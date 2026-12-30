@@ -125,7 +125,7 @@ def owners(context):
 {
   "id": "openrewrite",
   "extractor": { "builtin": "openrewrite-data-tables", "script": ".github/projections/openrewrite/extract.star" },
-  "inputs": { "tables": "target/rewrite/datatables" }
+  "execution": { "buildOutputs": ["target/rewrite/datatables/**/*.csv"] }
 }
 ```
 

@@ -271,6 +271,15 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
             "already named",
         ),
         ("context.add({'id': 'team:x', 'kind': 'group'})", "nonempty string \"label\""),
+        // An ID this schema doesn't have, or a previous one, may be one another revision does.
+        (
+            "context.add({'id': 'type:Ghost', 'kind': 'type', 'label': 'Ghost'})",
+            "in this revision or another",
+        ),
+        (
+            "context.add({'id': 'team:ghost', 'kind': 'group', 'label': 'ghost', 'previousIds': ['type:Ghost.id']})",
+            "in this revision or another",
+        ),
         ("context.relate('contains', 'type:User', 'type:Nowhere')", "No declaration is named"),
         ("context.warn('lost', at = 'type:Nowhere')", "No declaration is named"),
     ] {

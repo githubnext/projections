@@ -357,6 +357,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if host.cluster.taken(&id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(drawn) = projections_extractor_starlark::claimed(&fields, built_in_id) {
+            bail!(
+                "{drawn:?} is an ID {} gives what it draws, in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
+                "kubernetes-resources"
+            );
         }
         let mut all = match fields.remove("evidence") {
             Some(Json::Array(items)) => items,
@@ -460,4 +465,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
 fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
     let runtime = host(eval)?.runtime;
     Ok(runtime.evidence(eval))
+}
+
+/// Whether `id` is one `kubernetes-resources` gives what it draws, in any revision: a resource's,
+/// `[group/]Kind:[namespace/]name`, whose kind is capitalized and whose group has a `/` (`apps/Deployment:shop/api`).
+fn built_in_id(id: &str) -> bool {
+    id.split_once(':')
+        .is_some_and(|(kind, _)| kind.contains('/') || kind.starts_with(|c: char| c.is_ascii_uppercase()))
 }

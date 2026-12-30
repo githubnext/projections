@@ -129,6 +129,11 @@ part of the extraction, where the `security` attribute says the same as text.
 A method given an ID no declaration has fails, so a misspelled ID can't pass
 silently.
 
+What a script adds never takes an ID the built-in gives what it draws
+(`operation:`, `schema:` and the like), in this revision or another, as its own
+ID or in `previousIds`: a comparison would match it to what the built-in drew.
+That fails at the script's line, as does an ID another item has.
+
 What a script writes is JSON: `None`, bools, `int`s of any size, finite
 `float`s, strings, lists and dicts with string keys, nested at most 48 deep. An
 added declaration's `data` is a dict. Anything else, such as a `struct`,

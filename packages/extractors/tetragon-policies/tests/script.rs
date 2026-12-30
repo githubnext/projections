@@ -186,7 +186,22 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
+
+    // The fixture's policies aren't templated, and a script can't say one is.
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.AGENT, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "policy")[0]["id"], "templated", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"templated\" is a value"), "{}", failed.message);
 }
 
 #[test]
@@ -209,7 +224,7 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(13), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
     // An ID a script added and removed is the built-in's again once a later stage draws it.
     let failed = first(
         r#"load("@projections/tetragon", "tetragon")
@@ -228,7 +243,7 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(13), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
     // Findings, which the deployment stages add to, are never a script's, even on a policy that has none yet.
     let failed = first(
         r#"load("@projections/tetragon", "tetragon")

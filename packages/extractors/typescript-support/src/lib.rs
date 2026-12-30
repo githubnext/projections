@@ -63,8 +63,54 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     }
-    // Node, and the Git the helper runs by name to list a checkout or read a commit from Git objects: found outside the
-    // repository, their directories are the helper's only `PATH`.
+    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
+    // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
+    // without it.
+    let mut argv = vec![helper.to_string_lossy().into_owned(), id];
+    argv.extend(cx.checkout().ok().map(|checkout| checkout.to_string_lossy().into_owned()));
+    if let Some(only) = only {
+        argv.extend(["--only".to_owned(), only.to_owned()]);
+    }
+    let output = run_node(cx, request, argv)?;
+    parse_json(&output.stdout)
+}
+
+/// A built-in's own Node program, shipped with Projections as `installed` (built at `source` in a source checkout, with
+/// `build` its build command), run as an extractor with the machine's Node.js: `request` on stdin, and its extraction,
+/// whose warnings are reported to `cx`, read from stdout. Interim, until the built-in's library publishes to npm
+/// (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): delete it with the built-in's bridge.
+pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, build: &str) -> Result<Value> {
+    let id = cx.extractor().to_owned();
+    let program = cx.helper(installed, source)?;
+    if !program.is_file() {
+        return Err(fail(
+            "This installation of Projections is missing a built-in's Node program: reinstall it, or build the program in a source checkout",
+            Some(Diagnostic::new(format!(
+                "{id} runs the Node program shipped with Projections ({}); this distribution is incomplete. In a source checkout, build it with `{build}`",
+                program.display()
+            ))),
+        ));
+    }
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    let mut request = cx.request().clone();
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let output = run_node(cx, &request, vec![program.to_string_lossy().into_owned()])?;
+    let mut value = parse_json(&output.stdout)?;
+    if let Some(object) = value.as_object_mut() {
+        for warning in projections_extractor_sdk::take_warnings(object) {
+            cx.warn(warning);
+        }
+    }
+    Ok(value)
+}
+
+/// Runs `argv` (a script and its arguments) with the machine's Node.js, found outside the repository, `request` on stdin.
+/// Node and the Git it runs by name to list a checkout or read a commit from Git objects are its only `PATH`, and it runs
+/// in the project's directory, or the run's temporary directory when the revision has none on disk.
+fn run_node(cx: &Context, request: &Value, script: Vec<String>) -> Result<projections_extractor_sdk::Output> {
+    let id = cx.extractor().to_owned();
     let mut environment = cx.environment(&cx.granted()?);
     let confined = programs::confine(cx, &mut environment, &[NODE, programs::GIT])?;
     let Some(node) = confined.found(NODE) else {
@@ -76,10 +122,6 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     };
-    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
-    // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
-    // without it.
-    let checkout = cx.checkout().ok();
     let request = serde_json::to_string(request)?;
     ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
     let mut argv = Vec::new();
@@ -90,19 +132,14 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     {
         argv.push(format!("--max-old-space-size={heap}"));
     }
-    argv.extend([helper.to_string_lossy().into_owned(), id]);
-    argv.extend(checkout.map(|checkout| checkout.to_string_lossy().into_owned()));
-    if let Some(only) = only {
-        argv.extend(["--only".to_owned(), only.to_owned()]);
-    }
-    // A commit read from Git objects has no directory on disk: the helper, which reads it through the request, runs in the
-    // run's temporary directory instead of the project's.
+    argv.extend(script);
+    // A commit read from Git objects has no directory on disk: the program, which reads it through the request, runs in
+    // the run's temporary directory instead of the project's.
     let directory = cx
         .directory()
         .filter(|directory| directory.is_dir())
         .map_or_else(std::env::temp_dir, Path::to_path_buf);
-    let output = cx
-        .tool(node.to_string_lossy())
+    cx.tool(node.to_string_lossy())
         .args(argv)
         .dir(directory)
         .stdin(request)
@@ -110,8 +147,7 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
         .envs(environment)
         .skip_trust_check()
         .run_reporting()
-        .map_err(out_of_memory)?;
-    parse_json(&output.stdout)
+        .map_err(out_of_memory)
 }
 
 /// The heap Node may grow the helper's to, in MiB, for a machine (or container) with `total` MiB of memory: three

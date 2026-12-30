@@ -29,7 +29,10 @@ for (const [dialect, steps] of Object.entries({postgresql: 3, mysql: 2, sqlite: 
       const name = `${dialect}-${format}-step-${step}`
       test(`${name} matches the Rust graph, source locations and metadata`, async t => {
         const actual = await run(await revision(t, dialect, format, step))
-        const expected: unknown = JSON.parse(await readFile(join(fixtures, 'expected', `${name}.json`), 'utf8'))
+        const file = join(fixtures, 'expected', `${name}.json`)
+        // A deliberate change to what the built-in writes: review each difference before committing it.
+        if (process.env.PROJECTIONS_UPDATE_GOLDEN === '1') await writeFile(file, `${JSON.stringify(actual, null, 2)}\n`)
+        const expected: unknown = JSON.parse(await readFile(file, 'utf8'))
         assert.ok(isObject(expected))
         assert.equal(actual.presence, 'present')
         assert.equal(actual.schema, 'database/v0')

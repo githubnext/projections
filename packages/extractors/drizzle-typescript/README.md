@@ -32,11 +32,16 @@ To try it in another repository, pack the workspace with
 a development dependency alongside the
 [TypeScript SDK](../../../docs/guides/write-an-extractor.md#1-install-the-sdk).
 
-## Switch from `drizzle-schema`
+## The `drizzle-schema` built-in
 
-Keep your projection ID, `database` renderer and any `out` or `config` input.
-Replace `"extractor": "drizzle-schema"` with the command above and include your
-migrations in the scope. For the default folder, use these fields:
+The `drizzle-schema` built-in is this package's snapshot reader: Projections
+ships it bundled with the CLI and runs it with the machine's Node.js 20 or
+newer, without `--trust`, until the package publishes to npm. Use it as is with
+`"extractor": "drizzle-schema"`. To compose stages of your own, run the package
+from a program of your own instead ([Extending](#extending)): keep your
+projection ID, `database` renderer and any `out` or `config` input, replace the
+extractor with the command above, and include your migrations in the scope. For
+the default folder, use these fields:
 
 ```json
 {
@@ -46,8 +51,8 @@ migrations in the scope. For the default folder, use these fields:
 ```
 
 Both Node commands require `--trust` because Projections runs an installed
-package. The bundled Rust reader remains available without `--trust`. The two
-snapshot readers use the same entity IDs and source locations.
+package. They read the same as the built-in: the same entity IDs and source
+locations.
 
 ## Read migrations
 
@@ -62,8 +67,11 @@ reads each migration's `snapshot.json` beside `migration.sql`. PostgreSQL uses
 Drizzle's `up()` for older snapshots and `reconstruct()` for migration
 histories. MySQL and SQLite store full snapshots in both formats.
 
-If you have unmerged migrations, generate a merge migration first. The Rust
-built-in can also combine compatible PostgreSQL branches without one.
+A history with two or more latest migrations, such as two branches that each
+added a migration, fails: reading one alone would drop the other's changes, and
+only Drizzle Kit can combine them. Generate a merge migration with
+`drizzle-kit generate` and commit it. The failure names the latest migrations
+and gives Drizzle Kit's own message.
 
 ## Read a PostgreSQL module
 
@@ -90,15 +98,13 @@ database name. Omit `casing` for 1.0 RC.
 
 ## Extending
 
-Both commands run the same stages. If you have a
-[Rust extension](../drizzle/README.md#extending), use these entry points to port
-it.
-
-| Rust                                        | TypeScript                                                                                   |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `STAGE_FILES`, `STAGE_ROWS`, `STAGE_SCHEMA` | `read(request, options)` finds the migrations and builds the model before the pipeline runs. |
-| After `STAGE_SCHEMA`                        | Use `before(DRIZZLE.ENTITIES, …)` to change the model.                                       |
-| `STAGE_ENTITIES`                            | `DRIZZLE.ENTITIES` creates the items, then `DRIZZLE.RELATIONSHIPS` links them.               |
+Both commands run the same stages. `read(request, options)` finds the migrations
+and builds the model before the pipeline runs. Use `before(DRIZZLE.ENTITIES, …)`
+to change the model: `DRIZZLE.ENTITIES` creates the items, then
+`DRIZZLE.RELATIONSHIPS` links them. If you extended the Rust library
+`projections-extractor-drizzle`, which this replaces, its `STAGE_FILES`,
+`STAGE_ROWS` and `STAGE_SCHEMA` are `read()`, and its `STAGE_ENTITIES` is
+`DRIZZLE.ENTITIES`.
 
 The pipeline factory gets the validated Drizzle options and the full `inputs`
 object. For example, set `"softDeleteColumn": "deleted_at"` in `inputs` to mark
@@ -123,4 +129,5 @@ For schema modules use `runSchema` from
 `@githubnext/projections-drizzle/schema`. To add your own entities or links,
 insert a stage after `DRIZZLE.ENTITIES` and use `graph.draw()` or
 `graph.connect()`. The [extension tests](test/schema.test.ts) exercise both
-approaches.
+approaches, and [`extend.test.ts`](test/extend.test.ts) composes one on top of
+the built-in.

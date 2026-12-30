@@ -38,6 +38,10 @@ keywords:
   - spring-di
   - JDK
   - machine runtime
+  - Drizzle
+  - drizzle-schema
+  - npm
+  - Node
 paths:
   - "packages/extractors/dotnet-support/**"
   - "packages/extractors/python-support/**"
@@ -74,6 +78,8 @@ paths:
   - "packages/extractors/rails-schema/**"
   - "packages/extractors/sdk-ruby/cmd/**"
   - "packages/extractors/sdk-ruby/rails/**"
+  - "packages/extractors/drizzle-schema/**"
+  - "packages/extractors/drizzle-typescript/scripts/**"
   - "packages/cli/build.rs"
 links:
   - ".decisions/0030-bundled-extractors.md"
@@ -155,12 +161,16 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
   - **Ruby**: `rails-schema`; `githubnext-projections-rails`
     (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
     `helpers/ruby-sdk` and `helpers/ruby-extractors`.
+  - **TypeScript**: `drizzle-schema`; `@githubnext/projections-drizzle`; npm;
+    Node.js 20 or newer on `PATH` outside the repository, which runs one bundled
+    program of the built-in's entry, its library, the SDK and the parts of
+    Drizzle Kit it reads histories with; `helpers/node/drizzle-schema.mjs`.
 - A pull request that moves an ecosystem's built-in edits that ecosystem's
   entry, or adds one.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s
-  `program`, `python-support`'s `run`, `java-support`'s `program`, each crate's
-  call to it, and the CLI's embedded helpers), so it can be deleted at the
-  switch.
+  `program`, `python-support`'s `run`, `java-support`'s `program`,
+  `typescript-support`'s `node_program`, each crate's call to it, and the CLI's
+  embedded helpers), so it can be deleted at the switch.
 - A Rust duplicate of a built-in's library is removed in the release that ships
   the built-in in its ecosystem's language. What `projections explore` and
   `doctor` decide before any program runs stays in Rust, with a test that runs

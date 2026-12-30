@@ -4,8 +4,16 @@ description: "The built-in extractor for Drizzle ORM migration snapshots (databa
 
 # Drizzle schema (`database/v0`)
 
-`drizzle-schema` runs the [default stages](../drizzle/README.md#stages) from
-`projections-extractor-drizzle`. The
+`drizzle-schema` is the snapshot reader of the TypeScript library
+[`@githubnext/projections-drizzle`](../drizzle-typescript/README.md), its
+[default stages](../drizzle-typescript/README.md) run by its own entry,
+[`src/run.ts`](src/run.ts). Until the library publishes to npm, the CLI ships it
+bundled with the parts of Drizzle Kit it reads histories with, as one program
+that runs with the machine's Node.js 20 or newer
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+This crate describes the built-in and holds what runs without Node: the
+extraction of a revision with nothing to read, and the rules for which files are
+a config or a migrations folder, which `projections explore` uses. The
 [user guide](../../../docs/builtins/extractors/drizzle-schema.md) lists
 supported snapshots and explains how to select a migrations folder.
 
@@ -34,9 +42,8 @@ table and columns.
 
 Indexes and checks use their names. An index can record `orders`, `expressions`,
 `where` and `method`. A unique index has `type: "unique"` and `index: true`,
-except where the library
-[converts it to a unique constraint](../drizzle/README.md#the-model). A check
-stores its SQL in `expression`.
+except where MySQL and SQLite write a unique constraint as a plain unique index,
+which reads as the constraint. A check stores its SQL in `expression`.
 
 | Relationship  | From        | To                   |
 | ------------- | ----------- | -------------------- |
@@ -51,11 +58,17 @@ The `metadata` object records `dialect`, `migrations`, `format`, `latest`,
 
 ## Extending
 
-The [library example](../drizzle/README.md#extending) shows how to mark tables
-that have a `deleted_at` column with `softDelete: true`.
+Compose a stage of your own on top of the library's `defaults()` in a program of
+your own, as the [library's README](../drizzle-typescript/README.md) shows, and
+run it as a custom extractor.
+[`extend.test.ts`](../drizzle-typescript/test/extend.test.ts) adds an owner for
+each table this way.
 
 ## Tests
 
-`cargo test -p projections-extractor-drizzle-schema` compares the two snapshot
-formats after each migration. See [the fixtures](tests/fixtures/README.md) for
-the source schemas and regeneration commands.
+The library's tests
+(`npm run tools -- test packages/extractors/drizzle-typescript`) read every
+[fixture](tests/fixtures/README.md) and compare the two snapshot formats after
+each migration against the expected extractions in `tests/fixtures/expected`.
+This crate's tests (`cargo test -p projections-extractor-drizzle-schema`) check
+what it decides without Node against the same files.

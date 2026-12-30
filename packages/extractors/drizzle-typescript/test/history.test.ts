@@ -112,7 +112,7 @@ test("unmerged branches fail with Drizzle Kit's own message, never reading one b
   await migration(root, 3, 'loans', [1], [create('loans')])
   const failure = (error: unknown) =>
     error instanceof DrizzleError &&
-    /unmerged migrations\. Merge them with Drizzle Kit/u.test(error.summary) &&
+    error.summary.includes('unmerged migrations. Merge them with Drizzle Kit') &&
     /unmerged latest migrations: 20261217000002_likes, 20261217000003_loans\. Drizzle Kit: .*2 leaf snapshots/u.test(error.message)
   await assert.rejects(run(root), failure)
 })

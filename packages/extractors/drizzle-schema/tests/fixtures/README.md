@@ -36,7 +36,7 @@ for step in 1 2 3; do
 done
 ```
 
-The [rename test](../output.rs) checks that the primary key, index
+The [rename test](../../../drizzle-typescript/test/parity.test.ts) checks that the primary key, index
 and foreign key follow `books.id` to `titles.title_id`. Copy `rename/before.ts`
 and `rename/after.ts` into a fresh directory with the RC packages installed.
 The two hints answer drizzle-kit's rename prompts.
@@ -59,8 +59,14 @@ extractor's tests check that both read the same.
 
 Each run creates new snapshot IDs and, for 1.0 RC, new folder timestamps.
 After copying the migrations back into the fixtures, refresh the expected
-output from the repository root.
+extractions in [`expected/`](expected/) from the repository root, and review
+each difference before committing it.
 
 ```sh
-PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-drizzle-schema
+PROJECTIONS_UPDATE_GOLDEN=1 node --test packages/extractors/drizzle-typescript/test/parity.test.ts
 ```
+
+[`discovery.json`](discovery.json) lists paths with the migrations folders and
+configs found among them. The library's `locate.test.ts` and the
+`drizzle-schema` crate's tests both read it, so what `projections explore` finds
+and what the library reads agree.

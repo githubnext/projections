@@ -18,7 +18,9 @@ revisions of a [Drizzle ORM](https://orm.drizzle.team) project.
 ## When to use it
 
 Use it if you commit the snapshots from `drizzle-kit generate`. Projections
-reads the JSON without running your code or connecting to a database.
+reads the JSON without running your code or connecting to a database. It needs
+Node.js 20 or newer on `PATH`, outside the repository, to read them; it never
+uses the project's `node_modules`.
 
 Changes to `schema.ts` appear in the diagram once you generate and commit a new
 snapshot. Before the first migration, Projections reports the schema as
@@ -41,10 +43,14 @@ For **1.0 RC**, commit each migration folder with both `migration.sql` and
 `snapshot.json`. A missing parent snapshot stops extraction. If a 0.x journal
 remains after an upgrade, Projections ignores it and warns you.
 
-On PostgreSQL, Projections starts with the first snapshot and replays later
-changes. It combines unmerged branches when their changes are compatible. If
-they conflict, Projections names both migrations. Run `drizzle-kit check` for
-details.
+On PostgreSQL, Drizzle Kit's own `reconstruct()` replays the migrations from the
+first snapshot. A history with two or more latest migrations, such as two
+branches that each added a migration, fails: reading either one alone would drop
+the other's changes, and only Drizzle Kit can combine them
+([0118](../../../.decisions/0118-extractors-take-a-tools-reading-from-the-tool.md)).
+Merge them with `drizzle-kit generate`, which writes a merge migration, and
+commit it. The failure names the latest migrations and gives Drizzle Kit's own
+message. Run `drizzle-kit check` to see whether the branches conflict.
 
 MySQL and SQLite store the full schema each time. If two branches have different
 latest snapshots, merge them first.
@@ -109,7 +115,9 @@ projection's `correspondence`.
 - The diagram omits sequences, roles, privileges, row-level security policies,
   view columns and views declared with `.existing()`.
 - Projections hides primary key names and any foreign key or unique constraint
-  name that matches drizzle-kit's naming conventions.
+  name that matches drizzle-kit's naming conventions, including one PostgreSQL
+  shortened. On PostgreSQL, a name longer than 63 bytes shows as PostgreSQL
+  stores it: its first 63 bytes.
 - Index comparisons ignore operator classes, storage parameters, null ordering
   and `CONCURRENTLY`.
 
@@ -120,5 +128,9 @@ projection's `correspondence`.
 
 ## How it works
 
-The [package README](../../../packages/extractors/drizzle-schema/README.md)
+The built-in is the snapshot reader of the TypeScript library
+[`@githubnext/projections-drizzle`](../../../packages/extractors/drizzle-typescript/README.md),
+which Projections ships with the CLI and runs with the machine's Node.js until
+the library publishes to npm. The
+[package README](../../../packages/extractors/drizzle-schema/README.md)
 describes the output and how to extend it.

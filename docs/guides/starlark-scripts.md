@@ -430,21 +430,10 @@ def owners(context):
   the policies, probes, selectors, hooks and subjects, after
   `tetragon.POLICIES`, and what the deployment stages after it add (the agent,
   kernels and workloads, and their findings). What the policies say stays as
-  they say it. A policy a script removes is left out of the later stages too, so
-  the workloads stage relates no workload to it.
-
-```python
-load("@projections/tetragon", "tetragon")
-load("@projections/sdk/extractor", "stage")
-
-def pipeline(options, inputs):
-    return tetragon.defaults(options).after(tetragon.WORKLOADS, stage("acme/owners", owners))
-
-def owners(context):
-    for policy in context.entities(kind = "policy"):
-        if policy["data"]["enforcing"]:
-            context.value(policy["id"], "owner", "security")
-```
+  they say it. A policy a script removes takes its probes and selectors with it,
+  and the later stages leave it out, so the workloads stage relates no workload
+  to it. Its [README](../../packages/extractors/tetragon-policies/README.md) has
+  an example.
 
 ## Dependency lockfiles
 

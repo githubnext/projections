@@ -60,6 +60,12 @@ pub fn requires_trust(inputs: &Value) -> bool {
     inputs.get("symbolGraphPath").is_none()
 }
 
+/// Whether its program reads the revision's files, with `inputs`: the saved symbol graphs `symbolGraphPath` names. A
+/// dump reads the compiler's output, not the revision.
+pub fn reads_revision(inputs: &Value) -> bool {
+    inputs.get("symbolGraphPath").is_some()
+}
+
 /// What its tools reach over the network with `inputs`: building the package resolves its dependencies from their
 /// remotes, unless it reads saved symbol graphs.
 pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {

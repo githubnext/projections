@@ -423,6 +423,9 @@ fn every_link_free_built_in_names_operating_systems_once() {
     assert!(link_free("jpa-schema", &json!({"snapshot": "schema.json"})).is_empty());
     // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
     assert_eq!(link_free("nestjs-routes", &json!({})), ["windows"]);
+    // swift-public-api reads saved symbol graphs from the copy on Windows; a dump reads the compiler's output, with none.
+    assert_eq!(link_free("swift-public-api", &json!({"symbolGraphPath": "graphs"})), ["windows"]);
+    assert!(link_free("swift-public-api", &json!({})).is_empty());
 }
 
 #[test]

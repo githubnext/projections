@@ -473,7 +473,11 @@ const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
         &["macos", "windows"],
         projections_extractor_jpa_schema::runs_program,
     ),
-    ("swift-public-api", &["windows"], always),
+    (
+        "swift-public-api",
+        &["windows"],
+        projections_extractor_swift_public_api::reads_revision,
+    ),
 ];
 
 /// For a built-in whose runtime reads the revision whatever its inputs.

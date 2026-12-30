@@ -158,8 +158,9 @@ SwiftAPI.run { try SwiftAPI.defaults($0).before(SwiftAPI.stageDeclarations, unde
 ```
 
 On Windows the Swift SDK reads the revision only from the runner's copy with no
-links in it, which the built-in gets from the catalog and a command asks for
-with `linkFree`.
+links in it, which the built-in gets from the catalog when it reads saved symbol
+graphs (a dump reads the compiler's output, not the revision), and a command
+asks for with `linkFree`.
 
 Its `Package.swift` depends on the SDK as `projections init --language swift`
 writes it, and on `ProjectionsSwiftAPI` from a checkout of this repository

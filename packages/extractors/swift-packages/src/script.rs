@@ -61,6 +61,7 @@ const RULES: GraphRules = GraphRules {
         "revision",
         "branch",
     ],
+    drawn_ids: &["swiftpm:"],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

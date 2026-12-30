@@ -201,6 +201,24 @@ def rewrite(context):
 }
 
 #[test]
+fn a_script_never_takes_an_id_the_built_in_gives() {
+    // Another revision may have this one, and a comparison would match what the script adds to it.
+    let failed = first(
+        r#"load("@projections/workspace", "workspace")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return workspace.defaults(options).after(workspace.GRAPH, stage("acme/ghost", ghost))
+
+def ghost(context):
+    context.add({"id": "package:ghost", "kind": "external-package", "label": "ghost"})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"package:ghost\" is an ID"), "{}", failed.message);
+}
+
+#[test]
 fn what_a_script_gets_wrong_fails_at_its_line() {
     let failed = first(
         r#"load("@projections/workspace", "workspace")
@@ -287,7 +305,7 @@ def replace(context):
 "#,
     );
     assert_eq!(failed.line, Some(10), "{}", failed.message);
-    assert!(failed.message.contains("though removed"), "{}", failed.message);
+    assert!(failed.message.contains("gives what it draws"), "{}", failed.message);
     let (extraction, _) = scripted(
         r#"load("@projections/workspace", "workspace")
 load("@projections/sdk/extractor", "stage")

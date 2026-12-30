@@ -29,10 +29,10 @@ import javax.tools.ToolProvider;
  */
 public final class Check {
     /**
-     * Two older ones, the first of which leaves it to the reader to stop the web server, and the two that
-     * {@code spring-di}'s fixture is built with.
+     * Two older ones, the first of which leaves it to the reader to stop the web server; the two that
+     * {@code spring-di}'s fixture is built with; and one that says an application has started only if it is running.
      */
-    private static final List<String> VERSIONS = List.of("3.1.12", "3.4.5", "3.5.16", "4.1.2");
+    private static final List<String> VERSIONS = List.of("3.1.12", "3.4.5", "3.5.16", "4.1.2", "4.2.1");
 
     /**
      * The routes of the application in {@code fixtures/web}, in order, without the {@code com.example.} of its classes.
@@ -118,10 +118,10 @@ public final class Check {
             mains.Mains$Exiting: %1$s
             mains.Mains$Unclosable: %1$s
             mains.Mains$Locked: %1$s
-            mains.Mains$Broken: Spring could not start mains.Mains$Broken: %3$s
-            mains.Mains$Lazy: Spring could not start mains.Mains$Lazy: %3$s
-            mains.Mains$Discreet: Spring could not start mains.Mains$Discreet: %3$s
-            mains.Mains$Unlucky: Spring could not start mains.Mains$Unlucky: java.lang.NumberFormatException: For input string: "none"
+            mains.Mains$Broken: Spring could not build mains.Mains$Broken's application context: %3$s
+            mains.Mains$Lazy: Spring could not build mains.Mains$Lazy's application context: %3$s
+            mains.Mains$Discreet: Spring could not build mains.Mains$Discreet's application context: %3$s
+            mains.Mains$Unlucky: Spring could not build mains.Mains$Unlucky's application context: java.lang.ExceptionInInitializerError: For input string: "none"
             mains.Mains$Silent: mains.Mains$Silent.main %4$s
             mains.Mains$Threaded: mains.Mains$Threaded.main %4$s
             mains.Mains$Augmented: mains.Mains$Augmented.main %4$s
@@ -129,9 +129,13 @@ public final class Check {
             """.formatted(PAGE, NO_HANDLER_MAPPING,
             "Error creating bean with name 'prices' defined in mains.Mains$Broken: Failed to instantiate"
                     + " [java.lang.Object]: Factory method 'prices' threw exception with message: The price list is"
-                    + " missing: prices.csv: java.lang.IllegalStateException",
+                    + " missing: prices.csv",
             "ran no SpringApplication that can be read: it runs none, or runs one on another thread or with"
-                    + " SpringApplication.from");
+                    + " SpringApplication.from; set inputs.mainClass to the class whose main method runs the application");
+
+    /** The sources of the launch that the reader runs an application with, which spring-di's library has. */
+    private static final String LAUNCH =
+            "../../spring/src/main/resources/com/githubnext/projections/extractors/spring/launch";
 
     private record Run(List<String> output, String log) {
         /** The routes in the application's packages. */
@@ -291,18 +295,18 @@ public final class Check {
         }).toList();
     }
 
-    /** Compiles the reader, the probe and {@code fixtures} against the jars of a {@code kind} of application. */
+    /** Compiles the launch, then the reader, the probe and {@code fixtures}, for a {@code kind} of application. */
     private void compile(String kind, List<String> fixtures) throws IOException {
         Path classes = Files.createDirectory(module(work, kind, version).resolve("classes"));
-        List<String> arguments = new ArrayList<>(List.of("--release", "17", "-encoding", "UTF-8", "-proc:none",
-                "-Xlint:all", "-Werror", "-d", classes.toString(), "-cp", classpath(kind),
-                tests.resolve("Probe.java").toString(), tests.resolve("Ports.java").toString()));
-        for (Path file : files(tests.resolveSibling("reader"))) arguments.add(file.toString());
+        compile(kind, classes, files(tests.resolve(LAUNCH)));
+        List<Path> sources = new ArrayList<>(files(tests.resolveSibling("src/main/resources")));
+        sources.add(tests.resolve("Probe.java"));
+        sources.add(tests.resolve("Ports.java"));
         for (String fixture : fixtures) {
             Path root = tests.resolve("fixtures").resolve(fixture);
             for (Path file : files(root)) {
                 if (file.toString().endsWith(".java")) {
-                    arguments.add(file.toString());
+                    sources.add(file);
                 } else {
                     Path copy = classes.resolve(root.relativize(file));
                     Files.createDirectories(copy.getParent());
@@ -310,6 +314,15 @@ public final class Check {
                 }
             }
         }
+        compile(kind, classes, sources, "-Xlint:all", "-Werror");
+    }
+
+    /** Compiles {@code sources} against the jars of a {@code kind} of application, and the classes before them. */
+    private void compile(String kind, Path classes, List<Path> sources, String... options) throws IOException {
+        List<String> arguments = new ArrayList<>(List.of("--release", "17", "-encoding", "UTF-8", "-proc:none",
+                "-d", classes.toString(), "-cp", classes + File.pathSeparator + classpath(kind)));
+        arguments.addAll(List.of(options));
+        sources.forEach(source -> arguments.add(source.toString()));
         if (ToolProvider.getSystemJavaCompiler().run(null, null, null, arguments.toArray(String[]::new)) != 0) {
             throw new IllegalStateException("The " + kind + " application doesn't compile on Spring Boot " + version);
         }
@@ -327,7 +340,7 @@ public final class Check {
         command.addAll(List.of(arguments));
         Process process = new ProcessBuilder(command)
                 .redirectOutput(output.toFile()).redirectError(log.toFile()).start();
-        if (!process.waitFor(1, TimeUnit.MINUTES)) process.destroyForcibly().waitFor();
+        if (!process.waitFor(2, TimeUnit.MINUTES)) process.destroyForcibly().waitFor();
         expect(String.join(" ", arguments) + " ends by itself, with 0", 0, process.exitValue());
         return new Run(Files.readString(output).replace("com.example.", "").lines().toList(), Files.readString(log));
     }

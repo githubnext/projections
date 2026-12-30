@@ -4,7 +4,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import projections.spring.routes.Failure;
+import projections.spring.launch.Launch;
 import projections.spring.routes.Route;
 import projections.spring.routes.StartedApplication;
 
@@ -20,13 +20,13 @@ public final class Probe {
         // The applications print to standard output too; only the routes may.
         PrintStream output = System.out;
         System.setOut(System.err);
-        Map<String, String> properties = new HashMap<>();
+        Map<String, Object> properties = new HashMap<>();
         for (String argument : List.of(args).subList(1, args.length)) {
             String[] property = argument.split("=", 2);
             if (property.length == 2) {
                 properties.put(property[0], property[1]);
             } else if (args[0].equals("control")) {
-                properties.forEach(System::setProperty);
+                System.getProperties().putAll(properties);
                 Method main = Class.forName(argument).getDeclaredMethod("main", String[].class);
                 main.setAccessible(true);
                 main.invoke(null, (Object) new String[0]);
@@ -34,12 +34,12 @@ public final class Probe {
             } else {
                 String prefix = args[0].equals("mains") ? argument + ": " : "";
                 try {
-                    Class<?> application = Class.forName(argument, false, Probe.class.getClassLoader());
-                    for (Route route : StartedApplication.routes(application, properties)) {
+                    for (Route route : StartedApplication.routes(
+                            new Launch.Options(argument, List.of(), properties, Map.of(), List.of()))) {
                         output.println(prefix + (route.application() ? "" : "other ") + text(route));
                     }
-                } catch (Failure failure) {
-                    output.println(prefix + failure.getMessage());
+                } catch (Launch.Failure failure) {
+                    output.println(prefix + failure.diagnosis());
                 }
             }
         }

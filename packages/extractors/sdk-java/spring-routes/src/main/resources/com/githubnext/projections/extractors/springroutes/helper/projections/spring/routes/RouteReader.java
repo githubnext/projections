@@ -31,6 +31,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.ScannedGenericBeanDefinition;
 import org.springframework.util.ClassUtils;
 import org.springframework.util.ObjectUtils;
+import projections.spring.launch.Launch;
 
 /**
  * Reads the routes of a started application's Spring MVC controllers from the handler mappings in its context. It reads
@@ -39,7 +40,8 @@ import org.springframework.util.ObjectUtils;
  *
  * <p>It names Spring MVC's types and properties in text. It is compiled against the application's own classpath, and
  * there a reactive application, or one without the web, has no Spring MVC: a type's name would stop the compiler before
- * a {@link Failure} could say what is wrong. The version condition, new in Spring Framework 7, is read the same way.
+ * a {@link Launch.Failure} could say what is wrong. The version condition, new in Spring Framework 7, is read the same
+ * way.
  */
 public final class RouteReader {
     private static final String HANDLER_MAPPING = "org.springframework.web.servlet.HandlerMapping";
@@ -63,14 +65,14 @@ public final class RouteReader {
      * differ only in conditions of the application's own whose text is the same.
      *
      * @param context the application's context, started
-     * @throws Failure when the context has no handler mapping of Spring MVC's
+     * @throws Launch.Failure when the context has no handler mapping of Spring MVC's
      */
-    public static List<Route> read(ConfigurableApplicationContext context) throws Failure {
+    public static List<Route> read(ConfigurableApplicationContext context) throws Launch.Failure {
         List<?> mappings = controllerMappings(context);
         if (mappings.isEmpty()) {
-            throw new Failure("The application has no Spring MVC handler mapping: it is reactive, it isn't a web"
+            throw new Launch.Failure("The application has no Spring MVC handler mapping: it is reactive, it isn't a web"
                     + " application, another framework serves its routes, or its main method starts another application"
-                    + " first", null);
+                    + " first");
         }
         ConfigurableListableBeanFactory beans = context.getBeanFactory();
         Set<String> packages = applicationPackages(beans);

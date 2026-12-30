@@ -165,7 +165,7 @@ impl<'c> Modules<'c> {
             return Ok(());
         }
         // What this draws is appended, then sorted in with what earlier stages drew.
-        let (entities, relationships) = (self.entities.len(), self.relationships.len());
+        let relationships = self.relationships.len();
         let (gomod, path) = (&self.gomod, self.manifest.as_str());
         let directory = if self.directory.is_empty() { "." } else { &self.directory };
         let evidence = |line: usize| json!([{"kind": "manifest", "source": path, "location": {"line": line}}]);
@@ -186,7 +186,7 @@ impl<'c> Modules<'c> {
             root["exclude"] = json!(excludes);
         }
         self.entities.push(json!({
-            "id": ROOT, "kind": "project", "label": gomod.module.as_deref().unwrap_or(directory), "data": root,
+            "id": ROOT, "kind": "project", "label": gomod.module.as_deref().unwrap_or(directory), "data": marked(root),
             "confidence": "authoritative", "evidence": [{"kind": "manifest", "source": path}]
         }));
         for requirement in &self.requirements {
@@ -201,6 +201,8 @@ impl<'c> Modules<'c> {
                     None => replace.new.clone(),
                 });
             }
+            // What go.mod says is marked; what a stage of a team's own put in the requirement's data already is.
+            let mut data = marked(data);
             for (field, value) in &requirement.data {
                 data[field] = value.clone();
             }
@@ -216,8 +218,6 @@ impl<'c> Modules<'c> {
             };
             self.relationships.push(relationship);
         }
-        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
-        projections_extractor_sdk::numbers::mark_data(&mut self.entities[entities..]);
         projections_extractor_sdk::numbers::mark_data(&mut self.relationships[relationships..]);
         self.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         self.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
@@ -281,6 +281,12 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 /// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
 pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
     projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
+}
+
+/// `data`, literal JSON go.mod's own text gave, in the form the extraction's writer reads: what go.mod says is drawn as
+/// it says it, never as a number.
+fn marked(data: Value) -> Value {
+    projections_extractor_sdk::numbers::parse(&data.to_string()).unwrap_or(data)
 }
 
 #[cfg(test)]

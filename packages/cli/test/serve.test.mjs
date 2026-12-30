@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import {once} from 'node:events'
-import {access, mkdir, readFile, realpath, rm, writeFile} from 'node:fs/promises'
+import {access, mkdir, mkdtemp, readFile, realpath, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
@@ -11,12 +12,15 @@ import {executionEnvironment, runBounded} from './process.mjs'
 import {commit, fixture, git, installPrisma, legacyDefinition} from './repository.mjs'
 
 const executable = fileURLToPath(new URL(`../dist/projections${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url))
+// Built-in extractors that run Node, such as prisma-schema, keep their helpers in a cache: the environment has no HOME.
+const cache = await mkdtemp(path.join(tmpdir(), 'projections-serve-cache-'))
+test.after(() => rm(cache, {recursive: true, force: true}))
 
 /** Starts `serve --stdio` in `root` with a JSON-RPC client. Every stdout line must be a JSON-RPC 2.0 message. */
 function serve(t, root, args = []) {
   const child = spawn(executable, ['serve', '--stdio', ...args], {
     cwd: root,
-    env: executionEnvironment(process.env),
+    env: {...executionEnvironment(process.env), PROJECTIONS_CACHE_DIR: cache},
     stdio: ['pipe', 'pipe', 'pipe'],
   })
   let stderr = ''

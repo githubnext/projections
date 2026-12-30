@@ -255,3 +255,42 @@ def add(context):
     assert_eq!(extraction["presence"], "absent", "{extraction}");
     assert_eq!(extraction["entities"], serde_json::json!([]), "{extraction}");
 }
+
+#[test]
+fn a_removed_package_s_id_stays_the_built_in_s_and_a_script_s_own_entity_takes_a_version() {
+    let failed = first(
+        r#"load("@projections/workspace", "workspace")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return workspace.defaults(options).after(workspace.GRAPH, stage("acme/replace", replace))
+
+def replace(context):
+    package = context.entities(kind = "external-package")[0]
+    context.remove(package["id"])
+    context.add({"id": package["id"], "kind": "external-package", "label": package["label"]})
+"#,
+    );
+    assert_eq!(failed.line, Some(10), "{}", failed.message);
+    assert!(failed.message.contains("though removed"), "{}", failed.message);
+    let (extraction, _) = scripted(
+        r#"load("@projections/workspace", "workspace")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return workspace.defaults(options).after(workspace.GRAPH, stage("acme/release", release))
+
+def release(context):
+    context.add({"id": "release:next", "kind": "release", "label": "next"})
+    context.value("release:next", "version", "2.0.0")
+"#,
+    );
+    let extraction = extraction.unwrap();
+    let release = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == "release:next")
+        .unwrap();
+    assert_eq!(release["data"]["version"], "2.0.0");
+}

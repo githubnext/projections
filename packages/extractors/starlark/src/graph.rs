@@ -65,6 +65,11 @@ impl DrawnValues {
         }
     }
 
+    /// Whether the drawing stage drew the entity `id`, even if a script has since removed it.
+    fn drew(&self, id: &str) -> bool {
+        self.0.borrow().as_ref().is_some_and(|recorded| recorded.contains_key(id))
+    }
+
     /// Whether the drawing stage wrote the value `name` on the entity `id`.
     fn holds(&self, id: &str, name: &str) -> bool {
         self.0
@@ -240,14 +245,18 @@ fn context_methods(builder: &mut MethodsBuilder) {
             bail!("A {}'s value is a string, number, bool or None, not a list or dict", rules.noun);
         } else if name.is_empty() {
             bail!("A value's name is a nonempty string, such as \"owner\"");
-        } else if rules.drawn_values.contains(&name) {
+        }
+        known(host.entities, id, rules.noun)?;
+        // A name the drawing stage draws is reserved on what it drew, even where it drew none; a script's own entity is
+        // the script's to describe.
+        let drawn = host.recorded.is_none_or(|recorded| recorded.drew(id));
+        if drawn && rules.drawn_values.contains(&name) {
             bail!(
                 "{name:?} is a value {} draws from {}: name the script's own, such as \"owner\"",
                 rules.drawn_by,
                 rules.drawn_from
             );
         }
-        known(host.entities, id, rules.noun)?;
         if host.recorded.is_some_and(|recorded| recorded.holds(id, name)) {
             bail!(
                 "{id}'s {name:?} is a value {} drew from {}: name the script's own, such as \"owner\"",
@@ -308,6 +317,12 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if host.recorded.is_some_and(|recorded| recorded.drew(&id)) {
+            bail!(
+                "{id:?} is a {} {} drew, though removed: give what the script adds a prefix of its own, such as \"team:\"",
+                host.rules.noun,
+                host.rules.drawn_by
+            );
         }
         let mut all = match fields.remove("evidence") {
             Some(Json::Array(items)) => items,

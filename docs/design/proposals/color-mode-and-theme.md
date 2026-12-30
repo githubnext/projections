@@ -15,8 +15,7 @@ bridge's `colors`), [#1963](https://github.com/githubnext/projections/pull/1963)
 [#1991](https://github.com/githubnext/projections/pull/1991) (internal names).
 The deprecated `--theme light|dark`, the thumbnail's `theme=` and the bridge's
 `tokens` are removed later
-([#1935](https://github.com/githubnext/projections/issues/1935),
-[#1956](https://github.com/githubnext/projections/issues/1956)). The
+([#2057](https://github.com/githubnext/projections/issues/2057)). The
 [open questions](#open-questions) don't change any name and remain open.
 
 Projections added the word "theme" before it had all of its theme-like concepts

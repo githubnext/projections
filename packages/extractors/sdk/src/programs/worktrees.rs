@@ -6,23 +6,27 @@ use std::path::{Path, PathBuf};
 /// The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too):
 /// the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its
 /// superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), and the
-/// common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one).
+/// common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one). When
+/// `git`'s common directory is elsewhere, `git`'s own `config` and `worktrees` are read too: excluding more is safe.
 pub fn checkouts(git: &Path) -> Vec<PathBuf> {
     let common = super::common_directory(git);
     let mut found: Vec<PathBuf> = holding(git).into_iter().collect();
     found.extend(holding(&common).filter(|holder| !found.contains(holder)));
-    if let Ok(config) = std::fs::read(common.join("config")) {
-        found.extend(core_worktrees(&config).into_iter().map(|worktree| common.join(worktree)));
-    }
-    if let Ok(entries) = std::fs::read_dir(common.join("worktrees")) {
-        found.extend(entries.flatten().filter_map(|entry| {
-            let named = std::fs::read(entry.path().join("gitdir")).ok()?;
-            entry
-                .path()
-                .join(super::path_from_bytes(named.trim_ascii_end()))
-                .parent()
-                .map(Path::to_path_buf)
-        }));
+    let directories: &[&Path] = if common == git { &[&common] } else { &[&common, git] };
+    for directory in directories {
+        if let Ok(config) = std::fs::read(directory.join("config")) {
+            found.extend(core_worktrees(&config).into_iter().map(|worktree| directory.join(worktree)));
+        }
+        if let Ok(entries) = std::fs::read_dir(directory.join("worktrees")) {
+            found.extend(entries.flatten().filter_map(|entry| {
+                let named = std::fs::read(entry.path().join("gitdir")).ok()?;
+                entry
+                    .path()
+                    .join(super::path_from_bytes(named.trim_ascii_end()))
+                    .parent()
+                    .map(Path::to_path_buf)
+            }));
+        }
     }
     found
 }

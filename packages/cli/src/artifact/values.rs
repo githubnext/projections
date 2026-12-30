@@ -49,7 +49,8 @@ impl std::fmt::Display for FieldError {
 
 impl std::error::Error for FieldError {}
 
-fn pointer_token(key: &str) -> String {
+/// `key` as one token of a JSON Pointer: `~` written `~0` and `/` written `~1`.
+pub(super) fn pointer_token(key: &str) -> String {
     key.replace('~', "~0").replace('/', "~1")
 }
 

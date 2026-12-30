@@ -291,6 +291,7 @@ export function PresentedView({
         renderers={pair.renderers}
         rendererDocuments={pair.rendererDocuments}
         presentation={pair.presentation}
+        {...(pair.definitionCatalogs ? {definitionCatalogs: pair.definitionCatalogs} : {})}
         {...(subject.mode === 'comparison'
           ? {beforeLabel: pair.subjectLabels.before ?? 'A', afterLabel: pair.subjectLabels.after ?? 'B'}
           : {})}

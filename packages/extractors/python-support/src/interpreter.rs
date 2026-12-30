@@ -10,15 +10,10 @@ use std::path::{Path, PathBuf};
 pub const DEFAULT_LAUNCHERS: [&[&str]; 3] = [&["python3"], &["python"], &["py", "-3"]];
 
 /// The first file named `program` on `path` outside `repositories` (canonical directories). One inside, or linking into
-/// one, is passed over, so a virtual environment the repository holds never runs.
+/// one, is passed over, so a virtual environment the repository holds never runs; so is every relative directory of
+/// `path`, which names a different directory from each place a program runs.
 pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> Result<PathBuf> {
-    resolve_from(program, path, repositories, &std::env::current_dir()?)
-}
-
-/// [`resolve`], with `path`'s relative directories found from `base`: the file is checked and returned as an absolute
-/// path, so it is the one that runs from any directory, such as the project's.
-fn resolve_from(program: &str, path: Option<&str>, repositories: &[PathBuf], base: &Path) -> Result<PathBuf> {
-    let found = on_path(program, path, base);
+    let found = on_path(program, path);
     match found.iter().find(|file| !inside(file, repositories)) {
         Some(file) => Ok(file.clone()),
         None if found.is_empty() => bail!("{program} isn't on PATH"),
@@ -44,9 +39,8 @@ fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
         .any(|file| repositories.iter().any(|repository| file.starts_with(repository)))
 }
 
-/// Every file named `program` (or, on Windows, `program.exe`) in the directories of `path`, in order, a relative
-/// directory found from `base`.
-fn on_path(program: &str, path: Option<&str>, base: &Path) -> Vec<PathBuf> {
+/// Every file named `program` (or, on Windows, `program.exe`) in the absolute directories of `path`, in order.
+fn on_path(program: &str, path: Option<&str>) -> Vec<PathBuf> {
     let mut names = vec![program.to_owned()];
     let executable = format!("{program}{}", std::env::consts::EXE_SUFFIX);
     if executable != program {
@@ -56,7 +50,7 @@ fn on_path(program: &str, path: Option<&str>, base: &Path) -> Vec<PathBuf> {
         return Vec::new();
     };
     std::env::split_paths(path)
-        .map(|directory| base.join(directory))
+        .filter(|directory| directory.is_absolute())
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .filter(|candidate| candidate.is_file() && runnable(candidate))
         .collect()
@@ -123,23 +117,32 @@ mod tests {
         }
     }
 
+    #[cfg(unix)]
     #[test]
-    fn a_relative_path_entry_is_checked_and_run_as_the_absolute_file_it_names() {
+    fn a_relative_path_entry_is_passed_over_even_when_it_names_a_directory_outside_the_repository() {
         let scratch = tempfile::tempdir().unwrap();
-        let caller = scratch.path().canonicalize().unwrap();
-        let repository = caller.join("repository");
-        fs::create_dir_all(repository.join("bin")).unwrap();
-        fs::create_dir_all(caller.join("tools")).unwrap();
-        script(&repository.join("bin/python3"));
-        script(&caller.join("tools/python3"));
+        let base = scratch.path().canonicalize().unwrap();
+        let repository = base.join("repository");
+        fs::create_dir_all(&repository).unwrap();
+        fs::create_dir_all(base.join("tools")).unwrap();
+        script(&base.join("tools/python3"));
+        // `tools`, outside the repository, named relative to this process's directory.
+        let here = std::env::current_dir().unwrap().canonicalize().unwrap();
+        let mut relative = PathBuf::new();
+        for _ in here.components().skip(1) {
+            relative.push("..");
+        }
+        let relative = relative.join(base.join("tools").strip_prefix("/").unwrap());
+        assert!(relative.is_relative() && relative.join("python3").is_file());
         let repositories = [repository.clone()];
-        // From the caller's directory, `repository/bin` is inside the repository, and `tools` is the machine's.
-        let inside = resolve_from("python3", Some("repository/bin"), &repositories, &caller);
-        assert!(inside.is_err());
-        let found = resolve_from("python3", Some("tools"), &repositories, &caller).unwrap();
-        assert_eq!(found, caller.join("tools/python3"));
-        // The project's `bin` is relative to the caller, not the project: it names nothing there.
-        assert!(resolve_from("python3", Some("bin"), &repositories, &caller).is_err());
+        let error = resolve("python3", relative.to_str(), &repositories).unwrap_err();
+        assert_eq!(format!("{error:#}"), "python3 isn't on PATH");
+        // As an absolute directory, it is found.
+        let absolute = base.join("tools");
+        assert_eq!(
+            resolve("python3", absolute.to_str(), &repositories).unwrap(),
+            absolute.join("python3")
+        );
     }
 
     #[cfg(unix)]

@@ -869,7 +869,7 @@ test('the built-in renderer presents a saved review in a sandboxed frame', async
 test('the snapshot page presents the served document chrome-free and marks when every pane has painted', async ({page, app}) => {
   const snapshot = (query: string) => app.reviewUrl.replace('/#', `/?view=snapshot&${query}#`)
   const html = page.locator('html')
-  await page.goto(snapshot('mode=side-by-side&theme=dark&before-subject=Add%20the%20inventory%20worker'))
+  await page.goto(snapshot('mode=side-by-side&color-mode=dark&before-subject=Add%20the%20inventory%20worker'))
   // Two panes of the graph renderer, each a 2.8 MB bundle served and compiled cold.
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready', firstPaint)
   await expect(page.locator('#snapshot[data-mode="side-by-side"]')).toBeVisible()
@@ -891,12 +891,12 @@ test('the snapshot page presents the served document chrome-free and marks when 
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor)).toBe('rgba(0, 0, 0, 0)')
   // Ready in the theme it draws in, which a capture switches in place (`--color-mode light,dark`): it marks itself ready again
   // in the new one, its frames as they were.
-  await expect(html).toHaveAttribute('data-projections-snapshot-theme', 'dark')
+  await expect(html).toHaveAttribute('data-projections-snapshot-color-mode', 'dark')
   const switched = await page.evaluate(() =>
-    dispatchEvent(new CustomEvent('projections-snapshot-theme', {detail: 'light', cancelable: true})),
+    dispatchEvent(new CustomEvent('projections-snapshot-color-mode', {detail: 'light', cancelable: true})),
   )
   expect(switched).toBe(false)
-  await expect(html).toHaveAttribute('data-projections-snapshot-theme', 'light')
+  await expect(html).toHaveAttribute('data-projections-snapshot-color-mode', 'light')
   await expect(html).toHaveAttribute('data-projections-snapshot', 'ready')
   await expect(page.locator('.pj-root.pi-snapshot')).toHaveAttribute('data-color-mode', 'light')
   await expect(page.locator('iframe.ph-frame')).toHaveCount(2)

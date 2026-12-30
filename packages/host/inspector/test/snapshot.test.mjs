@@ -4,11 +4,11 @@ import {playbackRequest} from '../dist/ui/snapshot/playback.js'
 import {snapshotScope} from '../dist/ui/snapshot/scope.js'
 import {customRendererPrefix, snapshotSettings} from '../dist/ui/snapshot/settings.js'
 
-test('snapshot settings come from the query string, with light theme, the card frame and no explicit mode or progress by default', () => {
-  assert.deepEqual(snapshotSettings('?view=snapshot'), {theme: 'light', frame: 'card', withheld: false})
+test('snapshot settings come from the query string, with the light color mode, the card frame and no explicit mode or progress by default', () => {
+  assert.deepEqual(snapshotSettings('?view=snapshot'), {colorMode: 'light', frame: 'card', withheld: false})
   const commit = 'a'.repeat(40)
-  assert.deepEqual(snapshotSettings(`?view=snapshot&theme=dark&mode=side-by-side&progress=0.25&definition=${commit}&withheld=1`), {
-    theme: 'dark',
+  assert.deepEqual(snapshotSettings(`?view=snapshot&color-mode=dark&mode=side-by-side&progress=0.25&definition=${commit}&withheld=1`), {
+    colorMode: 'dark',
     frame: 'card',
     withheld: true,
     progress: 0.25,
@@ -73,7 +73,13 @@ test('--entity naming an item the Changes scope leaves out opens a comparison on
 })
 
 test('snapshot settings reject anything the CLI never sends', () => {
-  assert.throws(() => snapshotSettings('?theme=sepia'), /theme/u)
+  assert.throws(() => snapshotSettings('?color-mode=sepia'), /color mode/u)
+  // A theme: a built-in theme's name or a seed, as a link's `?theme=`; anything else is refused.
+  assert.deepEqual(snapshotSettings('?theme=github').theme, {name: 'github'})
+  assert.deepEqual(snapshotSettings(`?theme=${encodeURIComponent('{"dark":{"background":"#000000"}}')}`).theme, {
+    seed: {dark: {background: '#000000'}},
+  })
+  assert.throws(() => snapshotSettings('?theme=sepia'), /isn't a built-in theme/u)
   assert.throws(() => snapshotSettings('?mode=swipe'), /mode/u)
   for (const progress of ['2', '-0.1', '', 'NaN', 'one']) assert.throws(() => snapshotSettings(`?progress=${progress}`), /progress/u)
   assert.throws(() => snapshotSettings('?definition=HEAD'), /full commit/u)
@@ -138,7 +144,7 @@ test('an animated snapshot is painted at the progress it asked for, not where a 
     }
     return {
       projection,
-      settings: {theme: 'light', frame: 'card', withheld: false, progress: 0.4999995},
+      settings: {colorMode: 'light', frame: 'card', withheld: false, progress: 0.4999995},
       comparing: true,
       requested: 'api',
       custom: false,
@@ -175,7 +181,7 @@ test('a snapshot waits for a paint at the size its frame has now, not one from b
     }
     return {
       projection,
-      settings: {theme: 'light', frame: 'card', withheld: false},
+      settings: {colorMode: 'light', frame: 'card', withheld: false},
       comparing: true,
       requested: 'graph',
       custom: false,
@@ -198,7 +204,7 @@ test("a snapshot whose renderers couldn't load says so, not that the build lacks
   const {snapshotReadiness} = await import('../dist/ui/snapshot/readiness.js')
   const state = catalogFailure => ({
     projection: {renderer: undefined, availableModes: [], panes: {}},
-    settings: {theme: 'light', frame: 'card', withheld: false},
+    settings: {colorMode: 'light', frame: 'card', withheld: false},
     comparing: false,
     requested: 'api',
     custom: false,
@@ -288,7 +294,7 @@ test('a snapshot of a change that adds what the projection describes says so in 
     }
     function Snapshot() {
       const projection = useProjection({subject, projection: {id: 'ci', title: 'CI'}})
-      return createElement(SnapshotFrame, {projection, settings: {frame: 'card', theme: 'light'}, comparing: true})
+      return createElement(SnapshotFrame, {projection, settings: {frame: 'card', colorMode: 'light'}, comparing: true})
     }
     return renderToStaticMarkup(createElement(Snapshot))
   }

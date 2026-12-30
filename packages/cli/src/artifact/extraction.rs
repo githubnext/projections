@@ -64,6 +64,7 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
             "execution",
             "configuration",
             "generated",
+            "definitionCatalogs",
         ],
         "provenance",
     )?;
@@ -119,6 +120,9 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
     }
     if let Some(generated) = provenance.get("generated") {
         normalized_provenance["generated"] = validate_generated(generated)?;
+    }
+    if let Some(catalogs) = provenance.get("definitionCatalogs") {
+        normalized_provenance["definitionCatalogs"] = super::catalog::validate_catalogs(catalogs, &normalized_provenance["definition"])?;
     }
     let extraction = crate::engine("normalize", json!({"extraction": value["extraction"]}))?;
     let canonical = crate::engine("canonicalize", json!({"extraction": extraction}))?;

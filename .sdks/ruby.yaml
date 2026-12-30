@@ -10,3 +10,5 @@ manifest: packages/extractors/sdk-ruby/lib/githubnext/projections/version.rb
 driver:
   run: {argv: [ruby, packages/extractors/sdk-ruby/conformance/driver.rb]}
 tiers: [core, paths-and-processes, generated-values, tokens, pipeline]
+# The built-ins check reads a library, an entry and a conformance test in this language with this.
+gate: tools/scripts/check-built-ins/languages/ruby.mjs

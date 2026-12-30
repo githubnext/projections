@@ -123,6 +123,12 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_django_schema::programs,
         reaches_nothing,
     ),
+    // Its program uses only Ruby's standard library and reads the schema files as text, so it reaches nothing.
+    (
+        projections_extractor_rails_schema::ID,
+        projections_extractor_rails_schema::programs,
+        reaches_nothing,
+    ),
     // These run the command or server the definition names, which declares its own network use (execution.network).
     (
         projections_extractor_scip_file_references::ID,
@@ -202,7 +208,7 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
 
 /// The built-in that runs a tool `definition` names, from [`TOOLS`].
 fn tools(definition: &Value) -> Option<&'static (&'static str, Programs, Reaches)> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::builtin(definition)?;
     TOOLS.iter().find(|(tool, ..)| *tool == id)
 }
 

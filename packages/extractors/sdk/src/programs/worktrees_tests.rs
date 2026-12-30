@@ -87,3 +87,26 @@ fn every_core_worktree_is_a_checkout_the_last_one_included() {
     }
     assert!(!found.contains(&git.join("..").join("not-core")));
 }
+
+#[test]
+fn a_git_directorys_own_config_and_worktrees_count_when_its_common_directory_is_elsewhere() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (common, own) = (base.join("common"), base.join("own"));
+    fs::create_dir_all(&common).unwrap();
+    fs::create_dir_all(own.join("worktrees").join("linked")).unwrap();
+    fs::write(own.join("commondir"), "../common\n").unwrap();
+    // The Git directory's own config names a checkout, and its own worktrees list another, though its common directory
+    // is elsewhere: both are the repository's.
+    // Relative to the Git directory, as Git reads `core.worktree`.
+    fs::write(own.join("config"), "[core]\n\tworktree = named\n").unwrap();
+    let named = own.join("named");
+    fs::write(
+        own.join("worktrees").join("linked").join("gitdir"),
+        format!("{}\n", base.join("linked").join(".git").display()),
+    )
+    .unwrap();
+    let found = checkouts(&own);
+    assert!(found.contains(&named), "{found:?}");
+    assert!(found.contains(&base.join("linked")), "{found:?}");
+}

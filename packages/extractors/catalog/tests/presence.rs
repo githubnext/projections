@@ -90,7 +90,9 @@ fn cases() -> Vec<(&'static str, Value, &'static str)> {
         ("prisma-schema", json!({}), "absent"),
         ("drizzle-schema", json!({}), "absent"),
         ("jpa-schema", json!({}), "absent"),
-        ("rails-schema", json!({}), "absent"),
+        // Its schema files are read by its Ruby program, which this test's stand-in tool doesn't run; its own output test
+        // pins their absence.
+        ("rails-schema", json!({"snapshot": "schema.json"}), "absent"),
         ("rails-routes", json!({}), "absent"),
         ("ecto-schema", json!({}), "absent"),
         ("phoenix-routes", json!({}), "absent"),

@@ -79,6 +79,60 @@ test('a commit given as Git objects is listed from its tree and its files read f
   assert.throws(() => request.root, /no repository\.root/u)
 })
 
+test('the Git PROJECTIONS_GIT names is the one started, whatever PATH holds', () => {
+  const machine = execFileSync(process.platform === 'win32' ? 'where' : 'which', ['git'], {encoding: 'utf8'}).split(/\r?\n/u)[0] ?? ''
+  const saved = {path: process.env.PATH, named: process.env.PROJECTIONS_GIT}
+  try {
+    // The runner names the machine's Git by its path, so an empty PATH still finds it, for the listing and the reads.
+    process.env.PROJECTIONS_GIT = machine
+    process.env.PATH = ''
+    const request = objects(revision.directory, revision.tree)
+    assert.equal(request.readText('src/b.ts'), 'export const b = 1\n')
+    // One it names that isn't there is never passed over for another on PATH.
+    process.env.PATH = saved.path
+    process.env.PROJECTIONS_GIT = join(temporary(), 'no-such-git')
+    assert.throws(() => objects(revision.directory, revision.tree).files(), /Could not start git/u)
+  } finally {
+    process.env.PATH = saved.path
+    if (saved.named === undefined) delete process.env.PROJECTIONS_GIT
+    else process.env.PROJECTIONS_GIT = saved.named
+  }
+})
+
+test(
+  'the Git PROJECTIONS_GIT names runs, never the one on PATH',
+  {skip: process.platform === 'win32' && 'the stand-in Git is a shell script'},
+  () => {
+    // A stand-in at a path nowhere on PATH, which still holds the machine's Git.
+    const stub = join(temporary(), 'stand-in-git')
+    const marker = `${stub}.ran`
+    writeFileSync(stub, `#!/bin/sh\ntouch '${marker}'\nexit 1\n`, {mode: 0o755})
+    const saved = process.env.PROJECTIONS_GIT
+    try {
+      process.env.PROJECTIONS_GIT = stub
+      assert.throws(() => objects(revision.directory, revision.tree).files())
+      assert.ok(fs.existsSync(marker), 'the named Git ran')
+    } finally {
+      if (saved === undefined) delete process.env.PROJECTIONS_GIT
+      else process.env.PROJECTIONS_GIT = saved
+    }
+  },
+)
+
+test('with no Git found, reading refuses rather than run one by name', () => {
+  const saved = process.env.PROJECTIONS_GIT
+  try {
+    // The runner says it found no Git outside the repository: one on PATH never runs in its place.
+    process.env.PROJECTIONS_GIT = '-'
+    assert.throws(() => objects(revision.directory, revision.tree).files(), {
+      message: 'git is needed on PATH, outside the repository: install Git',
+    })
+  } finally {
+    if (saved === undefined) delete process.env.PROJECTIONS_GIT
+    else process.env.PROJECTIONS_GIT = saved
+  }
+})
+
 test("an entry naming an object that isn't a file's is refused, and the next read stays in step", () => {
   const directory = temporary()
   git(directory, ['init', '-q'])

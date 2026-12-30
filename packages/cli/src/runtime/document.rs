@@ -85,6 +85,7 @@ impl Runner {
             "reproducibility":if self.isolation.is_some(){"pinned-toolchain"}else{"local"},
             "toolchain":if let Some((engine,image))=&self.isolation{json!({"containerEngine":engine,"containerImage":image})}else{json!({"projections":crate::VERSION})},
             "limitations":limitations}});
+        self.record_catalogs(&mut document["provenance"], program, definition)?;
         if let Some(placement) = placement {
             document["provenance"]["execution"] = self.execution(definition, placement)?;
             self.record_producer(&mut document["provenance"], examined, definition)?;
@@ -120,6 +121,21 @@ impl Runner {
             provenance["extractor"]["release"] = json!(RELEASE);
         }
         provenance["configuration"] = self.configuration_record(examined, definition)?;
+        Ok(())
+    }
+
+    /// Records `definition`'s catalogs at `program`, the revision it was taken
+    /// from (`provenance.definitionCatalogs`), or none when it has none. A
+    /// reused extraction gets this run's catalogs, as it gets this run's
+    /// definition: they are outside the definition digest, so the extraction
+    /// it reuses may have recorded others.
+    pub(super) fn record_catalogs(&self, provenance: &mut Value, program: &Revision, definition: &Value) -> Result<()> {
+        let catalogs = self.definition_catalogs(program, definition)?;
+        let provenance = provenance.as_object_mut().context("Invalid provenance")?;
+        match catalogs {
+            Some(catalogs) => provenance.insert("definitionCatalogs".to_owned(), catalogs),
+            None => provenance.remove("definitionCatalogs"),
+        };
         Ok(())
     }
 

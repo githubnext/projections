@@ -73,7 +73,8 @@ Otherwise the CLI treats a scripted definition as its built-in:
 inputs, and the network it reaches with them is declared and gated (`--offline`,
 `--remote`) as the built-in's is. One difference: the files the built-in's
 inputs name don't limit what a script's stages read, so only the definition's
-own `execution.scope` scopes it.
+own `execution.scope` scopes it, and `projections doctor` doesn't check the
+version of a lockfile the inputs name, since the script may read another.
 
 ## What a script has
 

@@ -155,26 +155,6 @@ pub(super) fn for_viewer(record: &registry::Record, tool: &str, input: &mut serd
     Ok(())
 }
 
-/// A screenshot's result as this version reports it (`projections.screenshot` version 1, decision 0122): a viewer an
-/// earlier version started also names its color mode `theme`, or names it only that, which becomes `colorMode`.
-pub(super) fn screenshot_result(structured: &mut serde_json::Value) {
-    if let Some(result) = structured.as_object_mut()
-        && let Some(color_mode) = result.remove("theme")
-    {
-        result.entry("colorMode").or_insert(color_mode);
-    }
-}
-
-/// The color mode the viewer's page shows, from its defaults (`light`, `dark`, or none yet): a failure for a viewer an
-/// earlier version started, which names it `theme`, rather than taking it for light.
-pub(super) fn shown_color_mode(defaults: &serde_json::Value) -> Result<Option<&str>> {
-    ensure!(
-        defaults.get("colorMode").is_some() || defaults.get("theme").is_none(),
-        "The running viewer was started by an earlier version of Projections, which doesn't say which color mode its page shows: give --color-mode, or stop it with projections view stop and start this version's with projections view show"
-    );
-    Ok(defaults["colorMode"].as_str())
-}
-
 /// Starts `projections view` in the background for this project of `root`,
 /// stopping itself when idle, and returns its URL once it is recorded and
 /// answers, with the record that says how to reach it. With `trust`, it replaces a viewer running without trust. It
@@ -327,22 +307,6 @@ mod tests {
         assert!(refused.contains("projections view stop"), "{refused}");
         for_viewer(&record(false, false), "screenshot", &mut themed).unwrap();
         assert_eq!(themed, serde_json::json!({"colorMode": "dark", "theme": "github"}));
-        // An earlier version's screenshot result names its color mode `theme` too, or only that: reported as `colorMode`.
-        let mut both = serde_json::json!({"theme": "dark", "colorMode": "dark", "width": 1});
-        screenshot_result(&mut both);
-        assert_eq!(both, serde_json::json!({"colorMode": "dark", "width": 1}));
-        let mut only = serde_json::json!({"theme": "dark"});
-        screenshot_result(&mut only);
-        assert_eq!(only, serde_json::json!({"colorMode": "dark"}));
-        // Its page's defaults name the color mode `theme`: that fails rather than being taken for light.
-        let earlier_defaults = serde_json::json!({"projection": "p", "theme": "dark"});
-        let unsaid = format!("{:#}", shown_color_mode(&earlier_defaults).unwrap_err());
-        assert!(
-            unsaid.contains("--color-mode") && unsaid.contains("projections view stop"),
-            "{unsaid}"
-        );
-        assert_eq!(shown_color_mode(&serde_json::json!({"colorMode": "dark"})).unwrap(), Some("dark"));
-        assert_eq!(shown_color_mode(&serde_json::json!({"colorMode": null})).unwrap(), None);
         // Asking what it shows extracts nothing, so its switches needn't match; replacing it keeps its trust.
         assert!(!extracts("current_view") && extracts("refresh") && extracts("screenshot"));
         assert!(kept_trust(false, Some(&record(true, false))));

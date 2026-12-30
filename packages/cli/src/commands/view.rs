@@ -13,9 +13,10 @@ use serde_json::{Value, json};
 
 use super::serve::repository_options;
 use super::view_process::{
-    for_viewer, kept_trust, open_browser, replaces, running_viewer, same_port, screenshot_result, start_viewer, stop_replaced, stop_viewer,
-    take_socket, usable,
+    for_viewer, kept_trust, open_browser, replaces, running_viewer, same_port, start_viewer, stop_replaced, stop_viewer, take_socket,
+    usable,
 };
+use super::view_result::{screenshot_result, tool_document};
 use super::{ColorMode, FocusOn, ImageMode, Sources};
 use crate::{
     assets, help_text,
@@ -415,9 +416,7 @@ async fn view_tool(root: &Path, directory: &Path, command: ViewCommand) -> Resul
     .await?;
     ensure!(response.status == 200, "The viewer refused ({})", response.status);
     let mut outcome = crate::tools::Outcome::from_json(&response.json()?);
-    if name == "screenshot" && !outcome.error {
-        screenshot_result(&mut outcome.structured);
-    }
+    screenshot_result(name, outcome.error, &mut outcome.structured);
     // The shown page's link, wherever it is given, carries the theme seed.
     if let (Some(seed), Some(shown)) = (&seed, outcome.structured["url"].as_str().map(str::to_owned)) {
         outcome.text = crate::view::theme::relink(&outcome.text, &shown, seed);
@@ -434,12 +433,7 @@ async fn view_tool(root: &Path, directory: &Path, command: ViewCommand) -> Resul
         let structured = if outcome.error {
             outcome.structured.clone()
         } else {
-            // A screenshot is version 1 (decision 0122: its color mode is `colorMode` alone).
-            let (format, version) = if name == "screenshot" {
-                ("projections.screenshot", 1)
-            } else {
-                ("projections.view", 0)
-            };
+            let (format, version) = tool_document(name);
             let mut document = json!({"format": format, "version": version});
             document
                 .as_object_mut()

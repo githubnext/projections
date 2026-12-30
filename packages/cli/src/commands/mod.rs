@@ -19,6 +19,7 @@ mod tokens;
 mod view;
 mod view_page;
 mod view_process;
+mod view_result;
 
 pub use authoring::{Check, Extractor, Init, Language, Validate, check, extractor, init, validate};
 pub use canvas::{Canvas, canvas};

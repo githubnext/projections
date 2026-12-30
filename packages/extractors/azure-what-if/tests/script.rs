@@ -277,6 +277,20 @@ def create(context):
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
     assert!(failed.message.contains("\"action\" is a value"), "{}", failed.message);
+    let failed = first(
+        r#"load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return azure.defaults(options).after(azure.CONTAINMENT, stage("acme/unmanaged", unmanaged))
+
+def unmanaged(context):
+    nic = context.entities(type = "Microsoft.Network/networkInterfaces")[0]
+    context.value(nic["id"], "managed", False)
+"#,
+    );
+    assert_eq!(failed.line, Some(9), "{}", failed.message);
+    assert!(failed.message.contains("\"managed\" is a value"), "{}", failed.message);
 }
 
 #[test]

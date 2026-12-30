@@ -30,15 +30,7 @@ pub fn plan_stage(plan: Plan) -> Stage {
 
 /// The graph stage ([`STAGE_GRAPH`]): the document's resources, modules and references.
 pub fn graph_stage() -> Stage {
-    Stage::new(STAGE_GRAPH, |database| {
-        let drawn = database.entities.len();
-        database.draw()?;
-        // What the plan says is drawn as it says it, never as a number.
-        if let Some(entities) = database.entities.get_mut(drawn..) {
-            projections_extractor_sdk::numbers::mark_data(entities);
-        }
-        Ok(())
-    })
+    Stage::new(STAGE_GRAPH, |database| database.draw())
 }
 
 /// The `terraform-infrastructure` built-in: its stages, in order, the plan stage given [`Options`].

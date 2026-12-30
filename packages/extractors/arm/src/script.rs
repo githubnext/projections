@@ -10,6 +10,9 @@
 //! properties hold a secret is data a script gives the resources stage, never code that runs while the payloads are
 //! read.
 
+// `azure.what_if` takes each of the built-in's inputs by name, and `starlark_module` expands it outside its item.
+#![expect(clippy::too_many_arguments, reason = "azure.what_if takes each of the built-in's inputs by name")]
+
 use crate::pipeline::{
     Pipeline, STAGE_CONTAINMENT, STAGE_DEPENDENCIES, STAGE_REFERENCES, STAGE_RESOURCES, STAGE_WHAT_IF, Stage, containment, dependencies,
     references_stage, resources, what_if,

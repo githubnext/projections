@@ -165,13 +165,10 @@ fn machine_php(
     ))
 }
 
-/// The search path in `environment`: `PATH`, whose name Windows matches in any case (`Path`, as a Windows environment
-/// often spells it), when `windows`.
+/// The search path in `environment`, as a child given it sees it ([`programs::path_of`]): `PATH`, and on `windows`, whose
+/// variable names ignore case, the last of its spellings (`PATH`, `Path`), as [`programs::confine`] reads it too.
 fn search_path(environment: &std::collections::BTreeMap<String, String>, windows: bool) -> Option<String> {
-    environment
-        .iter()
-        .find(|(name, _)| name.as_str() == "PATH" || (windows && name.eq_ignore_ascii_case("PATH")))
-        .map(|(_, value)| value.clone())
+    programs::path_of(environment, windows).map(|path| path.to_string_lossy().into_owned())
 }
 
 /// Major and minor version from what [`VERSION_PROBE`] prints (`8.3`).

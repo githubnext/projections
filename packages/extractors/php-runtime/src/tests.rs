@@ -12,6 +12,31 @@ fn the_search_path_is_found_in_any_case_on_windows_alone() {
     assert_eq!(search_path(&BTreeMap::new(), true), None);
 }
 
+#[test]
+fn with_two_spellings_php_is_found_on_the_last_as_the_child_sees_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let (first, last) = (base.join("first"), base.join("last"));
+    for directory in [&first, &last] {
+        fs::create_dir_all(directory).unwrap();
+        let file = directory.join(format!("{PHP}{}", std::env::consts::EXE_SUFFIX));
+        fs::write(&file, "").unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
+    // Windows' names ignore case: of `PATH` and `Path`, the child sees the last in the map's order, `Path`.
+    let environment = BTreeMap::from([
+        ("PATH".to_owned(), first.to_string_lossy().into_owned()),
+        ("Path".to_owned(), last.to_string_lossy().into_owned()),
+    ]);
+    let path = search_path(&environment, true);
+    let php = projections_extractor_python_support::resolve(PHP, path.as_deref(), &[]).unwrap();
+    assert_eq!(php.parent(), Some(last.as_path()));
+}
+
 /// A built-in whose program, `cmd/echo/main.php`, reads `notes.txt` into its metadata.
 const ECHO: Program = Program {
     id: "echo",

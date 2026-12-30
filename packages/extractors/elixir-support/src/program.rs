@@ -8,7 +8,7 @@
 //! its numbers are what a Rust built-in writes.
 
 use anyhow::{Context as _, Result};
-use projections_extractor_sdk::programs::repository_directories as repositories;
+use projections_extractor_sdk::programs::{self, repository_directories as repositories};
 use projections_extractor_sdk::{Context, Diagnostic, Failed, Scratch, exported, fail, numbers, take_warnings};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -206,9 +206,10 @@ fn located(cx: &Context, program: &Program) -> Result<(PathBuf, Vec<PathBuf>)> {
 fn environment(cx: &Context) -> Result<(BTreeMap<String, String>, Option<String>)> {
     let mut environment = cx.environment(&cx.granted()?);
     environment.retain(|name, _| !VM_VARIABLES.iter().any(|variable| name.eq_ignore_ascii_case(variable)));
-    // Windows spells it `Path`, as it was received: one `PATH`, which the lookups here read.
-    let name = environment.keys().find(|name| name.eq_ignore_ascii_case("PATH")).cloned();
-    let path = name.and_then(|name| environment.remove(&name));
+    // Windows spells it `Path`, as it was received, and may hold more than one spelling: the one a child sees
+    // ([`programs::path_of`]) is the one the lookups here read, and every spelling makes way for one `PATH`.
+    let path = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
+    environment.retain(|name, _| !name.eq_ignore_ascii_case("PATH"));
     let searched = launcher::search_path(SEARCHED, path.as_deref(), &repositories(cx)).map_err(|error| {
         fail(
             "A program the machine's Elixir runs by name isn't safe to run from PATH: remove what the error names from PATH",

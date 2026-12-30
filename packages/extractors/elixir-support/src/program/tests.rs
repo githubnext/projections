@@ -302,3 +302,13 @@ fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
     let elixir = launcher::resolve(ELIXIR, Some(&path), &elsewhere).unwrap();
     assert_eq!(elixir.parent(), Some(checkout.join("bin").as_path()));
 }
+
+#[test]
+fn the_programs_environment_keeps_one_path_whatever_spellings_it_received() {
+    let installed = Installed::new("");
+    // A second spelling, as a Windows environment may hold beside `PATH`.
+    let cx = installed.context(vec![], &[("Path", "elsewhere")]);
+    let (environment, _) = environment(&cx).unwrap();
+    let spellings: Vec<&String> = environment.keys().filter(|name| name.eq_ignore_ascii_case("PATH")).collect();
+    assert_eq!(spellings, ["PATH"], "{environment:?}");
+}

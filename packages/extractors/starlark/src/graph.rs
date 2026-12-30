@@ -189,15 +189,11 @@ fn known<'e>(entities: &'e [Json], id: &str, noun: &str) -> anyhow::Result<&'e J
         .ok_or_else(|| anyhow!("No {noun} is named {id:?}"))
 }
 
-/// The ID among `rules`' [`GraphRules::drawn_ids`] that `id` is, or is in the namespace of.
-fn drawn_id(rules: &GraphRules, id: &str) -> Option<&'static str> {
-    rules.drawn_ids.iter().copied().find(|drawn| {
-        if drawn.ends_with(':') {
-            id.starts_with(drawn)
-        } else {
-            id == *drawn
-        }
-    })
+/// Whether `id` is the drawing stage's: in one of its [`GraphRules::drawn_ids`], in any revision, or one it drew in this
+/// one, even if a script stage has removed it since.
+fn claimed(host: &GraphHost, id: &str) -> bool {
+    let named = |drawn: &&str| id.strip_prefix(*drawn).is_some_and(|rest| drawn.ends_with(':') || rest.is_empty());
+    host.rules.drawn_ids.iter().any(named) || host.recorded.is_some_and(|recorded| recorded.drew(id))
 }
 
 /// Whether an item, an entity or a relationship, already has the ID `id`: they share one namespace.
@@ -380,40 +376,21 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
-        } else if let Some(drawn) = drawn_id(host.rules, &id) {
-            bail!(
-                "{id:?} is an ID {} gives what it draws ({drawn:?}), in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
-                host.rules.drawn_by
-            );
-        } else if let Some((previous, drawn)) = fields
-            .get("previousIds")
-            .and_then(Json::as_array)
-            .into_iter()
-            .flatten()
-            .filter_map(Json::as_str)
-            .find_map(|previous| Some((previous, drawn_id(host.rules, previous)?)))
-        {
-            bail!(
-                "{previous:?} is an ID {} gives what it draws ({drawn:?}), so it's no previous ID of what the script adds: a replacement is a removal and an addition",
-                host.rules.drawn_by
-            );
         } else if let Some(previous) = fields
             .get("previousIds")
             .and_then(Json::as_array)
             .into_iter()
             .flatten()
             .filter_map(Json::as_str)
-            .find(|previous| host.recorded.is_some_and(|recorded| recorded.drew(previous)))
+            .find(|previous| claimed(host, previous))
         {
             bail!(
-                "{previous:?} is a {} {} drew, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
-                host.rules.noun,
+                "{previous:?} is an ID {} gives what it draws, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
                 host.rules.drawn_by
             );
-        } else if host.recorded.is_some_and(|recorded| recorded.drew(&id)) {
+        } else if claimed(host, &id) {
             bail!(
-                "{id:?} is a {} {} drew, though removed: give what the script adds a prefix of its own, such as \"team:\"",
-                host.rules.noun,
+                "{id:?} is an ID {} gives what it draws, in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
                 host.rules.drawn_by
             );
         }

@@ -27,11 +27,17 @@ pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable:
                 project,
                 extractor,
                 &program,
-                trusted,
+                trusted && !outside_checkout(extractor, &program),
                 super::toolchains::granted(definition, variable),
             )
         })
         .collect()
+}
+
+/// Whether `extractor` always starts `program` as the first outside the checkout, even under --trust: swift-public-api's
+/// machine `swift`, which builds and runs its program, never the repository's (one entry when it dumps with `swift` too).
+fn outside_checkout(extractor: &str, program: &Program) -> bool {
+    extractor == "swift-public-api" && program.program == "swift"
 }
 
 /// Why `program` can't run for `extractor`, if it can't: looked for as a `trusted` run, or a run without trust, finds it.
@@ -185,6 +191,23 @@ mod tests {
         }
         #[cfg(not(unix))]
         let _ = path;
+    }
+
+    #[test]
+    fn swift_public_apis_machine_swift_is_looked_for_outside_the_checkout_even_under_trust() {
+        use projections_extractor_sdk::Program;
+        let programs = |inputs| crate::extractors::programs(&json!({"extractor": "swift-public-api", "inputs": inputs}));
+        let swift = Program::fixed("swift", "");
+        assert!(super::outside_checkout("swift-public-api", &swift));
+        // The repository's own `project-swift` dumps under --trust, found as a trusted run finds it; the machine's
+        // `swift` beside it is still looked for outside the checkout.
+        let named = programs(json!({"swiftPath": "project-swift"}));
+        let outside: Vec<_> = named
+            .iter()
+            .map(|program| super::outside_checkout("swift-public-api", program))
+            .collect();
+        assert_eq!(outside, [false, true], "{named:?}");
+        assert!(!super::outside_checkout("command-output", &swift));
     }
 
     #[test]

@@ -224,6 +224,29 @@ fn a_script_runs_dotnet_only_as_the_definition_s_inputs_say() {
 }
 
 #[test]
+fn a_warning_at_an_entity_without_evidence_is_at_the_script_s_line() {
+    let (result, warnings) = scripted(
+        r#"load("@projections/nuget", "nuget")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return nuget.defaults(options).after(nuget.GRAPH, stage("acme/check", check))
+
+def check(context):
+    package = context.entities()[0]
+    context.warn("Check its license", at = package["id"])
+"#,
+    );
+    result.unwrap();
+    let warning = warnings.iter().find(|warning| warning.message == "Check its license").unwrap();
+    assert_eq!(
+        (warning.path.as_deref(), warning.line),
+        (Some("extract.star"), Some(9)),
+        "{warning:?}"
+    );
+}
+
+#[test]
 fn a_script_runs_only_when_the_run_is_trusted() {
     let script = Script {
         path: "extract.star".to_owned(),

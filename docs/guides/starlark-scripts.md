@@ -386,7 +386,7 @@ those built-ins share. Before the graph stage, the context fails.
 | `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage drew from the lockfile, such as a package's `version`, isn't a script's to change; its own are.                                                |
 | `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`.                                                                                                                                                                                          |
 | `relate(kind, source, target)`       | Relates two entities with a relationship of `kind`.                                                                                                                                                                                                     |
-| `warn(message, at = None)`           | Reports a warning, at the entity `at` names, else at the script's line.                                                                                                                                                                                 |
+| `warn(message, at = None)`           | Reports a warning, at the file the entity `at` names is drawn from, else (or when its evidence names none) at the script's line.                                                                                                                        |
 
 A team's convention, which names the owner of its own packages:
 
@@ -402,6 +402,11 @@ def owners(context):
         if package["label"].startswith("acme"):
             context.value(package["id"], "owner", "platform")
 ```
+
+A factory reads only its own stage's inputs. So a script that moves
+`swift-package-dependencies` to another root replaces both stages that read it,
+`swift.packages(root = ...)` and `swift.pins(root = ...)`; otherwise the pins
+still come from the definition's root.
 
 Each built-in's `tests/script.rs` checks that a script's convention gives
 exactly the extraction the same stage in Rust does.

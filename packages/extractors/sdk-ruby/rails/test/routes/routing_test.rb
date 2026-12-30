@@ -180,6 +180,13 @@ class RoutingTest < Minitest::Test
       assert failed
       assert_equal "The extractor read shared/config/routes.rb, outside its declared scope (web); declare it in the " \
                    "definition's scope\n", written
+      # On Windows a drive-qualified path is no anchor the SDK refuses, but no path it may read either: it fails,
+      # never a missing input.
+      if Gem.win_platform?
+        written, _, failed = failure.call("C:/app/config/routes.rb")
+        assert failed, written
+        refute_includes written, "missingInputs"
+      end
       unless Gem.win_platform?
         File.symlink(outside, File.join(root, "linked"))
         written, _, failed = failure.call("../linked/config/routes.rb")

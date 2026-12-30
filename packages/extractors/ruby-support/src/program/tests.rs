@@ -238,10 +238,22 @@ end
     fs::create_dir_all(&templates).unwrap();
     path.insert("GIT_EXEC_PATH".to_owned(), exec_path.clone());
     path.insert("GIT_TEMPLATE_DIR".to_owned(), templates.to_string_lossy().into_owned());
+    let given = {
+        let helpers = helpers.clone();
+        Context::new("echo", request.clone())
+            .unwrap()
+            .with_environment(path.clone())
+            .with_helpers(move || Ok(Some(helpers.clone())))
+            .with_files(vec![])
+    };
     let cx = Context::new("echo", request)
         .unwrap()
         .with_environment(path)
         .with_helpers(move || Ok(Some(helpers.clone())));
+    // Files a caller gives the context are the program's, though it reads Git objects: none here.
+    let extraction = run(&given, &ECHO).unwrap();
+    assert_eq!(extraction["metadata"]["listing"], true);
+    assert_eq!(extraction["entities"], json!([]));
     let extraction = run(&cx, &ECHO).unwrap();
     assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
     assert_eq!(extraction["entities"][0]["id"], "file:notes.txt");

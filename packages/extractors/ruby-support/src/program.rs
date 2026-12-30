@@ -80,10 +80,11 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (environment, search) = confined(cx)?;
     let ruby = machine_ruby(cx, program.id, &scratch.0, search.as_deref(), &environment)?;
     let mut request = cx.request().clone();
-    // A revision on disk is listed as this context lists it, whoever made the request. A commit's Git objects are
-    // listed by the program itself, from the same tree, as the Ruby SDK reads them: it needs their object IDs, so
-    // listing them here too would scan the whole tree twice.
-    if cx.mode() != GIT_OBJECTS {
+    // A revision on disk is listed as this context lists it, whoever made the request, and so is any whose files the
+    // caller gave ([`Context::files_given`]). A commit's Git objects are otherwise listed by the program itself, from
+    // the same tree, as the Ruby SDK reads them: it needs their object IDs, so listing them here too would scan the
+    // whole tree twice.
+    if cx.mode() != GIT_OBJECTS || cx.files_given() {
         let listing = scratch.0.join(LISTING);
         std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
         request["repository"]["files"]["file"] = json!(listing.to_string_lossy());

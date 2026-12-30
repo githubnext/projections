@@ -130,9 +130,11 @@ module GitHubNext
           def declared?(path)
             begin
               @request.repository_path(path)
-            rescue ExtractorInputError
-              # Not an anchor at all: the SDK says why, in the words every SDK says it in.
+            rescue ExtractorInputError => error
+              # Not an anchor at all: the SDK says why, in the words every SDK says it in. One its anchor rules let
+              # through (a drive on Windows, a NUL) is still no path the extractor may read: it fails, as Rust's did.
               @request.subject_exists?(path)
+              raise error
             end
             exists = @request.exists?(path)
             @request.subject_found(path, exists)

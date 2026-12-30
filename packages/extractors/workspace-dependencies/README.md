@@ -367,7 +367,8 @@ def owners(context):
 ```json
 {
   "id": "dependencies",
-  "extractor": { "builtin": "workspace-dependencies", "script": ".github/projections/dependencies/extract.star" }
+  "extractor": { "builtin": "workspace-dependencies", "script": ".github/projections/dependencies/extract.star" },
+  "renderer": "dependencies"
 }
 ```
 

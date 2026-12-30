@@ -544,6 +544,14 @@ test("a definition's catalog words its text by JSON Pointer and its nouns with t
     validate('extraction-document', {...document, provenance: {...document.provenance, definitionCatalogs: catalogs}})
   assert.equal(recorded({es: {'/title': 'Servicios'}, 'pt-BR': {'/title': 'Serviços'}}), true)
   assert.equal(recorded({pt_BR: {'/title': 'Serviços'}}), false)
+  // Extensions and a private use name a locale; a variant said twice doesn't.
+  assert.equal(recorded({'en-u-nu-latn': {'/title': 'Services'}, 'en-x-ops': {'/title': 'Services'}}), true)
+  assert.equal(recorded({'de-DE-1996-u-nu-latn': {'/title': 'Dienste'}}), true)
+  assert.equal(recorded({'en-1996-1996': {'/title': 'Services'}}), false)
+  assert.equal(recorded({'sl-rozaj-biske-rozaj': {'/title': 'Storitve'}}), false)
+  assert.equal(recorded({'en-t-de': {'/title': 'Services'}}), false)
+  // An extension or a private use may repeat a subtag.
+  assert.equal(recorded({'en-x-hello-hello': {'/title': 'Services'}, 'en-a-hello-hello': {'/title': 'Services'}}), true)
 })
 
 test("a definition's graph metrics are structured options, without relaxing scalar controls", () => {

@@ -1,6 +1,6 @@
 // Swift source as code for the built-ins check (languages/swift.mjs): its comments and literals blanked out (lengths and
 // newlines kept), and what a file declares, imports and runs as tests, from text, without a toolchain.
-import {functionAt} from './bodies.mjs'
+import {closing, functionAt} from './bodies.mjs'
 
 /** Spaces for `text`, its newlines and length in UTF-16 code units kept: what a comment or a literal's text leaves of itself in code. */
 const blank = text => text.replaceAll(/[^\n]/gu, character => ' '.repeat(character.length))
@@ -141,6 +141,7 @@ export const swiftImports = code =>
 
 /** The functions `code` declares: `{name, body, text, attributes}`, the attributes written before `func`. */
 export function swiftFunctions(code) {
+  const disabled = disabledSuites(code)
   return [
     ...code.matchAll(
       new RegExp(
@@ -148,15 +149,36 @@ export function swiftFunctions(code) {
         'gu',
       ),
     ),
-  ].map(match => ({...functionAt(code, match, match[2], match.index + match[0].length), attributes: match[1]}))
+  ].map(match => ({
+    ...functionAt(code, match, match[2], match.index + match[0].length),
+    attributes: match[1],
+    inDisabledSuite: disabled.some(([start, end]) => match.index > start && match.index < end),
+  }))
 }
 
-/** The test cases among `functions`: Swift Testing's `@Test`, not disabled. */
+/** Whether `attributes` hold `attribute` (`@Test`, `@Suite`) with a `.disabled` trait. */
+const disables = (attributes, attribute) => {
+  const traits = new RegExp(String.raw`${attribute}\b\s*(${ARGUMENTS})?`, 'u').exec(attributes)
+  return traits !== null && /\.disabled\b/u.test(traits[1] ?? '')
+}
+
+/** The `[start, end)` of the body of each type `code` declares as a disabled suite (`@Suite(.disabled(…))`), whose tests, nested suites' too, never run. */
+function disabledSuites(code) {
+  const types = new RegExp(
+    String.raw`((?:${ATTRIBUTE}\s+)*)(?:(?:public|internal|private|fileprivate|final)\s+)*(?:struct|class|enum|actor)\s+\w[^{]*\{`,
+    'gu',
+  )
+  return [...code.matchAll(types)]
+    .filter(([, attributes]) => disables(attributes, '@Suite'))
+    .map(match => {
+      const open = match.index + match[0].length - 1
+      return [open, closing(code, open)]
+    })
+}
+
+/** The test cases among `functions`: Swift Testing's `@Test`, neither disabled nor in a disabled suite. */
 export const swiftTestCases = functions =>
-  functions.filter(({attributes}) => {
-    const test = new RegExp(String.raw`@Test\b\s*(${ARGUMENTS})?`, 'u').exec(attributes)
-    return test !== null && !/\.disabled\b/u.test(test[1] ?? '')
-  })
+  functions.filter(({attributes, inDisabledSuite}) => /@Test\b/u.test(attributes) && !disables(attributes, '@Test') && !inDisabledSuite)
 
 /** The types `code` declares, by name. */
 export const swiftTypes = code => [...code.matchAll(/\b(?:struct|class|enum|actor|protocol)\s+(\w+)/gu)].map(([, name]) => name)

@@ -105,6 +105,9 @@ test('the Swift conformance test uses the composition in code a test case runs, 
     'struct T {\n    @Test func a() {\n        _ = "Shop.defaults(0)"\n        _ = #"Shop.defaults"#\n    }\n}\n',
     'struct T {\n    @Test func a() {}\n\n    static func unused() throws { _ = try Shop.defaults(0) }\n}\n',
     'struct T {\n    @Test func a() {}\n\n    @Test(.disabled("later")) func b() throws {\n        _ = try Shop.defaults(0)\n    }\n}\n',
+    // A test of a disabled suite, nested suites' too, never runs.
+    '@Suite(.disabled("later")) struct T {\n    @Test func b() throws {\n        _ = try Shop.defaults(0)\n    }\n}\n\nstruct U {\n    @Test func a() {}\n}\n',
+    '@Suite(.tags(.x), .disabled("later"))\nstruct T {\n    struct U {\n        @Test func b() throws { _ = try Shop.defaults(0) }\n    }\n}\n\n@Test func a() {}\n',
     'struct T {\n    @Test func a() throws {\n        let Shop = Other()\n        _ = try Shop.defaults(0)\n    }\n}\n',
     // The library's `Shop.items()` isn't the file's own `items`, which uses the composition but no test case calls.
     'struct T {\n    @Test func a() { _ = Shop.items() }\n\n    static func items() throws { _ = try Shop.defaults(0) }\n}\n',
@@ -179,6 +182,13 @@ test('Swift test cases keep their @Test whatever traits it has, and a disabled o
   assert.deepEqual(
     swiftTestCases(swiftFunctions(code)).map(({name}) => name),
     ['tagged', 'enabled', 'plain'],
+  )
+  const suites = swiftCode(
+    '@Suite(.disabled("later")) struct Off {\n    @Test func off() {}\n    struct Nested { @Test func nested() {} }\n}\n@Suite(.tags(.x)) struct On { @Test func on() {} }\n@Test func after() {}\n',
+  )
+  assert.deepEqual(
+    swiftTestCases(swiftFunctions(suites)).map(({name}) => name),
+    ['on', 'after'],
   )
 })
 

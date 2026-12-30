@@ -1,7 +1,7 @@
 // The built-ins check's Swift adapter: a library is a library target of a SwiftPM package (`<package>/Sources/<Module>`,
 // a `.library` product of its `Package.swift`), read from source without a toolchain. An entry is a built-in's program,
 // `main.swift` composing its library, in an executable target of its own. A conformance test is a Swift Testing test
-// (`@Test`, not disabled) that imports the library as an extension does, without `@testable`.
+// (`@Test`, neither disabled nor in a disabled `@Suite`) that imports the library as an extension does, without `@testable`.
 import {escape, functionAt, reachable} from '../bodies.mjs'
 import {languages, swiftSdkModules} from '../names.mjs'
 import {lineAt} from '../stages-text.mjs'

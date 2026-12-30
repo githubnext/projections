@@ -35,6 +35,27 @@ function printedTexts(extraction: Extraction): Map<string, Json | undefined> {
   )
 }
 
+// The repository's root, where the workspace installs `typescript`, as a project's checkout would.
+const checkout = path.resolve(import.meta.dirname, '../../..')
+const REVISION = {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false} as const
+const DEFINITION = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {entrypoints: {'.': 'src/index.ts'}}}
+
+/** The context the built-in reads the repository at `root` with, whose own files are `listed`. */
+function contextAt(root: string, listed: string[], request?: ExtractorContext['input']): ExtractorContext {
+  return {
+    extractor: 'typescript-public-api',
+    files: listed,
+    toolchain: {checkout},
+    input: {
+      protocolVersion: 0,
+      projection: {id: 'api', definition: DEFINITION},
+      repository: {root, mode: 'materialized', revision: REVISION},
+      capabilities: {trusted: false, network: false},
+    },
+    ...(request ? {request} : {}),
+  }
+}
+
 /** `files` written to a new repository in a new directory (`parent`), with room outside it beside it (`outside`). */
 function repository(t: TestContext, files: Files): {root: string; parent: string; outside: string; listed: string[]} {
   const parent = scratch(t, 'host-')
@@ -87,6 +108,16 @@ test("an installed dependency's types still resolve, from the checkout", async t
   const {root, listed} = repository(t, {...DEPENDENT, 'src/index.ts': source})
   const printed = printedTexts(await extractAt(root, listed))
   assert.equal(printed.get('ts-api:%40fixture%2Fwidgets:.:scanner'), 'export declare const scanner: import("typescript").Scanner;')
+  // The analysis knows the checkout's package where the revision would hold it, so the host resolves it there.
+  const analysis = await analyze(contextAt(root, listed))
+  const [program] = analysis.project.programs
+  assert.ok(program)
+  const host = revisionHost(analysis, program)
+  assert.equal(host.directoryExists(path.join(root, 'node_modules/typescript')), true)
+  const resolved = ts.resolveModuleName('typescript', path.join(root, 'src/index.ts'), program.getCompilerOptions(), host)
+  const file = resolved.resolvedModule?.resolvedFileName
+  assert.ok(file !== undefined)
+  assert.equal(host.served(file), 'analysis')
 })
 
 test('a revision host serves what the analysis read and the revision files the request allows, and nothing else', async t => {
@@ -99,31 +130,22 @@ test('a revision host serves what the analysis read and the revision files the r
   writeFiles(outside, {'linked/index.d.ts': 'export declare const secret: true;\n'})
   writeFiles(parent, {'node_modules/@types/stray/index.d.ts': 'declare const stray: true;\n'})
   symlinkSync(path.join(outside, 'linked'), path.join(root, 'src/linked'), 'junction')
-  const checkout = path.resolve(import.meta.dirname, '../../..')
   // The revision's own files, as the runner lists them: the stale build isn't one.
   const listing = path.join(outside, 'files.json')
   writeFileSync(listing, JSON.stringify(listed.toSorted()))
-  const revision = {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false} as const
-  const definition = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {entrypoints: {'.': 'src/index.ts'}}}
   const request: ExtractorContext['input'] = {
     protocolVersion: 0,
-    projection: {id: 'api', definition},
+    projection: {id: 'api', definition: DEFINITION},
     repository: {
       root,
       mode: 'materialized',
-      revision,
+      revision: REVISION,
       files: {file: listing},
       scope: ['src', 'core', 'notes', 'package.json', 'tsconfig.json'],
     },
     capabilities: {trusted: false, network: false},
   }
-  const context: ExtractorContext = {
-    extractor: 'typescript-public-api',
-    files: listed,
-    toolchain: {checkout},
-    input: {...request, repository: {root, mode: 'materialized', revision}},
-    request,
-  }
+  const context = contextAt(root, listed, request)
   const analysis = await analyze(context)
   const [program] = analysis.project.programs
   assert.ok(program)

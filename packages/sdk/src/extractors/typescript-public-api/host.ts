@@ -118,7 +118,11 @@ export function revisionHost(analysis: Analysis, program?: TypeScript.Program): 
     return analyzed(file) ?? revisionText(file)
   }
   let known: Set<string> | undefined
-  /** The directories holding a file the analysis read, up to the project's directory. */
+  /**
+   * The directories holding a file the analysis read, up to the project's directory. The analysis knows every file it
+   * read by a path under that directory, an installed package it read from the checkout too (by where the revision
+   * would hold it, `node_modules/…`), so none is left out; the compiler's libraries are the one directory outside it.
+   */
   const analyzedDirectories = (): Set<string> => {
     known ??= new Set([...project.texts.keys()].flatMap(file => ancestors(path.resolve(file), root)))
     return known

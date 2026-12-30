@@ -1,8 +1,8 @@
 # Proposal: names for what the CLI verifies
 
-Status: **proposed; its recommendation is decided** ([decided](#decided)).
-Nothing here is implemented. It precedes, and settles the first two open
-questions of, the
+Status: **decided** ([decided](#decided),
+[settled questions](#settled-questions)). Nothing here is implemented. It
+precedes, and settles the first two open questions of, the
 [extractor testing proposal](https://github.com/githubnext/projections/blob/agorischek-extractor-testing-proposal/docs/design/proposals/extractor-testing.md)
 on its branch.
 
@@ -29,7 +29,7 @@ and command structure that say what each kind costs (part 2).
 - [What the catalog shows](#what-the-catalog-shows)
 - [Part 2: names](#part-2-names)
 - [Migration](#migration)
-- [Open questions](#open-questions)
+- [Settled questions](#settled-questions)
 
 ## Recommendation in brief
 
@@ -494,28 +494,34 @@ and contract pages; eight built-in renderer pages); the agent skill
 ([`SKILL.md`](../../../packages/cli/templates/SKILL.md)); and the
 [CI setup](../../setup/ci.md).
 
-## Open questions
+## Settled questions
 
-Settled by the decision above: which option (option 1); where comparator and
-rule tests run (`test`); that `test` in CI examines only the checked-out commit
-(option 1's CI rule); and, for the extractor testing proposal, its open
-questions 1 and 2 (extractor tests run under `test`).
+The owner settled every question this proposal raised, each as it recommended:
 
-1. **Should plain `projections test --trust` run renderer tests?** They take
-   minutes. Recommendation: yes, since a team asking for tests wants all of
-   them, with `test comparators rules extractors` as the faster loop; revisit if
-   CI times say otherwise.
-2. **Are renderer checks renamed renderer tests?** Recommendation: the kind is
-   `test renderers`, and the step and guide say "renderer tests"; each check
-   keeps its ID (`opens-fitted`, `--only opens-fitted`), since a test run is
-   made of checks. The renderer testing package's API keeps its names until a
-   change of its own.
-3. **How long does the explicit-choice release last?** Recommendation: one minor
-   release, as 0041 gave `--ci`. Unlike a rename, an unchanged script fails
-   loudly in it rather than passing on less, so one release is enough for a team
-   to notice and choose.
-4. **Do the built-ins' cases move to `test`?** Their runner
-   ([0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md)) calls
-   `show` and `compare` offline and checks expected failures. Recommendation:
-   leave it until `test` can express those cases, including expected failures
-   and comparisons, then decide with the extractor testing proposal.
+- **Which option?** Option 1: `check` validates; `test` runs every `*.test.yaml`
+  and everything that runs code ([decided](#decided)).
+- **Where comparator and rule tests run.** Under `test`, since their files say
+  "test".
+- **What `test` does in CI.** It examines only the checked-out commit, as option
+  1's CI rule says.
+- **Does plain `projections test --trust` run renderer tests?** Yes, though they
+  take minutes: a team asking for tests wants all of them, and
+  `test comparators rules extractors` is the faster loop. Revisit if CI times
+  say otherwise.
+- **Are renderer checks renamed renderer tests?** The kind is `test renderers`,
+  and the step and guides say "renderer tests". Each check keeps its ID
+  (`opens-fitted`, `--only opens-fitted`), since a test run is made of checks;
+  the renderer testing package's API keeps its names until a change of its own.
+- **How long does the explicit-choice release last?** One minor release, as
+  [0041](../../../.decisions/0041-ci-flag-becomes-remote.md) gave `--ci`. Unlike
+  a rename, an unchanged script fails loudly in it rather than passing on less,
+  so one release is enough for a team to notice and choose.
+- **Do the built-ins' cases move to `test`?** Not yet. Their runner
+  ([0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md)) calls
+  `show` and `compare` offline and checks expected failures. The cases stay as
+  they are until `test` can express expected failures and comparisons, and are
+  then decided with the extractor testing proposal.
+- **The extractor testing proposal's first two open questions** (`--tests` on
+  `check`, and whether plain `check` runs extractor tests): neither, since
+  extractor tests run under `test`
+  ([where they land](#where-extractor-tests-land)).

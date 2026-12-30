@@ -219,7 +219,7 @@ fn program_environment(
     let original = projections_extractor_sdk::programs::path_of(&granted, windows);
     let mut environment = confined(granted, swift, excluded, windows)?;
     // Only the bridge sets it, never a granted variable of the same name.
-    environment.remove(TOOL_PATH_VARIABLE);
+    environment.retain(|name, _| name != TOOL_PATH_VARIABLE && !(windows && name.eq_ignore_ascii_case(TOOL_PATH_VARIABLE)));
     if let Some(path) = original.filter(|_| trusted) {
         let absolute: Vec<PathBuf> = std::env::split_paths(&path).filter(|directory| directory.is_absolute()).collect();
         let joined = std::env::join_paths(absolute)
@@ -455,6 +455,13 @@ mod tests {
         let swift = toolchain.join("swift");
         let untrusted = program_environment(granted.clone(), &swift, &excluded, false, false).unwrap();
         assert_eq!(untrusted.get(TOOL_PATH_VARIABLE), None);
+        // Windows reads names in any case, so a differently-cased granted one goes too.
+        let cased = BTreeMap::from([
+            ("PATH".to_owned(), path.clone()),
+            (TOOL_PATH_VARIABLE.to_lowercase(), "granted".to_owned()),
+        ]);
+        let on_windows = program_environment(cased, &swift, &excluded, true, false).unwrap();
+        assert!(!on_windows.keys().any(|name| name.eq_ignore_ascii_case(TOOL_PATH_VARIABLE)));
         let trusted = program_environment(granted, &swift, &excluded, false, true).unwrap();
         assert_eq!(trusted.get(TOOL_PATH_VARIABLE), Some(&path));
         // The program's own PATH stays confined either way.

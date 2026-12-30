@@ -47,16 +47,7 @@ const RULES: GraphRules = GraphRules {
     // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &[
-        "path",
-        "version",
-        "source",
-        "revision",
-        "branch",
-        "tag",
-        "ref",
-        "package",
-        "scm",
-        "managers",
+        "path", "version", "source", "revision", "branch", "tag", "ref", "package", "scm", "managers",
     ],
 };
 

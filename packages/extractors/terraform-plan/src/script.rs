@@ -46,8 +46,19 @@ const RULES: GraphRules = GraphRules {
     noun: "resource or module",
     drawn_by: STAGE_GRAPH,
     drawn_from: "the plan",
-    // What the plan does to a resource, which it omits for one it leaves alone: never a script's to say.
-    drawn_values: &["action"],
+    // What the plan says about a resource or module, each of which it may leave out (no action for one it leaves
+    // alone, no `importing` without an import): never a script's to say, even when no entity has it.
+    drawn_values: &[
+        "provider",
+        "module",
+        "action",
+        "replaceOrder",
+        "replaceReason",
+        "replacePaths",
+        "importing",
+        "values",
+        "source",
+    ],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

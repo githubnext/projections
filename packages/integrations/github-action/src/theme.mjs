@@ -31,13 +31,19 @@ export function drawsInTheme(options) {
   return options.some(option => option === '--png' || option === '--apng' || option === '--html')
 }
 
+/** What a CLI from before themes for images lists after refusing a `--theme` value. */
+const oldThemeValues = '[possible values: light, dark]'
+
 /**
- * Whether a CLI run refused `theme` as `--theme`'s value, as a CLI from before themes for images does: it took only
- * color modes there (`light`, `dark`), split at commas, so it names only a seed's first comma-separated piece.
+ * Whether a CLI run refused `theme` as `--theme`'s value because it predates themes for images: it took only color
+ * modes there, split at commas, so it names only a seed's first comma-separated piece, and lists the two it takes. A
+ * CLI that takes themes and refuses this one (an unknown name, a seed that isn't valid) says why instead, and that
+ * refusal stands.
  */
 export function predatesImageThemes(result, theme) {
   const refused = theme.split(',')[0]
-  return result.status === 2 && String(result.stderr ?? '').includes(`invalid value '${refused}' for '--theme`)
+  const stderr = String(result.stderr ?? '')
+  return result.status === 2 && stderr.includes(`invalid value '${refused}' for '--theme`) && stderr.includes(oldThemeValues)
 }
 
 /**

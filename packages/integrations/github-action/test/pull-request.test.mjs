@@ -2104,12 +2104,17 @@ if (args.includes('--color-mode') && (process.env.STAND_IN_COLOR_MODE === 'old' 
   process.exit(2)
 }
 // STAND_IN_IMAGE_THEMES: old refuses a --theme that isn't light or dark, as a CLI from before themes for images does,
-// naming the first comma-separated piece that isn't one.
+// naming the first comma-separated piece that isn't one; current refuses one named unknown, as a CLI that takes
+// themes refuses a name that isn't a built-in theme's.
 const imageTheme = args
   .flatMap((arg, at) => (arg === '--theme' ? args[at + 1].split(',') : []))
   .find(piece => !/^(light|dark)$/u.test(piece))
+if (args.includes('unknown') && process.env.STAND_IN_IMAGE_THEMES === 'current') {
+  process.stderr.write("error: invalid value 'unknown' for '--theme <THEME>': unknown isn't a built-in theme\\n")
+  process.exit(2)
+}
 if (imageTheme !== undefined && process.env.STAND_IN_IMAGE_THEMES === 'old') {
-  process.stderr.write("error: invalid value '" + imageTheme + "' for '--theme <THEME>'\\n")
+  process.stderr.write("error: invalid value '" + imageTheme + "' for '--theme <THEME>'\\n  [possible values: light, dark]\\n")
   process.exit(2)
 }
 const modes = ['--color-mode', '--theme'].find(option => args.includes(option))
@@ -2331,6 +2336,11 @@ test(
     assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     const index = JSON.parse(readFileSync(path.join(old.outputs.directory, comparisonIndex), 'utf8'))
     assert.equal(index.projections[0].images.length, 2)
+    // A CLI that takes themes and refuses this one says why, and isn't asked again without it.
+    const unknown = await render('unknown', {INPUT_THEME: 'unknown', STAND_IN_IMAGE_THEMES: 'current'})
+    assert.match(unknown.stdout, /unknown isn't a built-in theme/u)
+    assert.doesNotMatch(unknown.stdout, /can't draw images in a theme/u)
+    assert.doesNotMatch(unknown.stdout, /--color-mode light,dark$/mu)
     // A seed with both modes holds a comma, at which such a CLI splits it: it names only the first piece, and is still
     // drawn again in Projections' own.
     const both = '{"light": {"background": "#ffffff"}, "dark": {"background": "#000000"}}'
@@ -2527,6 +2537,17 @@ test(
     )
     assert.doesNotMatch(on.stdout, /--apng \S+services/u)
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
+    // In a theme, the playback is recorded in it too; a CLI from before themes for images records it in its own.
+    const themed = await render('themed', {INPUT_APNG: 'true', INPUT_THEME: 'github'})
+    assert.equal(themed.status, 0, themed.stderr)
+    assert.match(
+      themed.stdout,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --theme github$/mu,
+    )
+    const unthemed = await render('unthemed', {INPUT_APNG: 'true', INPUT_THEME: 'github', STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(unthemed.status, 0, unthemed.stderr)
+    assert.match(unthemed.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark$/mu)
+    assert.match(unthemed.stdout, /^Animated 1 of 2 projections/mu)
     const index = JSON.parse(read(on, comparisonIndex))
     const teams = index.projections.find(projection => projection.id === 'teams')
     const animation = colorMode => ({

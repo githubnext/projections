@@ -2592,9 +2592,12 @@ dependencies = [
 name = "projections-extractor-github-actions"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2607,6 +2610,7 @@ dependencies = [
  "projections-extractor-github-actions",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

@@ -35,7 +35,7 @@ paths:
   - packages/schemas/src/typebox/definition.ts
   - docs/guides/starlark-scripts.md
 links:
-  - .decisions/0100-how-a-built-in-is-customized.md
+  - .decisions/0117-conventions-are-code.md
   - docs/guides/starlark-scripts.md
   - docs/design/proposals/embedded-transform-language.md
 ---
@@ -70,9 +70,8 @@ that loads another extractor's module fails, naming both.
   extractions cached by the same key plus the script's bytes. Provenance names
   the built-in.
 - Like a custom extractor, it runs only with `--trust`
-  ([0100](0100-how-a-built-in-is-customized.md)). starlark-rust's maintainers
-  say it "should in general not be considered secure against truly malicious
-  code"
+  ([0117](0117-conventions-are-code.md)). starlark-rust's maintainers say it
+  "should in general not be considered secure against truly malicious code"
   ([`evaluator.rs`](https://github.com/facebook/starlark-rust/blob/e6bcc4effd909c006e3843ce2f82167c22f2d909/starlark/src/eval/runtime/evaluator.rs#L975-L978)),
   and its value heap relies on `unsafe` code, so a bug there could corrupt the
   extractor's process rather than fail the script. Running scripts in an
@@ -86,7 +85,7 @@ that loads another extractor's module fails, naming both.
   deterministic execution budget and call depth, so one that runs away fails the
   same way on every machine.
 - The feature stays experimental, and only built-ins for formats with no
-  language of their own offer it ([0100](0100-how-a-built-in-is-customized.md)).
+  language of their own offer it ([0117](0117-conventions-are-code.md)).
 
 ## Rejected alternatives
 

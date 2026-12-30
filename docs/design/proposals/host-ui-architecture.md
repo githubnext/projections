@@ -148,7 +148,7 @@ A skin is a package that exports one value: an implementation of every
 primitive, plus a theme-token map. The token map covers:
 
 - **colour:** surfaces, foregrounds, borders, focus, and the change hues the
-  renderers already receive (`hostTheme`, `RendererTheme`);
+  renderers already receive (`rendererTheme`, `RendererTheme`);
 - **type:** families, sizes and weights for body, captions and monospace;
 - **spacing:** the spacing scale and control padding;
 - **density:** control heights and toolbar row height, so the VS Code skin can

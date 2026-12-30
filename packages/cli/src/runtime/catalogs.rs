@@ -61,7 +61,8 @@ impl Runner {
             text: text.to_owned(),
             error,
         };
-        if revision.entries.contains_key(&folder) {
+        // A link Git lists as a skipped entry (as on Windows), or a submodule, is no directory of catalogs either.
+        if revision.entries.contains_key(&folder) || revision.skipped.contains(&folder) {
             return Err(failure(
                 &folder,
                 "",
@@ -69,6 +70,13 @@ impl Runner {
             ));
         }
         let prefix = format!("{folder}/");
+        if let Some(path) = revision.skipped.iter().find(|path| is_catalog(&prefix, path)) {
+            return Err(failure(
+                path,
+                "",
+                anyhow!("{path} must be a regular file, not a symlink or another special entry"),
+            ));
+        }
         // The revision's files are sorted, so the catalogs' directory's are together.
         let start = revision.files.partition_point(|path| path.as_str() < prefix.as_str());
         let mut files: Vec<(String, String)> = Vec::new();
@@ -93,6 +101,13 @@ impl Runner {
                     path,
                     "",
                     anyhow!("{path} isn't named after a BCP 47 locale tag: a catalog is <locale>.json, such as fr.json or pt-BR.json"),
+                ));
+            }
+            if let Some(preferred) = artifact::preferred_locale(locale) {
+                return Err(failure(
+                    path,
+                    "",
+                    anyhow!("{path} is named by a deprecated language code: use {preferred}.json"),
                 ));
             }
             if let Some((other, _)) = files.iter().find(|(_, known)| known.eq_ignore_ascii_case(locale)) {

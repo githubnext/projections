@@ -425,7 +425,7 @@ kind's `noun` and each field's `phrase`) are in its source language in
 `projection.json`. Viewers who read another language get them from the
 definition's catalogs: one file per language in its folder's `messages`
 directory, named after the language's BCP 47 locale tag (`messages/es.json`,
-`messages/pt-BR.json`), as
+`messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`), as
 [decision 0115](../../.decisions/0115-definition-catalogs-are-files-beside-it.md)
 settles. `projection.json` doesn't change, a flat-layout definition has no
 catalogs, and a viewer reads the definition's own text wherever a catalog lacks
@@ -466,11 +466,14 @@ projection's views alone (in MessageFormat 2):
 The CLI reads the catalogs with the definition, without following a symlink, and
 checks them against it: a pointer to text the definition doesn't have, a noun
 without `other`, text where a noun is expected (or a noun where text is), a file
-not named after a locale tag, two files of one locale and a symlinked file or
-`messages` directory each make the definition [invalid](#invalid-definitions),
-reported with the catalog's file, line and pointer. Each extraction records the
-catalogs in its provenance (`provenance.definitionCatalogs`, by locale), and
-hosts word the projection from the after extraction's, as they take its
-`presentation`. Like `presentation`, catalogs are outside the definition digest:
-words never keep two extractions from being compared, and a reused extraction
-records the current definition's catalogs.
+not named after a locale tag `Intl.Locale` takes, a file named by a deprecated
+language code (`iw.json`, reported with the tag to use instead, `he.json`), two
+files of one locale and a symlinked file or `messages` directory (or, where Git
+lists a symlink as a special entry, as on Windows, that entry) each make the
+definition [invalid](#invalid-definitions), reported with the catalog's file,
+line and pointer. Each extraction records the catalogs in its provenance
+(`provenance.definitionCatalogs`, by locale), and hosts word the projection from
+the after extraction's, as they take its `presentation`. Like `presentation`,
+catalogs are outside the definition digest: words never keep two extractions
+from being compared, and a reused extraction records the current definition's
+catalogs.

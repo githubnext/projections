@@ -39,10 +39,10 @@ projection whose name another one had before the pull request renamed it, so it
 never replaces that one's artifact. A name over GitHub's 231-character limit has
 its title shortened.
 
-The artifact is the Projections viewer, in GitHub's look, light or dark with the
-reader's system, with the selected item's details docked beside the view. It's
-drawn with the same renderer as the comment's images: the repository's custom
-renderer as the base branch's push run packaged it, when that run had
+The artifact is the Projections viewer, in GitHub's theme, light or dark with
+the reader's system, with the selected item's details docked beside the view.
+It's drawn with the same renderer as the comment's images: the repository's
+custom renderer as the base branch's push run packaged it, when that run had
 `trust: true`, and the built-in renderer for the schema otherwise. Its Renderer
 menu names the renderer that drew and switches to the built-in one, and **About
 this projection** says a custom one is this repository's renderer as merged on

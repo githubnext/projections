@@ -47,7 +47,7 @@ export function checkIndex(index) {
   const fail = why => {
     throw new Error(`The comparison index is invalid: ${why}`)
   }
-  if (index?.format !== 'projections.pull-request-comparison' || index.version !== 0) fail('wrong format')
+  if (index?.format !== 'projections.pull-request-comparison' || index.version !== 1) fail('wrong format')
   if (!/^[\w.-]+\/[\w.-]+$/u.test(index.repository ?? '')) fail('no repository')
   if (!Number.isSafeInteger(index.number) || index.number < 1) fail('no pull request number')
   if (!commitSha.test(index.head?.revision ?? '') || !commitSha.test(index.head?.head ?? '')) fail('no head')

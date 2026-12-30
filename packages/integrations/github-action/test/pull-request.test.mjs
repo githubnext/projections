@@ -1280,7 +1280,7 @@ test("the comment command takes a stacked comparison from the run below's comple
       const comparisonDirectory = mkdtempSync(path.join(directory, 'comparison-'))
       const index = {
         format: 'projections.pull-request-comparison',
-        version: 0,
+        version: 1,
         repository,
         number: 4,
         head: {revision: stack.upperMerge, head: stack.upper, run: 200},
@@ -1422,7 +1422,7 @@ test('each projection is compared, drawn at the head or only reported, by what b
 
 const comparison = (projections, extra = {}) => ({
   format: 'projections.pull-request-comparison',
-  version: 0,
+  version: 1,
   repository,
   number: 4,
   base: {revision: sha('a'), ref: 'main', run: 10, cli: 'v0.4.0'},
@@ -1432,7 +1432,7 @@ const comparison = (projections, extra = {}) => ({
   projections,
   ...extra,
 })
-const image = (id, theme) => ({theme, path: `${id}.${theme}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
+const image = (id, colorMode) => ({colorMode, path: `${id}.${colorMode}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
 
 const stableProjection = {id: 'stable', status: 'unchanged', notable: false}
 
@@ -1497,7 +1497,7 @@ test('from the manifests to the comment: a base that failed or a head that misse
   assert.ok(comparisonComment(withheld).includes('| `stacked` | not produced at the head |'))
 })
 
-test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {
+test('the comment shows each changed projection, color-mode-aware, with its changes, and escapes repository text', () => {
   const index = checkIndex(
     comparison([
       {
@@ -1571,17 +1571,17 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   // A URL but no viewers (the comparison exported none) links nothing.
   assert.equal(comparisonComment(index, {images, htmlArtifactUrl: 'https://viewers'}), comparisonComment(index, {images}))
   // With apng, a changed projection's published animations show in place of its stills, linked to the still, and a
-  // reader who prefers reduced motion sees the light still, by a source whose query names no colour scheme (which
-  // GitHub would rewrite by the site's theme); one without them (unpublished, or not recorded) shows its stills as it did.
+  // reader who prefers reduced motion sees the light still, by a source whose query names no color scheme (which
+  // GitHub would rewrite by the site's color mode); one without them (unpublished, or not recorded) shows its stills as it did.
   const animated = checkIndex({
     ...index,
     projections: index.projections.map(projection =>
       projection.id === 'teams'
         ? {
             ...projection,
-            animations: ['light', 'dark'].map(theme => ({
-              theme,
-              path: `teams.${theme}.animated.png`,
+            animations: ['light', 'dark'].map(colorMode => ({
+              colorMode,
+              path: `teams.${colorMode}.animated.png`,
               sha256: sha('f').slice(0, 32).repeat(2),
             })),
           }
@@ -1603,7 +1603,7 @@ test('the comment shows each changed projection, theme-aware, with its changes, 
   // services has no animation: its stills, as before.
   assert.match(playing, /srcset="[^"]+services\.dark\.png"><img src="[^"]+services\.light\.png"/u)
   assert.equal(comparisonComment(animated, {images}), comparisonComment(index, {images}))
-  // Only one theme's animation published: the stills, so neither theme's readers see the other's.
+  // Only one color mode's animation published: the stills, so neither color mode's readers see the other's.
   const {'teams.dark.animated.png': _dark, ...lightOnly} = animationUrls
   assert.equal(comparisonComment(animated, {images: lightOnly}), comparisonComment(index, {images}))
   // Too long: change lists go first, then whole projections, with a note.
@@ -1630,7 +1630,7 @@ test('nothing changed deletes the comment; a base not projected yet says so; ske
   assert.match(skew, /changes no projection/u)
   assert.throws(() => checkIndex(comparison([{id: '../x', status: 'changed'}])), /projection ID/u)
   assert.throws(
-    () => checkIndex(comparison([{id: 'x', status: 'changed', images: [{theme: 'light', path: '../x.png', sha256: sha('f')}]}])),
+    () => checkIndex(comparison([{id: 'x', status: 'changed', images: [{colorMode: 'light', path: '../x.png', sha256: sha('f')}]}])),
     /invalid image/u,
   )
   assert.throws(() => checkIndex({...comparison([]), number: 0}), /pull request number/u)
@@ -1723,7 +1723,7 @@ test('the images step adds images only to the comment its own comparison wrote, 
       const run = compared[number]
       const index = {
         format: 'projections.pull-request-comparison',
-        version: 0,
+        version: 1,
         repository,
         number,
         head: {revision: stack.pulls[number].merge_commit_sha, head: run.head_sha, run: run.id},
@@ -2097,9 +2097,9 @@ if (args[0] === 'compare') {
 }
 process.stdout.write(process.env.STAND_IN_TEXT ?? 'x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
-// STAND_IN_THEMES: one refuses two themes as a CLI from before them does, and --color-mode, which came later;
+// STAND_IN_COLOR_MODES: one refuses two color modes as a CLI from before them does, and --color-mode, which came later;
 // STAND_IN_COLOR_MODE: old refuses --color-mode alone, as a CLI that named it --theme does.
-if (args.includes('--color-mode') && (process.env.STAND_IN_COLOR_MODE === 'old' || process.env.STAND_IN_THEMES === 'one')) {
+if (args.includes('--color-mode') && (process.env.STAND_IN_COLOR_MODE === 'old' || process.env.STAND_IN_COLOR_MODES === 'one')) {
   process.stderr.write("error: unexpected argument '--color-mode' found\\n")
   process.exit(2)
 }
@@ -2110,9 +2110,9 @@ if (imageTheme !== undefined && process.env.STAND_IN_IMAGE_THEMES === 'old') {
   process.exit(2)
 }
 const modes = ['--color-mode', '--theme'].find(option => args.includes(option))
-const themes = modes ? args[args.indexOf(modes) + 1].split(',') : ['light']
-if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
-  process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
+const colorModes = modes ? args[args.indexOf(modes) + 1].split(',') : ['light']
+if (colorModes.length > 1 && process.env.STAND_IN_COLOR_MODES === 'one') {
+  process.stderr.write("error: invalid value '" + colorModes.join(',') + "' for '--theme <THEME>'\\n")
   process.exit(2)
 }
 // STAND_IN_RENDERER: old refuses --renderer-bundle as a CLI from before it does.
@@ -2121,31 +2121,31 @@ if (args.includes('--renderer-bundle') && process.env.STAND_IN_RENDERER === 'old
   process.exit(2)
 }
 if (args.includes('--png')) {
-  // With more than one theme, the CLI writes each theme's image beside --png, the theme before its extension.
+  // With more than one color mode, the CLI writes each color mode's image beside --png, the color mode before its extension.
   const png = args[args.indexOf('--png') + 1]
-  const files = themes.length > 1 ? themes.map(theme => png.replace(/\\.png$/u, '.' + theme + '.png')) : [png]
+  const files = colorModes.length > 1 ? colorModes.map(colorMode => png.replace(/\\.png$/u, '.' + colorMode + '.png')) : [png]
   for (const file of files) writeFileSync(file, Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1'))
 }
 if (args.includes('--apng')) {
-  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; one-theme refuses two themes for it as a CLI from
-  // before recording both in one run does; fail-<theme> fails recording that theme.
+  // STAND_IN_APNG: old refuses --apng as a CLI from before it does; one-color-mode refuses two color modes for it as a CLI from
+  // before recording both in one run does; fail-<color mode> fails recording that color mode.
   if (process.env.STAND_IN_APNG === 'old') {
     process.stderr.write("error: unexpected argument '--apng' found\\n")
     process.exit(2)
   }
-  if (process.env.STAND_IN_APNG === 'one-theme' && themes.length > 1) {
+  if (process.env.STAND_IN_APNG === 'one-color-mode' && colorModes.length > 1) {
     process.stderr.write('projections: --frames and --apng draw one --theme\\n')
     process.exit(1)
   }
-  if (themes.some(theme => process.env.STAND_IN_APNG === 'fail-' + theme)) {
+  if (colorModes.some(colorMode => process.env.STAND_IN_APNG === 'fail-' + colorMode)) {
     process.stderr.write('projections: The renderer did not finish painting\\n')
     process.exit(1)
   }
   const bytes = Buffer.alloc(Number(process.env.STAND_IN_APNG_BYTES || 16))
   Buffer.from('\\x89PNG\\r\\n\\x1a\\n', 'latin1').copy(bytes)
-  // With more than one theme, the CLI writes each theme's recording beside --apng, the theme before its extension.
+  // With more than one color mode, the CLI writes each color mode's recording beside --apng, the color mode before its extension.
   const apng = args[args.indexOf('--apng') + 1]
-  const files = themes.length > 1 ? themes.map(theme => apng.replace(/\\.png$/u, '.' + theme + '.png')) : [apng]
+  const files = colorModes.length > 1 ? colorModes.map(colorMode => apng.replace(/\\.png$/u, '.' + colorMode + '.png')) : [apng]
   for (const file of files) writeFileSync(file, bytes)
 }
 if (args.includes('--html') && process.env.STAND_IN_HTML === 'fail') {
@@ -2256,13 +2256,13 @@ test(
       index.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
-    // Both themes from one layout, in one run of the CLI.
+    // Both color modes from one layout, in one run of the CLI.
     assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
-    // A CLI from before that draws each theme on its own, as it did.
+    // A CLI from before that draws each color mode on its own, as it did.
     const older = await script('pull-request/render.mjs', {
       PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'older'), [['teams', document]], 1),
       RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
-      STAND_IN_THEMES: 'one',
+      STAND_IN_COLOR_MODES: 'one',
     })
     assert.equal(older.status, 0, older.stderr)
     assert.match(older.stdout, /--theme light\n.*--theme dark\n/su)
@@ -2273,7 +2273,7 @@ test(
       ['teams.light.png', 'teams.dark.png'],
     )
     assert.deepEqual(olderIndex.projections[0].notes ?? [], index.projections[0].notes ?? [])
-    // A CLI from before --color-mode draws both themes in one run of --theme light,dark, as it named them.
+    // A CLI from before --color-mode draws both color modes in one run of --theme light,dark, as it named them.
     const named = await script('pull-request/render.mjs', {
       PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'named'), [['teams', document]], 1),
       RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
@@ -2507,7 +2507,7 @@ test(
     assert.doesNotMatch(read(off, snapshotIndex), /animat/u)
     assert.deepEqual(off.outputs, {...unset.outputs, directory: off.outputs.directory, 'html-directory': off.outputs['html-directory']})
 
-    // On: the changed projection's playback, both themes in one run, capped at max-width as its images are.
+    // On: the changed projection's playback, both color modes in one run, capped at max-width as its images are.
     const on = await render('on', {INPUT_APNG: 'true', INPUT_MAX_WIDTH: '1600'})
     assert.equal(on.status, 0, on.stderr)
     assert.equal(on.stdout.match(/ --apng /gu).length, 1)
@@ -2519,10 +2519,10 @@ test(
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
     const index = JSON.parse(read(on, comparisonIndex))
     const teams = index.projections.find(projection => projection.id === 'teams')
-    const animation = theme => ({
-      theme,
-      path: `teams.${theme}.animated.png`,
-      sha256: sha256(readFileSync(path.join(on.outputs.directory, `teams.${theme}.animated.png`))),
+    const animation = colorMode => ({
+      colorMode,
+      path: `teams.${colorMode}.animated.png`,
+      sha256: sha256(readFileSync(path.join(on.outputs.directory, `teams.${colorMode}.animated.png`))),
     })
     assert.deepEqual(teams.animations, [animation('light'), animation('dark')])
     assert.equal(index.projections.find(projection => projection.id === 'services').animations, undefined)
@@ -2539,7 +2539,7 @@ test(
     const snapshots = JSON.parse(read(on, snapshotIndex))
     assert.deepEqual(
       snapshots.snapshots.filter(snapshot => snapshot.animated),
-      ['light', 'dark'].map(theme => ({id: 'teams', ...animation(theme), animated: true})),
+      ['light', 'dark'].map(colorMode => ({id: 'teams', ...animation(colorMode), animated: true})),
     )
     const check = listed =>
       checkSnapshots(
@@ -2599,22 +2599,25 @@ test(
       assert.equal(projection.animations?.length, 2, `${id}: ${JSON.stringify(projection.notes)}`)
       for (const still of projection.images) assert.ok(files(collide).includes(still.path), still.path)
     }
-    // A CLI that records one theme a run records each on its own, under the same names.
-    const oneTheme = await render('one-theme', {INPUT_APNG: 'true', STAND_IN_APNG: 'one-theme'})
-    assert.equal(oneTheme.status, 0, oneTheme.stderr)
-    for (const theme of ['light', 'dark']) {
+    // A CLI that records one color mode a run records each on its own, under the same names.
+    const oneColorMode = await render('one-color-mode', {INPUT_APNG: 'true', STAND_IN_APNG: 'one-color-mode'})
+    assert.equal(oneColorMode.status, 0, oneColorMode.stderr)
+    for (const colorMode of ['light', 'dark']) {
       assert.match(
-        oneTheme.stdout,
-        new RegExp(`^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --color-mode ${theme}$`, 'mu'),
+        oneColorMode.stdout,
+        new RegExp(
+          `^projections show --from \\S+teams\\.json --apng \\S+teams\\.${colorMode}\\.animated\\.png --color-mode ${colorMode}$`,
+          'mu',
+        ),
       )
     }
-    assert.match(oneTheme.stdout, /^This CLI records one theme a run, so each theme is recorded on its own$/mu)
-    const oneThemeTeams = JSON.parse(read(oneTheme, comparisonIndex)).projections.find(projection => projection.id === 'teams')
+    assert.match(oneColorMode.stdout, /^This CLI records one color mode a run, so each color mode is recorded on its own$/mu)
+    const oneColorModeTeams = JSON.parse(read(oneColorMode, comparisonIndex)).projections.find(projection => projection.id === 'teams')
     assert.deepEqual(
-      oneThemeTeams.animations.map(recorded => recorded.path),
+      oneColorModeTeams.animations.map(recorded => recorded.path),
       ['teams.light.animated.png', 'teams.dark.animated.png'],
     )
-    // A theme that fails records neither: both themes' readers see the stills, with a note why.
+    // A color mode that fails records neither: both color modes' readers see the stills, with a note why.
     const failed = await render('failed', {INPUT_APNG: 'true', STAND_IN_APNG: 'fail-dark'})
     assert.equal(failed.status, 0, failed.stderr)
     assert.match(
@@ -2634,16 +2637,16 @@ test(
     assert.ok(!JSON.parse(read(large, snapshotIndex)).snapshots.some(snapshot => snapshot.animated))
     // Past the run's recording time, no recording starts: the projection stays still, saying why.
     const notes = []
-    const late = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const late = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const show = () => assert.fail('no recording starts')
     assert.deepEqual(await animateProjection(directory, late, show, {notes, failure: String, spent: maxAnimationSeconds}), {seconds: 0})
     assert.equal(late.animations, undefined)
     assert.deepEqual(notes, ['Not animated: the comparison spent its 15 minutes of recording on earlier projections.'])
-    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither theme is kept. Its
+    // One still recording when that time runs out is stopped, as the CLI is at its timeout: neither color mode is kept. Its
     // run says the timeout stopped it, which is what counts, even before the clock reaches the deadline (a timer can
     // fire a little early): the stand-in returns at once, a minute ahead of it.
     const overrunNotes = []
-    const overrun = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const overrun = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const timeouts = []
     const stopped = async (drawing, {timeout}) => {
       timeouts.push(timeout)
@@ -2658,7 +2661,7 @@ test(
     ])
     // Several still to record share what is left equally, this one included: the first can't spend the others' time.
     const shared = []
-    const sharing = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const sharing = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const timed = async (drawing, {timeout}) => {
       shared.push(timeout)
       return {status: null, signal: 'SIGTERM', timedOut: true, stdout: '', stderr: ''}
@@ -2668,7 +2671,7 @@ test(
     assert.ok(shared[0] > 149_000 && shared[0] <= 150_000, `timeout ${shared[0]}`)
     // One stopped by anything else says so, in words: never the run's result itself.
     const killedNotes = []
-    const killed = {id: 'teams', status: 'changed', images: [{theme: 'light'}]}
+    const killed = {id: 'teams', status: 'changed', images: [{colorMode: 'light'}]}
     const signalled = async () => ({status: null, signal: 'SIGKILL', timedOut: false, stdout: '', stderr: ''})
     await animateProjection(directory, killed, signalled, {notes: killedNotes, failure: cliFailure, spent: maxAnimationSeconds - 60})
     assert.equal(killed.animations, undefined)
@@ -3060,7 +3063,7 @@ test('end to end: compare joins a pull request run with its base run and draws w
       assert.equal(sha256(bytes), file.sha256)
     }
   }
-  // With apng, the real CLI's playback of what changed: an animated PNG (its acTL chunk) a theme, and only teams's.
+  // With apng, the real CLI's playback of what changed: an animated PNG (its acTL chunk) a color mode, and only teams's.
   assert.ok(byId.teams.animations, `teams wasn't animated: ${JSON.stringify(byId.teams.notes)}\n${rendered.stdout}`)
   assert.deepEqual(
     byId.teams.animations.map(file => file.path),

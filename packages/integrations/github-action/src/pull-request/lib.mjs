@@ -102,8 +102,8 @@ export const maxImageBytes = 10 * 1024 * 1024
  * after it, so the comparison finishes with its stills well within the pull request workflow's 30-minute compare job.
  */
 export const maxAnimationSeconds = 15 * 60
-/** The themes each changed projection is drawn in, the comment showing the reader's. */
-export const themes = ['light', 'dark']
+/** The color modes each changed projection is drawn in, the comment showing the reader's. */
+export const colorModes = ['light', 'dark']
 
 const artifactVersions = new Set(artifactContract.versions)
 
@@ -294,10 +294,11 @@ export {animationName} from '../lib.mjs'
 
 /**
  * Whether `files` (a projection's images, or its animations with apng) are absent, or a list whose every entry names a
- * theme, its file at `name` and a SHA-256.
+ * color mode, its file at `name` and a SHA-256.
  */
 export function listsImages(id, files, name) {
-  const valid = file => themes.includes(file?.theme) && file.path === name(id, file.theme) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
+  const valid = file =>
+    colorModes.includes(file?.colorMode) && file.path === name(id, file.colorMode) && /^[0-9a-f]{64}$/u.test(file.sha256 ?? '')
   return files === undefined || (Array.isArray(files) && files.every(valid))
 }
 

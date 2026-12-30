@@ -82,6 +82,10 @@ export const buildProblemLimit = 8
 export const testFailureLimit = 8
 /** Lines of output shown for a failed install step, build or test run that no problem could be parsed from. */
 export const failedStepTailLines = 15
+/** Lines before a crash a failed test run shows with its backtrace: what was running when it crashed. */
+export const crashContextLines = 8
+/** The most lines of a crash's backtrace a failed test run shows: its reason and the crashed thread's frames. */
+export const crashBacktraceLines = 60
 /** Workspaces whose tests a passing check, build or `affected` suggests running next. */
 export const suggestedTestCommands = 3
 /** Commands a failed `tools check` lists under `next`. */

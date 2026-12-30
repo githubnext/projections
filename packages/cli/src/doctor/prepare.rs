@@ -11,7 +11,7 @@ pub(super) fn item(definition: &Value, steps: &[Step]) -> Option<Value> {
     if steps.is_empty() && !named {
         return None;
     }
-    let builtin = definition["extractor"].as_str();
+    let builtin = crate::extractors::builtin(definition);
     if builtin.is_some_and(|id| crate::extractors::reads_files_only(id, &definition["inputs"])) {
         return None;
     }

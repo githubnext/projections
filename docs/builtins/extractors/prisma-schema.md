@@ -16,7 +16,7 @@ changed.
 > its `snapshot` input, explore's proposals and its IDs for a Prisma 8
 > contract's late-bound `unbound` namespace (which, until then, the package
 > identifies differently:
-> [#2053](https://github.com/githubnext/projections/issues/2053)), and is then
+> [#2057](https://github.com/githubnext/projections/issues/2057)), and is then
 > removed with its Rust library.
 
 <!-- generated: facts -->

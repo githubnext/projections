@@ -578,7 +578,7 @@ it goes.
   deprecated, and removed once the package ships and covers the built-in's
   `snapshot` input, explore's proposals and its IDs for a contract's late-bound
   `unbound` namespace
-  ([#2053](https://github.com/githubnext/projections/issues/2053)): two readers
+  ([#2057](https://github.com/githubnext/projections/issues/2057)): two readers
   kept in step would drift, and a Prisma team writes its stages in TypeScript.
 - **Drizzle** landed bundled
   ([#1280](https://github.com/githubnext/projections/pull/1280)) and moves out
@@ -1824,7 +1824,7 @@ It comes after phase 1, beside Java:
   built-in's IDs. The built-in and its Rust library are deprecated, and removed
   once the package ships and covers the built-in's `snapshot` input, explore's
   proposals and its IDs for a contract's late-bound `unbound` namespace
-  ([#2053](https://github.com/githubnext/projections/issues/2053),
+  ([#2057](https://github.com/githubnext/projections/issues/2057),
   [0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
 - Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
   bundled, and moves out to TypeScript the same way, in a release of its own

@@ -70,7 +70,7 @@ links:
   - "https://github.com/githubnext/projections/pull/1312"
   - "https://github.com/githubnext/projections/pull/1794"
   - "https://github.com/githubnext/projections/pull/2048"
-  - "https://github.com/githubnext/projections/issues/2053"
+  - "https://github.com/githubnext/projections/issues/2057"
   - "https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md"
 ---
 
@@ -125,7 +125,7 @@ over.
   late-bound namespace (`unbound`) included. Until then, a project whose
   contract uses that namespace gets other IDs from the package. Its Rust library
   is removed with it. The deprecation has a tracking issue for the removal
-  ([#2053](https://github.com/githubnext/projections/issues/2053),
+  ([#2057](https://github.com/githubnext/projections/issues/2057),
   [0048](0048-deprecation-optional-before-1-0.md)).
 - A project that moves its definition from the built-in to the package, or from
   Prisma 7 to Prisma 8, keeps its items' IDs. The package identifies a Prisma 8

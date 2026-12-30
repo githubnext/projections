@@ -12,7 +12,7 @@ description: A Prisma data model as a database schema (database/v0)
 > are removed once the package ships and covers `inputs.snapshot`, explore's
 > proposals and this built-in's IDs for a Prisma 8 contract's late-bound
 > `unbound` namespace, which the package doesn't yet read as the default schema
-> ([#2053](https://github.com/githubnext/projections/issues/2053)).
+> ([#2057](https://github.com/githubnext/projections/issues/2057)).
 
 `prisma-schema` describes a Prisma data model as `table`, `view`, `column`,
 `constraint` and `enum` entities. `contains`, `constrains`, `references`,

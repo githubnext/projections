@@ -30,7 +30,7 @@ the built-in `prisma-schema` is deprecated in favor of it, and gives the same
 IDs, so a project that moves from the built-in keeps its items' history. One
 exception remains: a PostgreSQL contract's late-bound namespace (`unbound`),
 which the built-in reads as the default schema and this package doesn't yet
-([#2053](https://github.com/githubnext/projections/issues/2053)).
+([#2057](https://github.com/githubnext/projections/issues/2057)).
 
 ## Use it
 

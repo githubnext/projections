@@ -55,7 +55,7 @@ mod workflow;
 pub use capabilities::{Capabilities, permissions};
 pub use diagnostics::{Diagnostics, diagnostics};
 pub use document::{Document, normalize, split};
-pub use entity::group_entity;
+pub use entity::{group_entity, members};
 pub use fields::unrecognized as unrecognized_fields;
 pub use fields::{connected as connector_outputs, default_max, known, migrate, release, source as gh_aw_source};
 pub use groups::{Groups, groups as read_groups};
@@ -232,7 +232,12 @@ impl<'c> Workflows<'c> {
         metadata.insert("engine".into(), json!("gh-aw"));
         metadata.insert("ghAw".into(), fields::source());
         metadata.insert("workflows".into(), json!(self.workflows.len()));
-        metadata.insert("compilers".into(), json!(compilers));
+        // The lock headers are read as literal JSON: a compiler is written as its header has it, never as a number.
+        let compilers = json!(compilers);
+        metadata.insert(
+            "compilers".into(),
+            projections_extractor_sdk::numbers::parse(&compilers.to_string()).unwrap_or(compilers),
+        );
         metadata.insert("limitations".into(), json!(self.limitations));
         let mut extraction = extraction(SCHEMA, self.entities, self.relationships, Some(Value::Object(metadata)));
         extraction["vocabularies"] = json!([VOCABULARY]);

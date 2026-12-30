@@ -78,6 +78,10 @@ def teams(team):
 fn teams() -> Stage {
     Stage::new("acme/teams", |workflows| {
         workflows.entities.retain(|entity| entity["id"] != TRIAGE);
+        // The extraction counts the workflows it draws.
+        workflows
+            .workflows
+            .retain(|workflow| format!("workflow:{}", workflow.path) != TRIAGE);
         workflows.relationships.retain(|r| r["from"] != TRIAGE && r["to"] != TRIAGE);
         for entity in workflows.entities.iter_mut().filter(|entity| entity["kind"] == "workflow") {
             entity["data"]["team"] = json!("platform");
@@ -123,6 +127,37 @@ def rewrite(context):
 }
 
 #[test]
+fn what_a_script_removes_leaves_the_groups_and_the_count() {
+    let removed = |condition: &str| {
+        scripted(&format!(
+            r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/remove", remove))
+
+def remove(context):
+    for workflow in context.entities(kind = "workflow"):
+        if {condition}:
+            context.remove(workflow["id"])
+"#
+        ))
+        .0
+        .unwrap()
+    };
+    let one = removed(r#"workflow["id"] == "workflow:.github/workflows/docs-bot-links.md""#);
+    let group = &items(&one, "entities", "group")[0];
+    let listed = group["data"]["workflows"].as_array().unwrap();
+    assert!(!listed.contains(&json!("docs-bot-links")), "{group}");
+    assert_eq!(listed.len(), 3, "{group}");
+    assert_eq!(one["metadata"]["workflows"], json!(4));
+    let none = removed("True");
+    assert_eq!(items(&none, "entities", "group")[0]["data"]["workflows"], json!([]));
+    assert_eq!(none["metadata"]["workflows"], json!(0));
+    assert_eq!(none["metadata"]["compilers"], json!([]));
+}
+
+#[test]
 fn a_script_groups_the_workflows_its_own_way() {
     let (extraction, _) = scripted(
         r#"load("@projections/agentic", "agentic")
@@ -157,6 +192,7 @@ fn a_lock_s_compiler_version_that_starts_with_the_integer_mark_is_written_as_its
         .unwrap();
     let workflow = items(&extraction, "entities", "workflow")[0];
     assert_eq!(workflow["data"]["lock"]["compiler"], "\u{E000}1", "{workflow}");
+    assert_eq!(extraction["metadata"]["compilers"], json!(["\u{E000}1"]), "{extraction}");
 }
 
 #[test]

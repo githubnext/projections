@@ -36,7 +36,7 @@ pub async fn screenshot(
     );
     let mode = match color_mode {
         Some(color_mode) => color_mode.snapshot(),
-        None if defaults["colorMode"] == "dark" => crate::snapshot::ColorMode::Dark,
+        None if super::view_process::shown_color_mode(&defaults)? == Some("dark") => crate::snapshot::ColorMode::Dark,
         None => crate::snapshot::ColorMode::Light,
     };
     let size = |given: Option<u32>, key: &str, fallback: u32| {

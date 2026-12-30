@@ -5,7 +5,7 @@
 import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {parseColor, type Rgba} from '../color.js'
 import {srgb} from '../app-theme.js'
-import {parseThemeSeed, themeSeedKeys, type ThemeSeed} from '../theme-seed.js'
+import {parseThemeSeed, type ThemeSeed} from '../theme-seed.js'
 import {cssWideKeywords, themeColorFunctions, themeColorKeys, themeColorRefusals} from './constants.js'
 import type {EmbeddingSeed} from './protocol.js'
 
@@ -74,13 +74,13 @@ export function embeddingThemeSeed(
   seed: EmbeddingSeed,
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
-  const resolved: Record<string, Record<string, string>> = {}
+  const resolved: Record<string, Record<string, unknown>> = {}
   for (const [mode, given] of Object.entries(seed)) {
-    const values: Record<string, string> = {}
-    for (const key of themeSeedKeys) {
-      const value = given[key]
+    const values: Record<string, unknown> = {}
+    // Every key is kept, so `parseThemeSeed` refuses one a seed mode doesn't take rather than it being dropped here.
+    for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
       if (value === undefined) continue
-      if (!isColorKey(key)) {
+      if (!isColorKey(key) || typeof value !== 'string') {
         values[key] = value
         continue
       }

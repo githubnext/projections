@@ -12,12 +12,12 @@ export const Sha256Digest = Type.String({pattern: '^sha256:[0-9a-f]{64}$'})
 export const Passed = (description: string) => Type.Unknown({description})
 
 /** A CLI document's kind and version: `format` names it, `version` is its major version (0 unless given). */
-export function Document<F extends string, P extends TProperties>(
+export function Document<F extends string, P extends TProperties, V extends number = 0>(
   format: F,
   properties: P,
-  options: {description: string; version?: number},
+  options: {description: string; version?: V},
 ) {
-  const {version = 0, ...rest} = options
+  const {version = 0 as V, ...rest} = options
   return Closed({format: Type.Literal(format), version: Type.Literal(version), ...properties}, rest)
 }
 

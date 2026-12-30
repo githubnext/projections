@@ -123,7 +123,7 @@ now fails to load and says what replaced it.
   `openapi-spec`, write a Starlark script that composes its pipeline
   ([customize a built-in with a Starlark script](../guides/starlark-scripts.md)).
   It's experimental and runs only with `--trust`
-  ([0100](../../.decisions/0100-how-a-built-in-is-customized.md),
+  ([0117](../../.decisions/0117-conventions-are-code.md),
   [0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
 
 ## Limitations

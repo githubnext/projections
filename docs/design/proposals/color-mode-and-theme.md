@@ -1,11 +1,22 @@
 # Proposal: color modes, themes and theme seeds
 
 Status: **Adopted 2026-12-27
-([0079](../../../.decisions/0079-color-mode-and-theme.md)), not yet
-implemented.** The names and the surface below are decided. The
+([0079](../../../.decisions/0079-color-mode-and-theme.md)) and implemented**, in
+the [order of work](#order-of-work):
+[#1938](https://github.com/githubnext/projections/pull/1938) and
+[#1949](https://github.com/githubnext/projections/pull/1949) (color modes),
+[#1939](https://github.com/githubnext/projections/pull/1939) (the built-in theme
+registry), [#1693](https://github.com/githubnext/projections/pull/1693)
+(`--html --theme`), [#1955](https://github.com/githubnext/projections/pull/1955)
+(themes for images),
+[#1958](https://github.com/githubnext/projections/pull/1958) (the embedding
+bridge's `colors`), [#1963](https://github.com/githubnext/projections/pull/1963)
+(a page's color mode) and
+[#1991](https://github.com/githubnext/projections/pull/1991) (internal names).
+The deprecated `--theme light|dark`, the thumbnail's `theme=` and the bridge's
+`tokens` are removed later
+([#2057](https://github.com/githubnext/projections/issues/2057)). The
 [open questions](#open-questions) don't change any name and remain open.
-[#1693](https://github.com/githubnext/projections/pull/1693)
-(`show|compare --html --theme SEED`) takes these names before it lands.
 
 Projections added the word "theme" before it had all of its theme-like concepts
 in view. Today `--theme` takes color modes on `show` and `compare` and a theme

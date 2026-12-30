@@ -27,25 +27,11 @@ fn message() -> Message {
 }
 
 #[test]
-fn code_is_a_commonmark_code_span_fenced_past_its_backticks() {
-    let span = |text: &str| english("{#code}{$x}{/code}", message().arg("x", text));
-    assert_eq!(span("web"), "`web`");
-    assert_eq!(span("a\\b"), "`a\\b`");
-    assert_eq!(span("a`b"), "``a`b``");
-    assert_eq!(span("a``b`c"), "```a``b`c```");
-    assert_eq!(span("`a"), "`` `a ``");
-    assert_eq!(span("a`"), "`` a` ``");
-    assert_eq!(span(" a "), "`  a  `");
-    assert_eq!(span("  "), "`  `");
-    assert_eq!(span(" a"), "` a`");
-}
-
-#[test]
 fn text_arguments_and_code_markup_read_as_english() {
     let said = message().arg("name", "we`b\\").arg("rule", "r");
     assert_eq!(
         english("{#code}{$name}{/code} is {$name :string} ({$rule}).", said),
-        "``we`b\\`` is we`b\\ (r)."
+        "`we\\`b\\\\` is we`b\\ (r)."
     );
     assert_eq!(english("\\{x\\} \\| \\\\", message()), "{x} | \\");
     // Whitespace around an expression, and before its end, is no part of it.

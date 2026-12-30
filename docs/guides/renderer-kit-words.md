@@ -56,15 +56,15 @@ the items with that literal instead of the language's words, as a path does
 (`{$path :kit:list item=code separator=| → |}`). An identifier inside a message
 is `{#code}…{/code}` markup. The renderer SDK's `formatMessageParts` gives it,
 and each item of an `item=code` list, as a `code` piece, which the kit draws as
-`Code`; `formatMessage` says it as its text, or with `{code: 'markdown'}` as a
-Markdown code span. A replacement that isn't MessageFormat 2, or takes other
-arguments than the English, keeps the English and logs an error;
-`kitMessageProblems` lists them for a renderer's own tests.
-`formatKitMessage(id, args, messages)` formats one outside the kit's components,
-its arguments typed by the ID. An argument that is data (a label, a path) is
-wrapped in Unicode's first-strong isolates (U+2068 and U+2069), so a
-right-to-left label can't reorder the sentence around it; nouns, lists and
-numbers aren't, so a fold's label keeps its length.
+`Code`; `formatMessage` says it as its text, or with `{code: 'prose'}` as a
+prose code span (`codeSpan`), as comparators' messages are written. A
+replacement that isn't MessageFormat 2, or takes other arguments than the
+English, keeps the English and logs an error; `kitMessageProblems` lists them
+for a renderer's own tests. `formatKitMessage(id, args, messages)` formats one
+outside the kit's components, its arguments typed by the ID. An argument that is
+data (a label, a path) is wrapped in Unicode's first-strong isolates (U+2068 and
+U+2069), so a right-to-left label can't reorder the sentence around it; nouns,
+lists and numbers aren't, so a fold's label keeps its length.
 
 Words only assistive technology hears (a graph card's or relationship's
 accessible name, the `was`/`now` around a changed value, `HttpRoute`'s method

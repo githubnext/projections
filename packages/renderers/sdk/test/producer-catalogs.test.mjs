@@ -17,7 +17,7 @@ test("the rules comparator's catalog formats each sample as the comparator's Eng
       Object.keys(args).every(name => known.has(name)),
       `${id} takes ${[...known]}`,
     )
-    // Code as Markdown code spans, as the comparator's English says it.
-    assert.equal(formatMessage(source, 'en', args, {isolate: false, code: 'markdown'}), english, `${id} ${JSON.stringify(args)}`)
+    // Code as prose's code spans, as the comparator's English says it.
+    assert.equal(formatMessage(source, 'en', args, {isolate: false, code: 'prose'}), english, `${id} ${JSON.stringify(args)}`)
   }
 })

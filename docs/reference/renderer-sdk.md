@@ -1374,12 +1374,12 @@ interface MessageFormatting
 ```
 
 How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
-assistive technology), which have no bidirectional reordering to guard against; `code: 'markdown'` for text shown as
-Markdown (a pull request comment).
+assistive technology), which have no bidirectional reordering to guard against; `code: 'prose'` for text shown as
+prose, the inline format comparators' messages are written in (`proseSpans`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `code` | `code?: "markdown" \| "text"` | How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as a Markdown code span, in backticks with each backtick and backslash in it escaped. |
+| `code` | `code?: "prose" \| "text"` | How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as prose's code span (`codeSpan`: in backticks, with each backtick and backslash in it escaped). |
 | `isolate` | `isolate?: boolean` | Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. |
 
 ### `messageFunctions`

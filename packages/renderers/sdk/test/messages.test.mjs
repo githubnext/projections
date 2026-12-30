@@ -171,11 +171,11 @@ test('code markup and a list of code are code pieces, each isolated as data, and
     {type: 'text', value: ' → '},
     {type: 'code', value: '\u2068db\u2069'},
   ])
-  assert.equal(formatMessage(path, 'en', args, {isolate: false, code: 'markdown'}), '``u`i`` reaches `ui` → `api` → `db`')
+  assert.equal(formatMessage(path, 'en', args, {isolate: false, code: 'prose'}), '`u\\`i` reaches `ui` → `api` → `db`')
   // As text, code is its text, as before; a separator joins with its literal, never the language's words.
   assert.equal(formatMessage(path, 'en', args, {isolate: false}), 'u`i reaches ui → api → db')
   assert.equal(
-    formatMessage('{$names :kit:list item=code serial=false}', 'en', {names: ['a', 'b', 'c']}, {code: 'markdown'}),
+    formatMessage('{$names :kit:list item=code serial=false}', 'en', {names: ['a', 'b', 'c']}, {code: 'prose'}),
     '`\u2068a\u2069`, `\u2068b\u2069` and `\u2068c\u2069`',
   )
   // An element among a list of code is itself.

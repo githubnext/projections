@@ -1,25 +1,23 @@
 //! Formatting a parsed message in English: choosing its variant, saying each argument with its function, and drawing
-//! `{#code}` markup as a Markdown code span.
+//! `{#code}` markup as a prose code span.
 
 use super::Arg;
 use super::list::list;
 use super::syntax::{Expression, Function, Part, Source, Variant};
 use std::collections::BTreeMap;
 
-/// Text as a Markdown code span (CommonMark): fenced by one backtick more than its longest run of them, padded with a
-/// space where it starts or ends with a backtick or is wrapped in spaces, and otherwise as written, backslashes too.
+/// Text as a prose code span: in backticks, with each backtick and backslash in it escaped.
 pub(super) fn code_span(text: &str) -> String {
-    let longest = text.split(|character| character != '`').map(str::len).max().unwrap_or(0);
-    let fence = "`".repeat(longest + 1);
-    let padding = if needs_padding(text) { " " } else { "" };
-    format!("{fence}{padding}{text}{padding}{fence}")
-}
-
-/// Whether a code span of `text` needs a space inside each fence, which CommonMark strips: where `text` starts or ends
-/// with a backtick, or starts and ends with a space and isn't only spaces.
-fn needs_padding(text: &str) -> bool {
-    let wrapped_in_spaces = text.starts_with(' ') && text.ends_with(' ') && !text.trim_matches(' ').is_empty();
-    text.starts_with('`') || text.ends_with('`') || wrapped_in_spaces
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('`');
+    for character in text.chars() {
+        if character == '`' || character == '\\' {
+            out.push('\\');
+        }
+        out.push(character);
+    }
+    out.push('`');
+    out
 }
 
 /// `source` in English with `args`.

@@ -2,6 +2,7 @@
 // browsers ship `Intl.MessageFormat`, with the functions of the `kit` namespace (`messageFunctions`). The kit and the
 // host format every message here, so both choose a noun's form, and join a list, the same way.
 import {MessageFormat, parseMessage, validate, type MessagePart} from 'messageformat'
+import {codeSpan} from '@githubnext/projections-schemas'
 import {messageFunctions} from './messages/functions.js'
 import {joinedPieces, markers, type MarkedPiece} from './messages/markup.js'
 import {textOf} from './messages/values.js'
@@ -24,17 +25,17 @@ export type MessagePiece = {type: 'text'; value: string} | {type: 'value'; value
 
 /**
  * How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
- * assistive technology), which have no bidirectional reordering to guard against; `code: 'markdown'` for text shown as
- * Markdown (a pull request comment).
+ * assistive technology), which have no bidirectional reordering to guard against; `code: 'prose'` for text shown as
+ * prose, the inline format comparators' messages are written in (`proseSpans`).
  */
 export interface MessageFormatting {
   /** Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. */
   isolate?: boolean
   /**
-   * How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as a Markdown
-   * code span, as CommonMark writes one: fenced by more backticks than it holds in a row, and otherwise as written.
+   * How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as prose's
+   * code span (`codeSpan`: in backticks, with each backtick and backslash in it escaped).
    */
-  code?: 'text' | 'markdown'
+  code?: 'text' | 'prose'
 }
 
 /** Each message's formatter, by locale, isolation and source: a catalog's messages are few, and each is formatted often. */
@@ -77,32 +78,14 @@ export function formatMessage(
   args: Readonly<Record<string, unknown>> = {},
   formatting: MessageFormatting = {},
 ): string {
-  if (formatting.code === 'markdown') return formatMessageParts(source, locale, args, formatting).map(markdownText).join('')
+  if (formatting.code === 'prose') return formatMessageParts(source, locale, args, formatting).map(proseText).join('')
   const text = formatter(source, locale, formatting).format({...args}, warnOnce(source))
   if (formatting.isolate === false) return unisolated(text)
   else return text
 }
 
-/**
- * Text as a Markdown code span (CommonMark): fenced by one backtick more than its longest run of them, padded with a
- * space where it starts or ends with a backtick or is wrapped in spaces, and otherwise as written, backslashes too.
- */
-function codeSpan(text: string): string {
-  const longest = Math.max(0, ...text.split(/[^\x60]/u).map(run => run.length))
-  const fence = '\x60'.repeat(longest + 1)
-  const padding = codeSpanPadding(text)
-  return `${fence}${padding}${text}${padding}${fence}`
-}
-
-/** The space a code span of `text` needs inside each fence, which CommonMark strips (`codeSpan`). */
-function codeSpanPadding(text: string): string {
-  const wrappedInSpaces = text.startsWith(' ') && text.endsWith(' ') && text.trim().length > 0
-  if (text.startsWith('\x60') || text.endsWith('\x60') || wrappedInSpaces) return ' '
-  else return ''
-}
-
-/** A piece as Markdown: text as itself, code as a code span, a value as its text. */
-function markdownText(piece: MessagePiece): string {
+/** A piece as prose: text as itself, code as a code span, a value as its text. */
+function proseText(piece: MessagePiece): string {
   if (piece.type === 'code') return codeSpan(piece.value)
   else if (piece.type === 'text') return piece.value
   else return textOf(piece.value)

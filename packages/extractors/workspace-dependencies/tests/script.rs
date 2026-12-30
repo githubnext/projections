@@ -176,11 +176,12 @@ def pipeline(options, inputs):
     return workspace.defaults(options).after(workspace.GRAPH, stage("acme/rewrite", rewrite))
 
 def rewrite(context):
-    package = [p for p in context.entities(kind = "package") if "version" in p["data"]][0]
+    # A version the lockfile resolves, not one a workspace member's package.json declares.
+    package = [p for p in context.entities(kind = "external-package") if "version" in p["data"]][0]
     context.value(package["id"], "version", "0")
 "#,
     );
-    assert_eq!(failed.line, Some(9), "{}", failed.message);
+    assert_eq!(failed.line, Some(10), "{}", failed.message);
     assert!(failed.message.contains("drew from"), "{}", failed.message);
 }
 
@@ -205,6 +206,12 @@ def early(context):
     );
     assert_eq!(failed.line, Some(4), "{}", failed.message);
     assert!(failed.message.contains("inputs.root"), "{}", failed.message);
+
+    let failed = first(
+        "load('@projections/workspace', 'workspace')\n\ndef pipeline(options, inputs):\n    return [workspace.workspace(package_manager = 'deno')]\n",
+    );
+    assert_eq!(failed.line, Some(4), "{}", failed.message);
+    assert!(failed.message.contains("npm, pnpm, yarn and bun"), "{}", failed.message);
 }
 
 #[test]

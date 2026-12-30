@@ -2,6 +2,7 @@
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 use projections_extractor_sdk::programs;
 
@@ -81,10 +82,39 @@ fn executable(path: &Path) -> bool {
     metadata.is_file()
 }
 
+/// The directory the command examines (`-C`), which the browser is never found in ([`examining`]).
+static EXAMINED: OnceLock<PathBuf> = OnceLock::new();
+
+/// Records `directory` as the one the command examines (`-C`, which the CLI never changes to): a browser on `PATH` is
+/// never found in its checkout or another checkout of its repository, wherever the CLI runs from.
+pub fn examining(directory: &Path) {
+    let _ = EXAMINED.set(directory.to_path_buf());
+}
+
+/// The checkouts a browser on `PATH` is never found in: the one the CLI runs in (`here`) and the one it examines
+/// (`examined`, `-C`), each only when a `.git` is at or above it, as an extractor keeps out of the checkout it runs in
+/// ([`programs::repository_directories`]). A directory in no checkout (`/`, a home directory) holds no repository, and
+/// excluding it would pass over the machine's browser in it. The search adds each one's other checkouts.
+fn excluded_checkouts(here: Option<&Path>, examined: Option<&Path>) -> Vec<PathBuf> {
+    let in_checkout = |directory: &Path| {
+        directory
+            .ancestors()
+            .any(|above| std::fs::symlink_metadata(above.join(".git")).is_ok())
+    };
+    let mut checkouts: Vec<PathBuf> = Vec::new();
+    for directory in [here, examined].into_iter().flatten().filter(|directory| in_checkout(directory)) {
+        let checkout = programs::enclosing_checkout(directory);
+        if !checkouts.contains(&checkout) {
+            checkouts.push(checkout);
+        }
+    }
+    checkouts
+}
+
 /// The first of [`PATH_NAMES`] in the directories of `path`, in their order, as the runner finds a program it starts
 /// without `--trust` ([`programs::search`]): only in absolute directories (never a relative or empty one, which names
-/// wherever the CLI runs), by its absolute path, and never in, or linking into, one of `excluded` (the checkout the CLI
-/// runs in) or another checkout of its repository, so the repository being shown can't choose the browser that renders
+/// wherever the CLI runs), by its absolute path, and never in, or linking into, one of `excluded` (the checkouts the CLI
+/// runs in and examines, [`excluded_checkouts`]) or another checkout of their repository, so the repository being shown can't choose the browser that renders
 /// it.
 fn on_path(path: &OsStr, excluded: &[&Path]) -> Option<PathBuf> {
     programs::kept_directories(path, excluded, cfg!(windows))
@@ -94,8 +124,8 @@ fn on_path(path: &OsStr, excluded: &[&Path]) -> Option<PathBuf> {
 }
 
 /// Finds the browser: `explicit` (`--browser`), else `PROJECTIONS_BROWSER`,
-/// else Chrome, Chromium or Edge on `PATH`, outside the checkout the CLI runs in ([`on_path`]), or in a standard install
-/// location.
+/// else Chrome, Chromium or Edge on `PATH`, outside the checkouts the CLI runs in and examines ([`on_path`]), or in a
+/// standard install location.
 pub fn find(explicit: Option<&Path>) -> Result<PathBuf> {
     if let Some(path) = explicit {
         ensure!(executable(path), "--browser {} is not an executable file", path.display());
@@ -111,12 +141,8 @@ pub fn find(explicit: Option<&Path>) -> Result<PathBuf> {
         return Ok(path);
     }
     if let Some(path) = std::env::var_os("PATH") {
-        let here: Vec<PathBuf> = std::env::current_dir()
-            .ok()
-            .map(|directory| programs::enclosing_checkout(&directory))
-            .into_iter()
-            .collect();
-        let excluded: Vec<&Path> = here.iter().map(PathBuf::as_path).collect();
+        let checkouts = excluded_checkouts(std::env::current_dir().ok().as_deref(), EXAMINED.get().map(PathBuf::as_path));
+        let excluded: Vec<&Path> = checkouts.iter().map(PathBuf::as_path).collect();
         if let Some(found) = on_path(&path, &excluded) {
             return Ok(found);
         }
@@ -131,7 +157,7 @@ pub fn find(explicit: Option<&Path>) -> Result<PathBuf> {
 
 #[cfg(all(test, unix))]
 mod tests {
-    use super::on_path;
+    use super::{excluded_checkouts, on_path};
     use std::fs;
     use std::os::unix::fs::PermissionsExt;
     use std::path::Path;
@@ -145,14 +171,19 @@ mod tests {
         file
     }
 
+    /// A directory Git takes for a checkout's top.
+    fn checkout_in(checkout: &Path) {
+        fs::create_dir_all(checkout.join(".git").join("objects")).unwrap();
+        fs::create_dir_all(checkout.join(".git").join("refs")).unwrap();
+        fs::write(checkout.join(".git").join("HEAD"), "ref: refs/heads/main\n").unwrap();
+    }
+
     #[test]
     fn a_browser_on_path_is_found_as_the_runner_finds_a_program_never_in_the_checkout() {
         let scratch = tempfile::tempdir().unwrap();
         let base = scratch.path().canonicalize().unwrap();
         let checkout = base.join("checkout");
-        fs::create_dir_all(checkout.join(".git").join("objects")).unwrap();
-        fs::create_dir_all(checkout.join(".git").join("refs")).unwrap();
-        fs::write(checkout.join(".git").join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        checkout_in(&checkout);
         browser(&checkout.join("bin"));
         let machine = browser(&base.join("machine"));
         // A link outside the checkout to the checkout's browser.
@@ -171,5 +202,42 @@ mod tests {
         assert_eq!(on_path(&path, &excluded), Some(machine));
         let only = std::env::join_paths([checkout.join("bin"), base.join("linked"), "bin".into()]).unwrap();
         assert_eq!(on_path(&only, &excluded), None);
+    }
+
+    // `-C` names the repository examined, which the CLI never changes to: run from elsewhere, its checkout is kept out.
+    #[test]
+    fn the_repository_examined_with_dash_c_is_excluded_wherever_the_cli_runs() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let (elsewhere, repository) = (base.join("elsewhere"), base.join("repository"));
+        fs::create_dir_all(&elsewhere).unwrap();
+        checkout_in(&repository);
+        browser(&repository.join("bin"));
+        let machine = browser(&base.join("machine"));
+        let checkouts = excluded_checkouts(Some(&elsewhere), Some(&repository.join("bin")));
+        assert_eq!(checkouts, std::slice::from_ref(&repository));
+        let excluded: Vec<&Path> = checkouts.iter().map(|checkout| checkout.as_path()).collect();
+        let path = std::env::join_paths([repository.join("bin"), base.join("machine")]).unwrap();
+        assert_eq!(on_path(&path, &excluded), Some(machine));
+    }
+
+    // Run from `/` or a home directory, in no checkout, nothing is excluded: a browser in `/usr/bin`, or `~/bin`, is
+    // found.
+    #[test]
+    fn a_directory_in_no_checkout_excludes_nothing() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let home = base.join("home");
+        fs::create_dir_all(&home).unwrap();
+        let machine = browser(&home.join("bin"));
+        let path = std::env::join_paths([home.join("bin")]).unwrap();
+        for (here, examined) in [(Path::new("/"), None), (home.as_path(), Some(home.as_path()))] {
+            let checkouts = excluded_checkouts(Some(here), examined);
+            assert!(checkouts.is_empty(), "{checkouts:?}");
+            let excluded: Vec<&Path> = checkouts.iter().map(|checkout| checkout.as_path()).collect();
+            assert_eq!(on_path(&path, &excluded), Some(machine.clone()));
+        }
+        // Excluding the directory itself, as when it was taken for a checkout, would pass over every one below it.
+        assert_eq!(on_path(&path, &[Path::new("/")]), None);
     }
 }

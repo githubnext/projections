@@ -161,6 +161,11 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
 /// of what the later stages read (its identity, workload scope and resource), so they draw nothing to it.
 fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut Vec<Json>) -> Result<()>) -> Result<()> {
     let model = &mut database.model;
+    let before: BTreeSet<String> = model
+        .entities
+        .iter()
+        .filter_map(|entity| entity["id"].as_str().map(str::to_owned))
+        .collect();
     let hooks: BTreeSet<String> = model.hooks.keys().cloned().collect();
     let subjects: BTreeSet<String> = model.subjects.keys().cloned().collect();
     let mut entities = std::mem::take(&mut model.entities);
@@ -179,9 +184,10 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
             model.entities.push(entity);
         }
     }
-    model.identities.retain(|policy, _| kept.contains(policy));
-    model.scopes.retain(|(policy, _)| kept.contains(policy));
-    model.resources.retain(|policy, _| kept.contains(policy));
+    let removed: BTreeSet<&String> = before.difference(&kept).collect();
+    model.identities.retain(|policy, _| !removed.contains(policy));
+    model.scopes.retain(|(policy, _)| !removed.contains(policy));
+    model.resources.retain(|policy, _| !removed.contains(policy));
     ran
 }
 

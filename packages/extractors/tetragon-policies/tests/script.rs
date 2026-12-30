@@ -125,7 +125,7 @@ fn a_script_composes_the_same_extraction_as_the_same_stage_in_rust() {
 fn a_stage_that_only_reads_leaves_the_extraction_as_the_built_in_draws_it() {
     let (built_in, _) = run_on(true, |cx| extract(cx, defaults));
     let built_in = built_in.unwrap();
-    for after in ["tetragon.POLICIES", "tetragon.WORKLOADS"] {
+    for after in ["tetragon.CRDS", "tetragon.POLICIES", "tetragon.WORKLOADS"] {
         let (read, _) = scripted(&format!(
             r#"load("@projections/tetragon", "tetragon")
 load("@projections/sdk/extractor", "stage")
@@ -134,7 +134,7 @@ def pipeline(options, inputs):
     return tetragon.defaults(options).after({after}, stage("acme/read", read))
 
 def read(context):
-    if not context.entities(kind = "hook") or not context.entities(kind = "subject"):
+    if {after} != tetragon.CRDS and (not context.entities(kind = "hook") or not context.entities(kind = "subject")):
         fail("no hooks or subjects")
 "#
         ));

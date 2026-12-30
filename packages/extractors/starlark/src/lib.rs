@@ -33,7 +33,7 @@ mod values;
 pub use constants::{DERIVED, EVIDENCE_KIND, MAX_CALL_DEPTH, MAX_TICKS, SDK_MODULE};
 pub use convert::{fields_to_starlark, item_to_starlark, literal_to_starlark, parsed, to_data, to_json, to_starlark};
 pub use failure::{Code, failure, located};
-pub use graph::{DrawnValues, GraphContext, GraphHost, GraphRules};
+pub use graph::{DrawnValues, GraphContext, GraphHost, GraphRules, UNNAMESPACED};
 pub use script::{Binding, Composed, Runtime, Script, compose};
 pub use values::{BuiltinStage, builtin_stage, new_pipeline, stage_name};
 // What a binding writes its module and handle with.

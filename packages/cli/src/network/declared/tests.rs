@@ -25,6 +25,29 @@ fn a_live_service_must_be_named_in_the_definition() {
 }
 
 #[test]
+fn offline_refuses_a_scripted_built_in_whose_inputs_run_a_tool_with_no_offline_mode() {
+    let offline = runner(true);
+    let scripted = |builtin: &str, inputs: serde_json::Value| json!({"id": "deps", "extractor": {"builtin": builtin, "script": "deps.star"}, "inputs": inputs});
+    // A restore and a dump-package are refused before either starts; what reads files runs.
+    let error = format!(
+        "{:#}",
+        refuse_offline(&offline, &scripted("nuget-dependencies", json!({}))).unwrap_err()
+    );
+    assert!(error.contains("NuGet feeds"), "{error}");
+    let dump = scripted("swift-package-dependencies", json!({"manifest": "dump-package"}));
+    let error = format!("{:#}", refuse_offline(&offline, &dump).unwrap_err());
+    assert!(error.contains("dump-package"), "{error}");
+    assert!(
+        refuse_offline(
+            &offline,
+            &scripted("nuget-dependencies", json!({"assetsPaths": ["obj/project.assets.json"]}))
+        )
+        .is_ok()
+    );
+    assert!(refuse_offline(&offline, &scripted("swift-package-dependencies", json!({}))).is_ok());
+}
+
+#[test]
 fn offline_refuses_what_has_no_offline_mode_and_runs_the_rest_offline() {
     let restore = json!({"id": "packages", "extractor": "nuget-dependencies", "inputs": {}});
     let cargo = json!({"id": "crates", "extractor": "cargo-dependencies", "inputs": {}});

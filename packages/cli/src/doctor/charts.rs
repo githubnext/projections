@@ -13,7 +13,7 @@ const RENDER_CHARTS: [&str; 2] = ["kubernetes-resources", "tetragon-policies"];
 /// another directory of the repository is built from it). Explore says the same of a chart it proposes, so an
 /// adopted proposal's need isn't said twice.
 pub(super) fn missing(project: &Path, definition: &Value) -> Option<String> {
-    if !RENDER_CHARTS.contains(&definition["extractor"].as_str()?) {
+    if !RENDER_CHARTS.contains(&crate::extractors::builtin(definition)?) {
         return None;
     }
     // A file of rendered manifests is read instead of any chart.
@@ -29,7 +29,7 @@ pub(super) fn missing(project: &Path, definition: &Value) -> Option<String> {
     }
     let needs = chart_needs(&directory);
     // Beside a kustomization, tetragon-policies renders the chart without fetching, so --remote can't help.
-    let fetched = definition["extractor"] != "tetragon-policies" || definition["inputs"]["kustomize"].is_null();
+    let fetched = crate::extractors::builtin(definition) != Some("tetragon-policies") || definition["inputs"]["kustomize"].is_null();
     let advice = if fetched {
         chart_advice(chart, &needs)
     } else {

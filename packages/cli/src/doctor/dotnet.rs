@@ -279,7 +279,7 @@ fn unmet(pin: &Pin, shown: &str, dotnet: &str, host: impl Fn() -> Option<Vec<Str
 /// reads a snapshot or restored assets), or when telling would mean running the checkout's own `dotnet`. An extractor
 /// command that runs `dotnet` may need only its runtime, and doctor already looks for its program.
 pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::extractors::builtin(definition)?;
     if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
         return None;
     }

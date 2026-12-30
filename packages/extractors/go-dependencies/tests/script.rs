@@ -181,7 +181,22 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
+
+    // The fixture's go.mod excludes nothing, and a script can't say it does.
+    let failed = first(
+        r#"load("@projections/go", "go")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return go.defaults(options).after(go.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "project")[0]["id"], "exclude", "golang.org/x/net v0.1.0")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"exclude\" is a value"), "{}", failed.message);
 }
 
 #[test]

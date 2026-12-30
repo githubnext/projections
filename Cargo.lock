@@ -3501,10 +3501,13 @@ dependencies = [
 name = "projections-extractor-xcode-project"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "projections-extractor-swift-support",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 

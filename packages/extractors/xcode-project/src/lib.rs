@@ -36,6 +36,8 @@ mod pins;
 mod pipeline;
 mod plist;
 mod project;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod settings;
 mod sources;
 mod targets;
@@ -164,6 +166,9 @@ impl<'c> Xcode<'c> {
                 data.insert("resolved".into(), json!(by_project));
             }
         }
+        // The projects and pins are read as literal text: what they say is drawn as they say it, never as a number.
+        projections_extractor_sdk::numbers::mark_data(&mut self.graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut self.graph.relationships);
         Ok(())
     }
 

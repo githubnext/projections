@@ -10,7 +10,7 @@ import {
   type ThemeChoice,
   type ThemeChoiceModes,
   type ThemeChoiceResult,
-  type ThemeSeedColors,
+  type ThemeSeedMode,
 } from '@githubnext/projections-host'
 import type {InspectorHost, InspectorHostTheme} from '../host.js'
 
@@ -208,7 +208,7 @@ export interface BundledMode {
   /** Renderer token overrides; none for the page's own theme. */
   tokens?: Tokens
   /** The font families colors from a framing page keep, since the embedding bridge carries none. */
-  families: Pick<ThemeSeedColors, 'sans' | 'mono'>
+  families: Pick<ThemeSeedMode, 'sans' | 'mono'>
 }
 
 /**
@@ -236,7 +236,7 @@ export function bundledTheme(
   const read = (): InspectorHostTheme => {
     const asked = embedder?.get()
     const colorMode: ColorMode = asked?.colorMode ?? pinned ?? (dark.matches ? 'dark' : 'light')
-    const colors: ThemeSeedColors | undefined = asked?.colors && {...own[colorMode]?.families, ...asked.colors}
+    const colors: ThemeSeedMode | undefined = asked?.colors && {...own[colorMode]?.families, ...asked.colors}
     const seeded = colors && themeSeedTokens({[colorMode]: colors}, colorMode)
     const modes: Partial<Record<ColorMode, Tokens>> = seeded ? {...ownTokens, [colorMode]: seeded} : ownTokens
     const tokens = modes[colorMode]

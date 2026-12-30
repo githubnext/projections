@@ -5,7 +5,7 @@
 import type {ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
 import {parseColor, type Rgba} from '../color.js'
 import {srgb} from '../app-theme.js'
-import {parseThemeSeed, type ThemeSeedColors} from '../theme-seed.js'
+import {parseThemeSeed, type ThemeSeedMode} from '../theme-seed.js'
 import {cssWideKeywords, themeColorFunctions, themeColorKeys, themeColorRefusals} from './constants.js'
 import type {EmbeddingThemeColors} from './protocol.js'
 
@@ -20,14 +20,14 @@ export const embeddingThemeTokens = {
   'borderColor-default': 'border',
   'fgColor-accent': 'accent',
   'focus-outlineColor': 'focus',
-} as const satisfies Readonly<Record<string, keyof ThemeSeedColors>>
+} as const satisfies Readonly<Record<string, keyof ThemeSeedMode>>
 
 type ThemeTokenName = keyof typeof embeddingThemeTokens
 
 /** The theme an embedding page asks for: its color mode and, when it sent its background, its colors. */
 export interface EmbeddingTheme {
   colorMode: ColorMode
-  colors?: ThemeSeedColors
+  colors?: ThemeSeedMode
 }
 
 const isThemeToken = (name: string): name is ThemeTokenName => Object.hasOwn(embeddingThemeTokens, name)

@@ -22,10 +22,10 @@ impl ColorMode {
         }
     }
 
-    pub(in crate::commands) fn snapshot(self) -> snapshot::Theme {
+    pub(in crate::commands) fn snapshot(self) -> snapshot::ColorMode {
         match self {
-            ColorMode::Light => snapshot::Theme::Light,
-            ColorMode::Dark => snapshot::Theme::Dark,
+            ColorMode::Light => snapshot::ColorMode::Light,
+            ColorMode::Dark => snapshot::ColorMode::Dark,
         }
     }
 }

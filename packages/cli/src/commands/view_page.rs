@@ -34,10 +34,10 @@ pub async fn screenshot(
         defaults["projection"].is_string(),
         "The viewer shows nothing yet: show the person a projection with projections view show"
     );
-    let theme = match color_mode {
+    let mode = match color_mode {
         Some(color_mode) => color_mode.snapshot(),
-        None if defaults["theme"] == "dark" => crate::snapshot::Theme::Dark,
-        None => crate::snapshot::Theme::Light,
+        None if defaults["theme"] == "dark" => crate::snapshot::ColorMode::Dark,
+        None => crate::snapshot::ColorMode::Light,
     };
     let size = |given: Option<u32>, key: &str, fallback: u32| {
         given.unwrap_or_else(|| defaults[key].as_u64().map_or(fallback, |value| value.clamp(64, 4096) as u32))
@@ -50,7 +50,7 @@ pub async fn screenshot(
     };
     let shot = crate::snapshot::page(crate::snapshot::PageRequest {
         url,
-        theme,
+        color_mode: mode,
         width,
         height,
         browser: crate::browser::find(None)?,
@@ -61,13 +61,13 @@ pub async fn screenshot(
     eprintln!("Wrote {}", out.display());
     let projection = defaults["projection"].as_str().unwrap_or_default();
     if json_output {
-        let result = json!({"format": "projections.screenshot", "version": 0, "page": true, "viewer": name, "projection": projection, "theme": theme.name(), "colorMode": theme.name(),
+        let result = json!({"format": "projections.screenshot", "version": 0, "page": true, "viewer": name, "projection": projection, "theme": mode.name(), "colorMode": mode.name(),
             "width": width, "height": height, "notices": shot.notices, "bytes": shot.png.len()});
         println!("{result}");
     } else {
         println!(
             "Captured the viewer's page showing {projection} ({}, {width}×{height}).",
-            theme.name()
+            mode.name()
         );
         for notice in &shot.notices {
             println!("Note: {notice}");

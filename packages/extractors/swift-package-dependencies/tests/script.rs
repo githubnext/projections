@@ -302,9 +302,9 @@ fn a_rooted_path_fails_at_the_factory_s_line() {
     assert_eq!(failed.line, Some(4), "{}", failed.message);
     assert!(failed.message.contains("inputs.manifestJsonPath"), "{}", failed.message);
     // A path relative to the project may still leave it, into the repository.
+    // The factory takes it, and the pipeline the script returns runs.
     let (result, _) = scripted(
-        "load('@projections/swift', 'swift')\n\ndef pipeline(options, inputs):\n    return [swift.packages(manifest_json_path = '../dump.json')]\n",
+        "load('@projections/swift', 'swift')\n\ndef pipeline(options, inputs):\n    swift.packages(manifest_json_path = '../dump.json')\n    return swift.defaults(options)\n",
     );
-    let error = result.err().map(|error| format!("{error:#}")).unwrap_or_default();
-    assert!(!error.contains("relative to the project, not"), "{error}");
+    result.unwrap();
 }

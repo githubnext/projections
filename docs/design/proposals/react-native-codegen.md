@@ -93,9 +93,10 @@ what would make it worth revisiting.
 - [0052](../../../.decisions/0052-yaml-with-granit-parser.md): a parser is
   pinned exactly, and upgrading it is a pull request of its own that diffs a
   corpus. The grammars follow the same rule.
-- [0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md):
-  reading what a tool already generated is preferred when it's committed.
-  Codegen output usually isn't, which is why
+- [0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md): the
+  Prisma extractor reads the contract Prisma generated when it's committed, and
+  generates it only when asked, with `--trust`. Codegen output usually isn't
+  committed, which is why
   [option 4](#option-4-codegens-outputs-or-running-codegen-behind---trust) isn't
   the default.
 - [0015](../../../.decisions/0015-synthetic-fixtures.md): fixtures are
@@ -534,9 +535,9 @@ native reader; options 1, 2 or 5 are still needed for the central question.
 
 - **Committed**: a library with `codegenConfig.includesGeneratedCode` commits
   its generated code. Reading it is exact and needs nothing, as
-  [0062](../../../.decisions/0062-prisma-8-contract-in-prisma-schema.md) reads
-  Prisma's committed contract. But apps don't commit it, and a committed copy
-  can be stale.
+  `@githubnext/projections-prisma` reads Prisma's committed contract
+  ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). But
+  apps don't commit it, and a committed copy can be stale.
 - **Built**: an app's `pod install` or Gradle build writes it under `ios/build`
   and `android/app/build`, which a definition can declare as
   [build outputs](../../runner/execution.md#build-outputs) when the CI job ran

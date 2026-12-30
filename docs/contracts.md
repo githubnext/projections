@@ -199,7 +199,7 @@ rules shared across all of them.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
 - [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the
-  convention options built-ins share, as data.
+  conventions two built-ins read as data, deprecated in favor of stages.
 - [Saved extractions and CI artifacts](contracts/saved-documents.md) covers
   saved extraction documents and CI artifact manifests.
 - [Comparisons](contracts/comparisons.md) specifies the comparison document, the

@@ -4,6 +4,14 @@ description: A Prisma data model as a database schema (database/v0)
 
 # Prisma schema — `database/v0`
 
+> **Deprecated**
+> ([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
+> Prisma projects are read by
+> [`@githubnext/projections-prisma`](../prisma-typescript/README.md), with this
+> built-in's IDs. This built-in and its [`prisma`](../prisma/README.md) library
+> are removed once the package ships and covers `inputs.snapshot` and explore's
+> proposals.
+
 `prisma-schema` describes a Prisma data model as `table`, `view`, `column`,
 `constraint` and `enum` entities. `contains`, `constrains`, `references`,
 `foreign-key`, `enum-type` and `many-to-many` relationships connect them. Every
@@ -166,7 +174,9 @@ documentation comments: `/// @pii` above a field that holds personal data,
 `inputs.conventions` turns them into data on the entities, with no code and no
 `--trust` ([Conventions](../../../docs/contracts/conventions.md)). For what a
 tag can't say, such as `@retention 30` as a number of days, write
-[a pass of your own](#extending).
+[a pass of your own](#extending). `inputs.conventions` is deprecated
+([decision 0117](../../../.decisions/0117-conventions-are-code.md)): on
+`@githubnext/projections-prisma`, a tag convention is a stage.
 
 **Data: a documentation tag.** `fields` names a data key, the kinds of item it
 is drawn on (`table`, `view`, `column` or `enum`), and its tag, without the `@`.

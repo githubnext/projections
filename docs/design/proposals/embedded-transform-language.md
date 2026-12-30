@@ -4,7 +4,7 @@ Status: **decisions taken; `openapi-spec` offers scripts, experimentally.**
 Built-ins for formats with no language of their own offer Starlark scripts,
 `openapi-spec` first, experimental and only with `--trust`, once a built-in's
 library exports a factory for each stage
-([0100](../../../.decisions/0100-how-a-built-in-is-customized.md));
+([0117](../../../.decisions/0117-conventions-are-code.md));
 [customize a built-in with a Starlark script](../../guides/starlark-scripts.md)
 documents what's implemented, and
 [0053](../../../.decisions/0053-a-definition-names-its-script-and-built-in.md)

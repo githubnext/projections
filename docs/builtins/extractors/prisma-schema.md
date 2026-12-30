@@ -6,6 +6,16 @@ enums. Compared across a pull request, it shows which models, fields, relations,
 and enum values were added or removed, and how types, defaults, and nullability
 changed.
 
+> **Deprecated**
+> ([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
+> Prisma projects are read by
+> [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md),
+> which reads Prisma 8's `contract.json` and Prisma 5–7 schemas with the
+> project's own Prisma, and gives this built-in's IDs, so a project's history
+> carries over. This built-in keeps working until the package ships and covers
+> its `snapshot` input and explore's proposals, and is then removed with its
+> Rust library.
+
 <!-- generated: facts -->
 
 - ID: `prisma-schema`
@@ -150,6 +160,13 @@ otherwise. See
 and [the contract](../../contracts/conventions.md) for the shape every built-in
 shares.
 
+`inputs.conventions` is deprecated
+([decision 0117](../../../.decisions/0117-conventions-are-code.md)): a team's
+conventions are code. On
+[`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md#prisma-57),
+which doesn't read `inputs.conventions`, a tag convention is a stage in a small
+TypeScript extractor.
+
 For what a tag can't say, such as `@retention 30` as a number of days, the
 built-in is composable: it is composed from the public
 [`prisma`](../../../packages/extractors/prisma/README.md) library, which keeps
@@ -259,14 +276,14 @@ want to review:
   drift, or the migration files added under `prisma/migrations`.
 - **Facts the schema does not track**, like row counts from an internal
   inventory. Ownership or personal data written in documentation comments are
-  conventions, which need no code.
+  conventions: a stage on
+  [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md).
 
 Try the lighter options first: `schema` or `schemas` picks one schema out of
-several, `snapshot` reads a schema exported by your own tooling, and
-`conventions` draws documentation tags as data. To change the visual layout,
-keep this extractor and write a custom renderer; to flag destructive changes
-(such as a dropped column or a field made required without a default), add a
-comparator file.
+several, and `snapshot` reads a schema exported by your own tooling. To change
+the visual layout, keep this extractor and write a custom renderer; to flag
+destructive changes (such as a dropped column or a field made required without a
+default), add a comparator file.
 
 **In VS Code**, open the Projections view, choose **+ New Projection…**, and
 select **Write a custom extractor, renderer or comparator** › **Custom

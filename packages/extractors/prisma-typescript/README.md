@@ -23,10 +23,11 @@ Prisma 8 writes its schema in a new Prisma Schema Language or in TypeScript, and
 emits `contract.json` from either: a deterministic, versioned description of the
 database that Prisma documents for tools
 ([Data Contract](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md)).
-Prisma 8 projects commit it, so reading it runs nothing. The built-in
-`prisma-schema` parses Prisma 5–7 schemas, and reads the committed contract of a
-Prisma 8 schema marked `// use prisma-8`, with the same IDs as this package.
-This package adds emitting the contract (`emit`) and stages in TypeScript.
+Prisma 8 projects commit it, so reading it runs nothing. This package is
+Projections' Prisma extractor
+([decision 0116](https://github.com/githubnext/projections/blob/main/.decisions/0116-prisma-read-by-the-prisma-package.md)):
+the built-in `prisma-schema` is deprecated in favor of it, and gives the same
+IDs, so a project that moves from the built-in keeps its items' history.
 
 ## Use it
 

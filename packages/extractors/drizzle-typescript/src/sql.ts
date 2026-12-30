@@ -19,8 +19,10 @@ function tokens(literals: RegExp) {
 
 // SQLite escapes a quote only by doubling it. A backslash is ordinary text.
 const sqliteTokens = tokens(/'(?:''|[^'])*'|\[[^\]]*\]/u)
-// PostgreSQL (standard_conforming_strings) reads a backslash as an escape only in an E'...' string.
-const postgresTokens = tokens(/[Ee]'(?:''|\\.|[^'\\])*'|'(?:''|[^'])*'|\$(\w*)\$.*?\$\1\$/su)
+// PostgreSQL (standard_conforming_strings) reads a backslash as an escape only in an E'...' string. Strings parted
+// only by whitespace holding a newline (and `--` comments) are one string, so an E'...' string's escapes carry on.
+const continuation = String.raw`'[ \t\f\v]*(?:--[^\n\r]*)?[\n\r](?:[ \t\n\r\f\v]|--[^\n\r]*[\n\r])*'`
+const postgresTokens = tokens(new RegExp(String.raw`[Ee]'(?:''|\\.|${continuation}|[^'\\])*'|'(?:''|[^'])*'|\$(\w*)\$.*?\$\1\$`, 'su'))
 // MySQL reads a backslash as an escape in every string.
 const mysqlTokens = tokens(/'(?:''|\\.|[^'\\])*'|\$(\w*)\$.*?\$\1\$/su)
 

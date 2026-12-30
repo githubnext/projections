@@ -35,6 +35,11 @@ test('PostgreSQL reads a backslash as an escape only in an E string', () => {
   assert.equal(unqualified('postgresql', 'books', plain), String.raw`"sep" <> '\' AND "label" <> 'see "books"."x"'`)
   const escaped = String.raw`"books"."sep" <> E'\'' AND "books"."label" <> e'see "books"."x"'`
   assert.equal(unqualified('postgresql', 'books', escaped), String.raw`"sep" <> E'\'' AND "label" <> e'see "books"."x"'`)
+  for (const gap of ['\n', ' -- note\n  ', '\n-- note\n']) {
+    const continued = String.raw`"books"."sep" <> E'prefix'` + gap + String.raw`'\'' AND "books"."label" <> 'see "books"."x"'`
+    const expected = String.raw`"sep" <> E'prefix'` + gap + String.raw`'\'' AND "label" <> 'see "books"."x"'`
+    assert.equal(unqualified('postgresql', 'books', continued), expected)
+  }
 })
 
 test('PostgreSQL identifiers keep 63 bytes without splitting a character', () => {

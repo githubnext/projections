@@ -37,6 +37,8 @@ mod options;
 mod pipeline;
 mod plan;
 mod references;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod sensitive;
 
 pub use graph::infrastructure;

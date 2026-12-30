@@ -101,6 +101,7 @@ links:
   - docs/design/proposals/extractor-sdks.md
   - "https://github.com/githubnext/projections/pull/1256"
   - "https://github.com/githubnext/projections/pull/1343"
+  - "https://github.com/githubnext/projections/issues/2052"
 ---
 
 # Conventions are code
@@ -175,7 +176,8 @@ built-in's library exports.
 ## Implications
 
 - `inputs.conventions` is deprecated, with a tracking issue for its removal
-  ([0048](0048-deprecation-optional-before-1-0.md)). `prisma-schema` and
+  ([#2052](https://github.com/githubnext/projections/issues/2052),
+  [0048](0048-deprecation-optional-before-1-0.md)). `prisma-schema` and
   `go-orm-schema` keep reading it until they move out of the CLI as packages,
   and those packages don't take it: `@githubnext/projections-prisma` never has,
   and the Go SDK's `goorm`, which reads it for the bundled `go-orm-schema`,

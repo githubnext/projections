@@ -70,6 +70,7 @@ links:
   - "https://github.com/githubnext/projections/pull/1312"
   - "https://github.com/githubnext/projections/pull/1794"
   - "https://github.com/githubnext/projections/pull/2048"
+  - "https://github.com/githubnext/projections/issues/2053"
   - "https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md"
 ---
 
@@ -121,7 +122,9 @@ over.
   later on npm) and covers what the built-in still does alone: its `snapshot`
   input, and explore proposing a Prisma project, which then proposes the
   package. Its Rust library is removed with it. The deprecation has a tracking
-  issue for the removal ([0048](0048-deprecation-optional-before-1-0.md)).
+  issue for the removal
+  ([#2053](https://github.com/githubnext/projections/issues/2053),
+  [0048](0048-deprecation-optional-before-1-0.md)).
 - A project that moves its definition from the built-in to the package, or from
   Prisma 7 to Prisma 8, keeps its items' IDs. The package identifies a Prisma 8
   contract's items as 0062 did: the late-bound namespace (`unbound`) is the

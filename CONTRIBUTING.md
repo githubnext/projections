@@ -500,12 +500,15 @@ as `file:line: message`.
 The versioned [contracts](docs/contracts.md) define our wire formats. Their JSON
 Schemas only evolve additively within a major version, and each release
 publishes them to their own host (see
-[schema publishing](docs/maintainers/schema-publishing.md)). Our single npm
-package, `@githubnext/projections-sdk` (`packages/sdk/`), bundles the renderer
-SDK, kit, testing, and schemas workspaces for renderer authors; every other
+[schema publishing](docs/maintainers/schema-publishing.md)). Our npm package
+`@githubnext/projections-sdk` (`packages/sdk/`) bundles the renderer SDK, kit,
+testing, and schemas workspaces for renderer and extractor authors, and the
+Prisma extractor, `@githubnext/projections-prisma`
+(`packages/extractors/prisma-typescript/`), ships beside it; every other
 workspace stays private (see [Packages](docs/contracts/packages.md) and
-[npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change its
-exports, run `npm run build` and `npm run check:pack --workspace packages/sdk`.
+[npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change
+either's exports, run `npm run build` and `npm run check:pack` in its workspace
+(`--workspace packages/sdk`).
 
 Everything under `packages/` releases in lockstep at one version, with
 workspaces depending on each other at that exact version, while `tools/` and

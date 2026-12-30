@@ -100,9 +100,28 @@ module GitHubNext
         end
       end
 
+      # Whether `relative` (repository-relative) may name something under `root`: false when a component is missing or a
+      # parent isn't a directory (a file where a later revision has a folder), as Git's listing of the revision tells
+      # too. A symbolic link at any component (on Windows, a junction either), the last included, raises
+      # `ExtractorInputError`, as reading through it would; `given` is the path as the extractor gave it.
+      def reachable?(root, relative, given: relative)
+        parts = segments(relative)
+        parts.each_with_index.reduce(root) do |cursor, (segment, index)|
+          path = File.join(cursor, segment)
+          entry = entry(path, relative, given, true)
+          return false if entry.nil?
+          raise ExtractorInputError.new("Extractor input may not traverse symlinks: #{relative}", given) if entry.symlink?
+          return false if index + 1 < parts.length && !entry.directory?
+
+          path
+        end
+        true
+      end
+
       def entry(path, relative, given, allow_missing)
         File.lstat(path)
-      rescue Errno::ENOENT
+      rescue Errno::ENOENT, Errno::EINVAL
+        # EINVAL: a name the file system can't hold, such as one with `*` on Windows, which no file has.
         return nil if allow_missing
 
         raise ExtractorInputError.new("Cannot access extractor input #{relative}", given)

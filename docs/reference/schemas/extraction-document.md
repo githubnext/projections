@@ -24,6 +24,7 @@ definitions into [`packages/schemas/schemas/extraction-document/v0.json`](../../
 | `provenance.extractor.release` | string |  | The Projections release whose built-in extractor produced it: its package version, so a development build records the release it was cut from. Absent for a command extractor, whose code its definition digest covers, and in extractions saved before Projections recorded it. At least 1 character. At most 100 characters. |
 | `provenance.definition` | [Projections projection definition](definition.md) | Yes |  |
 | `provenance.definitionDigest` | string | Yes | `sha256:` digest of the canonical definition and its extractor's and comparator's declared sources. Pattern `^sha256:[0-9a-f]{64}$`. |
+| `provenance.definitionCatalogs` | map of [Projections definition catalog](definition-catalog.md) |  | The definition's catalogs (`messages/<locale>.json` beside it), by BCP 47 locale: its own text and the messages it rewords, in each language it has. Viewers word the projection from them; like `presentation`, they never keep two extractions from being compared, so they stay out of `definitionDigest`. Absent when it has none. At most 64 properties. |
 | `provenance.reproducibility` | [`reproducibility`](definition.md#reproducibility) | Yes |  |
 | `provenance.limitations` | array of string | Yes |  |
 | `provenance.toolchain` | map of string |  |  |

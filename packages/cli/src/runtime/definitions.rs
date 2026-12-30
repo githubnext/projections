@@ -92,6 +92,11 @@ impl Runner {
                         "Duplicate projection {id}: another definition file defines it"
                     );
                     Ok((id, definition))
+                })
+                // Its catalogs are part of it: one that isn't valid makes it invalid, reported at the catalog's file.
+                .and_then(|(id, definition)| {
+                    self.check_catalogs(revision, &relative, &file, &id, &definition)?;
+                    Ok((id, definition))
                 });
             match checked {
                 Ok((id, definition)) => {
@@ -113,7 +118,7 @@ impl Runner {
                     {
                         definitions.remove(id);
                     }
-                    invalid.push(invalid_definition(&file.path, &text, id, &error));
+                    invalid.push(super::catalogs::invalid_file(&file.path, &text, id, &error));
                 }
             }
         }
@@ -253,22 +258,26 @@ impl Runner {
     /// means something else in another project), and, in sorted order, the
     /// repository path and bytes of every file under its extractor's and
     /// comparator's declared sources (not its renderer's: see
-    /// [`artifact::extraction_sources`]).
+    /// [`artifact::extraction_sources`]), but for its catalogs.
     pub(super) fn definition_digest(&self, definition: &Value, revision: &Revision) -> Result<String> {
         let mut files = BTreeSet::new();
+        // The definition's catalogs word it without changing what it extracts, so they never change its digest.
+        let catalogs = super::catalogs::catalogs_prefix(revision, definition);
         for source in artifact::extraction_sources(definition) {
             revision.require_materialized(&source, "Declared source")?;
-            let before = files.len();
+            let mut found = false;
             for filename in &revision.files {
                 if filename == &source || filename.starts_with(&format!("{source}/")) {
-                    files.insert(filename.clone());
+                    found = true;
+                    if !catalogs
+                        .as_deref()
+                        .is_some_and(|prefix| super::catalogs::is_catalog(prefix, filename))
+                    {
+                        files.insert(filename.clone());
+                    }
                 }
             }
-            ensure!(
-                files.len() > before || revision.files.iter().any(|name| name == &source),
-                "Declared source {source} does not exist in {}",
-                revision.repository["ref"]
-            );
+            ensure!(found, "Declared source {source} does not exist in {}", revision.repository["ref"]);
         }
         let files: Vec<String> = files.into_iter().collect();
         let contents = self.read_entries(revision, &files)?;
@@ -357,7 +366,7 @@ fn package_file(path: &std::path::Path, value: &Value) -> Option<&'static str> {
     (name == "package.json" || (!definition && fields.iter().any(|field| value.get(*field).is_some()))).then_some("an npm package manifest")
 }
 
-fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow::Error) -> Value {
+pub(super) fn invalid_definition(file: &str, text: &str, id: Option<String>, error: &anyhow::Error) -> Value {
     let pointer = artifact::error_pointer(error);
     let (line, column) = pointer
         .as_deref()

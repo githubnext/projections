@@ -48,6 +48,9 @@ test("a frame's words from catalogs keep their well-formed entries, and drop the
     definition: {pl: {'/title': 'Przepływy CI', '/presentation/noun': {...workflow, traits: {animacy: 'inanimate'}}}},
   })
   assert.equal(parseFrameMessages({definition: {fr: {}}}), undefined)
+  // A key's length is in characters, as the schema counts it: 300 outside the Basic Multilingual Plane fit.
+  const astral = `/presentation/kinds/${'𝔸'.repeat(300)}/noun`
+  assert.equal(parseFrameMessages({definition: {pl: {[astral]: workflow}}})?.definition.pl[astral]?.forms.other, workflow.forms.other)
   // A long tag's whole chain, English included, fits.
   const chain = ['de-Latn-DE-1996', 'de-Latn-DE', 'de-Latn', 'de', 'en']
   const long = parseFrameMessages({definition: Object.fromEntries(chain.map(tag => [tag, {'/title': tag}]))})

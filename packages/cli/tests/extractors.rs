@@ -375,7 +375,7 @@ fn prisma_source_schemas_are_parsed_natively_without_node_or_prisma() {
 }
 
 #[test]
-fn rails_schemas_and_routes_are_read_without_ruby_or_trust() {
+fn rails_schemas_and_routes_are_read_without_trust() {
     let fixture = Fixture::new();
     fixture.put(
         "web/db/schema.rb",

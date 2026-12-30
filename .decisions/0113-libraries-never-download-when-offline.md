@@ -29,6 +29,9 @@ keywords:
   - no surprise network use
 paths:
   - 'packages/extractors/**'
+  - 'packages/sdk/src/extractor.ts'
+  - 'packages/sdk/src/extractor/**'
+  - 'packages/sdk/src/extractors/**'
 links:
   - 'https://github.com/githubnext/projections/issues/1787'
   - '.decisions/0040-no-surprise-network-use.md'

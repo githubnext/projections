@@ -55,17 +55,42 @@ fn read(candidates: &[Value]) -> Vec<(String, String)> {
 const MODEL: &str = "model User {\n  id Int @id\n}\n";
 
 #[test]
-fn prisma_8_schemas_are_not_proposed() {
-    let found = propose(&[("contract.prisma", "// use prisma-8\ncapabilities { +postgres18 }\n")]);
-    let (candidates, not_proposed) = super::super::not_proposed::split(found);
-    assert!(candidates.is_empty());
-    assert_eq!(not_proposed.len(), 1);
-    assert_eq!(not_proposed[0]["projection"], "prisma-schema");
+fn a_prisma_8_schema_is_proposed_and_needs_the_contract_it_is_read_from_committed() {
+    const SCHEMA: &str = "// use prisma-8\ncapabilities { +postgres18 }\n";
+    let found = propose(&[("contract.prisma", SCHEMA)]);
+    assert_eq!(read(&found), [("prisma-schema".to_owned(), "contract.prisma".to_owned())]);
+    let needs = found[0]["needs"].as_array().unwrap();
+    assert_eq!(needs.len(), 1, "{needs:?}");
+    assert!(needs[0]["message"].as_str().unwrap().contains("prisma contract emit"), "{needs:?}");
+    // Beside it, as Prisma writes it, or the revision's only one elsewhere: nothing more to do.
+    for contract in ["contract.json", "generated/contract.json"] {
+        let found = propose(&[("contract.prisma", SCHEMA), (contract, "{}")]);
+        assert!(found[0].get("needs").is_none(), "{contract}: {found:?}");
+    }
+}
+
+#[test]
+fn a_prisma_5_to_7_schema_needs_the_project_s_own_prisma_installed() {
+    let found = propose(&[("prisma/schema.prisma", DATASOURCE)]);
+    let needs = found[0]["needs"].as_array().unwrap();
     assert!(
-        not_proposed[0]["reason"]
-            .as_str()
-            .unwrap()
-            .contains("which explore doesn't propose yet")
+        needs[0]["message"].as_str().unwrap().contains("Prisma isn't installed"),
+        "{needs:?}"
+    );
+    let installed = |version: &str| {
+        propose(&[
+            ("prisma/schema.prisma", DATASOURCE),
+            (
+                "node_modules/prisma/package.json",
+                &format!(r#"{{"name":"prisma","version":"{version}"}}"#),
+            ),
+        ])
+    };
+    assert!(installed("6.19.3")[0].get("needs").is_none());
+    let old = installed("4.16.2");
+    assert!(
+        old[0]["needs"][0]["message"].as_str().unwrap().contains("Prisma is 4.16.2"),
+        "{old:?}"
     );
 }
 

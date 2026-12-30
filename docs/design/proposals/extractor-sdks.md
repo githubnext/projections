@@ -574,10 +574,11 @@ it goes.
   5–7 schemas, read by the schema engine of the project's own installed Prisma.
   It gives the IDs the bundled `prisma-schema` gives, so a project's history
   carries over, and a Prisma 8 project's tables, columns and keys keep the IDs
-  its Prisma 7 schema gave them. `prisma-schema` and its Rust library are
-  deprecated, and removed once the package ships and covers explore's proposals
-  ([#2057](https://github.com/githubnext/projections/issues/2057)): two readers
-  kept in step would drift, and a Prisma team writes its stages in TypeScript.
+  its Prisma 7 schema gave them. The bundled `prisma-schema` runs the package in
+  the Node helper, until it publishes to npm
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
+  and its Rust library is removed: two readers kept in step would drift, and a
+  Prisma team writes its stages in TypeScript.
 - **Drizzle** landed bundled
   ([#1280](https://github.com/githubnext/projections/pull/1280)) and moves out
   to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)).
@@ -619,7 +620,7 @@ a change to how one ecosystem is read is a release of all of Projections.
 | `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                  | PHP extractors, on Composer    |
 | `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                  | a Swift extractor, on SwiftPM  |
 | `drizzle-schema`                                                       | `drizzle`                                               | Rust, reading drizzle-kit's migration snapshots    | a TypeScript extractor, on npm |
-| `prisma-schema`                                                        | `prisma`                                                | Rust, reading the schema                           | a TypeScript extractor, on npm |
+| `prisma-schema`                                                        | `@githubnext/projections-prisma`                        | TypeScript, with the project's own Prisma          | a TypeScript extractor, on npm |
 | `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                            | a Go extractor, a Go module    |
 | `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                      | TypeScript extractors, on npm  |
 | `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                           | Go extractors, Go modules      |
@@ -1008,11 +1009,10 @@ use the same ones. It's operational work to schedule, registry by registry:
 
 A built-in moves out once its extractor can be installed from its registry;
 until then it stays bundled, running through the protocol in process with its
-own version, so no team loses an integration it can't install. Prisma is the
-exception: `prisma-schema` is removed once `@githubnext/projections-prisma`
-ships as a release tarball
-([#2048](https://github.com/githubnext/projections/pull/2048)) and covers the
-built-in's remaining inputs, before npm
+own version, so no team loses an integration it can't install. Prisma's
+`prisma-schema` already runs `@githubnext/projections-prisma`, which ships as a
+release tarball ([#2048](https://github.com/githubnext/projections/pull/2048)),
+and its Rust library is gone
 ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). npm
 comes first, since Prisma is the prototype, and NuGet next, for phase 1. Until
 then every SDK ships through release assets and Git tags, npm included, and each
@@ -1816,13 +1816,14 @@ It comes after phase 1, beside Java:
 - `go-orm-schema` becomes a Go extractor, reading Go source with Go's own
   packages, as `go-request-flows` does, where today a Rust lexer reads it. It
   removes its Rust library in the same release, with a migration note.
-- `prisma-schema` is replaced by `@githubnext/projections-prisma`, a TypeScript
-  extractor with [the example](#an-extractor-is-a-pipeline-of-named-stages)'s
-  stages, which reads Prisma 8 contracts and Prisma 5–7 schemas with the
-  built-in's IDs. The built-in and its Rust library are deprecated, and removed
-  once the package ships and covers explore's proposals
-  ([#2057](https://github.com/githubnext/projections/issues/2057),
-  [0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
+- `prisma-schema` runs `@githubnext/projections-prisma`, a TypeScript extractor
+  with [the example](#an-extractor-is-a-pipeline-of-named-stages)'s stages,
+  which reads Prisma 8 contracts and Prisma 5–7 schemas with the built-in's IDs,
+  in the Node helper; its Rust library is removed
+  ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). The
+  built-in name is removed once the package publishes to npm
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md),
+  [#2057](https://github.com/githubnext/projections/issues/2057)).
 - Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
   bundled, and moves out to TypeScript the same way, in a release of its own
   ([#1842](https://github.com/githubnext/projections/pull/1842)).

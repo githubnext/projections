@@ -199,6 +199,7 @@ fn files_only_extractors_leave_repository_urls_inert() {
         "spring-di",
         "efcore-schema",
         "django-schema",
+        "prisma-schema",
         "scip-file-references",
         "command-output",
         "mcp-server",

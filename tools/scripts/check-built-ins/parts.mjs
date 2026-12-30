@@ -54,7 +54,7 @@ export function partsProblems(repo, name, declaration, context) {
     runtime: declaration.runtime ? [declaration.runtime].flat() : [],
   }
   return [
-    ...normalized.library.flatMap(library => libraryProblems(repo, library, context.sdkExports)),
+    ...normalized.library.flatMap(library => libraryProblems(repo, library, context)),
     ...entryProblems(repo, normalized, context, name),
     ...conformanceProblems(repo, normalized),
     ...readmeProblems(repo, name),

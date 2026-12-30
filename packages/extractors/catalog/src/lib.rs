@@ -379,10 +379,10 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 }
 
 /// Whether the built-in extractor `id` reads the project's installed Node
-/// packages (its own TypeScript compiler and the types it resolves), so a
-/// revision whose JavaScript lockfile differs needs its own install.
+/// packages (its own TypeScript compiler and the types it resolves, or its own
+/// Prisma), so a revision whose JavaScript lockfile differs needs its own install.
 pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
+    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di" | "prisma-schema")
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -425,6 +425,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    // The project's own Prisma, which reads a Prisma 5–7 schema.
+    ("prisma-schema", Packages::Of(&[Ecosystem::JavaScript])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
     // An indexer for any language, which may read that language's installed packages.
     ("scip-file-references", Packages::Any),

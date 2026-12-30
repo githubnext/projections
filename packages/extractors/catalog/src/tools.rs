@@ -173,6 +173,13 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_nestjs_di::programs,
         reaches_nothing,
     ),
+    // Node.js running @githubnext/projections-prisma, which loads the project's own Prisma schema engine (it imports
+    // nothing but functions that build error messages), or reads a Prisma 8 project's committed contract.
+    (
+        projections_extractor_prisma_schema::ID,
+        projections_extractor_prisma_schema::programs,
+        reaches_nothing,
+    ),
     // Node.js alone, running the built-in's own library over the revision's files.
     (
         projections_extractor_nestjs_routes::ID,

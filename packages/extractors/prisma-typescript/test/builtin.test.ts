@@ -1,0 +1,138 @@
+// The built-in prisma-schema (packages/extractors/prisma-schema/src/prisma.ts) as the Node helper runs it: this
+// package's `extractProject` over the project, with `inputs.conventions` as its `tags()` stage. It is also the built-in's
+// extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
+// default build, through the library, keeps every item the built-in draws.
+import assert from 'node:assert/strict'
+import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import {fileURLToPath} from 'node:url'
+import {fixtureRequest} from '@githubnext/projections-sdk/extractor/testing'
+import {
+  columnId,
+  extractProject,
+  isPrisma8,
+  PRISMA,
+  schemaDefaults,
+  tableId,
+  tags,
+  type SchemaStage,
+} from '@githubnext/projections-prisma/schema/library'
+import {collectPrisma, conventionTags} from '../../prisma-schema/src/prisma.ts'
+
+/** The package directory, where the workspace's `prisma` resolves from, as a project's checkout would. */
+const checkout = fileURLToPath(new URL('..', import.meta.url))
+const fixtures = fileURLToPath(new URL('../../../extractors/prisma-schema/tests/fixtures/', import.meta.url))
+const documented = fileURLToPath(new URL('fixtures/documented', import.meta.url))
+
+const run = (root: string, files: readonly string[], inputs: Record<string, unknown> = {}) => ({
+  root,
+  files,
+  inputs,
+  checkout,
+  trusted: false,
+})
+
+/** Items by ID, as JSON text with sorted keys. */
+function items(extraction: {entities: readonly {id: string}[]; relationships: readonly {id: string}[]}): string {
+  const sorted = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(sorted)
+    if (typeof value !== 'object' || value === null) return value
+    return Object.fromEntries(
+      Object.entries(value)
+        .toSorted(([left], [right]) => (left < right ? -1 : 1))
+        .map(([key, item]) => [key, sorted(item)]),
+    )
+  }
+  const byId = <T extends {id: string}>(list: readonly T[]) => list.toSorted((left, right) => (left.id < right.id ? -1 : 1))
+  return JSON.stringify(sorted([byId(extraction.entities), byId(extraction.relationships)]))
+}
+
+test("the built-in gives the golden extraction's items of every fixture prisma-schema pins", async () => {
+  const files = fixtureRequest(fixtures).files()
+  for (const [name, inputs] of [
+    ['schema', {schema: 'schema.prisma'}],
+    ['views', {schema: 'cases/views.prisma'}],
+    ['folder', {schema: 'cases/folder'}],
+    ['providers-postgresql', {schema: 'providers/postgresql.prisma'}],
+  ] as const) {
+    const built = await collectPrisma(run(fixtures, files, inputs))
+    const golden: unknown = JSON.parse(await readFile(path.join(fixtures, 'goldens', `${name}.json`), 'utf8'))
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- a saved database/v0 extraction
+    assert.equal(items(built), items(golden as Parameters<typeof items>[0]), name)
+  }
+})
+
+/** A team's convention: `/// @pii` above a field marks its column, as an item of its own linked to it. */
+const pii: SchemaStage = {
+  name: 'team/pii',
+  run(context) {
+    const {analysis} = context
+    for (const model of analysis.datamodel.models) {
+      for (const field of model.fields.filter(item => item.documentation?.includes('@pii'))) {
+        const column = columnId(analysis, model, field.name)
+        context.graph.draw({id: `pii:${column}`, kind: 'pii', label: field.name, data: {table: tableId(analysis, model)}})
+        context.graph.connect({kind: 'marks', from: `pii:${column}`, to: column})
+      }
+    }
+  },
+}
+
+test("a team's convention composes on the built-in's default build without changing it", async () => {
+  const request = run(documented, ['prisma/schema.prisma'])
+  const built = await collectPrisma(request)
+  const extended = await extractProject(request, {}, {schema: options => schemaDefaults(options).after(PRISMA.TABLES, pii)})
+  const kept = new Set([...extended.entities, ...extended.relationships].map(item => item.id))
+  assert.ok([...built.entities, ...built.relationships].every(item => kept.has(item.id)))
+  assert.ok(kept.has('pii:column:table%3A%2FCustomer/email'))
+})
+
+test('inputs.conventions draws the tags tags() draws, and nothing else changes', async () => {
+  const conventions = {fields: {pii: {on: ['column'], tag: 'pii'}, owner: {on: ['table', 'view'], tag: 'audited'}}}
+  assert.deepEqual(conventionTags({conventions}), {pii: {on: ['column'], tag: 'pii'}, owner: {on: ['table', 'view'], tag: 'audited'}})
+  const request = run(documented, ['prisma/schema.prisma'], {conventions})
+  const drawn = await collectPrisma(request)
+  const composed = await extractProject(
+    request,
+    {},
+    {
+      schema: options => schemaDefaults(options).after(PRISMA.TABLES, tags(conventionTags({conventions}))),
+    },
+  )
+  assert.equal(items(drawn), items(composed))
+  assert.equal(drawn.entities.find(item => item.id === 'column:table%3A%2FCustomer/email')?.data?.pii, true)
+  assert.equal(drawn.entities.find(item => item.id === 'table:/Order')?.data?.owner, true)
+  // Without conventions, it is the default build.
+  assert.equal(
+    items(await collectPrisma(run(documented, ['prisma/schema.prisma'], {conventions: {}}))),
+    items(await collectPrisma(run(documented, ['prisma/schema.prisma']))),
+  )
+})
+
+test('a Prisma 8 schema is read from the contract it commits, with no Prisma installed', async () => {
+  const contract = await readFile(fileURLToPath(new URL('fixtures/qualified-indexes/prisma/contract.json', import.meta.url)), 'utf8')
+  const root = await mkdtemp(path.join(tmpdir(), 'projections-prisma-builtin-'))
+  try {
+    await mkdir(path.join(root, 'prisma'), {recursive: true})
+    await writeFile(path.join(root, 'prisma/contract.prisma'), '// use prisma-8\n')
+    await writeFile(path.join(root, 'prisma/contract.json'), contract)
+    const built = await collectPrisma({root, files: ['prisma/contract.json', 'prisma/contract.prisma'], inputs: {}, trusted: false})
+    assert.deepEqual(built.metadata?.sources, ['prisma/contract.json'])
+    assert.ok(built.entities.length > 0)
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test("a Prisma 8 schema is marked as prisma-schema's Rust copy reads it (tests/prisma-8-markers.txt)", async () => {
+  const text = await readFile(path.join(fixtures, '../prisma-8-markers.txt'), 'utf8')
+  const cases = text.split('\n').filter(line => line !== '' && !line.startsWith('#'))
+  assert.ok(cases.length > 10)
+  for (const line of cases) {
+    const [kind, source = ''] = line.split('\t')
+    const parsed: unknown = JSON.parse(source)
+    assert.equal(typeof parsed, 'string')
+    assert.equal(isPrisma8(String(parsed)), kind === 'marked', source)
+  }
+})

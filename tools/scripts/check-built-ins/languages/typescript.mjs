@@ -1,5 +1,6 @@
-// The built-ins check's TypeScript adapter (JavaScript too): a library is an export of the published SDK,
-// and source is read with the TypeScript compiler.
+// The built-ins check's TypeScript adapter (JavaScript too): a library is an export of the published SDK, or of
+// another first-party npm package a release publishes (such as @githubnext/projections-prisma), and source is read
+// with the TypeScript compiler.
 import {importedPath, liveCode, nodesOf, scriptProgram, ts} from '../../test-evidence.mjs'
 import {normalize, parent, scriptImports} from '../sources.mjs'
 import {firstPartyScope, npmSdk, scriptFile} from '../names.mjs'
@@ -11,10 +12,13 @@ export const typescript = {
   /** An npm specifier. */
   libraryKind: (repo, library) => library.startsWith('@'),
 
-  /** (a): an export of the published TypeScript SDK. */
+  /** (a): an export of the published TypeScript SDK, or of another first-party npm package a release publishes. */
   libraryProblems(repo, library, context) {
+    if (context.npmExports?.has(library)) return []
     if (!library.startsWith(`${npmSdk}/`) || !(`./${library.slice(npmSdk.length + 1)}` in context.sdkExports)) {
-      return [`${library} is not an export of ${npmSdk} (packages/sdk/package.json), the published TypeScript SDK`]
+      return [
+        `${library} is not an export of ${npmSdk} (packages/sdk/package.json), the published TypeScript SDK, or of another npm package a release publishes`,
+      ]
     }
     return []
   },
@@ -33,7 +37,9 @@ export const typescript = {
         if (!inside) problems.push(`${file} imports ${specifier}, private code beside the entry rather than its library`)
       } else if (specifier.startsWith(firstPartyScope) || specifier === npmSdk) {
         // The whole specifier: a workspace the SDK bundles publishes only the entries the SDK re-exports.
-        if (!context.sdkBundled.has(specifier)) problems.push(`${file} imports ${specifier}, which ${npmSdk} doesn't publish`)
+        if (!context.sdkBundled.has(specifier) && !context.npmExports?.has(specifier)) {
+          problems.push(`${file} imports ${specifier}, which ${npmSdk} doesn't publish, nor another npm package a release publishes`)
+        }
       }
     }
     return problems

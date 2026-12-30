@@ -28,6 +28,10 @@ const bundled = [
   // it is built of.
   path.join(sdk, 'extractor.ts'),
   path.join(sdk, 'extractor') + path.sep,
+  // prisma-schema's entry and @githubnext/projections-prisma's readers and stages, without their options' JSON Schema
+  // (TypeBox): the package's ./schema/library, which reaches only its own sources and the SDK's.
+  path.join(root, '../prisma-schema/src') + path.sep,
+  path.join(root, '../prisma-typescript/src') + path.sep,
 ]
 // What the entries import by their public names, bundled from source as the SDK publishes them.
 const published = {
@@ -35,6 +39,7 @@ const published = {
     libraries.map(id => [`@githubnext/projections-sdk/extractors/${id}`, path.join(sdk, `extractors/${id}/library.ts`)]),
   ),
   '@githubnext/projections-sdk/extractor': path.join(sdk, 'extractor.ts'),
+  '@githubnext/projections-prisma/schema/library': path.join(root, '../prisma-typescript/src/schema/library.ts'),
 }
 const outfile = path.join(root, 'dist/extractor.mjs')
 await rm(path.join(root, 'dist'), {recursive: true, force: true})
@@ -60,7 +65,7 @@ const result = await build({
         // eslint-disable-next-line regexp/require-unicode-regexp -- esbuild runs plugin filters in Go's regexp engine, which has no u flag.
         context.onResolve({filter: /^typescript$/}, () => ({path: compiler}))
         // eslint-disable-next-line regexp/require-unicode-regexp -- esbuild runs plugin filters in Go's regexp engine, which has no u flag.
-        context.onResolve({filter: /^@githubnext\/projections-sdk\//}, ({path: specifier}) => {
+        context.onResolve({filter: /^@githubnext\/projections-(?:sdk|prisma)\//}, ({path: specifier}) => {
           const resolved = published[specifier]
           if (resolved) return {path: resolved}
           throw new Error(`The extractor helper bundles only ${Object.keys(published).join(', ')} of the SDK, not ${specifier}`)

@@ -1,4 +1,6 @@
+import path from 'node:path'
 import {collectFiles} from './files.js'
+import {exportedExtraction} from './values.js'
 import type {Warned} from './report.js'
 import type {Extraction, ExtractorRequest} from './types.js'
 import type {ExtractorContext} from './shared.js'
@@ -23,6 +25,25 @@ function withToolchain(context: HelperContext): ExtractorContext {
   return {...context, toolchain: context.toolchain}
 }
 
+/** prisma-schema's run: the project's directory and files, and its installed packages in the checkout's project. */
+async function prismaSchema(context: HelperContext): Promise<Warned<Extraction>> {
+  const {repository, projection, capabilities} = context.input
+  if (repository.mode === 'git-objects' || typeof repository.root !== 'string') {
+    throw new Error('prisma-schema reads the project from a directory, which a commit read from Git objects has none of')
+  }
+  const project = context.request.repository.project
+  const checkout = context.toolchain && (project ? path.join(context.toolchain.checkout, project) : context.toolchain.checkout)
+  const {collectPrisma} = await import('../../prisma-schema/src/prisma.js')
+  const extraction = await collectPrisma({
+    root: repository.root,
+    files: context.files,
+    inputs: projection.definition.inputs ?? {},
+    checkout,
+    trusted: capabilities.trusted,
+  })
+  return exportedExtraction(extraction)
+}
+
 export async function collectBuiltin(context: HelperContext): Promise<Warned<Extraction>> {
   const extractor: string = context.extractor
   switch (extractor) {
@@ -38,6 +59,11 @@ export async function collectBuiltin(context: HelperContext): Promise<Warned<Ext
     case 'nestjs-routes':
       // The built-in's own entry, beside its Rust crate: it reads files alone, so it needs no checkout.
       return collectFiles((await import('../../nestjs-routes/src/routes.js')).collectRoutes, context.request)
+    case 'prisma-schema':
+      // The built-in's own entry, beside its Rust crate: @githubnext/projections-prisma's composition. It reads the
+      // project's directory, and a Prisma 5–7 schema with the project's own installed Prisma, resolved from the checkout.
+      // Interim, until the package publishes to npm (decision 0102).
+      return prismaSchema(context)
     default:
       throw new Error(`The Node extractor helper does not implement ${extractor}`)
   }

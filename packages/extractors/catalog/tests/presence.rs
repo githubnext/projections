@@ -26,7 +26,7 @@ fn review_selected_prisma_schema_can_read_adjacent_and_fallback_contracts() {
             path,
             json!({"formatVersion": 1, "targetFamily": "sql", "target": "postgres",
             "storage": {"namespaces": {"public": {"entries": {"table": {
-                "users": {"columns": {"id": {"codecId": "pg/int4@1", "dataType": "pg/int4"}}}
+                "users": {"columns": {"id": {"codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false}}}
             }}}}}})
             .to_string(),
         )
@@ -39,7 +39,7 @@ fn review_selected_prisma_schema_can_read_adjacent_and_fallback_contracts() {
         let cx = Context::new("prisma-schema", request)
             .unwrap()
             .with_files(repository_files(root.path()).unwrap());
-        let extraction = collect("prisma-schema", &cx).unwrap();
+        let extraction = collect("prisma-schema", &cx).map_err(|error| format!("{error:#}")).unwrap();
         assert!(!extraction["entities"].as_array().unwrap().is_empty(), "{contract_path}");
     }
     assert_eq!(

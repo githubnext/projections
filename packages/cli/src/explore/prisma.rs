@@ -107,16 +107,14 @@ pub(super) fn candidates(
                 } else {
                     EXTRACTOR.to_owned()
                 };
-                let supported: Vec<String> = schema.files.iter().filter(|file| !is_prisma_8(file)).cloned().collect();
-                if supported.is_empty() {
-                    return json!({
-                        super::not_proposed::MARK: true,
-                        "projection": id,
-                        "extractor": EXTRACTOR,
-                        "project": schema.shown(),
-                        "reason": "Prisma 8 schemas are read from the contract.json the project commits, which explore doesn't propose yet: name the schema with inputs.schema",
-                    });
-                }
+                // A Prisma 8 schema is read from its contract and an earlier one with Prisma: read together, they fail, so
+                // a schema of both is proposed as its earlier files alone.
+                let prisma_8 = schema.files.iter().all(|file| is_prisma_8(file));
+                let supported: Vec<String> = if prisma_8 {
+                    schema.files.clone()
+                } else {
+                    schema.files.iter().filter(|file| !is_prisma_8(file)).cloned().collect()
+                };
                 let filtered;
                 let schema = if omitted || supported.len() != schema.files.len() {
                     filtered = Schema {
@@ -140,10 +138,67 @@ pub(super) fn candidates(
                     "examples": schema.files.iter().take(super::EXAMPLES).collect::<Vec<_>>(),
                     "file": schema.files[0],
                 });
-                candidate(descriptor, &id, basis, adopted.as_str(), definition)
+                let mut proposed = candidate(descriptor, &id, basis, adopted.as_str(), definition);
+                let need = if prisma_8 {
+                    uncommitted_contract(files, &schema.files)
+                } else {
+                    uninstalled_prisma(&project, directory(schema.shown()))
+                };
+                if let Some(need) = need {
+                    proposed["needs"] = json!([need]);
+                }
+                proposed
             })
             .collect(),
     )
+}
+
+/// What a Prisma 5–7 schema in `folder` needs to be read: the project's own Prisma 5, 6 or 7, installed where Node
+/// resolves it from the folder, which `prisma-schema` reads it with. `None` when it is installed.
+fn uninstalled_prisma(project: &Path, folder: &str) -> Option<Value> {
+    let Some(manifest) = super::typescript::package(project, folder, "prisma") else {
+        return Some(json!({"kind": "install", "message": format!(
+            "the project's own Prisma isn't installed, which prisma-schema reads the schema with: run {}",
+            super::typescript::install_command(project, folder)
+        )}));
+    };
+    let version = manifest["version"].as_str().unwrap_or_default();
+    let major = version.split(['.', '-']).next().and_then(|major| major.parse::<u32>().ok());
+    major.is_some_and(|major| !(5..=7).contains(&major)).then(|| {
+        json!({"kind": "install", "message": format!(
+            "the project's Prisma is {version}, and prisma-schema reads a Prisma 5, 6 or 7 schema with it, or a Prisma 8 schema (marked `// use prisma-8`) from its contract"
+        )})
+    })
+}
+
+/// The contract a Prisma 8 schema needs committed: prisma-schema reads it from the `contract.json` Prisma emits, beside
+/// the schema by default (`prisma/schema.prisma`'s is `prisma/schema.json`, or the folder's `contract.json`), else the
+/// revision's only one outside migrations and installed packages, as `@githubnext/projections-prisma`'s
+/// `locateContract` finds it. `None` when `files` has one.
+fn uncommitted_contract(files: &[String], schemas: &[String]) -> Option<Value> {
+    let beside = |schema: &String| {
+        let folder = directory(schema);
+        let stem = schema.rsplit('/').next().unwrap_or(schema).trim_end_matches(".prisma");
+        let at = |name: &str| {
+            if folder.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{folder}/{name}")
+            }
+        };
+        [at(&format!("{stem}.json")), at("contract.json")]
+    };
+    let found = schemas.iter().flat_map(beside).any(|path| files.contains(&path));
+    let candidates = files
+        .iter()
+        .filter(|file| {
+            let segments: Vec<&str> = file.split('/').collect();
+            segments.last() == Some(&"contract.json") && !segments.iter().any(|segment| ["node_modules", "migrations"].contains(segment))
+        })
+        .count();
+    (!found && candidates != 1).then(|| {
+        json!({"kind": "configuration", "message": "a Prisma 8 schema is read from the contract.json Prisma emits from it: run `prisma contract emit` and commit it"})
+    })
 }
 
 /// What a definition reads, as `prisma-schema` selects it: `inputs.schemas`, else `inputs.schema`, as sorted paths;

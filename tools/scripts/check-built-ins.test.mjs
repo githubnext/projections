@@ -209,9 +209,9 @@ test('a renderer entry imports its library and the published SDK, nothing privat
     context,
   })
   assert.deepEqual(problems, [
-    'renderers/graph: @githubnext/projections-sdk/graph is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK',
+    'renderers/graph: @githubnext/projections-sdk/graph is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK, or of another npm package a release publishes',
     'renderers/graph: packages/renderers/graph/src/main.tsx imports ../../graph-core/src/layout, private code beside the entry rather than its library',
-    "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-engine, which @githubnext/projections-sdk doesn't publish",
+    "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-engine, which @githubnext/projections-sdk doesn't publish, nor another npm package a release publishes",
     'renderers/graph: packages/renderers/graph/README.md has no "## Extending" section: say how to compose a convention on top',
   ])
 })
@@ -312,6 +312,33 @@ test('review regressions: whole declarations, field keys, Cargo tables, test-onl
   )
 })
 
+test("a library and an entry's imports may be another first-party npm package's exports a release publishes", () => {
+  const files = {
+    'packages/renderers/schema/src/main.ts': "import {schemaDefaults} from '@githubnext/projections-prisma/schema/library'\n",
+    'packages/renderers/schema/test/extend.test.ts':
+      "import test from 'node:test'\nimport {schemaDefaults} from '@githubnext/projections-prisma/schema/library'\ntest('extends', () => schemaDefaults())\n",
+    'packages/renderers/schema/README.md': '# Schema\n\n## Extending\n',
+  }
+  const declaration = {
+    library: '@githubnext/projections-prisma/schema/library',
+    entry: 'packages/renderers/schema/src/main.ts',
+    composition: 'schemaDefaults',
+    conformance: 'packages/renderers/schema/test/extend.test.ts',
+  }
+  const problems = npmExports =>
+    check({
+      builtIns: ['renderers/schema'],
+      registry: {parts: {'renderers/schema': declaration}},
+      repo: repository(files),
+      context: {...context, npmExports},
+    })
+  assert.deepEqual(problems(new Set(['@githubnext/projections-prisma/schema/library'])), [])
+  assert.deepEqual(problems(new Set()), [
+    'renderers/schema: @githubnext/projections-prisma/schema/library is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK, or of another npm package a release publishes',
+    "renderers/schema: packages/renderers/schema/src/main.ts imports @githubnext/projections-prisma/schema/library, which @githubnext/projections-sdk doesn't publish, nor another npm package a release publishes",
+  ])
+})
+
 test('an entry may import only the SDK entries the SDK publishes, and a Go conformance test is an external package', () => {
   const files = {
     'packages/renderers/graph/src/main.tsx': "import {policy} from '@githubnext/projections-renderer-kit/policy'\nmount(policy)\n",
@@ -328,7 +355,7 @@ test('an entry may import only the SDK entries the SDK publishes, and a Go confo
   assert.deepEqual(
     check({builtIns: ['renderers/graph'], registry: {parts: {'renderers/graph': declaration}}, repo: repository(files), context}),
     [
-      "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-renderer-kit/policy, which @githubnext/projections-sdk doesn't publish",
+      "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-renderer-kit/policy, which @githubnext/projections-sdk doesn't publish, nor another npm package a release publishes",
     ],
   )
   const internal = {

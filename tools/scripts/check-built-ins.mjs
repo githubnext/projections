@@ -2,7 +2,8 @@
 // documented composition of public, typed utilities, so a team can use it as is or compose the same utilities with a
 // little code of its own. .built-ins/ declares each built-in's parts, and this checks, per built-in:
 //   (a) its library is public: a Go package of a module `go get` resolves from this repository (never `internal` or
-//       `main`) with exported names, a Rust library crate, or an export of @githubnext/projections-sdk;
+//       `main`) with exported names, a Rust library crate, or an export of @githubnext/projections-sdk or of another
+//       first-party npm package a release publishes (packages/sdk/scripts/manifest.mjs's NPM_PACKAGES);
 //   (b) its entry (the built-in's own code) uses only that public API: no first-party import, crate or module beyond
 //       its library, the public SDKs and its declared runtime, and nothing declared beside it in its package;
 //   (c) a conformance test composes a convention of its own on top of the built-in's default composition, through the
@@ -28,6 +29,7 @@ import {baseRevision} from './check-built-ins/base.mjs'
 import {registryFromFiles, registryPaths} from './check-built-ins/registry.mjs'
 import {scriptImports} from './check-built-ins/sources.mjs'
 import {stagesFile, stagesProblems} from './check-built-ins/stages.mjs'
+import {NPM_PACKAGES} from '../../packages/sdk/scripts/manifest.mjs'
 
 export * from './check-built-ins/base.mjs'
 export * from './check-built-ins/parts.mjs'
@@ -165,7 +167,17 @@ if (import.meta.main) {
     .output.split('\n')
     .filter(path => /\.[cm]?[jt]sx?$/u.test(path))
     .map(path => [path, repo.read(path) ?? ''])
+  // The other first-party npm packages a release publishes, by every specifier their exports give (but the manifest).
+  const npmExports = new Set(
+    NPM_PACKAGES.filter(directory => directory !== 'packages/sdk').flatMap(directory => {
+      const manifest = JSON.parse(repo.read(`${directory}/package.json`) ?? '{}')
+      return Object.keys(manifest.exports ?? {})
+        .filter(entry => entry !== './package.json' && !entry.includes('*'))
+        .map(entry => (entry === '.' ? manifest.name : `${manifest.name}/${entry.slice(2)}`))
+    }),
+  )
   const context = {
+    npmExports,
     sdkExports: sdk.exports ?? {},
     // The workspace entries the SDK bundles and publishes under its own name (renderer SDK, kit, testing, schemas).
     sdkBundled: new Set([

@@ -39,6 +39,7 @@ keywords:
   - JDK
   - machine runtime
 paths:
+  - "packages/extractors/prisma-schema/**"
   - "packages/extractors/dotnet-support/**"
   - "packages/extractors/python-support/**"
   - "packages/extractors/java-support/**"
@@ -155,6 +156,11 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
   - **Ruby**: `rails-schema`; `githubnext-projections-rails`
     (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
     `helpers/ruby-sdk` and `helpers/ruby-extractors`.
+  - **TypeScript**: `prisma-schema`; `@githubnext/projections-prisma` (its
+    `./schema/library`); npm; Node.js 20 or newer on `PATH` outside the
+    repository, without `--trust`, which loads the repository's own installed
+    `prisma`'s schema engine for a Prisma 5–7 schema;
+    `helpers/node/extractor.mjs`.
 - A pull request that moves an ecosystem's built-in edits that ecosystem's
   entry, or adds one.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s

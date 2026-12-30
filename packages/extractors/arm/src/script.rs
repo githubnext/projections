@@ -30,7 +30,7 @@ use starlark::starlark_module;
 use starlark::values::list::UnpackList;
 use starlark::values::none::NoneOr;
 use starlark::values::{Heap, Value};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::rc::Rc;
 
 pub use projections_extractor_starlark::Script;
@@ -149,9 +149,8 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
         .into_iter()
         .map(|entity| (entity["id"].as_str().unwrap_or_default().to_owned(), entity))
         .collect();
-    // The context only removes (keeping the order) and appends, so what's left is some of the relationships, then
-    // some of the references' views, then what the script added: matched in order, a view is told from a relationship
-    // with the same ID.
+    // The context only removes and appends: what's left is some of the relationships, then some of the references'
+    // views, then what the script added.
     let kept = reconcile(relationships, &existing, &views, &mut database.relationships);
     database.references.retain(|pair, _| kept.contains(pair));
     let entities = &database.entities;
@@ -162,16 +161,22 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
 }
 
 /// The pairs of the references whose views `left` keeps, the rest of `left` (what was in `existing`, and what the
-/// script added) pushed onto `drawn`. `left` is `existing` then `views`, each with some left out, then what was added.
+/// script added) pushed onto `drawn`. `left` is `existing` then `views`, each with some left out, then what was added:
+/// each edge is matched to where it came from by its JSON, the existing ones before the views, so a view is told from
+/// a relationship with its ID in one pass.
 fn reconcile(left: Vec<Json>, existing: &[Json], views: &[Json], drawn: &mut Vec<Json>) -> BTreeSet<(String, String)> {
-    let (mut next_existing, mut next_view) = (0, 0);
+    let mut origins: HashMap<String, VecDeque<bool>> = HashMap::new();
+    for (edge, view) in existing
+        .iter()
+        .map(|edge| (edge, false))
+        .chain(views.iter().map(|edge| (edge, true)))
+    {
+        origins.entry(edge.to_string()).or_default().push_back(view);
+    }
     let mut kept = BTreeSet::new();
     for edge in left {
-        if let Some(offset) = existing[next_existing..].iter().position(|item| *item == edge) {
-            next_existing += offset + 1;
-            drawn.push(edge);
-        } else if let Some(offset) = views[next_view..].iter().position(|item| *item == edge) {
-            next_view += offset + 1;
+        let view = origins.get_mut(&edge.to_string()).and_then(VecDeque::pop_front);
+        if view == Some(true) {
             let end = |name: &str| edge[name].as_str().unwrap_or_default().to_owned();
             kept.insert((end("from"), end("to")));
         } else {

@@ -310,6 +310,24 @@ def early(context):
 }
 
 #[test]
+fn a_script_runs_az_only_as_the_definition_s_inputs_say() {
+    // The definition reads a saved result, so the CLI checks no program and declares no network for it.
+    let (result, _) = scripted(
+        "load('@projections/azure', 'azure')\n\ndef pipeline(options, inputs):\n    return azure.defaults(options).replace(azure.WHAT_IF, azure.what_if(template_file = 'base/main.bicep', resource_group = 'rg'))\n",
+    );
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(
+        error.contains("runs az deployment what-if with options the definition's inputs don't name"),
+        "{error}"
+    );
+    // Another saved result runs nothing.
+    let (result, _) = scripted(
+        "load('@projections/azure', 'azure')\n\ndef pipeline(options, inputs):\n    return azure.defaults(options).replace(azure.WHAT_IF, azure.what_if(path = 'base/what-if.json'))\n",
+    );
+    result.unwrap();
+}
+
+#[test]
 fn a_script_runs_only_when_the_run_is_trusted() {
     let script = Script {
         path: "extract.star".to_owned(),

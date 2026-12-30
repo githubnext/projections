@@ -21,7 +21,8 @@ use crate::{Database, Options, Secrets, WhatIf, back_references, extract, option
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
+    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, runs_as_defined,
+    to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -74,7 +75,7 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let mut made_stages = Vec::with_capacity(stages.len());
     for stage in stages {
         let draws = matches!(&stage, Composed::Builtin { name, .. } if name == STAGE_CONTAINMENT);
-        made_stages.push(made(stage, &runtime, drawn, &recorded)?);
+        made_stages.push(made(stage, &runtime, drawn, &recorded, &options)?);
         drawn |= draws;
     }
     let pipeline = Pipeline::from(made_stages);
@@ -105,9 +106,9 @@ fn options_json(options: &Options) -> Json {
 
 /// The stage `composed` names: one of the built-in's own, made by its factory, or the script's, run over the graph
 /// context ([`run_script`]). `drawn` says whether the containment stage runs before it.
-fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues) -> Result<Stage> {
+fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues, defined: &Options) -> Result<Stage> {
     match composed {
-        Composed::Builtin { name, options } => builtin(&name, &options),
+        Composed::Builtin { name, options } => builtin(&name, &options, defined),
         Composed::Script { name, run } => {
             let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
             let stage = name.clone();
@@ -193,10 +194,16 @@ fn resources_stage(given: &Json) -> Result<Stage> {
     Ok(resources(secrets, back))
 }
 
-/// The built-in's own stage `name`, made by its factory from `given`, its part of the options.
-fn builtin(name: &str, given: &Json) -> Result<Stage> {
+/// The built-in's own stage `name`, made by its factory from `given`, its part of the options: one that runs `az` runs
+/// it only as `defined`, the definition's own options, say.
+fn builtin(name: &str, given: &Json, defined: &Options) -> Result<Stage> {
     Ok(match name {
-        STAGE_WHAT_IF => what_if(crate::options::stage_options(given)?.what_if),
+        STAGE_WHAT_IF => {
+            let options = crate::options::stage_options(given)?;
+            let runs = matches!(options.what_if, WhatIf::Native(_));
+            runs_as_defined(STAGE_WHAT_IF, "az deployment what-if", runs, options.what_if == defined.what_if)?;
+            what_if(options.what_if)
+        }
         STAGE_RESOURCES => resources_stage(given)?,
         STAGE_CONTAINMENT => containment(),
         STAGE_REFERENCES => {

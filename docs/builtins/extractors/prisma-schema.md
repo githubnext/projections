@@ -84,7 +84,7 @@ use [`django-schema`](django-schema.md).
 
 It never runs generators or config scripts and never reads datasource URLs or
 environment variables. Rather than guessing on broken input, a malformed or
-inconsistent schema fails with Prisma's own message, as `prisma validate` gives
+inconsistent schema fails with Prisma's first error, as `prisma validate` gives
 it, naming the file and line. Without the project's `prisma` installed, it fails
 and says what to install; it installs nothing.
 
@@ -239,9 +239,11 @@ Because IDs come from database names, changing a table's or column's mapped name
 - A Prisma 5–7 schema is read with the project's installed `prisma`, so a
   comparison of another commit needs that commit's packages: with `--trust` and
   `--remote`, the runner installs a commit's own when its JavaScript lockfile
-  differs from the working tree's. Prisma's schema engine interface is
-  undocumented: a Prisma release that changes it fails clearly until a
-  Projections release reads it.
+  differs from the working tree's. Since what it reads depends on the installed
+  `prisma`, its results are cached, and reused by `adopt` after an
+  `explore --sweep`, only in the same environment. Prisma's schema engine
+  interface is undocumented: a Prisma release that changes it fails clearly
+  until a Projections release reads it.
 - A Prisma 8 contract records no source lines or documentation comments, so
   evidence names the contract without a line, and documentation-tag conventions
   find nothing. It can't tell a native type that restates its scalar's default

@@ -23,6 +23,7 @@ import {
   schemaOptions,
   schemaRequest,
   PRISMA,
+  PrismaFailure,
   tableId,
   type SchemaStage,
 } from '../src/schema/index.ts'
@@ -96,15 +97,28 @@ test("without the project's Prisma, the reader says what to install and installs
   }
 })
 
-test("an invalid schema fails with Prisma's own message", async () => {
+test("an invalid schema fails in the package's words, located at Prisma's first error", async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'prisma-schema-'))
   try {
     await mkdir(path.join(root, 'prisma'))
     await writeFile(path.join(root, 'prisma/schema.prisma'), 'model A {\n  id Int\n}\n')
-    await assert.rejects(
-      extractSchema({root, files: ['prisma/schema.prisma'], inputs: {}, checkout}),
-      /Invalid Prisma schema \(prisma 6\.19\.3\): .*unique criteria/su,
-    )
+    await assert.rejects(extractSchema({root, files: ['prisma/schema.prisma'], inputs: {}, checkout}), (error: unknown) => {
+      assert.ok(error instanceof PrismaFailure)
+      assert.equal(error.summary, "The project's prisma 6.19.3 rejects its schema: fix the first error it reports")
+      assert.deepEqual({path: error.first?.path, line: error.first?.line}, {path: 'prisma/schema.prisma', line: 1})
+      assert.match(String(error.first?.message), /unique criteria/u)
+      assert.match(error.message, /First: prisma\/schema\.prisma:1: .*unique criteria/u)
+      return true
+    })
+    await writeFile(path.join(root, 'prisma/schema.prisma'), 'model B {\n')
+    await assert.rejects(extractSchema({root, files: ['prisma/schema.prisma'], inputs: {}, checkout}), (error: unknown) => {
+      assert.ok(error instanceof PrismaFailure)
+      const {first} = error
+      assert.ok(first)
+      assert.equal(first.path, 'prisma/schema.prisma')
+      assert.match(first.message, /^This line is invalid/u)
+      return true
+    })
   } finally {
     await rm(root, {recursive: true, force: true})
   }

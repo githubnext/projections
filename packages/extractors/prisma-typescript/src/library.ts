@@ -54,4 +54,5 @@ export {
 export type {ContractStage, Extraction} from './pipeline.ts'
 export {contractBeside, isPrisma8, locateContract, prisma8Schemas} from './locate.ts'
 export {isPreExported, readSnapshot, SNAPSHOT_AUTHORITY} from './snapshot.ts'
+export {PrismaFailure, prismaFailure} from './failure.ts'
 export type {SnapshotRequest} from './snapshot.ts'

@@ -1,5 +1,5 @@
 import path from 'node:path'
-import {collectFiles} from './files.js'
+import {collectFiles, inOwnWords} from './files.js'
 import {exportedExtraction} from './values.js'
 import type {Warned} from './report.js'
 import type {Extraction, ExtractorRequest} from './types.js'
@@ -34,14 +34,18 @@ async function prismaSchema(context: HelperContext): Promise<Warned<Extraction>>
   const project = context.request.repository.project
   const checkout = context.toolchain && (project ? path.join(context.toolchain.checkout, project) : context.toolchain.checkout)
   const {collectPrisma} = await import('../../prisma-schema/src/prisma.js')
-  const extraction = await collectPrisma({
-    root: repository.root,
-    files: context.files,
-    inputs: projection.definition.inputs ?? {},
-    checkout,
-    trusted: capabilities.trusted,
-  })
-  return exportedExtraction(extraction)
+  try {
+    const extraction = await collectPrisma({
+      root: repository.root,
+      files: context.files,
+      inputs: projection.definition.inputs ?? {},
+      checkout,
+      trusted: capabilities.trusted,
+    })
+    return exportedExtraction(extraction)
+  } catch (error) {
+    throw inOwnWords(error)
+  }
 }
 
 export async function collectBuiltin(context: HelperContext): Promise<Warned<Extraction>> {

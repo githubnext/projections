@@ -1,9 +1,10 @@
 import {test as base, expect} from '@playwright/test'
 import {execFileSync} from 'node:child_process'
 import {existsSync} from 'node:fs'
-import {mkdtemp, mkdir, readFile, writeFile, rm} from 'node:fs/promises'
+import {copyFile, mkdtemp, mkdir, readFile, writeFile, rm} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {dirname, join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 import {startHarness, type Harness} from './harness.js'
 
 /**
@@ -17,7 +18,13 @@ const thumbnail = Buffer.from(
   'base64',
 )
 
-/** A repository with a Prisma schema and two merged pull requests, only the first of which changes the schema. */
+/** The project's own Prisma that prisma-schema reads a Prisma 5–7 schema with: its schema engine, from this workspace. */
+const installedPrisma = fileURLToPath(new URL('../../../../node_modules/prisma/', import.meta.url))
+
+/**
+ * A repository with a Prisma schema and two merged pull requests, only the first of which changes the schema, with the
+ * project's Prisma installed and ignored, as a project installs its packages.
+ */
 const test = base.extend<{explore: {url: string; repo: string}}>({
   explore: async ({browserName, context, page}, use) => {
     const repo = await mkdtemp(join(tmpdir(), `projections-explore-${browserName}-`))
@@ -44,6 +51,11 @@ const test = base.extend<{explore: {url: string; repo: string}}>({
     let server: Harness | undefined
     try {
       git('init', '--quiet', '--template=')
+      await writeFile(join(repo, '.gitignore'), 'node_modules\n')
+      for (const file of ['package.json', 'build/prisma_schema_build_bg.wasm']) {
+        await mkdir(dirname(join(repo, 'node_modules/prisma', file)), {recursive: true})
+        await copyFile(join(installedPrisma, file), join(repo, 'node_modules/prisma', file))
+      }
       await mkdir(join(repo, 'prisma'))
       const schema = 'model User {\n  id Int @id\n}\n'
       await writeFile(join(repo, 'prisma/schema.prisma'), schema)

@@ -340,41 +340,6 @@ fn all_pre_exported_schema_and_dotnet_inputs_are_native_without_trust() {
 }
 
 #[test]
-fn prisma_source_schemas_are_parsed_natively_without_node_or_prisma() {
-    let fixture = Fixture::new();
-    fixture.put(
-        "prisma/schema/base.prisma",
-        "datasource db {\n  provider = \"sqlite\"\n  url = env(\"DATABASE_URL\")\n}\n",
-    );
-    fixture.put(
-        "prisma/schema/models/item.prisma",
-        "model Item {\n  id Int @id\n  name String @unique\n}\n",
-    );
-    let runner = crate::support::runner(fixture.0.clone(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
-    let state = extractors::collect(
-        &fixture.0,
-        &json!({"id":"fixture","extractor":"prisma-schema","renderer":"database","inputs":{"schema":"prisma/schema"},"execution":{"environment":[]}}),
-        &runner,)
-    .unwrap();
-    assert_eq!(state["schema"], "database/v0");
-    let labels: Vec<_> = state["entities"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|e| e["label"].as_str().unwrap())
-        .collect();
-    assert!(labels.contains(&"Item") && labels.contains(&"name"), "{labels:?}");
-    assert!(
-        fixture
-            .collect("prisma-schema", json!({"schema":"prisma/schema/base.prisma"}))
-            .is_ok()
-    );
-    fixture.put("broken.prisma", "model Broken {\n  id Int @id\n  other Missing\n}\n");
-    let error = fixture.collect("prisma-schema", json!({"schema":"broken.prisma"})).unwrap_err();
-    assert!(format!("{error:#}").contains("broken.prisma:3"));
-}
-
-#[test]
 fn rails_schemas_and_routes_are_read_without_trust() {
     let fixture = Fixture::new();
     fixture.put(

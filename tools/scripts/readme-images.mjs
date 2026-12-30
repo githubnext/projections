@@ -30,8 +30,8 @@ const repositories = {
  * Each image: where it comes from (a public `repository`, or an `example` in this repository whose `before` and
  * `after` folders become two commits of `app/`), the projection definition, what to draw (one `revision`, or a
  * `before` and `after`) and how. An example's `comparator` is a comparator file in this repository, `tools` are
- * directories copied beside the app (a sample extractor), and `typescript` installs this repository's TypeScript
- * in the scratch checkout for extractors that use the project's own. `image` holds the `--png` options in CSS
+ * directories copied beside the app (a sample extractor), and `typescript` and `prisma` install this repository's
+ * TypeScript or Prisma in the scratch checkout for extractors that use the project's own. `image` holds the `--png` options in CSS
  * pixels: the card hugs the renderer's content (a drawing fitted to the stage asks for its own height), so `height` is
  * the most it may be, and every frame of an animation is that tall; `side` draws one revision of the comparison alone;
  * `animated` also draws the animated comparison as an animated PNG that loops back and forth as the viewer plays it.
@@ -54,6 +54,7 @@ const images = [
   {
     name: 'database',
     example: 'docs/images/sources/billing-to-organizations',
+    prisma: true,
     definition: {extractor: 'prisma-schema', renderer: 'database', inputs: {schema: 'app/schema.prisma'}},
     image: {width: 660, height: 640, scale: 2, focus: 'changes'},
   },
@@ -62,6 +63,7 @@ const images = [
     name: 'database-after',
     side: 'after',
     example: 'docs/images/sources/billing-to-organizations',
+    prisma: true,
     definition: {extractor: 'prisma-schema', renderer: 'database', inputs: {schema: 'app/schema.prisma'}},
     image: {width: 660, height: 560, scale: 2},
   },
@@ -258,6 +260,7 @@ async function commitExample(item, directory) {
   }
   // Untracked, so both revisions use them: extractors resolve the project's own TypeScript from the checkout.
   if (item.typescript) await cp(join(root, 'node_modules/typescript'), join(directory, 'node_modules/typescript'), {recursive: true})
+  if (item.prisma) await cp(join(root, 'node_modules/prisma'), join(directory, 'node_modules/prisma'), {recursive: true})
   for (const [to, from] of Object.entries(item.tools ?? {})) await cp(join(root, from), join(directory, to), {recursive: true})
   if (item.comparator) await cp(join(root, item.comparator), join(directory, `${item.name}.comparator.yaml`))
   return directory

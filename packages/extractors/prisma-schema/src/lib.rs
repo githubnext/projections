@@ -32,7 +32,8 @@ pub fn descriptor() -> Descriptor {
         renderer: "database",
         trust: Trust::None,
         access: projections_extractor_sdk::Access::Checkout,
-        determinism: projections_extractor_sdk::Determinism::Pure,
+        // A Prisma 5–7 schema is read through the project's installed Prisma.
+        determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"schema":"Prisma schema file or folder; otherwise discovers .prisma files","schemas":"Multiple schema files or folders","snapshot":"Pre-exported effective schema","conventions":"Data fields from documentation tags (fields)"}),
         template_inputs: None,
         template_execution: None,

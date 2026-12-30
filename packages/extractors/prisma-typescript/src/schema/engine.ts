@@ -7,6 +7,7 @@
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import path from 'node:path'
+import {PrismaFailure} from '../failure.ts'
 import {ENGINE_STACK_BYTES, ENGINE_STACK_WORDS, ENGINE_WORD_BYTES, OBJECT_HEAP_CONSTANTS, OBJECT_HEAP_RESERVED} from '../constants.ts'
 
 /** The Prisma releases whose CLI ships the schema engine this host drives. */
@@ -35,9 +36,10 @@ export function locatePrisma(from: string): {directory: string; version: string}
   try {
     manifest = createRequire(path.join(from, 'package.json')).resolve('prisma/package.json')
   } catch (error) {
-    throw new Error(
+    throw new PrismaFailure(
       `@githubnext/projections-prisma reads Prisma schemas with the project's own Prisma CLI (${SUPPORTED_PRISMA}), which isn't installed in ${from}. ` +
         "Install the project's dependencies (for example `npm ci`) before running Projections. Projections installs nothing.",
+      {message: error instanceof Error ? (error.message.split('\n', 1)[0] ?? error.message) : String(error)},
       {cause: error},
     )
   }

@@ -2,8 +2,9 @@
 // project's own Prisma, as prisma-schema selects them, with the spans the scanner finds in them.
 import {lstatSync, readFileSync} from 'node:fs'
 import path from 'node:path'
-import type {Request} from '@githubnext/projections-sdk/extractor'
+import type {Diagnostic, Request} from '@githubnext/projections-sdk/extractor'
 import {MAX_CONTRACT_BYTES} from '../constants.ts'
+import {PrismaFailure} from '../failure.ts'
 import {prisma8Schemas} from '../locate.ts'
 import {parseDatamodel, type Datamodel} from './dmmf.ts'
 import {loadEngine, type SchemaEngine, type SchemaFiles} from './engine.ts'
@@ -83,7 +84,7 @@ function readText(root: string, relative: string): string {
 }
 
 /** Prisma's validation error, from the engine's JSON, as its message: the file, line and what is wrong. */
-function validationError(error: unknown, label: string): Error {
+function validationError(error: unknown, label: string): PrismaFailure {
   const raw = error instanceof Error ? error.message : String(error)
   let message = raw
   try {
@@ -93,7 +94,18 @@ function validationError(error: unknown, label: string): Error {
   } catch {
     // The engine's message isn't JSON: keep it as it is.
   }
-  return new Error(`Invalid Prisma schema (${label}): ${message.replace(/^error: /u, '')}`, {cause: error})
+  return new PrismaFailure(`The project's ${label} rejects its schema: fix the first error it reports`, firstError(message), {
+    cause: error,
+  })
+}
+
+/** The first error in Prisma's report `message`: its text, at the file and line its first `-->` names. */
+function firstError(message: string): Diagnostic {
+  const [head = message] = message.replace(/^error: /u, '').split('\n', 1)
+  const text = head.replace(/^Error validating: /u, '').trim() || message.trim()
+  const at = /-->\s+(?<path>\S.*):(?<line>\d+)\s*$/mu.exec(message)?.groups
+  if (at?.path === undefined || at.line === undefined) return {message: text}
+  else return {message: text, path: at.path, line: Number(at.line)}
 }
 
 /** The datasource's provider, as Prisma's configuration resolves it, else as the schema writes it. */

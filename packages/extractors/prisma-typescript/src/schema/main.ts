@@ -1,10 +1,11 @@
 // The Prisma 5–7 reader as an extractor process: what runs it, or a team's extractor built on it, under Projections'
 // custom extractor protocol.
-import {fail, readRequest, result, type Pipeline} from '@githubnext/projections-sdk/extractor'
+import {readRequest, result, type Pipeline} from '@githubnext/projections-sdk/extractor'
 import {extractSchema} from './extract.ts'
 import type {SchemaOptions} from './options.ts'
 import {schemaDefaults} from './pipeline.ts'
 import {schemaRequest, type SchemaAnalysis} from './read.ts'
+import {failWith} from '../fail.ts'
 import {publish} from '../snapshot.ts'
 
 /**
@@ -17,9 +18,6 @@ export async function runSchema(compose: (options: SchemaOptions) => Pipeline<Sc
   try {
     publish(await extractSchema(schemaRequest(readRequest()), compose), result)
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    const [summary = message] = message.split('\n', 1)
-    if (summary !== message) process.stderr.write(`${message}\n`)
-    fail(summary)
+    failWith(error)
   }
 }

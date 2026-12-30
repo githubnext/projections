@@ -116,4 +116,23 @@ mod tests {
         }
         fs::remove_dir_all(&scratch).unwrap();
     }
+
+    /// Paired with the Python SDK's `test_an_interpreter_is_the_first_that_may_run_by_the_rust_sdks_rule`, so `doctor`
+    /// asks the interpreter the extractor's own lookup runs.
+    #[cfg(unix)]
+    #[test]
+    fn a_file_of_the_name_that_cannot_run_earlier_on_path_is_passed_over() {
+        use std::os::unix::fs::PermissionsExt;
+        let scratch = std::env::temp_dir().join(format!("python-api-interpreter-order-{}", std::process::id()));
+        let early = scratch.join("early");
+        let late = scratch.join("late");
+        for (directory, mode) in [(&early, 0o644), (&late, 0o755)] {
+            fs::create_dir_all(directory).unwrap();
+            fs::write(directory.join("python3.12"), "#!/bin/sh\n").unwrap();
+            fs::set_permissions(directory.join("python3.12"), fs::Permissions::from_mode(mode)).unwrap();
+        }
+        let path = std::env::join_paths([&early, &late]).unwrap();
+        assert_eq!(resolve("python3.12", path.to_str(), &[]).unwrap(), late.join("python3.12"));
+        fs::remove_dir_all(&scratch).unwrap();
+    }
 }

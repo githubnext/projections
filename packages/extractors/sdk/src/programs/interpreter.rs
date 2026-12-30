@@ -35,15 +35,17 @@ pub fn interpreter_file_name(program: &str, windows: bool) -> String {
 /// over. When there is none, the same files that may run, with nothing excluded, say why ([`NoInterpreter`]).
 pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter> {
     let name = interpreter_file_name(program, windows);
-    let candidates: Vec<PathBuf> = std::env::split_paths(path)
-        .filter(|directory| directory.is_absolute())
-        .map(|directory| directory.join(&name))
-        .filter(|candidate| candidate.is_file())
-        .collect();
-    if let Some(file) = candidates.iter().find(|file| admissible(file, excluded)) {
-        return Ok(file.clone());
+    // Lazy, so a lookup that succeeds stops at the first admissible file, as `search` does.
+    let candidates = || {
+        std::env::split_paths(path)
+            .filter(|directory| directory.is_absolute())
+            .map(|directory| directory.join(&name))
+            .filter(|candidate| candidate.is_file())
+    };
+    if let Some(file) = candidates().find(|file| admissible(file, excluded)) {
+        return Ok(file);
     }
-    match candidates.into_iter().find(|file| admissible(file, &[])) {
+    match candidates().find(|file| admissible(file, &[])) {
         Some(file) => Err(NoInterpreter::OnlyExcluded(file)),
         None => Err(NoInterpreter::Missing),
     }

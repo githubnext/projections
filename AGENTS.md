@@ -162,13 +162,14 @@ that runs the same commands from anywhere, using the checkout you are in.
 
 GitHub Copilot cloud agent runs on an Ubuntu GitHub Actions runner prepared by
 [`copilot-setup-steps.yml`](.github/workflows/copilot-setup-steps.yml) before
-the agent's first step. It installs the Node version from `.node-version` and
-the Rust toolchain pinned in `rust-toolchain.toml` (with Clippy, rustfmt, and
-the Wasm target), runs `npm ci`, and installs Considered. Next, it builds every
-workspace with `npm run build` (native engine, CLI, and Storybook included) and
-installs Playwright's Chromium and WebKit with their system packages. Compiled
-Rust dependencies come from a cache saved only by runs on `main`. Setup also
-exports CI's release profile (`CARGO_PROFILE_RELEASE_LTO=false` and
+the agent's first step. It installs the Node version from `.node-version`, Ruby
+3.3 (the Ruby SDK's floor, which rails-schema's program runs on) and the Rust
+toolchain pinned in `rust-toolchain.toml` (with Clippy, rustfmt, and the Wasm
+target), runs `npm ci`, and installs Considered. Next, it builds every workspace
+with `npm run build` (native engine, CLI, and Storybook included) and installs
+Playwright's Chromium and WebKit with their system packages. Compiled Rust
+dependencies come from a cache saved only by runs on `main`. Setup also exports
+CI's release profile (`CARGO_PROFILE_RELEASE_LTO=false` and
 `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16`); without them, the next build
 recompiles the CLI and every crate under it. Setup finishes with `tools doctor`,
 so the session log shows what's ready and what's missing.

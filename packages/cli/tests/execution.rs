@@ -4305,6 +4305,50 @@ fn terraform_modules_composed_by_a_script_runs_with_trust() {
 }
 
 #[test]
+fn github_actions_jobs_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.path().join(".github/workflows")).unwrap();
+    fs::write(
+        root.path().join(".github/workflows/ci.yml"),
+        "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n  label:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo labels\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/ci.json"),
+        serde_json::to_vec(
+            &json!({"id": "ci", "renderer": "github-actions", "inputs": {"workflowPath": ".github/workflows/ci.yml"},
+            "extractor": {"builtin": "github-actions-jobs", "script": "scripts/ci.star"}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/ci.star"),
+        "load('@projections/github-actions', 'actions')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return actions.defaults(options).after(actions.JOBS, stage('acme/housekeeping', housekeeping))\n\ndef housekeeping(context):\n    context.remove('label')\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("ci", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("ci", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let ids: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"job:build"), "{ids:?}");
+    assert!(!ids.contains(&"job:label"), "{ids:?}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "github-actions-jobs");
+}
+
+#[test]
 fn a_failing_script_points_at_its_line() {
     let root = scripted_repository("operation['data']['verb'] == 'POST'");
     let head = commit(root.path());

@@ -167,6 +167,22 @@ fn helpers(destination: &Path) -> String {
             "../extractors/sdk-php/php-api/src",
             "php-public-api's library (githubnext/projections-php-api)",
         ),
+        // Interim, until the Ruby extractors publish to RubyGems (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+        (
+            "helpers/ruby-sdk",
+            "../extractors/sdk-ruby/lib",
+            "The Ruby SDK's library, which the Ruby built-ins' programs require",
+        ),
+        (
+            "helpers/ruby-extractors/cmd",
+            "../extractors/sdk-ruby/cmd",
+            "The Ruby built-ins' programs",
+        ),
+        (
+            "helpers/ruby-extractors/rails/lib",
+            "../extractors/sdk-ruby/rails/lib",
+            "The Rails built-ins' library (rails-schema's)",
+        ),
         // Interim, until the Elixir extractors publish to hex.pm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md):
         // their sources, which the machine's Elixir compiles in memory to run a program.
         (

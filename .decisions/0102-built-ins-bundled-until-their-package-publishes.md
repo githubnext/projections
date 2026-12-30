@@ -73,6 +73,10 @@ paths:
   - "packages/extractors/phoenix-routes/**"
   - "packages/extractors/sdk-elixir/phoenix/**"
   - "packages/extractors/elixir-support/**"
+  - "packages/extractors/ruby-support/**"
+  - "packages/extractors/rails-schema/**"
+  - "packages/extractors/sdk-ruby/cmd/**"
+  - "packages/extractors/sdk-ruby/rails/**"
   - "packages/cli/build.rs"
 links:
   - ".decisions/0030-bundled-extractors.md"
@@ -151,6 +155,9 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     `githubnext/projections-laravel` (`GitHubNext\Projections\Laravel`);
     Packagist; PHP 8.3 or newer, run without php.ini (`php -n`);
     `helpers/php-extractors`.
+  - **Ruby**: `rails-schema`; `githubnext-projections-rails`
+    (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
+    `helpers/ruby-sdk` and `helpers/ruby-extractors`.
   - **Swift**: `swift-public-api`; `projections-swift-api`
     (`ProjectionsSwiftAPI`); its mirror, `githubnext/projections-swift-api`;
     Swift 6.4 or newer on `PATH`, with which the bridge builds the program into

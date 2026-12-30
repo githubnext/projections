@@ -9,6 +9,7 @@ mod build_outputs;
 mod cache_key;
 mod cache_scope;
 mod capture;
+mod catalogs;
 mod compare;
 mod components;
 mod configuration;

@@ -136,7 +136,7 @@
       "exclude": ["@browser-only"]
     },
     "cli": {"description": "The CLI", "include": ["packages/cli"]},
-    "sdk": {"description": "The SDK, @githubnext/projections-sdk", "include": ["packages/sdk"]},
+    "npm-packages": {"description": "The npm packages", "include": ["packages/sdk", "packages/extractors/prisma-typescript"]},
     "inspector": {
       "description": "The Inspector, whose stage the renderer harness draws every renderer in",
       "include": ["packages/host/inspector"]
@@ -397,8 +397,8 @@
       ]
     },
     "package": {
-      "description": "@githubnext/projections-sdk as published, with a scaffolded renderer the CLI checks in the Inspector: the SDK, Rust, or the CLI and what it serves",
-      "when": {"any": [{"if": "rust"}, {"reaches": "sdk"}, {"reaches": "cli"}]}
+      "description": "The npm packages as published: @githubnext/projections-sdk with a scaffolded renderer the CLI checks in the Inspector, and @githubnext/projections-prisma installed beside it: either package, Rust, or the CLI and what it serves",
+      "when": {"any": [{"if": "rust"}, {"reaches": "npm-packages"}, {"reaches": "cli"}]}
     },
     "release-config": {
       "description": "The release workflow matches dist-workspace.toml, dist plans the release, and an untagged release's notes fit a GitHub release: the release configuration and notes dist reads",

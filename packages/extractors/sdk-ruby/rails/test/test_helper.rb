@@ -1,0 +1,73 @@
+# frozen_string_literal: true
+
+require "minitest/autorun"
+require "stringio"
+require "githubnext/projections"
+require "githubnext/projections/rails"
+
+# What the library's tests share: requests for a revision on disk, and an extraction as the Rust built-in's tests pinned
+# it, its items in the order they were drawn.
+module Fixtures
+  Projections = GitHubNext::Projections
+  Schema = GitHubNext::Projections::Rails::Schema
+
+  module_function
+
+  # A request for the revision in `root`, a directory read as it is, with `inputs`.
+  def request(root, inputs = {})
+    definition = {"id" => "schema", "extractor" => "rails-schema", "inputs" => inputs}
+    json = {
+      "protocolVersion" => 0,
+      "projection" => {"id" => "schema", "definition" => definition},
+      "repository" => {"root" => File.expand_path(root), "mode" => "materialized"},
+      "capabilities" => {"trusted" => false, "network" => false}
+    }
+    Projections::Request.parse(Projections::Json.generate(json), log: StringIO.new)
+  end
+
+  # What `extract` (given a request, answering an extraction) writes for `request`, the log, and whether it failed: the
+  # extraction with its subject's `presence` and `missingInputs`, as JSON the Rust built-in's writer writes, or the
+  # failure the extractor said, as it reads.
+  def output(request)
+    log = StringIO.new
+    previous = $stderr
+    $stderr = log
+    begin
+      extraction = yield request
+      finished = request.finish(extraction).to_h
+      %w[presence missingInputs].each { |field| extraction[field] = finished[field] if finished.key?(field) }
+      ["#{pretty(extraction)}\n", log.string, false]
+    rescue StandardError => error
+      said = failure(error)
+      raise unless said
+
+      ["#{said.message}\n", log.string, true]
+    ensure
+      $stderr = previous
+    end
+  end
+
+  # The failure the extractor said: `error`, or one of its causes, that is an `ExtractorFailedError`.
+  def failure(error)
+    at = error
+    at = at.cause until at.nil? || at.is_a?(Projections::ExtractorFailedError)
+    at
+  end
+
+  # `value` as JSON the Rust built-in's writer writes it: two spaces of indentation, object keys in byte order.
+  def pretty(value, indent = "")
+    inner = "#{indent}  "
+    case value
+    when Hash
+      return "{}" if value.empty?
+
+      fields = value.keys.sort_by(&:b).map { |key| "#{inner}#{Schema::Text.string(key)}: #{pretty(value[key], inner)}" }
+      "{\n#{fields.join(",\n")}\n#{indent}}"
+    when Array
+      return "[]" if value.empty?
+
+      "[\n#{value.map { |item| "#{inner}#{pretty(item, inner)}" }.join(",\n")}\n#{indent}]"
+    else Schema::Text.scalar(value)
+    end
+  end
+end

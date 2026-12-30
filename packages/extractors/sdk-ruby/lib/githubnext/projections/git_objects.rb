@@ -56,6 +56,11 @@ module GitHubNext
         raise IOError, "Cannot read extractor input #{relative}: #{error.message}"
       end
 
+      # Whether the repository-relative `relative` is a symbolic link of the tree.
+      def link?(relative)
+        @entries[relative]&.first == SYMLINK
+      end
+
       # Ends the `git cat-file --batch` it keeps running, if any.
       def close
         @lock.synchronize do
@@ -66,6 +71,23 @@ module GitHubNext
           thread.join
           @batch = nil
         end
+      end
+
+      # The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository,
+      # and its value when it found none.
+      GIT_VARIABLE = "PROJECTIONS_GIT"
+      NO_GIT = "-"
+      # What reading the revision fails with when the bridge found no Git.
+      GIT_NEEDED = "git is needed on PATH, outside the repository: install Git"
+
+      # The Git to start: the one `PROJECTIONS_GIT` names when it is set, as a bridge sets it for a built-in, so no lookup
+      # by name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the
+      # bridge found no Git outside the repository, and this raises `IOError` rather than run one by name.
+      def self.program
+        named = ENV.fetch(GIT_VARIABLE, nil)
+        raise IOError, GIT_NEEDED if named == NO_GIT
+
+        named.nil? || named.empty? ? "git" : named
       end
 
       # Git's command line and environment, configured as the runner configures it: no system or global configuration,
@@ -79,7 +101,7 @@ module GitHubNext
           "GIT_TERMINAL_PROMPT" => "0",
           "GIT_NO_LAZY_FETCH" => "1"
         }
-        [environment, "git", "--git-dir", directory, "--no-pager", "-c", "core.fsmonitor=false", "-c",
+        [environment, program, "--git-dir", directory, "--no-pager", "-c", "core.fsmonitor=false", "-c",
          "core.hooksPath=#{File::NULL}", *arguments]
       end
 
@@ -101,6 +123,8 @@ module GitHubNext
                                                  stdin_data: "", binmode: true)
         rescue SystemCallError
           raise RequestError, "Could not start git, which reading the revision needs"
+        rescue IOError => error
+          raise RequestError, error.message
         end
         unless status.success?
           # What Git wrote is the run's log, never the failure the extractor reports.

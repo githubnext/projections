@@ -23,12 +23,12 @@ first.
 | `sdk-swift/` | The public [Swift extractor SDK](sdk-swift/README.md), for custom extractors written in Swift, with Foundation alone |
 | `sdk-elixir/` | The public [Elixir extractor SDK](sdk-elixir/README.md), for custom extractors written in Elixir, with Elixir and OTP alone |
 | `sdk-php/` | The public [PHP extractor SDK](sdk-php/README.md), for custom extractors written in PHP, with PHP's bundled extensions alone |
-| `sdk-ruby/` | The public [Ruby extractor SDK](sdk-ruby/README.md), the `githubnext-projections` gem, for custom extractors written in Ruby, with Ruby's standard library alone |
+| `sdk-ruby/` | The public [Ruby extractor SDK](sdk-ruby/README.md), the `githubnext-projections` gem, for custom extractors written in Ruby, with Ruby's standard library alone; the Ruby built-ins' programs (`cmd/`) and their library, [`githubnext-projections-rails`](sdk-ruby/rails/README.md) (`rails/`) |
 | `catalog/` | The registry of the built-in extractors, in published order ([catalog](catalog/README.md)) |
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema`, and what runs `aspire-app-model`'s program ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di`, `nestjs-di` and `nestjs-routes`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
-| `ruby-support/` | The reader for declarative Ruby and ActiveSupport's inflections that `rails-schema` and `rails-routes` share ([Ruby support](ruby-support/README.md)) |
+| `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s), and the reader for declarative Ruby and ActiveSupport's inflections that `rails-routes` uses ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | Interim: the bridge that runs the Elixir built-ins' programs ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 | `swift-runtime/` | Interim: builds and runs the Swift built-ins' programs with the machine's Swift, until they publish from their mirror ([Swift runtime](swift-runtime/README.md)) |
@@ -122,6 +122,8 @@ verifies it on every use (see
 | `helpers/dotnet` | The slim prebuilt `dotnet-support/helper` (`Projections.Dotnet.dll`, `.deps.json` and `.runtimeconfig.json`, first-party code only), published by `dotnet-support/scripts/publish.mjs` |
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
+| `helpers/ruby-sdk` | `sdk-ruby/lib`, the Ruby SDK's library, which the Ruby built-ins' programs require |
+| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s, which uses only Ruby's standard library and Prism), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/swift-sdk` | `sdk-swift`'s manifest and the targets it declares, the Swift extractor SDK that custom Swift extractors and the Swift built-ins' package build with ([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)) |
 | `helpers/swift-extractors` | `swift-api`'s manifest and the targets it declares, the Swift built-ins' library and programs, which the machine's Swift builds, until they publish from their mirror ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/elixir-extractors` | `sdk-elixir`'s sources the Elixir built-ins' programs run with, which the machine's Elixir compiles in memory: the SDK's (`lib`), the programs (`cmd`) and the libraries' (`elixir/lib`, the reader of Elixir source, and `ecto/lib` and `phoenix/lib`, the built-ins'), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
@@ -195,7 +197,7 @@ The table below says what each needs in this release.
 for its schema ([Prisma](prisma-schema/README.md)). `jpa-schema` reads the JPA
 annotations of Java and Kotlin entity classes itself, with its own Java program
 and no build ([JPA schema](jpa-schema/README.md)). `rails-schema` and
-`rails-routes` read `db/schema.rb` (or `db/structure.sql`, with sqlparser) and
+`rails-routes` read `db/schema.rb` (or `db/structure.sql`) and
 `config/routes.rb` themselves instead of booting the application, so every
 revision can be extracted without its gems
 ([Rails schema](rails-schema/README.md),

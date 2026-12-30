@@ -1950,13 +1950,29 @@ function readBeneath(root, normalized, given, limit) {
 // src/extractor/objects-reader.ts
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
+/** The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository. */
+const GIT_VARIABLE = 'PROJECTIONS_GIT'
+/** What a step that needs Git fails with when the bridge found none. */
+const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
 /**
- * Git's arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
+ * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
+ * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner
+ * found no Git outside the repository, and this throws rather than run one by name.
+ */
+function gitProgram() {
+  const named = process.env[GIT_VARIABLE]
+  if (named === '-') throw new Error(GIT_NEEDED)
+  else if (named === void 0 || named === '') return 'git'
+  else return named
+}
+/**
+ * The Git to start ({@link gitProgram}), and its arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
  * or global configuration, hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of
  * missing objects.
  */
 function git(directory, args) {
   return {
+    program: gitProgram(),
     argv: ['--git-dir', directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args],
     env: {
       ...process.env,
@@ -1977,7 +1993,7 @@ function git(directory, args) {
 const READER = String.raw`
 const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
-const {argv, env, signal, port, tree} = workerData
+const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
 // However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
 process.on('exit', () => {
@@ -2059,7 +2075,7 @@ const end = why => {
 parentPort.on('message', request => {
   if (stopped) return answer({error: stopped})
   if (!batch) {
-    batch = spawn('git', argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
+    batch = spawn(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
     batch.on('error', () => end('Could not start git, which reading the revision needs'))
     batch.on('exit', code => end('git exited with exit code ' + code))
     batch.stdin.on('error', () => {})
@@ -2109,11 +2125,12 @@ var Batch = class {
   constructor(directory, tree) {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
-    const {argv, env} = git(directory, ['cat-file', '--batch'])
+    const {program, argv, env} = git(directory, ['cat-file', '--batch'])
     this.#worker = new Worker(READER, {
       eval: true,
       execArgv: [],
       workerData: {
+        program,
         argv,
         env,
         signal,
@@ -2215,10 +2232,10 @@ var GitObjects = class {
   }
   /** Each file of the tree, by its repository-relative path. */
   #listed() {
-    const {argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
+    const {program, argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
     let listing
     try {
-      listing = execFileSync('git', argv, {
+      listing = execFileSync(program, argv, {
         env,
         maxBuffer: MAX_GIT_LISTING_BYTES,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -2297,7 +2314,7 @@ function walk(directory, prefix = '') {
 }
 /** What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore. */
 function listed(directory) {
-  return execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+  return execFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: directory,
     encoding: 'utf8',
     maxBuffer: MAX_GIT_LISTING_BYTES,

@@ -2,12 +2,18 @@
 //! directory or one the caller excludes (the repository, the revision's workspace, the directory it runs in), by its
 //! absolute path, and on Windows with a pinned extension order. The runner finds the programs it starts without trust
 //! with it, and an extractor finds the Git it reads the revision with ([`crate::Context`]), so both keep the same rules.
+//! A bridge that starts a program written in another language gives it a search path of only the directories of the
+//! programs that program runs by name, each found by the same rules ([`confine`]).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
+mod child_path;
+mod repository;
 mod worktrees;
 
+pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, UNSAFE_PATH, child_path, confine};
+pub use repository::{repository_directories, repository_directories_from};
 pub use worktrees::checkouts;
 
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or

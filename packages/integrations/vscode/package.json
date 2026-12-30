@@ -1486,6 +1486,12 @@
               "minLength": 1,
               "type": "string"
             },
+            "theme": {
+              "description": "The theme to draw in, as projections view --theme takes one: a built-in theme's name (projector, Projections' own; github; claude; chatgpt; t3code) or a theme seed's JSON, {\"light\": {\"background\": …}, \"dark\": {…}}; default projector",
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            },
             "viewer": {
               "description": "With projections mcp, a named viewer: its own page and URL, independent of the others, so several projections can be shown side by side (lowercase letters, digits and hyphens); default the default viewer. VS Code ignores it",
               "maxLength": 40,

@@ -2987,6 +2987,7 @@ dependencies = [
  "projections-extractor-python-support",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

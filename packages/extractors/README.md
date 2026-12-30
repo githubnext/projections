@@ -70,10 +70,12 @@ outcome with the files the case expects, byte for byte. A case is a directory
 In `case.yaml`:
 
 - `requires` lists the toolchains it runs, each alone or with its oldest version
-  (`go>=1.24`, `python>=3.9`, `java>=17`, `dotnet`, `node`). Where one isn't
-  installed the case is skipped, and the runner says why; where
+  (`go>=1.24`, `python>=3.9`, `java>=17`, `dotnet`, `node`, `php>=8.3`). Where
+  one isn't installed the case is skipped, and the runner says why; where
   `PROJECTIONS_REQUIRE_TOOLCHAINS` names it (comma-separated, as the CI jobs
-  that install it set it), the case fails instead.
+  that install it set it), the case fails instead. The Rust tests of the bridges
+  to Python, PHP and Node read it the same way
+  (`projections_extractor_sdk::testing::skip_without`).
 - `trust: true` runs it with `--trust`.
 - `inputs` and `execution` go into the definition, over the extractor's template
   (`projections extractor view <id> --json`).

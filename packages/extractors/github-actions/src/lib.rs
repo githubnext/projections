@@ -14,6 +14,8 @@ pub mod job;
 pub mod matrix;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use options::{Options, options};
 pub use pipeline::{Pipeline, STAGE_GRAPH, STAGE_JOBS, STAGE_WORKFLOW, Stage, Workflows, defaults, graph, jobs, workflow};

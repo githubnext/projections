@@ -200,6 +200,28 @@ def rewrite(context):
 }
 
 #[test]
+fn a_script_never_takes_an_id_the_built_in_gives() {
+    // Another revision may have this one, and a comparison would match what the script adds to it.
+    let failed = first(
+        r#"load("@projections/nuget", "nuget")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return nuget.defaults(options).after(nuget.GRAPH, stage("acme/ghost", ghost))
+
+def ghost(context):
+    context.add({"id": "nuget-library:App.csproj:net8.0:ghost", "kind": "package", "label": "ghost"})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(
+        failed.message.contains("\"nuget-library:App.csproj:net8.0:ghost\" is an ID"),
+        "{}",
+        failed.message
+    );
+}
+
+#[test]
 fn what_a_script_gets_wrong_fails_at_its_line() {
     let failed = first(
         r#"load("@projections/nuget", "nuget")
@@ -312,17 +334,16 @@ fn a_rooted_path_fails_at_the_factory_s_line() {
     assert_eq!(failed.line, Some(4), "{}", failed.message);
     assert!(failed.message.contains("inputs.assetsPaths"), "{}", failed.message);
     // A path relative to the project may still leave it, into the repository.
-    let (result, _) = scripted(
-        "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return [nuget.assets(paths = ['../shared/project.assets.json'])]\n",
-    );
-    let error = result.err().map(|error| format!("{error:#}")).unwrap_or_default();
-    assert!(!error.contains("relative to the project, not"), "{error}");
+    // The factory takes each, and the pipeline the script returns runs.
+    let accepts = |path: &str| {
+        let (result, _) = scripted(&format!(
+            "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    nuget.assets(paths = ['{path}'])\n    return nuget.defaults(options)\n"
+        ));
+        result.unwrap_or_else(|error| panic!("{path}: {error:#}"));
+    };
+    accepts("../shared/project.assets.json");
     // Off Windows, `:` and `\\` are a file name's own, as the SDK's paths read them.
     if !cfg!(windows) {
-        let (result, _) = scripted(
-            "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return [nuget.assets(paths = ['a:cache/project.assets.json'])]\n",
-        );
-        let error = result.err().map(|error| format!("{error:#}")).unwrap_or_default();
-        assert!(!error.contains("relative to the project, not"), "{error}");
+        accepts("a:cache/project.assets.json");
     }
 }

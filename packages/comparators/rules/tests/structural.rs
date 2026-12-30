@@ -154,7 +154,7 @@ fn keys(result: &Value) -> Vec<Value> {
         .iter()
         .map(|violation| {
             let mut keys = violation.clone();
-            for field in ["message", "evidence", "exception", "rejectedBy", "reason"] {
+            for field in ["message", "words", "evidence", "exception", "rejectedBy", "reason"] {
                 keys.as_object_mut().unwrap().remove(field);
             }
             keys

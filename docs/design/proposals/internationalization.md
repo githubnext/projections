@@ -505,7 +505,7 @@ choices behind English ones.
 | `:kit:noun` | A noun's form for a count (`count=$count`), and its `case` and `variant` once nouns carry them (slice 3); without a count, its form for one | The noun's forms, `Intl.PluralRules` of the noun's locale |
 | `:kit:gender` | Selects on a noun's grammatical gender | The noun's forms |
 | `:kit:trait` | Selects on any other property a noun's grammar has (`name=animacy`) | The noun's forms |
-| `:kit:list` | Joins a list as the language does: `type` and `style` as `Intl.ListFormat`'s, and `serial=false` for English's `a, b and c` | `Intl.ListFormat` |
+| `:kit:list` | Joins a list as the language does: `type` and `style` as `Intl.ListFormat`'s, and `serial=false` for English's `a, b and c`; `item=code` for a list of identifiers, and `separator` for a list joined by a literal (a path's `\| → \|`), which producers' catalogs use and the Engine's English fallback reads ahead of the kit | `Intl.ListFormat` |
 | `:kit:case` | The case a word, or each word of a list, starts with: `style=lower` (acronyms kept), `upper` (a noun that starts a sentence) or `sentence` (the first as it is, the rest lower); a language that keeps each word's case leaves it out | `toLocaleLowerCase`, `toLocaleUpperCase` |
 | `:kit:quote` | The locale's quotation marks around a title, once a message that quotes one (`no-changes.title`) needs them | `Intl.Locale` and CLDR's delimiters |
 

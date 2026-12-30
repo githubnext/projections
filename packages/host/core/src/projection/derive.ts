@@ -217,6 +217,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
   const drawnOf = memo(bothPanesDrawn)
   const summaryOf = memo((subject: ViewSubject, items: SummaryItem[] | undefined) => summaryFigures(subject, items))
   const localizedOf = memo(definitionNouns)
+  // Compared by value, so catalogs a host edits in place still change the words; the frame and the bar share it.
+  const catalogsOf = byValue<ProjectionOptions['definitionCatalogs']>()
   const presenceOf = memo(viewPresence)
   const selectionFor = memo(selectionOf)
   const pathsOf = memo(selectedPaths)
@@ -265,7 +267,8 @@ export function createDerive(primitives: ProjectionPrimitives) {
     const summaryItems = reporting.find(pane => pane.summary)?.summary
     // The figures as the renderer words them, which the host's filters and scope notices read, and as the bar says them.
     const counted = summaryOf(subject, summaryItemsOf(summaryItems))
-    const summary = localizedOf(counted, options.definitionCatalogs, locale())
+    const definitionCatalogs = catalogsOf(options.definitionCatalogs)
+    const summary = localizedOf(counted, definitionCatalogs, locale())
     // What the renderer draws beyond the host's Changes scope, to place its changes: none of it is hidden.
     // Each pane's own, together: a pane may draw context the other doesn't.
     const drawnContext = drawnOf(reporting[0]?.scopeContext, reporting[1]?.scopeContext)
@@ -275,7 +278,7 @@ export function createDerive(primitives: ProjectionPrimitives) {
       counts: scopeCounts,
       hidden: scopeHidden,
     } = rowFilter(rows, subject, rowFilters, counted, changesScope, drawnContext)
-    const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion})
+    const payloads = payloadsOf({options, renderer, mode, progress, direction, highlighting, theme, reducedMotion, definitionCatalogs})
     const paint = paintState({renderer, comparing, mode, progress, panes, stage: payloads})
     const controls = panes[paneKeys[0] ?? 'main'].controls
     const controlValues = valuesOf(controls, options.controlValues, settings.controlValues)

@@ -13,15 +13,20 @@ const document = 'definition-catalog'
 
 /**
  * A BCP 47 locale tag a catalog is named by, as `<locale>.json`: a language of two or three letters, then optionally a
- * script, a region and variants (`en`, `pt-BR`, `zh-Hant-TW`, `de-DE-1996`). The definition catalog schema's
- * `$defs/locale`.
+ * script, a region, variants (none twice), extensions other than `-t-` and a private use (`en`, `pt-BR`,
+ * `zh-Hant-TW`, `de-DE-1996`, `en-u-nu-latn`). The definition catalog schema's `$defs/locale`; the CLI also refuses a
+ * variant repeated in another case and an extension's finer grammar, as `Intl.Locale` does.
  */
 export const LocaleTag = define(
   document,
   'locale',
   Type.String({
-    pattern: '^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$',
-    description: 'A BCP 47 locale tag: a language, then optionally a script, a region and variants (`pt-BR`, `zh-Hant-TW`).',
+    pattern:
+      '^(?!.*-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3})-(?:[A-Za-z0-9]{4,8}-)*\\1(?:-|$))' +
+      '[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*' +
+      '(-[0-9A-SU-WYZa-su-wyz](-[A-Za-z0-9]{2,8})+)*(-[Xx](-[A-Za-z0-9]{1,8})+)?$',
+    description:
+      'A BCP 47 locale tag: a language, then optionally a script, a region, variants and extensions (`pt-BR`, `zh-Hant-TW`, `en-u-nu-latn`).',
   }),
 )
 

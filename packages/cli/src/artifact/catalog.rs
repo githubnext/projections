@@ -10,7 +10,7 @@
 use anyhow::{Result, anyhow, ensure};
 use serde_json::{Map, Value};
 
-use super::{FieldError, values::pointer_token};
+use super::{FieldError, locale::is_locale, values::pointer_token};
 
 /// The most catalog files (languages) one definition has (`maxDefinitionCatalogs`).
 pub const MAX_CATALOGS: usize = 64;
@@ -41,32 +41,6 @@ enum Wording {
     Text,
     /// A noun, worded with its forms: the projection's noun or a kind's.
     Noun,
-}
-
-/// Whether `tag` is a BCP 47 locale tag a catalog may be named by: a language of two or three letters, then optionally
-/// a four-letter script, a region (two letters or three digits) and variants (`en`, `pt-BR`, `zh-Hant-TW`,
-/// `de-DE-1996`), as the definition catalog schema's `$defs/locale` says.
-pub fn is_locale(tag: &str) -> bool {
-    let letters = |part: &str| part.bytes().all(|byte| byte.is_ascii_alphabetic());
-    let digits = |part: &str| part.bytes().all(|byte| byte.is_ascii_digit());
-    let alphanumeric = |part: &str| part.bytes().all(|byte| byte.is_ascii_alphanumeric());
-    let mut parts = tag.split('-').peekable();
-    if !parts
-        .next()
-        .is_some_and(|language| (2..=3).contains(&language.len()) && letters(language))
-    {
-        return false;
-    }
-    parts.next_if(|script| script.len() == 4 && letters(script));
-    parts.next_if(|region| (region.len() == 2 && letters(region)) || (region.len() == 3 && digits(region)));
-    // A variant said twice (`en-1996-1996`), in any case, isn't a tag `Intl.Locale` takes.
-    let mut variants = std::collections::HashSet::new();
-    parts.all(|variant| {
-        let first_digit = variant.bytes().next().is_some_and(|byte| byte.is_ascii_digit());
-        alphanumeric(variant)
-            && ((5..=8).contains(&variant.len()) || (variant.len() == 4 && first_digit))
-            && variants.insert(variant.to_ascii_lowercase())
-    })
 }
 
 /// A validation error at `pointer` in the catalog.

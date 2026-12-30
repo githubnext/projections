@@ -32,6 +32,9 @@ export const pythonExtractors = 'packages/extractors/sdk-python'
 
 /** The Elixir SDK's directory, beside which the Mix projects of the Elixir built-ins' libraries and programs are. */
 export const elixirSdk = 'packages/extractors/sdk-elixir'
+/** The Ruby extractors' directory, whose gems publish the Ruby built-ins' libraries and programs, and the SDK's require path. */
+export const rubyExtractors = 'packages/extractors/sdk-ruby'
+export const rubySdkRequire = 'githubnext/projections'
 
-export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py', php: '.php'}
+export const languages = {go: '.go', rust: '.rs', csharp: '.cs', java: '.java', python: '.py', php: '.php', ruby: '.rb'}
 export const scriptFile = /\.[cm]?[jt]sx?$/u

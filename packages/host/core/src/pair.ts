@@ -1,4 +1,5 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react'
+import type {FrameCatalog} from '@githubnext/projections-renderer-sdk/protocol'
 import {rulesComparator, type ExtractionDocument, type ProjectionEngine} from '@githubnext/projections-schemas'
 import {ComparisonError, computeComparison, type ComparatorSource, type ComputedComparison, type RulesRuntime} from './compare.js'
 import {
@@ -113,6 +114,11 @@ export interface ComparisonPair {
   rendererDocuments: RendererDocuments
   /** Definition defaults for host and renderer settings (`definition.presentation`). */
   presentation: PresentationDefaults | undefined
+  /**
+   * The definition's catalogs by BCP 47 locale (`provenance.definitionCatalogs`), which word its text and the messages
+   * it rewords in the viewer's language (`ProjectionOptions.definitionCatalogs`).
+   */
+  definitionCatalogs: Readonly<Record<string, FrameCatalog>> | undefined
   /** Chooses the base; an empty key shows one extraction. */
   setBefore: (key: string) => void
   setAfter: (key: string) => void
@@ -237,15 +243,24 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     [document, renderers, resolution.renderer],
   )
   const settled = useMemo<ViewSubject | undefined>(() => settledSubject(outcome), [outcome])
-  const [shown, setShown] = useState<{outcome: PairOutcome; subject: ViewSubject | undefined; labels: {before?: string; after?: string}}>()
+  const catalogs = document?.provenance.definitionCatalogs
+  const [shown, setShown] = useState<{
+    outcome: PairOutcome
+    subject: ViewSubject | undefined
+    labels: {before?: string; after?: string}
+    catalogs: ComparisonPair['definitionCatalogs']
+  }>()
   if (shown?.outcome !== outcome && outcome.status !== 'computing') {
     setShown({
       outcome,
       subject: settled,
       labels: {...(before && outcome.status === 'compared' ? {before: before.label} : {}), ...(after ? {after: after.label} : {})},
+      catalogs,
     })
   }
   const subject = outcome.status === 'computing' ? shown?.subject : settled
+  // The words of the subject shown: while a new pair computes, the one still shown keeps its own catalogs.
+  const shownCatalogs = outcome.status === 'computing' && shown ? shown.catalogs : catalogs
   const subjectLabels = (outcome.status === 'computing' ? shown?.labels : undefined) ?? {
     ...(before && outcome.status === 'compared' ? {before: before.label} : {}),
     ...(after ? {after: after.label} : {}),
@@ -264,6 +279,7 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     renderers: compatible,
     rendererDocuments,
     presentation: document?.provenance.definition.presentation,
+    definitionCatalogs: shownCatalogs,
     setBefore: setBeforeKey,
     setAfter: setAfterKey,
     swap: () => {

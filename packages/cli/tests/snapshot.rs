@@ -3278,6 +3278,42 @@ fn a_theme_colors_the_html_page_alone() {
     );
 }
 
+/// `--color-mode` with one mode is the color mode the `--html` page opens in, written into it; both leave it to the
+/// reader's system, as no `--color-mode` does. A pull request artifact page follows its reader, so it takes none, and
+/// `--color-mode` with nothing it colors is refused.
+#[test]
+fn a_color_mode_opens_the_html_page_in_it() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
+        eprintln!("skipping page color modes: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
+        return;
+    }
+    let (repo, base, head) = repository();
+    let range = format!("{base}..{head}");
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let run = |args: &[&str]| {
+        cli(
+            repo.path(),
+            Path::new("no-browser"),
+            &[&["compare", range.as_str(), "-p", "files"][..], args].concat(),
+        )
+    };
+    let refused = run(&["--pr-artifact", &file("artifact.html"), "--color-mode", "dark"]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--html"));
+
+    let twice = run(&["--html", &file("twice.html"), "--color-mode", "dark,dark"]);
+    assert!(!twice.status.success());
+    assert!(String::from_utf8_lossy(&twice.stderr).contains("both once each"));
+    let (dark, artifact, both) = (file("dark.html"), file("dark.artifact.html"), file("both.html"));
+    succeeded(&run(&["--html", &dark, "--pr-artifact", &artifact, "--color-mode", "dark"]));
+    assert_eq!(export_data(Path::new(&dark))["colorMode"], json!("dark"));
+    assert!(export_data(Path::new(&artifact)).get("colorMode").is_none());
+    succeeded(&run(&["--html", &both, "--color-mode", "light,dark"]));
+    assert!(export_data(Path::new(&both)).get("colorMode").is_none());
+}
+
 /// A bare frame drawn unfitted (a pull request artifact's still) is the stage at exactly its size, as a viewer opens it:
 /// content larger than it isn't drawn smaller to fit, as a fitted capture of the same size draws it. Only a bare frame
 /// of an exact size is drawn unfitted.

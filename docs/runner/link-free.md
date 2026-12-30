@@ -7,8 +7,8 @@ runtime can't do that, the runner gives it a copy of its files with no links in
 it.
 
 A runtime that can't read a file without following a link on some operating
-system (the Java SDK on Java 17 to 21, and the PHP SDK, on Windows and macOS)
-declares those systems in `extractor.linkFree`:
+system (the Java SDK on Java 17 to 21, and the PHP SDK, on Windows and macOS,
+and the Swift SDK on Windows) declares those systems in `extractor.linkFree`:
 
 ```json
 "extractor": {"command": ["java", "-jar", "tools/extractor.jar"], "access": "files", "linkFree": ["windows", "macos"]}
@@ -56,8 +56,10 @@ revision's files there by path, which no link can redirect; run tools in
 `repository.root`. It's absent when the definition doesn't name the runner's
 operating system, and in `git-objects` mode, where nothing is on disk. The Java
 SDK's `Request.readBytes` and `Request.readText`, the PHP SDK's
-`Request::readBytes` and `Request::readText`, and the TypeScript SDK's
-`request.readBytes` and `request.readText` read from it when it's present
-([the request](../contracts/extractors.md)). On Windows the TypeScript SDK can't
-otherwise rule out a junction another process swaps in during a read, so a
-TypeScript extractor that reads files there declares `linkFree: ["windows"]`.
+`Request::readBytes` and `Request::readText`, the TypeScript SDK's
+`request.readBytes` and `request.readText`, and the Swift SDK's
+`Request.readBytes(_:maxBytes:)` and `Request.readText(_:)` read from it when
+it's present ([the request](../contracts/extractors.md)). On Windows the
+TypeScript SDK can't otherwise rule out a junction another process swaps in
+during a read, so a TypeScript extractor that reads files there declares
+`linkFree: ["windows"]`.

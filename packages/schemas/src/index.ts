@@ -33,6 +33,7 @@ import type {
   ProvenanceSchema,
   RevisionSchema,
 } from './typebox/documents.js'
+import type {CatalogNounSchema, DefinitionCatalogSchema} from './typebox/definition-catalog.js'
 import type {ExtractorRequestSchema} from './typebox/extractor-request.js'
 import type {
   EntitySchema,
@@ -83,7 +84,14 @@ export {
   kindHues,
   kindTones,
   labelFormats,
+  maxCatalogEntries,
+  maxCatalogKeyLength,
+  maxCatalogNounWordLength,
+  maxCatalogTextLength,
   maxCommandArguments,
+  maxDefinitionCatalogs,
+  maxGrammarNameLength,
+  maxGrammarNames,
   maxRendererNests,
   maxRendererPaceStepMs,
   maxRendererSourcePathLength,
@@ -365,6 +373,18 @@ export interface FieldPresentation extends Static<typeof FieldPresentationSchema
  * without changes is scoped to ("No workflow changes").
  */
 export interface ProjectionNoun extends Static<typeof ProjectionNounSchema> {}
+/**
+ * One language's words for a projection definition, `.github/projections/<id>/messages/<locale>.json`, by key: a JSON
+ * Pointer to the definition's own text (`/title`, `/presentation/kinds/secret/noun`), worded as text or, for a noun, as
+ * a `DefinitionCatalogNoun`; or a message ID of the kit or a renderer that the definition rewords for its
+ * projection. The CLI records a definition's catalogs with its extractions (`Provenance.definitionCatalogs`).
+ */
+export type DefinitionCatalog = Static<typeof DefinitionCatalogSchema>
+/**
+ * A noun as a definition's catalog words it, with the grammar its language's messages need: its forms by plural category
+ * (`other` required), and optionally its cases, gender, named variants and other traits.
+ */
+export type DefinitionCatalogNoun = Static<typeof CatalogNounSchema>
 /** Initial settings a definition gives viewers, who can still change them. */
 export interface PresentationSettings extends Static<typeof PresentationSettingsSchema> {}
 /** Which token estimator version, and which family, a definition's extractor estimates tokens with. */
@@ -422,8 +442,9 @@ export interface ExtractorRequest extends Omit<Static<typeof ExtractorRequestSch
 }
 /**
  * What the runner records about how a saved extraction was made; extractors never write it. It holds the revision,
- * extractor, definition and its `definitionDigest`, reproducibility and limitations and, for an extractor the runner
- * ran, the `execution` that observed it. Its claims never grant trust.
+ * extractor, definition and its `definitionDigest`, the definition's catalogs (`definitionCatalogs`, outside the
+ * digest), reproducibility and limitations and, for an extractor the runner ran, the `execution` that observed it. Its
+ * claims never grant trust.
  */
 export interface Provenance extends Omit<Static<typeof ProvenanceSchema>, 'revision' | 'definition'> {
   revision: Revision

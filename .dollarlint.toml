@@ -305,6 +305,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 file = ".github/projections/*.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 
+# Definition catalogs: one language's words for a projection, beside its projection.json.
+[[schemas.associations]]
+file = ".github/projections/*/messages/*.json"
+schema = "https://schemas.projections.githubnext.com/definition-catalog/v0.json"
+
 [[schemas.associations]]
 file = "examples/polyglot/.github/projections/*/projection.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"

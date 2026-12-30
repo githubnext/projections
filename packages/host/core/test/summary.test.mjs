@@ -478,3 +478,29 @@ test("a ProjectionView passes the definition's catalogs on to the view it runs",
   assert.equal(viewOptions(props, 'light', {}).definitionCatalogs, definitionCatalogs)
   assert.equal('definitionCatalogs' in viewOptions({...props, definitionCatalogs: undefined}, 'light', {}), false)
 })
+
+test("a comparison pair offers the definition's catalogs its after side records, as it offers its presentation", async () => {
+  const {useComparisonPair} = await import('../dist/index.js')
+  const empty = {protocolVersion: 0, schema: 'graph/v0', entities: [], relationships: []}
+  const saved = (commit, definitionCatalogs) => ({
+    key: commit,
+    label: commit,
+    document: {
+      projection: {id: 'p', title: 'P', renderer: 'graph'},
+      extraction: empty,
+      provenance: {definition: {id: 'p', renderer: 'graph', extractor: 'x'}, ...(definitionCatalogs ? {definitionCatalogs} : {})},
+    },
+  })
+  const offered = extractions => {
+    let pair
+    const Probe = () => {
+      pair = useComparisonPair({extractions, engine: {}, renderers: []})
+      return null
+    }
+    renderToStaticMarkup(createElement(Probe))
+    return pair.definitionCatalogs
+  }
+  const flows = {es: {'/title': 'Flujos'}}
+  assert.deepEqual(offered([saved('a', {es: {'/title': 'Antes'}}), saved('b', flows)]), flows)
+  assert.equal(offered([saved('a', flows), saved('b')]), undefined)
+})

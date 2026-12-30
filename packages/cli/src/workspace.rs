@@ -111,13 +111,20 @@ fn declared(root: &Path, part: &Value) -> Vec<PathBuf> {
 }
 
 /// The definitions in the working tree, read leniently: a definition being
-/// edited may be invalid, and still changes `definitions`.
+/// edited may be invalid, and still changes `definitions`. The paths include
+/// each folder definition's catalogs
+/// ([`crate::layout::catalog_files_on_disk`]).
 fn definitions(root: &Path) -> (Vec<PathBuf>, Vec<Value>) {
     let mut paths = Vec::new();
     let mut definitions = Vec::new();
     for directory in crate::project::directories() {
         paths.push(root.join(&directory));
-        for (file, _) in crate::layout::definition_files_on_disk(root, &directory) {
+        for (file, layout) in crate::layout::definition_files_on_disk(root, &directory) {
+            if layout == crate::layout::Layout::Folder
+                && let Some(folder) = file.parent()
+            {
+                paths.extend(crate::layout::catalog_files_on_disk(&folder.join(crate::layout::MESSAGES)));
+            }
             if let Some(definition) = fs::read(&file)
                 .ok()
                 .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
@@ -378,6 +385,43 @@ mod tests {
             count
         );
         assert!(started.elapsed() >= SETTLE_LIMIT);
+    }
+
+    #[test]
+    fn a_folder_definitions_catalogs_are_among_its_inputs() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let folder = root.join(".github/projections/map");
+        fs::create_dir_all(folder.join("messages/notes")).unwrap();
+        fs::write(folder.join("projection.json"), r#"{"id": "map"}"#).unwrap();
+        fs::write(folder.join("messages/es.json"), "{}").unwrap();
+        fs::write(folder.join("messages/notes/readme.md"), "").unwrap();
+        let inputs = inputs(root, "map");
+        assert!(inputs.contains(&folder.join("messages")), "{inputs:?}");
+        assert!(inputs.contains(&folder.join("messages/es.json")), "{inputs:?}");
+        assert!(
+            !inputs.iter().any(|path| path.starts_with(folder.join("messages/notes"))),
+            "{inputs:?}"
+        );
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn linked_catalogs_are_never_followed() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let outside = root.join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("fr.json"), "{}").unwrap();
+        let folder = root.join(".github/projections/map");
+        fs::create_dir_all(folder.join("messages")).unwrap();
+        fs::write(folder.join("projection.json"), r#"{"id": "map"}"#).unwrap();
+        std::os::unix::fs::symlink(outside.join("fr.json"), folder.join("messages/fr.json")).unwrap();
+        assert!(!inputs(root, "map").contains(&folder.join("messages/fr.json")));
+        fs::remove_file(folder.join("messages/fr.json")).unwrap();
+        fs::remove_dir(folder.join("messages")).unwrap();
+        std::os::unix::fs::symlink(&outside, folder.join("messages")).unwrap();
+        assert!(!inputs(root, "map").iter().any(|path| path.starts_with(folder.join("messages"))));
     }
 
     #[test]

@@ -472,6 +472,26 @@ rules:
         keys(result(&verification, "no-dependency-cycles")),
         vec![json!({"members": ["a", "b", "c"]}), json!({"members": ["d"]})]
     );
+    // A cycle names its members; an entity related to itself says so.
+    let said: Vec<(&Value, &Value)> = result(&verification, "no-dependency-cycles")["violations"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|violation| (&violation["message"], &violation["words"][0]["id"]))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            (
+                &json!("`a`, `b` and `c` form a cycle (no-dependency-cycles)."),
+                &json!("rules.cycle")
+            ),
+            (
+                &json!("`d` relates to itself (no-dependency-cycles)."),
+                &json!("rules.self-relation")
+            ),
+        ]
+    );
     assert_eq!(
         keys(result(&verification, "lockstep")),
         vec![json!({"field": "data.version", "value": ["1.0.0", "1.1.0"]})]

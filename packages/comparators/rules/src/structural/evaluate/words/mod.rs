@@ -1,6 +1,7 @@
 //! The generated messages' words (decision 0119): each message's ID in the rules comparator's catalog,
 //! `messages/en.json`, and its English, formatted from that catalog.
 
+use projections_engine::message_catalog;
 use projections_engine::messages::{Catalog, Message};
 use serde_json::Value;
 use std::sync::OnceLock;
@@ -46,7 +47,7 @@ const IDS: [&str; 9] = [
 
 fn catalog() -> Result<&'static Catalog, String> {
     static PARSED: OnceLock<Result<Catalog, String>> = OnceLock::new();
-    PARSED.get_or_init(|| Catalog::parse(CATALOG)).as_ref().map_err(Clone::clone)
+    PARSED.get_or_init(|| message_catalog(CATALOG)).as_ref().map_err(Clone::clone)
 }
 
 /// `message` in English.

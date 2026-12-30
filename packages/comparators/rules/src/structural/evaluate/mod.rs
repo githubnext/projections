@@ -311,9 +311,8 @@ impl Subject<'_> {
         variables: &[(&str, &Cel)],
         generated: Message,
     ) -> Result<(String, Option<Message>), String> {
-        let message = match &rule.message {
-            Some(message) if !matches!(rule.body, Body::Must { .. }) => message,
-            _ => return Ok((words::english(&generated)?, Some(generated))),
+        let Some(message) = &rule.message else {
+            return Ok((words::english(&generated)?, Some(generated)));
         };
         let violation = cel(keys);
         let mut bound: Vec<(&str, &Cel)> = vec![("violation", &violation)];

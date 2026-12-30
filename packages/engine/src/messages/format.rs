@@ -1,9 +1,10 @@
 //! Formatting a parsed message in English: choosing its variant, saying each argument with its function, and drawing
 //! `{#code}` markup as a Markdown code span.
 
+use super::Arg;
 use super::list::list;
 use super::syntax::{Expression, Function, Part, Source, Variant};
-use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
 /// Text as a Markdown code span: in backticks, with each backtick and backslash in it escaped.
 pub(super) fn code_span(text: &str) -> String {
@@ -20,7 +21,7 @@ pub(super) fn code_span(text: &str) -> String {
 }
 
 /// `source` in English with `args`.
-pub(super) fn format(source: &Source, args: &Map<String, Value>) -> Result<String, String> {
+pub(super) fn format(source: &Source, args: &BTreeMap<String, Arg>) -> Result<String, String> {
     let variant = select(source, args)?;
     let mut out = String::new();
     let mut code: Option<String> = None;
@@ -75,7 +76,7 @@ fn function<'a>(source: &'a Source, expression: &'a Expression) -> Option<&'a Fu
     })
 }
 
-fn argument<'a>(args: &'a Map<String, Value>, name: &str) -> Result<&'a Value, String> {
+fn argument<'a>(args: &'a BTreeMap<String, Arg>, name: &str) -> Result<&'a Arg, String> {
     args.get(name).ok_or_else(|| format!("no argument `{name}` was given"))
 }
 
@@ -89,7 +90,7 @@ fn no_options(function: &Function) -> Result<(), String> {
 
 /// An argument said by its function: a string as itself (`:string`, or none), a count with `:integer`, a list with
 /// `:kit:list`.
-fn say(expression: &Expression, function: Option<&Function>, args: &Map<String, Value>) -> Result<String, String> {
+fn say(expression: &Expression, function: Option<&Function>, args: &BTreeMap<String, Arg>) -> Result<String, String> {
     let name = &expression.variable;
     let value = argument(args, name)?;
     match function {
@@ -101,9 +102,9 @@ fn say(expression: &Expression, function: Option<&Function>, args: &Map<String, 
     }
 }
 
-fn string(name: &str, value: &Value) -> Result<String, String> {
+fn string(name: &str, value: &Arg) -> Result<String, String> {
     match value {
-        Value::String(text) => Ok(text.clone()),
+        Arg::Text(text) => Ok(text.clone()),
         _ => Err(format!(
             "the argument `{name}` isn't a string: format a count with `:integer`, a list with `:kit:list`"
         )),
@@ -111,12 +112,10 @@ fn string(name: &str, value: &Value) -> Result<String, String> {
 }
 
 /// A whole number with English's thousands separators (`1,234`), as `:integer` formats it in `en`.
-fn integer(name: &str, value: &Value) -> Result<String, String> {
-    let number = value
-        .as_i64()
-        .map(i128::from)
-        .or_else(|| value.as_u64().map(i128::from))
-        .ok_or_else(|| format!("the argument `{name}` isn't a whole number"))?;
+fn integer(name: &str, value: &Arg) -> Result<String, String> {
+    let Arg::Integer(number) = value else {
+        return Err(format!("the argument `{name}` isn't a whole number"));
+    };
     let digits = number.unsigned_abs().to_string();
     let mut grouped = String::new();
     for (position, digit) in digits.chars().enumerate() {
@@ -125,12 +124,12 @@ fn integer(name: &str, value: &Value) -> Result<String, String> {
         }
         grouped.push(digit);
     }
-    Ok(if number < 0 { format!("-{grouped}") } else { grouped })
+    Ok(if *number < 0 { format!("-{grouped}") } else { grouped })
 }
 
 /// The variant whose keys match the selectors' values, exact keys preferred over `*` in selector order, as MF2
 /// selects for `:string`.
-fn select<'a>(source: &'a Source, args: &Map<String, Value>) -> Result<&'a Variant, String> {
+fn select<'a>(source: &'a Source, args: &BTreeMap<String, Arg>) -> Result<&'a Variant, String> {
     let mut values = Vec::new();
     for selector in &source.selectors {
         let input = source.inputs.iter().find(|input| &input.variable == selector);
@@ -140,7 +139,7 @@ fn select<'a>(source: &'a Source, args: &Map<String, Value>) -> Result<&'a Varia
         }
         values.push(string(selector, argument(args, selector)?)?);
     }
-    source
+    let best = source
         .variants
         .iter()
         .filter(|variant| {
@@ -150,6 +149,6 @@ fn select<'a>(source: &'a Source, args: &Map<String, Value>) -> Result<&'a Varia
                 .zip(&values)
                 .all(|(key, value)| key.as_ref().is_none_or(|key| key == value))
         })
-        .min_by_key(|variant| variant.keys.iter().map(Option::is_none).collect::<Vec<bool>>())
-        .ok_or_else(|| "no variant matches".to_owned())
+        .min_by_key(|variant| variant.keys.iter().map(Option::is_none).collect::<Vec<bool>>());
+    Ok(best.expect("a message is read only with a variant of only `*` keys, which every value matches"))
 }

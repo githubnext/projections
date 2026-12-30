@@ -38,21 +38,19 @@ impl Cursor {
         self.chars.get(self.at).copied()
     }
 
-    pub(super) fn peek_next(&self) -> Option<char> {
-        self.chars.get(self.at + 1).copied()
-    }
-
+    /// The next character, stepping past it; none at the end, where the cursor stays.
     pub(super) fn advance(&mut self) -> Option<char> {
         let next = self.peek();
-        self.at += 1;
+        if next.is_some() {
+            self.at += 1;
+        }
         next
     }
 
-    /// Whether the source continues with `prefix`.
+    /// Whether the source continues with all of `prefix`.
     pub(super) fn at(&self, prefix: &str) -> bool {
-        (self.at..)
-            .zip(prefix.chars())
-            .all(|(position, expected)| self.chars.get(position) == Some(&expected))
+        let prefix: Vec<char> = prefix.chars().collect();
+        self.chars.get(self.at..self.at + prefix.len()) == Some(prefix.as_slice())
     }
 
     /// Steps past `prefix` when the source continues with it.

@@ -8,7 +8,8 @@
 //! thousands separators; `{$items :kit:list}` for a list of strings (its options in [`list`]); `{#code}…{/code}`
 //! markup, said as a Markdown code span; and `.input {$name :string}` declarations with a `.match` on them, whose
 //! variants have literal keys and `*`. Anything else is refused when the catalog is read, and a missing argument when
-//! a message is formatted.
+//! a message is formatted. A catalog's JSON is read, and a message written as JSON, at the Engine's boundary
+//! (`crate::message_catalog`, `crate::message_json`).
 
 mod cursor;
 mod format;
@@ -18,48 +19,80 @@ mod syntax;
 #[cfg(test)]
 mod tests;
 
-use serde_json::{Map, Value, json};
 use std::collections::BTreeMap;
 use syntax::Source;
+
+/// A message argument: data shown as written. Text (a name, a path, a value as written), a whole number (a count),
+/// or a list of text.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Arg {
+    Text(String),
+    Integer(i64),
+    List(Vec<String>),
+}
+
+impl From<&str> for Arg {
+    fn from(text: &str) -> Arg {
+        Arg::Text(text.to_owned())
+    }
+}
+
+impl From<String> for Arg {
+    fn from(text: String) -> Arg {
+        Arg::Text(text)
+    }
+}
+
+impl From<i64> for Arg {
+    fn from(number: i64) -> Arg {
+        Arg::Integer(number)
+    }
+}
+
+impl From<usize> for Arg {
+    fn from(count: usize) -> Arg {
+        Arg::Integer(i64::try_from(count).unwrap_or(i64::MAX))
+    }
+}
+
+impl<T: Into<String>> From<Vec<T>> for Arg {
+    fn from(items: Vec<T>) -> Arg {
+        Arg::List(items.into_iter().map(Into::into).collect())
+    }
+}
 
 /// A message as a producer emits it: its ID in its producer's catalog (`rules.cycle`) and its arguments.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Message {
     pub id: &'static str,
-    pub args: Map<String, Value>,
+    pub args: BTreeMap<String, Arg>,
 }
 
 impl Message {
     pub fn new(id: &'static str) -> Message {
-        Message { id, args: Map::new() }
+        Message { id, args: BTreeMap::new() }
     }
 
     /// The message with the argument `name` set to `value`.
-    pub fn arg(mut self, name: &str, value: impl Into<Value>) -> Message {
+    pub fn arg(mut self, name: &str, value: impl Into<Arg>) -> Message {
         self.args.insert(name.to_owned(), value.into());
         self
     }
-
-    /// As documents carry it: `{"id": …, "args": {…}}`.
-    pub fn to_json(&self) -> Value {
-        json!({"id": self.id, "args": self.args})
-    }
 }
 
-/// One producer's English messages, read from its catalog: a JSON object of MessageFormat 2 sources by ID.
+/// One producer's English messages: MessageFormat 2 sources by ID, as its catalog file holds them (read from JSON at
+/// the boundary, `crate::message_catalog`).
 #[derive(Clone, Debug)]
 pub struct Catalog {
     messages: BTreeMap<String, Source>,
 }
 
 impl Catalog {
-    /// Reads a catalog, refusing a message outside the subset this module formats.
-    pub fn parse(json: &str) -> Result<Catalog, String> {
-        let object: Map<String, Value> = serde_json::from_str(json).map_err(|error| format!("The catalog isn't a JSON object: {error}"))?;
+    /// Reads each message, refusing one outside the subset this module formats.
+    pub fn new(sources: impl IntoIterator<Item = (String, String)>) -> Result<Catalog, String> {
         let mut messages = BTreeMap::new();
-        for (id, source) in object {
-            let source = source.as_str().ok_or_else(|| format!("The message `{id}` isn't a string"))?;
-            let parsed = syntax::parse(source).map_err(|error| format!("The message `{id}` doesn't parse: {error}"))?;
+        for (id, source) in sources {
+            let parsed = syntax::parse(&source).map_err(|error| format!("The message `{id}` doesn't parse: {error}"))?;
             messages.insert(id, parsed);
         }
         Ok(Catalog { messages })

@@ -1,5 +1,6 @@
 use super::super::relations;
 use super::{CATALOG, IDS, RELATION_FORBIDDEN, RELATION_NOT_ALLOWED, english};
+use projections_engine::message_args;
 use projections_engine::messages::Message;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
@@ -28,7 +29,7 @@ fn each_message_formats_its_samples_as_the_comparator_writes_them() {
         sampled.insert(*id);
         let message = Message {
             id,
-            args: case["args"].as_object().unwrap().clone(),
+            args: message_args(&case["args"]).unwrap(),
         };
         assert_eq!(english(&message).unwrap(), case["english"], "{id}");
     }
@@ -50,7 +51,7 @@ fn the_relation_messages_word_each_kind_the_table_knows_and_no_other() {
                 .arg("source", "a")
                 .arg("target", "b")
                 .arg("kind", *kind)
-                .arg("kinds", [*kind])
+                .arg("kinds", vec![*kind])
                 .arg("rule", "r")
                 .arg("description", "Why.");
             assert!(!english(&message).unwrap().contains("is related to"), "{id} words `{kind}`");

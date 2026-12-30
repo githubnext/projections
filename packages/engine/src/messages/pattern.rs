@@ -13,15 +13,13 @@ impl Cursor {
             match self.peek() {
                 None if quoted => return Err(self.error("a quoted pattern isn't closed with `}}`")),
                 None => break,
-                Some('}') if quoted && self.peek_next() == Some('}') => {
-                    self.expect("}}")?;
-                    break;
-                }
+                Some('}') if quoted && self.eat("}}") => break,
                 Some('}') => return Err(self.error("`}` in text is written `\\}`")),
                 Some('{') => {
                     if !text.is_empty() {
                         parts.push(Part::Text(std::mem::take(&mut text)));
                     }
+                    self.advance();
                     parts.push(self.placeholder()?);
                 }
                 Some('\\') => {
@@ -40,9 +38,8 @@ impl Cursor {
         Ok(parts)
     }
 
-    /// `{$variable …}`, `{#markup}` or `{/markup}`; markup takes no options and isn't standalone.
+    /// `{$variable …}`, `{#markup}` or `{/markup}`, after its `{`; markup takes no options and isn't standalone.
     fn placeholder(&mut self) -> Result<Part, String> {
-        self.expect("{")?;
         self.skip_space();
         let part = if self.eat("#") {
             Part::Open(self.identifier()?)
@@ -93,7 +90,7 @@ impl Cursor {
     /// One variant of a `.match` on `count` selectors: a key for each, then its quoted pattern.
     pub(super) fn variant(&mut self, count: usize) -> Result<Variant, String> {
         let mut keys = Vec::new();
-        while !self.at("{{") {
+        while !self.eat("{{") {
             if keys.len() == count {
                 return Err(self.error(&format!("a variant has more than the {count} keys `.match` selects on")));
             }
@@ -103,7 +100,6 @@ impl Cursor {
         if keys.len() != count {
             return Err(self.error(&format!("a variant has {} keys, not the {count} `.match` selects on", keys.len())));
         }
-        self.expect("{{")?;
         Ok(Variant {
             keys,
             pattern: self.pattern(true)?,

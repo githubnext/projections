@@ -239,6 +239,20 @@ def scratch(context):
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("\"agent:tetragon\" is an ID"), "{}", failed.message);
+    // A probe field the policy may set, such as `ignore`, is never a script's, even when no probe sets it.
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "probe")[0]["id"], "ignore", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"ignore\" is a value"), "{}", failed.message);
     // Findings, which the deployment stages add to, are never a script's, even on a policy that has none yet.
     let failed = first(
         r#"load("@projections/tetragon", "tetragon")

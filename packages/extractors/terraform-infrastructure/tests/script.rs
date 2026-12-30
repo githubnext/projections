@@ -215,6 +215,29 @@ def adopt(context):
 }
 
 #[test]
+fn a_script_never_takes_an_address() {
+    // An address this plan doesn't have may be one another plan does (one it destroys): a comparison would match the two.
+    for (id, previous) in [
+        ("aws_instance.ghost", "team:ghost"),
+        ("team:ghost", "module.gone.aws_instance.ghost"),
+    ] {
+        let failed = first(&format!(
+            r#"load("@projections/plan", "plan")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return plan.defaults(options).after(plan.GRAPH, stage("acme/ghost", ghost))
+
+def ghost(context):
+    context.add({{"id": "{id}", "kind": "group", "label": "ghost", "previousIds": ["{previous}"]}})
+"#
+        ));
+        assert_eq!(failed.line, Some(8), "{id}: {}", failed.message);
+        assert!(failed.message.contains("is an ID"), "{id}: {}", failed.message);
+    }
+}
+
+#[test]
 fn a_script_reads_what_terraform_marks_sensitive_as_replaced() {
     let (extraction, _) = scripted(
         r#"load("@projections/plan", "plan")

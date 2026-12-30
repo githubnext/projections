@@ -90,6 +90,18 @@ const exceptions = new Map([
       'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
   [
+    'rails-schema:packages/extractors/ruby-support/src/program.rs',
+    "Its one tool run is the machine's Ruby, found on PATH outside the repository, running the built-in's program, which ships with Projections and requires only the Ruby SDK, its library, Ruby's standard library and Prism: " +
+      "run in a directory of its own, isolated from the user's Ruby settings (RUBYOPT, RUBYLIB, Bundler and RubyGems paths) with only the granted environment. " +
+      "The program reads the schema files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one `git ls-tree` and one `git cat-file --batch` on the repository's Git directory, its `git` found outside the repository and alone on the program's PATH, " +
+      'with no system or global configuration, hooks, pager, filesystem monitor, replacement objects, prompts or fetching of missing objects; it runs nothing else. The loopback canary skips it for the same reason.',
+  ],
+  // ruby-support also holds the Ruby reader and inflections these read with; they never call its program runner.
+  ...['rails-routes', 'laravel-schema', 'laravel-routes'].map(id => [
+    `${id}:packages/extractors/ruby-support/src/program.rs`,
+    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's), which this built-in never calls: it uses only the crate's Ruby reader and inflections.",
+  ]),
+  [
     'ecto-schema:packages/extractors/elixir-support/src/program.rs',
     "Its one tool run is the machine's Elixir, found outside the repository, running the built-in's program, which ships with Projections: " +
       'in a directory of its own, without the variables that load code into the VM, it compiles the bundled SDK and library in memory and reads the sources as text through the SDK, never compiling or running the application, and runs nothing else. The loopback canary skips it for the same reason.',

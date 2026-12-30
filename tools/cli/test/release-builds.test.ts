@@ -5,8 +5,9 @@ import test from 'node:test'
 import {arrayOf, isString, optional, recordOf, shape} from '../src/lib/guards.ts'
 import {readJson, readText} from '../src/lib/repo.ts'
 
-// The release proof and the npm publish build `@githubnext/projections-sdk` from a fresh `npm ci --ignore-scripts`, one
-// workspace at a time from a list in each workflow, so a workspace must come after every workspace its build reads.
+// The release proof and the npm publish build the npm packages (`@githubnext/projections-sdk` and
+// `@githubnext/projections-prisma`) from a fresh `npm ci --ignore-scripts`, one workspace at a time from a list in each
+// workflow, so a workspace must come after every workspace its build reads.
 // v0.7.0-rc.2 failed when the kit came to depend on `@githubnext/projections-machine`, which neither list built.
 const root = fileURLToPath(new URL('../../../', import.meta.url))
 const workflows = ['.github/workflows/release-proof.yml', '.github/workflows/publish-npm.yml']
@@ -50,12 +51,14 @@ function internalDependencies(workspace: string, locations: ReadonlyMap<string, 
   })
 }
 
-test('the release builds every workspace the SDK package reads before the workspace that reads it', () => {
+test('the release builds every workspace the npm packages read before the workspace that reads it', () => {
   const locations = workspaceLocations()
   assert.equal(locations.get('@githubnext/projections-renderer-kit'), 'packages/renderers/kit')
   const [proof = [], publish = []] = workflows.map(buildList)
   assert.deepEqual(publish, proof, 'npm publishes the package built as the release proof built it')
-  assert.equal(proof.at(-1), 'packages/sdk')
+  for (const npmPackage of ['packages/sdk', 'packages/extractors/prisma-typescript']) {
+    assert.ok(proof.includes(npmPackage), `the release builds ${npmPackage}`)
+  }
   for (const [index, workspace] of proof.entries()) {
     for (const dependency of internalDependencies(workspace, locations)) {
       const at = proof.indexOf(dependency)

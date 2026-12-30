@@ -154,6 +154,7 @@ export function VscodeComparisonExplorer(props: VscodeComparisonExplorerProps) {
           renderers={pair.renderers}
           rendererDocuments={pair.rendererDocuments}
           presentation={pair.presentation}
+          {...(pair.definitionCatalogs ? {definitionCatalogs: pair.definitionCatalogs} : {})}
           {...session}
           {...(props.controlValues ? {controlValues: props.controlValues} : {})}
           {...(props.onControlChange ? {onControlChange: props.onControlChange} : {})}

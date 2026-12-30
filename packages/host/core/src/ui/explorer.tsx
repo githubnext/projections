@@ -187,6 +187,7 @@ export function ComparisonExplorer(props: ComparisonExplorerProps) {
           renderers={pair.renderers}
           rendererDocuments={pair.rendererDocuments}
           presentation={pair.presentation}
+          {...(pair.definitionCatalogs ? {definitionCatalogs: pair.definitionCatalogs} : {})}
           toolbarStart={picker}
           fill={fill}
           {...(comparator ? {comparator} : {})}

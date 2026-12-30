@@ -34,6 +34,39 @@ class GitObjectsTest < Minitest::Test
     end
   end
 
+  # A bridge names the Git it found outside the repository in PROJECTIONS_GIT, which starts by that path; `-` says it
+  # found none, and reading the revision fails rather than run a `git` by name.
+  def test_the_git_a_bridge_names_is_the_one_started
+    Dir.mktmpdir do |directory|
+      File.binwrite(File.join(directory, "Gemfile"), "gem 'rails'\n")
+      git(directory, "init", "-q")
+      git(directory, "add", "-A")
+      tree = git(directory, "write-tree")
+      repository = {"mode" => "git-objects", "root" => nil,
+                    "git" => {"directory" => File.join(directory, ".git"), "tree" => tree}}
+      machine = ENV.fetch("PATH").split(File::PATH_SEPARATOR).map { |path| File.join(path, "git#{RbConfig::CONFIG['EXEEXT']}") }
+                   .find { |file| File.file?(file) && File.executable?(file) }
+      with_git(machine) do
+        assert_equal "gem 'rails'\n", Fixtures.request(nil, repository:).read_text("Gemfile")
+      end
+      with_git(File.join(directory, "missing-git")) do
+        assert_raises(Projections::RequestError) { Fixtures.request(nil, repository:).files }
+      end
+      with_git("-") do
+        error = assert_raises(Projections::RequestError) { Fixtures.request(nil, repository:).files }
+        assert_equal "git is needed on PATH, outside the repository: install Git", error.message
+      end
+    end
+  end
+
+  def with_git(value)
+    saved = ENV.fetch("PROJECTIONS_GIT", nil)
+    ENV["PROJECTIONS_GIT"] = value
+    yield
+  ensure
+    ENV["PROJECTIONS_GIT"] = saved
+  end
+
   def test_a_blob_too_large_to_read_leaves_the_next_read_in_step
     Dir.mktmpdir do |directory|
       large = (Projections.const_get(:GitObjects)::SKIP_CHUNK_BYTES * 3) + 1

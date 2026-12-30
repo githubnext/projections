@@ -6,12 +6,11 @@
 > change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
-OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL and Terraform
-configuration, and later others such as Dockerfiles. They're bundled with the
-CLI, in Rust. Until now, a team that wanted its own conventions on top of one
-(leave out internal operations, name the team that owns each one) had to write a
-custom extractor in Rust: a toolchain and a build for a few lines of house
-rules.
+OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
+configuration and GitHub Actions workflows. They're bundled with the CLI, in
+Rust. Until now, a team that wanted its own conventions on top of one (leave out
+internal operations, name the team that owns each one) had to write a custom
+extractor in Rust: a toolchain and a build for a few lines of house rules.
 
 A **Starlark script** does the same in a few lines the CLI runs itself.
 [Starlark](https://github.com/bazelbuild/starlark/blob/master/spec.md) is the
@@ -374,6 +373,55 @@ def owners(context):
 
 Each built-in's `tests/script.rs` checks that a script's convention gives
 exactly the extraction the same stage in Rust does.
+
+## GitHub Actions workflows
+
+`github-actions-jobs` offers the same, as `@projections/github-actions`:
+`"extractor": {"builtin": "github-actions-jobs", "script": "<path>.star"}`. Its
+`options` are `workflowPath`, as the built-in read it.
+
+- **`load("@projections/github-actions", "actions")`** gives
+  `actions.defaults(options)`; the stage names `actions.WORKFLOW`,
+  `actions.JOBS` and `actions.GRAPH` (`"github-actions-jobs/jobs"` and so on); a
+  factory for each (`actions.workflow(path)`, `actions.jobs()`,
+  `actions.graph()`); and `actions.VERSION`.
+- **The context** reads the jobs the jobs stage read and changes them before the
+  graph stage draws them, so a team's stage goes between `actions.JOBS` and
+  `actions.GRAPH`. Before the jobs stage the context fails; after the graph
+  stage it reads, and changing a job fails.
+
+| Method                     | What it does                                                                                                                                                                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workflow()`               | The workflow: its `path`, `name` (or `None`) and `events`, what starts it, each `{"event": ..., "filters": ...}`.                                                                                                                                                          |
+| `jobs()`                   | The jobs, in the order of their IDs, each a dict: `id` (its key under `jobs`), `label`, `needs`, `declaration` (as the workflow writes it, but the values of every `env`, `credentials` and `secrets` mapping read `(sensitive value)`) and `data` (what it's drawn with). |
+| `job(id)`                  | One job, or `None`.                                                                                                                                                                                                                                                        |
+| `label(id, label)`         | Sets a job's label, as text its author wrote.                                                                                                                                                                                                                              |
+| `value(id, name, value)`   | Sets one of a job's values (`data[name]`): a string, number, bool or `None`. What the workflow declares about the job, such as its `runsOn`, isn't a script's to change.                                                                                                   |
+| `remove(id)`               | Leaves out a job no other job needs.                                                                                                                                                                                                                                       |
+| `warn(message, at = None)` | Reports a warning, at the workflow file when `at` names a job, else at the script's line.                                                                                                                                                                                  |
+
+The `github-actions` library's convention: a job that calls a shared deploy
+workflow records the environment it passes, and says what it does in its label:
+
+```python
+load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).after(actions.JOBS, stage("acme/deploys", deploys))
+
+def deploys(context):
+    for job in context.jobs():
+        uses = job["declaration"].get("uses", "")
+        environment = job["declaration"].get("with", {}).get("environment")
+        if uses.startswith("shop/platform/.github/workflows/deploy.yml@") and environment:
+            context.label(job["id"], "Deploy to " + environment)
+            context.value(job["id"], "environment", environment)
+```
+
+`github-actions-jobs`'
+[`tests/script.rs`](../../packages/extractors/github-actions-jobs/tests/script.rs)
+checks that it gives exactly the extraction the same stage in Rust does.
 
 ## What a script can't do
 

@@ -41,6 +41,11 @@ const SCRIPTED: &[Scripted] = &[
         collect: projections_extractor_terraform_modules::collect_script,
     },
     Scripted {
+        id: projections_extractor_github_actions_jobs::ID,
+        module: projections_extractor_github_actions_jobs::SCRIPT_MODULE,
+        collect: projections_extractor_github_actions_jobs::collect_script,
+    },
+    Scripted {
         id: projections_extractor_bundler_dependencies::ID,
         module: projections_extractor_bundler_dependencies::SCRIPT_MODULE,
         collect: projections_extractor_bundler_dependencies::collect_script,

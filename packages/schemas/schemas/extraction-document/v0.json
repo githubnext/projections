@@ -51,6 +51,15 @@
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
         },
+        "definitionCatalogs": {
+          "description": "The definition's catalogs (`messages/<locale>.json` beside it), by BCP 47 locale: its own text and the messages it rewords, in each language it has. Viewers word the projection from them; like `presentation`, they never keep two extractions from being compared, so they stay out of `definitionDigest`. Absent when it has none.",
+          "type": "object",
+          "additionalProperties": {"$ref": "https://schemas.projections.githubnext.com/definition-catalog/v0.json"},
+          "maxProperties": 64,
+          "propertyNames": {
+            "$ref": "https://schemas.projections.githubnext.com/definition-catalog/v0.json#/$defs/locale"
+          }
+        },
         "reproducibility": {
           "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/reproducibility"
         },

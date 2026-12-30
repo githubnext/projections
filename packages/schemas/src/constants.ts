@@ -213,6 +213,24 @@ export const minDurationMs = 500
 export const maxDurationMs = 120_000
 /** The most renderer controls a definition's `presentation.rendererOptions` sets. */
 export const maxRendererOptions = 32
+
+// Definition catalogs (`messages/<locale>.json` beside a definition). The renderer SDK's `frameMessageLimits` bounds a
+// frame's catalogs with these same values, and the CLI's reader of catalog files with its own copies of them.
+
+/** The most catalog files (languages) one definition has, each recorded with its extractions. */
+export const maxDefinitionCatalogs = 64
+/** The most entries one catalog holds. */
+export const maxCatalogEntries = 1024
+/** The longest key of a catalog entry (a JSON Pointer into the definition, or a message ID), in characters. */
+export const maxCatalogKeyLength = 512
+/** The longest text a catalog entry words, in characters. */
+export const maxCatalogTextLength = 2000
+/** The longest form of a catalog's noun, in characters: as long as a definition's own nouns. */
+export const maxCatalogNounWordLength = maxKindNounLength
+/** The longest name of a catalog noun's case, variant, gender or trait (`accusative`, `definite`), in characters. */
+export const maxGrammarNameLength = 32
+/** The most cases, variants or traits one catalog noun has. */
+export const maxGrammarNames = 16
 /** Maximum numeric metrics a graph card can show on its header line. */
 export const maxCardMetrics = 4
 /** Maximum characters in a graph header metric's unit. */

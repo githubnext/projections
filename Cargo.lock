@@ -2285,9 +2285,12 @@ dependencies = [
 name = "projections-extractor-bundler"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2296,6 +2299,7 @@ name = "projections-extractor-bundler-dependencies"
 version = "0.14.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-bundler",
  "projections-extractor-sdk",
  "serde_json",
@@ -2446,9 +2450,12 @@ dependencies = [
 name = "projections-extractor-composer"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2457,6 +2464,7 @@ name = "projections-extractor-composer-dependencies"
 version = "0.14.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-composer",
  "projections-extractor-sdk",
  "serde_json",
@@ -2826,9 +2834,12 @@ dependencies = [
 name = "projections-extractor-mix"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2837,6 +2848,7 @@ name = "projections-extractor-mix-dependencies"
 version = "0.14.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-mix",
  "projections-extractor-sdk",
  "serde_json",

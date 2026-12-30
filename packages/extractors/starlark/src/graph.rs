@@ -19,8 +19,10 @@ use starlark::values::list::{AllocList, UnpackList};
 use starlark::values::none::{NoneOr, NoneType};
 use starlark::values::{NoSerialize, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
 use starlark::{starlark_module, starlark_simple_value};
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Display};
+use std::rc::Rc;
 
 /// What a binding's graph context says and keeps: the words its failures use, and the values its drawing stage owns.
 pub struct GraphRules {
@@ -32,6 +34,45 @@ pub struct GraphRules {
     pub drawn_from: &'static str,
     /// The names in an entity's `data` that stage writes from what it reads, which a script doesn't set.
     pub drawn_values: &'static [&'static str],
+}
+
+/// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
+/// after it runs, so no script stage changes them: they're what the built-in read. A binding shares one across its
+/// run's stages, and gives each stage's [`GraphHost`] a reference to it.
+#[derive(Clone, Default)]
+pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
+
+/// The names in each entity's `data`, by the entity's ID.
+type Recorded = BTreeMap<String, BTreeSet<String>>;
+
+impl DrawnValues {
+    /// Records the names in each of `entities`' `data`, unless an earlier stage recorded them.
+    pub fn record(&self, entities: &[Json]) {
+        let mut recorded = self.0.borrow_mut();
+        if recorded.is_none() {
+            let names = |entity: &Json| -> BTreeSet<String> {
+                entity["data"]
+                    .as_object()
+                    .map(|data| data.keys().cloned().collect())
+                    .unwrap_or_default()
+            };
+            *recorded = Some(
+                entities
+                    .iter()
+                    .filter_map(|entity| Some((entity["id"].as_str()?.to_owned(), names(entity))))
+                    .collect(),
+            );
+        }
+    }
+
+    /// Whether the drawing stage wrote the value `name` on the entity `id`.
+    fn holds(&self, id: &str, name: &str) -> bool {
+        self.0
+            .borrow()
+            .as_ref()
+            .and_then(|recorded| recorded.get(id))
+            .is_some_and(|names| names.contains(name))
+    }
 }
 
 /// What a script's stage reads and changes through a graph context: the entities and relationships drawn, whether
@@ -47,6 +88,9 @@ pub struct GraphHost<'a> {
     /// Whether the drawing stage ([`GraphRules::drawn_by`]) ran before this one.
     pub drawn: bool,
     pub rules: &'a GraphRules,
+    /// The values the drawing stage wrote, which `value` doesn't change besides [`GraphRules::drawn_values`]; `None`
+    /// to keep only those.
+    pub recorded: Option<&'a DrawnValues>,
 }
 
 /// The context a script's stage function receives over a [`GraphHost`].
@@ -204,6 +248,13 @@ fn context_methods(builder: &mut MethodsBuilder) {
             );
         }
         known(host.entities, id, rules.noun)?;
+        if host.recorded.is_some_and(|recorded| recorded.holds(id, name)) {
+            bail!(
+                "{id}'s {name:?} is a value {} drew from {}: name the script's own, such as \"owner\"",
+                rules.drawn_by,
+                rules.drawn_from
+            );
+        }
         let entity = host
             .entities
             .iter_mut()

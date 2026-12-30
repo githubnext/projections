@@ -69,6 +69,14 @@ pub fn collect(cx: &Context) -> Result<Value> {
     extract(cx, defaults)
 }
 
+/// The module a Starlark script loads to compose the built-in (experimental).
+pub use projections_extractor_bundler::script::SCRIPT_MODULE;
+
+/// The pipeline `script` composes from the `bundler` library's stages, and its own (experimental).
+pub fn collect_script(cx: &Context, script: &projections_extractor_bundler::script::Script) -> Result<Value> {
+    projections_extractor_bundler::script::collect_script(cx, script)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -111,6 +111,7 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool) -> Result<Stage>
                     stage: &stage,
                     drawn,
                     rules: &RULES,
+                    recorded: None,
                 };
                 runtime.run_stage(&stage, &run, GraphContext, &mut host)
             }))

@@ -4305,6 +4305,47 @@ fn terraform_modules_composed_by_a_script_runs_with_trust() {
 }
 
 #[test]
+fn bundler_dependencies_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(
+        root.path().join("Gemfile.lock"),
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n    acme-auth (1.2.0)\n      rack (>= 2.0)\n    rack (3.0.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  acme-auth\n\nBUNDLED WITH\n   2.5.6\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/gems.json"),
+        serde_json::to_vec(&json!({"id": "gems", "renderer": "graph",
+            "extractor": {"builtin": "bundler-dependencies", "script": "scripts/gems.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/gems.star"),
+        "load('@projections/bundler', 'bundler')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return bundler.defaults(options).after(bundler.GRAPH, stage('acme/owners', owners))\n\ndef owners(context):\n    for package in context.entities(kind = 'package'):\n        if package['label'].startswith('acme'):\n            context.value(package['id'], 'owner', 'platform')\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("gems", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("gems", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let owned: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["data"]["owner"] == "platform")
+        .filter_map(|entity| entity["label"].as_str())
+        .collect();
+    assert_eq!(owned, ["acme-auth"], "{shown}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "bundler-dependencies");
+}
+
+#[test]
 fn a_failing_script_points_at_its_line() {
     let root = scripted_repository("operation['data']['verb'] == 'POST'");
     let head = commit(root.path());

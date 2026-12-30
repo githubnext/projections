@@ -388,7 +388,7 @@ pub(super) async fn draw_with(
         }),
         progress: png.progress,
         focus: png.focus(),
-        theme: png.color_modes()[0].snapshot(),
+        color_mode: png.color_modes()[0].snapshot(),
         page_theme: png.page_theme().map(str::to_owned),
         fitted: true,
         frame: match png.frame {
@@ -405,7 +405,7 @@ pub(super) async fn draw_with(
         cancel,
     };
     if png.plays() {
-        let also: Vec<snapshot::Theme> = png.color_modes()[1..].iter().map(|theme| theme.snapshot()).collect();
+        let also: Vec<snapshot::ColorMode> = png.color_modes()[1..].iter().map(|mode| mode.snapshot()).collect();
         let recording = snapshot::record(request, 1000.0 / png.fps, &also).await?;
         for notice in &recording.notices {
             eprintln!("projections: note: {}", crate::render::printable_lines(notice));
@@ -428,8 +428,8 @@ pub(super) async fn draw_with(
         return Ok(Drawn::Complete);
     }
     let images = png.images();
-    let also: Vec<snapshot::Theme> = images[1..].iter().map(|(theme, _)| theme.snapshot()).collect();
-    let rendered = snapshot::render_themes(request, &also, &browser::Pool::single_use()).await?;
+    let also: Vec<snapshot::ColorMode> = images[1..].iter().map(|(mode, _)| mode.snapshot()).collect();
+    let rendered = snapshot::render_color_modes(request, &also, &browser::Pool::single_use()).await?;
     // Every theme's image has the first's notices and warnings: only what differs is said again.
     let (first, _) = rendered.split_first().expect("an image for each theme");
     for notice in &first.notices {

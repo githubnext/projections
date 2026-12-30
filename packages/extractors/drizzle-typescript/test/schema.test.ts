@@ -94,6 +94,26 @@ test('the 0.x reader passes casing to the project’s own generator', async t =>
   assert.ok(result.entities.some(item => item.id === 'table:public/books'))
 })
 
+test('long foreign key names read the same from the schema module and from 0.x and 1.0 generators', async t => {
+  const edge = join(fixtures, 'edge-cases')
+  const snapshot = await isolated(() => extract(fixtureRequest(join(edge, '1.0'))))
+  const current = await project(t)
+  await copyFile(join(edge, 'schema.ts'), join(current, inputs.schema))
+  assert.deepEqual(items(await schema(current)), items(snapshot))
+
+  // drizzle-kit 0.x keeps each whole name; upgrading them must not merge the two that share 63 characters.
+  const legacy = await project(t)
+  const orm = join(legacy, 'node_modules/drizzle-orm')
+  const kit = join(legacy, 'node_modules/drizzle-kit')
+  await mkdir(orm, {recursive: true})
+  await mkdir(kit, {recursive: true})
+  await writeFile(join(orm, 'version.js'), "exports.npmVersion = '0.45.4'")
+  await writeFile(join(legacy, inputs.schema), 'export const members = {}')
+  await copyFile(join(edge, '0.x/drizzle/meta/0000_snapshot.json'), join(kit, 'snapshot.json'))
+  await writeFile(join(kit, 'api.js'), "exports.generateDrizzleJson = () => require('./snapshot.json')")
+  assert.deepEqual(items(await schema(legacy)), items(snapshot))
+})
+
 test('the RC reader rejects a casing override instead of silently ignoring it', async t => {
   const root = await project(t)
   await writeFile(join(root, inputs.schema), 'export default {}')

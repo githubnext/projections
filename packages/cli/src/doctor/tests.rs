@@ -38,7 +38,7 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
         &files,
         &definition,
         &extractors::catalog(),
-        &[candidate.clone()],
+        std::slice::from_ref(&candidate),
         &json!({}),
         &[],
     );
@@ -90,4 +90,16 @@ fn aspire_app_model_needs_nothing_installed_on_a_checkout_without_csharp() {
             .any(|item| item["title"] == ".NET runtime" || item["message"].as_str().is_some_and(|message| message.contains("dotnet"))),
         "{report}"
     );
+}
+
+#[test]
+fn a_built_in_given_a_script_that_reads_files_only_needs_no_toolchain() {
+    let scripted = json!({"id": "deps", "extractor": {"builtin": "workspace-dependencies", "script": "extract.star"}});
+    assert!(!super::needs_toolchains(&[scripted]));
+    assert!(!super::needs_toolchains(&[
+        json!({"id": "deps", "extractor": "workspace-dependencies"})
+    ]));
+    assert!(super::needs_toolchains(&[
+        json!({"id": "x", "extractor": {"command": ["node", "x.mjs"]}})
+    ]));
 }

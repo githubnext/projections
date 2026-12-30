@@ -17,6 +17,16 @@ The runner gives the extractor process a minimal, explicit environment:
 | `CARGO_TARGET_DIR`                                | A Cargo target directory Projections keeps, replacing a granted value   |
 | `PROJECTIONS_EXTRACTOR_CACHE` (custom extractors) | The projection's own cache directory, as `cache.directory`              |
 
+A Python, TypeScript or PHP built-in runs its program, and that program's
+interpreter's version probe, with this environment but for three variables, set
+over anything `execution.environment` grants. `PATH` holds only its absolute
+directories outside the examined repository, those of the programs the program
+runs by name (Node, Git) first. `PROJECTIONS_GIT` is the absolute path of the
+Git found there, which each SDK starts in place of `git` by name, or `-` when
+there is none, and each SDK then fails whatever needs Git rather than run one by
+name. `NoDefaultCurrentDirectoryInExePath` is set, so Windows' own lookup of a
+name doesn't search the working directory first.
+
 What an extractor gets by default follows one rule
 ([decision 0032](../../.decisions/0032-extractors-get-the-machine.md)): what it
 needs to find and run programs, the same for every user of the machine, and a

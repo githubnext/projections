@@ -23,6 +23,30 @@ pub fn tool_environment() -> BTreeMap<String, String> {
         .collect()
 }
 
+/// The variable naming the toolchains whose absence fails a test that needs one rather than skipping it,
+/// comma-separated (`python,php,node`), as the CI jobs that install them set it.
+pub const REQUIRE_TOOLCHAINS: &str = "PROJECTIONS_REQUIRE_TOOLCHAINS";
+
+/// Whether [`REQUIRE_TOOLCHAINS`] names `toolchain`: a test that needs it then panics, saying why, when it is missing or
+/// too old, rather than skip and pass.
+pub fn toolchain_required(toolchain: &str) -> bool {
+    std::env::var(REQUIRE_TOOLCHAINS)
+        .unwrap_or_default()
+        .split(',')
+        .any(|name| name.trim() == toolchain)
+}
+
+/// Skips a test that needs `toolchain`, saying `why` on stderr, or, when [`toolchain_required`] says it must run,
+/// panics with `why`.
+///
+/// # Panics
+///
+/// When [`REQUIRE_TOOLCHAINS`] names `toolchain`.
+pub fn skip_without(toolchain: &str, why: &str) {
+    assert!(!toolchain_required(toolchain), "{REQUIRE_TOOLCHAINS} names {toolchain}, but {why}");
+    eprintln!("skipped: {why}");
+}
+
 /// The request a runner sends for `definition` examining `root`, with `root` as
 /// the working checkout.
 pub fn request(root: &Path, definition: Value, trusted: bool) -> Value {
@@ -33,6 +57,38 @@ pub fn request(root: &Path, definition: Value, trusted: bool) -> Value {
             "root": root,
             "checkout": root,
             "revision": {"kind": "working-tree", "ref": "working-tree", "commit": "0000000000000000000000000000000000000000", "dirty": false}
+        },
+        "capabilities": {"trusted": trusted, "network": false}
+    })
+}
+
+/// The request a runner sends for `definition` reading `checkout`'s files as a commit from Git objects
+/// (`repository.mode` `git-objects`), with no directory on disk: a new Git repository in `checkout` with its files
+/// staged, read from their tree. It runs the `git` on this process's `PATH`.
+///
+/// # Panics
+///
+/// When Git doesn't run or fails.
+pub fn git_objects(checkout: &Path, definition: Value, trusted: bool) -> Value {
+    let git = |args: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(args)
+            .current_dir(checkout)
+            .output()
+            .expect("git runs");
+        assert!(output.status.success(), "git {args:?}: {output:?}");
+        String::from_utf8_lossy(&output.stdout).trim().to_owned()
+    };
+    git(&["init", "-q"]);
+    git(&["add", "-A"]);
+    let tree = git(&["write-tree"]);
+    json!({
+        "protocolVersion": 0,
+        "projection": {"id": definition["id"].as_str().unwrap_or("test"), "definition": definition},
+        "repository": {
+            "mode": "git-objects",
+            "git": {"directory": checkout.join(".git"), "tree": tree},
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": tree, "dirty": false}
         },
         "capabilities": {"trusted": trusted, "network": false}
     })

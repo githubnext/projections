@@ -40,7 +40,15 @@ pub fn lockfile() -> Stage {
 
 /// The graph stage ([`STAGE_GRAPH`]): the packages, what each declares and what the lockfile installs.
 pub fn graph() -> Stage {
-    Stage::new(STAGE_GRAPH, |dependencies| dependencies.draw())
+    Stage::new(STAGE_GRAPH, |dependencies| {
+        let drawn = dependencies.entities.len();
+        dependencies.draw()?;
+        // What the lockfile says is drawn as it says it, never as a number.
+        if let Some(entities) = dependencies.entities.get_mut(drawn..) {
+            projections_extractor_sdk::numbers::mark_data(entities);
+        }
+        Ok(())
+    })
 }
 
 /// The `workspace-dependencies` built-in: its stages, in order, the workspace stage given [`Options`].

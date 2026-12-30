@@ -40,7 +40,15 @@ pub fn read() -> Stage {
 
 /// The graph stage ([`STAGE_GRAPH`]): the project, its gems and what depends on what.
 pub fn graph() -> Stage {
-    Stage::new(STAGE_GRAPH, |database| database.draw())
+    Stage::new(STAGE_GRAPH, |database| {
+        let drawn = database.entities.len();
+        database.draw()?;
+        // What the lockfile says is drawn as it says it, never as a number.
+        if let Some(entities) = database.entities.get_mut(drawn..) {
+            projections_extractor_sdk::numbers::mark_data(entities);
+        }
+        Ok(())
+    })
 }
 
 /// The `bundler-dependencies` built-in: its stages, in order, the files stage given [`Options`].

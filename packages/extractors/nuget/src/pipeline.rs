@@ -26,7 +26,15 @@ pub fn assets(assets: Assets) -> Stage {
 
 /// The graph stage ([`STAGE_GRAPH`]): the projects, their target frameworks and what each resolves.
 pub fn graph() -> Stage {
-    Stage::new(STAGE_GRAPH, |dependencies| dependencies.draw())
+    Stage::new(STAGE_GRAPH, |dependencies| {
+        let drawn = dependencies.entities.len();
+        dependencies.draw()?;
+        // What the lockfile says is drawn as it says it, never as a number.
+        if let Some(entities) = dependencies.entities.get_mut(drawn..) {
+            projections_extractor_sdk::numbers::mark_data(entities);
+        }
+        Ok(())
+    })
 }
 
 /// The limitations stage ([`STAGE_LIMITATIONS`]): how the assets were read, and each project the restore skipped.

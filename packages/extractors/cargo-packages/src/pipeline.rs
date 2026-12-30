@@ -32,7 +32,12 @@ pub fn packages() -> Stage {
 /// The graph stage ([`STAGE_GRAPH`]): each package and each dependency between two of them.
 pub fn graph() -> Stage {
     Stage::new(STAGE_GRAPH, |dependencies| {
+        let drawn = dependencies.entities.len();
         dependencies.draw();
+        // What the lockfile says is drawn as it says it, never as a number.
+        if let Some(entities) = dependencies.entities.get_mut(drawn..) {
+            projections_extractor_sdk::numbers::mark_data(entities);
+        }
         Ok(())
     })
 }

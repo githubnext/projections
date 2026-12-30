@@ -33,6 +33,7 @@ fn only_a_clusters_objects_are_read() {
          apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nmetadata: {name: app}\n---\n\
          apiVersion: skaffold/v4beta6\nkind: Config\nmetadata: {name: app}\n---\n\
          apiVersion: v1\nkind: Config\nusers: [{name: admin, user: {token: never}}]\n---\n\
+         apiVersion: v1\nkind: team\nmetadata: {name: ghost}\n---\n\
          replicas: 1\n---\n---\n\
          apiVersion: v1\nkind: ConfigMap\nmetadata: {name: app}\n",
         None,

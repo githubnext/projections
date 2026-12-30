@@ -137,7 +137,8 @@ pub struct Object {
 
 impl Object {
     /// The object `value` declares, or `None` when it isn't one: an object has an `apiVersion` in a cluster's API
-    /// group, a `kind` and a name. `namespace` is where Kubernetes' own namespaced kinds go when they name none.
+    /// group, a `kind` (in one of Kubernetes' own groups, one of its own kinds, which are capitalized) and a name.
+    /// `namespace` is where Kubernetes' own namespaced kinds go when they name none.
     pub(crate) fn read(value: &Value, namespace: Option<&str>, source: &str, line: Option<usize>) -> Option<Self> {
         let object = Object {
             value: value.clone(),
@@ -149,7 +150,8 @@ impl Object {
         value["apiVersion"].as_str()?;
         let group = object.group();
         let known = UNQUALIFIED_GROUPS.contains(&group) || (group.contains('.') && !OTHER_GROUPS.contains(&group));
-        if !known || object.kind().is_empty() || object.name().is_empty() {
+        let own_kind = group.contains('.') || object.kind().starts_with(|c: char| c.is_ascii_uppercase());
+        if !known || !own_kind || object.kind().is_empty() || object.name().is_empty() {
             return None;
         }
         let namespaced = namespaced(group, object.kind());

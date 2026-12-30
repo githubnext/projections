@@ -95,7 +95,11 @@ module GitHubNext
 
           # Records a declared input the examined revision lacks.
           def missing_input(path)
-            @missing[path.sub(%r{\A(?:\./)+}, "").sub(%r{/+\z}, "")] = true
+            anchor = path.sub(%r{\A(?:\./)+}, "")
+            # Its trailing `/`s, by a scan rather than a pattern, which would retry each run of them from every position.
+            ending = anchor.length
+            ending -= 1 while ending.positive? && anchor[ending - 1] == "/"
+            @missing[anchor[0, ending]] = true
           end
 
           private

@@ -9,14 +9,18 @@ module GitHubNext
           # Leading Unicode white space.
           LEADING = /\A[[:space:]]+/
 
-          # Trailing Unicode white space.
-          TRAILING = /[[:space:]]+\z/
+          # A character that isn't Unicode white space.
+          VISIBLE = /[^[:space:]]/
 
           module_function
 
           # `text` without Unicode white space at either end.
           def trim(text)
-            trim_start(text).sub(TRAILING, "")
+            trimmed = trim_start(text)
+            # Its last character that isn't white space, found from the end, rather than a pattern for the white space
+            # after it, which would retry each run of it from every position.
+            last = trimmed.rindex(VISIBLE)
+            last ? trimmed[0..last] : ""
           end
 
           # `text` without Unicode white space at its start.

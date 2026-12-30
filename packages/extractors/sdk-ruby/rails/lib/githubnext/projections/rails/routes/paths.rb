@@ -13,8 +13,9 @@ module GitHubNext
           OPTIONAL_SLASH = %r{/(\(+)/?}
           # The opening parentheses of a path's first optional segment, before its slash.
           LEADING_OPTIONAL = %r{\A(\(+)/}
-          # A path made only of optional segments.
-          ALL_OPTIONAL = %r{\A(\(+[^)]+\))(\(+/:[^)]+\))*\z}
+          # A path made only of optional segments: Rails' `\A(\(+[^)]+\))(\(+/:[^)]+\))*\Z`, its first `\(+[^)]+` written
+          # `\([^)]+`, which matches the same text (`[^)]` takes a `(`) without trying each split of a run of `(`.
+          ALL_OPTIONAL = %r{\A(\([^)]+\))(\(+/:[^)]+\))*\z}
           # What ends the head of a constraint object as written: white space, or its arguments or block.
           HEAD_END = /[[:space:](){]/
 

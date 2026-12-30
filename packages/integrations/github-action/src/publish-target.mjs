@@ -139,8 +139,9 @@ export function checkSnapshots(index, read, size) {
   }
   let total = 0
   return index.snapshots.map(snapshot => {
-    if (!projectionId.test(snapshot?.id ?? '') || !snapshotColorModes.includes(snapshot.colorMode))
+    if (!projectionId.test(snapshot?.id ?? '') || !snapshotColorModes.includes(snapshot.colorMode)) {
       fail(`${snapshot?.path} is not a snapshot`)
+    }
     if (snapshot.animated !== undefined && !(comparison && snapshot.animated === true)) {
       fail(`${snapshot.path} is not a comparison's animation`)
     }

@@ -128,7 +128,7 @@ pub(crate) fn pinned_toolchain(project: &std::path::Path) -> Option<String> {
 /// reads the extractor's environment. Nothing to say without a rustup
 /// home, or without a toolchain named.
 pub(crate) fn rustup_toolchain(definition: &Value, pinned: Option<String>, variable: impl Fn(&str) -> Option<String>) -> Option<Value> {
-    if !["rust-public-api", "cargo-dependencies"].contains(&definition["extractor"].as_str().unwrap_or_default()) {
+    if !["rust-public-api", "cargo-dependencies"].contains(&crate::extractors::builtin(definition).unwrap_or_default()) {
         return None;
     }
     // Reading an exported file runs no Cargo.

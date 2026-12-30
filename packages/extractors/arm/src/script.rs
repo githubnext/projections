@@ -56,8 +56,9 @@ const RULES: GraphRules = GraphRules {
     noun: "resource",
     drawn_by: STAGE_CONTAINMENT,
     drawn_from: "the what-if result",
-    // What the deployment does to a resource, which what-if omits for one it leaves alone (NoChange, Ignore).
-    drawn_values: &["action"],
+    // What what-if says of a resource where it says it: what the deployment does to it (omitted for one it leaves
+    // alone), whether it's managed, why it can't say, what changes and the values it leaves.
+    drawn_values: &["action", "managed", "unsupportedReason", "changedProperties", "values"],
 };
 
 /// The extraction `script` composes, of the what-if result the definition names at the revision `cx` examines: as

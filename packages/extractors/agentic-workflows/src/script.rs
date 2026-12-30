@@ -23,6 +23,7 @@ use starlark::starlark_module;
 use starlark::values::list::UnpackList;
 use starlark::values::none::NoneOr;
 use starlark::values::{Heap, Value};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
 
@@ -63,12 +64,13 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
     let inputs = crate::options::script_inputs(definition);
     let (stages, runtime) = compose(script, &BINDING, &crate::options::script_options(definition), &inputs)?;
     let recorded = DrawnValues::default();
+    let groups = BuiltinGroups::default();
     // A stage before the graph stage has no entities to read or change: they're drawn there.
     let mut drawn = false;
     let mut made_stages = Vec::with_capacity(stages.len());
     for stage in stages {
         let draws = matches!(&stage, Composed::Builtin { name, .. } if name == STAGE_GRAPH);
-        made_stages.push(made(stage, &runtime, drawn, &recorded)?);
+        made_stages.push(made(stage, &runtime, drawn, &recorded, &groups)?);
         drawn |= draws;
     }
     let pipeline = Pipeline::from(made_stages);
@@ -81,11 +83,11 @@ pub fn collect_script(cx: &Context, script: &Script) -> Result<Json> {
 
 /// The stage `composed` names: one of the built-in's own, made by its factory, or the script's, run over the graph
 /// context. `drawn` says whether the graph stage runs before it.
-fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues) -> Result<Stage> {
+fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &DrawnValues, groups: &BuiltinGroups) -> Result<Stage> {
     match composed {
         Composed::Builtin { name, options } => builtin(&name, &options),
         Composed::Script { name, run } => {
-            let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
+            let (runtime, recorded, groups) = (Rc::clone(runtime), recorded.clone(), Rc::clone(groups));
             let stage = name.clone();
             Ok(Stage::new(&name, move |workflows| {
                 if drawn {
@@ -100,22 +102,31 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                     rules: &RULES,
                     recorded: Some(&recorded),
                 };
-                let groups: Vec<String> = host
-                    .entities
-                    .iter()
-                    .filter(|entity| entity["kind"] == "group" && entity["data"]["workflows"].is_array())
-                    .filter_map(|entity| entity["id"].as_str().map(str::to_owned))
-                    .collect();
+                // The first stage after the graph sees only the groups the built-in drew; a later one may see a
+                // script's own, which aren't the built-in's to bring in line.
+                if drawn && groups.borrow().is_none() {
+                    let drawn_groups = host
+                        .entities
+                        .iter()
+                        .filter(|entity| entity["kind"] == "group")
+                        .filter_map(|entity| entity["id"].as_str().map(str::to_owned))
+                        .collect();
+                    *groups.borrow_mut() = Some(drawn_groups);
+                }
                 let ran = runtime.run_stage(&stage, &run, GraphContext, &mut host);
                 // Before the graph stage nothing is drawn, so there's nothing to bring in line.
-                if drawn {
-                    reconcile(workflows, &groups);
+                if let Some(groups) = groups.borrow().as_ref().filter(|_| drawn) {
+                    reconcile(workflows, groups);
                 }
                 ran
             }))
         }
     }
 }
+
+/// The IDs of the groups the built-in drew, once the first script stage after the graph has seen them, which every
+/// script stage shares.
+type BuiltinGroups = Rc<RefCell<Option<Vec<String>>>>;
 
 /// Brings what `workflows` summarizes in line with the graph a script's stage left: the workflows it removed leave the
 /// model (so the extraction's count and compilers leave them out), and each of `groups`, the groups the built-in drew,

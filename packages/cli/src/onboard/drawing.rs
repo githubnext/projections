@@ -157,7 +157,7 @@ impl Drawing {
             mode,
             progress: None,
             focus: snapshot::Focus::default(),
-            theme: snapshot::Theme::Light,
+            color_mode: snapshot::ColorMode::Light,
             page_theme: None,
             fitted: true,
             frame: snapshot::Frame::Page,

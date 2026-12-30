@@ -549,6 +549,6 @@ and `-bare`). Summary bars draw facts' icons bare; card statuses stay filled.
 By default, the SDK ships Lucide icons (ISC) alongside its badge glyphs. Hosts
 with their own icon set swap in their outline icons—VS Code supplies codicons—so
 renderer icons blend right into the host UI. Hosts override icons like any other
-token (`hostTheme(mode, {'icon-warning': svgIconValue(svg)})`), and embedders or
-renderer authors can override `--projections-icon-<name>` in CSS or set
-`--projections-icon` on an individual element.
+token (`rendererTheme(mode, {'icon-warning': svgIconValue(svg)})`), and
+embedders or renderer authors can override `--projections-icon-<name>` in CSS or
+set `--projections-icon` on an individual element.

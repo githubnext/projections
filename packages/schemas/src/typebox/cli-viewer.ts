@@ -1,6 +1,6 @@
 // The documents the viewer commands print: `view show`, `current`, `refresh` and `screenshot`.
 import Type from 'typebox'
-import {Count, Document, Nullable, Passed} from './cli-common.js'
+import {Count, Document, Nullable, Passed, VersionedDocument} from './cli-common.js'
 import {Closed, define} from './support.js'
 
 // Viewer ---------------------------------------------------------------------------------------------------------
@@ -166,8 +166,9 @@ export const CliScreenshotV1Schema = define(
       define(
         'cli/screenshot',
         'rendered',
-        Document(
+        VersionedDocument(
           'projections.screenshot',
+          1,
           {
             projection: Passed('The projection drawn.'),
             scenario: Passed('The scenario drawn, or `null`.'),
@@ -188,15 +189,16 @@ export const CliScreenshotV1Schema = define(
             bytes: Count,
             defaults: Type.Optional(Type.String({description: 'Which of the projection and revisions came from what the viewer shows.'})),
           },
-          {description: 'A projection rendered by its renderer.', version: 1},
+          {description: 'A projection rendered by its renderer.'},
         ),
         1,
       ),
       define(
         'cli/screenshot',
         'page',
-        Document(
+        VersionedDocument(
           'projections.screenshot',
+          1,
           {
             page: Type.Literal(true),
             viewer: Type.String(),
@@ -207,7 +209,7 @@ export const CliScreenshotV1Schema = define(
             notices: Type.Array(Type.String()),
             bytes: Count,
           },
-          {description: "The viewer's page, captured with `--page`.", version: 1},
+          {description: "The viewer's page, captured with `--page`."},
         ),
         1,
       ),

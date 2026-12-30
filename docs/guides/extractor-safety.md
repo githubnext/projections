@@ -37,10 +37,10 @@ file API on a path you joined to `root`. The reader reads a file only when:
 - **It's one of the revision's own files**: what Git lists for it, plus the
   build outputs the definition declares (`repository.files` and
   `repository.buildOutputs`). A file Git ignores, an installed dependency or
-  something a prepare step left on disk isn't one
-  ([the extractor contract](../contracts/extractors.md)).
-- **It's within the definition's `execution.scope`**, so the cache knows what
-  the extraction depends on ([scopes](../runner/execution.md#scopes)).
+  something a prepare step left on disk is one only when the definition declares
+  it as a build output ([the extractor contract](../contracts/extractors.md)).
+- **It's within the definition's `execution.scope`**, which says what the
+  extraction reads ([scopes](../runner/execution.md#scopes)).
 - **No component of its path is a link**: a symbolic link, a junction or another
   reparse point. So that a link swapped in after a check is refused too, most
   readers open each component relative to the directory before it
@@ -54,8 +54,8 @@ Why: a link is a file the revision chooses. `config/settings.json` can be a link
 to a file in your home directory, and `docs` can be a link to `/`. Checking the
 path's name doesn't help, since the name is inside the scope even when what it
 leads to isn't, and checking it with `lstat` before opening it by path leaves a
-window in which the path can change. Read through the link, a file from outside
-the repository becomes part of an extraction that a pull request comment shows.
+window in which the path can change. Followed, the link puts a file from outside
+the repository into an extraction that a pull request comment shows.
 
 Also:
 
@@ -66,10 +66,11 @@ Also:
   extractor's own location.** In a comparison those belong to only one of the
   two revisions ([the contract](../contracts/extractors.md)).
 - **Write nothing into `root`** except ignored scratch or build directories.
-- **Where your runtime can't open a file without following links**, declare the
-  operating systems in the definition's `extractor.linkFree`. The runner then
-  gives the extractor a copy of the files it may read with no links in it, and
-  the SDK reads from it ([link-free copies](../runner/link-free.md),
+- **Where your runtime can't open a file without following links**, declare
+  those operating systems in the definition's `extractor.linkFree` (a built-in
+  declares them in its descriptor). For a revision on disk, the runner then
+  gives the extractor a copy of the files it may read with no links in it, which
+  an SDK that needs one reads from ([link-free copies](../runner/link-free.md),
   [0072](../../.decisions/0072-runner-gives-a-link-free-copy.md)).
 - **A path you hand to a program is read by that program**, which follows what
   it follows: a compiler given a project, or `import()` of the project's own
@@ -82,8 +83,9 @@ Also:
   reads the machine's configuration and credentials and can start other programs
   ([0098](../../.decisions/0098-programs-need-trust-per-input.md),
   [0016](../../.decisions/0016-like-a-test-runner.md)). Every SDK's tool runner
-  checks trust before it starts a program: leave that check on, though each SDK
-  lets you turn it off. A built-in declares its programs per input, so an input
+  checks trust by default before it starts a program: leave that check on,
+  though each SDK lets you turn it off. (An SDK's own reads of Git objects start
+  `git` without trust.) A built-in declares its programs per input, so an input
   that only reads files needs no trust.
 - **Pass an argument list, never shell text you built.** Don't run `sh -c` or
   `cmd /c` with a string you put together, and don't split or parse one. Shell
@@ -117,10 +119,11 @@ Also:
   network permission ([0040](../../.decisions/0040-no-surprise-network-use.md),
   [network use](../runner/network.md#extractors-and-other-repository-code)).
 - **When it's false, reach nothing**: run tools in their offline modes yourself.
-  It's false in an ordinary run as well as an offline one, and the ecosystems'
-  offline variables the runner sets in an offline run are best effort, since a
-  tool that reads none of them still reaches the network. A step that can't run
-  offline fails, saying what to read instead, such as a saved result.
+  It can be false in an online run as well as an offline one, and the
+  ecosystems' offline variables the runner sets in an offline run are best
+  effort, since a tool that reads none of them still reaches the network. A step
+  that can't run offline fails, saying what to read instead, such as a saved
+  result.
 - **Don't download what the project should have installed.** Read the
   dependencies it installed, and when one is missing, fail with a message that
   names it and says to run the projection after the install step.
@@ -151,7 +154,7 @@ unchanged extraction
   ([stable IDs](contribute-a-built-in-extractor.md#stable-ids)).
 - **Declare what does vary**: `execution.determinism`, `volatile` fields and
   generated values. `projections check` reruns an extraction that isn't
-  `observed` and names what varied.
+  `observed` to check its determinism, and names what varied.
 
 ## 5. Share only what you wrote to be shared
 
@@ -167,16 +170,16 @@ summaries and CI artifacts. Details belong in the run's log, stderr.
   secrets out of them is yours
   ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md),
   [failures and warnings](../contracts/extractors.md#failures-and-warnings)).
-- **Keep a tool's `purpose` a fixed phrase** ("Building the application"): it
-  leads the summary, followed by the program's name and how it ended.
+- **Keep a tool's `purpose` a fixed phrase** ("Building the application"): when
+  the SDK reports that tool's failure, the purpose leads it.
 - **Say where, not what.** A warning or a failure names the file, line and kind
   of problem, never quotes the source or a parser's message that may quote it
   ([0055](../../.decisions/0055-shell-text-as-data.md)).
 - **Remove credentials from URLs** before they reach an ID, a label, data, a
   limitation or a diagnostic
   ([0055](../../.decisions/0055-shell-text-as-data.md)). The Rust SDK's helper
-  removes the user name and password; a token in a URL's path or query is yours
-  to leave out.
+  removes a URL's password, and an HTTP or HTTPS URL's user name; a token in a
+  URL's path or query is yours to leave out.
 - **Put no environment value or secret in the extraction.**
 
 ## 6. Finish on any input
@@ -191,7 +194,7 @@ extractor rather than describe anything.
   ([0055](../../.decisions/0055-shell-text-as-data.md)). The SDKs' text readers
   read at most 32 MiB by default, which bounds the read, not what a parser does
   with it. Some SDKs' own parsers refuse deep nesting: Java's `Json.parse` and
-  Swift's `JSONValue.parse` past 512 levels, PHP's `Json::decode` past 4096, and
+  Swift's `JSONValue.parse` past 512 levels, PHP's `Json::decode` at 4096, and
   the Rust SDK's `parse_yaml` past 128, with `parse_yaml_within` bounding its
   nodes and bytes too.
 - **End cycles.** When you follow references from file to file (imports,
@@ -220,7 +223,7 @@ every other shared name.
 | Rust | `Context::read_source`, `read_bytes`, `read_json` | `Context::tool(…).run()` | Automatic | `Context::network_allowed` | `redaction::url_without_credentials` |
 | Go | `Request.ReadText`, `Request.ReadBytes` (opens, then checks) | `Request.Run` | — | — | — |
 | C# | `Request.ReadText()`, `Request.ReadBytes()` | `Request.Run()` | — | — | — |
-| Java | `Request.readText()`, `Request.readBytes()` (on disk on Windows and macOS before Java 22: declare `linkFree`) | `Request.run()` | — | — | — |
+| Java | `Request.readText()`, `Request.readBytes()` (on disk on Windows and macOS with Java 17 to 21, and on 32-bit Windows: declare `linkFree`) | `Request.run()` | — | — | — |
 | Swift | `Request.readText()`, `Request.readBytes()` (on disk on Windows: refused) | `Request.run()` | — | — | — |
 | Elixir | `Request.read_text!()`, `Request.read_file!()` (on disk: declare `linkFree`) | `Request.run()` | — | — | — |
 | PHP | `Request::readText()`, `Request::readBytes()` (opens, then checks, on Linux; on disk elsewhere: declare `linkFree`) | `Request::run()` | — | — | — |
@@ -229,8 +232,8 @@ every other shared name.
 What the columns mean:
 
 - **Read a revision file**: the reader rule 1 describes, in every mode the
-  runner gives a revision, Git objects included. Without a note, it opens each
-  component relative to the directory before it on every platform. "Opens, then
+  runner gives a revision, Git objects included. Without a note, it refuses a
+  link at any component as it opens the file, on every platform. "Opens, then
   checks" means it opens the file and then checks that the path, through
   directories alone, still leads to the file it opened. "Declare `linkFree`"
   means naming those systems in the definition's `extractor.linkFree`; without

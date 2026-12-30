@@ -42,10 +42,13 @@ file API on a path you joined to `root`. The reader reads a file only when:
 - **It's within the definition's `execution.scope`**, so the cache knows what
   the extraction depends on ([scopes](../runner/execution.md#scopes)).
 - **No component of its path is a link**: a symbolic link, a junction or another
-  reparse point. Where the platform allows, the reader opens each component
-  relative to the directory before it, so a link swapped in after a check is
-  refused too
-  ([0073](../../.decisions/0073-reads-open-relative-to-each-directory.md)).
+  reparse point. So that a link swapped in after a check is refused too, most
+  readers open each component relative to the directory before it
+  ([0073](../../.decisions/0073-reads-open-relative-to-each-directory.md)); a
+  few open the file and then check that the path still leads to the file they
+  opened; and where the runtime can do neither, the SDK reads from a copy with
+  no links in it, or refuses. [In each SDK](#in-each-sdk) says which, and where
+  a platform falls short.
 
 Why: a link is a file the revision chooses. `config/settings.json` can be a link
 to a file in your home directory, and `docs` can be a link to `/`. Checking the
@@ -79,27 +82,29 @@ Also:
   reads the machine's configuration and credentials and can start other programs
   ([0098](../../.decisions/0098-programs-need-trust-per-input.md),
   [0016](../../.decisions/0016-like-a-test-runner.md)). Every SDK's tool runner
-  checks trust before it starts a program unless you opt out, which is only for
-  a program that runs no repository code. A built-in declares its programs per
-  input, so an input that only reads files needs no trust.
-- **Pass an argument list, never a shell command line.** Don't run `sh -c` or
-  `cmd /c` with a string you built, and don't split or parse one. Shell text you
-  read from the repository, such as a Containerfile's `RUN` lines, is data: read
-  it, never run it ([0055](../../.decisions/0055-shell-text-as-data.md)). Every
-  SDK's tool runner takes an argument list.
+  checks trust before it starts a program: leave that check on, though each SDK
+  lets you turn it off. A built-in declares its programs per input, so an input
+  that only reads files needs no trust.
+- **Pass an argument list, never shell text you built.** Don't run `sh -c` or
+  `cmd /c` with a string you put together, and don't split or parse one. Shell
+  text you read from the repository, such as a Containerfile's `RUN` lines, is
+  data: read it, never run it
+  ([0055](../../.decisions/0055-shell-text-as-data.md)). Every SDK's tool runner
+  takes an argument list.
 - **Find programs outside the repository.** A program named without a directory
   (`git`, `node`) is found on `PATH`, never in a relative or empty `PATH` entry,
   and, in a run without trust, never in the repository or the directory it runs
   in. Otherwise a revision could add its own `git` and have it run
   ([how the runner finds a command's program](../runner/program-search.md)). The
-  Rust SDK does this for every tool and for the `git` it reads Git objects with;
-  the [other SDKs don't yet](#gaps).
+  Rust SDK does this for a tool named without a directory and for the `git` it
+  reads Git objects with; the [other SDKs don't yet](#gaps).
 - **Give a program only the environment the definition grants.** The SDKs' tool
   runners pass the base environment and the definition's
   `execution.environment`: what's needed to find and run programs, never the
   user's profile or secrets unless granted
   ([0032](../../.decisions/0032-extractors-get-the-machine.md),
-  [the extractor's environment](../contracts/extractor-environment.md)).
+  [the extractor's environment](../contracts/extractor-environment.md)). The
+  variables you add to a run are yours: add none the definition doesn't grant.
 - **Keep child processes attached**, so the runner's timeout stops them with the
   extractor: never detach one (for example with `setsid`)
   ([the process](../contracts/extractors.md#process)).
@@ -111,14 +116,17 @@ Also:
   declares a need for its inputs) and the run isn't offline. `--trust` isn't
   network permission ([0040](../../.decisions/0040-no-surprise-network-use.md),
   [network use](../runner/network.md#extractors-and-other-repository-code)).
-- **When it's false, run tools in their offline modes**; the runner sets the
-  ecosystems' offline variables for you. A step that can't run offline fails,
-  saying what to read instead, such as a saved result.
+- **When it's false, reach nothing**: run tools in their offline modes yourself.
+  It's false in an ordinary run as well as an offline one, and the ecosystems'
+  offline variables the runner sets in an offline run are best effort, since a
+  tool that reads none of them still reaches the network. A step that can't run
+  offline fails, saying what to read instead, such as a saved result.
 - **Don't download what the project should have installed.** Read the
   dependencies it installed, and when one is missing, fail with a message that
   names it and says to run the projection after the install step.
 - **Say so when you do.** An input that contacts a service says so in its
-  description, and a fetch is written to stderr before it starts.
+  description, and the extractor writes a line to stderr before each fetch
+  starts: the CLI announces only the accesses it makes itself.
 - **Treat URLs in the repository as text.** Never fetch, open or resolve one,
   and never render one as a link or a resource reference
   ([the contract](../contracts/extractors.md),
@@ -135,20 +143,21 @@ unchanged extraction
   select the toolchain, the installed dependencies or which code to read.
 - **Keep the machine out of the output**: no absolute paths, temporary
   directories, user names or host names.
-- **Order everything by a stable key.** The SDKs sort items by ID when they
-  write the extraction; sort the lists inside an item's data yourself.
+- **Order everything by a stable key.** Items are sorted by ID for you, by the
+  Engine as it reads the extraction; sort the lists inside an item's data
+  yourself.
 - **Name things, not positions.** An ID names the thing itself (`table:orders`),
   never its line number or order in the file
   ([stable IDs](contribute-a-built-in-extractor.md#stable-ids)).
 - **Declare what does vary**: `execution.determinism`, `volatile` fields and
-  generated values. `projections check` reruns an extraction and names what
-  varied.
+  generated values. `projections check` reruns an extraction that isn't
+  `observed` and names what varied.
 
 ## 5. Share only what you wrote to be shared
 
 A failure's summary, warnings, limitations and the extraction itself (its IDs,
 labels and data) are shared beyond the run's log: in pull request comments, job
-summaries and CI artifacts. Only the run's log, stderr, holds everything.
+summaries and CI artifacts. Details belong in the run's log, stderr.
 
 - **Write failures in your own words.** Report one with `fail` and a summary a
   person can act on. A tool's or a library's text, which can quote a credential,
@@ -159,13 +168,15 @@ summaries and CI artifacts. Only the run's log, stderr, holds everything.
   ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md),
   [failures and warnings](../contracts/extractors.md#failures-and-warnings)).
 - **Keep a tool's `purpose` a fixed phrase** ("Building the application"): it
-  leads the summary.
+  leads the summary, followed by the program's name and how it ended.
 - **Say where, not what.** A warning or a failure names the file, line and kind
   of problem, never quotes the source or a parser's message that may quote it
   ([0055](../../.decisions/0055-shell-text-as-data.md)).
 - **Remove credentials from URLs** before they reach an ID, a label, data, a
   limitation or a diagnostic
-  ([0055](../../.decisions/0055-shell-text-as-data.md)).
+  ([0055](../../.decisions/0055-shell-text-as-data.md)). The Rust SDK's helper
+  removes the user name and password; a token in a URL's path or query is yours
+  to leave out.
 - **Put no environment value or secret in the extraction.**
 
 ## 6. Finish on any input
@@ -173,14 +184,21 @@ summaries and CI artifacts. Only the run's log, stderr, holds everything.
 A revision can hold a file of any size, nesting or shape, written to stop an
 extractor rather than describe anything.
 
-- **Bound what you give a parser**: its size and nesting depth. Hostile input
-  then gives a skipped item and a warning, never a crash or a hang
-  ([0055](../../.decisions/0055-shell-text-as-data.md)). The SDKs' readers stop
-  at a size limit, 32 MiB for text.
+- **Bound what you give a parser**: its size, its nesting depth and, for a
+  format with references such as YAML's aliases, how far it expands. Hostile
+  input then ends in a skipped item with a warning, or a failure that says
+  where, never a hang or an exhausted stack
+  ([0055](../../.decisions/0055-shell-text-as-data.md)). The SDKs' text readers
+  read at most 32 MiB by default, which bounds the read, not what a parser does
+  with it. Some SDKs' own parsers refuse deep nesting: Java's `Json.parse` and
+  Swift's `JSONValue.parse` past 512 levels, PHP's `Json::decode` past 4096, and
+  the Rust SDK's `parse_yaml` past 128, with `parse_yaml_within` bounding its
+  nodes and bytes too.
 - **End cycles.** When you follow references from file to file (imports,
   includes, `$ref`), keep a set of what you've visited.
 - **Build globs and patterns from repository text with care.** A pattern library
-  can fail or take very long on deeply nested input.
+  can fail or take very long on deeply nested input; the Rust SDK's
+  `runner_globs` refuses a glob that nests too deep.
 - **Fail, never fake.** The runner's timeout and output limits stop an extractor
   that runs away, as a failure. Never recover by writing an empty or partial
   extraction that looks valid
@@ -195,55 +213,58 @@ own words with its `fail`, as the
 every other shared name.
 
 <!-- prettier-ignore -->
-| SDK | Read a revision file | Run a tool, trust checked | Program found outside the repository | Network allowed | Credentials removed from a URL | Parse within bounds |
-|---|---|---|---|---|---|---|
-| TypeScript | `Request.readText()`, `Request.readBytes()` (Windows: declare `linkFree`) | `Request.run()` | — | — | — | — |
-| Python | `Request.read_text()`, `Request.read_bytes()` | `Request.run()` | — | — | — | — |
-| Rust | `Context::read_source`, `read_bytes`, `read_json` | `Context::tool` | `programs`, automatic | `Context::network_allowed` | `redaction::url_without_credentials` | `parse_yaml`, `parse_yaml_within`, `runner_globs` |
-| Go | `Request.ReadText`, `Request.ReadBytes` | `Request.Run` | — | — | — | — |
-| C# | `Request.ReadText()`, `Request.ReadBytes()` | `Request.Run()` | — | — | — | — |
-| Java | `Request.readText()`, `Request.readBytes()` (Windows and macOS on Java 17 to 21: declare `linkFree`) | `Request.run()` | — | — | — | — |
-| Swift | `Request.readText()`, `Request.readBytes()` (Windows: Git objects only) | `Request.run()` | — | — | — | — |
-| Elixir | `Request.read_text!()`, `Request.read_file!()` (every system: declare `linkFree`) | `Request.run()` | — | — | — | — |
-| PHP | `Request::readText()`, `Request::readBytes()` (every system but Linux: declare `linkFree`) | `Request::run()` | — | — | — | — |
-| Ruby | `Request#read_text`, `Request#read_bytes` (Windows: 64-bit Ruby only) | `Request#run` | — | — | — | — |
+| SDK | Read a revision file | Run a tool, trust checked | Program found outside the repository | A network helper | Credentials removed from a URL |
+|---|---|---|---|---|---|
+| TypeScript | `Request.readText()`, `Request.readBytes()` (on disk on Windows: declare `linkFree`) | `Request.run()` | — | — | — |
+| Python | `Request.read_text()`, `Request.read_bytes()` | `Request.run()` | — | — | — |
+| Rust | `Context::read_source`, `read_bytes`, `read_json` | `Context::tool(…).run()` | Automatic | `Context::network_allowed` | `redaction::url_without_credentials` |
+| Go | `Request.ReadText`, `Request.ReadBytes` (opens, then checks) | `Request.Run` | — | — | — |
+| C# | `Request.ReadText()`, `Request.ReadBytes()` | `Request.Run()` | — | — | — |
+| Java | `Request.readText()`, `Request.readBytes()` (on disk on Windows and macOS before Java 22: declare `linkFree`) | `Request.run()` | — | — | — |
+| Swift | `Request.readText()`, `Request.readBytes()` (on disk on Windows: refused) | `Request.run()` | — | — | — |
+| Elixir | `Request.read_text!()`, `Request.read_file!()` (on disk: declare `linkFree`) | `Request.run()` | — | — | — |
+| PHP | `Request::readText()`, `Request::readBytes()` (opens, then checks, on Linux; on disk elsewhere: declare `linkFree`) | `Request::run()` | — | — | — |
+| Ruby | `Request#read_text`, `Request#read_bytes` (on disk on Windows: 64-bit Ruby) | `Request#run` | — | — | — |
 
 What the columns mean:
 
 - **Read a revision file**: the reader rule 1 describes, in every mode the
-  runner gives a revision, Git objects included. Rust's free readers
-  (`read_source(root, path)`, `read_json`) refuse links below the root they're
-  given but don't check the scope or that a file is the revision's: use the
-  context's. In parentheses, where the runtime can't open a file relative to its
-  directory: there, `linkFree` is the definition's `extractor.linkFree`, naming
-  those systems, and without it the SDK refuses to read rather than risk a link.
-  TypeScript on Windows refuses a link the revision holds, but not one another
-  process swaps in while the file opens. Swift on Windows reads only a revision
-  given as Git objects.
-- **Run a tool, trust checked**: an argument list, never a shell; the granted
-  environment; stdout bounded by `execution.maxOutputBytes`. Trust is checked
-  unless you opt out (`requireTrust: false`, `require_trust=False`,
-  `skip_trust_check()`, `SkipTrustCheck` and so on).
+  runner gives a revision, Git objects included. Without a note, it opens each
+  component relative to the directory before it on every platform. "Opens, then
+  checks" means it opens the file and then checks that the path, through
+  directories alone, still leads to the file it opened. "Declare `linkFree`"
+  means naming those systems in the definition's `extractor.linkFree`; without
+  it the SDK refuses to read there, except TypeScript on Windows, which refuses
+  a link the revision holds but can't catch one another process swaps in while
+  the file opens. Rust's free readers (`read_source(root, path)`, `read_json`)
+  refuse links below the root they're given but don't check the scope or that a
+  file is the revision's: use the context's.
+- **Run a tool, trust checked**: an argument list, never a command line you
+  wrote; the base environment and the definition's grants; stdout bounded by
+  `execution.maxOutputBytes`; and trust checked first.
 - **Program found outside the repository**: a bare name is never found in a
-  relative `PATH` entry or, without trust, in the repository.
-- **Network allowed**: whether `capabilities.network` is true.
+  relative `PATH` entry or, without trust, in the repository, and neither is the
+  `git` the SDK reads Git objects with.
+- **A network helper**: one that says whether `capabilities.network` is true.
 
 ### Gaps
 
-Until an SDK has a helper, do what it would:
+These are where the SDKs don't yet do what this page asks. Until one does:
 
 - **Programs found outside the repository.** Only the Rust SDK skips relative
-  `PATH` entries and, without trust, the repository. The others find a bare name
-  on `PATH` as the operating system would, and some of them find `git` that way
-  when they read Git objects. In a run without trust, start a program by an
-  absolute path outside the repository.
-- **Network allowed.** Read `capabilities.network` from the request.
+  `PATH` entries and, without trust, the repository. The others search `PATH`
+  much as the operating system would, and most of them start `git` by its bare
+  name when they read Git objects. Keep relative entries, such as `.`, off the
+  `PATH` an extractor runs with.
+- **A network helper.** Read `capabilities.network` from the request.
 - **Credentials in URLs.** Remove the user name and password from a URL before
   it reaches the extraction or a message.
 - **Bounded parsing.** Use a parser that takes a depth and size limit, or check
   the input before you parse it.
-- **Links on some systems.** Declare `extractor.linkFree` where the table says
-  so.
+- **Swift on Windows.** The Swift SDK reads a revision on disk nowhere on
+  Windows and doesn't read a `linkFree` copy, and the runner gives only
+  built-ins a revision as Git objects, so a custom Swift extractor can't read
+  the revision on Windows yet.
 
 ## See also
 

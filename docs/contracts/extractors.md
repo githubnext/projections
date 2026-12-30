@@ -54,10 +54,10 @@ revision (see [why](../design/local-execution.md)):
 
 Extractors read the examined revision from `repository.root`—or, when using the
 SDK, through the context (`files`, `entry`, `read_source`), which handles every
-mode transparently. Read files only through the SDK's reader, which never reads
-through a link ([keep an extractor safe](../guides/extractor-safety.md)). **An
-extractor must behave correctly in place.** In `in-place` mode, `root` is the
-user's live checkout and may contain ignored files (installed dependencies,
+mode transparently. Read files only through the SDK's reader, which refuses a
+path through a link ([keep an extractor safe](../guides/extractor-safety.md)).
+**An extractor must behave correctly in place.** In `in-place` mode, `root` is
+the user's live checkout and may contain ignored files (installed dependencies,
 build artifacts, editor files) that are not part of the revision. In a workspace
 or temporary copy, the environment's [prepare steps](../runner/environments.md)
 may also have installed dependencies and generated files under `root` before the

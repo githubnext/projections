@@ -263,6 +263,24 @@ def early(context):
 }
 
 #[test]
+fn a_script_runs_terraform_only_as_the_definition_s_inputs_say() {
+    // The definition reads a saved plan, so the CLI checks no program and declares no network for it.
+    let (result, _) = scripted(
+        "load('@projections/plan', 'plan')\n\ndef pipeline(options, inputs):\n    return plan.defaults(options).replace(plan.PLAN, plan.plan(directory = '.'))\n",
+    );
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(
+        error.contains("runs terraform with options the definition's inputs don't name"),
+        "{error}"
+    );
+    // Another saved plan runs nothing.
+    let (result, _) = scripted(
+        "load('@projections/plan', 'plan')\n\ndef pipeline(options, inputs):\n    return plan.defaults(options).replace(plan.PLAN, plan.plan(path = 'aws/head.plan.json'))\n",
+    );
+    assert!(!format!("{result:?}").contains("runs terraform"));
+}
+
+#[test]
 fn a_script_runs_only_when_the_run_is_trusted() {
     let script = Script {
         path: "extract.star".to_owned(),

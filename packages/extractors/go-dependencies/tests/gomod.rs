@@ -161,3 +161,40 @@ fn a_go_mod_that_doesnt_parse_names_the_directive_and_what_to_do() {
         Some(Diagnostic::new("malformed require directive").at("go.mod", Some(2)))
     );
 }
+
+#[test]
+fn a_version_that_starts_with_the_integer_mark_is_written_as_go_mod_has_it_beside_what_an_earlier_stage_drew() {
+    use projections_extractor_go_modules::{STAGE_GRAPH, Stage, defaults, extract};
+    let root = tempfile::tempdir().unwrap();
+    let root = root.path();
+    fs::write(
+        root.join("go.mod"),
+        "module example.com/app\n\ngo 1.22\n\nrequire example.com/odd \u{E000}1\n",
+    )
+    .unwrap();
+    let definition = json!({"id": "go", "extractor": "go-dependencies", "inputs": {}});
+    let cx: Context = testing::context(root, definition).with_files(vec!["go.mod".to_owned()]);
+    // Drawn before the graph stage, and sorted after every package the graph stage draws.
+    let team = Stage::new("acme/team", |modules| {
+        modules
+            .entities
+            .push(json!({"id": "z:team", "kind": "team", "label": "team", "data": {}}));
+        Ok(())
+    });
+    let extraction = extract(&cx, |options| defaults(options).before(STAGE_GRAPH, [team])).unwrap();
+    let extraction = cx.finish(extraction).unwrap();
+    let odd = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["label"] == "example.com/odd")
+        .unwrap_or_else(|| panic!("{extraction}"));
+    assert_eq!(odd["data"]["version"], "\u{E000}1", "{odd}");
+    let requirement = extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|relationship| relationship["to"] == odd["id"])
+        .unwrap_or_else(|| panic!("{extraction}"));
+    assert_eq!(requirement["data"]["version"], "\u{E000}1", "{requirement}");
+}

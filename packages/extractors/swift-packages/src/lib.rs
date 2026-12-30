@@ -136,7 +136,10 @@ impl<'c> Dependencies<'c> {
         if !self.present {
             return;
         }
-        let graph = graph::Graph::build(&self.packages, &self.pins);
+        let mut graph = graph::Graph::build(&self.packages, &self.pins);
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.unresolved.extend(graph.unresolved);

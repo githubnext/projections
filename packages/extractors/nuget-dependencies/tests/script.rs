@@ -206,6 +206,24 @@ def early(context):
 }
 
 #[test]
+fn a_script_runs_dotnet_only_as_the_definition_s_inputs_say() {
+    // The definition reads files, so the CLI checks no program and declares no network for it.
+    let (result, _) = scripted(
+        "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return nuget.defaults(options).replace(nuget.ASSETS, nuget.assets(projects = ['App.csproj']))\n",
+    );
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(
+        error.contains("runs dotnet restore with options the definition's inputs don't name"),
+        "{error}"
+    );
+    // Other assets files run nothing.
+    let (result, _) = scripted(
+        "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return nuget.defaults(options).replace(nuget.ASSETS, nuget.assets(paths = ['missing.json']))\n",
+    );
+    assert!(!format!("{:?}", result).contains("runs dotnet restore"));
+}
+
+#[test]
 fn a_script_runs_only_when_the_run_is_trusted() {
     let script = Script {
         path: "extract.star".to_owned(),

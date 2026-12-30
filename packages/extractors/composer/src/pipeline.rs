@@ -37,15 +37,7 @@ pub fn lockfiles() -> Stage {
 
 /// The graph stage ([`STAGE_GRAPH`]): every requirement resolved, and the projects, packages and dependencies drawn.
 pub fn graph_stage() -> Stage {
-    Stage::new(STAGE_GRAPH, |database| {
-        let drawn = database.entities.len();
-        database.draw()?;
-        // What the lockfile says is drawn as it says it, never as a number.
-        if let Some(entities) = database.entities.get_mut(drawn..) {
-            projections_extractor_sdk::numbers::mark_data(entities);
-        }
-        Ok(())
-    })
+    Stage::new(STAGE_GRAPH, |database| database.draw())
 }
 
 /// The `composer-dependencies` built-in: its stages, in order, the projects stage given [`Options`].

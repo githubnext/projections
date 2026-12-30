@@ -194,7 +194,7 @@ impl<'c> Database<'c> {
         for lock in &mut self.locks {
             lock.reindex(&self.projects);
         }
-        let graph = graph(&self.projects, &self.locks);
+        let mut graph = graph(&self.projects, &self.locks);
         let mut limitations: Vec<String> = LIMITATIONS.iter().map(|limitation| (*limitation).to_owned()).collect();
         for (name, directories) in &graph.shared_names {
             limitations.push(format!(
@@ -217,6 +217,9 @@ impl<'c> Database<'c> {
         if !self.skipped.is_empty() {
             self.metadata.insert("skipped".into(), json!(self.skipped));
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.project_ids.extend(graph.projects);

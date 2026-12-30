@@ -181,7 +181,22 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("\"version\" is a value"), "{}", failed.message);
+    // A pin the lockfile doesn't have is the graph's to draw too: a script can't make an unpinned dependency look resolved.
+    let failed = first(
+        r#"load("@projections/swift", "swift")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return swift.defaults(options).after(swift.GRAPH, stage("acme/pin", pin))
+
+def pin(context):
+    package = [p for p in context.entities(kind = "external-package") if "branch" not in p["data"]][0]
+    context.value(package["id"], "branch", "main")
+"#,
+    );
+    assert_eq!(failed.line, Some(9), "{}", failed.message);
+    assert!(failed.message.contains("\"branch\" is a value"), "{}", failed.message);
 }
 
 #[test]
@@ -244,4 +259,37 @@ fn the_readme_s_script_runs() {
         .expect("a Starlark block in the README");
     let (extraction, _) = scripted(block);
     extraction.unwrap();
+}
+
+#[test]
+fn a_stage_after_the_graph_skips_a_revision_without_the_subject() {
+    let (result, _) = scripted(
+        r#"load("@projections/swift", "swift")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return swift.defaults(options).replace(swift.PACKAGES, swift.packages(root = 'nowhere')).replace(swift.PINS, swift.pins(root = 'nowhere')).after(swift.GRAPH, stage("acme/add", add))
+
+def add(context):
+    context.add({"id": "team:platform", "kind": "team", "label": "platform"})
+"#,
+    );
+    let extraction = result.unwrap();
+    assert_eq!(extraction["presence"], "absent", "{extraction}");
+    assert_eq!(extraction["entities"], serde_json::json!([]), "{extraction}");
+}
+
+#[test]
+fn a_rooted_path_fails_at_the_factory_s_line() {
+    let failed = first(
+        "load('@projections/swift', 'swift')\n\ndef pipeline(options, inputs):\n    return [swift.packages(manifest_json_path = '/tmp/dump.json')]\n",
+    );
+    assert_eq!(failed.line, Some(4), "{}", failed.message);
+    assert!(failed.message.contains("inputs.manifestJsonPath"), "{}", failed.message);
+    // A path relative to the project may still leave it, into the repository.
+    let (result, _) = scripted(
+        "load('@projections/swift', 'swift')\n\ndef pipeline(options, inputs):\n    return [swift.packages(manifest_json_path = '../dump.json')]\n",
+    );
+    let error = result.err().map(|error| format!("{error:#}")).unwrap_or_default();
+    assert!(!error.contains("relative to the project, not"), "{error}");
 }

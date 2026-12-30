@@ -93,6 +93,10 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
             let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {
+                // No assets file the definition names is at this revision: the extraction is absent, so a stage after the graph has nothing to read or add to.
+                if drawn && database.projects.is_empty() {
+                    return Ok(());
+                }
                 if drawn {
                     recorded.record(&database.entities);
                 }

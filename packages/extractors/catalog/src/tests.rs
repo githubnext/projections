@@ -476,7 +476,9 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(!programs(&scripted).is_empty());
     assert_eq!(network(&scripted), network(&named));
     assert!(network(&scripted).is_some());
-    assert_eq!(relevance(&scripted), relevance(&named));
+    // Its script may read other files, and is one itself, so the built-in's hints don't say what's relevant.
+    assert!(!relevance(&named).is_empty());
+    assert!(relevance(&scripted).is_empty());
     // A script is repository code, even over inputs the built-in reads without trust.
     let files = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": {"paths": ["deploy/*.yaml"]}});
     assert!(requires_trust(&files));
@@ -492,6 +494,11 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(unsupported_lockfile(&json!({"extractor": "workspace-dependencies"}), &read).is_some());
     let scripted = json!({"extractor": {"builtin": "workspace-dependencies", "script": "deps.star"}});
     assert_eq!(unsupported_lockfile(&scripted, &read), None);
+    // A scripted import runs no tool, though its script needs trust; a scripted restore runs dotnet.
+    let nuget = |inputs: Value| json!({"extractor": {"builtin": "nuget-dependencies", "script": "deps.star"}, "inputs": inputs});
+    assert!(!runs_tools(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(runs_tools(&nuget(json!({}))));
 }
 
 #[test]

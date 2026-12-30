@@ -54,12 +54,9 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let main = located(cx, program)?;
     // The program lists the revision's files as this context does, whoever made the request.
     let scratch = Scratch::temporary("php")?;
-    // The project's directory, unless the revision has none on disk (a nested project before it was added, or one read
-    // from Git objects): then the run's own.
-    let directory = cx
-        .directory()
-        .filter(|directory| directory.is_dir())
-        .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
+    // The run's own directory, never the repository's: PHP on Windows loads a library it lacks (its Visual C++ runtime)
+    // from the directory it runs in. The program and the SDK find the project from the request, not from there.
+    let directory = scratch.0.clone();
     // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
     // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
     // PHP itself is found on the extractor's own `PATH`, in its order.

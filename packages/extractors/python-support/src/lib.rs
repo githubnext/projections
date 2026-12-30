@@ -231,23 +231,35 @@ fn version(output: &str) -> Option<(u64, u64)> {
 /// finds. Interim, as the bridges that use it are.
 pub fn machine_program(cx: &Context, program: &str) -> Result<PathBuf> {
     let environment = cx.environment(&cx.granted()?);
-    interpreter::resolve(program, environment.get("PATH").map(String::as_str), &repositories(cx))
+    let path = programs::path_of(&environment, cfg!(windows)).map(|path| path.to_string_lossy().into_owned());
+    interpreter::resolve(program, path.as_deref(), &repositories(cx))
 }
 
 /// The `PATH` the machine's `program` ([`machine_program`]) runs with: the extractor's, without relative directories or
 /// one in the examined repository ([`projections_extractor_sdk::programs::kept_directories`]), so what it runs by a bare
-/// name is never found there either, as the runner's probes without trust run.
+/// name is never found there either, as the runner's probes without trust run. It reads the spelling a child sees
+/// ([`programs::path_of`]); set it with every other spelling of `PATH` removed ([`with_machine_path`]), or Windows may
+/// give the program another.
 pub fn machine_path(cx: &Context) -> Result<(String, String)> {
     let environment = cx.environment(&cx.granted()?);
-    let path = environment.get("PATH").map(String::as_str).unwrap_or_default();
+    let path = programs::path_of(&environment, cfg!(windows)).unwrap_or_default();
     let repositories = repositories(cx);
     let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
-    let kept = projections_extractor_sdk::programs::kept_directories(path.as_ref(), &excluded, cfg!(windows));
+    let kept = projections_extractor_sdk::programs::kept_directories(&path, &excluded, cfg!(windows));
     // A directory `PATH` can't hold leaves no search path rather than one that may hold a directory it shouldn't.
     let kept = std::env::join_paths(kept)
         .map(|kept| kept.to_string_lossy().into_owned())
         .unwrap_or_default();
     Ok(("PATH".to_owned(), kept))
+}
+
+/// `environment` with [`machine_path`] its only search path: every spelling of `PATH` it holds (`Path` on Windows)
+/// removed first, so none but the vetted one reaches the program.
+pub fn with_machine_path(cx: &Context, environment: &mut BTreeMap<String, String>) -> Result<()> {
+    let (name, value) = machine_path(cx)?;
+    environment.retain(|name, _| !name.eq_ignore_ascii_case("PATH"));
+    environment.insert(name, value);
+    Ok(())
 }
 
 /// Why `id`'s program failed: the failure it reported, else that it failed, its error the first one, whose whole text

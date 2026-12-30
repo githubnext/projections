@@ -279,3 +279,53 @@ fn php_is_found_in_paths_own_order_and_probed_with_gits_directory_first() {
     let confined = std::env::join_paths([&legacy, &good]).unwrap().into_string().unwrap();
     assert!(ran.iter().all(|(_, path)| *path == confined), "{ran:?}");
 }
+
+#[test]
+fn php_and_its_probe_run_in_the_runs_own_directory_never_the_repositorys() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+    let helpers = base.join("collectors");
+    let extractors = helpers.join(EXTRACTORS_ASSET);
+    fs::create_dir_all(extractors.join("cmd/echo")).unwrap();
+    fs::write(extractors.join("autoload.php"), "").unwrap();
+    fs::write(extractors.join("cmd/echo/main.php"), "").unwrap();
+    let machine = base.join("machine");
+    fs::create_dir_all(&machine).unwrap();
+    let php = machine.join(format!("{PHP}{}", std::env::consts::EXE_SUFFIX));
+    fs::write(&php, "").unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&php, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let root = base.join("repository");
+    fs::create_dir_all(&root).unwrap();
+    let directories = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let recorded = directories.clone();
+    let cx = Context::new("echo", testing::request(&root, json!({"id": "echo", "extractor": "echo"}), false))
+        .unwrap()
+        .with_environment(BTreeMap::from([("PATH".to_owned(), machine.to_string_lossy().into_owned())]))
+        .with_files(vec![])
+        .with_helpers(move || Ok(Some(helpers.clone())))
+        .with_tools(move |invocation| {
+            recorded.lock().unwrap().push(invocation.cwd.to_path_buf());
+            let stdout = if invocation.argv.iter().any(|argument| argument.ends_with("main.php")) {
+                r#"{"protocolVersion":0,"schema":"graph/v0","entities":[],"relationships":[]}"#.to_owned()
+            } else {
+                "8.3".to_owned()
+            };
+            Ok(projections_extractor_sdk::Output {
+                stdout,
+                stderr: String::new(),
+            })
+        });
+    run(&cx, &ECHO).unwrap();
+    let directories = directories.lock().unwrap();
+    // The probe and the program, each in the run's own directory, which is gone once the run ends.
+    assert_eq!(directories.len(), 2, "{directories:?}");
+    for directory in directories.iter() {
+        assert!(!directory.starts_with(&root), "{}", directory.display());
+        let name = directory.file_name().unwrap().to_string_lossy();
+        assert!(name.starts_with(".projections-php-"), "{}", directory.display());
+    }
+}

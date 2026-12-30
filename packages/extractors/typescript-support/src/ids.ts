@@ -3,4 +3,4 @@ export const workerIds = ['typescript-public-api', 'nestjs-di', 'effect-di', 'ne
 export type WorkerExtractorId = (typeof workerIds)[number]
 
 /** The built-ins that read the revision through the SDK's request, which lists its files itself: the helper lists none for them. */
-export const fileReaders: readonly WorkerExtractorId[] = ['nestjs-routes']
+export const fileReaders: readonly WorkerExtractorId[] = ['nestjs-routes', 'prisma-schema']

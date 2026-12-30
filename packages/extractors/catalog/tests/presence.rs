@@ -36,6 +36,10 @@ fn review_selected_prisma_schema_can_read_adjacent_and_fallback_contracts() {
         if let Some(paths) = scope("prisma-schema", &inputs) {
             request["repository"]["scope"] = json!(paths);
         }
+        // The revision's files, listed as the runner lists them, for the Node helper the built-in runs.
+        let listing = tempfile::NamedTempFile::new().unwrap();
+        fs::write(listing.path(), json!(repository_files(root.path()).unwrap()).to_string()).unwrap();
+        request["repository"]["files"] = json!({"file": listing.path()});
         let cx = Context::new("prisma-schema", request)
             .unwrap()
             .with_files(repository_files(root.path()).unwrap());

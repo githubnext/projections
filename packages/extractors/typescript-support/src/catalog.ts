@@ -25,24 +25,18 @@ function withToolchain(context: HelperContext): ExtractorContext {
   return {...context, toolchain: context.toolchain}
 }
 
-/** prisma-schema's run: the project's directory and files, and its installed packages in the checkout's project. */
+/** prisma-schema's run: the project's files, as the SDK's request lists them, and its installed packages in the checkout's project. */
 async function prismaSchema(context: HelperContext): Promise<Warned<Extraction>> {
-  const {repository, projection, capabilities} = context.input
+  const {repository} = context.input
   if (repository.mode === 'git-objects' || typeof repository.root !== 'string') {
     throw new Error('prisma-schema reads the project from a directory, which a commit read from Git objects has none of')
   }
   const project = context.request.repository.project
   const checkout = context.toolchain && (project ? path.join(context.toolchain.checkout, project) : context.toolchain.checkout)
-  const {collectPrisma} = await import('../../prisma-schema/src/prisma.js')
+  const {collectPrismaRequest} = await import('../../prisma-schema/src/prisma.js')
   try {
-    const extraction = await collectPrisma({
-      root: repository.root,
-      files: context.files,
-      inputs: projection.definition.inputs ?? {},
-      checkout,
-      trusted: capabilities.trusted,
-    })
-    return exportedExtraction(extraction)
+    // The runner's own request, so the SDK lists the project's files within its scope and the revision's allowlist.
+    return exportedExtraction(await collectPrismaRequest(context.request, checkout))
   } catch (error) {
     throw inOwnWords(error)
   }

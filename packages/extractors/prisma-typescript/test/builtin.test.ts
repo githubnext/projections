@@ -19,7 +19,7 @@ import {
   tags,
   type SchemaStage,
 } from '@githubnext/projections-prisma/schema/library'
-import {collectPrisma, conventionTags} from '../../prisma-schema/src/prisma.ts'
+import {collectPrisma, collectPrismaRequest, conventionTags} from '../../prisma-schema/src/prisma.ts'
 
 /** The package directory, where the workspace's `prisma` resolves from, as a project's checkout would. */
 const checkout = fileURLToPath(new URL('..', import.meta.url))
@@ -108,6 +108,43 @@ test('inputs.conventions draws the tags tags() draws, and nothing else changes',
     items(await collectPrisma(run(documented, ['prisma/schema.prisma'], {conventions: {}}))),
     items(await collectPrisma(run(documented, ['prisma/schema.prisma']))),
   )
+})
+
+test('inputs.schemas or inputs.schema, one path or a list, selects only those files, as the Rust side checks them', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-builtin-'))
+  try {
+    await writeFile(path.join(root, 'first.prisma'), 'model First {\n  id Int @id\n}\n')
+    await writeFile(path.join(root, 'broken.prisma'), 'model Broken {\n')
+    const files = ['broken.prisma', 'first.prisma']
+    for (const inputs of [{schemas: 'first.prisma'}, {schema: ['first.prisma']}, {schemas: ['first.prisma'], schema: 'broken.prisma'}]) {
+      const built = await collectPrisma(run(root, files, inputs))
+      assert.deepEqual(
+        built.entities.filter(entity => entity.kind === 'table').map(entity => entity.label),
+        ['First'],
+        JSON.stringify(inputs),
+      )
+    }
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test("the runner's request is read within its scope: a schema outside it isn't read", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-builtin-'))
+  try {
+    await mkdir(path.join(root, 'a'))
+    await mkdir(path.join(root, 'b'))
+    await writeFile(path.join(root, 'a/schema.prisma'), 'model Inside {\n  id Int @id\n}\n')
+    await writeFile(path.join(root, 'b/schema.prisma'), 'model Broken {\n')
+    const request = fixtureRequest(root).toJSON()
+    const built = await collectPrismaRequest({...request, repository: {...request.repository, scope: ['a']}}, checkout)
+    assert.deepEqual(
+      built.entities.filter(entity => entity.kind === 'table').map(entity => entity.label),
+      ['Inside'],
+    )
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
 })
 
 test('a Prisma 8 schema is read from the contract it commits, with no Prisma installed', async () => {

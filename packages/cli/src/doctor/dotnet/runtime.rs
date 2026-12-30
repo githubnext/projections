@@ -107,7 +107,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     if id == READING {
         return reading_need(root, project);
     }
-    if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::requires_trust(definition) {
+    if !BUILTINS.contains(&id) || id == "nuget-dependencies" || !crate::extractors::runs_tools(definition) {
         return None;
     }
     let inputs = &definition["inputs"];

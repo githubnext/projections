@@ -113,10 +113,10 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
             let (runtime, recorded) = (Rc::clone(runtime), recorded.clone());
             let stage = name.clone();
             Ok(Stage::new(&name, move |database| {
-                if drawn {
-                    recorded.record(&database.entities.values().cloned().collect::<Vec<_>>());
-                }
                 run_script(database, |entities, relationships| {
+                    if drawn {
+                        recorded.record(entities);
+                    }
                     let mut host = GraphHost {
                         entities,
                         relationships,
@@ -134,14 +134,19 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
 }
 
 /// Runs `script` over `database` lent as lists: its entities, and its relationships with the references drawn so far
-/// after them. Then takes back what the script leaves: each reference it keeps stays a reference (so a later
-/// dependencies stage still marks it), and each relationship it had or adds is drawn; a resource whose drawn entity it
-/// removed is left out of the resources, so the later stages draw nothing to it.
+/// after them, one edge per ID: a reference whose ID a relationship already has is drawn as that relationship (the
+/// first drawn), so the script sees it once. Then takes back what the script leaves: each reference it keeps stays a
+/// reference (so a later dependencies stage still marks it), as does one it didn't see while both its ends remain; each
+/// relationship it had or adds is drawn; and a resource whose drawn entity it removed is left out of the resources, so
+/// the later stages draw nothing to it.
 fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut Vec<Json>) -> Result<()>) -> Result<()> {
     let before: BTreeSet<String> = database.entities.keys().cloned().collect();
     let mut entities: Vec<Json> = std::mem::take(&mut database.entities).into_values().collect();
     let existing = std::mem::take(&mut database.relationships);
-    let views = reference_edges(&database.references);
+    let drawn_ids: BTreeSet<&str> = existing.iter().filter_map(|edge| edge["id"].as_str()).collect();
+    let (views, hidden): (Vec<Json>, Vec<Json>) = reference_edges(&database.references)
+        .into_iter()
+        .partition(|view| !view["id"].as_str().is_some_and(|id| drawn_ids.contains(id)));
     let mut relationships = existing.clone();
     relationships.extend(views.iter().cloned());
     let ran = script(&mut entities, &mut relationships);
@@ -151,7 +156,12 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
         .collect();
     // The context only removes and appends: what's left is some of the relationships, then some of the references'
     // views, then what the script added.
-    let kept = reconcile(relationships, &existing, &views, &mut database.relationships);
+    let mut kept = reconcile(relationships, &existing, &views, &mut database.relationships);
+    let present = |name: &str, edge: &Json| edge[name].as_str().is_some_and(|id| database.entities.contains_key(id));
+    for edge in hidden.iter().filter(|edge| present("from", edge) && present("to", edge)) {
+        let end = |name: &str| edge[name].as_str().unwrap_or_default().to_owned();
+        kept.insert((end("from"), end("to")));
+    }
     database.references.retain(|pair, _| kept.contains(pair));
     let entities = &database.entities;
     database

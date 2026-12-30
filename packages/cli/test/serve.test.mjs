@@ -8,7 +8,7 @@ import {createInterface} from 'node:readline'
 import {fileURLToPath} from 'node:url'
 import test from 'node:test'
 import {executionEnvironment, runBounded} from './process.mjs'
-import {commit, fixture, git, legacyDefinition} from './repository.mjs'
+import {commit, fixture, git, installPrisma, legacyDefinition} from './repository.mjs'
 
 const executable = fileURLToPath(new URL(`../dist/projections${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url))
 
@@ -103,7 +103,8 @@ async function poll(read, done, timeoutMs = 60_000) {
 
 test('serve --stdio answers the Inspector API as JSON-RPC, notifies changes and exits when stdin closes', async t => {
   const {root} = await fixture(t)
-  // A Prisma schema, which explore proposes.
+  // A Prisma schema, which explore proposes, with the project's Prisma installed.
+  await installPrisma(root)
   const schema = 'model Service {\n  id Int @id\n}\n'
   await writeFile(path.join(root, 'schema.prisma'), schema)
   git(root, 'add', '--all')
@@ -237,7 +238,8 @@ test('serve --stdio answers the Inspector API as JSON-RPC, notifies changes and 
 
 test('serve --stdio stops on shutdown and exit, honors --trust, and requires --stdio', async t => {
   const {root} = await fixture(t)
-  // A Prisma schema, which explore proposes.
+  // A Prisma schema, which explore proposes, with the project's Prisma installed.
+  await installPrisma(root)
   await writeFile(path.join(root, 'schema.prisma'), 'model Service {\n  id Int @id\n}\n')
   const backend = serve(t, root, ['--trust'])
   // The repository defines projections: not an explore session, and only they are listed.

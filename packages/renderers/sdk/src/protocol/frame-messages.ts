@@ -138,7 +138,7 @@ function parseCatalog(value: unknown): FrameCatalog | undefined {
   const entries = Object.entries(value)
     .slice(0, frameMessageLimits.entries)
     .flatMap(([key, entry]): [string, string | CatalogNoun][] => {
-      if (!key || key.length > frameMessageLimits.key) return []
+      if (!key || Array.from(key).length > frameMessageLimits.key) return []
       if (catalogText(entry) || blankMessage(key, entry)) return [[key, entry]]
       const noun = parseNoun(entry)
       if (noun) return [[key, noun]]

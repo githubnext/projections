@@ -46,7 +46,21 @@ const RULES: GraphRules = GraphRules {
     noun: "declaration",
     drawn_by: STAGE_ENTITIES,
     drawn_from: "what the server lists",
-    drawn_values: &[],
+    // What a declaration may list, which the server leaves out when it has none (a tool without an output schema): a
+    // script never supplies it, even when no declaration has it.
+    drawn_values: &[
+        "description",
+        "inputSchema",
+        "outputSchema",
+        "annotations",
+        "title",
+        "arguments",
+        "uri",
+        "uriTemplate",
+        "name",
+        "mimeType",
+        "size",
+    ],
 };
 
 /// The extraction `script` composes, of the server the definition names at the revision `cx` examines: as [`extract`]

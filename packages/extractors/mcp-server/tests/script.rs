@@ -121,7 +121,22 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("\"description\" is a value"), "{}", failed.message);
+
+    // No tool the fixture lists has an output schema, and a script can't give one.
+    let failed = first(
+        r#"load("@projections/mcp", "mcp")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return mcp.defaults(options).after(mcp.ENTITIES, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value("tool:get_note", "outputSchema", "object")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"outputSchema\" is a value"), "{}", failed.message);
 }
 
 #[test]

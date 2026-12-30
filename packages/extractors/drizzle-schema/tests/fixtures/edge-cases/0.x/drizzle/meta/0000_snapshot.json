@@ -1,0 +1,149 @@
+{
+  "id": "d9f41f04-f7ba-4097-9195-5692bb73cd8a",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.library_members": {
+      "name": "library_members",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "separator": {
+          "name": "separator",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "members_label_idx": {
+          "name": "members_label_idx",
+          "columns": [
+            {
+              "expression": "label",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"library_members\".\"separator\" <> '\\' AND \"library_members\".\"label\" <> 'see \"library_members\".\"label\"'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "members_label_check": {
+          "name": "members_label_check",
+          "value": "\"library_members\".\"separator\" <> '\\' AND \"library_members\".\"label\" <> 'see \"library_members\".\"label\"'"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.interlibrary_loan_requests_awaiting_review": {
+      "name": "interlibrary_loan_requests_awaiting_review",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "reviewing_librarian_member_id_first": {
+          "name": "reviewing_librarian_member_id_first",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewing_librarian_member_id_second": {
+          "name": "reviewing_librarian_member_id_second",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "requester_member_id": {
+          "name": "requester_member_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "interlibrary_loan_requests_awaiting_review_reviewing_librarian_member_id_first_library_members_id_fk": {
+          "name": "interlibrary_loan_requests_awaiting_review_reviewing_librarian_member_id_first_library_members_id_fk",
+          "tableFrom": "interlibrary_loan_requests_awaiting_review",
+          "tableTo": "library_members",
+          "columnsFrom": [
+            "reviewing_librarian_member_id_first"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "interlibrary_loan_requests_awaiting_review_reviewing_librarian_member_id_second_library_members_id_fk": {
+          "name": "interlibrary_loan_requests_awaiting_review_reviewing_librarian_member_id_second_library_members_id_fk",
+          "tableFrom": "interlibrary_loan_requests_awaiting_review",
+          "tableTo": "library_members",
+          "columnsFrom": [
+            "reviewing_librarian_member_id_second"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "interlibrary_loan_requests_awaiting_review_requester_member_reference": {
+          "name": "interlibrary_loan_requests_awaiting_review_requester_member_reference",
+          "tableFrom": "interlibrary_loan_requests_awaiting_review",
+          "tableTo": "library_members",
+          "columnsFrom": [
+            "requester_member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

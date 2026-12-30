@@ -31,25 +31,14 @@ import {
   textContrast,
   whiteCardContrast,
 } from './constants.js'
+import type {ThemeSeedColors} from './theme-seed.js'
 
 /**
- * An app's theme, as CSS values: colors as sRGB (`#rrggbb(aa)`, `rgb()`, `rgba()`), families as plain font lists. A
- * missing one keeps the token set's default; without a `background` there is no app theme.
+ * One color mode of a theme, as a theme seed's mode has it (`ThemeSeedColors`): colors as sRGB (`#rrggbb(aa)`, `rgb()`,
+ * `rgba()`), families as plain font lists. Here any may be missing, as an app's variables can be: a missing one keeps
+ * the token set's default, and without a `background` there is no theme.
  */
-export interface AppThemeColors {
-  /** The stage: the app's own surface. */
-  background?: string | undefined
-  text?: string | undefined
-  muted?: string | undefined
-  /** Rules and edges. */
-  border?: string | undefined
-  /** The focus ring; the accent when there is no `accent`. */
-  focus?: string | undefined
-  /** The accent (selection, links, the lens); the focus ring when there is no `focus`. */
-  accent?: string | undefined
-  sans?: string | undefined
-  mono?: string | undefined
-}
+type ThemeColors = Readonly<{[Key in keyof ThemeSeedColors]?: string | undefined}>
 
 /**
  * How an app theme draws its rules and card edges: `contrast` (the default) lifts the app's border to 3:1 against
@@ -79,8 +68,8 @@ const opaque = (color: Rgba): Rgba => ({...color, a: 1})
  * current set are returned, each a value the renderer protocol accepts. With `rules` `app`, rules and card edges are
  * the app's border as given, and only `color-connector` (and controls) keep 3:1.
  */
-export function appThemeTokens(
-  colors: AppThemeColors,
+export function themeColorTokens(
+  colors: ThemeColors,
   colorMode: ColorMode,
   rules: AppThemeRules = 'contrast',
 ): Partial<Record<ThemeTokenName, string>> {

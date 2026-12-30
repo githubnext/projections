@@ -1,10 +1,8 @@
-import {readFile, stat} from 'node:fs/promises'
-import {join} from 'node:path'
+import type {Request} from '@githubnext/projections-sdk/extractor'
 import {visit} from 'jsonc-parser'
 import {MEMBER_DEPTH} from './constants.ts'
 import {DrizzleError} from './failure.ts'
 import {optionalString, requireObject, type Fields} from './json.ts'
-import {safePath} from './locate.ts'
 import type {Dialect, Origin, Row} from './model.ts'
 
 export interface Source {
@@ -28,13 +26,12 @@ function declarationLines(text: string) {
   return lines
 }
 
-export async function readJson(root: string, path: string): Promise<Source> {
-  const file = join(root, await safePath(root, path))
+/** Read through the SDK, which reads only the revision's own files and never follows a link. */
+export function readJson(request: Request, path: string): Source {
   let text: string
   let json: Fields
   try {
-    if (!(await stat(file)).isFile()) throw new Error(`Expected a regular file at ${path}`)
-    text = (await readFile(file, 'utf8')).replace(/^\uFEFF/u, '')
+    text = request.readText(path).replace(/^\uFEFF/u, '')
     const parsed: unknown = JSON.parse(text, (key, value: unknown) => {
       if (typeof value === 'number' && Math.abs(value) > Number.MAX_SAFE_INTEGER) {
         throw new DrizzleError(

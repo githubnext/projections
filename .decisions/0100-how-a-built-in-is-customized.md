@@ -1,11 +1,11 @@
 ---
 id: '0100'
 title: A built-in is customized with data, then a stage in its ecosystem's language, or a Starlark script when its format has none
-status: accepted
+status: superseded
 date: 2026-12-28
 kind: decision
 supersedes: ['0038', '0068']
-superseded_by: []
+superseded_by: ['0117']
 keywords:
   - customize a built-in
   - customizing built-ins

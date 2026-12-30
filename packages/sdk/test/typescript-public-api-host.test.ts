@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
-import {symlinkSync, writeFileSync} from 'node:fs'
+import {spawnSync} from 'node:child_process'
+import {cpSync, symlinkSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
+import {fileURLToPath} from 'node:url'
 import test, {type TestContext} from 'node:test'
 import ts from 'typescript'
 import {
@@ -176,4 +178,68 @@ test('a revision host serves what the analysis read and the revision files the r
   for (const directory of ['core', 'notes', 'src']) assert.ok(directories.includes(directory), directory)
   assert.ok(!directories.includes('docs'))
   assert.throws(() => host.writeFile(at('src/index.d.ts'), '', false), /writes nothing/u)
+})
+
+// The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
+const preload = fileURLToPath(new URL('../../cli/node/register.cjs', import.meta.url))
+
+test("a custom extractor's revision host reads a nested project's files through the runner's listing and scope", t => {
+  const parent = scratch(t, 'host-run-')
+  const root = path.join(parent, 'repository')
+  const widget: Files = {
+    'packages/widget/package.json': JSON.stringify({name: '@fixture/widget', type: 'module'}),
+    'packages/widget/tsconfig.json': JSON.stringify({compilerOptions: {strict: true, module: 'nodenext', target: 'es2022', noEmit: true}}),
+    'packages/widget/src/index.ts': 'export const size = 1\n',
+    'packages/widget/notes.md': '# Notes\n',
+  }
+  writeFiles(root, {...widget, 'packages/widget/stale.md': '# Stale\n'})
+  // The repository is its own checkout, with the compiler installed in the project, where it's resolved from.
+  const compiler = path.join(root, 'packages/widget/node_modules/typescript')
+  cpSync(path.join(checkout, 'node_modules/typescript'), compiler, {recursive: true, dereference: true})
+  const listing = path.join(parent, 'files.json')
+  writeFileSync(listing, JSON.stringify(Object.keys(widget).toSorted()))
+  const input = {
+    protocolVersion: 0,
+    projection: {id: 'api', definition: {...DEFINITION, extractor: {command: ['node', 'extractor.mjs']}}},
+    repository: {
+      root,
+      project: 'packages/widget',
+      mode: 'materialized',
+      revision: REVISION,
+      checkout: root,
+      files: {file: listing},
+      scope: ['packages/widget'],
+    },
+    capabilities: {trusted: false, network: false},
+  }
+  // A stage that asks the host what it serves, and says so on stderr.
+  const script = `import path from 'node:path'
+import {defaults, revisionHost, run, TYPESCRIPT_PUBLIC_API} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+const probe = {name: 'probe/host', run(context) {
+  const {analysis} = context.analysis
+  const host = revisionHost(analysis, analysis.project.programs[0])
+  const at = file => path.join(analysis.project.root, file)
+  process.stderr.write('HOST' + JSON.stringify({notes: host.served(at('notes.md')) ?? null, stale: host.served(at('stale.md')) ?? null, directories: host.getDirectories(analysis.project.root)}) + '\\n')
+}}
+await run(options => defaults(options).after(TYPESCRIPT_PUBLIC_API.STRIP_INTERNAL, probe))`
+  const ran = spawnSync(process.execPath, ['--require', preload, '--input-type=module', '--eval', script], {
+    // Where the workspace's packages resolve from; the request names the repository.
+    cwd: import.meta.dirname,
+    input: JSON.stringify(input),
+    encoding: 'utf8',
+    // An extractor that never exits fails here rather than hanging the suite.
+    timeout: 60_000,
+  })
+  assert.equal(ran.status, 0, ran.stderr)
+  const line = ran.stderr.split('\n').find(each => each.startsWith('HOST'))
+  assert.ok(line !== undefined, ran.stderr)
+  const seen: unknown = JSON.parse(line.slice('HOST'.length))
+  assert.ok(typeof seen === 'object' && seen !== null)
+  assert.equal(Reflect.get(seen, 'notes'), 'revision')
+  assert.equal(Reflect.get(seen, 'stale'), null)
+  const directories: unknown = Reflect.get(seen, 'directories')
+  assert.ok(Array.isArray(directories))
+  // The project's own folders, by their names in it: never the project's path again below it.
+  assert.ok(directories.includes('src'))
+  assert.ok(!directories.includes('packages'))
 })

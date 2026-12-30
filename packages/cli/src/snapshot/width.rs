@@ -585,7 +585,7 @@ pub(super) fn fit<T>(
         let wider = hugging::resize(browser, session, options, deadline)
             .map_err(|error| late::past(error, options, deadline))
             .and_then(|()| capture(browser, session, options));
-        // Capturing the other themes (`themes::captured`) takes none of the fit's time.
+        // Capturing the other color modes (`color_modes::captured`) takes none of the fit's time.
         deadline += options.lent.saturating_sub(lent);
         captured = match wider {
             Ok(wider) => wider,

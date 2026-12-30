@@ -1,10 +1,10 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0100](../../.decisions/0100-how-a-built-in-is-customized.md)),
-> offered by `openapi-spec`, `kubernetes-resources`, `sql-schema`,
-> `graphql-schema`, `terraform-modules` and `github-actions-jobs`. What a script
-> can call may change in any release; the changelog says when it does.
+> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
+> `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`,
+> `terraform-modules` and `github-actions-jobs`. What a script can call may
+> change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
 OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
@@ -67,6 +67,14 @@ it shouldn't be considered secure against malicious code, and its memory
 management uses `unsafe` Rust. Running scripts in a sandbox the operating system
 enforces is what would let them run without `--trust`
 ([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
+
+Otherwise the CLI treats a scripted definition as its built-in:
+`projections doctor` checks the programs the built-in runs with the definition's
+inputs, and the network it reaches with them is declared and gated (`--offline`,
+`--remote`) as the built-in's is. One difference: the files the built-in's
+inputs name don't limit what a script's stages read, so only the definition's
+own `execution.scope` scopes it, and `projections doctor` doesn't check the
+version of a lockfile the inputs name, since the script may read another.
 
 ## What a script has
 

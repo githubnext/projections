@@ -1,11 +1,11 @@
 ---
 id: '0062'
 title: "prisma-schema stays bundled, in Rust, and reads a Prisma 8 project's committed contract.json"
-status: accepted
+status: superseded
 date: 2026-12-24
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by: ['0116']
 keywords:
   - Prisma
   - Prisma 8

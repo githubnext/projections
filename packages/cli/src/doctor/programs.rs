@@ -10,7 +10,7 @@ use std::path::Path;
 /// project at `project`, in the checkout at `root`, doesn't have on `PATH`, or under the directory its granted home variable names. `variable`
 /// reads this process's environment.
 pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
-    let extractor = definition["extractor"].as_str().unwrap_or_default();
+    let extractor = crate::extractors::builtin(definition).unwrap_or_default();
     let mut seen = std::collections::BTreeSet::new();
     // Found as the extractor's own run finds it: under --trust, which runs repository code anyway, the plain search.
     let trusted = crate::extractors::requires_trust(definition);

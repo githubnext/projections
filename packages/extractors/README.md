@@ -192,13 +192,16 @@ The table below says what each needs in this release.
 
 [0092]: ../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md
 
-`prisma-schema` parses Prisma schemas itself instead of using the project's
-`prisma` installation, a deliberate exception: Prisma has no stable public API
-for its schema ([Prisma](prisma-schema/README.md)). `jpa-schema` reads the JPA
-annotations of Java and Kotlin entity classes itself, with its own Java program
-and no build ([JPA schema](jpa-schema/README.md)). `rails-schema` and
-`rails-routes` read `db/schema.rb` (or `db/structure.sql`) and
-`config/routes.rb` themselves instead of booting the application, so every
+`prisma-schema`, deprecated, parses Prisma schemas itself instead of using the
+project's `prisma` installation: Prisma has no stable public API for its schema
+([Prisma](prisma-schema/README.md)). Its replacement,
+[`@githubnext/projections-prisma`](prisma-typescript/README.md), reads Prisma
+5–7 schemas with the project's own Prisma
+([0116](../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
+`jpa-schema` reads the JPA annotations of Java and Kotlin entity classes itself,
+with its own Java program and no build ([JPA schema](jpa-schema/README.md)).
+`rails-schema` and `rails-routes` read `db/schema.rb` (or `db/structure.sql`)
+and `config/routes.rb` themselves instead of booting the application, so every
 revision can be extracted without its gems
 ([Rails schema](rails-schema/README.md),
 [Rails routes](rails-routes/README.md)). `phoenix-routes` reads a Phoenix router

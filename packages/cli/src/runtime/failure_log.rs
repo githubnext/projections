@@ -93,7 +93,7 @@ fn temporary(base: &Path) -> bool {
 /// What names `definition`'s extractor in the file of a failure's whole error: a built-in's ID, else the file name of
 /// the program its command runs (`argv`'s first, `node` or `python3`), never the path it runs from.
 fn extractor_name(definition: &Value, argv: &[String]) -> String {
-    if let Some(builtin) = definition["extractor"].as_str() {
+    if let Some(builtin) = crate::extractors::builtin(definition) {
         return builtin.to_owned();
     }
     argv.first()

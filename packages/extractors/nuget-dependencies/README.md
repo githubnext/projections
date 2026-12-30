@@ -130,9 +130,15 @@ def owners(context):
 ```json
 {
   "id": "dependencies",
-  "extractor": { "builtin": "nuget-dependencies", "script": ".github/projections/dependencies/extract.star" }
+  "extractor": { "builtin": "nuget-dependencies", "script": ".github/projections/dependencies/extract.star" },
+  "inputs": { "assetsPaths": ["deps/project.assets.json"] },
+  "renderer": "dependencies"
 }
 ```
+
+`deps/project.assets.json` is an assets file the repository commits, so it runs
+without the .NET SDK; without `assetsPaths`, each revision is restored with
+`dotnet`.
 
 [`tests/script.rs`](tests/script.rs) checks that a script's convention gives
 exactly the extraction the same stage in Rust does.

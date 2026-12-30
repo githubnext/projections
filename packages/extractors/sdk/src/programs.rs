@@ -2,9 +2,19 @@
 //! directory or one the caller excludes (the repository, the revision's workspace, the directory it runs in), by its
 //! absolute path, and on Windows with a pinned extension order. The runner finds the programs it starts without trust
 //! with it, and an extractor finds the Git it reads the revision with ([`crate::Context`]), so both keep the same rules.
+//! A bridge that starts a program written in another language gives it a search path of only the directories of the
+//! programs that program runs by name, each found by the same rules ([`confine`]).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+
+mod child_path;
+mod repository;
+mod worktrees;
+
+pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, UNSAFE_PATH, child_path, confine};
+pub use repository::{repository_directories, repository_directories_from};
+pub use worktrees::checkouts;
 
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
 /// `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
@@ -22,6 +32,27 @@ pub const WINDOWS_EXTENSIONS: [&str; 4] = ["com", "exe", "bat", "cmd"];
 /// [`WINDOWS_EXTENSIONS`]. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one.
 pub fn is_bare(program: &str) -> bool {
     !program.is_empty() && !has_directory(program) && !program.contains([':', '.'])
+}
+
+/// Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file
+/// named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped
+/// first.
+pub fn is_batch(program: &str) -> bool {
+    let trimmed = program.trim_end_matches(['.', ' ']).to_ascii_lowercase();
+    trimmed.ends_with(".bat") || trimmed.ends_with(".cmd")
+}
+
+/// The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of
+/// its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an
+/// earlier; elsewhere `PATH` alone, as `Path` is another variable there.
+pub fn path_of(environment: &std::collections::BTreeMap<String, String>, windows: bool) -> Option<std::ffi::OsString> {
+    if !windows {
+        return environment.get("PATH").map(std::ffi::OsString::from);
+    }
+    environment
+        .iter()
+        .rfind(|(name, _)| name.eq_ignore_ascii_case("PATH"))
+        .map(|(_, path)| std::ffi::OsString::from(path))
 }
 
 /// The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
@@ -87,15 +118,58 @@ pub fn admissible(file: &Path, excluded: &[&Path]) -> bool {
         && roots(excluded).is_some_and(|roots| outside(file, &roots))
 }
 
-/// Each of `excluded` as given and with its links resolved, so a path is matched however it's named; `None` when one
-/// can't be resolved, so nothing is found rather than something in it.
+/// Each of `excluded` as given and with its links resolved, so a path is matched however it's named, and for one at the
+/// top of a checkout, its repository's other places ([`repository_places`]); `None` when one of `excluded` can't be
+/// resolved, so nothing is found rather than something in it.
 fn roots(excluded: &[&Path]) -> Option<Vec<PathBuf>> {
     let mut roots = Vec::new();
     for root in excluded {
         roots.push(root.to_path_buf());
         roots.push(root.canonicalize().ok()?);
+        for place in repository_places(root) {
+            // One Git records that is gone (a removed worktree) is kept out as named.
+            roots.extend(place.canonicalize().ok());
+            roots.push(place);
+        }
     }
     Some(roots)
+}
+
+/// The other places the repository whose checkout begins at `top` holds its code in, as Git records them: its common
+/// Git directory and every checkout of it ([`checkouts`]: the main one, each linked worktree, a submodule's own), so a
+/// sibling worktree is the repository's as much as `top` is. None when `top` is neither a checkout's top nor a Git
+/// directory ([`git_directory_of`]).
+fn repository_places(top: &Path) -> Vec<PathBuf> {
+    let Some(git) = git_directory_of(top) else {
+        return Vec::new();
+    };
+    // As named and resolved both: a `.git` that links to metadata elsewhere names the checkout it is in, and the one
+    // its metadata is in is the repository's too.
+    let common = common_directory(&git);
+    let mut places = checkouts(&common);
+    if let Ok(resolved) = common.canonicalize() {
+        places.extend(checkouts(&resolved));
+        places.push(resolved);
+    }
+    places.push(common);
+    places
+}
+
+/// The Git directory `top` stands for: its `.git` when Git takes that for a checkout's (a directory, or a file naming
+/// one), else `top` itself when it is a Git directory (a bare repository, or a worktree's own under `worktrees`).
+fn git_directory_of(top: &Path) -> Option<PathBuf> {
+    let dot_git = top.join(".git");
+    if git_directory(&dot_git) {
+        if dot_git.is_dir() {
+            Some(dot_git)
+        } else {
+            gitfile_target(&dot_git)
+        }
+    } else if is_git_directory(top) {
+        Some(top.to_path_buf())
+    } else {
+        None
+    }
 }
 
 /// Whether `file` and its directory, as named and with their links resolved, are all outside `roots`; a file or a
@@ -268,4 +342,4 @@ fn valid_head(head: &Path) -> bool {
 
 #[cfg(test)]
 #[path = "programs_tests.rs"]
-mod tests;
+pub(crate) mod tests;

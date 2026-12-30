@@ -110,6 +110,13 @@ systems in the definition's `extractor.linkFree`
 reads the revision's files from `repository.linkFree.root`, by their paths, on
 every platform. A revision the runner gives as Git objects reads everywhere.
 
+To list a checkout or read a commit from Git objects, the SDK runs Git: the one
+the `PROJECTIONS_GIT` variable names, by its absolute path, when it is set, else
+`git` on `PATH`. The runner sets it, for a built-in it runs without `--trust`,
+to the Git it found on `PATH` outside the examined repository, or to `-` when it
+found none: then whatever needs Git fails ("git is needed on PATH, outside the
+repository: install Git") and never runs one by name. You don't set it.
+
 ```json
 "extractor": {"command": ["php", "extract.php"], "access": "files", "linkFree": ["macos", "windows"]}
 ```
@@ -159,6 +166,8 @@ package of its own, and a program the CLI runs until they publish to Packagist
 | Built-in | Library | Program |
 | --- | --- | --- |
 | [`php-public-api`](../php-public-api/README.md) | [`githubnext/projections-php-api`](php-api/README.md), `GitHubNext\Projections\PhpApi` | [`cmd/php-public-api/main.php`](cmd/php-public-api/main.php) |
+| [`laravel-schema`](../laravel-schema/README.md) | [`githubnext/projections-laravel`](laravel/README.md), `GitHubNext\Projections\Laravel\Schema` | [`cmd/laravel-schema/main.php`](cmd/laravel-schema/main.php) |
+| [`laravel-routes`](../laravel-routes/README.md) | [`githubnext/projections-laravel`](laravel/README.md), `GitHubNext\Projections\Laravel\Routes` | [`cmd/laravel-routes/main.php`](cmd/laravel-routes/main.php) |
 
 Neither the libraries nor the programs are in the SDK's package.
 

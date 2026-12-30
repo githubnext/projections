@@ -30,7 +30,8 @@ export type Served = 'library' | 'analysis' | 'revision'
  *   the repository (or, for an installed package, the checkout), and fails on one that leaves it;
  * - and any other file of the revision the request's reader reads (`revision`): one of the revision's own files or a
  *   build output the definition declares, within the declared scope, with no link on its way, and from the runner's
- *   link-free copy when the definition declares one.
+ *   link-free copy when the definition declares one. Without the runner's request (`context.request`, which the
+ *   helper and `run` give), only the files the context lists (`context.files`) are the revision's own.
  *
  * Everything else is absent: a file the analysis didn't read under `node_modules` or outside the repository (an
  * ancestor's `node_modules/@types`, say), one Git ignores that isn't a declared build output (a stale `dist`), one
@@ -81,6 +82,11 @@ export function revisionHost(analysis: Analysis, program?: TypeScript.Program): 
   let reader: Request | undefined
   /** The request's reader, as the runner sent the request when the helper kept it. */
   const request = (): Request => (reader ??= new Request(project.context.request ?? project.context.input))
+  // Without the runner's request (a context built by hand), the files the context lists are the revision's own, as
+  // the analysis took them: its `input` may list none, and the reader would then take every file on disk for one.
+  const contextFiles = project.context.request ? undefined : new Set(project.context.files)
+  /** Whether `relative` may be one of the revision's own files: always, with the runner's request, whose reader decides. */
+  const ownFile = (relative: string): boolean => !contextFiles || contextFiles.has(relative)
   /** The project-relative, `/`-separated path of `file`, or none outside the project's directory. */
   const relativeOf = (file: string): string | undefined => {
     const relative = path.relative(root, file)
@@ -93,7 +99,7 @@ export function revisionHost(analysis: Analysis, program?: TypeScript.Program): 
     const relative = relativeOf(file)
     let text: string | undefined
     try {
-      if (relative !== undefined && request().exists(relative) && !request().isDir(relative)) {
+      if (relative !== undefined && ownFile(relative) && request().exists(relative) && !request().isDir(relative)) {
         const read = request().readText(relative)
         text = read.startsWith(BYTE_ORDER_MARK) ? read.slice(BYTE_ORDER_MARK.length) : read
       }
@@ -128,15 +134,12 @@ export function revisionHost(analysis: Analysis, program?: TypeScript.Program): 
     return known
   }
   let listed: Set<string> | undefined
-  /** The directories holding the revision's own files within the scope, as the request lists them. */
+  /** The directories holding the revision's own files within the scope, as the request (or the context) lists them. */
   const revisionDirectories = (): Set<string> => {
     if (!listed) {
       try {
-        listed = new Set(
-          request()
-            .files()
-            .flatMap(file => ancestors(path.join(root, ...file.split('/')), root)),
-        )
+        const files = contextFiles ? [...contextFiles] : request().files()
+        listed = new Set(files.flatMap(file => ancestors(path.join(root, ...file.split('/')), root)))
       } catch {
         listed = new Set()
       }

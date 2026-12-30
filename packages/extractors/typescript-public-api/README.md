@@ -358,6 +358,8 @@ top in a custom extractor, without forking or patching the built-in.
     `request.readText` reads it: one of the revision's own files or a declared
     build output, within the declared scope, with no link on its way
     ([keep an extractor safe](../../../docs/guides/extractor-safety.md#1-read-the-revision-only-through-the-sdk)).
+    Without the runner's request (`context.request`, which the helper and `run`
+    give), only the files the context lists (`context.files`) count.
 
   Everything else is absent: a file under `node_modules` the analysis didn't
   read, anything outside the repository (an ancestor's `node_modules/@types`), a

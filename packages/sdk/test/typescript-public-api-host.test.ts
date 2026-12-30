@@ -180,6 +180,18 @@ test('a revision host serves what the analysis read and the revision files the r
   assert.throws(() => host.writeFile(at('src/index.d.ts'), '', false), /writes nothing/u)
 })
 
+test("without the runner's request, a revision host reads only the files the context lists", async t => {
+  const {root, listed} = repository(t, {...REFERENCING, 'notes/plan.md': '# Plan\n'})
+  writeFiles(root, {'notes/stale.md': '# Stale\n', 'built/index.d.ts': 'export {}\n'})
+  const analysis = await analyze(contextAt(root, listed))
+  const [program] = analysis.project.programs
+  assert.ok(program)
+  const host = revisionHost(analysis, program)
+  assert.equal(host.served(path.join(root, 'notes/plan.md')), 'revision')
+  assert.equal(host.served(path.join(root, 'notes/stale.md')), undefined)
+  assert.equal(host.directoryExists(path.join(root, 'built')), false)
+})
+
 // The runner's preload for an extractor it runs with `node`, which maps `@githubnext/projections-sdk/extractor` to its own.
 const preload = fileURLToPath(new URL('../../cli/node/register.cjs', import.meta.url))
 

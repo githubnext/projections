@@ -225,25 +225,20 @@ def rewrite(context):
     );
     assert_eq!(failed.line, Some(13), "{}", failed.message);
     assert!(failed.message.contains("is a value"), "{}", failed.message);
-    // An ID a script added and removed is the built-in's again once a later stage draws it.
+    // A script never takes an ID a later stage gives what it draws, such as the agent's, even before that stage runs.
     let failed = first(
         r#"load("@projections/tetragon", "tetragon")
 load("@projections/sdk/extractor", "stage")
 
 def pipeline(options, inputs):
-    pipeline = tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/scratch", scratch))
-    return pipeline.after(tetragon.AGENT, stage("acme/rewrite", rewrite))
+    return tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/scratch", scratch))
 
 def scratch(context):
     context.add({"id": "agent:tetragon", "kind": "note", "label": "scratch"})
-    context.remove("agent:tetragon")
-
-def rewrite(context):
-    context.value("agent:tetragon", "policyFilter", True)
 "#,
     );
-    assert_eq!(failed.line, Some(13), "{}", failed.message);
-    assert!(failed.message.contains("is a value"), "{}", failed.message);
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"agent:tetragon\" is an ID"), "{}", failed.message);
     // Findings, which the deployment stages add to, are never a script's, even on a policy that has none yet.
     let failed = first(
         r#"load("@projections/tetragon", "tetragon")

@@ -195,6 +195,11 @@ example with tests.
   that program runs by name, such as its SDK's `git`, first, and fails when
   another file of such a name would run first; `programs::child_path` is the
   same rule for an environment and the directories you exclude.
+  `programs::interpreter` finds an interpreter a bridge starts (Python, Ruby,
+  PHP, `dotnet`) by one rule for every name, dotted (`python3.12`) or not: the
+  first `program` (on Windows, `program.exe`) in an absolute directory of the
+  path that `programs::admissible` approves outside the directories you exclude,
+  and, when there is none, whether one of them was kept out.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, `testing::git_objects` a request
   that reads a commit from Git objects, `testing::skip_without` skips a test

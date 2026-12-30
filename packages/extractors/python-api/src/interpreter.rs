@@ -7,60 +7,44 @@
 pub use crate::constants::DEFAULT_LAUNCHERS;
 
 use anyhow::{Result, bail};
+use projections_extractor_sdk::programs::{self, NoInterpreter};
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// The interpreter file `program` names: an absolute path as it is, or the first `program` in an absolute directory of
-/// `path` outside the repository (a relative one names a directory from wherever the caller runs, which may be the
-/// repository, so it is passed over). One inside `repositories` (canonical directories), or linking into one, is refused, and on `path` passed
-/// over, so a virtual environment the repository holds never runs. A relative path with a separator
-/// (`.venv/bin/python`) names a file inside the repository, so it is refused without looking.
+/// The interpreter file `program` names, approved as the runner approves a program it starts without trust
+/// ([`programs::admissible`]): an absolute path that may run outside the repository, or the interpreter a name without a
+/// directory finds on `path` by the SDK's rule ([`programs::interpreter`]: `program` itself, on Windows `program.exe`,
+/// whether the name is dotted, `python3.12`, or not). Never one in, or linking into, `repositories` (canonical
+/// directories) or another place their repository holds code (its other worktrees, its main checkout, its common Git
+/// directory), as named or with its links resolved; a relative directory of `path`, which names a different directory
+/// from each place a caller runs, is passed over. A relative path with a separator (`.venv/bin/python`) names a file
+/// inside the repository, so it is refused without looking.
 pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> Result<PathBuf> {
+    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
     let named = Path::new(program);
     if named.is_absolute() {
-        if inside(named, repositories) {
-            bail!("{program} is inside the repository, which controls what it runs; name an interpreter outside it in inputs.python");
+        let missing_outside = !named.exists()
+            && !repositories
+                .iter()
+                .any(|repository| programs::within(named, repository, cfg!(windows)));
+        if programs::admissible(named, &excluded) || missing_outside {
+            return Ok(named.to_path_buf());
         }
-        return Ok(named.to_path_buf());
+        bail!("{program} is inside the repository, which controls what it runs; name an interpreter outside it in inputs.python");
     }
     if program.contains(['/', '\\']) {
         bail!(
             "{program} is a path inside the repository, which controls what it runs; name an interpreter on PATH (python3.12) or by its absolute path"
         );
     }
-    let found = on_path(program, path);
-    match found.iter().find(|file| !inside(file, repositories)) {
-        Some(file) => Ok(file.clone()),
-        None if found.is_empty() => bail!("{program} isn't on PATH"),
-        None => bail!(
+    match programs::interpreter(program, OsStr::new(path.unwrap_or_default()), cfg!(windows), &excluded) {
+        Ok(file) => Ok(file),
+        Err(NoInterpreter::OnlyExcluded(file)) => bail!(
             "{program} is on PATH only inside the repository ({}), which controls what it runs; put another on PATH or name one in inputs.python",
-            found[0].display()
+            file.display()
         ),
+        Err(NoInterpreter::Missing) => bail!("{program} isn't on PATH"),
     }
-}
-
-/// Whether `file`, as it is named or as it resolves through links, is inside one of `repositories`.
-fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
-    let canonical = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
-    [file, canonical.as_path()]
-        .iter()
-        .any(|file| repositories.iter().any(|repository| file.starts_with(repository)))
-}
-
-/// Every file named `program` (or, on Windows, `program.exe`) in the absolute directories of `path`, in order.
-fn on_path(program: &str, path: Option<&str>) -> Vec<PathBuf> {
-    let mut names = vec![program.to_owned()];
-    let executable = format!("{program}{}", std::env::consts::EXE_SUFFIX);
-    if executable != program {
-        names.push(executable);
-    }
-    let Some(path) = path else {
-        return Vec::new();
-    };
-    std::env::split_paths(path)
-        .filter(|directory| directory.is_absolute())
-        .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
-        .filter(|candidate| candidate.is_file())
-        .collect()
 }
 
 #[cfg(test)]
@@ -75,21 +59,33 @@ mod tests {
         let tools = scratch.join("tools");
         fs::create_dir_all(repository.join("bin")).unwrap();
         fs::create_dir_all(&tools).unwrap();
-        fs::write(repository.join("bin/python3"), "#!/bin/sh\n").unwrap();
-        fs::write(tools.join("python3"), "#!/bin/sh\n").unwrap();
+        // Programs the runner would start: executable, and on Windows named with an extension it runs.
+        let python3 = format!("python3{}", std::env::consts::EXE_SUFFIX);
+        for file in [repository.join("bin").join(&python3), tools.join(&python3)] {
+            fs::write(&file, "#!/bin/sh\n").unwrap();
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                fs::set_permissions(&file, fs::Permissions::from_mode(0o755)).unwrap();
+            }
+        }
         let repositories = [repository.canonicalize().unwrap()];
         let path = std::env::join_paths([repository.join("bin"), tools.clone()]).unwrap();
         let path = path.to_str();
         // On PATH, one in the repository is passed over; named by its absolute path or a relative one, it is refused.
-        assert_eq!(resolve("python3", path, &repositories).unwrap(), tools.join("python3"));
+        assert_eq!(resolve("python3", path, &repositories).unwrap(), tools.join(&python3));
         let only = std::env::join_paths([repository.join("bin")]).unwrap();
         assert!(resolve("python3", only.to_str(), &repositories).is_err());
-        assert!(resolve(repository.join("bin/python3").to_str().unwrap(), None, &repositories).is_err());
+        assert!(resolve(repository.join("bin").join(&python3).to_str().unwrap(), None, &repositories).is_err());
         assert!(resolve("bin/python3", path, &repositories).is_err());
         // Outside it, it is found.
         let outside = std::env::join_paths([tools.clone()]).unwrap();
-        assert_eq!(resolve("python3", outside.to_str(), &repositories).unwrap(), tools.join("python3"));
+        assert_eq!(resolve("python3", outside.to_str(), &repositories).unwrap(), tools.join(&python3));
         assert!(resolve("python9", outside.to_str(), &repositories).is_err());
+        // A dotted name is found with the platform's executable suffix too, as the Python built-ins find it.
+        let versioned = tools.join(format!("python3.12{}", std::env::consts::EXE_SUFFIX));
+        fs::copy(tools.join(&python3), &versioned).unwrap();
+        assert_eq!(resolve("python3.12", outside.to_str(), &repositories).unwrap(), versioned);
         // A relative directory on PATH, which names a directory from wherever the caller runs, is passed over, even
         // one that names the machine's from here.
         #[cfg(unix)]
@@ -99,13 +95,13 @@ mod tests {
                 "{up}{}",
                 tools.canonicalize().unwrap().display().to_string().trim_start_matches('/')
             );
-            assert!(Path::new(&relative).join("python3").is_file());
+            assert!(Path::new(&relative).join(&python3).is_file());
             assert!(resolve("python3", Some(&relative), &repositories).is_err());
         }
         // A link outside the repository to an interpreter inside it is refused too.
         #[cfg(unix)]
         {
-            std::os::unix::fs::symlink(repository.join("bin/python3"), tools.join("python")).unwrap();
+            std::os::unix::fs::symlink(repository.join("bin").join(&python3), tools.join("python")).unwrap();
             assert!(resolve("python", outside.to_str(), &repositories).is_err());
         }
         fs::remove_dir_all(&scratch).unwrap();

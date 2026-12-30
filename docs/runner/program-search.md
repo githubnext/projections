@@ -49,3 +49,10 @@ is found on the `PATH` it runs with, never in a relative directory, and without
 checkout either is in, and on Windows only as an `.exe`. A tool whose
 environment has no `PATH` at all is found on the runner's own `PATH`, by the
 same rules; an empty `PATH` finds nothing.
+
+The interpreter a built-in starts its program with (Python, Ruby, PHP or
+`dotnet`), and the Python `projections doctor` asks for a built-in's
+`inputs.python`, is found by one rule for every name, versioned (`python3.12`)
+or not: the first file of that name in an absolute `PATH` directory, on Windows
+the name with `.exe`, that can run and isn't in the examined repository, any of
+its checkouts or its Git directory.

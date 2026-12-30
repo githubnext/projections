@@ -1151,6 +1151,27 @@ pub fn has_directory(program: &str) -> bool
 Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
 `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
 
+### `programs::interpreter`
+
+```rust
+pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>
+```
+
+The interpreter `program`, a name without a directory, is on `path`: the first file named as
+`interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves
+outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed
+over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`).
+
+### `programs::interpreter_file_name`
+
+```rust
+pub fn interpreter_file_name(program: &str, windows: bool) -> String
+```
+
+The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it
+already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script
+a version manager's shim directory holds under its name; elsewhere `program` itself.
+
 ### `programs::is_bare`
 
 ```rust
@@ -2200,11 +2221,14 @@ programs that program runs by name, each found by the same rules (`confine`).
 | `GIT_NEEDED` | `pub const GIT_NEEDED: &str = "Could not start git, which reading the revision needs: there is no git on PATH outside the repository"` | What a run reading a commit from Git objects fails with when no `git` is found on `PATH` outside the repository. |
 | `GIT_VARIABLE` | `pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"` | The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as Windows' does) ever chooses it. `NO_GIT` when the program runs Git by name and none was found: each SDK then fails whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`. |
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
+| `interpreter` | `pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path]) -> Result<PathBuf, NoInterpreter>` | The interpreter `program`, a name without a directory, is on `path`: the first file named as `interpreter_file_name` says in an absolute directory of `path`, in order, that `super::admissible` approves outside `excluded`. A relative directory, which names a different directory from each place a program runs, is passed over. When there is none, the same files that may run, with nothing excluded, say why (`NoInterpreter`). |
+| `interpreter_file_name` | `pub fn interpreter_file_name(program: &str, windows: bool) -> String` | The file an interpreter `program` names in each directory of a search path: on `windows` `program.exe`, unless it already ends in `.exe`, as an interpreter there is an executable, never the batch file or extensionless shell script a version manager's shim directory holds under its name; elsewhere `program` itself. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. |
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
+| `NoInterpreter` | `pub enum NoInterpreter` | Why `interpreter` found nothing. |
 | `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
 | `repository_directories` | `pub fn repository_directories(cx: &Context) -> Vec<PathBuf>` | The directories holding the examined repository, canonical: its root and the working checkout, where there are any on disk, and, for a commit read from Git objects, its Git directory and every checkout of it; and the checkout this process runs in (`repository_directories_from`). A program a built-in starts without trust, or one that program runs by name (`super::confine`), is never found inside them. |
 | `repository_directories_from` | `pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<PathBuf>` | `repository_directories`, for a process running in `here`: with the checkout `here` is in, as Git finds it (`super::enclosing_checkout`), as the SDK finds its own Git. A commit read from Git objects may not name it, such as one whose Git directory is elsewhere (`git init --separate-git-dir`); the runner starts an extractor in the repository's checkout, wherever the command was run from (`-C`), so `here` is in it. Only when a `.git` is at or above `here`: a directory in no checkout (the user's home, say) holds no repository, and excluding it would pass over the machine's programs in it. |
@@ -2994,6 +3018,19 @@ name was found as.
 | `found` | `pub fn found(&self, program: &str) -> Option<&Path>` | The file `program` was found as, outside the repository: `None` when it wasn't, and then nothing of its name is on this search path. |
 | `name` | `pub name: String` | The variable's name: `PATH`, or on Windows the spelling the environment gave it (`Path`). |
 | `value` | `pub value: String` | The directories holding the programs found, in the order the given search path lists them, then the search path's other absolute directories outside the repository, in its order. |
+
+### `programs::NoInterpreter`
+
+```rust
+pub enum NoInterpreter
+```
+
+Why `interpreter` found nothing.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Missing` | `Missing` | No file of the name that may run is in an absolute directory of the search path. |
+| `OnlyExcluded` | `OnlyExcluded(PathBuf)` | Every file of the name that may run is in a directory kept out, the first of them here, so the message can say where it is. |
 
 ### `schema::api::Access`
 

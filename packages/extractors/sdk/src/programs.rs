@@ -9,10 +9,12 @@ use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 mod child_path;
+mod interpreter;
 mod repository;
 mod worktrees;
 
 pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, UNSAFE_PATH, child_path, confine};
+pub use interpreter::{NoInterpreter, interpreter, interpreter_file_name};
 pub use repository::{repository_directories, repository_directories_from};
 pub use worktrees::checkouts;
 

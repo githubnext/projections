@@ -197,6 +197,21 @@ def pin(context):
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
     assert!(failed.message.contains("\"branch\" is a value"), "{}", failed.message);
+
+    // Only a target or product belongs to a package, and a script can't say an external package does.
+    let failed = first(
+        r#"load("@projections/swift", "swift")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return swift.defaults(options).after(swift.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "external-package")[0]["id"], "package", "Harbor")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"package\" is a value"), "{}", failed.message);
 }
 
 #[test]

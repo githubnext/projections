@@ -183,6 +183,21 @@ def rewrite(context):
     );
     assert_eq!(failed.line, Some(10), "{}", failed.message);
     assert!(failed.message.contains("\"version\" is a value"), "{}", failed.message);
+
+    // Only a workspace member has a path in the repository, and a script can't give an installed package one.
+    let failed = first(
+        r#"load("@projections/workspace", "workspace")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return workspace.defaults(options).after(workspace.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "external-package")[0]["id"], "path", "vendor/left-pad")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"path\" is a value"), "{}", failed.message);
 }
 
 #[test]

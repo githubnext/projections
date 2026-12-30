@@ -47,7 +47,16 @@ const RULES: GraphRules = GraphRules {
     noun: "project or package",
     drawn_by: STAGE_GRAPH,
     drawn_from: "the assets files",
-    drawn_values: &[],
+    // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
+    // them: a script never supplies one, even where the built-in drew none.
+    drawn_values: &[
+        "name",
+        "path",
+        "framework",
+        "version",
+        "target",
+        "type",
+    ],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

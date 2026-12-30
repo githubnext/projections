@@ -46,8 +46,21 @@ const RULES: GraphRules = GraphRules {
     noun: "package, target or product",
     drawn_by: STAGE_GRAPH,
     drawn_from: "the manifests and Package.resolved",
-    // What the graph stage draws from the lockfile, even where it draws none (an unpinned dependency).
-    drawn_values: &["version", "revision", "branch", "transitive", "requirement", "path", "linkage"],
+    // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
+    // them: a script never supplies one, even where the built-in drew none.
+    drawn_values: &[
+        "package",
+        "type",
+        "path",
+        "linkage",
+        "source",
+        "location",
+        "requirement",
+        "transitive",
+        "version",
+        "revision",
+        "branch",
+    ],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

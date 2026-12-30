@@ -12,8 +12,8 @@ use crate::{Options, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, runs_as_defined,
-    to_json,
+    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, UNNAMESPACED, builtin_stage, compose, new_pipeline,
+    runs_as_defined, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -59,8 +59,9 @@ const RULES: GraphRules = GraphRules {
         "values",
         "source",
     ],
-    // Addresses, which have no namespace of their own: what a script adds is checked against the IDs drawn here.
-    drawn_ids: &[],
+    // Addresses, which have no namespace of their own: a script's own IDs have one, so none is an address another
+    // revision plans (one this plan destroys, say).
+    drawn_ids: &[UNNAMESPACED],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

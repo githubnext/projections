@@ -15,7 +15,7 @@ use crate::{Options, Secret, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::{Context, glob};
 use projections_extractor_starlark::{
-    Binding, Composed, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, to_json,
+    Binding, Composed, GraphContext, GraphHost, GraphRules, Runtime, UNNAMESPACED, builtin_stage, compose, new_pipeline, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -49,8 +49,9 @@ const RULES: GraphRules = GraphRules {
     drawn_by: STAGE_GRAPH,
     drawn_from: "the files",
     drawn_values: &DRAWN,
-    // Addresses, which have no namespace of their own: what a script adds is checked against the IDs drawn here.
-    drawn_ids: &[],
+    // A module, and a declaration's address, which has no namespace of its own (a module's in another directory is
+    // prefixed with the directory).
+    drawn_ids: &["module:", UNNAMESPACED],
 };
 
 /// The values of an entity the graph stage writes from what the files declare.

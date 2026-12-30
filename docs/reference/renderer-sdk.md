@@ -728,13 +728,13 @@ Turns ordered steps into windows on [0, 1], separated by holds. Comparisons
 carry order and grouping only; this presentation timing is the renderer's.
 Each step's slot is `gap` wide (`slots` of them for a step that sets
 `PresentedStep.slots`): its motion window takes the slot less `stepHoldShare`
-of a gap, and the rest is a hold shared with its neighbour, so no step
+of a gap, and the rest is a hold shared with its neighbor, so no step
 begins before the previous one has finished and settled. A step `lead`
 accepts gets a reading lead of `readingShare` slots before its motion, and
 one `tail` accepts a reading tail as long after it. A step of 0 slots takes
-no time: it has no window, hold or reading, and sits where its neighbours
+no time: it has no window, hold or reading, and sits where its neighbors
 meet, so the others are placed exactly as without it. Positions depend only
-on the sequence and are centred on the midpoint, so reversing a sequence
+on the sequence and are centered on the midpoint, so reversing a sequence
 mirrors its timeline exactly.
 
 ### `ContainmentSource`
@@ -850,7 +850,7 @@ emphasisRise(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 
 How much of the host's change highlighting a change in `step` shows at
 `progress`: 0 until the step's window begins in the direction the schedule
-is travelled (`travel`), then rising (over the first fifth of the reading
+is traveled (`travel`), then rising (over the first fifth of the reading
 part travel enters, else over the start of the motion) to 1, where it stays
 until the host's own endpoint fade. Earlier steps never pre-tint later
 changes, and an explicit reverse order mirrors it. A change no step places
@@ -1217,7 +1217,7 @@ labelRunAttribute: "data-projections-label-run"
 ```
 
 Marks the element that draws one run of an item's label (`labelRuns`), with the run's declared format, `code` or
-`text`. The `code-font` check judges each run on its own, never joined with its neighbours: a run declared text that
+`text`. The `code-font` check judges each run on its own, never joined with its neighbors: a run declared text that
 holds code, or one set as code that reads as words, is a mistake in the declaration or the drawing.
 
 ### `labelRuns`
@@ -1226,7 +1226,7 @@ holds code, or one set as code that reads as words, is a mistake in the declarat
 labelRuns(item: LabelledItem, source?: LabelSource): Array<LabelRun>
 ```
 
-An item's label as runs of code and text, in order, normalised (`normalizedRuns`): its `labelParts` when it declares
+An item's label as runs of code and text, in order, normalized (`normalizedRuns`): its `labelParts` when it declares
 them, else the whole label in `wholeLabelFormat`. An empty or absent label has no runs. The runs always join to the
 label: parts that don't (the engine rejects them) give way to the whole label.
 
@@ -1590,7 +1590,7 @@ The words for a comparison without changes (`noChangesWords`).
 normalizedRuns(runs: ReadonlyArray<LabelRun>): Array<LabelRun>
 ```
 
-Runs with no empty text, and neighbours in one format joined into one run.
+Runs with no empty text, and neighbors in one format joined into one run.
 
 ### `NounData`
 
@@ -1630,8 +1630,8 @@ openingFloorPx: 8
 The smallest text, in CSS px, a zoomable canvas (a scroll container marked
 `data-zoom`) opens with. It opens fitted, everything in view, unless that
 draws its smallest text below this: then it opens zoomed until that text is
-this size, at the content's start (its top left, or the top centre of a
-centred layout), and the person scrolls and pans the rest; a host's focus
+this size, at the content's start (its top left, or the top center of a
+centered layout), and the person scrolls and pans the rest; a host's focus
 (`RendererFocus`) opens on what it names instead. Fit to view still
 shows everything, however small. The kit's `useStageZoom` applies it and the
 built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day
@@ -2188,18 +2188,18 @@ to leave is emphasized and read before it goes.
 | `adds` | `adds?: boolean` | Whether the step adds an entity or relationship (absent: whether `kind` is `add`). |
 | `declaredKind` | `declaredKind?: StepKind` | The kind the comparator declared, when it declared one. |
 | `entities` | `entities: Array<string>` | Presented entity row IDs that change in this step. |
-| `hold` | `hold: number` | Length of the still interval between this window and a neighbouring one. |
+| `hold` | `hold: number` | Length of the still interval between this window and a neighboring one. |
 | `index` | `index: number` | The step's position in its order, from 0; a final step for unplaced changes comes last. |
 | `kind` | `kind: StepKind` | The kind the step animates as, inferred from its entity rows. |
-| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and travelling backward. |
+| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and traveling backward. |
 | `radius` | `radius: number` | Half-width of the step's window, its reading lead and tail included. |
 | `relationships` | `relationships: Array<string>` | Presented relationship row IDs that change in this step. |
 | `removes` | `removes?: boolean` | Whether the step removes an entity or relationship (absent: whether `kind` is `remove`). |
 | `slots` | `slots?: number` | How many step slots of playback the step takes (absent: 1). A renderer sets it, never a comparison: 0 for a step that changes nothing the renderer draws, which then takes no time (no window, hold, reading or step end), or more than 1 for a step whose motion needs longer. Values between 0 and 1 count as 1. |
 | `summary` | `summary?: string` | The comparator's one-line description of the step, for captions; absent when it gave none. |
 | `tail` | `tail?: number` | Length of the still part at the end of the step's window (highest progress): an explicit reverse step played backward reads what it takes away (the forward additions) there. 0 or absent otherwise. |
-| `time` | `time: number` | Centre of the step's window, in [0, 1]. |
-| `travel` | `travel: -1 \| 1` | The direction this schedule is travelled in: 1 forward (and for `mirror` order either way), -1 for `explicit` `reverseSteps` played backward. |
+| `time` | `time: number` | Center of the step's window, in [0, 1]. |
+| `travel` | `travel: -1 \| 1` | The direction this schedule is traveled in: 1 forward (and for `mirror` order either way), -1 for `explicit` `reverseSteps` played backward. |
 
 ### `scheduleSteps`
 
@@ -2212,7 +2212,7 @@ or with `mirror` reverse order, uses the forward steps; playing backward
 with `explicit` reverse order places `reverseSteps` so that the first one
 happens first when leaving progress 1. Both schedules agree at the
 endpoints, where every step has either not started or finished. A step that
-removes something gets a reading lead; travelling backward through explicit
+removes something gets a reading lead; traveling backward through explicit
 reverse steps, one that adds something gets a reading tail, the part that
 backward travel enters first. Use a `DirectionLatch` to choose `direction`.
 
@@ -2477,7 +2477,7 @@ stepProgress(step: Pick<ScheduledStep, "radius" | "time"> & Partial<Pick<Schedul
 
 Progress through a step's motion (`motionWindow`): 0 until it starts moving,
 after any reading lead, and 1 once it stops, before any reading tail, so it
-is constant in every hold and while reading. Measured from the centre, so
+is constant in every hold and while reading. Measured from the center, so
 the middle of the motion is exactly one half. Ease it for motion.
 
 ### `stripeAttribute`
@@ -3589,7 +3589,7 @@ How an icon Projections draws itself (`variantIconNames`) is drawn, each from th
 
 - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
 - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
-  glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
+  glyph its badge's drawn smaller about the center in an image of its own (`outlineIconValues`);
 - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
   Lucide draws its icons: the same stroke, padding and optical size.
 
@@ -3987,7 +3987,7 @@ type RendererControl = { description?: string; group?: string; groupLabel?: stri
 
 A setting the host draws for the renderer. By `type`:
 
-- `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labelled), `default` among
+- `choice`: one of `choices` (distinct non-empty `value`s of at most 64 characters, each labeled), `default` among
   them; its value is the chosen `value`.
 - `toggle`: a boolean, `default` on or off.
 - `range`: a number from `min` to `max` (`min < max`) in `step` increments (`step > 0`), `default` within them,
@@ -4075,7 +4075,7 @@ comparison in diff mode included: only a focus moves the opening view.
 | Member | Signature | Description |
 |---|---|---|
 | `fit` | `fit?: boolean` | Fit what is focused into the view even when that draws its smallest text below the opening floor (`openingFloorPx`), which a renderer otherwise keeps to and scrolls the rest: for images that must show it whole. |
-| `id` | `id?: string` | The selection ID of one item to open on, centred with what it connects to where they fit. |
+| `id` | `id?: string` | The selection ID of one item to open on, centered with what it connects to where they fit. |
 | `on` | `on?: "all" \| "changes"` | `changes`: the comparison's changed items and the relationships between them (in a held pane, those its revision has); in the Changes scope, with the items next to them, not the rest of the scope's context. `all`: everything. Ignored when `id` names an item. |
 
 ### `rendererFragment`

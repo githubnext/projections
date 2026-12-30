@@ -893,7 +893,7 @@ pub fn label_parts(item: Value, parts: &[(LabelFormat, &str)]) -> Value
 
 Sets an item's label from runs of code and text (`labelParts`), and
 returns it: the label is the runs joined. Empty runs are dropped and
-neighbours in one format joined; a label of one format is declared whole
+neighbors in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
 ### `link_beneath`
@@ -2586,7 +2586,7 @@ constraints of one kind on one table apart: a database name, or the columns (`st
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `kind` | `pub kind: &'a str` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labelled `label`. |
+| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labeled `label`. |
 | `primary_key` | `pub fn primary_key(columns: &'a [String]) -> Self` | The primary key on `columns`, in order: `primary-key (<columns>)`, told apart by its columns. |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same constraint, with `data` added to what its data holds. |
 
@@ -2601,7 +2601,7 @@ added twice: the first one stays, and the call that would add it returns `None`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labelled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
+| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labeled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
 | `constraint` | `pub fn constraint(&mut self, table: &dyn Table, constraint: Constraint<'_>, origin: Origin<'_>) -> Option<String>` | Adds `constraint` on `table`, the table's `contains` link to it and its `constrains` link to each of its columns the table has; its ID when it's added. |
 | `entity` | `pub fn entity(&mut self, kind: &str, id: String, label: &str, data: Value, origin: Origin<'_>) -> Option<String>` | Adds an entity of `kind` with `id`, `label` and `data`, unless an item has its ID; its ID when it's added. |
 | `finish` | `pub fn finish(self) -> (Vec<Value>, Vec<Value>)` | The entities and relationships, in the order they were added. |
@@ -2626,7 +2626,7 @@ the table it names isn't in the extraction: the constraint is still drawn, linke
 | `data` | `pub data: Map<String, Value>` | What its data holds besides its `table`, `type`, `columns`, `target` and `references`. |
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labelled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
+| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labeled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
 | `references` | `pub references: &'a [String]` |  |
 | `target` | `pub target: Option<&'a dyn Table>` |  |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same foreign key, with `data` added to what its data holds. |

@@ -52,6 +52,24 @@ func imported(_ root: String, _ graphs: String, _ module: String) throws -> Run 
             ])
     }
 
+    @Test func thePackagesCommandsFindSwiftOnThePathABridgeGivesThemWithTrust() throws {
+        let root = (try Fixtures.path("compatibility") as NSString).appendingPathComponent("after")
+        let graphs = (try Fixtures.path("compatibility") as NSString).appendingPathComponent("after.symbols")
+        for toolPath in ["/w/bin:/opt/swift/bin", nil] as [String?] {
+            let paths = Recorded()
+            let trusted = try request(root: root, inputs: ["swiftPath": "project-swift"], trusted: true)
+            let ran = dumping(trusted, toolPath: toolPath) { command in
+                paths.add([command.environment["PATH"] ?? "inherited"])
+                if command.arguments.contains("dump-package") {
+                    return dumpedPackage("Ledger")
+                }
+                return "Build complete!\nFiles written to \(graphs)\n"
+            }
+            _ = try ran.entity("swift:Ledger.Ledger")
+            #expect(paths.all == Array(repeating: [toolPath ?? "inherited"], count: 2), "\(toolPath ?? "none")")
+        }
+    }
+
     @Test func aDumpThatFailsAfterWritingTheLibrarysGraphsStillCounts() throws {
         let root = (try Fixtures.path("compatibility") as NSString).appendingPathComponent("after")
         let graphs = (try Fixtures.path("compatibility") as NSString).appendingPathComponent("after.symbols")

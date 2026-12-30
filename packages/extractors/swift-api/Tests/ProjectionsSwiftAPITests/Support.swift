@@ -150,7 +150,7 @@ typealias Tools = @Sendable (ToolCommand) throws -> String
 /// Runs `compose` (the built-in's by default) as the extractor does, on `request`, with `tools` in place of `swift`.
 func run(
     _ request: Data, _ compose: @escaping (Options) throws -> Pipeline<SwiftAPI.Database> = SwiftAPI.defaults,
-    tools: Tools? = nil
+    tools: Tools? = nil, toolPath: String? = nil
 ) -> Run {
     let log = Log()
     let ran = Extractor.run(request: request) { request in
@@ -158,6 +158,7 @@ func run(
         if let tools {
             database.tools = tools
         }
+        database.toolPath = toolPath
         database.log = { log.add($0) }
         return try SwiftAPI.extract(database, compose)
     }
@@ -166,8 +167,8 @@ func run(
 }
 
 /// Runs the built-in as ``run(_:_:tools:)`` does, with `tools` in place of `swift`.
-func dumping(_ request: Data, _ tools: @escaping Tools) -> Run {
-    run(request, tools: tools)
+func dumping(_ request: Data, toolPath: String? = nil, _ tools: @escaping Tools) -> Run {
+    run(request, tools: tools, toolPath: toolPath)
 }
 
 /// What a run logged.

@@ -54,16 +54,18 @@ revision (see [why](../design/local-execution.md)):
 
 Extractors read the examined revision from `repository.root`—or, when using the
 SDK, through the context (`files`, `entry`, `read_source`), which handles every
-mode transparently. **An extractor must behave correctly in place.** In
-`in-place` mode, `root` is the user's live checkout and may contain ignored
-files (installed dependencies, build artifacts, editor files) that are not part
-of the revision. In a workspace or temporary copy, the environment's
-[prepare steps](../runner/environments.md) may also have installed dependencies
-and generated files under `root` before the extractor ran. List the revision's
-files through the SDK or the helpers' `request.files()`, which read
-`repository.files` (below) and handle every mode. Otherwise, read the list that
-`repository.files.file` names; only for a request without one, list them the way
-Git does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
+mode transparently. Read files only through the SDK's reader, which never reads
+through a link ([keep an extractor safe](../guides/extractor-safety.md)). **An
+extractor must behave correctly in place.** In `in-place` mode, `root` is the
+user's live checkout and may contain ignored files (installed dependencies,
+build artifacts, editor files) that are not part of the revision. In a workspace
+or temporary copy, the environment's [prepare steps](../runner/environments.md)
+may also have installed dependencies and generated files under `root` before the
+extractor ran. List the revision's files through the SDK or the helpers'
+`request.files()`, which read `repository.files` (below) and handle every mode.
+Otherwise, read the list that `repository.files.file` names; only for a request
+without one, list them the way Git does
+(`git ls-files --cached --others --exclude-standard`) in `in-place` and
 `workspace` mode, and walk `root` in `materialized` mode, whose copy has no
 `.git`. Never write into `root` except to ignored scratch or build directories.
 

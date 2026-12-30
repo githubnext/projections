@@ -156,13 +156,29 @@ export function swiftFunctions(code) {
   }))
 }
 
-/** Whether `attributes` hold `attribute` (`@Test`, `@Suite`) with a `.disabled` trait. */
-const disables = (attributes, attribute) => {
-  const traits = new RegExp(String.raw`${attribute}\b\s*(${ARGUMENTS})?`, 'u').exec(attributes)
-  return traits !== null && /\.disabled\b/u.test(traits[1] ?? '')
+/**
+ * Whether the condition trait `.<kind>` at `at` in `traits` may keep a test from running. Only a literal
+ * `.disabled(if: false)` or `.enabled(if: true)` never does: an unconditional `.disabled`, any other condition (an
+ * expression or a closure) and `.enabled(if: false)` may, so a test so marked is no evidence that it runs.
+ */
+function mayStop(traits, kind, at) {
+  let end = at
+  while (/\s/u.test(traits[end] ?? '')) end++
+  const call = traits[end] === '(' ? traits.slice(end, closing(traits, end)) : ''
+  end += call.length
+  while (/\s/u.test(traits[end] ?? '')) end++
+  if (traits[end] === '{') return true
+  const condition = /^\(\s*if\s*:\s*(\w+)\s*[,)]/u.exec(call)?.[1]
+  return condition !== (kind === 'enabled' ? 'true' : 'false')
 }
 
-/** The `[start, end)` of the body of each type `code` declares as a disabled suite (`@Suite(.disabled(…))`), whose tests, nested suites' too, never run. */
+/** Whether `attributes` hold `attribute` (`@Test`, `@Suite`) with a condition trait that may keep its tests from running. */
+const disables = (attributes, attribute) => {
+  const traits = new RegExp(String.raw`${attribute}\b\s*(${ARGUMENTS})?`, 'u').exec(attributes)?.[1] ?? ''
+  return [...traits.matchAll(/\.(enabled|disabled)\b/gu)].some(match => mayStop(traits, match[1], match.index + match[0].length))
+}
+
+/** The `[start, end)` of the body of each type `code` declares as a suite a condition trait may disable (`@Suite(.disabled(…))`), whose tests, nested suites' too, may never run. */
 function disabledSuites(code) {
   const types = new RegExp(
     String.raw`((?:${ATTRIBUTE}\s+)*)(?:(?:public|internal|private|fileprivate|final)\s+)*(?:struct|class|enum|actor)\s+\w[^{]*\{`,
@@ -176,7 +192,7 @@ function disabledSuites(code) {
     })
 }
 
-/** The test cases among `functions`: Swift Testing's `@Test`, neither disabled nor in a disabled suite. */
+/** The test cases among `functions`: Swift Testing's `@Test`, run whatever the conditions: neither it nor a suite it's in may be disabled. */
 export const swiftTestCases = functions =>
   functions.filter(({attributes, inDisabledSuite}) => /@Test\b/u.test(attributes) && !disables(attributes, '@Test') && !inDisabledSuite)
 

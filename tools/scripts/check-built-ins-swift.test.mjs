@@ -183,6 +183,23 @@ test('Swift test cases keep their @Test whatever traits it has, and a disabled o
     swiftTestCases(swiftFunctions(code)).map(({name}) => name),
     ['tagged', 'enabled', 'plain'],
   )
+  // A condition that may stop it makes it none: only `.disabled(if: false)` and `.enabled(if: true)` always run.
+  const conditions = swiftCode(
+    [
+      '@Test(.enabled(if: true)) func on() {}',
+      '@Test(.enabled(if: false)) func off() {}',
+      '@Test(.disabled(if: false, "never")) func runs() {}',
+      '@Test(.disabled(if: true)) func stopped() {}',
+      '@Test(.enabled(if: isCI)) func maybe() {}',
+      '@Test(.disabled("flaky") { isCI }) func closure() {}',
+      '@Suite(.enabled(if: false)) struct Off { @Test func inside() {} }',
+      '@Suite(.disabled(if: false)) struct On { @Test func kept() {} }',
+    ].join('\n'),
+  )
+  assert.deepEqual(
+    swiftTestCases(swiftFunctions(conditions)).map(({name}) => name),
+    ['on', 'runs', 'kept'],
+  )
   const suites = swiftCode(
     '@Suite(.disabled("later")) struct Off {\n    @Test func off() {}\n    struct Nested { @Test func nested() {} }\n}\n@Suite(.tags(.x)) struct On { @Test func on() {} }\n@Test func after() {}\n',
   )

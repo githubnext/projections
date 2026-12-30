@@ -52,7 +52,7 @@ const LIBMAN_LOCAL_PROVIDER: &str = "filesystem";
 /// `Directory.Build.props` or `.targets` it imports) and has a `libman.json` beside it that takes a library from a CDN
 /// provider: the build restores those libraries, and offline LibMan has only those its cache holds.
 fn libman(root: &Path, project: &Path, definition: &Value) -> Option<String> {
-    let extractor = definition["extractor"].as_str()?;
+    let extractor = crate::extractors::builtin(definition)?;
     if !DOTNET_BUILDS.contains(&extractor) || !crate::extractors::requires_trust(definition) {
         return None;
     }

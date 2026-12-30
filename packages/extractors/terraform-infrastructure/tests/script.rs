@@ -197,6 +197,21 @@ def destroy(context):
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("\"action\" is a value"), "{}", failed.message);
+
+    // This plan imports nothing, so no resource has `importing`, and a script can't say Terraform plans an import.
+    let failed = first(
+        r#"load("@projections/plan", "plan")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return plan.defaults(options).after(plan.GRAPH, stage("acme/import", adopt))
+
+def adopt(context):
+    context.value("aws_ssm_parameter.database_url", "importing", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"importing\" is a value"), "{}", failed.message);
 }
 
 #[test]

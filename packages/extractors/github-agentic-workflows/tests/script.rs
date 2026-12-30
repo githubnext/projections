@@ -1,0 +1,205 @@
+//! Starlark scripts that compose the built-in (experimental, decision 0100): the conformance test (a script's convention
+//! gives exactly the extraction the same convention in Rust does), what a script reads and may change of what the
+//! workflows say, and where its failures point.
+
+use projections_extractor_agentic_workflows::script::{Script, collect_script};
+use projections_extractor_agentic_workflows::{STAGE_GRAPH, Stage, defaults, extract};
+use projections_extractor_sdk::testing::Process;
+use projections_extractor_sdk::{Context, Diagnostic, Failed, repository_files};
+use serde_json::{Value, json};
+use std::fs;
+use std::path::Path;
+
+/// What `run` makes of the docs-bot fixture, in a run `trusted` or not: the normalized extraction, or its failure,
+/// and the warnings either way.
+fn run_on(trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/docs-bot");
+    let root = fixture.join("after");
+    let mut inputs: Value = serde_json::from_str(&fs::read_to_string(fixture.join("inputs.json")).unwrap()).unwrap();
+    inputs["team"] = json!("platform");
+    let definition = json!({"id": "agentic-workflows", "extractor": "github-agentic-workflows", "inputs": inputs});
+    let process = Process {
+        trusted,
+        ..Process::new(&root)
+    };
+    let context = process.context(&root, definition).with_files(repository_files(&root).unwrap());
+    let extraction = run(&context)
+        .and_then(|extraction| context.finish(extraction))
+        .map(|extraction| projections_engine::normalize(&extraction, "").unwrap());
+    (extraction, context.warnings())
+}
+
+/// The extraction `source`, a script named `extract.star`, composes, in a trusted run.
+fn scripted(source: &str) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: source.to_owned(),
+    };
+    run_on(true, |cx| collect_script(cx, &script))
+}
+
+/// The first diagnostic of the failure `source` ends with.
+fn first(source: &str) -> Diagnostic {
+    let error = scripted(source).0.expect_err("the script should fail");
+    let failed = error
+        .downcast_ref::<Failed>()
+        .unwrap_or_else(|| panic!("not a reported failure: {error:#}"));
+    failed.first.clone().expect("a first diagnostic")
+}
+
+fn items<'e>(extraction: &'e Value, collection: &str, kind: &str) -> Vec<&'e Value> {
+    extraction[collection]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["kind"] == kind)
+        .collect()
+}
+
+/// The workflow the conventions below leave out.
+const TRIAGE: &str = "workflow:.github/workflows/issue-triage.md";
+
+/// A team's convention: it owns every workflow, and leaves out issue triage.
+const TEAMS: &str = r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/teams", teams(inputs["team"])))
+
+def teams(team):
+    def run(context):
+        context.remove("workflow:.github/workflows/issue-triage.md")
+        for workflow in context.entities(kind = "workflow"):
+            context.value(workflow["id"], "team", team)
+    return run
+"#;
+
+/// [`TEAMS`] as a Rust stage.
+fn teams() -> Stage {
+    Stage::new("acme/teams", |workflows| {
+        workflows.entities.retain(|entity| entity["id"] != TRIAGE);
+        workflows.relationships.retain(|r| r["from"] != TRIAGE && r["to"] != TRIAGE);
+        for entity in workflows.entities.iter_mut().filter(|entity| entity["kind"] == "workflow") {
+            entity["data"]["team"] = json!("platform");
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn a_script_composes_the_same_extraction_as_the_same_stage_in_rust() {
+    let (script, _) = scripted(TEAMS);
+    let (rust, _) = run_on(true, |cx| extract(cx, |options| defaults(options).after(STAGE_GRAPH, [teams()])));
+    let (built_in, _) = run_on(true, |cx| extract(cx, defaults));
+    let (script, built_in) = (script.unwrap(), built_in.unwrap());
+    assert_eq!(script, rust.unwrap());
+    assert_eq!(
+        items(&script, "entities", "workflow").len() + 1,
+        items(&built_in, "entities", "workflow").len()
+    );
+    assert!(
+        items(&script, "entities", "workflow")
+            .iter()
+            .all(|workflow| workflow["data"]["team"] == "platform")
+    );
+}
+
+#[test]
+fn a_script_adds_its_own_values_but_never_changes_what_the_workflows_say() {
+    let failed = first(
+        r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    workflow = context.entities(kind = "workflow")[0]
+    context.value(workflow["id"], "strict", False)
+"#,
+    );
+    assert_eq!(failed.line, Some(9), "{}", failed.message);
+    assert!(failed.message.contains("drew from"), "{}", failed.message);
+}
+
+#[test]
+fn a_script_groups_the_workflows_its_own_way() {
+    let (extraction, _) = scripted(
+        r#"load("@projections/agentic", "agentic")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).replace(agentic.GROUPS, agentic.groups(groups = {"triage": [".github/workflows/issue-*.md"]}))
+"#,
+    );
+    let extraction = extraction.unwrap();
+    let groups: Vec<&str> = items(&extraction, "entities", "group")
+        .iter()
+        .map(|g| g["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(groups, ["group:triage"]);
+}
+
+#[test]
+fn a_lock_s_compiler_version_that_starts_with_the_integer_mark_is_written_as_its_header_has_it() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(workflows.join("odd.md"), "---\non: issues\n---\nTriage.\n").unwrap();
+    let header = json!({"compiler_version": "\u{E000}1"});
+    fs::write(workflows.join("odd.lock.yml"), format!("# gh-aw-metadata: {header}\nname: odd\n")).unwrap();
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process::new(root.path());
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    let extraction = cx
+        .finish(projections_extractor_github_agentic_workflows::collect(&cx).unwrap())
+        .unwrap();
+    let workflow = items(&extraction, "entities", "workflow")[0];
+    assert_eq!(workflow["data"]["lock"]["compiler"], "\u{E000}1", "{workflow}");
+}
+
+#[test]
+fn what_a_script_gets_wrong_fails_at_its_line() {
+    let failed = first(
+        r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).before(agentic.GRAPH, stage("acme/early", early))
+
+def early(context):
+    context.entities()
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("put this stage after it"), "{}", failed.message);
+
+    let failed =
+        first("load('@projections/agentic', 'agentic')\n\ndef pipeline(options, inputs):\n    return [agentic.files(paths = [])]\n");
+    assert_eq!(failed.line, Some(4), "{}", failed.message);
+    assert!(failed.message.contains("inputs.paths"), "{}", failed.message);
+}
+
+#[test]
+fn a_script_runs_only_when_the_run_is_trusted() {
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: "fail('never runs')\n".to_owned(),
+    };
+    let (result, _) = run_on(false, |cx| collect_script(cx, &script));
+    let error = result.unwrap_err();
+    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
+}
+
+#[test]
+fn the_readme_s_script_runs() {
+    let readme = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md")).unwrap();
+    let block = readme
+        .split("```python\n")
+        .nth(1)
+        .and_then(|rest| rest.split("```").next())
+        .expect("a Starlark block in the README");
+    let (extraction, _) = scripted(block);
+    extraction.unwrap();
+}

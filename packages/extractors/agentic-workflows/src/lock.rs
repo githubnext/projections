@@ -137,7 +137,9 @@ impl Lock {
         if let Some(reason) = &self.reason {
             data["reason"] = json!(reason);
         }
-        data
+        // The lock file's header is read as literal JSON, so its compiler version is marked as the rest of the
+        // workflow's data, read from its front matter, is: written as the header has it, never as a number.
+        projections_extractor_sdk::numbers::parse(&data.to_string()).unwrap_or(data)
     }
 }
 

@@ -46,6 +46,8 @@ mod options;
 mod outputs;
 mod paths;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod settings;
 mod triggers;
 mod workflow;

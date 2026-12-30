@@ -342,6 +342,17 @@ fn a_rooted_path_fails_at_the_factory_s_line() {
         result.unwrap_or_else(|error| panic!("{path}: {error:#}"));
     };
     accepts("../shared/project.assets.json");
+    // A project to restore is relative to the project too: a rooted one fails at the factory's line, a relative one
+    // that leaves it doesn't.
+    let failed = first(
+        "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    nuget.assets(projects = ['/tmp/App.csproj'])\n    return nuget.defaults(options)\n",
+    );
+    assert_eq!(failed.line, Some(4), "{}", failed.message);
+    assert!(failed.message.contains("inputs.projects"), "{}", failed.message);
+    let (result, _) = scripted(
+        "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    nuget.assets(projects = ['../Shared/App.csproj'])\n    return nuget.defaults(options)\n",
+    );
+    result.unwrap();
     // Off Windows, `:` and `\\` are a file name's own, as the SDK's paths read them.
     if !cfg!(windows) {
         accepts("a:cache/project.assets.json");

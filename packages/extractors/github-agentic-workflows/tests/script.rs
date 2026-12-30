@@ -123,7 +123,22 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
+
+    // A group isn't a workflow and has no strict mode, and a script can't give it one.
+    let failed = first(
+        r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "group")[0]["id"], "strict", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"strict\" is a value"), "{}", failed.message);
 }
 
 #[test]

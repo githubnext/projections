@@ -132,6 +132,53 @@ mod tests {
         assert!(!marker.exists(), "the checkout's tool ran");
     }
 
+    // A `ruby` in another checkout of the repository, a linked worktree or the main checkout, is the repository's too:
+    // doctor passes it over as the bridge does, though only the checkout examined is named.
+    #[cfg(unix)]
+    #[test]
+    fn a_ruby_in_another_checkout_of_the_repository_is_never_ready() {
+        use std::os::unix::fs::PermissionsExt;
+        let git = |directory: &std::path::Path, arguments: &[&str]| {
+            let output = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(arguments)
+                .current_dir(directory)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        };
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let (main, linked) = (base.join("main"), base.join("linked"));
+        fs::create_dir_all(&main).unwrap();
+        fs::write(main.join("notes.txt"), "notes\n").unwrap();
+        git(&main, &["init", "-q"]);
+        git(&main, &["add", "-A"]);
+        git(&main, &["commit", "-qm", "one"]);
+        git(&main, &["worktree", "add", "-q", &linked.to_string_lossy()]);
+        for checkout in [&main, &linked] {
+            let ruby = checkout.join("bin").join("ruby");
+            fs::create_dir_all(ruby.parent().unwrap()).unwrap();
+            fs::write(&ruby, "#!/bin/sh\nprintf '3.4'\n").unwrap();
+            fs::set_permissions(&ruby, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let definition = json!({"id": "db", "extractor": "rails-schema", "renderer": "database", "inputs": {}});
+        // The linked worktree examined: the main checkout's `ruby` is the repository's.
+        let path = main.join("bin").to_string_lossy().into_owned();
+        let need = super::unmet(&linked, &linked, &definition, Some(&path)).unwrap();
+        assert!(need.contains("only inside the repository"), "{need}");
+        // The main checkout examined: the linked worktree's is too.
+        let path = linked.join("bin").to_string_lossy().into_owned();
+        let need = super::unmet(&main, &main, &definition, Some(&path)).unwrap();
+        assert!(need.contains("only inside the repository"), "{need}");
+        // A machine's Ruby beside it is ready.
+        let machine = ruby("3.4");
+        let path = std::env::join_paths([linked.join("bin"), machine.path().to_path_buf()]).unwrap();
+        assert_eq!(super::unmet(&main, &main, &definition, path.to_str()), None);
+    }
+
     #[test]
     fn a_built_in_that_runs_no_ruby_needs_none() {
         let checkout = tempfile::tempdir().unwrap();

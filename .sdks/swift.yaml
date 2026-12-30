@@ -3,7 +3,7 @@
 language: swift
 title: Swift
 root: packages/extractors/sdk-swift
-packages: [packages/extractors/sdk-swift/Sources/ProjectionsExtractor, packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting]
+packages: [packages/extractors/sdk-swift/Sources/ProjectionsExtractor]
 published: ProjectionsExtractor
 driver:
   build:

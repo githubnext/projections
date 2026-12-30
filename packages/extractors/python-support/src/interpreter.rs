@@ -54,11 +54,13 @@ mod tests {
         let tools = scratch.path().join("tools");
         fs::create_dir_all(repository.join("bin")).unwrap();
         fs::create_dir_all(&tools).unwrap();
-        script(&repository.join("bin/python3"));
-        script(&tools.join("python3"));
+        // As the platform names a program: `python3.exe` on Windows, which the search tries for `python3`.
+        let file = format!("python3{}", std::env::consts::EXE_SUFFIX);
+        script(&repository.join("bin").join(&file));
+        script(&tools.join(&file));
         let repositories = [repository.canonicalize().unwrap()];
         let path = std::env::join_paths([repository.join("bin"), tools.clone()]).unwrap();
-        assert_eq!(resolve("python3", path.to_str(), &repositories).unwrap(), tools.join("python3"));
+        assert_eq!(resolve("python3", path.to_str(), &repositories).unwrap(), tools.join(&file));
         let only = std::env::join_paths([repository.join("bin")]).unwrap();
         assert!(resolve("python3", only.to_str(), &repositories).is_err());
         assert!(resolve("python9", path.to_str(), &repositories).is_err());

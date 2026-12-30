@@ -92,7 +92,7 @@ pub fn examining(directory: &Path) {
 }
 
 /// The checkouts a browser on `PATH` is never found in: the one the CLI runs in (`here`) and the one it examines
-/// (`examined`, `-C`), each only when a `.git` is at or above it, as an extractor keeps out of the checkout it runs in
+/// (`examined`, `-C`), each as named and with its links resolved, only when a `.git` is at or above it, as an extractor keeps out of the checkout it runs in
 /// ([`programs::repository_directories`]). A directory in no checkout (`/`, a home directory) holds no repository, and
 /// excluding it would pass over the machine's browser in it. The search adds each one's other checkouts.
 fn excluded_checkouts(here: Option<&Path>, examined: Option<&Path>) -> Vec<PathBuf> {
@@ -102,7 +102,13 @@ fn excluded_checkouts(here: Option<&Path>, examined: Option<&Path>) -> Vec<PathB
             .any(|above| std::fs::symlink_metadata(above.join(".git")).is_ok())
     };
     let mut checkouts: Vec<PathBuf> = Vec::new();
-    for directory in [here, examined].into_iter().flatten().filter(|directory| in_checkout(directory)) {
+    // As named and with its links resolved: a link into a checkout has no `.git` above it as named.
+    let named = [here, examined].into_iter().flatten();
+    let resolved: Vec<PathBuf> = named.clone().filter_map(|directory| directory.canonicalize().ok()).collect();
+    for directory in named.chain(resolved.iter().map(PathBuf::as_path)) {
+        if !in_checkout(directory) {
+            continue;
+        }
         let checkout = programs::enclosing_checkout(directory);
         if !checkouts.contains(&checkout) {
             checkouts.push(checkout);
@@ -218,6 +224,25 @@ mod tests {
         assert_eq!(checkouts, std::slice::from_ref(&repository));
         let excluded: Vec<&Path> = checkouts.iter().map(|checkout| checkout.as_path()).collect();
         let path = std::env::join_paths([repository.join("bin"), base.join("machine")]).unwrap();
+        assert_eq!(on_path(&path, &excluded), Some(machine));
+    }
+
+    // A `-C` that reaches the repository through a link (`~/work`, linking to a checkout) excludes the checkout it
+    // leads to, though no `.git` is above the link as named.
+    #[test]
+    fn a_link_into_the_repository_examined_excludes_its_checkout() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let (elsewhere, repository) = (base.join("elsewhere"), base.join("repository"));
+        fs::create_dir_all(&elsewhere).unwrap();
+        checkout_in(&repository);
+        browser(&repository.join("bin"));
+        let machine = browser(&base.join("machine"));
+        std::os::unix::fs::symlink(&repository, base.join("work")).unwrap();
+        let checkouts = excluded_checkouts(Some(&elsewhere), Some(&base.join("work").join("bin")));
+        assert_eq!(checkouts, std::slice::from_ref(&repository));
+        let excluded: Vec<&Path> = checkouts.iter().map(|checkout| checkout.as_path()).collect();
+        let path = std::env::join_paths([base.join("work").join("bin"), base.join("machine")]).unwrap();
         assert_eq!(on_path(&path, &excluded), Some(machine));
     }
 

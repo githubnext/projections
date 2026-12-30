@@ -58,11 +58,13 @@ mod tests {
         let tools = scratch.join("tools");
         fs::create_dir_all(repository.join("bin")).unwrap();
         fs::create_dir_all(&tools).unwrap();
-        script(&repository.join("bin/ruby"));
-        script(&tools.join("ruby"));
+        // As the platform names a program: `ruby.exe` on Windows, which the search tries for `ruby`.
+        let file = format!("ruby{}", std::env::consts::EXE_SUFFIX);
+        script(&repository.join("bin").join(&file));
+        script(&tools.join(&file));
         let repositories = [repository.canonicalize().unwrap()];
         let path = std::env::join_paths([repository.join("bin"), tools.clone()]).unwrap();
-        assert_eq!(resolve("ruby", path.to_str(), &repositories).unwrap(), tools.join("ruby"));
+        assert_eq!(resolve("ruby", path.to_str(), &repositories).unwrap(), tools.join(&file));
         let only = std::env::join_paths([repository.join("bin")]).unwrap();
         assert!(resolve("ruby", only.to_str(), &repositories).is_err());
     }

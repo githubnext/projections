@@ -136,7 +136,7 @@
       "minimatch": "^11.0.1"
     },
     "@joshwooding/vite-plugin-react-docgen-typescript": {
-      "glob": "^14.0.2"
+      "glob": "^15.0.5"
     },
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"

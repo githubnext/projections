@@ -1,0 +1,17 @@
+//! The built-in extractor a definition names: as a string that is its ID, or, when a Starlark script composes it
+//! (experimental, decision 0100), as `{"builtin": "<id>", "script": "<path>"}`. Every lookup by the definition reads it
+//! here, so a scripted definition's tools, network, relevance and configuration are its built-in's.
+
+use serde_json::Value;
+
+/// The ID of the built-in extractor `definition` runs, whether it names it or a script composes it: `None` for a
+/// custom extractor.
+pub fn builtin(definition: &Value) -> Option<&str> {
+    let extractor = &definition["extractor"];
+    extractor.as_str().or_else(|| extractor["builtin"].as_str())
+}
+
+/// Whether a Starlark script composes the built-in `definition` runs.
+pub fn scripted_definition(definition: &Value) -> bool {
+    definition["extractor"]["script"].is_string()
+}

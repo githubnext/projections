@@ -10,6 +10,7 @@ mod definition;
 mod execution;
 mod extraction;
 mod io;
+mod locale;
 mod missing;
 mod prepare_fields;
 mod presentation;
@@ -20,7 +21,7 @@ mod values;
 
 pub use attribution::{AttributionNotices, attribution_notices, document_attribution_notices, ordered_notices};
 pub use builtin::{BUILTIN_COMPARATORS, BuiltinComparator, builtin_comparator, builtin_comparator_ids, definition_builtin};
-pub use catalog::{MAX_CATALOG_BYTES, MAX_CATALOGS, is_locale, validate_catalog};
+pub use catalog::{MAX_CATALOG_BYTES, MAX_CATALOGS, validate_catalog};
 pub use comparison::{
     ComparatorFailed, DEFAULT_COMPARATOR, MAX_NOTICE_CHARS, MAX_NOTICES, checked_comparison, comparator_rules, compare_extractions,
     compare_extractions_from, compare_extractions_with, custom_comparator, default_comparator, default_comparator_options,
@@ -31,6 +32,7 @@ pub use definition::{COMPARATOR_DOCS, definition_sources, extraction_sources, sc
 pub use execution::validate_execution;
 pub use extraction::{extractor_id, validate_extraction};
 pub use io::{MAX_ARTIFACT_BYTES, MAX_DOCUMENT_BYTES, MAX_RESPONSE_BYTES, base64, byte_sha256, read_artifact, read_document};
+pub use locale::{is_locale, preferred_locale};
 pub use missing::{
     missing_input_clauses, missing_input_notice, missing_input_notices, missing_input_sentences, missing_inputs, revision_name,
     subject_absent,

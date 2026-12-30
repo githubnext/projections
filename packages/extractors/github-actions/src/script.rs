@@ -341,7 +341,8 @@ fn context_methods(builder: &mut MethodsBuilder) {
         }
         let host = writable(eval, "value")?;
         let job = known(host.jobs, id)?;
-        if job::details(&job.declaration).contains_key(name) {
+        // What the workflow may declare about the job is the workflow's, even where it declares none of it.
+        if job::declarable(&job.declaration).contains(&name) {
             bail!("{id}'s {name:?} is what the workflow declares: name the script's own, such as \"owner\"");
         }
         job.data.insert(name.to_owned(), value);

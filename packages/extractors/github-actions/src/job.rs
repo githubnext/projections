@@ -105,6 +105,37 @@ fn steps(steps: Option<&Value>) -> Option<Value> {
     Some(json!({"actions": actions, "run": commands, "total": steps.len()}))
 }
 
+/// Every name [`details`] may write for a job that runs its own steps, whether or not it declares it: what the workflow
+/// says about the job, which a script never supplies.
+pub const DECLARED: &[&str] = &[
+    "name",
+    "runsOn",
+    "runnerGroup",
+    "timeoutMinutes",
+    "if",
+    "continueOnError",
+    "environment",
+    "container",
+    "services",
+    "serviceContainers",
+    "uses",
+    "steps",
+    "matrix",
+];
+
+/// The names [`details`] may write for a job that calls a reusable workflow, which can declare nothing else about how
+/// it runs: the rest (its environment, say) is the called workflow's, which a team's convention may fill in.
+pub const DECLARED_BY_A_CALLER: &[&str] = &["name", "uses", "if", "matrix"];
+
+/// The names of a job's data that are what the workflow `declaration` (the job's) may say, declared or not.
+pub fn declarable(declaration: &Map<String, Value>) -> &'static [&'static str] {
+    if declaration.contains_key("uses") {
+        DECLARED_BY_A_CALLER
+    } else {
+        DECLARED
+    }
+}
+
 /// What a job declares about how it runs, as its entity's data.
 pub fn details(job: &Map<String, Value>) -> Map<String, Value> {
     let mut data = Map::new();
@@ -236,5 +267,22 @@ mod tests {
             json!({"postgres": {"image": "postgres:15", "ports": ["5432"], "env": ["POSTGRES_PASSWORD"]}, "redis": {"image": "redis"}})
         );
         assert_eq!(data["timeoutMinutes"], 30);
+    }
+
+    #[test]
+    fn every_name_a_job_s_details_write_is_declared() {
+        let job = json!({
+            "name": "Build", "runs-on": {"group": "large", "labels": ["linux"]}, "timeout-minutes": 30, "if": "always()",
+            "continue-on-error": true, "environment": "production", "container": "node:22",
+            "services": {"redis": "redis"}, "steps": [{"run": "make"}], "strategy": {"matrix": {"node": [20, 22]}}
+        });
+        let reusable = json!({"name": "Deploy", "uses": "shop/platform/.github/workflows/deploy.yml@v3", "if": "always()",
+            "strategy": {"matrix": {"region": ["eu", "us"]}}});
+        for job in [job, reusable] {
+            let job = job.as_object().unwrap();
+            for name in details(job).keys() {
+                assert!(declarable(job).contains(&name.as_str()), "{name}");
+            }
+        }
     }
 }

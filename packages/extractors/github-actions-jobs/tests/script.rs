@@ -353,6 +353,7 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
     for (body, message) in [
         ("context.value('nowhere', 'owner', 'x')", "declares no job"),
         ("context.value('build', 'runsOn', 'self-hosted')", "is what the workflow declares"),
+        ("context.value('build', 'container', 'node:22')", "is what the workflow declares"),
         ("context.value('build', 'tags', ['a'])", "not a list or dict"),
         ("context.label('build', '')", "nonempty string"),
         ("context.remove('staging')", "production needs staging"),

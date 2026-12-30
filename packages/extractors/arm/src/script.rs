@@ -59,6 +59,8 @@ const RULES: GraphRules = GraphRules {
     // What what-if says of a resource where it says it: what the deployment does to it (omitted for one it leaves
     // alone), whether it's managed, why it can't say, what changes and the values it leaves.
     drawn_values: &["action", "managed", "unsupportedReason", "changedProperties", "values"],
+    // Azure resource IDs, which have no namespace of their own: what a script adds is checked against the IDs drawn here.
+    drawn_ids: &[],
 };
 
 /// The extraction `script` composes, of the what-if result the definition names at the revision `cx` examines: as

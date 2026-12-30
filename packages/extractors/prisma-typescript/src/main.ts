@@ -7,6 +7,7 @@ import {extract} from './extract.ts'
 import {defaults} from './pipeline.ts'
 import type {Options} from './options.ts'
 import {contractRequest} from './read.ts'
+import {publish} from './snapshot.ts'
 
 /**
  * Run a build as an extractor process: read the request on stdin, read (or, with `inputs.emit`, emit) the revision's
@@ -15,9 +16,7 @@ import {contractRequest} from './read.ts'
  */
 export async function run(compose: (options: Options) => Pipeline<Analysis> = defaults): Promise<void> {
   try {
-    // The CLIs released before protocolVersion was a field result() takes reject it, so it's left to result().
-    const {protocolVersion: _version, ...fields} = await extract(contractRequest(readRequest()), compose)
-    result(fields)
+    publish(await extract(contractRequest(readRequest()), compose), result)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     const [summary = message] = message.split('\n', 1)

@@ -575,9 +575,7 @@ it goes.
   It gives the IDs the bundled `prisma-schema` gives, so a project's history
   carries over, and a Prisma 8 project's tables, columns and keys keep the IDs
   its Prisma 7 schema gave them. `prisma-schema` and its Rust library are
-  deprecated, and removed once the package ships and covers the built-in's
-  `snapshot` input, explore's proposals and its IDs for a contract's late-bound
-  `unbound` namespace
+  deprecated, and removed once the package ships and covers explore's proposals
   ([#2057](https://github.com/githubnext/projections/issues/2057)): two readers
   kept in step would drift, and a Prisma team writes its stages in TypeScript.
 - **Drizzle** landed bundled
@@ -1822,8 +1820,7 @@ It comes after phase 1, beside Java:
   extractor with [the example](#an-extractor-is-a-pipeline-of-named-stages)'s
   stages, which reads Prisma 8 contracts and Prisma 5–7 schemas with the
   built-in's IDs. The built-in and its Rust library are deprecated, and removed
-  once the package ships and covers the built-in's `snapshot` input, explore's
-  proposals and its IDs for a contract's late-bound `unbound` namespace
+  once the package ships and covers explore's proposals
   ([#2057](https://github.com/githubnext/projections/issues/2057),
   [0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
 - Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed

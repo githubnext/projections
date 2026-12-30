@@ -9,9 +9,7 @@ description: A Prisma data model as a database schema (database/v0)
 > Prisma projects are read by
 > [`@githubnext/projections-prisma`](../prisma-typescript/README.md), with this
 > built-in's IDs. This built-in and its [`prisma`](../prisma/README.md) library
-> are removed once the package ships and covers `inputs.snapshot`, explore's
-> proposals and this built-in's IDs for a Prisma 8 contract's late-bound
-> `unbound` namespace, which the package doesn't yet read as the default schema
+> are removed once the package ships and covers explore's proposals
 > ([#2057](https://github.com/githubnext/projections/issues/2057)).
 
 `prisma-schema` describes a Prisma data model as `table`, `view`, `column`,

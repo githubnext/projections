@@ -11,6 +11,18 @@ export const SNAPSHOT_AUTHORITY = 'pre-exported database schema'
 /** The schema a snapshot must be. */
 const SNAPSHOT_SCHEMA = 'database/v0'
 
+/** The extractions `readSnapshot` read, as a writer wrote them: exact numbers and escaped keys included. */
+const preExported = new WeakSet<object>()
+
+/**
+ * Whether `extraction` is a pre-exported schema `readSnapshot` read: one already in the form a writer writes (its
+ * exact numbers and escaped keys as written), which an extractor process writes to stdout as it is, never through the
+ * SDK's writer again.
+ */
+export function isPreExported(extraction: object): boolean {
+  return preExported.has(extraction)
+}
+
 /** What a snapshot is read from: the examined revision. */
 export interface SnapshotRequest {
   readonly root: string
@@ -63,7 +75,7 @@ export function readSnapshot(request: SnapshotRequest, snapshot: string): Extrac
   const relative = inside(snapshot)
   const metadata = {authority: SNAPSHOT_AUTHORITY, snapshot}
   if (!request.files.includes(relative)) {
-    return {
+    const absent: Extraction = {
       protocolVersion: 0,
       schema: SNAPSHOT_SCHEMA,
       presence: 'absent',
@@ -72,6 +84,8 @@ export function readSnapshot(request: SnapshotRequest, snapshot: string): Extrac
       relationships: [],
       metadata,
     }
+    preExported.add(absent)
+    return absent
   }
   const file = path.join(request.root, relative)
   const stat = lstatSync(file)
@@ -80,7 +94,8 @@ export function readSnapshot(request: SnapshotRequest, snapshot: string): Extrac
   }
   let value: unknown
   try {
-    value = JSON.parse(readFileSync(file, 'utf8'))
+    // A byte order mark before the JSON, which some tools write, is no part of it.
+    value = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/u, ''))
   } catch (error) {
     throw new Error(`The snapshot inputs.snapshot names, ${snapshot}, isn't JSON: export it again`, {cause: error})
   }
@@ -90,5 +105,21 @@ export function readSnapshot(request: SnapshotRequest, snapshot: string): Extrac
   }
   const given = isObject(value.metadata) ? value.metadata : {}
   // eslint-disable-next-line @typescript-eslint/no-unsafe-type-assertion -- `problem` checked it is a database/v0 extraction.
-  return {...value, metadata: {...given, ...metadata}} as unknown as Extraction
+  const read = {...value, metadata: {...given, ...metadata}} as unknown as Extraction
+  preExported.add(read)
+  return read
+}
+
+/**
+ * Write `extraction` to stdout as the extractor process's result: a pre-exported schema as it was written (passing it
+ * through the SDK's writer again would escape its exact numbers as objects), any other with the SDK's `result`.
+ */
+export function publish(extraction: Extraction, write: (fields: Omit<Extraction, 'protocolVersion'>) => unknown): void {
+  if (isPreExported(extraction)) {
+    process.stdout.write(JSON.stringify(extraction))
+    return
+  }
+  // The CLIs released before protocolVersion was a field result() takes reject it, so it's left to result().
+  const {protocolVersion: _version, ...fields} = extraction
+  write(fields)
 }

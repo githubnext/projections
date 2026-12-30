@@ -43,7 +43,7 @@ function annotated(context: Context<SchemaAnalysis>): Extraction['entities'] {
     if (data === undefined) return entity
     const merged: Data = {...entity.data}
     for (const [key, value] of data) {
-      if (key in merged) throw new Error(`${entity.id} already has data.${key}, which a stage gives it again`)
+      if (Object.hasOwn(merged, key)) throw new Error(`${entity.id} already has data.${key}, which a stage gives it again`)
       merged[key] = value
     }
     return {...entity, data: merged}

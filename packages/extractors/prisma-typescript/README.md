@@ -24,10 +24,7 @@ Prisma 8 projects commit it, so reading it runs nothing. This package is
 Projections' Prisma extractor
 ([decision 0116](https://github.com/githubnext/projections/blob/main/.decisions/0116-prisma-read-by-the-prisma-package.md)):
 the built-in `prisma-schema` is deprecated in favor of it, and gives the same
-IDs, so a project that moves from the built-in keeps its items' history. One
-exception remains: a PostgreSQL contract's late-bound namespace (`unbound`),
-which the built-in reads as the default schema and this package doesn't yet
-([#2057](https://github.com/githubnext/projections/issues/2057)).
+IDs, so a project that moves from the built-in keeps its items' history.
 
 ## Use it
 

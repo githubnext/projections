@@ -2,6 +2,7 @@
 // own Prisma (here, the workspace's installed Prisma 6.19.3) gives the built-in's items, with the same IDs, data and
 // evidence lines.
 import assert from 'node:assert/strict'
+import {spawnSync} from 'node:child_process'
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -306,5 +307,41 @@ test('a Prisma 8 schema is marked on its first line, as Prisma reads it', () => 
   }
   for (const unmarked of ['// use prisma-80', '/// use prisma-8', 'model A {}\n// use prisma-8', '// useprisma-8', '# use prisma-8']) {
     assert.ok(!isPrisma8(unmarked), JSON.stringify(unmarked))
+  }
+})
+
+test("a tag's data key may be a name objects have, such as constructor", async () => {
+  const root = fileURLToPath(new URL('fixtures/documented', import.meta.url))
+  const request = {root, files: ['prisma/schema.prisma'], inputs: {}, checkout}
+  const tagged = await extractSchema(request, options =>
+    schemaDefaults(options).after(PRISMA.TABLES, tags({constructor: {on: 'table' as const, tag: 'audited'}})),
+  )
+  assert.equal(tagged.entities.find(item => item.id === 'table:/Customer')?.data?.constructor, true)
+})
+
+test('a pre-exported schema is written to stdout as it was written: its exact numbers and escaped keys stay', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'projections-prisma-written-'))
+  try {
+    const snapshot = {
+      protocolVersion: 0,
+      schema: 'database/v0',
+      entities: [
+        {id: 'table:/A', kind: 'table', label: 'A', data: {rows: {exactNumber: '9223372036854775807'}, note: {'~exactNumber': '12'}}},
+        {id: 'column:table%3A%2FA/id', kind: 'column', label: 'id', data: {type: 'BigInt'}},
+      ],
+      relationships: [],
+    }
+    // With a byte order mark before it, which some tools write.
+    await writeFile(path.join(root, 'schema.json'), `\uFEFF${JSON.stringify(snapshot)}`)
+    const request = fixtureRequest(root, {inputs: {snapshot: 'schema.json'}})
+    const run = spawnSync(process.execPath, [fileURLToPath(new URL('../src/run-schema.ts', import.meta.url))], {
+      input: JSON.stringify(request),
+      encoding: 'utf8',
+    })
+    assert.equal(run.status, 0, run.stderr)
+    const written: unknown = JSON.parse(run.stdout)
+    assert.deepEqual(written, {...snapshot, metadata: {authority: 'pre-exported database schema', snapshot: 'schema.json'}})
+  } finally {
+    await rm(root, {recursive: true, force: true})
   }
 })

@@ -30,7 +30,7 @@ use starlark::starlark_module;
 use starlark::values::list::UnpackList;
 use starlark::values::none::NoneOr;
 use starlark::values::{Heap, Value};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::rc::Rc;
 
 pub use projections_extractor_starlark::Script;
@@ -134,37 +134,51 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
 }
 
 /// Runs `script` over `database` lent as lists: its entities, and its relationships with the references drawn so far
-/// after them. Then takes back what the script leaves: each reference edge it keeps stays a reference (so a later
-/// dependencies stage still marks it), and each relationship it adds is drawn; a resource whose entity it removed is
-/// left out of the resources, so the later stages draw nothing to it.
+/// after them. Then takes back what the script leaves: each reference it keeps stays a reference (so a later
+/// dependencies stage still marks it), and each relationship it had or adds is drawn; a resource whose drawn entity it
+/// removed is left out of the resources, so the later stages draw nothing to it.
 fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut Vec<Json>) -> Result<()>) -> Result<()> {
+    let before: BTreeSet<String> = database.entities.keys().cloned().collect();
     let mut entities: Vec<Json> = std::mem::take(&mut database.entities).into_values().collect();
-    let mut references: BTreeMap<String, (String, String)> = BTreeMap::new();
-    let mut relationships = std::mem::take(&mut database.relationships);
-    for edge in reference_edges(&database.references) {
-        if let (Some(id), Some(from), Some(to)) = (edge["id"].as_str(), edge["from"].as_str(), edge["to"].as_str()) {
-            references.insert(id.to_owned(), (from.to_owned(), to.to_owned()));
-        }
-        relationships.push(edge);
-    }
+    let existing = std::mem::take(&mut database.relationships);
+    let views = reference_edges(&database.references);
+    let mut relationships = existing.clone();
+    relationships.extend(views.iter().cloned());
     let ran = script(&mut entities, &mut relationships);
     database.entities = entities
         .into_iter()
         .map(|entity| (entity["id"].as_str().unwrap_or_default().to_owned(), entity))
         .collect();
-    let mut kept = BTreeSet::new();
-    for edge in relationships {
-        match edge["id"].as_str().and_then(|id| references.get(id)) {
-            Some(pair) => {
-                kept.insert(pair.clone());
-            }
-            None => database.relationships.push(edge),
-        }
-    }
+    // The context only removes (keeping the order) and appends, so what's left is some of the relationships, then
+    // some of the references' views, then what the script added: matched in order, a view is told from a relationship
+    // with the same ID.
+    let kept = reconcile(relationships, &existing, &views, &mut database.relationships);
     database.references.retain(|pair, _| kept.contains(pair));
     let entities = &database.entities;
-    database.resources.retain(|key, _| entities.contains_key(key));
+    database
+        .resources
+        .retain(|key, _| !before.contains(key) || entities.contains_key(key));
     ran
+}
+
+/// The pairs of the references whose views `left` keeps, the rest of `left` (what was in `existing`, and what the
+/// script added) pushed onto `drawn`. `left` is `existing` then `views`, each with some left out, then what was added.
+fn reconcile(left: Vec<Json>, existing: &[Json], views: &[Json], drawn: &mut Vec<Json>) -> BTreeSet<(String, String)> {
+    let (mut next_existing, mut next_view) = (0, 0);
+    let mut kept = BTreeSet::new();
+    for edge in left {
+        if let Some(offset) = existing[next_existing..].iter().position(|item| *item == edge) {
+            next_existing += offset + 1;
+            drawn.push(edge);
+        } else if let Some(offset) = views[next_view..].iter().position(|item| *item == edge) {
+            next_view += offset + 1;
+            let end = |name: &str| edge[name].as_str().unwrap_or_default().to_owned();
+            kept.insert((end("from"), end("to")));
+        } else {
+            drawn.push(edge);
+        }
+    }
+    kept
 }
 
 /// The names `given[name]` lists, each a nonempty string.

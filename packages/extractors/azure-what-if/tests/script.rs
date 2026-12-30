@@ -176,6 +176,52 @@ def network(context):
 }
 
 #[test]
+fn a_stage_before_containment_that_draws_nothing_changes_nothing() {
+    let (early, _) = scripted(
+        r#"load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return azure.defaults(options).before(azure.CONTAINMENT, stage("acme/early", early))
+
+def early(context):
+    pass
+"#,
+    );
+    let (built_in, _) = run_on(true, |cx| extract(cx, defaults));
+    assert_eq!(early.unwrap(), built_in.unwrap());
+}
+
+#[test]
+fn a_relationship_a_script_draws_first_stays_when_the_references_stage_finds_it_too() {
+    let (extraction, _) = scripted(
+        r#"load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = azure.defaults(options).after(azure.CONTAINMENT, stage("acme/relate", relate))
+    return pipeline.after(azure.DEPENDENCIES, stage("acme/read", read))
+
+def relate(context):
+    machine = context.entities(type = "Microsoft.Compute/virtualMachines")[0]["id"]
+    interface = context.entities(type = "Microsoft.Network/networkInterfaces")[0]["id"]
+    context.relate("references", machine, interface)
+
+def read(context):
+    context.relationships()
+"#,
+    );
+    let extraction = extraction.unwrap();
+    let to_interface: Vec<&Value> = items(&extraction, "relationships", "references")
+        .into_iter()
+        .filter(|r| r["to"].as_str().unwrap().ends_with("/networkinterfaces/nic-api"))
+        .collect();
+    assert_eq!(to_interface.len(), 1, "{to_interface:#?}");
+    let evidence = to_interface[0]["evidence"].to_string();
+    assert!(evidence.contains("extract.star"), "the script's, drawn first: {}", to_interface[0]);
+}
+
+#[test]
 fn a_script_adds_its_own_values_but_never_changes_what_the_what_if_result_says() {
     let (extraction, _) = scripted(
         r#"load("@projections/azure", "azure")

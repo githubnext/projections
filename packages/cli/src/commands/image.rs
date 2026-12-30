@@ -148,7 +148,7 @@ pub struct Png {
     #[arg(long, value_name = "FILE")]
     pub html: Option<PathBuf>,
     /// Also write a self-contained HTML FILE to publish as a GitHub pull request artifact (embedded_html): the --html
-    /// page in GitHub's look, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
+    /// page in GitHub's theme, its engine in JavaScript, presenting the comparison as saved (it holds no comparator).
     /// It shows a loading indicator from its first paint until the view has drawn, and the text summary wherever its
     /// scripts can't run. It leaves custom renderers out
     #[arg(long, value_name = "FILE", conflicts_with = "playback")]
@@ -423,8 +423,8 @@ pub(super) async fn draw_with(
     let images = png.images();
     let also: Vec<snapshot::ColorMode> = images[1..].iter().map(|(mode, _)| mode.snapshot()).collect();
     let rendered = snapshot::render_color_modes(request, &also, &browser::Pool::single_use()).await?;
-    // Every theme's image has the first's notices and warnings: only what differs is said again.
-    let (first, _) = rendered.split_first().expect("an image for each theme");
+    // Every color mode's image has the first's notices and warnings: only what differs is said again.
+    let (first, _) = rendered.split_first().expect("an image for each color mode");
     for notice in &first.notices {
         eprintln!("projections: note: {}", crate::render::printable_lines(notice));
     }

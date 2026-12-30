@@ -42,7 +42,9 @@ comparator (including options and when to build your own). For complete option
 lists, see the [CLI reference](reference/cli.md), the
 [GitHub Action reference](reference/github-action.md), the
 [built-in extractors reference](reference/extractors.md), and the
-[built-in renderers reference](reference/renderers.md).
+[built-in renderers reference](reference/renderers.md). To match Projections to
+your site or app, [color modes and themes](concepts/themes.md) defines each
+theming word and where you set it.
 
 If you're working with a coding agent, the [agent prompt files](agents/) cover
 the same tasks: [explore](agents/explore.md), [install](agents/install.md),

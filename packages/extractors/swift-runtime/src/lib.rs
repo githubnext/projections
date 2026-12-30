@@ -99,13 +99,12 @@ pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");
     }
-    let directory = cx
-        .directory()
-        .filter(|directory| directory.is_dir())
-        .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
+    // In the run's private scratch directory, never the repository: Windows looks for a program's DLLs, the Swift
+    // runtime's among them, in its current directory before PATH, so one the repository holds would run. The program
+    // finds the project from the request, as the SDK reads it.
     let output = cx
         .tool(executable.to_string_lossy())
-        .dir(&directory)
+        .dir(&scratch.0)
         .stdin(serde_json::to_string(&request)?)
         .env_clear()
         .envs(cx.environment(&cx.granted()?))

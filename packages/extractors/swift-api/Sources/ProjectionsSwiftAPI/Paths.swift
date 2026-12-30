@@ -81,7 +81,9 @@ enum Paths {
 
     /// `path` with its separators as `/`: on Windows `\` is one too.
     static func slashed(_ path: String) -> String {
-        windows ? path.replacingOccurrences(of: "\\", with: "/") : path
+        // Byte by byte, so a `\\` before a combining mark is replaced too.
+        guard windows else { return path }
+        return String(decoding: path.utf8.map { $0 == UInt8(ascii: "\\") ? UInt8(ascii: "/") : $0 }, as: UTF8.self)
     }
 
     /// The bytes of the regular file `path`, at most `maxBytes`: a file the compiler wrote outside the revision.

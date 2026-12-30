@@ -77,6 +77,8 @@ import Testing
     @Test func aPackagePathIsReadAsTheProjectsFilesAreWritten() {
         #expect(Dumps.normalized("./Packages//Ledger/.") == "Packages/Ledger")
         #expect(Dumps.normalized(".") == ".")
+        // A directory whose name starts with a combining mark: its `/` still separates, as the project's files are written.
+        #expect(Bytes(Dumps.normalized("./\u{301}pkg/.")) == Bytes("\u{301}pkg"))
         // A Windows path's separators are the project's `/`; elsewhere `\\` is part of a name.
         #expect(Dumps.normalized("Packages\\Ledger") == (Paths.windows ? "Packages/Ledger" : "Packages\\Ledger"))
     }

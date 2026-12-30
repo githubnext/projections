@@ -66,7 +66,9 @@ enum Dumps {
     /// `package` (`inputs.packagePath`) as the project's files are written: `/`-separated (a Windows path's `\\` read
     /// as one), with no `.` or empty segment, and `"."` for the root.
     static func normalized(_ package: String) -> String {
-        let segments = Paths.slashed(package).split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+        // Split by bytes: a `/` before a combining mark is one Character with it, never a separator Swift would split.
+        let segments = Paths.slashed(package).utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: false)
+            .map { String(decoding: $0, as: UTF8.self) }
             .filter { !$0.isEmpty && !Bytes.same($0, ".") }
         return segments.isEmpty ? "." : segments.joined(separator: "/")
     }

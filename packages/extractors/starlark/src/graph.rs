@@ -37,46 +37,64 @@ pub struct GraphRules {
 }
 
 /// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
-/// after it runs, so no script stage changes them: they're what the built-in read. A binding shares one across its
-/// run's stages, and gives each stage's [`GraphHost`] a reference to it.
+/// after it runs, so no script stage changes them: they're what the built-in read. A name it wrote on any entity of a
+/// kind is the built-in's on every entity of that kind it drew, so a script can't supply a fact the source left out
+/// (a pin a dependency doesn't have). A binding shares one across its run's stages, and gives each stage's
+/// [`GraphHost`] a reference to it.
 #[derive(Clone, Default)]
 pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
 
-/// The names in each entity's `data`, by the entity's ID.
-type Recorded = BTreeMap<String, BTreeSet<String>>;
+/// What [`DrawnValues`] keeps.
+#[derive(Default)]
+struct Recorded {
+    /// The names in each entity's `data`, by the entity's ID.
+    names: BTreeMap<String, BTreeSet<String>>,
+    /// Each entity's kind, by its ID.
+    kinds: BTreeMap<String, String>,
+    /// The names in the `data` of any entity of a kind, by the kind.
+    by_kind: BTreeMap<String, BTreeSet<String>>,
+}
 
 impl DrawnValues {
     /// Records the names in each of `entities`' `data`, unless an earlier stage recorded them.
     pub fn record(&self, entities: &[Json]) {
         let mut recorded = self.0.borrow_mut();
-        if recorded.is_none() {
-            let names = |entity: &Json| -> BTreeSet<String> {
-                entity["data"]
-                    .as_object()
-                    .map(|data| data.keys().cloned().collect())
-                    .unwrap_or_default()
-            };
-            *recorded = Some(
-                entities
-                    .iter()
-                    .filter_map(|entity| Some((entity["id"].as_str()?.to_owned(), names(entity))))
-                    .collect(),
-            );
+        if recorded.is_some() {
+            return;
         }
+        let mut drawn = Recorded::default();
+        for entity in entities {
+            let Some(id) = entity["id"].as_str() else { continue };
+            let kind = entity["kind"].as_str().unwrap_or_default().to_owned();
+            let names: BTreeSet<String> = entity["data"]
+                .as_object()
+                .map(|data| data.keys().cloned().collect())
+                .unwrap_or_default();
+            drawn.by_kind.entry(kind.clone()).or_default().extend(names.iter().cloned());
+            drawn.kinds.insert(id.to_owned(), kind);
+            drawn.names.insert(id.to_owned(), names);
+        }
+        *recorded = Some(drawn);
     }
 
     /// Whether the drawing stage drew the entity `id`, even if a script has since removed it.
     fn drew(&self, id: &str) -> bool {
-        self.0.borrow().as_ref().is_some_and(|recorded| recorded.contains_key(id))
+        self.0.borrow().as_ref().is_some_and(|recorded| recorded.names.contains_key(id))
     }
 
-    /// Whether the drawing stage wrote the value `name` on the entity `id`.
+    /// Whether the value `name` of the entity `id` is the drawing stage's: it wrote it there, or on another entity of
+    /// that kind it drew.
     fn holds(&self, id: &str, name: &str) -> bool {
-        self.0
-            .borrow()
-            .as_ref()
-            .and_then(|recorded| recorded.get(id))
-            .is_some_and(|names| names.contains(name))
+        let recorded = self.0.borrow();
+        let Some(recorded) = recorded.as_ref() else { return false };
+        let kind_has = || {
+            recorded
+                .kinds
+                .get(id)
+                .and_then(|kind| recorded.by_kind.get(kind))
+                .is_some_and(|names| names.contains(name))
+        };
+        recorded.names.get(id).is_some_and(|names| names.contains(name)) || kind_has()
     }
 }
 
@@ -317,6 +335,19 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(previous) = fields
+            .get("previousIds")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .find(|previous| host.recorded.is_some_and(|recorded| recorded.drew(previous)))
+        {
+            bail!(
+                "{previous:?} is a {} {} drew, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
+                host.rules.noun,
+                host.rules.drawn_by
+            );
         } else if host.recorded.is_some_and(|recorded| recorded.drew(&id)) {
             bail!(
                 "{id:?} is a {} {} drew, though removed: give what the script adds a prefix of its own, such as \"team:\"",
@@ -396,4 +427,23 @@ fn context_methods(builder: &mut MethodsBuilder) {
 fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
     let runtime = host(eval)?.runtime;
     Ok(runtime.evidence(eval))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_drawn_on_one_entity_of_a_kind_is_the_built_in_s_on_all_of_that_kind() {
+        let recorded = DrawnValues::default();
+        recorded.record(&[
+            json!({"id": "a", "kind": "package", "data": {"version": "1.0.0", "transitive": true}}),
+            json!({"id": "b", "kind": "package", "data": {"version": "2.0.0"}}),
+            json!({"id": "p", "kind": "project", "data": {}}),
+        ]);
+        assert!(recorded.holds("b", "transitive"));
+        assert!(!recorded.holds("p", "transitive"));
+        assert!(!recorded.holds("b", "owner"));
+        assert!(recorded.drew("a") && !recorded.drew("team:x"));
+    }
 }

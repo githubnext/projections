@@ -21,8 +21,8 @@ use crate::{Database, Options, Secrets, WhatIf, back_references, extract, option
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
-    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, builtin_stage, compose, new_pipeline, runs_as_defined,
-    to_json,
+    Binding, Composed, DrawnValues, GraphContext, GraphHost, GraphRules, Runtime, UNNAMESPACED, builtin_stage, compose, new_pipeline,
+    runs_as_defined, to_json,
 };
 use serde_json::{Value as Json, json};
 use starlark::environment::GlobalsBuilder;
@@ -59,8 +59,9 @@ const RULES: GraphRules = GraphRules {
     // What what-if says of a resource where it says it: what the deployment does to it (omitted for one it leaves
     // alone), whether it's managed, why it can't say, what changes and the values it leaves.
     drawn_values: &["action", "managed", "unsupportedReason", "changedProperties", "values"],
-    // Azure resource IDs, which have no namespace of their own: what a script adds is checked against the IDs drawn here.
-    drawn_ids: &[],
+    // Azure resource IDs, which have no namespace of their own: a script's own IDs have one, so none is a resource
+    // another revision lists.
+    drawn_ids: &[UNNAMESPACED],
 };
 
 /// The extraction `script` composes, of the what-if result the definition names at the revision `cx` examines: as

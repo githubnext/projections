@@ -36,42 +36,54 @@ pub struct GraphRules {
     pub drawn_values: &'static [&'static str],
 }
 
-/// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
-/// after it runs, so no script stage changes them: they're what the built-in read. A binding shares one across its
-/// run's stages, and gives each stage's [`GraphHost`] a reference to it.
+/// The values the built-in's stages wrote on each entity (the names in its `data`), recorded as each script stage
+/// after the drawing stage starts, so no script stage changes them: they're what the built-in read. What a stage of
+/// the built-in's own writes later (a finding, say) is recorded by the next script stage; what a script sets, and the
+/// entities it adds, stay its own. A binding shares one across its run's stages, and gives each stage's [`GraphHost`]
+/// a reference to it.
 #[derive(Clone, Default)]
-pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
+pub struct DrawnValues(Rc<RefCell<Recorded>>);
 
-/// The names in each entity's `data`, by the entity's ID.
-type Recorded = BTreeMap<String, BTreeSet<String>>;
+/// What [`DrawnValues`] keeps.
+#[derive(Default)]
+struct Recorded {
+    /// The names the built-in wrote in each entity's `data`, by the entity's ID.
+    drawn: BTreeMap<String, BTreeSet<String>>,
+    /// The values scripts set, as (entity ID, name).
+    set: BTreeSet<(String, String)>,
+    /// The entities scripts added, by ID.
+    added: BTreeSet<String>,
+}
 
 impl DrawnValues {
-    /// Records the names in each of `entities`' `data`, unless an earlier stage recorded them.
+    /// Records the names in each of `entities`' `data` that the built-in wrote: every name, besides those scripts set
+    /// and on the entities they added.
     pub fn record(&self, entities: &[Json]) {
         let mut recorded = self.0.borrow_mut();
-        if recorded.is_none() {
-            let names = |entity: &Json| -> BTreeSet<String> {
-                entity["data"]
-                    .as_object()
-                    .map(|data| data.keys().cloned().collect())
-                    .unwrap_or_default()
+        let Recorded { drawn, set, added } = &mut *recorded;
+        for entity in entities {
+            let Some(id) = entity["id"].as_str().filter(|id| !added.contains(*id)) else {
+                continue;
             };
-            *recorded = Some(
-                entities
-                    .iter()
-                    .filter_map(|entity| Some((entity["id"].as_str()?.to_owned(), names(entity))))
-                    .collect(),
-            );
+            let names = entity["data"].as_object().into_iter().flat_map(|data| data.keys());
+            let own = |name: &&String| !set.contains(&(id.to_owned(), (*name).clone()));
+            drawn.entry(id.to_owned()).or_default().extend(names.filter(own).cloned());
         }
     }
 
-    /// Whether the drawing stage wrote the value `name` on the entity `id`.
+    /// Whether the built-in wrote the value `name` on the entity `id`.
     fn holds(&self, id: &str, name: &str) -> bool {
-        self.0
-            .borrow()
-            .as_ref()
-            .and_then(|recorded| recorded.get(id))
-            .is_some_and(|names| names.contains(name))
+        self.0.borrow().drawn.get(id).is_some_and(|names| names.contains(name))
+    }
+
+    /// That a script set the value `name` on the entity `id`.
+    fn set_by_script(&self, id: &str, name: &str) {
+        self.0.borrow_mut().set.insert((id.to_owned(), name.to_owned()));
+    }
+
+    /// That a script added the entity `id`.
+    fn added_by_script(&self, id: &str) {
+        self.0.borrow_mut().added.insert(id.to_owned());
     }
 }
 
@@ -249,11 +261,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         }
         known(host.entities, id, rules.noun)?;
         if host.recorded.is_some_and(|recorded| recorded.holds(id, name)) {
-            bail!(
-                "{id}'s {name:?} is a value {} drew from {}: name the script's own, such as \"owner\"",
-                rules.drawn_by,
-                rules.drawn_from
-            );
+            bail!("{id}'s {name:?} is a value the built-in drew from what it read: name the script's own, such as \"owner\"");
         }
         let entity = host
             .entities
@@ -264,6 +272,9 @@ fn context_methods(builder: &mut MethodsBuilder) {
             entity["data"] = json!({});
         }
         entity["data"][name] = value;
+        if let Some(recorded) = host.recorded {
+            recorded.set_by_script(id, name);
+        }
         Ok(NoneType)
     }
 
@@ -322,6 +333,9 @@ fn context_methods(builder: &mut MethodsBuilder) {
         all.push(evidence);
         fields.insert("evidence".into(), Json::Array(all));
         fields.entry("confidence").or_insert_with(|| json!(DERIVED));
+        if let Some(recorded) = host.recorded {
+            recorded.added_by_script(&id);
+        }
         host.entities.push(Json::Object(fields));
         Ok(NoneType)
     }
@@ -353,7 +367,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
     }
 
     /// Reports `message` as one of the extraction's warnings, at the entity `at` names (where its evidence says it's
-    /// declared), or else at the script's line.
+    /// declared), or else, and when that entity's evidence names no source, at the script's line.
     fn warn<'v>(
         #[starlark(this)] _this: Value<'v>,
         #[starlark(require = pos)] message: &str,
@@ -362,10 +376,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
     ) -> anyhow::Result<NoneType> {
         let evidence = script_evidence(eval)?;
         let host = host(eval)?;
-        let located = match at.into_option() {
-            Some(id) => known(host.entities, id, host.rules.noun)?["evidence"][0].clone(),
-            None => evidence,
+        let declared = match at.into_option() {
+            Some(id) => Some(known(host.entities, id, host.rules.noun)?["evidence"][0].clone()),
+            None => None,
         };
+        let located = declared.filter(|declared| declared["source"].is_string()).unwrap_or(evidence);
         let mut warning = Diagnostic::new(message);
         if let Some(source) = located["source"].as_str() {
             warning = warning.at(source, located["location"]["line"].as_u64());

@@ -161,6 +161,69 @@ def rewrite(context):
 }
 
 #[test]
+fn what_a_later_built_in_stage_writes_is_the_built_in_s_too() {
+    // A read-only stage after the policies, then one after the agent stage: the agent's settings are still its own.
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/read", read))
+    return pipeline.after(tetragon.AGENT, stage("acme/rewrite", rewrite))
+
+def read(context):
+    context.entities()
+
+def rewrite(context):
+    agent = context.entities(kind = "agent")[0]
+    context.value(agent["id"], "policyFilter", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(13), "{}", failed.message);
+    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    // Findings, which the deployment stages add to, are never a script's, even on a policy that has none yet.
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/clear", clear))
+
+def clear(context):
+    policy = context.entities(kind = "policy")[0]
+    context.value(policy["id"], "findings", None)
+"#,
+    );
+    assert_eq!(failed.line, Some(9), "{}", failed.message);
+    assert!(failed.message.contains("\"findings\""), "{}", failed.message);
+    // A script's own value stays its own through the later stages.
+    let extraction = scripted(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/first", first))
+    return pipeline.after(tetragon.WORKLOADS, stage("acme/second", second))
+
+def first(context):
+    for policy in context.entities(kind = "policy"):
+        context.value(policy["id"], "reviewed", False)
+
+def second(context):
+    for policy in context.entities(kind = "policy"):
+        context.value(policy["id"], "reviewed", True)
+"#,
+    )
+    .0
+    .unwrap();
+    assert!(
+        items(&extraction, "entities", "policy")
+            .iter()
+            .all(|policy| policy["data"]["reviewed"] == true)
+    );
+}
+
+#[test]
 fn a_script_runs_helm_or_kustomize_only_as_the_definition_s_inputs_say() {
     let (result, _) = scripted(
         "load('@projections/tetragon', 'tetragon')\n\ndef pipeline(options, inputs):\n    return tetragon.defaults(options).replace(tetragon.SOURCES, tetragon.sources(helm = {'chart': 'charts/tetragon'}))\n",

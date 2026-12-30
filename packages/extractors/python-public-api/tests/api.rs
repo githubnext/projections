@@ -465,6 +465,26 @@ fn marking_program(file: &Path, marker: &Path) {
 
 #[cfg(unix)]
 #[test]
+fn an_absolute_interpreter_that_cannot_run_is_refused_as_such() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    // Outside the repository's root, but not executable.
+    let file = root.with_extension("python");
+    fs::write(&file, "").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    let error = format!("{:#}", extract(&root, json!({"python": file})).unwrap_err());
+    assert!(error.contains("isn't a program that can run here"), "{error}");
+    assert!(!error.contains("inside the repository"), "{error}");
+    fs::remove_file(&file).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
 fn an_absolute_interpreter_in_the_repository_is_refused_in_any_case_that_names_it() {
     let root = scratch();
     fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();

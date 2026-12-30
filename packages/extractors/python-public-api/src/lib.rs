@@ -137,7 +137,8 @@ fn approve_interpreter(cx: &Context) -> Result<()> {
     if programs::admissible(file, &excluded) {
         return Ok(());
     }
-    let why = if file.is_file() {
+    // Admissible with nothing excluded, it fails only for being in the repository; otherwise it can't run at all.
+    let why = if programs::admissible(file, &[]) {
         format!("{named} is inside the repository, which controls what it runs; name an interpreter outside it in inputs.python")
     } else {
         format!("{named} isn't a program that can run here; name an interpreter on PATH or by its absolute path")

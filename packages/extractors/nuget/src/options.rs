@@ -109,10 +109,18 @@ pub(crate) fn check_assets_paths(paths: &[String]) -> Result<()> {
     Ok(())
 }
 
-/// That `projects` are what `inputs.projects` must be: at least one project file, each a nonempty string without NULs.
+/// That `projects` are what `inputs.projects` must be: at least one project file, each a nonempty string without NULs,
+/// relative to the project.
 pub(crate) fn check_projects(projects: &[String]) -> Result<()> {
     for project in projects {
         text(&json!(project), "inputs.projects").map_err(|error| failing(PROJECTS, None, error))?;
+        if rooted(project) {
+            return Err(failing(
+                PROJECTS,
+                None,
+                anyhow!("inputs.projects names files relative to the project, not {project}"),
+            ));
+        }
     }
     if projects.is_empty() {
         return Err(failing(

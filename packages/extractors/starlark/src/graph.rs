@@ -51,8 +51,6 @@ pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
 /// What [`DrawnValues`] keeps.
 #[derive(Default)]
 struct Recorded {
-    /// The names in each entity's `data`, by the entity's ID.
-    names: BTreeMap<String, BTreeSet<String>>,
     /// Each entity's kind, by its ID.
     kinds: BTreeMap<String, String>,
     /// The names in the `data` of any entity of a kind, by the kind.
@@ -70,35 +68,28 @@ impl DrawnValues {
         for entity in entities {
             let Some(id) = entity["id"].as_str() else { continue };
             let kind = entity["kind"].as_str().unwrap_or_default().to_owned();
-            let names: BTreeSet<String> = entity["data"]
-                .as_object()
-                .map(|data| data.keys().cloned().collect())
-                .unwrap_or_default();
-            drawn.by_kind.entry(kind.clone()).or_default().extend(names.iter().cloned());
+            let names = entity["data"].as_object().into_iter().flat_map(|data| data.keys().cloned());
+            drawn.by_kind.entry(kind.clone()).or_default().extend(names);
             drawn.kinds.insert(id.to_owned(), kind);
-            drawn.names.insert(id.to_owned(), names);
         }
         *recorded = Some(drawn);
     }
 
     /// Whether the drawing stage drew the entity `id`, even if a script has since removed it.
     fn drew(&self, id: &str) -> bool {
-        self.0.borrow().as_ref().is_some_and(|recorded| recorded.names.contains_key(id))
+        self.0.borrow().as_ref().is_some_and(|recorded| recorded.kinds.contains_key(id))
     }
 
-    /// Whether the value `name` of the entity `id` is the drawing stage's: it wrote it there, or on another entity of
-    /// that kind it drew.
+    /// Whether the value `name` of the entity `id` is the drawing stage's: it wrote it on an entity of that kind it drew,
+    /// this one or another.
     fn holds(&self, id: &str, name: &str) -> bool {
         let recorded = self.0.borrow();
         let Some(recorded) = recorded.as_ref() else { return false };
-        let kind_has = || {
-            recorded
-                .kinds
-                .get(id)
-                .and_then(|kind| recorded.by_kind.get(kind))
-                .is_some_and(|names| names.contains(name))
-        };
-        recorded.names.get(id).is_some_and(|names| names.contains(name)) || kind_has()
+        recorded
+            .kinds
+            .get(id)
+            .and_then(|kind| recorded.by_kind.get(kind))
+            .is_some_and(|names| names.contains(name))
     }
 }
 

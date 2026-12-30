@@ -181,7 +181,7 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
 }
 
 #[test]

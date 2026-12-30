@@ -49,6 +49,8 @@ const RULES: GraphRules = GraphRules {
     drawn_by: STAGE_GRAPH,
     drawn_from: "the files",
     drawn_values: &DRAWN,
+    // Addresses, which have no namespace of their own: what a script adds is checked against the IDs drawn here.
+    drawn_ids: &[],
 };
 
 /// The values of an entity the graph stage writes from what the files declare.

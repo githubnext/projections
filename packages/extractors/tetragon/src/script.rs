@@ -112,6 +112,17 @@ const RULES: GraphRules = GraphRules {
         "persistentEnforcement",
         "policyCrds",
     ],
+    drawn_ids: &[
+        "policy:",
+        "probe:",
+        "selector:",
+        "hook:",
+        "subject:",
+        "binary:",
+        "agent:",
+        "kernel:",
+        "workload:",
+    ],
 };
 
 /// The extraction `script` composes, of the policies the definition selects at the revision `cx` examines: as

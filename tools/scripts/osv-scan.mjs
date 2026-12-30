@@ -14,6 +14,8 @@ import {fileURLToPath} from 'node:url'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const api = 'https://api.osv.dev/v1'
 const batchSize = 1000
+// How much of `git ls-files -z` to read: the file list of a large tree outgrows Node's 1 MiB default for execFileSync.
+const maxFileListBytes = 64 * 1024 * 1024
 
 /** Registry packages in an npm v2/v3 lockfile; workspace links and the root aren't published packages. */
 export function npmPackages(lock) {
@@ -34,6 +36,18 @@ export function cratePackages(text) {
     if (field('source')?.startsWith('registry+')) found.push({ecosystem: 'crates.io', name: field('name'), version: field('version')})
   }
   return found
+}
+
+/**
+ * A crate vendored under packages/vendor, as the crates.io package it was copied from: its manifest's `[package]` name
+ * and version. Cargo.lock records a vendored crate as a path dependency, with no registry source, so cratePackages
+ * leaves it out.
+ */
+export function vendoredCrate(text) {
+  const table = /^\[package\]$(?<body>[\s\S]*?)(?=^\[|(?![\s\S]))/mu.exec(text)?.groups?.body ?? ''
+  const field = name => new RegExp(`^${name} = "([^"]*)"$`, 'm').exec(table)?.[1]
+  const [name, version] = [field('name'), field('version')]
+  return name && version ? [{ecosystem: 'crates.io', name, version}] : []
 }
 
 /** NuGet packages in a packages.lock.json, for every target framework; project references aren't published packages. */
@@ -124,6 +138,7 @@ export const readers = [
   {match: /(?:^|\/)go\.mod$/u, read: goPackages},
   {match: /(?:^|\/)requirements[^/]*\.txt$/u, read: requirementsPackages},
   {match: /(?:^|\/)(?:uv|poetry)\.lock$/u, read: pythonLockPackages},
+  {match: /^packages\/vendor\/[^/]+\/Cargo\.toml$/u, read: vendoredCrate},
 ]
 const testData = /(?:^|\/)(?:fixtures|testdata)\//u
 
@@ -171,7 +186,9 @@ async function summary(id) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const allowed = new Set(process.argv.flatMap((argument, index, argv) => (argv[index - 1] === '--allow' ? [argument] : [])))
-  const tracked = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8'}).split('\0').filter(Boolean)
+  const tracked = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8', maxBuffer: maxFileListBytes})
+    .split('\0')
+    .filter(Boolean)
   const files = scanned(tracked)
   const found = [
     ...npmPackages(JSON.parse(await readFile(`${root}package-lock.json`, 'utf8'))),

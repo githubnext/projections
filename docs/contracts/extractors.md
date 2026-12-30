@@ -1,8 +1,8 @@
 # Extractor request and execution
 
-Every extractor runs as a standalone process: it reads one JSON request from
-stdin, writes one JSON extraction to stdout, and sends any diagnostics to
-stderr.
+Every extractor is a process of its own: it reads one JSON request on stdin,
+[publishes](extractor-result.md) one JSON extraction, and logs to stderr.
+Repository URLs are inert: nothing fetches, opens or links them.
 
 ```json
 {
@@ -54,16 +54,18 @@ revision (see [why](../design/local-execution.md)):
 
 Extractors read the examined revision from `repository.root`—or, when using the
 SDK, through the context (`files`, `entry`, `read_source`), which handles every
-mode transparently. **An extractor must behave correctly in place.** In
-`in-place` mode, `root` is the user's live checkout and may contain ignored
-files (installed dependencies, build artifacts, editor files) that are not part
-of the revision. In a workspace or temporary copy, the environment's
-[prepare steps](../runner/environments.md) may also have installed dependencies
-and generated files under `root` before the extractor ran. List the revision's
-files through the SDK or the helpers' `request.files()`, which read
-`repository.files` (below) and handle every mode. Otherwise, read the list that
-`repository.files.file` names; only for a request without one, list them the way
-Git does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
+mode transparently. Read files only through the SDK's reader, which refuses a
+path through a link ([keep an extractor safe](../guides/extractor-safety.md)).
+**An extractor must behave correctly in place.** In `in-place` mode, `root` is
+the user's live checkout and may contain ignored files (installed dependencies,
+build artifacts, editor files) that are not part of the revision. In a workspace
+or temporary copy, the environment's [prepare steps](../runner/environments.md)
+may also have installed dependencies and generated files under `root` before the
+extractor ran. List the revision's files through the SDK or the helpers'
+`request.files()`, which read `repository.files` (below) and handle every mode.
+Otherwise, read the list that `repository.files.file` names; only for a request
+without one, list them the way Git does
+(`git ls-files --cached --others --exclude-standard`) in `in-place` and
 `workspace` mode, and walk `root` in `materialized` mode, whose copy has no
 `.git`. Never write into `root` except to ignored scratch or build directories.
 
@@ -96,7 +98,7 @@ always includes `project`; if absent, treat it as the repository root.
 
 Submodules and other special Git entries are omitted from examined revisions,
 matching `git archive`, and the runner logs any skipped paths in the saved
-extraction's `limitations`.
+extraction's `limitations`. For links, see [`linkFree`](../runner/link-free.md).
 
 `repository.buildOutputs` lists, repository-relative, the files under `root`
 that the definition's
@@ -139,11 +141,14 @@ it as read-only: extractors must not write to it. Container isolation and
 A built-in extractor that only reads files through the SDK declares
 `access: files` in its descriptor. The runner can then serve it directly from
 Git objects, where `Context::root` is unavailable (calling it panics and names
-the extractor). All other extractors use `access: checkout`. A custom
-extractor's definition can declare `extractor.access: "files"` too: it then runs
-in place or in a temporary copy of another commit, never in a workspace, and
-nothing prepares it, so `repository.checkout` is absent. The copy still links
-the user's installed packages for the extractor's own imports.
+the extractor). The TypeScript, Python and Go SDKs read such a commit too:
+`request.files()` lists its tree, and their file reads (`request.readText()`,
+`request.read_text()`, `Request.ReadText`) read its blobs. All other extractors
+use `access: checkout`. A custom extractor's definition can declare
+`extractor.access: "files"` too: it then runs in place or in a temporary copy of
+another commit, never in a workspace, and nothing prepares it, so
+`repository.checkout` is absent. The copy still links the user's installed
+packages for the extractor's own imports.
 
 **Breaking changes in v0** (before any public deployment): `repository.mode` is
 now required; `repository.root` is omitted in `git-objects` mode; the working
@@ -212,15 +217,9 @@ error messages, enforced by `packages/schemas/fixtures/sdk/protocol.json`. The
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md), a Go module an
 extractor depends on rather than one the runner injects, runs the same cases.
 
-When a command starts with the bare program name `python3` or `python`, the
-runner resolves this machine's Python 3 regardless of how the launcher is named:
-it tries the name as written, then the other name, and finally the Windows
-`py -3` launcher, running the first one that reports Python 3. That way
-`["python3", "extract.py"]` works on macOS, Linux, and Windows machines that
-only have `python` or `py`, while skipping a `python` that points to Python 2.
-Any other program—including an explicit path like `.venv/bin/python`—runs as
-written, and commands inside a container (`--isolation container`) always run as
-written.
+How the runner finds a command's program, a bare `python3` or `python` and any
+other name with or without `--trust` included, is in
+[how the runner finds a command's program](../runner/program-search.md).
 
 Extractors may spawn child tools such as a language compiler. Those children
 remain under the extractor's supervision—a single process group on Unix or a Job
@@ -232,27 +231,26 @@ forward any diagnostic output you want surfaced to the extractor's stderr.
 
 The runner executes argv directly without a shell, and historical extractions
 always run against the exact selected Git revision. The default timeout is 30
-seconds (up to a maximum of an hour, 3600000 ms). Stdout, the extraction, is
-capped at 64 MiB and the extraction at 50,000 entities by default; a definition
-raises them with `execution.maxOutputBytes` (up to 128 MiB) and
-`execution.maxEntities` (up to 250,000), and an extraction over either fails
-with an error naming the setting and the value it needs. A tool run through an
-SDK's tool runner (an argument list, never a shell) is held to the same
-`execution.maxOutputBytes` on its stdout, and one over it fails with that
-advice. Stderr is never a failure, however long: the runner keeps its last 1 MiB
-for diagnostics and writes all of it to a log in the per-user cache (`logs/`,
-which keeps the latest 32 logs, none older than 14 days), which the error names.
-On timeout, cancellation, missing tools, invalid output, or partial extraction,
-fail explicitly with a nonzero exit status and a clear message on stderr—never
-recover by emitting a valid-looking empty extraction.
+seconds (up to a maximum of an hour, 3600000 ms). The extraction is capped at 64
+MiB and 50,000 entities by default; a definition raises them with
+`execution.maxOutputBytes` (up to 128 MiB) and `execution.maxEntities` (up to
+250,000), and an extraction over either fails with an error naming the setting
+and the value it needs. A tool run through an SDK's tool runner (an argument
+list, never a shell) is held to the same `execution.maxOutputBytes` on its
+stdout, and one over it fails with that advice. Stderr is never a failure,
+however long: the runner keeps its last 1 MiB for diagnostics and writes all of
+it to a log in the per-user cache (`logs/`, which keeps the latest 32 logs, none
+older than 14 days), which the error names. On timeout, cancellation, missing
+tools, invalid output, or partial extraction, fail explicitly with a nonzero
+exit status and a clear message on stderr—never recover by emitting a
+valid-looking empty extraction.
 
 ## Failures and warnings
 
 An extractor knows which of its tool's diagnostics is the failure; TypeScript,
 Roslyn and Go each nest or repeat theirs differently. So rather than leave the
 runner to pick a line of stderr, an extractor that understood why it failed
-reports it: it writes one failure report to stdout, where nothing else is
-written when it fails, and exits nonzero.
+reports it: it publishes a failure report instead, and exits nonzero.
 
 ```json
 {"protocolVersion": 0,
@@ -295,26 +293,9 @@ workspace strategy that can hold the commit.
 
 ### The failure's log
 
-Outside CI (no `GITHUB_ACTIONS=true`, and no `CI` set to anything but `0` or
-`false`), the CLI writes each failed extraction's whole error to a file of its
-own, and the failure, shared or in the CLI's own report, names it from `~`: how
-the run's log says the failure, then everything the extractor wrote to stderr as
-the runner kept it (its last 1 MiB), with the credentials of URLs removed, as
-the run's log has them. If the extractor wrote nothing to stderr, the file says
-so. The files are in the per-user cache's `logs/` directory
-(`~/Library/Caches/projections/logs/` on macOS,
-`$XDG_CACHE_HOME/projections/logs/`, by default `~/.cache/projections/logs/`, on
-Linux, and `%LOCALAPPDATA%\projections\logs\` on Windows, or under
-`PROJECTIONS_CACHE_DIR`), named by when the extraction started, the projection
-and the extractor (`2026-12-20T10-49-59Z-api-typescript-public-api.log`). Only
-you can read them (the directory is mode 700 and each file 600 on Unix), and the
-directory keeps the latest 32 logs and none older than 14 days. Nothing is sent
-anywhere. If the file can't be written, the failure names the run's log instead,
-and the extraction fails as it would have anyway. A built-in that cuts a tool's
-output says where all of it is:
-`[34 more lines of output omitted; the whole error is in the run's log]`. It
-writes all the tool said to stderr too, so locally that's in the file the
-failure names.
+Outside CI, the CLI writes each failed extraction's whole error to a file only
+you can read, and the failure names it: see
+[the failure's log](extractor-failure-log.md).
 
 An extractor that doesn't report one is said, where others read it, by how it
 exited (`python3 exited with exit status: 1`), with a note that it didn't report
@@ -339,11 +320,11 @@ takes them off before it reads the extraction and records each among the saved
 extraction's limitations (`The extractor warned: …`). The SDKs do all of this:
 `warn()` and `fail()` in TypeScript and Python (`fail()` writes the report and
 exits), `Context::warn` and `fail` in Rust and `Request.Warn` and `Fail` in Go
-(returned as the error, which `main`/`Main` writes as the report). Limitations
-are shared wherever the extraction is, so a warning's message is the extractor's
-own words: it says where the problem is with `path`, `line` and `code`, and
-never quotes the sources or a tool's output, which can hold a credential. Those
-belong on stderr, the run's log.
+(returned as the error, which `run`/`Run` writes as the report). Limitations are
+shared wherever the extraction is, so a warning's message is the extractor's own
+words: it says where the problem is with `path`, `line` and `code`, and never
+quotes the sources or a tool's output, which can hold a credential. Those belong
+on stderr, the run's log.
 
 The protocol reserves the top-level names `failure` and `warnings` in what an
 extractor writes: neither is a field of an extraction in any schema, and the
@@ -378,21 +359,22 @@ compares an absent base with a present head and shows it as added.
 
 The helpers do this for you. Check each anchor of the subject, a path or glob
 that names it, with each SDK's subject check (Rust's `subject_exists` and
-`subject_matches`; see [SDK consistency](#sdk-consistency) for the others),
-which records a missing anchor in `missingInputs`. At the end, the extraction is
-`absent` when no anchor checked exists and `present` otherwise. An extractor
-that finds none of its subject but still returns items fails with a message
-naming the anchors. A path, or a glob without a wildcard, outside the
-definition's declared scope is an error, not a missing anchor, since the
-revision's files there aren't listed. An anchor a scope glob holds
-(`repository.declaredScope`) is absent at a revision without it. An anchor
-exists when the revision's listing (`repository.files`, with
-`repository.buildOutputs`) holds it, never because a prepare step left it on
-disk. A glob with a wildcard is matched within the scope's listing. Check
-auxiliary inputs, whose absence leaves the subject in place, with Rust's
-`input_exists` instead; they never affect `presence`. An extractor that checks
-no anchor reports no `presence` unless it sets it itself, and hosts read an
-unreported presence as unknown.
+`subject_matches`; see [SDK consistency](#sdk-consistency) for the others). The
+extraction is `absent`, with the anchors it lacks in `missingInputs`, when none
+checked exists or the extractor reports `presence: "absent"`. Otherwise it's
+`present`, and anchors checked beside one that exists (a fallback, say) aren't
+missing: record a declared file lacking beside others as an auxiliary input
+(Rust's `missing_input`). An extractor that finds no subject but returns items
+fails, naming the anchors. A path, or a glob without a wildcard, outside the
+declared scope is an error, not a missing anchor: its files aren't listed. An
+anchor a scope glob holds (`repository.declaredScope`) is absent at a revision
+without it, as is the directory a glob ending in `/**`, `/*` or `/**/*` names
+before that ending (`notes/**` holds `notes`, not `notesx`). An anchor exists
+when the revision's listing (`repository.files` and `repository.buildOutputs`)
+holds it, not because a prepare step left it on disk; a wildcard glob is matched
+within the scope's listing. Check auxiliary inputs, which leave the subject in
+place, with Rust's `input_exists`: they never affect `presence`. With no anchor
+checked, `presence` is unreported unless set: hosts read it as unknown.
 
 ## SDK consistency
 
@@ -411,59 +393,65 @@ the SDK contract's shared messages, and every SDK runs the same cases
 those an extractor gives, as one set in byte order, and leaves a `missingInputs`
 that isn't an array of strings for the runner to report.
 
-Swift has no extractor SDK yet. Its `projections init` starter speaks the
-protocol directly: it decodes the request and encodes the extraction with
-Foundation, and lists the revision's files as `Request.files()` does.
+Swift's is the SwiftPM package `projections-swift`, with the library
+`ProjectionsExtractor` (`packages/extractors/sdk-swift`). Its
+`projections init --language swift` starter is a SwiftPM package that depends on
+it: on the copy the CLI bundles, which the runner names in
+`PROJECTIONS_SWIFT_SDK`, until the SDK's mirror repository publishes it
+([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
 
 Each shared concept has a name in every SDK. A `—` cell is a deliberate gap and
 says why. This table is also the checklist for a new SDK, and
 `packages/cli/test/extractor-sdks.test.mjs` fails when an SDK doesn't declare a
 name the table gives it, a cell is empty, or an SDK column has no sources to
-check. It is generated, with each SDK's shared constants and messages, from the
-SDK contract
+check. `tools/sdkgen` generates it, with each SDK's shared constants and
+messages, from the SDK contract
 ([`contract.json`](../../packages/schemas/fixtures/sdk/contract.json), written
-from `packages/schemas/src/sdk.ts`) by `tools/sdkgen`, so edit the contract
-rather than the table:
+from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 
 <!-- generated: sdk-concepts -->
 <!-- prettier-ignore -->
-| Concept | TypeScript | Python | Rust | Go | C# | Java |
-|---|---|---|---|---|---|---|
-| Read the request | `readRequest()`, `request` | `read_request()`, `request` | `Context::read` | `ReadRequest` | `Request.ReadStdin()`, `Request.Read()` | `Request.readStdin()`, `Request.read()` |
-| The project's directory | `Request.root` | `Request.root` | `Context::root` | `Request.Root` | `Request.Root` | `Request.root()` |
-| The repository's root | `Request.repositoryRoot` | `Request.repository_root` | `Context::repository_root` | `Request.RepositoryRoot` | `Request.RepositoryRoot` | `Request.repositoryRoot()` |
-| The project | `Request.project` | `Request.project` | `Context::project` | `Request.Project` | `Request.Project` | `Request.project()` |
-| The revision's files | `Request.files()` | `Request.files()` | `Context::files` | `Request.Files` | `Request.Files()` | `Request.files()` |
-| The definition | `Request.definition` | `Request.definition` | `Context::definition` | `Request.Definition` | `Request.Definition` | `Request.definition()` |
-| Its inputs | `Request.inputs` | `Request.inputs` | `input` | `Request.Inputs`, `Request.DecodeInputs` | `Request.Inputs` | `Request.inputs()` |
-| Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` | `Request.Checkout` | `Request.checkout()` |
-| The extractor's cache | `Request.cacheDirectory` | `Request.cache_directory` | `Context::cache_directory` | `Request.CacheDirectory` | `Request.CacheDirectory` | `Request.cacheDirectory()` |
-| Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` | `Request.Trusted` | `Request.trusted()` |
-| Run a tool, with a purpose | `Request.run()` | `Request.run()` | `Context::tool`, `ToolCommand` | `Request.Run` | `Request.Run()` | `Request.run()`, `ToolCommand` |
-| A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` | `Request.subjectExists()` |
-| A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` | `Request.subjectMatches()` |
-| Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` | `Request.finish()` |
-| The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` | `Request.finish()` |
-| Write it, once | `result()` | `result()` | `main` | `Result`, `Write` | `Request.Write()` | `Request.write()` |
-| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `main`, `serve` | `Main` | `Extractor.Main()`, `Extractor.MainAsync()` | `Extractor.main()`, `Extractor.run()` |
-| The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` | `PROTOCOL_VERSION` |
-| The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` | `DEFAULT_SCHEMA` |
-| A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` |
-| Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` | `Basis.digest()` |
-| The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` | `Generations.read()` |
-| Reuse or generate a value | `Generations.generate` | `Generations.generate` | `Generations::generate` | `Generate` | `Generations.Generate()` | `Generations.generate()` |
-| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` | `CanonicalJson.write()` |
-| The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` |
-| Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` | `Pipeline` |
-| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` |
-| Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` |
-| A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
-| The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` |
-| Report a failure | `fail()` | `fail()` | `fail` | `Fail` | `Extractor.Fail()` | `Extractor.fail()` |
-| The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` | `ExtractorFailedException` | `ExtractorFailedException` |
-| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` |
-| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` | `Tokens.Estimate()` | `Tokens.estimate()` |
-| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` | `Tokens.Estimators` | `Tokens.ESTIMATORS` |
+| Concept | TypeScript | Python | Rust | Go | C# | Java | Swift | Elixir | PHP | Ruby |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Read the request | `readRequest()`, `request` | `read_request()`, `request` | `Context::read` | `ReadRequest` | `Request.ReadStdin()`, `Request.Read()` | `Request.readStdin()`, `Request.read()` | `Request.readStandardInput()` | `Request.read_stdin!()`, `Request.read!()` | `Request::readStdin()`, `Request::read()` | `Request.read`, `Request.parse` |
+| The project's directory | `Request.root` | `Request.root` | `Context::root` | `Request.Root` | `Request.Root` | `Request.root()` | `Request.root` | `Request.root()` | `Request::root()` | `Request#root` |
+| The repository's root | `Request.repositoryRoot` | `Request.repository_root` | `Context::repository_root` | `Request.RepositoryRoot` | `Request.RepositoryRoot` | `Request.repositoryRoot()` | `Request.repositoryRoot` | `Request.repository_root()` | `Request::repositoryRoot()` | `Request#repository_root` |
+| The project | `Request.project` | `Request.project` | `Context::project` | `Request.Project` | `Request.Project` | `Request.project()` | `Request.project` | `Request.project()` | `Request::project()` | `Request#project` |
+| The revision's files | `Request.files()` | `Request.files()` | `Context::files` | `Request.Files` | `Request.Files()` | `Request.files()` | `Request.files()` | `Request.files()` | `Request::files()` | `Request#files` |
+| The definition | `Request.definition` | `Request.definition` | `Context::definition` | `Request.Definition` | `Request.Definition` | `Request.definition()` | `Request.definition` | `Request.definition()` | `Request::definition()` | `Request#definition` |
+| Its inputs | `Request.inputs` | `Request.inputs` | `input` | `Request.Inputs`, `Request.DecodeInputs` | `Request.Inputs` | `Request.inputs()` | `Request.inputs` | `Request.inputs()` | `Request::inputs()` | `Request#inputs` |
+| Installed dependencies | `Request.checkout` | `Request.checkout` | `Context::checkout` | `Request.Checkout` | `Request.Checkout` | `Request.checkout()` | `Request.checkout` | `Request.checkout()` | `Request::checkout()` | `Request#checkout` |
+| The extractor's cache | `Request.cacheDirectory` | `Request.cache_directory` | `Context::cache_directory` | `Request.CacheDirectory` | `Request.CacheDirectory` | `Request.cacheDirectory()` | `Request.cacheDirectory` | `Request.cache_directory()` | `Request::cacheDirectory()` | `Request#cache_directory` |
+| Trust | `Request.trusted` | `Request.trusted` | `Context::trusted` | `Request.Trusted` | `Request.Trusted` | `Request.trusted()` | `Request.trusted` | `Request.trusted?()` | `Request::trusted()` | `Request#trusted?` |
+| Run a tool, with a purpose | `Request.run()` | `Request.run()` | `Context::tool`, `ToolCommand` | `Request.Run` | `Request.Run()` | `Request.run()`, `ToolCommand` | `Request.run()`, `ToolCommand` | `Request.run()` | `Request::run()` | `Request#run` |
+| A subject anchor, a path | `Request.subjectExists()` | `Request.subject_exists()` | `Context::subject_exists` | `Request.SubjectExists` | `Request.SubjectExists()` | `Request.subjectExists()` | `Request.subjectExists()` | `Request.subject_exists?()` | `Request::subjectExists()` | `Request#subject_exists?` |
+| A subject anchor, a glob | `Request.subjectMatches()` | `Request.subject_matches()` | `Context::subject_matches` | `Request.SubjectMatches` | `Request.SubjectMatches()` | `Request.subjectMatches()` | `Request.subjectMatches()` | `Request.subject_matches?()` | `Request::subjectMatches()` | `Request#subject_matches?` |
+| Report the subject's presence | `extraction()` | `extraction()` | `Context::finish` | `Request.Finish` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` | `Request#finish` |
+| The extraction, checked and sorted | `extraction()` | `extraction()` | `extraction`, `normalize_extraction` | `Extraction`, `Normalize` | `Request.Finish()` | `Request.finish()` | `Request.finish()` | `Request.finish()` | `Request::finish()` | `Request#finish`, `Projections.normalize` |
+| Write it, once | `result()` | `result()` | `run` | `Result`, `Write` | `Request.Write()` | `Request.write()` | `Extractor.run()` | `Request.write()` | `Request::write()` | `Request#write` |
+| Run the extractor process | — a script reads `request` and calls `result()` | — a script reads `request` and calls `result()` | `run`, `serve` | `Run` | `Extractor.Run()`, `Extractor.RunAsync()` | `Extractor.run()` | `Extractor.run()` | `Extractor.run()` | `Extractor::run()` | `Projections.run` |
+| The protocol's version | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` | `ProtocolVersion` | `ProtocolVersion` | `PROTOCOL_VERSION` | `protocolVersion` | `Contract.protocol_version()` | `PROTOCOL_VERSION` | `PROTOCOL_VERSION` |
+| The default schema | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` | `DefaultSchema` | `DefaultSchema` | `DEFAULT_SCHEMA` | `defaultSchema` | `Contract.default_schema()` | `DEFAULT_SCHEMA` | `DEFAULT_SCHEMA` |
+| A presentation declaration | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Presentation` | `Schema::Presentation` |
+| A generated value's basis | `basis()` | `basis()` | `Basis` | `NewBasis` | `Basis.Of()` | `Basis.of()` | `Basis` | `Basis.new()` | `Basis::of()` | `Projections.basis` |
+| Its digest | `basisDigest()` | `basis_digest()` | `basis_digest` | `BasisDigest` | `Basis.Digest()` | `Basis.digest()` | `Basis.digest` | `Basis.digest()` | `Basis::digest()` | `Projections.basis_digest` |
+| The generation store | `generations()` | `generations()` | `Context::generations` | `LoadGenerations` | `Generations.Read()` | `Generations.read()` | `Generations.read()` | `Generations.read()` | `Generations::read()` | `Generations.read` |
+| Reuse or generate a value | `Generations.generate` | `Generations.generate` | `Generations::generate` | `Generate` | `Generations.Generate()` | `Generations.generate()` | `Generations.generate()` | `Generations.generate()` | `Generations::generate()` | `Generations#generate` |
+| Canonical JSON | `canonicalJson()` | `canonical_json()` | `canonical_json` | `CanonicalJSON` | `CanonicalJson.Write()` | `CanonicalJson.write()` | `JSONValue.canonicalJSON` | `CanonicalJSON.encode!()` | `CanonicalJson::encode()` | `Projections.canonical_json` |
+| The basis limits | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MaxBasisParts`, `MaxBasisPartBytes` | `MaxBasisParts`, `MaxBasisPartBytes` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `maxBasisParts`, `maxBasisPartBytes` | `Contract.max_basis_parts()`, `Contract.max_basis_part_bytes()` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` | `MAX_BASIS_PARTS`, `MAX_BASIS_PART_BYTES` |
+| Write a declaration's written form | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` |
+| A written form's text | `writtenText()` | `written_text()` | `written_text` | `WrittenText` | `Written.Text()` | `Written.text()` | `Written.text()` | `Written.text()` | `Written::text()` | `Written.text` |
+| Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` |
+| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation::compose()` | `Testing.compose` |
+| Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` | `Request.warn()` | `Request.warn()` | `Request::warn()` | `Request#warn` |
+| A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
+| The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` | `maxWarnings` | `Contract.max_warnings()` | `MAX_WARNINGS` | `MAX_WARNINGS` |
+| Write to the run's log | `log()` | `log()` | — `eprintln!` writes to stderr, the run's log | `Log` | `Extractor.Log()` | `Extractor.log()` | `Extractor.log()` | `Extractor.log()` | `Extractor::log()` | `Projections.log` |
+| Report a failure | `fail()` | `fail()` | `fail` | `Fail` | `Extractor.Fail()` | `Extractor.fail()` | `Extractor.fail()` | `Extractor.fail()` | `Extractor::fail()` | `Projections.fail` |
+| The failure, as an error | — `fail()` writes it and exits | — `fail()` writes it and exits | `Failed` | `Failed` | `ExtractorFailedException` | `ExtractorFailedException` | `ExtractorFailure` | `ExtractorFailedError` | `ExtractorFailedException` | `ExtractorFailedError` |
+| Estimate tokens, with the definition's estimator | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Context::estimate_tokens` | `Request.EstimateTokens` | `Request.EstimateTokens()` | `Request.estimateTokens()` | `Request.estimateTokens()` | `Request.estimate_tokens()` | `Request::estimateTokens()` | `Request#estimate_tokens` |
+| Estimate tokens, with a named estimator | `estimateTokens()` | `estimate_tokens()` | `estimate_tokens` | `EstimateTokens` | `Tokens.Estimate()` | `Tokens.estimate()` | `Tokens.estimate()` | `Tokens.estimate()` | `Tokens::estimate()` | `Projections.estimate_tokens` |
+| The token estimator versions | `TOKEN_ESTIMATORS` | `TOKEN_ESTIMATORS` | `token_estimators` | `TokenEstimators` | `Tokens.Estimators` | `Tokens.ESTIMATORS` | `Tokens.estimators` | `Tokens.estimators()` | `Tokens::estimators()` | `TOKEN_ESTIMATORS` |
 
 <!-- end generated: sdk-concepts -->
 
@@ -475,15 +463,15 @@ Where a name differs beyond case, the language requires it. In Go, `NewBasis`,
 `fail()` exits. `Generate` is a function because Go methods can't take type
 parameters. `Request.Finish` (Rust's `Context::finish`) is a separate step
 because Go keeps the subject checks on the request rather than in package state;
-`Main` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
-`Extractor.Main`); its `Extractor.Fail` returns the `ExtractorFailedException`
-an extractor throws. Java follows C#, with its accessors as methods
-(`Request.root()`) and `Extractor.run`, which runs an extractor without ending
-the process, as a test does. A new SDK adds a column to the contract, a file to
-`.sdks/` and a conformance driver. Rust's token helpers are the reference
-estimator's own ([`projections-tokens`](../../packages/tokens/README.md)); the
-others port it, with every version's weight table, and must give its answers
-exactly.
+`Run` applies it. C# follows Go's split (`Request.Finish`, `Request.Write`,
+`Extractor.Run`); its `Extractor.Fail` returns the `ExtractorFailedException` an
+extractor throws. Java follows C#, with its accessors as methods
+(`Request.root()`) and an `Extractor.run` overload given streams, which runs an
+extractor without ending the process, as a test does. A new SDK adds a column to
+the contract, a file to `.sdks/` and a conformance driver. Rust's token helpers
+are the reference estimator's own
+([`projections-tokens`](../../packages/tokens/README.md)); the others port it,
+with every version's weight table, and must give its answers exactly.
 
 ## Conformance
 
@@ -496,11 +484,11 @@ lists both):
 <!-- prettier-ignore -->
 | Tier | Families |
 |---|---|
-| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `contract` |
+| `core` (required) | `protocol`, `scope-globs`, `round-trip`, `failures`, `result`, `contract` |
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
-| `pipeline` | `composition`, `preservation` |
+| `pipeline` | `composition`, `preservation`, `well-formed` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->
@@ -517,6 +505,16 @@ lists both):
   value it uses.
 - **`tokens`**: the token estimator's cases
   ([`token-estimates.json`](../../packages/schemas/fixtures/token-estimates.json)).
+- **`well-formed`**: an extraction the extension conformance harness reads,
+  checked for the structure every harness promises: closed fields, numbers
+  within the safe integers outside `data` and `metadata`, nesting within 50
+  levels, `missingInputs` (at most 256, then each in input order, then no two
+  the same), and `volatile` and `presentation` as arrays of objects. A case
+  expects it well formed, or the shared message for the first problem, which is
+  the one the Engine finds first. The cases are generated from the Engine's
+  reading (`packages/extractors/sdk/tests/well_formed.rs`), so they can't drift
+  from it. Schema names, vocabularies and what declarations mean are the
+  Engine's to check, so no case is about them.
 
 Each SDK declares itself in `.sdks/<language>.yaml`: its packages, its
 conformance driver, and the tiers it implements. `core` is always required, and

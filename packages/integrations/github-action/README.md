@@ -43,7 +43,10 @@ guards.
   tag such as `@v0` (when the Action runs from that tag; otherwise it fails
   rather than list releases), or `latest` (also what an Action pinned to a
   commit or branch installs) from where `releases/latest` redirects, refusing a
-  release older than the Action's own (`latestFloor`). It downloads
+  release older than the Action's own (`latestFloor`), unless the workflow sets
+  `allow-previous-release` and the Action's own release isn't published yet (its
+  `.sha256` download answers 404), when it accepts the version just before it
+  (`releaseBefore`) with a notice. It downloads
   `gh-projections-<os>-<arch>[.exe]`, its `.sha256` and its attestation bundle
   (`<asset>.sigstore.json`, which the release workflow attaches) from that
   release with `curl` (`--disable` first, so no `.curlrc` adds a credential; it
@@ -93,10 +96,10 @@ guards.
 - `src/snapshot.mjs`: With `snapshots`, renders each listed projection from the
   collected documents with `projections snapshot --from` (no extractor runs
   again; no token in its environment): the projected commit's extractions, light
-  and dark from one layout (`--theme light,dark`), into `<id>.<theme>.png` plus
-  a `snapshots.json` index, each capped at `max-width` CSS pixels when it is set
-  (`--max-width`, `src/max-width.mjs`; empty passes nothing, so the image hugs
-  its content). Failures are warnings.
+  and dark from one layout (`--color-mode light,dark`), into `<id>.<theme>.png`
+  plus a `snapshots.json` index, each capped at `max-width` CSS pixels when it
+  is set (`--max-width`, `src/max-width.mjs`; empty passes nothing, so the image
+  hugs its content). Failures are warnings.
 - `src/publish.mjs`: The publish command. Checks each snapshot is the PNG its
   `snapshots.json` lists, then commits them through the Git database API (blobs,
   tree, commit, ref; never forced, no credentials on disk): a push to the

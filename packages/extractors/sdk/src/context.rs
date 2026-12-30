@@ -180,6 +180,8 @@ impl Context {
                 Some(PathBuf::from(file))
             }
         };
+        // A tool named without a directory is found as the runner finds a program, for this run's trust.
+        let lookup = crate::process::Lookup::of(&request);
         Ok(Self {
             extractor: extractor.to_owned(),
             request,
@@ -192,7 +194,7 @@ impl Context {
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
             files: OnceLock::new(),
-            tools: Box::new(crate::process::run_invocation),
+            tools: Box::new(move |invocation| crate::process::run_invocation(invocation, &lookup)),
             helpers: Box::new(|| Ok(None)),
             comparisons: None,
             diagnostics: Mutex::default(),
@@ -215,6 +217,8 @@ impl Context {
         let text = std::str::from_utf8(&raw).context("Extractor request is not UTF-8")?;
         let request =
             parse_json(text).map_err(|error| anyhow::anyhow!(say(messages::REQUEST_NOT_JSON, &[("error", &format!("{error:#}"))])))?;
+        // Where the request asks for the document, even when it can't become a context: its failure goes there too.
+        crate::publish::remember(&request);
         Self::new(extractor, request)
     }
 
@@ -423,17 +427,25 @@ impl Context {
         Ok(self.repository_files()?.binary_search(&normalized).is_ok() || self.is_repository_dir(&normalized)?)
     }
 
-    /// `extraction` with the missing inputs recorded during the run added to
+    /// `extraction` with the missing inputs recorded during the run
+    /// ([`Context::missing_inputs`]: the subject's anchors only when none of
+    /// them exists, or when it reports `presence` as `absent` itself) added to
     /// its `missingInputs` (their union with those it gives, in byte order, as
-    /// the TypeScript, Python and Go helpers add them), and, when the extractor
-    /// checked its subject's anchors ([`Context::subject_exists`]) and doesn't
-    /// report `presence` itself, its `presence`: `absent` when none exists, else
-    /// `present`. A `missingInputs` that isn't an array of strings is left as
+    /// the TypeScript, Python, Go and .NET helpers add them), and, when the
+    /// extractor checked its subject's anchors ([`Context::subject_exists`])
+    /// and doesn't report `presence` itself, its `presence`: `absent` when none
+    /// exists, else `present`. A `missingInputs` that isn't an array of strings is left as
     /// given, for the runner to report. Fails when none exists but the extractor
-    /// returned items: an absent subject has none. [`crate::serve`] applies it
-    /// to what an extractor returns.
+    /// returned items: an absent subject has none. It is the extraction's
+    /// writer: each number past JavaScript's safe-integer range in its free-form
+    /// data, and each integer [`crate::numbers::parse`] kept, becomes an exact
+    /// number, `{"exactNumber": "9223372036854775807"}`, and a real object that
+    /// looks like one is escaped with `~` ("Exact numbers" and "Reserved forms"
+    /// in the extractions contract). [`crate::serve`] applies it to what
+    /// an extractor returns, and [`crate::testing::extract`] to what a test
+    /// extracts.
     pub fn finish(&self, mut extraction: Value) -> Result<Value> {
-        let missing = self.missing_inputs();
+        let missing = self.missing_with_anchors(extraction["presence"] == "absent");
         let Some(object) = extraction.as_object_mut() else {
             return Ok(extraction);
         };
@@ -441,6 +453,7 @@ impl Context {
             missing::add(object, missing);
         }
         self.report_presence(object)?;
+        crate::numbers::write(object);
         Ok(extraction)
     }
 

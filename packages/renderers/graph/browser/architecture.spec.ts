@@ -369,6 +369,60 @@ test('component and module names are monospace identifiers; kinds stay sans', as
   expect(families.kind).not.toBe(families.name)
 })
 
+/** `extraction` with an unchanged module more, its consumers notified by an event the extraction has. */
+function withModule(extraction: Extraction, module: string): Extraction {
+  const consumers = ['EventConsumer', 'CacheConsumer'].map(consumer => `consumer:${module}.${consumer}`)
+  return {
+    ...extraction,
+    entities: [
+      ...extraction.entities,
+      {id: `module:${module}`, kind: 'module', label: module},
+      ...consumers.map(id => ({id, kind: 'consumer', label: id.slice(id.lastIndexOf('.') + 1)})),
+    ],
+    relationships: [
+      ...extraction.relationships,
+      ...consumers.flatMap(id => [
+        {id: `contains:module:${module}->${id}`, kind: 'contains', from: `module:${module}`, to: id},
+        {id: `notifies:event:OrderPlaced->${id}`, kind: 'notifies', from: 'event:OrderPlaced', to: id},
+      ]),
+    ],
+  }
+}
+
+test("a boundary is as wide as its long heading, and its compact cards' long names wrap before they are cut", async ({page}) => {
+  // A dotted name longer than the one card its boundary holds, and modules collapsed into compact cards named for them,
+  // one a Go package path whose last segment is wider than a compact card's line.
+  const goPackage = 'storefront/internal/recommendationsearchassistantconsumers'
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before: withModule(fixture('long-module-names-before'), goPackage),
+    after: withModule(fixture('long-module-names-after'), goPackage),
+    comparisonMode: 'diff',
+  })
+  const fit = await renderer.frame.locator('svg.graph').evaluate(svg =>
+    [...svg.querySelectorAll<SVGGElement>('.pk-group-label')].map(label => {
+      const outline = svg.querySelector(`.graph-group[data-entity-id="${CSS.escape(label.dataset.labelOf ?? '')}"] .node-surface`)
+      const heading = label.querySelector(':scope > text.node-label')
+      // A heading with no boundary or text to measure is as far out as can be.
+      if (!outline || !heading) return {id: label.dataset.labelOf, overrun: Number.POSITIVE_INFINITY}
+      const overrun = heading.getBoundingClientRect().right - outline.getBoundingClientRect().right
+      return {id: label.dataset.labelOf, overrun: Math.max(0, Math.round(overrun))}
+    }),
+  )
+  expect(fit.map(({id}) => id)).toContain('module:Storefront.Plugin.Recommendations.SearchAssistant')
+  expect(fit.filter(({overrun}) => overrun > 0)).toEqual([])
+  const compact = await renderer.frame
+    .locator('.graph-node.pk-compact .node-compact-label')
+    .evaluateAll(labels => labels.map(label => [...label.querySelectorAll('tspan')].map(line => line.textContent)))
+  // Dotted and hyphenated names alike break after a separator, whole, rather than being cut on one line.
+  expect(compact).toContainEqual(['Storefront.Plugin.Widgets.', 'CustomerReviewsCarousel'])
+  expect(compact).toContainEqual(['storefront-docker-compose-', 'service-connections'])
+  // A segment wider than a line is cut with an ellipsis where its line ends, never broken inside onto the next.
+  expect(compact.find(lines => lines[0] === 'storefront/internal/')?.at(-1)).toMatch(/^recommendation\w+…$/u)
+  expect(await renderer.measure<unknown[]>('textCuts')).toEqual([])
+  expect(await renderer.measure<unknown[]>('textBreaks')).toEqual([])
+})
+
 test("a relationship crosses a boundary's outline but passes behind its heading", async ({page}) => {
   // go-request-flows's goldens: calls into the cache, store and weather packages enter through their headings.
   const renderer = await openRenderer(page, {
@@ -701,9 +755,16 @@ test('in the diff a modified card lists its changed data fields and marks the ba
   await expect(renderer.frame.locator('[data-entity-id="unit:server"] .node-field-key')).toHaveCount(0)
 })
 
-test('a large architecture collapses unchanged boundaries, and its diff opens on the changes', async ({page}) => {
+test('a large architecture collapses unchanged boundaries, and its diff asked for its changes opens on every one', async ({page}) => {
   const [before, after] = [fixture('large-architecture-before'), fixture('large-architecture-after')]
-  const renderer = await openRenderer(page, {renderer: 'architecture', before, after, comparisonMode: 'diff', height: 650})
+  const renderer = await openRenderer(page, {
+    renderer: 'architecture',
+    before,
+    after,
+    comparisonMode: 'diff',
+    height: 650,
+    focus: {on: 'changes'},
+  })
   const frame = renderer.frame
   // Unchanged boundaries are summary cards; billing, where everything changed, is open.
   const extractors = frame.locator('[data-graph-synthetic="boundary:extractors"]')
@@ -712,7 +773,8 @@ test('a large architecture collapses unchanged boundaries, and its diff opens on
   // Joined links name the boundary, not the summary card's ID.
   await expect(frame.getByRole('button', {name: /^Inspect relationship extractors → sdk/u})).toHaveCount(1)
   await expect(frame.locator('[data-entity-id="extractors/extractor-01"]')).toHaveCount(0)
-  // Collapsed into compact cards, it fits at the text floor, so the diff opens on all of it with every change in view.
+  // Collapsed into compact cards, the changes fit the view, so the diff asked for them (`--focus changes`) opens with
+  // every one in view: at full width, the whole drawing fits at the text floor; on a phone, the changed region does.
   const measured = await renderer.measure<{canvases: {zoom: number; changes: {count: number; inView: number}}[]}>('opening')
   const changes = measured.canvases[0]?.changes
   expect(changes?.count ?? 0).toBeGreaterThan(0)
@@ -1014,7 +1076,7 @@ test("one revision's reach view lists the first dozen entry points of each kind,
   await expect(more).toHaveAttribute('aria-expanded', 'false')
   await more.click()
   await expect(routes).toHaveCount(41)
-  await expect(frame.getByRole('button', {name: 'Hide 29 more routes'})).toHaveAttribute('aria-expanded', 'true')
+  await expect(frame.getByRole('button', {name: /^Hide \u2068?29 more routes\u2069?$/u})).toHaveAttribute('aria-expanded', 'true')
 })
 
 test('in the diff, a reach that starts to write says both: it called, it writes', async ({page}) => {

@@ -36,6 +36,14 @@ const engineOnly = new Set(['cycle', 'multiple-parents', 'duplicate-id', 'missin
  */
 const engineOnlyCases = new Set(['treemap-leaf-needs-weight', 'label-parts-must-join-to-label'])
 
+/**
+ * Whether the Engine rejected a missing input for holding a NUL: extraction/v0's `\S` pattern lets one through, and v0
+ * can't tighten (.decisions/0012-additive-schemas.md), so only the Engine rejects it.
+ */
+const nulMissingInput = (extraction, verdict) =>
+  verdict.code === 'invalid-missing-input' &&
+  String(extraction.missingInputs?.[Number(verdict.path.split('/').at(-1))] ?? '').includes('\u0000')
+
 async function engineVerdict(extraction) {
   try {
     await engine.normalize(extraction)
@@ -87,7 +95,7 @@ function repositoryExtractions() {
 
 test('engine vectors: what the engine accepts the schema accepts, and what it rejects the schema rejects unless only the engine can check it', async () => {
   const corpus = JSON.parse(readFileSync(join(root, 'packages/schemas/fixtures/conformance.json'), 'utf8'))
-  const cases = [...corpus.cases, ...engineCases].filter(item => ['normalize', 'canonicalize'].includes(item.request.operation))
+  const cases = [...corpus.cases, ...engineCases].filter(item => ['normalize', 'canonicalize', 'digest'].includes(item.request.operation))
   assert.ok(cases.length > 40)
   for (const item of cases) {
     const extraction = item.request.extraction
@@ -109,7 +117,7 @@ test('every extraction in this repository that the engine accepts conforms to th
     const verdict = await engineVerdict(value)
     const schema = schemaVerdict(value)
     if (verdict.ok && !schema.ok) mismatches.push(`${file}: schema rejects ${JSON.stringify(schema.errors?.[0])}`)
-    if (!verdict.ok && schema.ok && !engineOnly.has(verdict.code)) {
+    if (!verdict.ok && schema.ok && !engineOnly.has(verdict.code) && !nulMissingInput(value, verdict)) {
       mismatches.push(`${file}: engine rejects ${verdict.code} at ${verdict.path}`)
     }
   }
@@ -215,7 +223,10 @@ test('every typed data field: valid values pass the engine and the schema; wrong
       assert.equal(schemaVerdict(extractionWith(rule, rule.collection, kind, base)).ok, true, label)
       for (const [name, field] of Object.entries(rule.fields)) {
         const path = `/extraction/${rule.collection}/0/data/${name}`
-        const accepted = extractionWith(rule, rule.collection, kind, {...base, [name]: validOf(field)})
+        const typed = validOf(field)
+        // A written form needs the signature it joins to.
+        const signed = name === 'written' ? {signature: typed.map(fragment => fragment.text).join('')} : {}
+        const accepted = extractionWith(rule, rule.collection, kind, {...base, ...signed, [name]: typed})
         assert.equal((await engineVerdict(accepted)).ok, true, `${label} ${name}`)
         assert.equal(schemaVerdict(accepted).ok, true, `${label} ${name}`)
         for (const {value, below} of invalidOf(field)) {

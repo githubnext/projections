@@ -7,7 +7,9 @@
     "lib": ["ES2023", "DOM"],
     "types": ["node"],
     // The sources import each other as `.ts`, so Node runs them as they are and the build writes `.js`.
-    "rewriteRelativeImportExtensions": true
+    "rewriteRelativeImportExtensions": true,
+    // The release attaches the package without its sources, so a source map would point at files it doesn't have.
+    "sourceMap": false
   },
   "include": ["src/**/*.ts"]
 }

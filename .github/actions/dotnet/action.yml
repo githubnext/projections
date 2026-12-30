@@ -1,8 +1,8 @@
 name: .NET solutions
 description: >-
   Build each .NET solution (the .NET extractor SDK) with warnings as errors and its lock files enforced, hold it to
-  dotnet format, and run its tests, on the .NET SDK its global.json pins, restoring through the package proxy
-  (nuget.config)
+  dotnet format, pack its NuGet packages and hold them to the contents and metadata it records, and run its tests, on
+  the .NET SDK its global.json pins, restoring through the package proxy (nuget.config)
 inputs:
   workspace:
     description: Workspace path relative to the repository checkout
@@ -26,4 +26,5 @@ runs:
       run: |
         npm ci --no-audit --no-fund
         npm run --silent check:dotnet
+        npm run --silent check:dotnet-packages
         npm run --silent test:dotnet

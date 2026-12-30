@@ -139,8 +139,8 @@ plans the tiers in full:
 <!-- prettier-ignore -->
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
-| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`. A built-in may take expressions as its own design, as `prisma-schema`'s and `go-orm-schema`'s [CEL hooks](../contracts/conventions.md) do | No | Available. Each built-in declares its own inputs |
-| 2. Code | A custom extractor that composes the built-in's public library with a named stage of its own (see [stages](#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
+| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions` or how the framework it reads is configured, never expressions and never a team's own conventions ([0117](../../.decisions/0117-conventions-are-code.md)) | No | Available. Each built-in declares its own inputs |
+| 2. Code | A custom extractor that composes the built-in's public library with a ready-made stage the library exports for a common convention, or a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
 
 For a contributor, that means:
 
@@ -148,7 +148,7 @@ For a contributor, that means:
   composition of a public, typed library, and a team adds a convention with a
   small stage on top: no forking, patching, swapping a helper or setting an
   environment variable. `npm run check:built-ins` enforces it (see
-  [the anatomy](#the-library-and-its-stages) below).
+  [the anatomy](built-in-extractor-library.md#the-library-and-its-stages)).
 - **An input is only sugar over a stage.** Add inputs for the common cases, but
   each one builds a stage a team could also write. Static configuration can't
   express every real convention, so it is never the only way in.
@@ -162,13 +162,40 @@ too.
 
 ## Language and layout
 
+### Ruby, Elixir, PHP and Swift
+
+A built-in for a code ecosystem is written in that ecosystem's language, on its
+extractor SDK ([0018](../../.decisions/0018-integrations-as-extractors.md),
+[0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)). The
+Ruby, Elixir, PHP and Swift SDKs are in progress
+([#1787](https://github.com/githubnext/projections/issues/1787) tracks them),
+and today's Rust readers for those ecosystems (`rails-routes`, `rails-schema`,
+`phoenix-routes`, `ecto-schema` and `swift-public-api`) are moving to them, as
+`php-public-api`, `laravel-schema` and `laravel-routes` have moved to PHP
+([`php-api`](../../packages/extractors/sdk-php/php-api/README.md) and
+[`laravel`](../../packages/extractors/sdk-php/laravel/README.md)). So if you're
+adding or changing an extractor for Ruby, Elixir, PHP or Swift:
+
+- **Target that ecosystem's SDK**, not the Rust libraries above. Don't add a new
+  Rust reader of Ruby, Elixir, PHP or Swift source.
+- **Open an issue first while the SDK isn't released**, as
+  [Proposing one](#proposing-one) describes, and say which ecosystem it's for.
+  The issue settles where the work goes, so it isn't written against a library
+  that is about to move.
+
+A lockfile or manifest reader for these ecosystems, such as
+`bundler-dependencies` or `swift-package-dependencies`, stays in Rust, like
+every `*-dependencies` built-in.
+
+### Rust entries
+
 Every built-in's entry is a Rust crate under `packages/extractors/`. Look at
 `sql-schema`, `graphql-schema`, `prisma-schema` and `rails-schema` as models:
 
 <!-- prettier-ignore -->
 | Path | Holds |
 |---|---|
-| `packages/extractors/<id>/` | The built-in itself, crate `projections-extractor-<id>`: `src/lib.rs` (its descriptor, trust rule, relevance and `collect`), `README.md` and `tests/` with `tests/fixtures/` |
+| `packages/extractors/<id>/` | The built-in itself, crate `projections-extractor-<id>`: `src/lib.rs` (its descriptor, trust rule, relevance and `collect`), `README.md` and `tests/`, with its end-to-end cases in `tests/cases/` and shared fixtures in `tests/fixtures/` |
 | Its public library | The reader (the code that reads the source), the typed model it returns, the named stages and the default pipeline, with an extension conformance test: a Rust crate under `packages/extractors/<library>/` (with `tests/extend.rs`), a Go package in the [Go SDK module](../../packages/extractors/sdk-go/README.md), or an export of `@githubnext/projections-sdk` |
 | `packages/extractors/<id>/helper/`, or a shared `*-support` crate | A program in the ecosystem's language, when the source of truth is the ecosystem's runtime |
 | `.built-ins/extractors/<id>.yaml` | Its declaration: library, entry, composition and conformance test |
@@ -187,8 +214,11 @@ The rules for each part:
   .NET ones the helper in
   [`dotnet-support`](../../packages/extractors/dotnet-support/README.md). Reuse
   the existing support crate for your ecosystem, when it has one, rather than
-  adding a second one. A built-in that reads files without the ecosystem's
-  toolchain keeps its core in Rust.
+  adding a second one. A built-in for a language-neutral format, such as a
+  configuration format or a lockfile, keeps its core in Rust, even when it runs
+  that format's own tool (`terraform-infrastructure` can run `terraform`); a
+  built-in for a code ecosystem is written in that ecosystem's language
+  ([Ruby, Elixir, PHP and Swift](#ruby-elixir-php-and-swift)).
 - **Helpers ship inside the executable.** They use only the ecosystem's standard
   library and the project's own installed packages, and never download anything
   while extracting
@@ -203,76 +233,13 @@ The rules for each part:
 - **Code is OS-neutral.** `npm run check:portability` flags shells, POSIX-only
   paths and launchers.
 
-### The library and its stages
+### The library and its descriptor
 
-[Built-ins from public parts](../design/built-ins-from-public-parts.md#checklist-for-a-new-or-changed-built-in)
-has the full checklist. In short:
-
-- The library's core utilities load, parse and resolve, and return typed facts.
-  They never decide which of those facts the extraction includes.
-- Each step that shapes the extraction is a named stage, so an extension can put
-  its own before or after it, or replace it.
-- The built-in is the library's default pipeline, for example
-  `extract(cx, defaults)` in `sql-schema/src/lib.rs`.
-- Each stage has a public factory that makes it, named for the stage, such as
-  `pub fn schemas() -> Stage`. A stage with settings takes its typed part of the
-  options, which it keeps from then on (`extensions(options.extensions)`), and
-  `defaults(options: &Options)` is built from the factories alone
-  ([decision 0019](../../.decisions/0019-extractors-are-stage-pipelines.md);
-  `openapi` and `kubernetes` are the models).
-- The definition's `inputs` are read once, by the library's options module
-  (`options.rs`, `options.ts` or `options.go`, or a directory `options/`; in C#
-  `Options.cs` or `<Name>Options.cs`), into a typed `Options`. No other library
-  code reads them, and no stage reads them while it runs.
-- A conformance test composes a sample convention on top of the default
-  composition through the library alone (`sql-ddl/tests/extend.rs`).
-- The library's README has an `## Extending` section with a complete, working
-  example.
-
-`npm run check:built-ins` checks the last two from source: a factory is a public
-function (or, in C#, a `public static` property) that returns a stage and names
-the stage's exported constant (`STAGE_SCHEMAS`, `PRISMA.TABLES`, `StageTables`)
-in its body. Both count only if a custom extractor can import them: through the
-crate root in Rust (`pub mod`s, or a `pub use` of the item, its module or a
-glob), and through the library's public entry in TypeScript. A read of the
-inputs is code such as `["inputs"]`, `.get("inputs")` or `.pointer("/inputs…")`
-on the definition however it's reached (`cx.definition()`, a variable or
-parameter holding it), the SDK's `input(…)`, `request.inputs` or `DecodeInputs`;
-an index into another document by another key (`value["sig"]["inputs"]`) isn't
-one. When another document's `inputs` is read some other way, say so on its line
-or the line above, and the check leaves it out:
-
-```rust
-// projections: not the definition's inputs (rustdoc JSON)
-let inputs = &parenthesized["inputs"];
-```
-
-Besides the options module, only the library's `main` (`Main` in Go and C#),
-which runs a composition as an extractor, may read them. Libraries that don't
-follow them yet are listed in `.built-ins/stages-pending.json`, which only
-shrinks: a new violation fails, and so does a listed library that now follows
-the rule until you remove it.
-
-### The descriptor
-
-`descriptor()` in `src/lib.rs` tells the CLI, `explore` and the docs about the
-built-in ([`descriptor.rs`](../../packages/extractors/sdk/src/descriptor.rs)):
-
-<!-- prettier-ignore -->
-| Field | Set it to |
-|---|---|
-| `id` | A kebab-case name for what it reads: `<framework>-<thing>`, such as `prisma-schema` or `laravel-routes` |
-| `schema`, `renderer` | The domain schema the extraction follows, and the built-in renderer that displays that extraction (see [schema](#schema-and-identity)) |
-| `trust` | `Trust::None` when it only reads files; `Trust::WhenExecutingTools` when it can run a tool or project code |
-| `access` | `Access::Files` when it reads files only through the SDK context (`files`, `entry`, `read_source`), so the runner can serve them from Git objects; `Access::Checkout` when a tool needs a directory |
-| `determinism` | `Pure` when the files alone decide the output; `Environmental` when the toolchain or installed packages matter; `Observed` when each run is a live observation |
-| `inputs` | Each input's name and a description that says its default |
-| `detects` | Globs whose files mean it may apply, so `projections explore` can propose it |
-
-Beside the descriptor, `requires_trust(inputs)` answers whether these inputs run
-anything, `relevance(inputs)` names the files whose changes may change the
-output, and `programs(inputs)` names the tools it runs, so `projections doctor`
-and `explore` can say when one is missing.
+[A built-in extractor's library and descriptor](built-in-extractor-library.md)
+covers the library's named stages, their factories, its options module,
+conformance test and `## Extending` example, which `npm run check:built-ins`
+checks, and the descriptor that tells the CLI, `explore` and the docs about the
+built-in.
 
 ## Schema and identity
 
@@ -329,6 +296,9 @@ whether a change reads as a modification or as a removal and an addition:
 
 ## Running safely and reproducibly
 
+Every rule in [keep an extractor safe](extractor-safety.md) applies to a
+built-in; this section adds what a built-in declares.
+
 ### Trust
 
 Built-ins that only read files run without `--trust`, because their code ships
@@ -336,9 +306,12 @@ in the executable. A built-in that runs the project's toolchain runs repository
 code, so it requires `--trust`, like any custom extractor
 ([security architecture](security.md#layer-2-repository-code-runs-only-with-explicit-trust)).
 Declare it honestly: `Trust::WhenExecutingTools`, with `requires_trust` true for
-every input combination that runs something. The runner starts those tools
-without a shell, and a tool sees only the environment variables the projection
-definition grants. Run each through the SDK's runner,
+every input combination that runs something. Any program a built-in starts needs
+`--trust`, even one that never runs repository code, and only the inputs that
+ask for it declare it
+([0098](../../.decisions/0098-programs-need-trust-per-input.md)). The runner
+starts those tools without a shell, and a tool sees only the environment
+variables the projection definition grants. Run each through the SDK's runner,
 `cx.tool(program).args(args)`, with a `purpose` that says what the extractor was
 doing (`.purpose("Building the project with Maven")`): a failure's summary leads
 with it. It is shared beyond the run's log, so keep it a fixed phrase, never a
@@ -361,6 +334,13 @@ enforces ([network use](../runner/network.md#checking-it-in-ci)). If the
 ecosystem's tool would fetch something, run it in a mode that doesn't. When what
 it would fetch isn't installed, fail with a message that names it and says to
 run the projection after the project's install step.
+
+URLs read from a repository are inert text: never fetch, open or resolve them,
+and never render them as links or resource references. This is separate from
+explicitly remote actions. A loopback canary exercises files-only built-ins, and
+the network check rejects network and process dependencies and source APIs in
+those extractors and their libraries. Exceptions need a documented reason in the
+check.
 
 Some answers only a live service has: `azure-what-if`'s `templateFile` mode asks
 Azure what a deployment would change. A mode like that runs only with `--trust`
@@ -406,7 +386,7 @@ on a cold cache.
   ([failures and warnings](../contracts/extractors.md#failures-and-warnings)).
   Say what to do about it: which input to set, or which step (an install, a
   build) the projection has to run after. Built-ins run with
-  `main_with(Summaries::Messages, …)`, which designates their errors' messages
+  `run_with(Summaries::Messages, …)`, which designates their errors' messages
   for output: keep a tool's output, paths from the environment and secrets out
   of them, and prefer `fail` with a summary you wrote
   ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)).
@@ -446,19 +426,19 @@ Register it in the [catalog](../../packages/extractors/catalog/README.md)'s
 
 ### Fixtures
 
-Fixtures are small synthetic projects under `tests/fixtures/`, written for the
-test. Never copy files from a real project, open source or not: fixtures carry
-the repository's license, and must hold no third-party code, credentials or
-machine state ([invariants](../../CONTRIBUTING.md#invariants)). Name things in
-them generically (a storefront, a billing service), and put a project at two
-revisions (`v1/` and `v2/`) so a comparison exercises each kind of change.
+Fixtures are small synthetic projects written for the test, in each case's
+directory under `tests/cases/` and, when cases share them, `tests/fixtures/`.
+Never copy files from a real project, open source or not: fixtures carry the
+repository's license, and must hold no third-party code, credentials or machine
+state ([invariants](../../CONTRIBUTING.md#invariants)). Name things generically
+(a storefront, a billing service), and compare two revisions of a project.
 
 ### What the tests cover
 
-- **Golden output.** A `tests/output.rs` that pins, byte for byte, the
-  extraction (or failure) and the diagnostics for every fixture, every input and
-  every error the extractor reports, as `sql-schema`'s does.
-  `PROJECTIONS_UPDATE_GOLDEN=1` rewrites the goldens; review each difference.
+- **End-to-end cases**, pinned byte for byte, for every fixture, input and error
+  ([format](../../packages/extractors/README.md#end-to-end-cases)). Write and
+  review a case's outcome with
+  `PROJECTIONS_UPDATE_GOLDEN=1 npm run tools -- test extractor-cases --filter <id>/<case>`.
 - **Focused tests** for each rule the reading code applies, in the extractor's
   or the library's tests.
 - **The conformance test** in the library, composing a sample convention.
@@ -474,9 +454,9 @@ revisions (`v1/` and `v2/`) so a comparison exercises each kind of change.
   subject is present), the missing-input case in
   `packages/cli/tests/extractors.rs`, and the extractor list in
   `packages/cli/test/cli.test.mjs`.
-- **Native tests**, when it runs a toolchain. Ordinary tests never run ecosystem
-  tools. An opt-in native suite does, and fails rather than skips when a tool is
-  missing ([runner coverage](../maintainers/runner-coverage.md)).
+- **Native tests** in Rust only for what a case can't express
+  ([0065](../../.decisions/0065-end-to-end-tests-are-data-cases.md)), such as
+  `sql-schema`'s real-database suite: a missing tool skips locally, fails in CI.
 
 No line or branch coverage threshold applies to extractor crates today. The
 built-in rules comparators (comparators written as rule files) do have one: if
@@ -487,7 +467,7 @@ comparator's 100% coverage.
 
 ```sh
 npm run tools -- check --fast
-npm run tools -- test projections-extractor-<id>
+npm run tools -- test packages/extractors/<id>   # its crate's tests and its cases
 npm run tools -- test projections-extractor-<library>
 npm run check:built-ins
 ```
@@ -520,7 +500,9 @@ before you ask for review.
    before you write much code. Say what users would see, where the
    [source of truth](#step-one-find-the-source-of-truth) is and why, which
    schema it writes (or the schema you propose), its inputs and ID scheme, and
-   whether it needs `--trust`.
+   whether it needs `--trust`. For Ruby, Elixir, PHP or Swift, open it before
+   any code while that ecosystem's SDK isn't released
+   ([Ruby, Elixir, PHP and Swift](#ruby-elixir-php-and-swift)).
 2. **Open a draft pull request early**, even with a single fixture, so direction
    can be settled before the details.
 3. **Describe it in the pull request.** Follow the
@@ -542,7 +524,8 @@ A pull request that adds a built-in extractor merges when it has:
       the projection ran too early, and what it needs to run after.
 - [ ] A Rust entry crate and a public, typed library (a Rust crate, a Go SDK
       package or an SDK export), with a helper in the ecosystem's language only
-      where its runtime is the source of truth.
+      where its runtime is the source of truth; for Ruby, Elixir, PHP or Swift,
+      an extractor on that ecosystem's SDK, never a new Rust source reader.
 - [ ] A design made of public parts: named stages, a default pipeline, a
       conformance test, an `## Extending` README section and its `.built-ins/`
       declaration (`npm run check:built-ins` passes).
@@ -555,7 +538,7 @@ A pull request that adds a built-in extractor merges when it has:
       class, `volatile` data, generated values); no network access by default
       and no silent fallbacks: clear failures, warnings for what it skipped and
       an absent extraction for a missing subject.
-- [ ] Synthetic fixtures at two revisions, golden output for every fixture,
+- [ ] Synthetic fixtures at two revisions, an end-to-end case for every fixture,
       input and error, and its place in the shared suites and its renderer's
       scenarios.
 - [ ] A page under `docs/builtins/extractors/`, regenerated reference docs,
@@ -565,9 +548,10 @@ A pull request that adds a built-in extractor merges when it has:
 
 ## Related
 
+- [Keep an extractor safe](extractor-safety.md)
 - [Write your first extractor](first-extractor.md), and the
-  [Rust](../reference/extractor-sdk.md) and
-  [Go](../reference/go-extractor-sdk.md) extractor SDK references
+  [Rust](../reference/extractor-sdk.md), [Go](../reference/go-extractor-sdk.md)
+  and [Swift](../reference/swift-extractor-sdk.md) extractor SDK references
 - [Built-ins from public parts](../design/built-ins-from-public-parts.md) and
   the [extractor stage contract](../design/extractor-stages.md)
 - [The extractor request contract](../contracts/extractors.md)

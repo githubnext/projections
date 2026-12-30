@@ -1,6 +1,7 @@
 import type {ReactNode} from 'react'
 import {changedValue, declaredFont, identifier as identifierAttributes} from '@githubnext/projections-renderer-sdk/presentation'
-import {statusLabels} from '../emphasis.js'
+import {statusMessageIds} from '../emphasis.js'
+import {useKitMessages, useValueWords} from './messages.js'
 import {formatValue, listMembers, valueLiteral, type ListMembers} from '../diff/lines.js'
 import {sameValue} from '../diff/fields.js'
 import {cutChange} from '../cut.js'
@@ -10,6 +11,8 @@ import {breakable} from './breakable.js'
 import {Replacement} from './replacement.js'
 import {paneValue, present} from './pane-value.js'
 import {ValueText} from './value-text.js'
+import {shownChange, shownTextChange, shownValue, type ValueNode} from './shown-value.js'
+import type {ExactNumber} from '@githubnext/projections-schemas'
 import {CodeValue} from './code-value.js'
 import {declaredFontOf} from './value-font.js'
 import {Chip} from './chip.js'
@@ -20,6 +23,18 @@ import {valueChangeLimit} from '../constants/react.js'
 
 export {ValueText} from './value-text.js'
 export {valueChangeLimit} from '../constants/react.js'
+
+/** A change's two sides as `ValueChange` reads them: lists of scalars as they are, any other value as `shownChange` draws it. */
+function changeSides(
+  before: ValueNode | readonly Scalar[],
+  after: ValueNode | readonly Scalar[],
+): [ReactNode | readonly Scalar[], ReactNode | readonly Scalar[]] {
+  if (scalarList(before) || scalarList(after)) {
+    const side = (value: ValueNode | readonly Scalar[]) => (scalarList(value) ? value : shownValue(value))
+    return [side(before), side(after)]
+  }
+  return shownChange(before, after)
+}
 
 /**
  * A value that changed: the old one struck through in a removed pill, then
@@ -47,8 +62,8 @@ export {valueChangeLimit} from '../constants/react.js'
  * value (`data-projections-changed-value`), which the `changes-shown` check looks for.
  */
 export function ValueChange({
-  before,
-  after,
+  before: givenBefore,
+  after: givenAfter,
   layout = 'stacked',
   font,
   code = false,
@@ -57,10 +72,10 @@ export function ValueChange({
   members: given,
   className,
 }: {
-  /** The old value: text or any node, or a list of strings, numbers or booleans. */
-  before?: ReactNode | readonly Scalar[]
-  /** The new value: text or any node, or a list of strings, numbers or booleans. */
-  after?: ReactNode | readonly Scalar[]
+  /** The old value: text or any node, an exact number, or a list of strings, numbers (exact ones too) or booleans. */
+  before?: ValueNode | readonly Scalar[]
+  /** The new value: text or any node, an exact number, or a list of strings, numbers (exact ones too) or booleans. */
+  after?: ValueNode | readonly Scalar[]
   layout?: 'stacked' | 'inline'
   /**
    * `text` (the default) for values in words; `code` for code (a type, a version, a path), in the monospace font.
@@ -84,9 +99,13 @@ export function ValueChange({
   className?: string
 }) {
   const pane = useHeldPane()
+  const messages = useKitMessages()
+  const words = useValueWords()
   const isCode = (font ?? (code ? 'code' : 'text')) === 'code'
   // A font the renderer gave is declared on each value it draws (`declaredFont`), for the `code-font` check.
   const declared = declaredFontOf(font, code)
+  // An exact number is drawn as its exact text, told apart from its digits as a string (`shownChange`).
+  const [before, after] = changeSides(givenBefore, givenAfter)
   const lists = scalarList(before) && scalarList(after)
   const members = pane ? undefined : (given ?? (lists ? listMembers(before, after) : undefined))
   if (members) {
@@ -114,7 +133,7 @@ export function ValueChange({
     return (
       <span className={`pk-value-change${className ? ` ${className}` : ''}`} data-layout={layout}>
         <span className="pk-change-pill" data-change={shown.change} title={whole} {...excerptMark(pane === 'before' ? was : now)}>
-          <span className="sr-only">{statusLabels[shown.change]}: </span>
+          <span className="sr-only">{messages[statusMessageIds[shown.change]]}: </span>
           <span className="pk-label" {...label}>
             {breakable(shown.value, {title: whole})}
           </span>
@@ -145,20 +164,24 @@ export function ValueChange({
     }
     return <ValueText before={text(was)} after={text(now)} {...(className !== undefined ? {className} : {})} />
   }
+  const both = has(was.shown) && has(now.shown)
+  const [lead = '', between = '', trail = ''] = both ? words.wasNow : []
   const removed = has(was.shown) && (
     <del className="pk-change-pill" data-change="removed" title={was.whole} {...excerptMark(was)}>
-      <span className="sr-only">was </span>
+      <span className="sr-only">{both ? lead : words.was[0]}</span>
       <span className="pk-label" {...label}>
         {breakable(was.shown, {title: was.whole})}
       </span>
+      {!both && words.was[1] && <span className="sr-only">{words.was[1]}</span>}
     </del>
   )
   const added = has(now.shown) && (
     <ins className="pk-change-pill" data-change="added" title={now.whole} {...excerptMark(now)}>
-      <span className="sr-only">{has(was.shown) ? ', now ' : 'now '}</span>
+      <span className="sr-only">{both ? between : words.now[0]}</span>
       <span className="pk-label" {...label}>
         {breakable(now.shown, {title: now.whole})}
       </span>
+      {(both ? trail : words.now[1]) && <span className="sr-only">{both ? trail : words.now[1]}</span>}
     </ins>
   )
   const classes = `pk-value-change${className ? ` ${className}` : ''}`
@@ -178,8 +201,8 @@ export function ValueChange({
 export interface PillItem {
   /** React key for the pill: unique within the list and stable across renders. */
   key: string
-  /** The pill's content. */
-  label: ReactNode
+  /** The pill's content; an exact number is drawn as its exact text (`shownValue`). */
+  label: ValueNode
   /** Changed pills carry a sign (+, − or ~) and their hue; unchanged ones are plain. */
   change?: 'added' | 'removed' | 'modified' | 'unchanged'
   /** Makes the pill a selectable part (`data-entity-id`), activated with `onSelect`. */
@@ -229,8 +252,8 @@ export function ChangePills({
  * side's value, in the modified hue.
  */
 export function SvgValueChange({
-  before: wholeBefore,
-  after: wholeAfter,
+  before: givenBefore,
+  after: givenAfter,
   x,
   y,
   anchor = 'start',
@@ -238,8 +261,10 @@ export function SvgValueChange({
   className,
   ...rest
 }: {
-  before: string
-  after: string
+  /** The old value: text, a number, or an exact number, drawn as its exact text. */
+  before: string | number | ExactNumber
+  /** The new value: text, a number, or an exact number, drawn as its exact text. */
+  after: string | number | ExactNumber
   x: number
   y: number
   anchor?: 'start' | 'middle' | 'end'
@@ -248,6 +273,7 @@ export function SvgValueChange({
   className?: string
 } & Record<`data-${string}`, string>) {
   const pane = useHeldPane()
+  const [wholeBefore, wholeAfter] = shownTextChange(givenBefore, givenAfter)
   const [before, after] = limit === false ? [wholeBefore, wholeAfter] : cutChange(wholeBefore, wholeAfter, limit)
   // What was cut, whole, for the line's tooltip.
   const whole = before !== wholeBefore || after !== wholeAfter ? `${wholeBefore} → ${wholeAfter}` : undefined

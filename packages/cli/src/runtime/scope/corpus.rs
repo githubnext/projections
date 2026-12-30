@@ -1,7 +1,8 @@
 //! The extractor SDKs' `scope-globs` conformance cases (`packages/schemas/fixtures/sdk/scope-globs.json`), generated
-//! from [`CORPUS`] by this runner's own scope matcher ([`super::within`]): each SDK checks a subject anchor against
-//! `repository.declaredScope` with a port of it, and these cases hold every port to its answers. An anchor the scopes
-//! hold is absent at a revision that lacks it; checking any other fails with the shared message.
+//! from [`CORPUS`] by this runner's own scope matcher ([`super::holds_anchor`]): each SDK checks a subject anchor
+//! against `repository.declaredScope` with a port of it, and these cases hold every port to its answers. An anchor the
+//! scopes hold, a directory a glob covers among them, is absent at a revision that lacks it; checking any other fails
+//! with the shared message.
 //! `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-cli scope_glob` rewrites the file.
 
 use super::{NOTHING, within};
@@ -42,7 +43,7 @@ const CORPUS: &[Entry] = &[
     entry(
         "a-matched-folder-holds-what-is-under-it",
         &["packages/*"],
-        &["packages/a", "packages/a/src/x.ts", "packages", "other/x.ts"],
+        &["packages/a", "packages/a/src/x.ts", "packages", "other/x.ts", "packagesx"],
     ),
     entry(
         "a-leading-double-star",
@@ -63,12 +64,25 @@ const CORPUS: &[Entry] = &[
     entry(
         "a-trailing-double-star",
         &["notes/**"],
-        &["notes/a.txt", "notes/a/b.txt", "notes", "note/a.txt"],
+        &["notes/a.txt", "notes/a/b.txt", "notes", "note/a.txt", "notesx"],
     ),
     entry(
         "a-double-star-then-a-star",
         &["src/**/*.rs"],
-        &["src/a.rs", "src/a/b.rs", "src.rs", "lib/a.rs"],
+        &["src/a.rs", "src/a/b.rs", "src.rs", "lib/a.rs", "src"],
+    ),
+    entry(
+        "a-directory-a-glob-covers",
+        &["app/serializers/rest/**", "src/**/*", "{apps,libs}/*/**"],
+        &[
+            "app/serializers/rest",
+            "src",
+            "apps/a",
+            "app/serializers/restful",
+            "app/serializers",
+            "srcs",
+            "apps",
+        ],
     ),
     entry(
         "a-double-star-within-a-name",
@@ -209,7 +223,7 @@ fn cases(entry: &Entry) -> Vec<Value> {
     };
     let (inside, outside): (Vec<&str>, Vec<&str>) = entry.anchors.iter().partition(|anchor| {
         let path = repository_path(anchor);
-        within(&scope, &path) || within(&declared, &path)
+        within(&scope, &path) || super::holds_anchor(&declared, &path)
     });
     let mut cases = vec![];
     if !inside.is_empty() {
@@ -241,11 +255,38 @@ fn deeply_nested() -> Entry {
     }
 }
 
+/// `x` inside `depth` groups that each open with `open`: `{a,` gives alternatives that also match `a`, `{` single-branch
+/// groups and `{,` groups with an empty branch beside `x`'s. Each group writes something, so each counts toward
+/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`], however many branches it has: at the limit the glob
+/// matches as written, and one deeper the matcher doesn't compile it, so it names only the path it is.
+fn nested_alternatives(name: &'static str, open: &str, depth: usize) -> Entry {
+    let glob: &'static str = format!("{}x{}", open.repeat(depth), "}".repeat(depth)).leak();
+    Entry {
+        name,
+        project: "",
+        declared: vec![glob].leak(),
+        scope: None,
+        anchors: vec![glob, "a", "x", "y"].leak(),
+    }
+}
+
 /// The fixture as [`CORPUS`] and the matcher give it, one case a line.
 fn fixture() -> String {
+    let deepest = projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH;
+    let generated = [
+        deeply_nested(),
+        nested_alternatives("alternatives-nested-as-deep-as-they-compile", "{a,", deepest),
+        nested_alternatives("alternatives-nested-too-deep-name-only-themselves", "{a,", deepest + 1),
+        nested_alternatives("single-branch-groups-nested-too-deep-name-only-themselves", "{", deepest + 1),
+        nested_alternatives(
+            "groups-with-an-empty-branch-nested-too-deep-name-only-themselves",
+            "{,",
+            deepest + 1,
+        ),
+    ];
     let lines: Vec<String> = CORPUS
         .iter()
-        .chain([deeply_nested()].iter())
+        .chain(generated.iter())
         .flat_map(cases)
         .map(|case| format!("    {case}"))
         .collect();

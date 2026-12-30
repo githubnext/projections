@@ -57,6 +57,9 @@ final class Messages {
     /** Said when the extraction was written a second time. */
     static final String RESULT_WRITTEN_TWICE = "{function} already wrote this extractor's extraction; call it once, with everything";
 
+    /** Said when the extraction is larger than the request's <code>result.maxBytes</code>. */
+    static final String RESULT_TOO_LARGE = "The extraction is {bytes} bytes, more than the {maxBytes} the runner reads; raise execution.maxOutputBytes or extract less";
+
     /** Said when a subject anchor is empty or not a path. */
     static final String ANCHOR_INVALID = "An anchor of the subject is a nonempty project-relative path or glob, not {anchor}";
 
@@ -113,6 +116,36 @@ final class Messages {
      * claim one previous ID.
      */
     static final String EXTENSION_AMBIGUOUS_PREVIOUS_ID = "Ambiguous previous ID {id}";
+
+    /** Said when an item of an extraction the harness reads has a field the extraction schema does not define. */
+    static final String WELL_FORMED_ITEM_FIELD = "Extraction is not well formed: {item} has no field {field}";
+
+    /** Said when an extraction the harness reads nests a value deeper than 50 levels, the document being level 0. */
+    static final String WELL_FORMED_NESTING = "Extraction JSON nesting exceeds 50 levels";
+
+    /**
+     * Said when an extraction the harness reads holds a number beyond the safe integers outside free-form data, where
+     * none is written exactly.
+     */
+    static final String WELL_FORMED_NUMBER = "Extraction is not well formed: {path} is a number beyond ±9007199254740991";
+
+    /**
+     * Said when an extraction the harness reads has <code>volatile</code> or <code>presentation</code> declarations
+     * that aren't an array of objects.
+     */
+    static final String WELL_FORMED_DECLARATIONS = "Extraction is not well formed: {path} must be an array of objects";
+
+    /** Said when an extraction the harness reads names more than 256 missing inputs. */
+    static final String WELL_FORMED_MISSING_INPUT_COUNT = "Extraction is not well formed: /missingInputs names at most 256 paths, not {count}";
+
+    /**
+     * Said when a missing input of an extraction the harness reads isn't a nonblank string of at most 1024 Unicode
+     * scalar values without NUL.
+     */
+    static final String WELL_FORMED_MISSING_INPUT = "Extraction is not well formed: {path} must be a nonblank path of at most 1024 Unicode scalar values, without NUL";
+
+    /** Said when an extraction the harness reads names one missing input more than once. */
+    static final String WELL_FORMED_MISSING_INPUT_TWICE = "Extraction is not well formed: /missingInputs names {input} more than once";
 
     /** Said when a value to write as JSON holds a number JSON cannot hold. */
     static final String NUMBER_NOT_FINITE = "JSON numbers are finite, not {value}";

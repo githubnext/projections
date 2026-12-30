@@ -16,7 +16,8 @@ inputs:
       Storybook build, and on Linux the self-projection. node: the Node suites and the installed CLI proofs (and the
       generated reference docs, with reference-docs). rust: the Rust suites (cargo-nextest, doctests, rules coverage,
       rustfmt, Clippy). rust-offline: the Rust suites with only loopback, on Linux. browser: the CLI's browser suite in
-      Chromium. Jobs run them in parallel, one or two parts each,
+      Chromium. upgrade: the upgrade test (tools/scripts/upgrade.mjs), building the CLI alone. Jobs run them in parallel,
+      one or two parts each,
       so no one job is the run's long pole.
     default: checks node rust
   nextest-partition:
@@ -78,7 +79,8 @@ runs:
         tool: cargo-nextest@0.9.152
     # The native suites' .NET fixtures build with .NET 8, and the .NET built-ins' programs run on .NET 10, the SDK
     # sdk-dotnet's global.json pins.
-    - if: inputs.native == 'true'
+    # The upgrade test's dotnet-public-api case builds the same .NET 8 fixture with the .NET built-ins' programs.
+    - if: inputs.native == 'true' || contains(inputs.part, 'upgrade')
       uses: actions/setup-dotnet@v6.0.0
       with:
         dotnet-version: 8.0.x
@@ -89,19 +91,70 @@ runs:
       uses: actions/setup-dotnet@v6.0.0
       with:
         global-json-file: ${{ inputs.workspace }}/packages/extractors/sdk-dotnet/global.json
-    # The Java SDK's checks (checks: the java gate) and tests and conformance driver (node) build and run on Java 17, its
-    # floor; the native suites' Java 21, below, replaces it on a job that runs both.
-    - if: contains(inputs.part, 'checks') || contains(inputs.part, 'node')
-      uses: actions/setup-java@v6.2.0
+    # The Java SDK's checks (checks: the java gate), tests and conformance driver (node), and the Java built-ins'
+    # programs, which the Rust suites build and run (jpa-schema's with the machine's Java), build with JDK 25, the
+    # newest long-term release: every class for --release 17, its floor, and the jar's Java 22 classes
+    # (.decisions/0060). The java gate also runs the packed jar on Java 17, and
+    # `tools test` the tests: each finds it by setup-java's x64 or Arm name (floorJdk in
+    # packages/extractors/sdk-java/scripts/check-maven.mjs and in tools/cli/src/lib/java.ts).
+    - uses: actions/setup-java@v6.2.0
       with:
         distribution: temurin
-        java-version: '17'
-    - if: inputs.native == 'true'
+        java-version: |
+          17
+          25
+    # The Swift SDK's checks (checks: the swift gate) and its tests and conformance driver (node) build with Swift 6.4, its
+    # floor: swift.org's toolchain, which the script downloads and checks against its pinned digest, unless the runner's
+    # own swift is that version: on Linux the build for the runner's Ubuntu release, which needs the libraries swift.org
+    # lists for it. The runner's /usr/share/swift, removed above, is another version. Only on Linux and macOS, where the
+    # script unpacks the toolchain itself: a job on Windows installs Swift with swift.org's installer on its own.
+    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node')) && runner.os != 'Windows'
+      name: Swift
+      shell: bash
+      working-directory: ${{ inputs.workspace }}
+      run: |
+        if [ "$RUNNER_OS" = Linux ]; then
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends binutils libc6-dev libcurl4-openssl-dev libedit2 \
+            libgcc-13-dev libncurses-dev libpython3-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libz3-dev pkg-config \
+            tzdata zlib1g-dev
+        fi
+        node tools/scripts/swift-toolchain.mjs install
+    # The Elixir SDK's checks (checks: the elixir gate) and tests and conformance driver (node), and the Rust suites and the
+    # upgrade test's cases of the built-ins that run an Elixir program (rust, upgrade; .decisions/0102), on its floor,
+    # Elixir 1.16 on OTP 25 (packages/extractors/sdk-elixir/README.md). hex.pm builds OTP 25 for Ubuntu 24.04 and not later, and its build runs on
+    # later Ubuntus, so Linux asks for that one (setup-beam picks builds by ImageOS).
+    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'rust') || contains(inputs.part, 'upgrade')) && runner.os == 'Linux'
+      uses: erlef/setup-beam@v1.24.1
+      env: {ImageOS: ubuntu24}
+      with: {otp-version: '25', elixir-version: '1.16'}
+    - if: (contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'rust') || contains(inputs.part, 'upgrade')) && runner.os != 'Linux'
+      uses: erlef/setup-beam@v1.24.1
+      with: {otp-version: '25', elixir-version: '1.16'}
+    # The PHP SDK's checks (checks: the php gate), its tests and conformance driver (node), and the PHP built-ins'
+    # programs, which the Rust suites run, need PHP. Ubuntu's and Windows' images have it, 8.3 (the SDK's floor) and
+    # newer; macOS's doesn't, so Homebrew installs its PHP there.
+    - if: runner.os == 'macOS' && (contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'rust'))
+      shell: bash
+      env:
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+      run: |
+        brew install php
+        echo "$(brew --prefix php)/bin" >> "$GITHUB_PATH"
+    # The Ruby SDK's checks (checks: the ruby gate) and tests and conformance driver (node) run on Ruby 3.3, its floor, as
+    # do rails-schema's Ruby program in the Rust suites (rust, rust-offline) and the upgrade test.
+    - if: contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'rust') || contains(inputs.part, 'upgrade')
+      uses: ruby/setup-ruby@v1.349.0
+      with:
+        ruby-version: '3.3'
+    - if: inputs.native == 'true' || contains(inputs.part, 'upgrade')
       uses: actions/setup-python@v7.0.0
       with:
         python-version: '3.12'
-    # The Go SDK's checks (checks: gofmt and go vet) and tests (node) and the native Go suite use the pinned Go.
-    - if: inputs.native == 'true' || contains(inputs.part, 'checks') || contains(inputs.part, 'node')
+    # The Go SDK's checks (checks: gofmt and go vet) and tests (node), the native Go suite and the upgrade test's Go cases
+    # use the pinned Go.
+    - if: inputs.native == 'true' || contains(inputs.part, 'checks') || contains(inputs.part, 'node') || contains(inputs.part, 'upgrade')
       uses: actions/setup-go@v7.0.0
       with:
         go-version: 1.25.7
@@ -122,10 +175,20 @@ runs:
       with:
         terraform_version: 1.14.7
         terraform_wrapper: false
+    # The release the upgrade test extracts with, downloaded once per pin and runner: release.json names its tag and checksums.
+    - if: contains(inputs.part, 'upgrade')
+      uses: actions/cache@v6.1.0
+      with:
+        path: ${{ runner.temp }}/projections-upgrade
+        key: projections-upgrade-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles(format('{0}/tools/scripts/upgrade/release.json', inputs.workspace)) }}
     - shell: bash
       working-directory: ${{ inputs.workspace }}
       env:
         PROJECTIONS_CHECK_NATIVE: ${{ inputs.native }}
+        EVENT: ${{ github.event_name }}
+        # The upgrade test's cache, and the token its nightly --check-latest asks the GitHub API with.
+        PROJECTIONS_UPGRADE_CACHE: ${{ runner.temp }}/projections-upgrade
+        GH_TOKEN: ${{ github.token }}
         PART: ${{ inputs.part }}
         NEXTEST_PARTITION: ${{ inputs.nextest-partition }}
         # npm run lint prints each workspace's ten slowest rules, so a slow type-aware rule shows in the log.
@@ -134,20 +197,30 @@ runs:
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then
           python -m venv "$RUNNER_TEMP/projections-public-django"
           "$RUNNER_TEMP/projections-public-django/bin/python" -m pip install \
-            -r packages/extractors/django-models/helper/requirements.txt
+            -r packages/extractors/sdk-python/django/projections_django/schema/helper/requirements.txt
           # The build must publish the prebuilt .NET helper rather than omit it.
           export PROJECTIONS_REQUIRE_HELPERS=1
           # The SCIP suite runs the project's indexer. The fixture was written with 0.6.1, which the package proxy
           # doesn't serve until it is a week old; 0.6.0 indexes the fixture identically.
           npm install --prefix "$RUNNER_TEMP/projections-scip" --no-audit --no-fund @sourcegraph/scip-typescript@0.6.0
-          # The Spring suite also builds the fixture with Maven (the official distribution, checksum verified).
-          # archive.apache.org sometimes resets connections, so downloads are retried.
+          # The Spring suite also builds the fixture with Maven: the official distribution, verified against the
+          # SHA-512 Apache publishes for it (pinned here, so no host's download is trusted for it). It comes from Maven
+          # Central, else Apache's archive, which sometimes refuses connections for hours; each is retried. The
+          # package proxy's Maven feed isn't live yet (CONTRIBUTING.md).
           maven=apache-maven-3.9.16
+          maven_sha512=831a8591fe20c8243b1dbe7d71e3244f31d1665b0804b2e825e38cbbe5ce0cafb8338851f90780735568773e0a6cd07bbec107cda0b896b008b861075358b6f6
           download() { curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "$@"; }
-          download -o "$RUNNER_TEMP/$maven.tar.gz" "https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/$maven-bin.tar.gz"
-          echo "$(download "https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/$maven-bin.tar.gz.sha512" | cut -d' ' -f1)  $RUNNER_TEMP/$maven.tar.gz" | sha512sum -c -
+          download -o "$RUNNER_TEMP/$maven.tar.gz" "https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.16/$maven-bin.tar.gz" ||
+            download -o "$RUNNER_TEMP/$maven.tar.gz" "https://archive.apache.org/dist/maven/maven-3/3.9.16/binaries/$maven-bin.tar.gz"
+          echo "$maven_sha512  $RUNNER_TEMP/$maven.tar.gz" | sha512sum -c -
           tar -xzf "$RUNNER_TEMP/$maven.tar.gz" -C "$RUNNER_TEMP"
           export PATH="$RUNNER_TEMP/$maven/bin:$PATH"
+          # sql-schema's real-database suite (packages/extractors/sql-schema/tests/databases) also runs the oldest
+          # PostgreSQL it pins and the newest, throwaway containers started now so they're up by the time the suites run.
+          for version in 16 19; do
+            docker run --detach --rm --name "projections-postgres-$version" --publish "127.0.0.1:554$version:5432" \
+              --env POSTGRES_HOST_AUTH_METHOD=trust "postgres:$version"
+          done
         fi
         part() { [[ " $PART " == *" $1 "* ]]; }
         npm ci
@@ -161,6 +234,9 @@ runs:
           # build:rust-suites script leaves out. A native job builds in full: its container suite runs the release
           # CLI, and its native .NET suites share the helper the release build publishes before they start.
           npm run build:rust-suites
+        elif [ "$PART" = upgrade ]; then
+          # The CLI alone, which must embed the .NET built-ins' programs rather than omit them.
+          PROJECTIONS_REQUIRE_HELPERS=1 npm run tools -- build packages/cli
         else
           npm run build
         fi
@@ -170,8 +246,16 @@ runs:
           (cd packages/cli && node --test test/*.test.mjs)
           npm run test:go
           npm run test:java
+          npm run test:swift
+          npm run test:elixir
+          npm run test:ruby
+          # The PHP SDK's tests: on Ubuntu 24.04's PHP 8.3, the SDK's floor, and on macOS Homebrew's.
+          npm run test:php
           # Every extractor SDK against the shared conformance cases (.sdks/, docs/contracts/extractors.md#conformance).
           npm run test:sdk-conformance
+          # Every built-in extractor's end-to-end cases (packages/extractors/<id>/tests/cases), through the CLI the build
+          # made. This part installs Go, Java 17 and .NET, so a case needing one of them fails here rather than skipping.
+          PROJECTIONS_REQUIRE_TOOLCHAINS=go,java,dotnet,node npm run test:extractor-cases
         fi
         # The opt-in native tool suites (packages/cli/tests/native_tools/) run once, with the Rust tests.
         if [ "$PROJECTIONS_CHECK_NATIVE" = true ]; then
@@ -182,6 +266,30 @@ runs:
           # rust-public-api never installs a toolchain, so the suites install the nightly they test it with.
           export PROJECTIONS_RUST_NIGHTLY="$(node tools/scripts/reference-docs.mjs --nightly)"
           rustup toolchain install "$PROJECTIONS_RUST_NIGHTLY" --profile minimal
+          # sql-schema's real-database suite runs, rather than skips: the runner's SQLite and PostgreSQL (a server the
+          # test starts from its programs, whatever version the image has), and PostgreSQL 16 and 19 in the containers
+          # started above.
+          PROJECTIONS_SQL_POSTGRES_BIN="$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -n 1)"
+          "$PROJECTIONS_SQL_POSTGRES_BIN/initdb" --version
+          export PROJECTIONS_SQL_DATABASES=1 PROJECTIONS_SQL_POSTGRES_BIN
+          export PROJECTIONS_SQL_POSTGRES_URL="postgresql://postgres@127.0.0.1:55416/postgres postgresql://postgres@127.0.0.1:55419/postgres"
+          for port in 55416 55419; do
+            for _ in $(seq 60); do
+              "$PROJECTIONS_SQL_POSTGRES_BIN/pg_isready" --quiet --host 127.0.0.1 --port "$port" && break
+              sleep 1
+            done
+            "$PROJECTIONS_SQL_POSTGRES_BIN/pg_isready" --host 127.0.0.1 --port "$port"
+          done
+        fi
+        if part upgrade; then
+          # The runner's own tests first, then the runner. --strict: a case this runner can't run (a missing toolchain)
+          # fails rather than being skipped. The nightly and manual runs also fail while release.json pins an older
+          # release than the latest.
+          node --test tools/scripts/upgrade/verdicts.test.mjs tools/scripts/upgrade/suite.test.mjs
+          node tools/scripts/upgrade.mjs --strict
+          if [ "$EVENT" = schedule ] || [ "$EVENT" = workflow_dispatch ]; then
+            node tools/scripts/upgrade.mjs --check-latest
+          fi
         fi
         if part rust; then
           if [ -n "$NEXTEST_PARTITION" ]; then
@@ -201,11 +309,16 @@ runs:
           # so with #[ignore = "network"] or by returning early when PROJECTIONS_TEST_WITHOUT_NETWORK is set (which npm run
           # check:network counts).
           cargo nextest run --locked --workspace --no-run
+          # The namespace runs these binaries as built: nextest reuses them through their metadata rather than asking
+          # Cargo, whose fingerprints differ in the namespace, so it would build every crate a cache doesn't cover a
+          # second time and can fill the runner's disk.
+          cargo nextest list --locked --workspace --list-type binaries-only --message-format json > "$RUNNER_TEMP/nextest-binaries.json"
+          cargo metadata --locked --format-version 1 > "$RUNNER_TEMP/cargo-metadata.json"
           sudo --preserve-env unshare --net -- bash -c '
             ip link set lo up
             exec sudo --preserve-env --user "$1" env "PATH=$2" "HOME=$3" CARGO_NET_OFFLINE=true PROJECTIONS_TEST_WITHOUT_NETWORK=1 \
-              cargo nextest run --locked --workspace --no-fail-fast
-          ' bash "$(id -un)" "$PATH" "$HOME"
+              cargo nextest run --binaries-metadata "$4" --cargo-metadata "$5" --no-fail-fast
+          ' bash "$(id -un)" "$PATH" "$HOME" "$RUNNER_TEMP/nextest-binaries.json" "$RUNNER_TEMP/cargo-metadata.json"
         fi
         if part browser; then
           # WebKit for the renderer sandbox's gaps, which differ by engine (browser/sandbox-gaps.spec.ts).

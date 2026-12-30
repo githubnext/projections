@@ -4,12 +4,13 @@ import {GraphCanvas, graphCanvasControls, useLegend, type GraphCanvasProps} from
 import type {CardIconName, ComparisonModel} from '@githubnext/projections-renderer-kit'
 import type {RendererControl} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Entity} from '@githubnext/projections-schemas'
-import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
+import {presentationFields, type EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import {
   basisFields,
   cardChanges,
   cardFacts,
   drawnKinds,
+  eitherUnionForm,
   factControls,
   factFields,
   metricFields,
@@ -98,10 +99,21 @@ export function FactGraph(
   )
   // Diff mode: a modified card's changed data fields, except those the card itself marks as changed.
   const changedFields = useMemo(() => {
-    const pointers = [sizeBy, badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
+    const pointers = [badges, labels, highlights, tags].map(pointerField).filter((field): field is string => field !== undefined)
     if (model.schema === 'architecture/v0') pointers.push('implementationDigest')
+    // The size and the metrics are drawn in the header, which can't tell two exact numbers apart (`shownMetrics`).
+    const size = pointerField(sizeBy)
+    const headed = [...(size === undefined ? [] : [{field: size}]), ...metrics]
+    const presentation = presentationFields(model)
     return (row: EntityChange<Entity>) =>
-      cardChanges(row, [...pointers, ...shownMetrics(row, metrics)], locale, leadingFields, basisFields(model, row))
+      cardChanges(
+        row,
+        [...pointers, ...shownMetrics(row, headed)],
+        locale,
+        leadingFields,
+        basisFields(model, row),
+        presentation.of('entities', row.before, row.after),
+      )
   }, [sizeBy, badges, labels, highlights, tags, metrics, locale, leadingFields, model])
   // Only the chosen kind of relationship is drawn; a presentation that derives its model (architecture) limits it first.
   const graph = useMemo(() => withRelationships(canvas.model, shown), [canvas.model, shown])
@@ -125,6 +137,9 @@ export function FactGraph(
     if (!chosen) return kindSubtitle
     return (entity: Entity) => chosen(entity) ?? kindSubtitle(entity)
   }, [facts.subtitle, kindSubtitle])
+  // A card's number told apart over both revisions keeps one form (`headerNumbers`), else whatever form the
+  // presentation's own cards share, row by row.
+  const cardUnionForm = useMemo(() => eitherUnionForm(facts.unionForm, canvas.unionForm), [facts.unionForm, canvas.unionForm])
   // A synthetic card (a collapsed boundary's summary) carries the facts its presentation gives it in its `data`.
   return (
     <GraphCanvas
@@ -137,6 +152,8 @@ export function FactGraph(
       subtitle={cardSubtitle}
       icon={cardIcon}
       detail={facts.detail ?? canvas.detail}
+      detailField={facts.detail ? facts.detailField : canvas.detailField}
+      unionForm={cardUnionForm}
       metrics={facts.metrics ?? canvas.metrics}
       relationshipColor={facts.relationshipColor}
     />

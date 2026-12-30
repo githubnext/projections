@@ -47,8 +47,10 @@ public final class Driver {
             "round-trip", Driver::roundTrip,
             "contract", Driver::contract,
             "failures", Driver::failures,
+            "result", ResultFamily::answer,
             "composition", PipelineFamilies::composition,
             "preservation", PipelineFamilies::preservation,
+            "well-formed", PipelineFamilies::wellFormed,
             "tokens", TokensFamily::answer);
 
     private Driver() {}
@@ -56,10 +58,14 @@ public final class Driver {
     /**
      * Answers the case on stdin.
      *
-     * @param args none
+     * @param args none, or {@code --result} to run as a result case's extractor
      * @throws IOException stdin can't be read
      */
     public static void main(String[] args) throws IOException {
+        if (args.length == 1 && ResultFamily.ARGUMENT.equals(args[0])) {
+            ResultFamily.publishing();
+            return;
+        }
         JsonObject given = (JsonObject) Json.parse(System.in.readAllBytes());
         String family = given.string("family");
         JsonObject testCase = given.object("case");
@@ -117,7 +123,9 @@ public final class Driver {
         if (result == null) {
             return checked;
         }
-        Extraction extraction = request.finish(Extraction.of(result.deepCopy()));
+        JsonObject built = result.deepCopy();
+        Native.build(request, built);
+        Extraction extraction = request.finish(Extraction.of(built));
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         request.write(extraction, output);
         return Json.parse(output.toByteArray());
@@ -177,9 +185,9 @@ public final class Driver {
     }
 
     /**
-     * A failures case: an extractor run as {@link Extractor#main} runs one, on the case's request, that warns and then
-     * fails as the case says, or throws its exception, each message's the one around the next's. Its answer is the
-     * failure report it wrote on stdout, its exit status and what it wrote to stderr.
+     * A failures case: an extractor run as {@link Extractor#run(Extractor.Extract)} runs one, on the case's request,
+     * that warns and then fails as the case says, or throws its exception, each message's the one around the next's.
+     * Its answer is the failure report it wrote on stdout, its exit status and what it wrote to stderr.
      */
     private static JsonValue failures(JsonObject testCase) {
         ByteArrayOutputStream stdout = new ByteArrayOutputStream();

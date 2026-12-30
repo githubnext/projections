@@ -93,6 +93,7 @@ tables:
           - packages/comparators/runtime/js
       - {key: 'examples/renderers/*', production: [packages/sdk]}
       # Separately versioned extractors a project installs, built on the published SDK.
+      - {key: packages/extractors/drizzle-typescript, production: [packages/sdk]}
       - {key: packages/extractors/prisma-typescript, production: [packages/sdk]}
       - key: packages/host/core
         production: [packages/schemas, packages/machine, packages/renderers/sdk]
@@ -140,7 +141,8 @@ tables:
       - {key: examples/extractors, development: [packages/engine/js, packages/sdk]}
       # A script to copy, with no dependencies.
       - {key: examples/mermaid}
-      - {key: packages/integrations/github-action, development: [packages/cli, packages/schemas]}
+      # The Action's scripts have no dependencies; its tests explore the pull request comment's model with the machine's kit.
+      - {key: packages/integrations/github-action, development: [packages/cli, packages/schemas, packages/machine]}
       # One Storybook over every UI: a development tool above everything it shows, the kit's icons included.
       - key: tools/storybook
         development:

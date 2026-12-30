@@ -35,7 +35,9 @@ pub struct ToolCommand<'cx> {
 }
 
 impl Context {
-    /// A [`ToolCommand`] running `tool`, a path or a name found on the tool's `PATH`, in the project's directory
+    /// A [`ToolCommand`] running `tool`, a path or a name found on the tool's `PATH` as the runner finds a program
+    /// (never in a relative directory, and without trust never in the repository: see the `programs` module), in the
+    /// project's directory
     /// ([`Context::root`]), after checking trust, with [`Context::environment`] of the definition's grants, and nothing
     /// else until its builder methods say so.
     pub fn tool(&self, tool: impl Into<String>) -> ToolCommand<'_> {
@@ -273,38 +275,6 @@ pub fn execute_reporting(
     Ok(trusted_if(command(cx, cwd, &argv, stdin, purpose).envs(overrides), requires_trust)
         .run_reporting()?
         .stdout)
-}
-
-/// `execute` for a tool that writes JSON, parsed by the Engine.
-///
-/// Deprecated: use [`Context::tool`], ending in [`ToolCommand::run_json`]:
-///
-/// ```no_run
-/// # use std::{collections::BTreeMap, path::Path};
-/// # fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
-/// #     environment: BTreeMap<String, String>, purpose: Option<&str>) -> anyhow::Result<serde_json::Value> {
-/// let (program, args) = argv.split_first().expect("a program");
-/// let mut command = cx.tool(program).args(args).dir(cwd).envs(environment).purpose(purpose.unwrap_or_default());
-/// if let Some(stdin) = stdin {
-///     command = command.stdin(stdin);
-/// }
-/// let value = command.run_json()?;
-/// # Ok(value)
-/// # }
-/// ```
-#[deprecated(
-    since = "0.11.0",
-    note = "use `cx.tool(program).args(args).dir(cwd).envs(environment).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)`, then `.run_json()`"
-)]
-pub fn run(
-    cx: &Context,
-    cwd: &Path,
-    argv: Vec<String>,
-    stdin: Option<&str>,
-    environment: BTreeMap<String, String>,
-    purpose: Option<&str>,
-) -> Result<Value> {
-    command(cx, cwd, &argv, stdin, purpose).envs(environment).run_json()
 }
 
 impl Context {

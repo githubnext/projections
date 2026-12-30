@@ -1,4 +1,4 @@
-//! What a snapshot shows and how: its theme, comparison mode, focus and frame, and the checks on its view settings.
+//! What a snapshot shows and how: its color mode, comparison mode, focus and frame, and the checks on its view settings.
 
 use std::time::Duration;
 
@@ -10,16 +10,16 @@ use super::size::Size;
 pub const MAX_PIXELS: f64 = 8192.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Theme {
+pub enum ColorMode {
     Light,
     Dark,
 }
 
-impl Theme {
+impl ColorMode {
     pub fn name(self) -> &'static str {
         match self {
-            Theme::Light => "light",
-            Theme::Dark => "dark",
+            ColorMode::Light => "light",
+            ColorMode::Dark => "dark",
         }
     }
 }
@@ -43,16 +43,6 @@ impl Mode {
             Mode::Diff => "diff",
         }
     }
-}
-
-/// Whose look the image is drawn in.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Look {
-    /// Projections' own.
-    #[default]
-    Projections,
-    /// GitHub's colors and fonts, as a pull request artifact's page shows the view.
-    Github,
 }
 
 /// How the image frames what it shows.
@@ -93,8 +83,7 @@ pub fn matte(value: &str) -> Result<String> {
 /// What a snapshot's renderers open their view on (`RendererFocus` in the renderer protocol).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Focus {
-    /// `changes` (a comparison's changed items) or `all`; omitted, the renderer's choice (a diff opens on its changes
-    /// when they don't all fit).
+    /// `changes` (a comparison's changed items) or `all`; omitted, the view opens at its start, a diff included.
     pub on: Option<FocusOn>,
     /// The selection ID of one item to open on, centred with what it connects to.
     pub entity: Option<String>,

@@ -7,6 +7,8 @@ import type {DataTableColumn} from './data-table.js'
 import {codeCell} from './data-table-font.js'
 import {valueChangeLimit} from '../constants/react.js'
 import type {TableRow} from '../table.js'
+import {shownValue, type ValueNode} from './shown-value.js'
+import {useValueWords} from './messages.js'
 
 /** Whether a cell's value draws anything: a missing one (`undefined`, `null`, `false` or empty) doesn't. */
 const present = (value: ReactNode) => value !== undefined && value !== null && value !== false && value !== ''
@@ -35,18 +37,22 @@ export function ValuePill({
   at: 'before' | 'after'
   code: boolean
   room?: boolean
-  children: ReactNode
+  /** The version; an exact number is drawn as its exact text (`shownValue`). */
+  children: ValueNode
 }) {
+  const words = useValueWords()
+  const spoken = at === 'before' ? words.was : words.now
   const label = (
     <span className="pk-label" {...(code ? identifierAttributes : {})}>
-      {children}
+      {shownValue(children)}
     </span>
   )
   if (room) return <span className="pk-table-value pk-table-value-room">{label}</span>
   return (
     <span className="pk-change-pill pk-table-value" data-change={at === 'before' ? 'removed' : 'added'}>
-      <span className="sr-only">{at === 'before' ? 'was ' : 'now '}</span>
+      <span className="sr-only">{spoken[0]}</span>
       {label}
+      {spoken[1] && <span className="sr-only">{spoken[1]}</span>}
     </span>
   )
 }

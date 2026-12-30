@@ -4,7 +4,7 @@
 //! The built-in is composable (see docs/design/built-ins-from-public-parts.md):
 //! everything it extracts is the public `GitHubNext.Projections.Extractors.DotnetServices`
 //! library (`packages/extractors/sdk-dotnet`), and its extraction is that library's
-//! default composition, `DotnetDi.Main()`, as a custom extractor that composes its own
+//! default composition, `DotnetDi.Run()`, as a custom extractor that composes its own
 //! conventions on top runs it. This crate only describes it and runs its prebuilt
 //! program. Shares the .NET helper in `../dotnet-support`.
 
@@ -59,7 +59,7 @@ const APP_CONFIGURATION: &str = "appConfiguration";
 /// Checks `inputs.appConfiguration` as the library's `DotnetDi.CheckAppConfiguration` does, before anything is read,
 /// a snapshot included, which the bridge reads without the program: an object whose keys are configuration keys
 /// (`IdentityUrl`, `ConnectionStrings:Catalog`) other than host settings, each a string. Interim, with the bridge
-/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 fn app_configuration(configuration: &Value) -> Result<()> {
     let invalid = |summary: &str, message: String| Err(fail(summary, Some(Diagnostic::new(message))));
     let Some(entries) = configuration.as_object() else {
@@ -130,7 +130,8 @@ pub fn network(inputs: &Value) -> Option<projections_extractor_sdk::Network> {
     requires_trust(inputs).then_some(Network {
         reaches: "NuGet feeds, and the services the application's startup names (it builds the application's host)",
         kind: NetworkKind::Application,
-        offline: Offline::Unavailable(Some("read a saved snapshot with snapshot")),
+        offline: Offline::Unavailable(Some(projections_extractor_sdk::OFFLINE_FROM_SNAPSHOT)),
+        remote_only: false,
     })
 }
 
@@ -158,7 +159,7 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 
 /// The built-in's program (`packages/extractors/sdk-dotnet/cmd/dotnet-di`), which composes
 /// `GitHubNext.Projections.Extractors.DotnetServices`'s `DotnetDi.Defaults()`. Interim, as the bridge that runs it is
-/// (`.decisions/0036-dotnet-extractors-bundled-until-nuget.md`).
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 const PROGRAM: &str = "Projections.DotnetDi.dll";
 
 /// The extraction its program draws, or a pre-exported snapshot as it is, each declaring the vocabulary.

@@ -51,6 +51,13 @@ None of these run without `--trust`. A request's `capabilities.network`
 (`packages/cli/src/runtime/extract.rs:272`) carries the definition's
 `execution.network` today, and nothing reads it outside container isolation.
 
+The built-ins that run a program of their own without `--trust` contact nothing:
+`aspire-app-model`'s C# program on the machine's `dotnet`
+(`packages/extractors/dotnet-support/src/lib.rs`, `reading_program`), like the
+Python programs of `python-public-api` and `django-migrations`, only reads the
+revision's files the request lists, outside the repository, and restores, builds
+and installs nothing.
+
 <!-- prettier-ignore -->
 | # | Where | Contacts | Rule | Declares |
 |---|---|---|---|---|
@@ -62,11 +69,23 @@ None of these run without `--trust`. A request's `capabilities.network`
 | 19 | `packages/extractors/go-support/src/lib.rs:88-97`, `:170-174` (`go list`, `go run -mod=mod`) | The Go module proxy | R2, registry | Yes; `GOPROXY=off` under `--offline` |
 | 20 | `packages/extractors/swift-api/src/lib.rs:234-275` (`swift package dump-symbol-graph`) | Package dependencies' remotes | R2, registry | Yes; refused under `--offline` unless its scratch path holds a resolved build |
 | 21 | `packages/extractors/swift-packages/src/packages.rs:142-174` (`dump-package`) | Possibly dependency remotes | R2, registry | Yes for `dump-package`; no for the static parser |
-| 22 | `packages/extractors/spring-beans/src/toolchain.rs:140-225` (Maven and Gradle) | Maven and Gradle repositories, and whatever the application's startup reaches | R2, registry and the application's services | Yes; refused under `--offline`, since starting the application has no offline mode |
+| 22 | `packages/extractors/sdk-java/spring/src/main/java/com/githubnext/projections/extractors/spring/Toolchain.java` (`gradle` and `maven`, Maven and Gradle) | Maven and Gradle repositories, and whatever the application's startup reaches | R2, registry and the application's services | Yes; refused under `--offline`, since starting the application has no offline mode |
 | 23 | `packages/extractors/dotnet-support/helper/Hosting.cs:53-115` (building the application's host, as `dotnet ef` does, for `dotnet-di` and `efcore-schema`), `packages/extractors/dotnet-support/helper/Composition.Contexts.cs:11-35` (creating `efcore-schema`'s `DbContext`) | Whatever the application's startup reaches | R2, the application's services | Yes; refused under `--offline` |
 | 24 | `packages/extractors/tetragon-policies/src/lib.rs:33` (`kustomize build`) | Remote bases a kustomization names | R2, registry | Yes for `kustomize`; no otherwise |
 | 25 | `command-output`, `command-results`, `mcp-server` (`packages/extractors/mcp/src/session.rs`), `scip-file-references` and custom extractors | Whatever the command does (`npx -y` and `uvx` download packages) | R2: the definition declares `execution.network` | The definition's `execution.network`; `--offline` refuses `true` and sets the offline variables otherwise |
 | 26 | `django-schema` and Python extractors that import the project | Whatever the project does on import | R2 | No; offline variables under `--offline` |
+
+The programs a built-in runs in its ecosystem's language to read files reach
+nothing, and the catalog declares so (`reaches_nothing` in
+`packages/extractors/catalog/src/tools.rs`): `django-migrations`' and
+`python-public-api`'s with the machine's Python, `ecto-schema`'s and
+`phoenix-routes`' with the machine's Elixir
+(`packages/extractors/elixir-support/src/program.rs`), which compiles the
+bundled sources in memory and reads the revision's files through the SDK,
+fetching no package, and `jpa-schema`'s with the machine's Java
+(`packages/extractors/java-support/src/machine.rs`), which reads the revision's
+files and starts only `git`, to read the local repository's objects for a commit
+that isn't checked out.
 
 ## Outside the gate
 

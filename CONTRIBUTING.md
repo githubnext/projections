@@ -109,10 +109,13 @@ registry when fetching. If an install writes mirror URLs into the lockfile, run
 and complexity via Considered, installed with
 `node tools/scripts/considered.mjs install`), builds (including Storybook),
 unfiltered TypeScript, lint, and Node tests. Rust and browser suites run
-separately. While working on `packages/host/core/` or
-`packages/host/vscode-ui/`, run `npm run storybook` to serve Storybook on port
-6006, and add a story alongside the existing ones for each new prebuilt view or
-building block (see [the Storybook README](tools/storybook/README.md)).
+separately. A page that a change would take past the line limit is split or
+given a variance, never tweaked to fit
+([decision 0089](.decisions/0089-docs-split-or-declared-whole.md)). While
+working on `packages/host/core/` or `packages/host/vscode-ui/`, run
+`npm run storybook` to serve Storybook on port 6006, and add a story alongside
+the existing ones for each new prebuilt view or building block (see
+[the Storybook README](tools/storybook/README.md)).
 
 Optional native extractor tests require their documented toolchains and must
 fail—never silently pass with empty results—when explicitly enabled without
@@ -497,12 +500,15 @@ as `file:line: message`.
 The versioned [contracts](docs/contracts.md) define our wire formats. Their JSON
 Schemas only evolve additively within a major version, and each release
 publishes them to their own host (see
-[schema publishing](docs/maintainers/schema-publishing.md)). Our single npm
-package, `@githubnext/projections-sdk` (`packages/sdk/`), bundles the renderer
-SDK, kit, testing, and schemas workspaces for renderer authors; every other
+[schema publishing](docs/maintainers/schema-publishing.md)). Our npm package
+`@githubnext/projections-sdk` (`packages/sdk/`) bundles the renderer SDK, kit,
+testing, and schemas workspaces for renderer and extractor authors, and the
+Prisma extractor, `@githubnext/projections-prisma`
+(`packages/extractors/prisma-typescript/`), ships beside it; every other
 workspace stays private (see [Packages](docs/contracts/packages.md) and
-[npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change its
-exports, run `npm run build` and `npm run check:pack --workspace packages/sdk`.
+[npm publishing](docs/maintainers/npm-publishing.md)). Whenever you change
+either's exports, run `npm run build` and `npm run check:pack` in its workspace
+(`--workspace packages/sdk`).
 
 Everything under `packages/` releases in lockstep at one version, with
 workspaces depending on each other at that exact version, while `tools/` and
@@ -518,16 +524,20 @@ Follow [runner and extractor guidance](docs/runner.md) and the language-neutral
 examples when building new extractors; supported-domain extractors shouldn't
 need their names added to the Engine. To add a built-in extractor, read
 [contribute a built-in extractor](docs/guides/contribute-a-built-in-extractor.md)
-first. Keep fixtures synthetic and reproducible— never commit credentials,
+first; an extractor for Ruby, Elixir, PHP or Swift targets that ecosystem's SDK,
+not a Rust reader of its source, with an issue first while the SDK isn't
+released. Keep fixtures synthetic and reproducible— never commit credentials,
 private source, captured private artifacts, or machine state—and keep generated
 build output out of source changes.
 
 When opening a pull request, describe what behavior changed, its limits, and the
 evidence backing it. Update affected docs, include regression tests for fixes,
 and add a [changelog fragment](changelog.d/README.md) or the `no changelog`
-label. Contributing source does not imply publication, deployment, repository
-administration, or credential changes. First-party contributions fall under the
-repository's [MIT license](LICENSE); keep third-party notices intact.
+label. Don't credit yourself in the fragment: the release thanks a pull
+request's authors (see [credit](changelog.d/README.md#credit)). Contributing
+source does not imply publication, deployment, repository administration, or
+credential changes. First-party contributions fall under the repository's
+[MIT license](LICENSE); keep third-party notices intact.
 
 ## Licenses and notices
 

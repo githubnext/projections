@@ -13,7 +13,7 @@
 //! [`groups_stage`] ([`STAGE_GROUPS`]) puts it in its group, and [`graph`] ([`STAGE_GRAPH`]) draws the workflows, their
 //! groups and the workflows each one dispatches. A team's
 //! conventions are stages of its own: one after [`STAGE_CAPABILITIES`] can add to what each workflow shows
-//! ([`Workflow::data`]) or what is said about it ([`Workflow::findings`]). [`main`] runs a composition as an extractor.
+//! ([`Workflow::data`]) or what is said about it ([`Workflow::findings`]). [`run`] runs a composition as an extractor.
 //!
 //! ```no_run
 //! use projections_extractor_agentic_workflows::{STAGE_CAPABILITIES, Stage, defaults, finding};
@@ -28,7 +28,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_agentic_workflows::main(|options| defaults(options).after(STAGE_CAPABILITIES, [open_network]))
+//!     projections_extractor_agentic_workflows::run(|options| defaults(options).after(STAGE_CAPABILITIES, [open_network]))
 //! }
 //! ```
 
@@ -59,7 +59,7 @@ pub use fields::{connected as connector_outputs, default_max, known, migrate, re
 pub use groups::{Groups, groups as read_groups};
 pub use hash::{Hashes, Read, hashes, imports_of};
 pub use imports::{Classes, Import, Skill, imports as read_imports, skills as read_skills};
-pub use lock::{Lock, LockStatus, finding, lock as check_lock, lock_path};
+pub use lock::{Lock, LockStatus, finding, finding_with, lock as check_lock, lock_path};
 pub use options::{Options, options};
 pub use outputs::{Handler, SafeOutputs, outputs as safe_outputs};
 pub use paths::{clean, dir, github_folder, join, resolve_import, runtime_candidates, within};
@@ -283,7 +283,10 @@ pub fn workflow_files(cx: &Context, paths: Option<&[String]>, exclude: &[String]
         .cloned()
         .collect();
     for pattern in &patterns {
-        cx.subject_matches(pattern, &workflows)?;
+        // A declared one the revision lacks is a missing input even when another is there.
+        if !cx.subject_matches(pattern, &workflows)? {
+            cx.missing_input(pattern);
+        }
     }
     Ok(selected)
 }
@@ -301,7 +304,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

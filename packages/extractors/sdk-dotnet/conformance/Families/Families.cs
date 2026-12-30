@@ -9,6 +9,7 @@ internal static class Families
     {
         ["protocol"] = ProtocolFamily.Answer,
         ["failures"] = FailuresFamily.Answer,
+        ["result"] = ResultFamily.Answer,
         ["scope-globs"] = ProtocolFamily.Answer,
         ["round-trip"] = RoundTripFamily.Answer,
         ["files"] = FilesFamily.Answer,
@@ -20,5 +21,6 @@ internal static class Families
         ["tokens"] = TokensFamily.Answer,
         ["composition"] = CompositionFamily.Answer,
         ["preservation"] = PreservationFamily.Answer,
+        ["well-formed"] = WellFormedFamily.Answer,
     };
 }

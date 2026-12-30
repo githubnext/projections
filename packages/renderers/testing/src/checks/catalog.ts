@@ -36,6 +36,7 @@ export const checkTitles: Record<CheckId, string> = {
   'stage-frame': 'Nothing frames the stage',
   'foot-clear': "Content scrolls clear of the stage's foot",
   'opens-fitted': 'Opens fitted, or at the readable text floor',
+  'opens-at-start': 'Opens at its start, unless asked for a focus',
   relationships: 'Relationships drawn',
   palette: 'Colors from the theme',
   'stage-surface': 'Content on the stage surface',
@@ -109,7 +110,7 @@ export const checkDescriptions: Record<CheckId, string> = {
   'stable-layout':
     "Change status appears in reserved space: at every sampled progress, and in the diff, each entity has the same box with highlighting on and off, or the same place in what scrolls around it (highlighting that scrolls a change into view moves nothing). While an animated comparison plays, a growing mark, such as a chip's sign growing in (`data-projections-grows`, its growth 0 to 1 in `--projections-grow`), may change its width and slide what shares its line along it, but the rows, lines and cards holding it keep the box they have with every mark at its widest, and nothing moves up or down.",
   'status-text':
-    'While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved), visibly or for assistive technology, never by color alone.',
+    "While a change is emphasized, its entity states its status as text (Added, Removed, Modified, Renamed or Moved, in any case, as in `Superseded and modified`, or in a renderer's own words in a status part it marks `data-change-status`, as the kit's do), visibly or for assistive technology, never by color alone.",
   'card-insets':
     'In a single extraction and, for a comparison whose renderer draws one, in the diff, at full and phone width, every kit card (EntityCard) holds its content as far from its bottom edge as from its top, within 2px (lines of different styles sit a pixel or so off their boxes): ' +
     'from its inner top edge to the first thing it draws (a line box of text, or a box it paints), and from the last to its inner bottom edge (or, where a status footer ends the card, to the top of its band), less any room a row of cards stretched it by. ' +
@@ -159,7 +160,11 @@ export const checkDescriptions: Record<CheckId, string> = {
   'opens-fitted':
     `A renderer whose canvas zooms (a scroll container marked data-zoom) opens fitted in a frame of fixed size, as a tab or pane shows it: at full and phone width, in the diff and a progress mode when it declares them and for one revision, every entity it draws lies inside the visible canvas at zoom 1, so nothing needs scrolling to be seen. When fitting would draw its smallest text below ${openingFloorPx}px, it opens at that floor instead: zoomed until the smallest text is ${openingFloorPx}px, never further, with the start of its content (the top row's leftmost entity) in view, ` +
     `or, where that row lies beyond the view's width (a layout left to right), the drawing's left side and the top of what the view reaches across, and no entity cut off at the visible canvas's left or top edge. ` +
-    `A diff may open on its changes (marked data-change) instead: one at least in view, zoomed past the floor only when every change is wholly in view. Opening text below ${openingFloorPx}px fails unless all of the content fits; the smallest text is reported. Document-style renderers (lists, tables, text), with no zoomable canvas, scroll naturally and are skipped.`,
+    `A diff opens the same way: only a focus the host asks for moves the opening view. Opening text below ${openingFloorPx}px fails unless all of the content fits; the smallest text is reported. Document-style renderers (lists, tables, text), with no zoomable canvas, scroll naturally and are skipped (opens-at-start checks where they open).`,
+  'opens-at-start':
+    'A view opens at its start unless the host asks for a focus (RendererFocus): in a frame of fixed size (full width by 650px, and phone width by 700px), in the diff and a progress mode at its start when it declares them, with no focus and again in the Changes scope, or for one revision, ' +
+    'the document is scrolled to its top left and no other scroll container (but a zoomable canvas, data-zoom, which opens-fitted checks) is scrolled away from its start: a diff, the Changes scope or the frame being short never moves the view. In the Changes scope, which opens-fitted does not load, a zoomable canvas opens as opens-fitted requires. ' +
+    "Asked to focus on a comparison's changes (focus on: 'changes', as --focus changes and an agent's focus ask), the diff opens with at least one changed entity (marked data-change) in view, as the viewport and every box that clips or scrolls round it shows it.",
   relationships:
     'When the extraction has relationships the presentation draws between entities the renderer draws, it draws at least one of them, marked with its ID in data-entity-id or presented by a card in data-entity-aliases, unless it declares drawsRelationships: false because it deliberately draws none. A presentation that asks for one relationship kind (the renderer option relationships) expects only that kind; one with showRelationships: false expects none.',
   identifiers:
@@ -266,7 +271,8 @@ export const checkDescriptions: Record<CheckId, string> = {
   'mixed-treatments':
     "Advice: one emphasis per line. Reported for a line of a unit (text on one baseline in one block) that adds a decorative color (a hue that isn't a change's or a category's, such as the accent) to code or bold, or that uses all three of code, bold and color. Muted text is plain, and change marks and status words are left out. Pick one emphasis, and keep color for changes, focus and categories.",
   'changes-shown':
-    "In diff mode, every modified item the renderer draws, entity or relationship, shows what changed in it, not only that it changed: a visible part of its own (not of an item drawn inside it) shows an old and a new value, or a list member gained, lost or changed. The kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`, `ChangePills`, a graph card's field lines and a relationship's change label mark theirs (`data-projections-changed-value`, the SDK's `changedValue`); `<del>` and `<ins>` count too. Only changes to what a person reads count: the label, the kind and each data field changed beyond its tolerance. Items the diff doesn't draw are passed by.",
+    "In diff mode, every modified item the renderer draws, entity or relationship, shows what changed in it, not only that it changed: a visible part of its own (not of an item drawn inside it) shows an old and a new value, or a list member gained, lost or changed. The kit's `ValueChange`, `ValueText`, `SvgValueChange`, `ValueList`, `ChangePills`, a graph card's field lines and a relationship's change label mark theirs (`data-projections-changed-value`, the SDK's `changedValue`); `<del>` and `<ins>` count too." +
+    " Only changes to what a person reads count: the label, the kind and each data field changed beyond its tolerance. Items the diff doesn't draw are passed by, as are bare marks without text, unless their status is drawn apart (the SDK's `statusOf`).",
   'change-values':
     "In diff mode, every changed value the renderer draws (an `<ins>` or `<del>`, a kit pill's side, a part marked `data-projections-changed-value`) reads as a value. " +
     'It is never serialized JSON (compact JSON of an object or of lists inside a list, `{"` or `[{`, or JSON holding a list or object inside another), and never a list or object written out (in brackets or braces) longer than 80 characters. ' +

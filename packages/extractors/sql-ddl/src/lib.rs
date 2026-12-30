@@ -21,7 +21,7 @@
 //! [`types_stage`] ([`STAGE_TYPES`]) reports columns of types nothing declares and [`tables`] ([`STAGE_TABLES`]) draws
 //! the tables. A team's conventions are stages of its own: a statement only it writes is a
 //! [`Handler`] it gives the apply stage ([`Apply`]); what its comments or names mean is a stage after it that reads
-//! [`Database::schema`]. [`main`] runs a composition as an extractor. Nothing here executes SQL or connects to a
+//! [`Database::schema`]. [`run`] runs a composition as an extractor. Nothing here executes SQL or connects to a
 //! database.
 //!
 //! ```no_run
@@ -38,7 +38,7 @@
 //!         }
 //!         Ok(())
 //!     });
-//!     projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [owners]))
+//!     projections_extractor_sql_ddl::run(|options| defaults(options).after(STAGE_APPLY, [owners]))
 //! }
 //! ```
 
@@ -46,6 +46,7 @@ pub mod apply;
 mod batches;
 pub mod constants;
 pub mod dialect;
+mod expressions;
 mod files;
 pub mod layout;
 pub mod model;
@@ -55,6 +56,8 @@ mod options;
 mod pipeline;
 pub mod schema;
 pub mod script;
+#[cfg(feature = "scripts")]
+pub mod scripting;
 pub mod text;
 pub mod types;
 mod unchosen;
@@ -453,7 +456,7 @@ pub fn extract(cx: &Context, compose: impl FnOnce(&Options) -> Pipeline) -> Resu
 }
 
 /// Runs `compose(options)` as an extractor process: reads the request on stdin and writes the extraction on stdout
-/// (see [`projections_extractor_sdk::main`]). The built-in is `main(defaults)`.
-pub fn main(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
-    projections_extractor_sdk::main(EXTRACTOR, |cx| extract(cx, compose))
+/// (see [`projections_extractor_sdk::run`]). The built-in is `run(defaults)`.
+pub fn run(compose: impl FnOnce(&Options) -> Pipeline) -> ExitCode {
+    projections_extractor_sdk::run(EXTRACTOR, |cx| extract(cx, compose))
 }

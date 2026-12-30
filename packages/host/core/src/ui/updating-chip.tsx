@@ -5,6 +5,7 @@ import {utilityInset, utilitySide} from '../stage/utility.js'
 import {useWholePixels} from '../stage/whole-pixels.js'
 import {useRunningIndicator} from '../use-running.js'
 import {updatingChipGap} from '../constants.js'
+import {useHostMessages} from './messages.js'
 
 /**
  * "Updating…" over the stage's top right while the host extracts or compares again with the last drawing still shown
@@ -35,6 +36,7 @@ function LatchedChip({running, reducedMotion}: {running: 'extracting' | 'compari
 }
 
 function Chip({reducedMotion}: {reducedMotion: boolean}) {
+  const words = useHostMessages()
   const chip = useRef<HTMLDivElement>(null)
   useWholePixels(chip, {width: true})
   useLayoutEffect(() => {
@@ -42,6 +44,7 @@ function Chip({reducedMotion}: {reducedMotion: boolean}) {
     const parent = element?.offsetParent
     if (!element || !parent) return undefined
     const place = () => {
+      // eslint-disable-next-line logical/inline-styles -- layout coordinates: placed below the covers measured over the stage
       element.style.top = `${utilityInset}px`
       const own = element.getBoundingClientRect()
       const origin = parent.getBoundingClientRect().top
@@ -57,6 +60,7 @@ function Chip({reducedMotion}: {reducedMotion: boolean}) {
           bottom = top + own.height
         }
       }
+      // eslint-disable-next-line logical/inline-styles -- layout coordinates: placed below the covers measured over the stage
       element.style.top = `${Math.round(top - origin)}px`
     }
     // Placed again as the workspace resizes, and as the overlays come, go or resize (a mode or view switch mid-update).
@@ -85,15 +89,17 @@ function Chip({reducedMotion}: {reducedMotion: boolean}) {
       className="ph-updating"
       style={{
         position: 'absolute',
+        // eslint-disable-next-line logical/inline-styles -- layout coordinates: placed below the covers measured over the stage
         top: utilityInset,
-        right: utilitySide,
+        insetInlineEnd: utilitySide,
         zIndex: 2,
         boxSizing: 'border-box',
         display: 'flex',
         alignItems: 'center',
         gap: 6,
         height: 28,
-        padding: '0 10px 0 8px',
+        paddingBlock: 0,
+        paddingInline: '8px 10px',
         whiteSpace: 'nowrap',
         fontSize: 'var(--projections-font-size-xs, 12px)',
         lineHeight: 1,
@@ -111,7 +117,7 @@ function Chip({reducedMotion}: {reducedMotion: boolean}) {
         className={reducedMotion ? undefined : 'pj:animate-spin pj:motion-reduce:animate-none'}
         style={{width: 12, height: 12, flex: 'none'}}
       />
-      <span style={{display: 'block', textBox: 'trim-both cap alphabetic'}}>Updating…</span>
+      <span style={{display: 'block', textBox: 'trim-both cap alphabetic'}}>{words['status.updating']}</span>
     </div>
   )
 }

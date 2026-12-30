@@ -22,6 +22,8 @@ import {foldsOf, provisional, useViewChange, type Drawn} from './moving-view.js'
 import {useAnchoredScroll} from './anchored-scroll.js'
 import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
+import {useKitMessages} from '../messages.js'
+import {formatKitMessage} from '../../messages.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
 import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
@@ -37,6 +39,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const {progress, onSelect, comparing, transition, orientation, cap} = props
   // Where nothing can be selected, the footer strip is never drawn: every pane of the view keeps the same room.
   const selectable = useSelectable()
+  const messages = useKitMessages()
   const diff = props.diff && props.comparing
   // One frame per progress: what was drawn last (below) compares frames by identity.
   const target = useMemo(() => (diff ? transition.diff : transition(progress)), [diff, transition, progress])
@@ -127,7 +130,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const onItem = item !== undefined && !moved
   const view = useOpenedView(scroller, onItem, bounds, scale)
   const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, itemCards(item, nodeById, edges))
-  const draw = drawing({...props, sections}, diff, emphasisInset(borders), borders.normal, selectable)
+  const draw = drawing({...props, sections}, diff, emphasisInset(borders), borders.normal, selectable, messages)
   const caption = props.focus ? props.focus.label : ''
   // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
   const drawnById = new Map(inView.nodes.map(node => [node.id, node] as const))
@@ -187,7 +190,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
           {...ownViewChange}
           {...(request?.id === undefined ? {} : {[opensFocusAttribute]: ''})}
           role="region"
-          aria-label="Scrollable graph"
+          aria-label={messages['graph.scrollable']}
           aria-busy={props.busy ? 'true' : undefined}
           tabIndex={0}
           ref={scroller}
@@ -198,20 +201,20 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
             {
               '--pk-fit-top': `${top}px`,
               '--pk-fit-bottom': `${bottom}px`,
-              scrollPaddingBottom: `max(${strip.reach}px, var(--projections-stage-inset-bottom, 0px))`,
+              scrollPaddingBlockEnd: `max(${strip.reach}px, var(--projections-stage-inset-bottom, 0px))`,
             } as CSSProperties
           }
         >
           {!nodes.length ? (
             <div className="empty-state" role="status">
-              <h3>{comparing ? 'No entities at this point' : 'No entities to show'}</h3>
-              <p>{comparing ? 'Move the timeline to see the other state.' : 'This extraction has no entities.'}</p>
+              <h3>{comparing ? messages['graph.empty-at-point'] : messages['graph.empty']}</h3>
+              <p>{comparing ? messages['graph.empty-at-point-explanation'] : messages['graph.empty-explanation']}</p>
             </div>
           ) : (
             <svg
               className="graph"
               role="group"
-              aria-label={`Graph, ${nodes.length} entities`}
+              aria-label={formatKitMessage('graph.label', {count: nodes.length}, messages)}
               data-orientation={orientation}
               viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
               data-scale={scale}

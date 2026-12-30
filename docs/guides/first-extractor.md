@@ -30,12 +30,10 @@ In this walkthrough, we'll build an extractor that reads feature flags from
 ```python
 #!/usr/bin/env python3
 # tools/extract-flags.py
-import pathlib
-
 import yaml
 from projections import request, result
 
-flags = yaml.safe_load((pathlib.Path(request.root) / "flags.yaml").read_text())
+flags = yaml.safe_load(request.read_text("flags.yaml"))
 
 entities = {}
 relationships = []
@@ -71,6 +69,10 @@ revision (or the project subdirectory for a
 points to where dependencies are installed, `request.inputs` holds the
 definition's `inputs`, and `request.files()` lists the project's files in the
 examined revision (see [step 5](#5-make-it-correct-in-place)).
+`request.read_text()` reads one of them, within the definition's scope and never
+through a symbolic link: read the revision only through it, never with `open()`
+on a path under `root`
+([keep an extractor safe](extractor-safety.md#1-read-the-revision-only-through-the-sdk)).
 
 `result()` serializes the extraction for you. Pass entities and relationships
 either as lists where each entry has an `id`, or as dicts keyed by ID. It
@@ -89,17 +91,15 @@ environment installs the SDK:
 In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
 the same helpers, and Projections provides its own copy for extractors run with
 `node` when the project has none installed—so there's nothing to install here
-either. Its accessors use camelCase (`request.root`, `request.repositoryRoot`),
-and `result()` takes a single object. With the flags stored in JSON, which Node
+either. Its accessors use camelCase (`request.root`, `request.readText()`), and
+`result()` takes a single object. With the flags stored in JSON, which Node
 reads natively:
 
 ```js
 // tools/extract-flags.mjs
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
 import {request, result} from '@githubnext/projections-sdk/extractor'
 
-const flags = JSON.parse(readFileSync(join(request.root, 'flags.json'), 'utf8'))
+const flags = JSON.parse(request.readText('flags.json'))
 result({
   entities: Object.entries(flags).map(([name, flag]) => ({
     id: `flag:${name}`,
@@ -125,8 +125,23 @@ Under the hood, the request and extraction are plain JSON over stdin and stdout
 extractor in any language. In Go, the
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md) gives you the
 same helpers as a Go module (`go get` it, since Projections doesn't inject it):
-`extractor.Main` reads the request and writes what your function returns, with
-`request.Root()`, `request.Files()` and `request.Inputs()` to read the revision.
+`extractor.Run` reads the request and writes what your function returns, with
+`request.Root()`, `request.Files()`, `request.ReadText()` and `request.Inputs()`
+to read the revision.
+
+In Java, the [Java extractor SDK](../../packages/extractors/sdk-java/README.md)
+gives you the same helpers, and Projections puts its own copy on the class path
+of an extractor run with `java`, so there's nothing to install or commit:
+`projections init <id> --language java` writes one file, `Extract.java`, that
+Java's source launcher runs (Java 17 or newer, no build step). `Extractor.run`
+reads the request and writes what your function returns, with `request.root()`,
+`request.files()` and `request.inputs()` to read the revision. A class path the
+command names comes first, so a build that pins the SDK runs with its own copy.
+Until the SDK publishes to Maven Central, this copy is the one way to use it
+without adding the release's Maven repository
+([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)).
+To run the extractor by hand while debugging:
+`java -cp "$(projections __java-class-path)" Extract.java < request.json`.
 
 ## 2. Define the projection
 
@@ -250,11 +265,12 @@ else:
 
 In JavaScript the check is `request.subjectExists('flags.json')`, and
 `request.subjectMatches('flags/*.json')` (`subject_matches` in Python) checks a
-glob. Each call records the anchor in `missingInputs` when it's missing, and
-`result()` writes `presence`. The extraction is `absent` when none of the
-anchors you checked exists, and `present` otherwise. If an absent extraction
-returns items, the helper raises an error. Hosts can then tell "the revision has
-no `flags.yaml`" from "`flags.yaml` declares no flags" (see
+glob. `result()` writes `presence`: the extraction is `absent` when none of the
+anchors you checked exists, with those anchors in `missingInputs`, and `present`
+otherwise. An anchor checked beside one that exists, such as a fallback
+location, isn't missing, so it isn't listed. If an absent extraction returns
+items, the helper raises an error. Hosts can then tell "the revision has no
+`flags.yaml`" from "`flags.yaml` declares no flags" (see
 [presence](../contracts/extractions.md#presence)). Use these checks only for the
 files that make up the subject. A missing file whose absence leaves the subject
 in place belongs in `missingInputs` on its own.
@@ -353,10 +369,10 @@ accurate in both cases:
 ## 6. Declare its environment (when it needs dependencies)
 
 An extractor that Node or Bun runs needs no environment file to get its
-packages: other commits borrow your installed packages, or, with `--trust`,
-install their own when their JavaScript lockfile differs (see the end of this
-section). Declare prepare steps only when the project needs more, such as a
-build or install scripts.
+packages: other commits borrow your installed packages, or, with `--trust` and
+`--remote`, install their own when their JavaScript lockfile differs (see the
+end of this section). Declare prepare steps only when the project needs more,
+such as a build or install scripts.
 
 If your extractor runs a project toolchain (`tsc`, `go list`, a build step, or
 the project's own code), it needs installed dependencies. In your working tree,
@@ -388,7 +404,8 @@ provide an environment file, other commits borrow your working tree's installed
 dependencies, and any extraction whose lockfile differs is marked _approximate_.
 An extractor that Node or Bun runs (`node extract.mjs`) is the exception: with
 `--trust` and `--remote`, a commit whose JavaScript lockfile differs installs
-its own packages in its workspace, with scripts disabled. See
+its own packages in its workspace, with scripts disabled; with `--trust` alone,
+it fails, unless `--hold-extractor` lends it yours. See
 [environments and workspaces](../runner/environments.md#environments-and-workspaces)
 for all available fields and workspace strategies.
 
@@ -420,17 +437,17 @@ checking trust before running external tools, supervising child processes,
 reading files safely without following symlinks, and generating stable IDs:
 
 ```rust
-use projections_extractor_sdk::{Context, extraction, key, read_source, relationship};
+use projections_extractor_sdk::{Context, extraction, key, relationship};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
-    projections_extractor_sdk::main("flags", |cx: &Context| {
+    projections_extractor_sdk::run("flags", |cx: &Context| {
         let mut entities = vec![];
         let mut relationships = vec![];
         for file in cx.files()?.iter().filter(|file| file.ends_with("flags.txt")) {
             let owner = format!("file:{file}");
             entities.push(json!({"id": owner, "kind": "file", "label": file}));
-            for flag in read_source(cx.root(), file)?.lines().filter(|line| !line.is_empty()) {
+            for flag in cx.read_source(file)?.lines().filter(|line| !line.is_empty()) {
                 let id = key(&["flag", flag]);
                 entities.push(json!({"id": id, "kind": "flag", "label": flag}));
                 relationships.push(relationship("declares", &owner, &id));
@@ -445,7 +462,7 @@ If `collect` returns an error, the failure's summary is only the SDK's words
 (`The extractor failed`), never the error's message, which can hold a tool's
 output or a secret; the whole error goes to stderr, the run's log the summary
 points to. To share why it failed, return `projections_extractor_sdk::fail` with
-a reason in your own words. `main_with(Summaries::Messages, …)` designates your
+a reason in your own words. `run_with(Summaries::Messages, …)` designates your
 errors' messages for output instead: keeping tool output and secrets out of them
 is then yours.
 

@@ -56,7 +56,9 @@ the `infrastructure` presentation of the
   plain values is one value. The order of named items is a value of its own
   where it matters: init containers, variables that refer to one another, and
   every list of a custom resource. `status` and the metadata a cluster writes
-  are left out.
+  are left out. A number past JavaScript's safe-integer range, such as a CRD
+  schema's `int64` bound `9223372036854775807`, is an exact number,
+  `{"exactNumber": "9223372036854775807"}`.
 - **References** name the fields that make them in `data.attributes`. Those to
   objects no manifest declares are counted in `metadata.unresolvedReferences`.
   The [library README](../kubernetes/README.md#stages) lists them.
@@ -77,12 +79,22 @@ References to variables (`$(DB_PASSWORD)`) are kept. A text of several lines, or
 over 240 characters, reads as its size and digest. A secret under an innocent
 name, on one line, isn't recognized.
 
+A ConfigMap value that would read as its size and digest but holds a YAML or
+JSON mapping, such as a controller's configuration under `data.config`, is read
+as its fields instead (`data.config.metricsConfig.temporality`), redacted as any
+other field is. Parsing is bounded: a value over 256 KiB, with over 5,000 nodes
+(the copies YAML aliases make included) or nesting over 24 levels keeps its size
+and digest. A Secret's values are never parsed or shown, and neither is a value
+under a secret-sounding key.
+
 ## Helm
 
 [`kubernetes-rendering`](../kubernetes-rendering/README.md) runs
-`helm template`, in the examined revision and without a shell. An object's
-evidence is the template Helm says it comes from, or `Chart.yaml` when the
-revision doesn't hold that template (a packaged dependency's).
+`helm template --include-crds`, in the examined revision and without a shell,
+after `helm dependency build` when the chart's `charts/` directory lacks
+dependencies it lists (fetching from a repository only with `--remote`). An
+object's evidence is the template Helm says it comes from, or `Chart.yaml` when
+the revision doesn't hold that template (a packaged dependency's).
 
 The chart is rendered twice. Whatever differs between the two is made up on each
 render, such as a certificate or a random password's checksum, and reads
@@ -107,11 +119,43 @@ creates, are stages of its own on top of this built-in, in a small custom
 extractor: see [Extending](../kubernetes/README.md#extending) in the library's
 README.
 
+**Without Rust (experimental):** the same stage can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#kubernetes-manifests)
+the CLI runs itself, with no toolchain or build. The definition names the
+built-in and the script, and runs with `--trust`. A script reads a Secret's
+values as `(sensitive value)`, so it can't copy them either:
+
+```python
+load("@projections/kubernetes", "kubernetes")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return kubernetes.defaults(options).after(kubernetes.ACCESS, stage("acme/owners", owners))
+
+def owners(context):
+    for resource in context.resources():
+        owner = context.object(resource["id"]).get("metadata", {}).get("annotations", {}).get("example.com/owner")
+        if owner:
+            context.value(resource["id"], "owner", owner)
+```
+
+```json
+{
+  "id": "cluster",
+  "extractor": { "builtin": "kubernetes-resources", "script": ".github/projections/cluster/extract.star" },
+  "renderer": "infrastructure"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's conventions give
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 ```sh
 cargo test -p projections-extractor-kubernetes-resources
 ```
 
+`tests/script.rs` runs Starlark scripts over the same manifests.
 `tests/fixtures/shop` is a shop's manifests at two revisions; their extractions
 are goldens (`PROJECTIONS_UPDATE_GOLDEN=1` rewrites them).

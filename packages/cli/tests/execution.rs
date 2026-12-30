@@ -2253,6 +2253,133 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', ent
     assert_eq!(changes("HEAD~1..HEAD"), [change("item:x", "removed", "none")]);
 }
 
+/// A repository whose projection `packages` lists the entities each commit's `data/items.json` holds, as
+/// workspace-dependencies writes a package's copies (a version, and the IDs a copy would have beside others as
+/// `previousIds`), under `correspondence`: one commit per entry of `commits`.
+fn packages_repository(correspondence: Value, commits: &[Value]) -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    for directory in ["tools", "data", ".projections"] {
+        fs::create_dir_all(root.path().join(directory)).unwrap();
+    }
+    fs::write(
+        root.path().join("tools/extract.mjs"),
+        "import {readFileSync} from 'node:fs'
+import {join} from 'node:path'
+const request = JSON.parse(readFileSync(0, 'utf8'))
+const entities = JSON.parse(readFileSync(join(request.repository.root, request.repository.project, 'data/items.json'), 'utf8'))
+process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities, relationships: []}))
+",
+    )
+    .unwrap();
+    let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
+    let definition = json!({"id":"packages","renderer":"graph",
+        "extractor":{"command":[node,"tools/extract.mjs"],"sources":["tools/extract.mjs"]},
+        "correspondence":correspondence});
+    fs::write(
+        root.path().join(".projections/packages.json"),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
+    for items in commits {
+        fs::write(root.path().join("data/items.json"), serde_json::to_vec(items).unwrap()).unwrap();
+        commit(root.path());
+    }
+    root
+}
+
+/// A copy of a package: its ID, label, version and the IDs it claims.
+fn package_copy(id: &str, label: &str, version: &str, previous: &[&str]) -> Value {
+    let mut copy = json!({"id": id, "kind": "package", "label": label, "data": {"version": version}});
+    if !previous.is_empty() {
+        copy["previousIds"] = json!(previous);
+    }
+    copy
+}
+
+/// The changes `projections compare <range>` lists, as `(before, after, status, correspondence)`.
+fn package_changes(root: &Path, range: &str) -> Vec<(Value, Value, String, String)> {
+    let output = run_cli(root, &["compare", range, "-p", "packages", "--trust", "--json"]);
+    assert!(output.status.success(), "{range}: {output:?}");
+    let document: Value = serde_json::from_slice(&output.stdout).unwrap();
+    document["comparison"]["changes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|change| {
+            let text = |key: &str| change[key].as_str().unwrap().to_owned();
+            (
+                change["before"].clone(),
+                change["after"].clone(),
+                text("status"),
+                text("correspondence"),
+            )
+        })
+        .collect()
+}
+
+fn package_change(before: &[&str], after: &[&str], status: &str, correspondence: &str) -> (Value, Value, String, String) {
+    (json!(before), json!(after), status.to_owned(), correspondence.to_owned())
+}
+
+#[test]
+fn a_configured_rename_that_matches_nothing_leaves_a_copy_paired_with_itself() {
+    // legacy-color became color long ago. Then a second copy, color 5, arrives and leaves: color 4.1.2 stays.
+    let alone = || {
+        json!([package_copy(
+            "package:color",
+            "color",
+            "4.1.2",
+            &["package:color@4", "package:color@4.1.2"]
+        )])
+    };
+    let beside = json!([
+        package_copy("package:color@4", "color", "4.1.2", &["package:color@4.1.2"]),
+        package_copy("package:color@5", "color", "5.0.0", &["package:color@5.0.0"]),
+    ]);
+    let root = packages_repository(json!({"package:color": ["package:legacy-color"]}), &[alone(), beside, alone()]);
+    assert_eq!(
+        package_changes(root.path(), "HEAD~2..HEAD~1"),
+        [
+            package_change(&["package:color"], &["package:color@4"], "unchanged", "declared"),
+            package_change(&[], &["package:color@5"], "added", "none"),
+        ]
+    );
+    assert_eq!(
+        package_changes(root.path(), "HEAD~1..HEAD"),
+        [
+            package_change(&["package:color@4"], &["package:color"], "unchanged", "declared"),
+            package_change(&["package:color@5"], &[], "removed", "none"),
+        ]
+    );
+}
+
+#[test]
+fn a_configured_rename_ranks_before_an_extractor_s_claim_so_two_packages_never_merge() {
+    // The projection says the new color 4 copy was legacy-color; the old single color copy claims color 4's ID too.
+    let root = packages_repository(
+        json!({"package:color@4": ["package:legacy-color"]}),
+        &[
+            json!([
+                package_copy("package:color", "color", "4.1.2", &["package:color@4", "package:color@4.1.2"]),
+                package_copy("package:legacy-color", "legacy-color", "4.1.2", &[]),
+            ]),
+            json!([
+                package_copy("package:color@4", "color", "4.1.2", &["package:color@4.1.2"]),
+                package_copy("package:color@5", "color", "5.0.0", &["package:color@5.0.0"]),
+            ]),
+        ],
+    );
+    assert_eq!(
+        package_changes(root.path(), "HEAD~1..HEAD"),
+        [
+            package_change(&["package:color"], &[], "removed", "none"),
+            package_change(&["package:legacy-color"], &["package:color@4"], "modified", "declared"),
+            package_change(&[], &["package:color@5"], "added", "none"),
+        ]
+    );
+}
+
 fn own_files_step(report: &Value) -> Value {
     report["projections"][0]["steps"]
         .as_array()
@@ -3029,11 +3156,24 @@ fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
     for revision in ["working-tree", "HEAD"] {
         assert!(stale(revision).contains("(checkout: moving from feature to "));
     }
-    // Within one second: built, then checked out, they're another revision's; checked out, then built, its own.
+    // Within one second, at the file system's precision: built, then checked out, they're another revision's;
+    // checked out, then built, its own. The times are set in the second the move was recorded, since two writes in
+    // one tick of the file system's clock (a few milliseconds on Linux) get the same time, which orders neither.
     fs::write(&report, "built at the detached commit").unwrap();
     git(root, &["checkout", "--quiet", "feature"]);
+    let moved = git(root, &["reflog", "show", "--date=unix", "--format=%gd", "-n", "1", "HEAD"]);
+    let moved: u64 = moved.trim().trim_start_matches("HEAD@{").trim_end_matches('}').parse().unwrap();
+    let in_the_move = |path: &Path, millis: u64| {
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(moved) + std::time::Duration::from_millis(millis);
+        fs::File::open(path).unwrap().set_modified(at).unwrap();
+    };
+    // An earlier move in that second may have removed probe/Probe.java, which dates probe/: earlier still.
+    in_the_move(&root.join("probe"), 100);
+    in_the_move(&report, 200);
+    in_the_move(&root.join("file.txt"), 400);
     stale("working-tree");
     fs::write(&report, "built at feature").unwrap();
+    in_the_move(&report, 600);
     current();
 }
 
@@ -3927,4 +4067,337 @@ fn a_renderer_package_output_the_job_did_not_produce_is_not_produced() {
     commit(repository.path());
     let batch = repository.runner().show_all(&head, &["probe".into()]).unwrap();
     assert_eq!(batch["results"][0]["renderer"]["status"], "not-produced", "{batch}");
+}
+
+/// A repository whose `api` projection is `openapi-spec` composed by a Starlark script (experimental) that leaves out
+/// operations marked `x-internal`, with `drop` the script's condition.
+fn scripted_repository(drop: &str) -> tempfile::TempDir {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(
+        root.path().join("openapi.yaml"),
+        "openapi: 3.0.3\ninfo: {title: Pets, version: '1'}\npaths:\n  /pets:\n    get:\n      operationId: listPets\n      responses: {'200': {description: ok}}\n  /reindex:\n    post:\n      operationId: reindex\n      x-internal: true\n      responses: {'202': {description: queued}}\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/api.json"),
+        serde_json::to_vec(&json!({"id": "api", "renderer": "api", "inputs": {"document": "openapi.yaml"},
+            "extractor": {"builtin": "openapi-spec", "script": "scripts/api.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    write_script(root.path(), drop);
+    root
+}
+
+fn write_script(root: &Path, drop: &str) {
+    fs::create_dir_all(root.join("scripts")).unwrap();
+    fs::write(
+        root.join("scripts/api.star"),
+        format!(
+            "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/internal', internal))\n\ndef internal(context):\n    for operation in context.declarations(kind = 'operation'):\n        if {drop}:\n            context.remove(operation['id'])\n"
+        ),
+    )
+    .unwrap();
+}
+
+fn operations(document: &Value) -> Vec<&str> {
+    document["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "operation")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_built_in_composed_by_a_script_runs_with_trust_and_its_script_is_part_of_the_definition() {
+    let root = scripted_repository("context.object(operation['id']).get('x-internal') == True");
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("api", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let committed = runner.show("api", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    assert_eq!(operations(&committed).len(), 1, "{:?}", operations(&committed));
+    assert_eq!(committed["provenance"]["extractor"]["id"], "openapi-spec");
+    // The CLI that ran it is the producer, as for the built-in alone.
+    assert!(
+        committed["provenance"]["extractor"]["release"].is_string(),
+        "{}",
+        committed["provenance"]
+    );
+    assert_eq!(committed["provenance"]["execution"]["determinism"], "pure");
+    let in_place = runner.show("api", "working-tree", None).unwrap();
+    assert_eq!(committed["extraction"], in_place["extraction"]);
+
+    // The script is one of the definition's sources: a changed script is a changed definition, never a cached run.
+    write_script(root.path(), "False");
+    let changed = runner.show("api", &head, Some("working-tree")).unwrap();
+    assert_eq!(operations(&changed).len(), 2, "{:?}", operations(&changed));
+    assert_ne!(
+        changed["provenance"]["definitionDigest"],
+        committed["provenance"]["definitionDigest"]
+    );
+}
+
+#[test]
+fn kubernetes_resources_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.path().join("deploy")).unwrap();
+    fs::write(
+        root.path().join("deploy/app.yaml"),
+        "apiVersion: v1\nkind: ConfigMap\nmetadata: {name: settings, namespace: shop}\n---\napiVersion: v1\nkind: ConfigMap\nmetadata: {name: scratch, namespace: shop, labels: {acme.dev/internal: 'true'}}\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/cluster.json"),
+        serde_json::to_vec(&json!({"id": "cluster", "renderer": "architecture",
+            "extractor": {"builtin": "kubernetes-resources", "script": "scripts/cluster.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/cluster.star"),
+        "load('@projections/kubernetes', 'kubernetes')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return kubernetes.defaults(options).after(kubernetes.ACCESS, stage('acme/internal', internal))\n\ndef internal(context):\n    for resource in context.resources(type = 'ConfigMap'):\n        if context.object(resource['id'])['metadata'].get('labels', {}).get('acme.dev/internal') == 'true':\n            context.remove(resource['id'])\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("cluster", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("cluster", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let labels: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["label"].as_str())
+        .collect();
+    assert!(labels.contains(&"settings"), "{labels:?}");
+    assert!(!labels.contains(&"scratch"), "{labels:?}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "kubernetes-resources");
+}
+
+#[test]
+fn sql_schema_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(
+        root.path().join("schema.sql"),
+        "CREATE TABLE customers (id bigint PRIMARY KEY);\nCREATE TABLE scratch_imports (payload text);\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/schema.json"),
+        serde_json::to_vec(&json!({"id": "schema", "renderer": "database", "inputs": {"schema": "schema.sql"},
+            "extractor": {"builtin": "sql-schema", "script": "scripts/schema.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/schema.star"),
+        "load('@projections/sql', 'sql')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return sql.defaults(options).after(sql.APPLY, stage('acme/scratch', scratch))\n\ndef scratch(context):\n    for table in context.tables():\n        if table['name'].startswith('scratch_'):\n            context.remove(table['name'])\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("schema", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("schema", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let tables: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "table")
+        .filter_map(|entity| entity["label"].as_str())
+        .collect();
+    assert_eq!(tables, ["customers"], "{shown}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "sql-schema");
+}
+
+#[test]
+fn graphql_schema_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(
+        root.path().join("schema.graphql"),
+        "directive @internal on FIELD_DEFINITION\n\ntype Query {\n  me: String\n  debug: String @internal\n}\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/graphql.json"),
+        serde_json::to_vec(&json!({"id": "graphql", "renderer": "api",
+            "extractor": {"builtin": "graphql-schema", "script": "scripts/graphql.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/graphql.star"),
+        "load('@projections/graphql', 'graphql')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return graphql.defaults(options).after(graphql.DIRECTIVES, stage('acme/internal', internal))\n\ndef internal(context):\n    for declaration in context.declarations(kind = 'field'):\n        if [d for d in declaration['directives'] if d['name'] == 'internal']:\n            context.remove(declaration['id'])\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("graphql", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("graphql", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let ids: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"type:Query.me"), "{ids:?}");
+    assert!(!ids.contains(&"type:Query.debug"), "{ids:?}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "graphql-schema");
+}
+
+#[test]
+fn terraform_modules_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(
+        root.path().join("main.tf"),
+        "locals {\n  reporting_dsn = \"host=db pass=fixture-dsn-password\"\n}\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/modules.json"),
+        serde_json::to_vec(&json!({"id": "modules", "renderer": "infrastructure",
+            "extractor": {"builtin": "terraform-modules", "script": "scripts/modules.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/modules.star"),
+        "load('@projections/terraform', 'terraform')\n\ndef pipeline(options, inputs):\n    return terraform.defaults(options).replace(terraform.CONFIGURATION, terraform.configuration(secrets = ['*_dsn']))\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("modules", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("modules", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let text = shown["extraction"].to_string();
+    assert!(text.contains("local.reporting_dsn"), "{text}");
+    assert!(!text.contains("fixture-dsn-password"), "{text}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "terraform-modules");
+}
+
+#[test]
+fn github_actions_jobs_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::create_dir_all(root.path().join(".github/workflows")).unwrap();
+    fs::write(
+        root.path().join(".github/workflows/ci.yml"),
+        "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - run: make\n  label:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo labels\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/ci.json"),
+        serde_json::to_vec(
+            &json!({"id": "ci", "renderer": "github-actions", "inputs": {"workflowPath": ".github/workflows/ci.yml"},
+            "extractor": {"builtin": "github-actions-jobs", "script": "scripts/ci.star"}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/ci.star"),
+        "load('@projections/github-actions', 'actions')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return actions.defaults(options).after(actions.JOBS, stage('acme/housekeeping', housekeeping))\n\ndef housekeeping(context):\n    context.remove('label')\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("ci", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("ci", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let ids: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|entity| entity["id"].as_str())
+        .collect();
+    assert!(ids.contains(&"job:build"), "{ids:?}");
+    assert!(!ids.contains(&"job:label"), "{ids:?}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "github-actions-jobs");
+}
+
+#[test]
+fn a_failing_script_points_at_its_line() {
+    let root = scripted_repository("operation['data']['verb'] == 'POST'");
+    let head = commit(root.path());
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let error = format!("{:#}", runner.show("api", &head, None).unwrap_err());
+    assert!(error.contains("scripts/api.star:9"), "{error}");
+    assert!(error.contains("acme/internal"), "{error}");
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_script_is_refused_so_its_target_cant_change_behind_the_digest() {
+    let root = scripted_repository("False");
+    fs::rename(root.path().join("scripts/api.star"), root.path().join("scripts/real.star")).unwrap();
+    std::os::unix::fs::symlink("real.star", root.path().join("scripts/api.star")).unwrap();
+    let head = commit(root.path());
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    for revision in [head.as_str(), "working-tree"] {
+        let error = format!("{:#}", runner.show("api", revision, None).unwrap_err());
+        assert!(error.contains("must be a regular file"), "{revision}: {error}");
+    }
+}
+
+#[test]
+fn a_scripted_built_in_is_cached_like_the_built_in_with_installed_packages_beside_it() {
+    let root = scripted_repository("False");
+    fs::write(root.path().join(".gitignore"), "node_modules/\n").unwrap();
+    let head = commit(root.path());
+    // Ignored installed packages, which a custom extractor would be lent and the cache would then pass over.
+    fs::create_dir_all(root.path().join("node_modules/left-pad")).unwrap();
+    fs::write(root.path().join("node_modules/left-pad/package.json"), r#"{"name": "left-pad"}"#).unwrap();
+    // Another commit checked out, so the first is read away from the checkout.
+    fs::write(root.path().join("notes.txt"), "later").unwrap();
+    commit(root.path());
+    let cache = tempfile::tempdir().unwrap();
+    let cached = || {
+        crate::support::runner(root.path().into(), true)
+            .with_executable(env!("CARGO_BIN_EXE_projections"))
+            .with_cache_in(cache.path())
+            .unwrap()
+    };
+    for revision in [head.as_str(), "working-tree"] {
+        let runner = cached();
+        runner
+            .show("api", revision, None)
+            .unwrap_or_else(|error| panic!("{revision}: {error:#}"));
+        // The first may be a hit already: a pure extraction is keyed by its scope, which the later commit leaves as it was.
+        let hits = runner.cache_hits();
+        runner.show("api", revision, None).unwrap();
+        assert_eq!(runner.cache_hits(), hits + 1, "{revision}: the second run is a hit");
+    }
 }

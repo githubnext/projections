@@ -180,7 +180,12 @@ changes nothing.
   MySQL's `MODIFY` and `CHANGE` with `FIRST`/`AFTER`), set and drop defaults and
   `NOT NULL`, add and drop constraints, foreign keys, indexes and the primary
   key, rename constraints and the table. Keys to a renamed table or column
-  follow it, and a dropped column takes its indexes and keys with it.
+  follow it, and a dropped column takes its indexes and keys with it. For
+  PostgreSQL, `DROP CONSTRAINT ... CASCADE` follows the index a foreign key
+  bound to at declaration. A table rename keeps the generated primary key name.
+  Extractions from v0.12.0 can still show keys that the database dropped. For
+  histories with these drops, re-extract both revisions with the same updated
+  CLI so a replay correction doesn't look like a new schema change.
 - `CREATE INDEX` (unique, partial, expression, `USING`, `INCLUDE`, per-column
   order and collation), `ALTER INDEX ... RENAME`, `DROP INDEX`. A key's columns
   may have an order and a collation too.
@@ -259,13 +264,20 @@ Migration tools' bookkeeping tables are left out: `flyway_schema_history`,
 - `enum`: `enum:invoice_status`, its `values` in order, and the `namespace` a
   name in another schema is in.
 - `constraint`: `constraint:table%3Ainvoices/unique/invoices_number_key`, an
-  unnamed one by its expression or columns. Data: `table`, `type`
-  (`primary-key`, `unique`, `index`, `check`, `exclusion` or `foreign-key`),
-  `columns`, `databaseName`, and `expression`, `where`, `using`, `include`,
-  `order`, `collation`, `opclass`, `length`, `indexType`, `nullsNotDistinct`,
-  `deferrable` and `notValid` as declared; a foreign key's `target`,
-  `references`, `onDelete` and `onUpdate` (`cascade`, `set null`, `restrict`,
-  ...).
+  unnamed one by its expression or columns. The first unnamed index keeps that
+  ID; later collisions use the normalized predicate (empty for a plain index).
+  Removing or reordering the first declaration can therefore change which index
+  owns the original ID. For example, v0.12.0 recorded only the first of two
+  unnamed indexes on `t(x)` with predicates `x > 0` and `x < 0`. Comparing that
+  extraction with a new one can report an unchanged index as added or miss the
+  removal of the second index. Re-extract both revisions with the same updated
+  CLI when indexes collide; the old extraction lacks that history. Data:
+  `table`, `type` (`primary-key`, `unique`, `index`, `check`, `exclusion` or
+  `foreign-key`), `columns`, `databaseName`, and `expression`, `where`, `using`,
+  `include`, `order`, `collation`, `opclass`, `length`, `indexType`,
+  `nullsNotDistinct`, `deferrable` and `notValid` as declared; a foreign key's
+  `target`, `references`, `onDelete` and `onUpdate` (`cascade`, `set null`,
+  `restrict`, ...).
 - Relationships: `contains`, `constrains`, `references`, `foreign-key` and
   `enum-type`.
 - `metadata`: `authority`, `dialect` (its `name`, whether it was `detected`, the
@@ -280,7 +292,7 @@ Teams often encode conventions in their SQL that no database knows: an owner in
 a comment above each table, a tag beside each column that holds personal data, a
 helper function their migrations call. Read them with a stage of your own on top
 of the built-in. The extension is a custom extractor: a small Rust program that
-runs the library's `main` with the default composition and your stages. It draws
+runs the library's `run` with the default composition and your stages. It draws
 every table, column and key the built-in draws, under the same IDs, plus what
 your stages add:
 
@@ -303,7 +315,7 @@ fn main() -> std::process::ExitCode {
         }
         Ok(())
     });
-    projections_extractor_sql_ddl::main(|options| defaults(options).after(STAGE_APPLY, [tags]))
+    projections_extractor_sql_ddl::run(|options| defaults(options).after(STAGE_APPLY, [tags]))
 }
 ```
 
@@ -317,6 +329,39 @@ fn main() -> std::process::ExitCode {
   "renderer": "database"
 }
 ```
+
+**Without Rust (experimental):** the same stage can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#sql-schemas) the CLI
+runs itself, with no toolchain or build. The definition names the built-in and
+the script, and runs with `--trust`:
+
+```python
+load("@projections/sql", "sql")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return sql.defaults(options).after(sql.APPLY, stage("acme/tags", tags))
+
+def tags(context):
+    for table in context.tables():
+        for comment in table["comments"]:
+            if comment.startswith("@owner "):
+                context.value(table["name"], "owner", comment[len("@owner "):])
+        for column in table["columns"]:
+            if "@pii" in column["comments"]:
+                context.value(table["name"], "pii", True, column = column["name"])
+```
+
+```json
+{
+  "id": "schema",
+  "extractor": { "builtin": "sql-schema", "script": ".github/projections/schema/extract.star" },
+  "renderer": "database"
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's conventions give
+exactly the extraction the same stage in Rust does.
 
 The [`sql-ddl` README](../sql-ddl/README.md) describes the library (parse,
 order, apply and model), the stages, statement handlers, and the complete
@@ -341,3 +386,64 @@ circulation extractions; regenerate them with
 `PROJECTIONS_UPDATE_GOLDEN=1 cargo test -p projections-extractor-sql-schema`.
 `tests/output.rs` pins the extraction (or failure) and diagnostics for each
 fixture and input in `tests/fixtures/goldens`, byte for byte.
+
+### Against real databases
+
+sql-schema re-implements what PostgreSQL and SQLite do when they apply DDL, so
+`tests/databases` checks it against them: every PostgreSQL and SQLite fixture,
+and each script in `tests/databases/cases` (its first line names its dialect,
+`-- dialect: sqlite`), runs through sql-schema's pipeline, which records the SQL
+it applied, and through a new database, statement by statement. The test reads
+each database's catalog back (tables, columns with their types, nullability,
+defaults and generated expressions, keys and indexes with their columns, order
+and predicates, checks, foreign keys and enums), brings both sides to the same
+form and fails where they disagree:
+
+```sh
+npm run tools -- test projections-extractor-sql-schema --filter agrees_with_the_model
+```
+
+It needs the `sqlite3` shell and PostgreSQL's `initdb`, `pg_ctl` and `psql` on
+`PATH` (or `PROJECTIONS_SQL_POSTGRES_BIN` naming their directory, such as
+`/usr/lib/postgresql/18/bin`). It starts a PostgreSQL server of its own in a
+temporary directory, listening only on a Unix socket there, never on a TCP port,
+and stops and removes it when it ends (or, if the test process is killed first,
+on its next run); it never touches another server or database.
+`PROJECTIONS_SQL_POSTGRES_URL` names throwaway servers, separated by spaces, to
+run the cases in as well, such as other versions in containers; the test only
+creates and drops databases of its own in them. A missing program skips the test
+with a message; `PROJECTIONS_SQL_DATABASES=1` makes it fail instead.
+
+In CI, the Linux Rust suites run it on the runner's SQLite and PostgreSQL (a
+server the test starts), and on PostgreSQL 16 and 19, the oldest it pins and the
+newest, in containers. The other jobs skip it.
+
+`tests/databases/known-divergences.txt` lists where the model and a database are
+known to disagree, each with why. A difference it doesn't list fails, and a
+listed one that no longer differs fails until its line is removed. It's recorded
+debt: a line records a gap the model on `main` already has, added with the case
+that first finds it, never one a change introduces. Add a script to `cases/` for
+a divergence you find, so it stays fixed.
+
+`tests/databases/generate.rs` also generates short random sequences of the
+statements migrations write (tables, columns, keys, checks, indexes, partial
+indexes and foreign keys created, altered, renamed and dropped) and runs each
+through the model and the databases, to find what nobody wrote a case for. Only
+a sequence the database runs without rejecting a statement counts. A sequence
+the two disagree on fails the test with its seed and a minimized script; turn it
+into a script in `cases/`. Every run explores a fixed set of seeds and a few new
+ones:
+
+```sh
+npm run tools -- test projections-extractor-sql-schema --filter generated_ddl
+PROJECTIONS_SQL_GENERATED_SEED=<seed> cargo test -p projections-extractor-sql-schema --test databases <engine>_agrees_with_the_model_on_generated_ddl
+PROJECTIONS_SQL_GENERATED_RANDOM=1000 cargo test -p projections-extractor-sql-schema --test databases generated_ddl
+```
+
+The second runs one seed again in one engine, `sqlite` or `postgresql`, as the
+failure names it: each engine generates its own sequence from a seed, so the
+failure prints the whole command. It fails, saying why, when the database
+rejects its sequence, so a replay never passes having compared nothing; the
+third explores a thousand new seeds rather than a few. The generator steers
+around each gap `known-divergences.txt` lists, while its case is listed: once a
+gap is fixed and its lines go, it generates that again.

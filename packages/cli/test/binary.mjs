@@ -6,8 +6,9 @@
 //   node packages/cli/test/binary.mjs [--binary PATH] [--gh-extension]
 //
 // Optional ecosystem helpers are proved when their tools are on PATH: `dotnet` (.NET 8+
-// SDK), `go`, `python` and `node` with this checkout's `typescript`. Name tools that must
-// be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,python,typescript);
+// SDK and the .NET 10 runtime, for a binary that ships the .NET built-ins' programs), `go`,
+// `java` (a JDK 17+), `python`, `ruby` (3.3+) and `node` with this checkout's `typescript`. Name tools
+// that must be proved in PROJECTIONS_PROOF_REQUIRE (comma-separated: dotnet,go,java,python,ruby,typescript);
 // PROJECTIONS_REQUIRE_HELPERS=1 requires the .NET proof as before.
 import assert from 'node:assert/strict'
 import {spawnSync} from 'node:child_process'
@@ -26,7 +27,35 @@ const {values} = parseArgs({options: {binary: {type: 'string'}, 'gh-extension': 
 const built = path.resolve(values.binary ?? path.join(source, 'packages/cli/dist', `projections${exe}`))
 const required = new Set((process.env.PROJECTIONS_PROOF_REQUIRE ?? '').split(',').filter(Boolean))
 if (process.env.PROJECTIONS_REQUIRE_HELPERS === '1') required.add('dotnet')
-for (const name of required) if (!['dotnet', 'go', 'python', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
+for (const name of required) {
+  if (!['dotnet', 'go', 'java', 'python', 'ruby', 'typescript'].includes(name)) throw new Error(`Unknown required proof ${name}`)
+}
+
+/** The oldest Java the Java built-ins' programs run on: the Java SDK's floor. */
+const JAVA_FLOOR = 17
+
+/** The oldest Ruby rails-schema's program runs on, as `[major, minor]`: the Ruby SDK's floor. */
+const RUBY_FLOOR = [3, 3]
+
+/** The `[major, minor]` version of the `ruby` at `file`, or null when it doesn't run. */
+function rubyVersion(file) {
+  const result = spawnSync(file, ['-e', 'print RUBY_VERSION'], {encoding: 'utf8'})
+  const version = /^(\d+)\.(\d+)/u.exec(result.stdout ?? '')
+  if (result.status !== 0 || !version) return null
+  else return [Number(version[1]), Number(version[2])]
+}
+
+/**
+ * The feature release of the `java` in `directory` (`17` for `17.0.2`, `8` for `1.8.0`), or null when it doesn't run,
+ * as macOS's `/usr/bin/java` stub doesn't without a JDK.
+ */
+function javaFeature(directory) {
+  const result = spawnSync(path.join(directory, `java${exe}`), ['-version'], {encoding: 'utf8'})
+  const version = /version "(\d+)(?:\.(\d+))?/u.exec(result.stderr ?? '')
+  if (result.status !== 0 || !version) return null
+  else if (version[1] === '1') return Number(version[2])
+  else return Number(version[1])
+}
 
 /** The first executable named `name` on the caller's PATH. */
 function find(name) {
@@ -207,7 +236,9 @@ try {
   }
   const cached = async () => {
     const helpers = path.join(expectedCache, 'helpers')
-    const entries = (await readdir(helpers)).filter(name => !name.startsWith('.'))
+    // The full helper set holds a `helpers` directory; the SDKs a custom extractor runs with (the Java SDK's jar for the
+    // Java starter) unpack into sets of their own beside it.
+    const entries = (await readdir(helpers)).filter(name => !name.startsWith('.') && existsSync(path.join(helpers, name, 'helpers')))
     assert.equal(entries.length, 1, `Expected one unpacked helper set in ${helpers}: ${entries}`)
     return path.join(helpers, entries[0], 'helpers')
   }
@@ -286,8 +317,89 @@ try {
     commit('Django')
     const result = run(['show', '-p', 'django', '--trust', '--json'], {status: 1})
     assert.match(result.stderr, /[Dd]jango/u)
-    assert.ok(existsSync(path.join(await cached(), 'python/django_schema.py')))
+    assert.ok(existsSync(path.join(await cached(), 'python-extractors/django/projections_django/schema/helper/django_schema.py')))
     proved.python = true
+  }
+
+  // Java: spring-di's embedded program, run with the repository's own JDK, which reports the project has no build;
+  // jpa-schema's, run with the machine's Java and no trust, which maps an entity; and the Java starter, run with the
+  // embedded Java extractor SDK.
+  const javaDirectory = await toolDirectory('java')
+  const javaRelease = javaDirectory && javaFeature(javaDirectory)
+  if (!javaDirectory) skip('java', 'java is not on PATH')
+  else if (!javaRelease) skip('java', `${path.join(javaDirectory, 'java')} doesn't run`)
+  else if (javaRelease < JAVA_FLOOR) skip('java', `java is ${javaRelease}, and the Java built-ins need Java ${JAVA_FLOOR} or newer`)
+  else {
+    await mkdir(path.join(repo, 'spring'), {recursive: true})
+    await writeFile(path.join(repo, 'spring/README.md'), '# Not a build\n')
+    await mkdir(path.join(repo, '.github/projections/spring'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/spring/projection.json'),
+      JSON.stringify({id: 'spring', renderer: 'dependency-injection', extractor: 'spring-di', inputs: {project: 'spring'}}),
+    )
+    commit('Spring')
+    const result = run(['show', '-p', 'spring', '--trust', '--json'], {status: 1, extra: [javaDirectory]})
+    assert.match(result.stderr, /No Gradle or Maven build was found in the project directory/u)
+    assert.ok(existsSync(path.join(await cached(), 'java-programs/projections-spring-di.jar')))
+    await mkdir(path.join(repo, 'jpa'), {recursive: true})
+    await writeFile(
+      path.join(repo, 'jpa/Order.java'),
+      'import jakarta.persistence.*;\n@Entity @Table(name = "orders") class Order { @Id Long id; }\n',
+    )
+    await mkdir(path.join(repo, '.github/projections/jpa'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/jpa/projection.json'),
+      JSON.stringify({id: 'jpa', renderer: 'database', extractor: 'jpa-schema', inputs: {sources: ['jpa']}}),
+    )
+    commit('JPA')
+    const schema = json(['show', '-p', 'jpa', '--json'], {extra: [javaDirectory]})
+    assert.ok(
+      schema.extraction.entities.some(entity => entity.id === 'table:/orders'),
+      JSON.stringify(schema.extraction.entities),
+    )
+    assert.ok(existsSync(path.join(await cached(), 'java-programs/projections-jpa-schema.jar')))
+    // The Java starter: Java's source launcher runs Extract.java with the embedded SDK's jar on its class path.
+    run(['init', 'java-starter', '--language', 'java', '--no-skill'], {extra: [javaDirectory]})
+    commit('Java starter')
+    const starter = json(['show', '-p', 'java-starter', '--trust', '--json'], {extra: [javaDirectory]})
+    assert.ok(
+      starter.extraction.entities.some(entity => entity.id === 'directory:spring'),
+      JSON.stringify(starter.extraction.entities),
+    )
+    proved.java = true
+  }
+
+  // Ruby: rails-schema's embedded program, with the embedded Ruby SDK, run with the machine's Ruby, without trust.
+  const ruby = find('ruby')
+  const rubyRelease = ruby && rubyVersion(ruby)
+  if (!ruby) skip('ruby', 'ruby is not on PATH')
+  else if (!rubyRelease) skip('ruby', `${ruby} doesn't run`)
+  else if (rubyRelease[0] < RUBY_FLOOR[0] || (rubyRelease[0] === RUBY_FLOOR[0] && rubyRelease[1] < RUBY_FLOOR[1])) {
+    skip('ruby', `ruby is ${rubyRelease.join('.')}, and rails-schema needs Ruby ${RUBY_FLOOR.join('.')} or newer`)
+  } else {
+    await mkdir(path.join(repo, 'rails/db'), {recursive: true})
+    await writeFile(
+      path.join(repo, 'rails/db/structure.sql'),
+      'CREATE TABLE public.users (id bigint NOT NULL);\nALTER TABLE ONLY public.users ADD CONSTRAINT users_pkey PRIMARY KEY (id);\n',
+    )
+    await mkdir(path.join(repo, '.github/projections/rails'), {recursive: true})
+    await writeFile(
+      path.join(repo, '.github/projections/rails/projection.json'),
+      JSON.stringify({id: 'rails', renderer: 'database', extractor: 'rails-schema', inputs: {schema: 'rails/db/structure.sql'}}),
+    )
+    const rails = commit('Rails')
+    // The commit, not the working tree, so the program reads it from Git objects through the embedded SDK.
+    const schema = json(['show', rails, '-p', 'rails', '--json'], {extra: [path.dirname(await realpath(ruby))]})
+    assert.equal(schema.provenance.execution.source, 'local-git-objects')
+    assert.ok(
+      schema.extraction.entities.some(entity => entity.id === 'column:table%3A%2Fusers/id'),
+      JSON.stringify(schema.extraction.entities),
+    )
+    const helpers = await cached()
+    for (const name of ['ruby-extractors/cmd/rails-schema/main.rb', 'ruby-sdk/githubnext/projections.rb']) {
+      assert.ok(existsSync(path.join(helpers, name)), `${name} isn't unpacked`)
+    }
+    proved.ruby = true
   }
 
   // TypeScript: the embedded helper bundle run with the repository's own Node and compiler.
@@ -309,10 +421,14 @@ try {
     proved.typescript = true
   }
 
-  // .NET: the slim first-party helper on the repository's own SDK.
+  // .NET: dotnet-public-api's prebuilt C# program on the .NET 10 runtime or later, with the slim first-party helper on
+  // the repository's own SDK beside it.
   const dotnetDirectory = await toolDirectory('dotnet')
   const sdk = dotnetDirectory && spawnSync('dotnet', ['--version'], {encoding: 'utf8'}).stdout?.trim()
+  const runtimes = (dotnetDirectory && spawnSync('dotnet', ['--list-runtimes'], {encoding: 'utf8'}).stdout) || ''
+  const programRuntime = [...runtimes.matchAll(/^Microsoft\.NETCore\.App (\d+)\./gmu)].some(([, major]) => Number(major) >= 10)
   if (!sdk || !(Number.parseInt(sdk, 10) >= 8)) skip('dotnet', 'no .NET 8+ SDK on PATH')
+  else if (!programRuntime) skip('dotnet', "no .NET 10 runtime for the .NET built-ins' programs")
   else {
     await mkdir(path.join(repo, 'dotnet'))
     await writeFile(
@@ -368,7 +484,10 @@ try {
       maxBuffer: 64 * 1024 * 1024,
       env: dotnetEnvironment,
     })
-    if (result.status !== 0) {
+    // A binary built without the .NET 10 SDK leaves the programs out, and says so.
+    const programsShipped = !result.stderr.includes("built without the prebuilt .NET built-ins' programs")
+    if (!programsShipped) skip('dotnet', "this binary was built without the .NET built-ins' programs")
+    else if (result.status !== 0) {
       // The extractor's raw tool output, which the Inspector's jobs report.
       const jobBackend = await startBackend(binary, ['-C', repo, '--trust'], {cwd: repo, env: dotnetEnvironment})
       let outputs
@@ -380,19 +499,50 @@ try {
         await jobBackend.close()
       }
       assert.fail(`${result.stderr}\n--- extractor outputs ---\n${outputs.slice(0, 16000)}`)
+    } else {
+      const api = JSON.parse(result.stdout).extraction
+      const signatures = api.entities.map(entity => entity.data.signature).join('\n')
+      assert.match(signatures, /Binary\.Greeter\.Greet\(System\.String\? name = null\)/u)
+      assert.doesNotMatch(signatures, /Hidden/u)
+      const helper = path.join(await cached(), 'dotnet')
+      assert.deepEqual((await readdir(helper)).toSorted(), [
+        'Projections.Dotnet.PublicApi.dll',
+        'Projections.Dotnet.deps.json',
+        'Projections.Dotnet.dll',
+        'Projections.Dotnet.runtimeconfig.json',
+      ])
+      // aspire-app-model's program reads an AppHost's C# as text, so it runs without --trust, on the runtime alone.
+      await mkdir(path.join(repo, 'aspire/Shop.AppHost'), {recursive: true})
+      await writeFile(path.join(repo, 'aspire/Shop.AppHost/Shop.AppHost.csproj'), '<Project Sdk="Aspire.AppHost.Sdk/13.0.0" />\n')
+      await writeFile(
+        path.join(repo, 'aspire/Shop.AppHost/AppHost.cs'),
+        'var builder = DistributedApplication.CreateBuilder(args);\nvar cache = builder.AddRedis("cache");\nbuilder.AddContainer("api", "shop/api").WithReference(cache);\nbuilder.Build().Run();\n',
+      )
+      await mkdir(path.join(repo, '.github/projections/aspire'), {recursive: true})
+      await writeFile(
+        path.join(repo, '.github/projections/aspire/projection.json'),
+        JSON.stringify({id: 'aspire', renderer: 'architecture', extractor: 'aspire-app-model', inputs: {include: ['aspire/**']}}),
+      )
+      commit('Aspire')
+      const aspire = spawnSync(binary, ['show', '-p', 'aspire', '--json'], {
+        cwd: repo,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        env: dotnetEnvironment,
+      })
+      assert.equal(aspire.status, 0, aspire.stderr)
+      const appModel = JSON.parse(aspire.stdout).extraction
+      assert.ok(
+        appModel.relationships.some(
+          relationship =>
+            relationship.kind === 'references' &&
+            relationship.from === 'aspire/Shop.AppHost:api' &&
+            relationship.to === 'aspire/Shop.AppHost:cache',
+        ),
+        JSON.stringify(appModel.relationships),
+      )
+      proved.dotnet = true
     }
-    const api = JSON.parse(result.stdout).extraction
-    const signatures = api.entities.map(entity => entity.data.signature).join('\n')
-    assert.match(signatures, /Binary\.Greeter\.Greet\(System\.String\? name = null\)/u)
-    assert.doesNotMatch(signatures, /Hidden/u)
-    const helper = path.join(await cached(), 'dotnet')
-    assert.deepEqual((await readdir(helper)).toSorted(), [
-      'Projections.Dotnet.PublicApi.dll',
-      'Projections.Dotnet.deps.json',
-      'Projections.Dotnet.dll',
-      'Projections.Dotnet.runtimeconfig.json',
-    ])
-    proved.dotnet = true
   }
 
   if (values['gh-extension']) {

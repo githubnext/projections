@@ -3,7 +3,7 @@ import type {SummaryNoun} from '@githubnext/projections-renderer-sdk/protocol'
 import type {Extraction} from '@githubnext/projections-schemas'
 import type {ComparisonModel} from '../model.js'
 import type {Side} from '../scope-parts.js'
-import {kindCountText} from '../counts.js'
+import {formatKitMessage, givenMessages, kitMessages, type KitMessages} from '../messages.js'
 export {massFoldMinimum} from '../constants.js'
 
 /** The ID prefix of the cards and links `foldMassChanges` adds. */
@@ -37,6 +37,11 @@ export interface MassFold {
   open: boolean
   /** The card's label: `48 tables removed`, or open, `Hide 48 removed tables`. */
   label: string
+  /**
+   * The BCP 47 locale its closed label is in: the one the kit's message that says it was found in, so a message it is
+   * nested in (`fold.show`) isolates it where their directions differ.
+   */
+  labelLocale?: string
 }
 
 /** A model with its mass changes folded (`foldMassChanges`), and what each fold stands for. */
@@ -59,7 +64,13 @@ export interface MassFoldOptions {
   minimum?: number
   /** A kind's declared words (the definition's noun, else the renderer's); with none, its card counts it as written. */
   noun?: (kind: string) => SummaryNoun | undefined
-  /** BCP 47 locale for the count (`en-US` by default). */
+  /** The kit's words a card's label says (`massFoldLabel`), as the renderer words them; their English by default. */
+  messages?: KitMessages
+  /**
+   * BCP 47 locale for the count, before the kit's words could be replaced.
+   *
+   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included.
+   */
   locale?: string
   /**
    * Whether items outside any container fold together only when they share their neighbours (the default), so a
@@ -73,9 +84,10 @@ export interface MassFoldOptions {
 export const sideOf = (status: MassStatus): Side => (status === 'removed' ? 'before' : 'after')
 
 /**
- * A fold's card label, counting its `kind` in its declared words (`noun`): `48 tables removed`; open,
- * `Hide 48 removed tables`. A kind without them is counted as written (`kindCountText`): `table (48) removed`; open,
- * `Hide removed table (48)`.
+ * A fold's card label in the kit's `messages` (its English by default), counting its `kind` in its declared words
+ * (`noun`): `48 tables removed` (`fold.changed`); open, `Hide 48 removed tables` (`fold.hide-changed`). A kind without
+ * them is counted as written (`fold.changed-kind`): `table (48) removed`; open, `Hide removed table (48)`. A locale
+ * string in place of `messages`, as the label took before, says the kit's English.
  */
 export function massFoldLabel(
   count: number,
@@ -83,13 +95,9 @@ export function massFoldLabel(
   kind: string,
   noun: SummaryNoun | undefined,
   open = false,
-  locale = 'en-US',
+  messages: KitMessages | string = kitMessages,
 ): string {
-  const number = count.toLocaleString(locale)
-  if (!noun) {
-    const counted = kindCountText(count, kind, undefined, locale)
-    return open ? `Hide ${status} ${counted}` : `${counted} ${status}`
-  }
-  const words = count === 1 ? noun.singular : noun.plural
-  return open ? `Hide ${number} ${status} ${words}` : `${number} ${words} ${status}`
+  const words = givenMessages(messages)
+  if (noun) return formatKitMessage(open ? 'fold.hide-changed' : 'fold.changed', {count, noun, status}, words)
+  else return formatKitMessage(open ? 'fold.hide-changed-kind' : 'fold.changed-kind', {count, kind, status}, words)
 }

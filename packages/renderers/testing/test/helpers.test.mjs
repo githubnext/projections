@@ -37,7 +37,7 @@ test('connectInspector builds page URLs on the workbench origin', () => {
 })
 
 test('check failures are flattened with their titles; samples round trip', () => {
-  assert.equal(allChecks.length, 60)
+  assert.equal(allChecks.length, 61)
   const failures = checkFailures([
     {id: 'legend', title: checkTitles.legend, status: 'fail', details: ['two legends'], durationMs: 1},
     {id: 'selection', title: checkTitles.selection, status: 'pass', details: [], durationMs: 1},
@@ -65,7 +65,13 @@ function fakeDriver(
     drawn = [],
     presents = {},
     capabilities = {},
-    opening = () => ({viewport: {width: 1280, height: 650}, canvases: []}),
+    opening = () => ({
+      viewport: {width: 1280, height: 650},
+      canvases: [],
+      scroll: {top: 0, left: 0},
+      scrolled: [],
+      changes: {count: 0, inView: 0},
+    }),
     overflow = () => ({scrollWidth: 300, clientWidth: 300, offenders: []}),
   } = {},
 ) {
@@ -657,16 +663,13 @@ test('a zoomable renderer opens fitted in a fixed frame, or at the 8 px text flo
     leftCut.result.details[0],
     /with an entity cut off at the left or top edge of the visible canvas \[0, 0, 1280, 650\], for example g\.graph-node\[data-entity-id="vscode"\]/u,
   )
-  // A diff that doesn't fit may open on its changes instead of its start: zoomed past the floor only to fit them all.
+  // A diff opens at its start too: one zoomed on its changes, away from its start, fails.
   const start = {element: 'g.graph-node', corner: [-200, 300], inView: false}
-  const changes = (count, inView, whole, smallestText) =>
-    run(['diff'], load => [canvas(load, {zoom: 2, scrolls: true, smallestText, outside, start, changes: {count, inView, whole}})])
-  const onChanges = await changes(3, 3, 3, 9.6)
-  assert.equal(onChanges.result.status, 'pass', onChanges.result.details.join('\n'))
-  assert.ok(onChanges.result.details.some(detail => /on its changes \(zoom 2\), 3 of 3 wholly in view/u.test(detail)))
-  assert.equal((await changes(3, 1, 1, 8)).result.status, 'pass')
-  assert.match((await changes(3, 1, 1, 12)).result.details[0], /further than the 8px floor \(smallest text 12px\) with 2 of its 3 changes/u)
-  assert.match((await changes(3, 0, 0, 8)).result.details[0], /with none of its 3 changes in view/u)
+  const onChanges = await run(['diff'], load => [
+    canvas(load, {zoom: 2, scrolls: true, smallestText: 9.6, outside, start, changes: {count: 3, inView: 3, whole: 3}}),
+  ])
+  assert.equal(onChanges.result.status, 'fail')
+  assert.match(onChanges.result.details[0], /opens at the 8px floor scrolled away from the start of its content/u)
   // Below the floor but fitted, everything in view: passes (the phone frame above, at 4.2 px).
   const cut = await run(['diff'], load =>
     load.width ? [canvas(load, {outside: ['g.graph-node[data-entity-id="a"] at [400, 10, 520, 90]']})] : [canvas(load)],
@@ -677,6 +680,102 @@ test('a zoomable renderer opens fitted in a fixed frame, or at the 8 px text flo
     cut.result.details[0],
     /^At 390px \(390×700\), the diff, 1 of 3 entities are outside the visible canvas \[0, 0, 390, 700\], for example g\.graph-node/u,
   )
+})
+
+test('a view opens at its start without a focus, in the Changes scope too, and an explicit focus lands on a change', async () => {
+  // A list whose first change is far down: opened at the top, unless it is asked for the changes.
+  const list = ({moves = () => false, lands = true} = {}) =>
+    fakeDriver(['diff', 'animated'], {
+      opening: load => {
+        const focused = load.focus?.on === 'changes'
+        const top = focused || moves(load) ? 1180 : 0
+        return {
+          viewport: {width: load.width ?? 1280, height: load.height},
+          canvases: [],
+          scroll: {top, left: 0},
+          scrolled: [],
+          changes: {count: 2, inView: focused && lands ? 1 : 0},
+        }
+      },
+    })
+  const run = async fake => {
+    const [result] = await runChecks(fake.driver, subject, {checks: ['opens-at-start']})
+    return {result, loads: fake.loads.slice(1)}
+  }
+  const passing = await run(list())
+  assert.equal(passing.result.status, 'pass', passing.result.details.join('\n'))
+  assert.ok(passing.result.details.some(detail => /1 of 2 changes in view, none of which open in view without it/u.test(detail)))
+  // Each width and mode, without a focus and in the Changes scope, then the diff with and without a focus on the changes.
+  assert.deepEqual(
+    passing.loads.map(load => [load.width ?? 'full', load.comparisonMode, load.progress, load.filter ? 'changes' : 'all', load.focus?.on]),
+    [
+      ['full', 'diff', 1, 'all', undefined],
+      ['full', 'diff', 1, 'changes', undefined],
+      ['full', 'animated', 0, 'all', undefined],
+      ['full', 'animated', 0, 'changes', undefined],
+      [390, 'diff', 1, 'all', undefined],
+      [390, 'diff', 1, 'changes', undefined],
+      [390, 'animated', 0, 'all', undefined],
+      [390, 'animated', 0, 'changes', undefined],
+      ['full', 'diff', 1, 'all', undefined],
+      ['full', 'diff', 1, 'all', 'changes'],
+    ],
+  )
+  // The diff, or the Changes scope, moving the view on its own fails.
+  const diffMoves = await run(list({moves: load => load.comparisonMode === 'diff' && !load.focus}))
+  assert.equal(diffMoves.result.status, 'fail')
+  assert.match(
+    diffMoves.result.details[0],
+    /^At full width \(1280×650\), the diff, with no focus, opens away from its start: the document scrolled to \[0, 1180\]/u,
+  )
+  const scopeMoves = await run(list({moves: load => Boolean(load.filter?.changesOnly)}))
+  assert.match(scopeMoves.result.details[0], /the diff in the Changes scope, with no focus, opens away from its start/u)
+  // A container scrolled away from its start fails too.
+  const inner = fakeDriver(['diff'], {
+    opening: load => ({
+      viewport: {width: 1280, height: load.height},
+      canvases: [],
+      scroll: {top: 0, left: 0},
+      scrolled: ['div.pk-table-scroll scrolled to [0, 400]'],
+      changes: {count: 0, inView: 0},
+    }),
+  })
+  assert.match((await run(inner)).result.details[0], /div\.pk-table-scroll scrolled to \[0, 400\]/u)
+  // A zoomable canvas that opens away from its start only in the Changes scope, which opens-fitted doesn't load, fails.
+  const canvas = (scoped, focused) => ({
+    element: 'div.graph-scroll',
+    zoom: 2,
+    entities: 3,
+    area: [0, 0, 1280, 650],
+    content: [-200, 300, 300, 900],
+    outside: ['g.graph-node[data-entity-id="a"] at [-200, 300, -80, 380]'],
+    start: scoped
+      ? {element: 'g.graph-node', corner: [-200, 300], inView: false}
+      : {element: 'g.graph-node', corner: [16, 16], inView: 'top-left'},
+    cut: [],
+    changes: {count: 1, inView: focused ? 1 : 0, whole: focused ? 1 : 0},
+    scrolls: true,
+    smallestText: 8,
+  })
+  const zoomedInScope = fakeDriver(['diff'], {
+    opening: load => ({
+      viewport: {width: 1280, height: load.height},
+      canvases: [canvas(Boolean(load.filter?.changesOnly), Boolean(load.focus))],
+      scroll: {top: 0, left: 0},
+      scrolled: [],
+      changes: {count: 0, inView: 0},
+    }),
+  })
+  const scopedCanvas = await run(zoomedInScope)
+  assert.equal(scopedCanvas.result.status, 'fail')
+  assert.ok(
+    scopedCanvas.result.details.every(detail => /in the Changes scope/u.test(detail)),
+    scopedCanvas.result.details.join('\n'),
+  )
+  assert.match(scopedCanvas.result.details[0], /opens at the 8px floor scrolled away from the start of its content/u)
+  // An explicit focus that leaves every change out of view fails.
+  const missed = await run(list({lands: false}))
+  assert.match(missed.result.details.at(-1), /with focus \{on: 'changes'\}, opens with none of its 2 changes in view/u)
 })
 
 test('the relationships check expects a drawn relationship between drawn entities, unless the renderer opts out', async () => {
@@ -1673,6 +1772,11 @@ test('status-text fails a row in view whose status words are drawn out of view',
   assert.match(pushed.details[0], /^In the diff, the added "a" is in view but its status \("Added"\) is drawn out of view/u)
   const [shown] = await runChecks(textDriver([{id: 'a', text: 'a Added'}]), subject, {checks: ['status-text']})
   assert.equal(shown.status, 'pass', shown.details.join('\n'))
+  // A renderer's own word for a status counts in a status part it marks; unmarked, a word that isn't English doesn't.
+  const [marked] = await runChecks(textDriver([{id: 'a', text: 'a Añadido', marked: ['Añadido']}]), subject, {checks: ['status-text']})
+  assert.equal(marked.status, 'pass', marked.details.join('\n'))
+  const [unmarked] = await runChecks(textDriver([{id: 'a', text: 'a Añadido'}]), subject, {checks: ['status-text']})
+  assert.equal(unmarked.status, 'fail')
 })
 
 test('status-text expects status after a step only from what that step changes, not the ends of its relationships', async () => {
@@ -1896,11 +2000,11 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
     steps: [{changes: ['a']}],
   }
   const changed = {mode: 'comparison', before: {...one, entities: []}, after: one, comparison}
-  const run = async (presented, drawn, comparisonModes = ['diff', 'animated']) => {
+  const run = async (presented, drawn, comparisonModes = ['diff', 'animated'], sdk = []) => {
     const driver = {
       load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes}, ...(drawn ? {drawn} : {})}),
       seek: async () => ({}),
-      measure: async () => [],
+      measure: async call => (call === 'sdk' ? sdk : []),
       sleep: async () => undefined,
       state: async () => ({}),
     }
@@ -1923,6 +2027,70 @@ test('drawn-reported fails a renderer that painted without saying what it draws,
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 1, changes: 1})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, {items: 0, changes: 0})).status, 'pass')
   assert.equal((await run({mode: 'extraction', extraction: one}, undefined)).status, 'fail')
+})
+
+test('drawn-reported blames an old SDK only when the bundle was built with one, and otherwise names what went undrawn', async () => {
+  // A one-entity scenario of a kind the view doesn't draw, as a renderer scaffold's starter scenarios are.
+  const services = {
+    protocolVersion: 0,
+    schema: 'graph/v0',
+    entities: [{id: 'service:a', kind: 'service', label: 'a'}],
+    relationships: [],
+  }
+  const failure = async sdk => {
+    const driver = {
+      load: async () => ({status: 'ready', capabilities: {changeHighlighting: 'supported', comparisonModes: ['animated']}}),
+      seek: async () => ({}),
+      measure: async call => (call === 'sdk' ? sdk : []),
+      sleep: async () => undefined,
+      state: async () => ({}),
+    }
+    const [result] = await runChecks(driver, {mode: 'extraction', extraction: services}, {checks: ['drawn-reported']})
+    assert.equal(result.status, 'fail')
+    return result.details[0]
+  }
+  // A bundle built with a current SDK drew nothing for the scenario's entities: that is what the failure says.
+  const current = await failure({version: '0.12.1-dev.525968e', sendsDrawn: true})
+  assert.doesNotMatch(current, /before 0\.4\.0|rebuild the bundle/u)
+  assert.match(current, /built with renderer SDK 0\.12\.1-dev\.525968e/u)
+  assert.match(current, /drew nothing for these entities \(kind \x60service\x60\)/u)
+  assert.match(current, /Check how the renderer handles these kinds/u)
+  // A bundle from before SDKs recorded their version, whose SDK sends `drawn`, isn't blamed either.
+  const unrecorded = await failure({version: null, sendsDrawn: true})
+  assert.doesNotMatch(unrecorded, /before 0\.4\.0/u)
+  assert.match(unrecorded, /drew nothing for these entities \(kind \x60service\x60\)/u)
+  // One built with an SDK before 0.4.0 is rebuilt.
+  assert.match(
+    await failure({version: '0.3.2', sendsDrawn: false}),
+    /built with renderer SDK 0\.3\.2, before 0\.4\.0, which didn't send it: rebuild the bundle against the current SDK/u,
+  )
+  // A version that isn't semver is no version: whether the bundle sends `drawn` decides, and it is never printed.
+  const unreadable = await failure({version: 'v0.3.2', sendsDrawn: false})
+  assert.match(unreadable, /Most likely its bundle was built with a renderer SDK before 0\.4\.0/u)
+  assert.doesNotMatch(unreadable, /v0\.3\.2/u)
+  const junk = `0.12.1-${'x'.repeat(200)}`
+  const long = await failure({version: junk, sendsDrawn: true})
+  assert.match(long, /drew nothing for these entities/u)
+  assert.doesNotMatch(long, /x{65}/u)
+})
+
+test("the probe reads a bundle's SDK from its meta and its own scripts, never from the probe's", async () => {
+  const {rendererSdk} = await import('../dist/src/measure/sdk.js')
+  const page = (version, ...scripts) => ({
+    querySelector: selector => (version && selector.includes('projections-renderer-sdk') ? {content: version} : null),
+    querySelectorAll: () => scripts,
+  })
+  // The inlined probe posts its own `drawn` (the host's selection, as drawn), which isn't the renderer's.
+  const probe = {textContent: "send({type: 'drawn', id})"}
+  const oldBundle = {textContent: 'post({type:"rendered",frame:e})'}
+  assert.deepEqual(rendererSdk(page(undefined, probe, oldBundle), probe), {version: null, sendsDrawn: false})
+  const newer = {textContent: 'post({type:"drawn",...k(e)})'}
+  assert.deepEqual(rendererSdk(page(undefined, probe, newer), probe), {version: null, sendsDrawn: true})
+  assert.deepEqual(rendererSdk(page(' 0.12.1 ', probe, newer), probe), {version: '0.12.1', sendsDrawn: true})
+  // Content that isn't a semver version of at most 64 characters is no version.
+  for (const content of ['v0.3.2', 'latest', '0.12', `0.12.1-${'a'.repeat(64)}`]) {
+    assert.equal(rendererSdk(page(content, newer), probe).version, null, content)
+  }
 })
 
 test('extraction-status presents the After alone and names status room it reserves', async () => {

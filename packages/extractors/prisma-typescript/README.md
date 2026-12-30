@@ -1,8 +1,8 @@
 ---
-description: A Projections extractor for Prisma. Reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema. Experimental.
+description: A Projections extractor for Prisma. Reads Prisma 8's contract.json, or a Prisma 5–7 schema with the project's own Prisma, and builds its database schema.
 ---
 
-# @githubnext/projections-prisma (experimental)
+# @githubnext/projections-prisma
 
 A Projections extractor for Prisma, versioned and installed separately from
 Projections: a project adds it with its package manager, like any other
@@ -16,21 +16,37 @@ built-in `database` renderer draws, with two readers:
   own installed Prisma (`@githubnext/projections-prisma/schema`; see
   [Prisma 5–7](#prisma-57)).
 
-The package isn't published yet, and it stays experimental until Prisma 8.0
-ships.
-
 Prisma 8 writes its schema in a new Prisma Schema Language or in TypeScript, and
 emits `contract.json` from either: a deterministic, versioned description of the
 database that Prisma documents for tools
 ([Data Contract](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md)).
-Prisma 8 projects commit it, so reading it runs nothing. The built-in
-`prisma-schema` parses Prisma 5–7 schemas and can't read Prisma 8's.
+Prisma 8 projects commit it, so reading it runs nothing. This package is
+Projections' Prisma extractor
+([decision 0116](https://github.com/githubnext/projections/blob/main/.decisions/0116-prisma-read-by-the-prisma-package.md)):
+the built-in `prisma-schema` is deprecated in favor of it, and gives the same
+IDs, so a project that moves from the built-in keeps its items' history. One
+exception remains: a PostgreSQL contract's late-bound namespace (`unbound`),
+which the built-in reads as the default schema and this package doesn't yet
+([#2057](https://github.com/githubnext/projections/issues/2057)).
 
 ## Use it
 
+The package is released with the CLI and has the same version, and it requires
+`@githubnext/projections-sdk` at exactly that version. Install the version that
+matches your `projections --version`. Neither is on npm yet: each
+[GitHub release](https://github.com/githubnext/projections/releases) attaches
+them as `githubnext-projections-prisma-<version>.tgz` and
+`githubnext-projections-sdk-<version>.tgz`, each with a `.sha256` and the
+release's attestation. Install both from their URLs in one command, so npm finds
+the SDK the package requires:
+
 ```sh
-npm install --save-dev @githubnext/projections-prisma @githubnext/projections-sdk
+version=$(projections --version | cut -d' ' -f2)
+release="https://github.com/githubnext/projections/releases/download/v$version"
+npm install --save-dev "$release/githubnext-projections-prisma-$version.tgz" "$release/githubnext-projections-sdk-$version.tgz"
 ```
+
+When you upgrade the CLI, install both again at its version.
 
 `.github/projections/schema/projection.json` runs its default extractor:
 
@@ -130,7 +146,7 @@ imports it and adds its conventions, without forking it:
 - **The default entry point.** `extract(request, compose?)` reads and builds an
   extraction, by default with `defaults`; `compose` gets the parsed options.
   `contractRequest(request)` turns the SDK's `Request` (from stdin, or
-  `fixtureRequest` in a test) into what the reader reads. `main(compose?)` runs
+  `fixtureRequest` in a test) into what the reader reads. `run(compose?)` runs
   it as an extractor process: the request on stdin and the extraction on stdout.
 
 The default build's IDs start with `table:`, `column:`, `constraint:` and
@@ -139,12 +155,12 @@ which rejects the default build's.
 
 ## A team's extractor
 
-[`examples/extractors/prisma-soft-delete`](../../../examples/extractors/prisma-soft-delete/README.md)
+[`examples/extractors/prisma-soft-delete`](https://github.com/githubnext/projections/blob/main/examples/extractors/prisma-soft-delete/README.md)
 is a team's repository whose tables with a `deleted_at` column are soft-deleted.
 Its extractor is one file that imports this package and adds one stage:
 
 ```ts
-import {defaults, main, PRISMA, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
+import {defaults, PRISMA, run, tableId, tables, type ContractStage} from '@githubnext/projections-prisma'
 
 const softDelete: ContractStage = {
   name: 'shop/soft-delete',
@@ -159,13 +175,13 @@ const softDelete: ContractStage = {
   },
 }
 
-await main(options => defaults(options).after(PRISMA.TABLES, softDelete))
+await run(options => defaults(options).after(PRISMA.TABLES, softDelete))
 ```
 
 Its definition runs that file instead of the default extractor. Its extraction
 keeps every item this package builds and adds `soft-delete:customers`.
-[`example.test.ts`](test/example.test.ts) runs both through the extractor
-protocol and checks exactly that.
+[`example.test.ts`](https://github.com/githubnext/projections/blob/main/packages/extractors/prisma-typescript/test/example.test.ts)
+runs both through the extractor protocol and checks exactly that.
 
 ## Prisma 5–7
 
@@ -208,14 +224,14 @@ downloads nothing.
   rest); `tableId`, `columnId` and `enumId` give their IDs.
 - **The default entry point.** `extractSchema(request, compose?)` reads and
   builds, giving `compose` the parsed options (`schemaRequest` turns a `Request`
-  into what it reads); `mainSchema(compose?)` runs it as an extractor process.
+  into what it reads); `runSchema(compose?)` runs it as an extractor process.
 
 DMMF keeps each model's, field's and enum value's `///` documentation comments,
 so a team's stage reads its conventions there. This one marks each column whose
 field's comment says `@pii`:
 
 ```ts
-import {columnId, mainSchema, PRISMA, schemaDefaults, type SchemaStage} from '@githubnext/projections-prisma/schema'
+import {columnId, PRISMA, runSchema, schemaDefaults, type SchemaStage} from '@githubnext/projections-prisma/schema'
 
 const pii: SchemaStage = {
   name: 'team/pii',
@@ -231,8 +247,9 @@ const pii: SchemaStage = {
   },
 }
 
-await mainSchema(options => schemaDefaults(options).after(PRISMA.TABLES, pii))
+await runSchema(options => schemaDefaults(options).after(PRISMA.TABLES, pii))
 ```
 
-[`schema.test.ts`](test/schema.test.ts) checks the reader against every fixture
-`prisma-schema`'s own tests pin, and checks this stage.
+[`schema.test.ts`](https://github.com/githubnext/projections/blob/main/packages/extractors/prisma-typescript/test/schema.test.ts)
+checks the reader against every fixture `prisma-schema`'s own tests pin, and
+checks this stage.

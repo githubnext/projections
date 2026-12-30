@@ -74,6 +74,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'dag',
     'database',
     'definition',
+    'definition-catalog',
     'environment',
     'extraction',
     'extraction-document',
@@ -390,6 +391,44 @@ test('version 1 shapes, unknown fields, numeric bounds, dirty commits and secret
   assert.equal(validate('definition', {...definition, comparator: '../x.comparator.yaml'}), true)
 })
 
+test("an exact number is a one-key object holding a number's canonical text, and json accepts it anywhere", () => {
+  const exactNumber = ajv.getSchema(`${id('extraction')}#/$defs/exactNumber`)
+  for (const text of [
+    '9223372036854775807',
+    '-9223372036854775808',
+    '9007199254740992',
+    '1e+308',
+    '-1e+308',
+    '9.223372036854776e+18',
+    '1e+21',
+  ]) {
+    assert.equal(exactNumber({exactNumber: text}), true, text)
+  }
+  for (const invalid of [
+    {exactNumber: 12},
+    {exactNumber: ''},
+    {exactNumber: '+1'},
+    {exactNumber: '0012'},
+    {exactNumber: '1e'},
+    {exactNumber: '1e308'},
+    {exactNumber: '1.5'},
+    {exactNumber: '9223372036854776000.0'},
+    {exactNumber: '10e+20'},
+    {exactNumber: '1.50e+20'},
+    {exactNumber: '1E+20'},
+    {exactNumber: '1e+0308'},
+    {exactNumber: 'NaN'},
+    {exactNumber: ' 12'},
+    {exactNumber: '12', unit: 'B'},
+    {'~exactNumber': '12'},
+    '9223372036854775807',
+  ]) {
+    assert.equal(exactNumber(invalid), false, JSON.stringify(invalid))
+  }
+  const value = {exactNumber: '9223372036854775807'}
+  assert.equal(validate('extraction', {...extraction, metadata: {max: value, bounds: [value, {nested: value}]}}), true)
+})
+
 test('comparison schema bounds shapes structurally without replacing engine validation', () => {
   for (const [field, value] of [
     ['status', 'renamed'],
@@ -436,6 +475,7 @@ test('comparison schema bounds shapes structurally without replacing engine vali
 test('the conventions schema takes the shared sections, and rejects an unknown one, a second source or a tag with its @', () => {
   const fields = {pii: {on: ['column'], tag: 'pii'}, retentionDays: {on: ['column'], value: 'int(field.tags.retention)'}}
   assert.equal(validate('conventions', {fields, naming: {tables: {prefix: 'shop_'}, columns: {case: 'snake'}}}), true)
+  // Hooks are removed, and built-ins reject them, but v0 keeps them (deprecated) so the schema stays additive.
   assert.equal(validate('conventions', {naming: {tables: {name: "logical + '_x'"}}}), true)
   assert.equal(validate('conventions', {naming: {views: {prefix: 'v_'}}}), false)
   assert.equal(validate('conventions', {fiedls: {}}), false)
@@ -482,6 +522,36 @@ test("a definition's kinds present their fields: a phrase of 1 to 64 characters 
   ]) {
     assert.equal(validate('definition', presenting(presented)), valid, JSON.stringify(presented))
   }
+})
+
+test("a definition's catalog words its text by JSON Pointer and its nouns with their forms, and rewords message IDs", () => {
+  const noun = {forms: {one: 'flujo de trabajo', other: 'flujos de trabajo'}, gender: 'masculine'}
+  for (const [catalog, valid] of [
+    [{'/title': 'Flujos de trabajo', '/presentation/noun': noun, '/presentation/kinds/a~1b/fields/version/phrase': 'requiere'}, true],
+    [{'/presentation/noun': {...noun, cases: {accusative: {other: 'Kunden'}}, variants: {definite: {forms: {other: 'flödena'}}}}}, true],
+    [{'legend.entity-kinds': ''}, true],
+    [{'/presentation/noun': {forms: {one: 'flujo'}}}, false],
+    [{'/presentation/noun': {...noun, article: 'el'}}, false],
+    [{'/title': '  '}, false],
+    [{'/presentation/kinds/a~2b/noun': noun}, false],
+    [{'': 'x'}, false],
+    [{['x'.repeat(513)]: 'x'}, false],
+    [{'/title': 'x'.repeat(2001)}, false],
+  ]) {
+    assert.equal(validate('definition-catalog', catalog), valid, JSON.stringify(catalog))
+  }
+  const recorded = catalogs =>
+    validate('extraction-document', {...document, provenance: {...document.provenance, definitionCatalogs: catalogs}})
+  assert.equal(recorded({es: {'/title': 'Servicios'}, 'pt-BR': {'/title': 'Serviços'}}), true)
+  assert.equal(recorded({pt_BR: {'/title': 'Serviços'}}), false)
+  // Extensions and a private use name a locale; a variant said twice doesn't.
+  assert.equal(recorded({'en-u-nu-latn': {'/title': 'Services'}, 'en-x-ops': {'/title': 'Services'}}), true)
+  assert.equal(recorded({'de-DE-1996-u-nu-latn': {'/title': 'Dienste'}}), true)
+  assert.equal(recorded({'en-1996-1996': {'/title': 'Services'}}), false)
+  assert.equal(recorded({'sl-rozaj-biske-rozaj': {'/title': 'Storitve'}}), false)
+  assert.equal(recorded({'en-t-de': {'/title': 'Services'}}), false)
+  // An extension or a private use may repeat a subtag.
+  assert.equal(recorded({'en-x-hello-hello': {'/title': 'Services'}, 'en-a-hello-hello': {'/title': 'Services'}}), true)
 })
 
 test("a definition's graph metrics are structured options, without relaxing scalar controls", () => {

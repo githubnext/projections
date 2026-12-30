@@ -17,6 +17,12 @@ export type InitPayload<X extends Extraction = Extraction> = RendererEnvironment
   projection: RendererProjection
   /** Where the opening view looks (see `RendererFocus`); absent, the renderer's own choice. */
   focus?: RendererFocus
+  /**
+   * Set by hosts that read extended summary nouns: a count's `noun` may then name the definition's noun it is
+   * (`SummaryCountNoun.definition`), which the host words in the viewer's language. Hosts before it refuse a summary
+   * whose noun has more than `singular` and `plural`, so a renderer sends the reference only to a host that sets it.
+   */
+  extendedNouns?: true
 } & (
     | {mode: 'extraction'; extraction: X}
     | {
@@ -42,8 +48,8 @@ export type InitPayload<X extends Extraction = Extraction> = RendererEnvironment
 /**
  * What a host wants a renderer's opening view to show, for example an image of a comparison's changes or of one item.
  * Content that doesn't fit its frame opens on it instead of at the renderer's reading start; the person can still zoom
- * and scroll. A renderer that fits everything anyway may ignore it. Without it, a renderer opens as it chooses: a
- * comparison in diff mode opens on its changes when they don't all fit.
+ * and scroll. A renderer that fits everything anyway may ignore it. Without it, a renderer opens at its start, a
+ * comparison in diff mode included: only a focus moves the opening view.
  */
 export interface RendererFocus {
   /**

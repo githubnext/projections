@@ -83,7 +83,7 @@ const shadowPop: Pair = ['0 1px 2px #1a1b1c0f, 0 8px 24px -6px #1a1b1c29', '0 1p
 
 /**
  * Renderer theme tokens matching the default UI's Projector theme, for
- * `hostTheme(colorMode, shadcnRendererTokens(colorMode))`. Colors are the token set's own defaults, which are the
+ * `rendererTheme(colorMode, shadcnRendererTokens(colorMode))`. Colors are the token set's own defaults, which are the
  * Projector palette as sRGB hex (renderers parse colors, so never oklch): screen and chassis neutrals, the lens for
  * accent and focus, and the retuned change colors. Annotation badges use `color-accent-emphasis` (the lens), never a
  * change color.

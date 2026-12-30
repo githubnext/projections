@@ -109,7 +109,8 @@ definition explicitly requires a skipped path—such as a declared source or
 extractor program inside a submodule—extraction fails and names the submodule.
 On Windows, symlinks are skipped the same way because creating them requires
 Developer Mode or administrator rights; extractors that depend on symlinks
-should run on Unix or inside a container.
+should run on Unix or inside a container. A runtime that can't read without
+following links gets [a copy with no links in it](link-free.md).
 
 File names follow the runner's platform. On macOS and Linux, any name Git can
 track is written as is, including names with `:` or `\`. On Windows, Projections
@@ -366,8 +367,9 @@ extractor reads a commit from Git objects, and before the runner copies a commit
 out (for a fresh workspace or a container), the runner fetches the files the
 commit holds within the definition's scope that the clone lacks, in one request,
 and that time doesn't count against the extractor's timeout. If that fetch
-fails, each file is still fetched as it's read. A tool that reads other files,
-or reads them another way, still fetches them one at a time, within its timeout.
+fails, a Rust built-in still fetches each file as it reads it, but an SDK's
+extractor fails until the files are fetched as below. A tool that reads other
+files, or reads them another way, still fetches each one within its timeout.
 
 When an extractor in a partial clone times out, or fails because Git couldn't
 fetch a file, the error says the clone is partial and how to fetch everything at
@@ -428,11 +430,8 @@ CI runner or a laptop has, so a runaway extraction fails rather than the
 machine.
 
 The ceiling counts only that process, never the tools it starts, such as the Go,
-.NET or Node helpers some built-ins run, which their timeout bounds instead.
-It's what bounds a built-in's [conventions](../contracts/conventions.md): their
-CEL hooks run in that process, where a cost budget bounds the work they do and
-this ceiling bounds the memory. A custom extractor isn't measured: it relies on
-its own limits.
+.NET, Node, Python or Ruby programs some built-ins run, which their timeout
+bounds instead. A custom extractor isn't measured: it relies on its own limits.
 
 What an extractor writes to stderr never fails it, however long. The runner
 keeps the last 1 MiB, which errors show, and writes all of it to a log under the
@@ -440,7 +439,7 @@ per-user cache's `logs/` directory, which keeps the latest 32 logs and none
 older than 14 days; an error names the log. Outside CI, a failed extraction's
 whole error, its stderr with URL credentials removed, is a log of its own there
 too, which the failure names
-([the failure's log](../contracts/extractors.md#the-failures-log)).
+([the failure's log](../contracts/extractor-failure-log.md)).
 
 ## Scopes
 
@@ -460,7 +459,9 @@ matching file or directory added later is in scope, and everything below names
 those paths (`repository.scope`, a sparse workspace, `check`'s copy and the
 cache key), whichever SDK an extractor bundles. A directory a glob matches holds
 everything in it, as `packages/features/**/tasker/trigger` does. A glob that
-matches nothing reads nothing.
+matches nothing reads nothing. Alternatives (`{a,b}`) may nest 124 deep: the
+runner refuses a definition whose glob nests them deeper, and an SDK given one
+in `repository.declaredScope` matches it only as the path it names.
 
 A few built-ins infer a default scope from their inputs: `github-actions-jobs`
 scopes to its `workflowPath`, `prisma-schema` to the `schema`, `schemas`, or

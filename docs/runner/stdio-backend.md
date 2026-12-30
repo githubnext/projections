@@ -331,10 +331,11 @@ service tests validate these responses against it
   `pair` and skipped if a commit isn't present here). Send `{"cancel": true}` to
   stop an active sweep and receive `{"sweep"}`. `GET` returns the current
   `{"sweep"}` with progress and cells, or `null`.
-- `GET /api/sweep/thumbnail?projection=&before=&after=&theme=` returns a swept
-  comparison's headless PNG thumbnail rendered in the requested `theme` (`light`
-  by default, or `dark`), cached per sweep and theme so a new sweep regenerates
-  them.
+- `GET /api/sweep/thumbnail?projection=&before=&after=&color-mode=` returns a
+  swept comparison's headless PNG thumbnail rendered in the requested
+  `color-mode` (`light` by default, or `dark`), cached per sweep and color mode
+  so a new sweep regenerates them. `theme=` is its former name, deprecated: it
+  still works until a later minor release.
 - `POST /api/adopt` takes
   `{"projections": [ID...], "bookmarks"?, "dryRun"?, "digest"?}` and returns
   `adopt`'s proposed or written files (definitions and bookmarks from the latest
@@ -359,9 +360,9 @@ projection tabs), with up to 16 running or queued; the four most recent finished
 results stay in memory without persisting raw output. `--document FILE` loads a
 validated offline document and disables repository execution completely. `--png`
 runs the same in-process service for a single document and opens its chrome-free
-`?view=snapshot&theme=…&frame=…[&matte=…][&mode=…][&progress=…]` page, which
-sets `<html data-projections-snapshot="ready">` once every pane finishes
-painting (or `"failed"` with `data-projections-snapshot-error`).
+`?view=snapshot&color-mode=…[&theme=…]&frame=…[&matte=…][&mode=…][&progress=…]`
+page, which sets `<html data-projections-snapshot="ready">` once every pane
+finishes painting (or `"failed"` with `data-projections-snapshot-error`).
 
 The UI prompts for trust only when the active definition actually needs it
 (`requiresTrust` or `rendererRequiresTrust`). Built-in extractors that never run

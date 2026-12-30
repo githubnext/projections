@@ -5,12 +5,36 @@ name: Release proof
 # .sha256. Beside it, the VS Code extension is packaged with that executable
 # inside, installed by VS Code's own CLI, and published as
 # projections-vscode-<version>-<target>.vsix (not on the Marketplace), with its
-# .sha256. The package job packs @githubnext/projections-sdk, which renderers depend
-# on by the release asset's URL until npm publishing is approved
-# (docs/contracts/packages.md), and proves it with the release's Linux executable;
-# it too is attached with its .sha256. The maven-package job packs the Java extractor SDK's artifacts as a Maven
-# repository, a team's file repository until Maven Central is approved, proves it on Java 17 and attaches it as
-# githubnext-projections-maven-<version>.zip with its .sha256. dist hosts and announces the release only
+# .sha256. The package job packs the npm packages, @githubnext/projections-sdk and
+# @githubnext/projections-prisma (NPM_PACKAGES in packages/sdk/scripts/manifest.mjs),
+# which renderers and extractors depend on by the release assets' URLs until npm
+# publishing is approved (docs/contracts/packages.md). It proves the SDK with the
+# release's Linux executable and the Prisma extractor installed beside the SDK's
+# tarball, and attaches each with its .sha256. The nuget-packages job packs the .NET
+# extractor SDK's packages (GitHubNext.Projections.*) with the helper the release
+# embeds, holds them to the contents and metadata packages.json records, installs
+# them from a local folder source, and attaches each .nupkg with its .sha256;
+# teams add them as a local folder source until NuGet.org publishing is approved
+# (docs/maintainers/nuget-publishing.md). The maven-package job packs the Java extractor SDK's artifacts as a Maven
+# repository, a team's file repository until Maven Central is approved, proves it on Java 25 and 17 and attaches it as
+# githubnext-projections-maven-<version>.zip with its .sha256. The php-package job packs the PHP extractor SDK as a
+# Composer package archive, proves it on the image's PHP 8.3 (the SDK's floor) through its own autoloader and through
+# Composer, and attaches it as githubnext-projections-php-<version>.zip with its .sha256; teams install it from an
+# artifact repository until Packagist reads the mirror repository (docs/maintainers/packagist-publishing.md). The
+# hex-package job packs the Elixir extractor SDK as a Hex package tarball, which a team installs until Hex publishing
+# is configured (docs/maintainers/hex-publishing.md),
+# proves it on Elixir 1.16, the SDK's floor, and attaches it as githubnext_projections-<version>.tar with its .sha256.
+# The swift-package job packs the Swift extractor SDK's source archive, the SwiftPM package the
+# githubnext/projections-swift mirror holds at the release's version (sync-swift-mirror.yml), proves it by building an
+# extractor on it, and attaches it as githubnext-projections-swift-<version>.tar.gz with its .sha256.
+# The python-dists job builds the Python extractor SDK and the built-ins' libraries (githubnext-projections,
+# githubnext-projections-django and githubnext-projections-python) as wheels and sdists, which teams install with pip
+# until PyPI publishing is configured (docs/maintainers/pypi-publishing.md), proves them on Python 3.9, the SDK's floor,
+# by installing the wheels into a fresh virtual environment and running extractors from them, and attaches each with
+# its .sha256.
+# The gem-package job builds the Ruby extractor SDK's gem, proves it on Ruby 3.3, the SDK's floor, and attaches it as
+# githubnext-projections-<version>.gem with its .sha256; teams install it from the release until rubygems.org publishing
+# is approved (docs/maintainers/rubygems-publishing.md). dist hosts and announces the release only
 # after every proof passes and a person approves it (release-approval.yml, which
 # attests every asset); a dry run runs the proofs without publishing.
 on:
@@ -72,6 +96,17 @@ jobs:
         with:
           go-version: 1.25.7
           cache: false
+      - uses: actions/setup-java@v6.2.0
+        with:
+          distribution: temurin
+          # The Java programs' oldest JDK, 17, except on Windows on Arm, which Temurin publishes no 17 for: its 21 runs
+          # them too.
+          java-version: ${{ matrix.runner == 'windows-11-arm' && '21' || '17' }}
+      - uses: ruby/setup-ruby@v1.349.0
+        with:
+          # The Rails built-ins' oldest Ruby, 3.3, except on Windows on Arm, which RubyInstaller publishes no 3.3 for:
+          # its 3.4 runs them too.
+          ruby-version: ${{ matrix.runner == 'windows-11-arm' && '3.4' || '3.3' }}
       - name: Extract the executable under its gh name
         shell: bash
         run: |
@@ -95,7 +130,7 @@ jobs:
       - name: Prove the installed binary
         shell: bash
         env:
-          PROJECTIONS_PROOF_REQUIRE: dotnet,go,python,typescript
+          PROJECTIONS_PROOF_REQUIRE: dotnet,go,java,python,ruby,typescript
         run: |
           # The proof's TypeScript extraction uses this checkout's compiler package.
           npm ci --ignore-scripts --no-audit --no-fund
@@ -146,10 +181,10 @@ jobs:
           # Every shipped manifest carries the tag's version (docs/maintainers/releasing.md). A dry run has no tag.
           tag="$TAG"
           npm run --silent tools -- version ${tag:+--tag "$tag"}
-      - name: Build and pack the package
+      - name: Build and pack the packages
         shell: bash
         run: |
-          for workspace in packages/schemas packages/machine packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk; do
+          for workspace in packages/schemas packages/machine packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk packages/extractors/prisma-typescript; do
             npm run build --workspace "$workspace"
           done
           node packages/sdk/scripts/release-asset.mjs release
@@ -166,13 +201,18 @@ jobs:
           # Vite alone and builds on the framework-free kit with no React in its bundle, the CLI's release URL, and a
           # renderer the CLI scaffolds installing the tarball by path, building and passing its checks.
           PROJECTIONS_CLI="$PWD/cli-release/projections" node packages/sdk/scripts/check-pack.mjs --tarball "release/$ASSET"
+      - name: Prove the Prisma extractor's tarball installed with the SDK's
+        shell: bash
+        # The tarball's contents, every entry and its types, and the default extractor extracting a contract, installed
+        # beside the SDK's tarball as its README says.
+        run: node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release release
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: artifacts-npm-package
+          name: artifacts-npm-packages
           if-no-files-found: error
           path: |
-            release/${{ env.ASSET }}
-            release/${{ env.ASSET }}.sha256
+            release/*.tgz
+            release/*.tgz.sha256
   maven-package:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -185,11 +225,13 @@ jobs:
       - uses: actions/setup-node@v6.5.0
         with:
           node-version-file: .node-version
-      # The SDK's floor, which every artifact is compiled for and proved on.
+      # JDK 25 packs every artifact for Java 17, the SDK's floor, and the jar's Java 22 classes; the proof runs on both.
       - uses: actions/setup-java@v6.2.0
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: |
+            17
+            25
       - name: Check the version
         shell: bash
         env:
@@ -214,6 +256,282 @@ jobs:
       - uses: actions/upload-artifact@v7.0.2
         with:
           name: artifacts-maven-package
+          if-no-files-found: error
+          path: |
+            release/${{ env.ASSET }}
+            release/${{ env.ASSET }}.sha256
+  php-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      - name: Check the version
+        shell: bash
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # Every shipped manifest, composer.json among them, carries the tag's version. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      # Ubuntu 24.04's PHP is 8.3, the SDK's floor, and the image has Composer.
+      - name: Pack and prove the Composer package
+        shell: bash
+        env:
+          PROJECTIONS_REQUIRE_COMPOSER: '1'
+        run: |
+          set -euo pipefail
+          php --version
+          node packages/extractors/sdk-php/scripts/release-asset.mjs release
+          asset="$(cat release/asset-name)"
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+          rm release/asset-name
+          # Its files where Composer looks, composer.json at the release's version, and an extractor running on it through
+          # its autoload.php and installed by Composer with no network.
+          node packages/extractors/sdk-php/scripts/check-package.mjs --zip "release/$asset"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-php-package
+          if-no-files-found: error
+          path: |
+            release/${{ env.ASSET }}
+            release/${{ env.ASSET }}.sha256
+  hex-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      # The SDK's floor, Elixir 1.16 on OTP 25, with Hex, which unpacks the tarball as it would from hex.pm.
+      - uses: erlef/setup-beam@v1.24.1
+        with: {otp-version: '25', elixir-version: '1.16'}
+      - name: Check the version
+        shell: bash
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # Every shipped manifest, mix.exs among them, carries the tag's version. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      - name: Pack and prove the Hex package
+        shell: bash
+        env:
+          CI: 'true'
+        run: |
+          set -euo pipefail
+          node packages/extractors/sdk-elixir/scripts/release-asset.mjs release
+          asset="$(cat release/asset-name)"
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+          rm release/asset-name
+          # The tarball's format and inner checksum, its metadata at the release's version, Hex unpacking it, and an
+          # extractor built on it alone running.
+          node packages/extractors/sdk-elixir/scripts/check-hex.mjs --tar "release/$asset"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-hex-package
+          if-no-files-found: error
+          path: |
+            release/${{ env.ASSET }}
+            release/${{ env.ASSET }}.sha256
+  swift-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      # Swift 6.4, the SDK's floor: swift.org's toolchain for the runner's Ubuntu release, checked against its pinned
+      # digest, with the libraries swift.org lists for it.
+      - name: Swift
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends binutils libc6-dev libcurl4-openssl-dev libedit2 \
+            libgcc-13-dev libncurses-dev libpython3-dev libsqlite3-0 libstdc++-13-dev libxml2-dev libz3-dev pkg-config \
+            tzdata zlib1g-dev
+          node tools/scripts/swift-toolchain.mjs install
+      - name: Check the version
+        shell: bash
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # The archive takes the CLI's version, which the tag must carry. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      - name: Pack and prove the source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          node packages/extractors/sdk-swift/scripts/release-asset.mjs release
+          asset="$(cat release/asset-name)"
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+          rm release/asset-name
+          # One projections-swift/ directory with Package.swift at its root and the README's links at the tag, and an
+          # extractor outside the repository that depends on it by path built and run.
+          node packages/extractors/sdk-swift/scripts/check-package.mjs --archive "release/$asset"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-swift-package
+          if-no-files-found: error
+          path: |
+            release/${{ env.ASSET }}
+            release/${{ env.ASSET }}.sha256
+  python-dists:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      # The SDK's floor, which builds the distributions and runs the extractors installed from them.
+      - uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.9'
+      - name: Check the version
+        shell: bash
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # Every shipped manifest, each pyproject.toml among them, carries the tag's version. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      - name: Build and prove the Python distributions
+        shell: bash
+        env:
+          PYTHON: python
+        run: |
+          set -euo pipefail
+          python --version
+          # build and setuptools come through PIP_INDEX_URL, the package proxy.
+          node packages/extractors/sdk-python/scripts/release-asset.mjs release
+          # The same bytes built again, each wheel and sdist holding its package's files and the release's metadata, and
+          # python-public-api and django-migrations run from the wheels pip installed into a fresh environment.
+          node packages/extractors/sdk-python/scripts/check-dists.mjs --dir release
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-python-dists
+          if-no-files-found: error
+          path: |
+            release/*.whl
+            release/*.whl.sha256
+            release/*.tar.gz
+            release/*.tar.gz.sha256
+  nuget-packages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      # The prebuilt .NET helper the release embeds, which three of the packages carry. The artifact is rooted at its
+      # paths' common ancestor, packages/.
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: embedded-inputs
+          path: packages
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-dotnet@v6.0.0
+        with:
+          global-json-file: packages/extractors/sdk-dotnet/global.json
+      - name: Check the version
+        shell: bash
+        # Only the tag, not the plan, which can exceed Linux's 128 KiB limit on one environment variable.
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # Every shipped manifest, Directory.Build.props among them, carries the tag's version. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      - name: Pack, check and install the packages
+        shell: bash
+        # Packed from this commit, held to packages.json, installed from release/ as a local folder source by a project
+        # outside the repository, and each given its .sha256.
+        run: node packages/extractors/sdk-dotnet/scripts/release-asset.mjs release
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-nuget-packages
+          if-no-files-found: error
+          path: |
+            release/*.nupkg
+            release/*.nupkg.sha256
+  gem-package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6.5.0
+        with:
+          node-version-file: .node-version
+      # The SDK's floor, which the gem is built and proved on.
+      - uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: '3.3'
+      - name: Check the version
+        shell: bash
+        # Only the tag, not the plan, which can exceed Linux's 128 KiB limit on one environment variable.
+        env:
+          TAG: ${{ inputs.plan && fromJson(inputs.plan).announcement_tag || '' }}
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          # Every shipped manifest, the gem's version.rb among them, carries the tag's version. A dry run has no tag.
+          tag="$TAG"
+          npm run --silent tools -- version ${tag:+--tag "$tag"}
+      - name: Build and prove the gem
+        shell: bash
+        run: |
+          set -euo pipefail
+          node packages/extractors/sdk-ruby/scripts/release-asset.mjs release
+          asset="$(cat release/asset-name)"
+          echo "ASSET=$asset" >> "$GITHUB_ENV"
+          rm release/asset-name
+          # The SDK's library alone at the release's version, installed by RubyGems into an empty directory, running an
+          # extractor and an extension test outside the repository.
+          node packages/extractors/sdk-ruby/scripts/check-gem.mjs --gem "release/$asset"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: artifacts-gem-package
           if-no-files-found: error
           path: |
             release/${{ env.ASSET }}

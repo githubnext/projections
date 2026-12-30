@@ -13,6 +13,14 @@ export {
 export {mountRenderer, useControlActions} from './react/shell/mount.js'
 export {KitRenderer} from './react/shell/kit-renderer.js'
 export {
+  defineMessages,
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The 0.13.0 export stays until it is removed.
+  exportedUseKitMessage as useKitMessage,
+  useKitMessages,
+  type RendererCatalog,
+  type RendererWords,
+} from './react/messages.js'
+export {
   useFrameFill,
   useFrameSizing,
   useFrameViewport,
@@ -48,6 +56,7 @@ export * from './react/status-tab.js'
 export * from './react/generated.js'
 export * from './react/diff-components.js'
 export {ChangeArrow, Replacement, wrappedReplacementAttribute, type ChangeArrowLayout} from './react/replacement.js'
+export {ReplacedBy} from './react/replaced-by.js'
 export {ListChangeMark} from './react/value-change-parts.js'
 export * from './react/facts.js'
 export {ProseDiff} from './react/prose-diff.js'
@@ -72,6 +81,7 @@ export {useMassFolds, type MassFolding} from './react/mass-folds.js'
 export {DefinedFieldPhrases, DefinedKindNouns, KindNouns, useKindLabel, useKindNoun} from './react/kind-nouns.js'
 export {IdentifierText} from './react/identifiers.js'
 export {LabelText} from './react/label-text.js'
+export {HaloText, haloTextHalo, haloTextInk} from './react/halo-text.js'
 export {BreakableText} from './react/breakable.js'
 export * from './react/layout-components.js'
 export type {GroupCount} from './react/group-count.js'
@@ -95,3 +105,4 @@ export {useLegend} from './react/legend.js'
 export {DrawnContext, useDrawnItem, useDrawnPart, useDrawnWithin} from './react/drawn-report.js'
 export {useSummaryNouns} from './react/summary.js'
 export {useOpeningFloor, useScrollAnchor, useStageZoom} from './react/zoom.js'
+export {shownChange, shownTextChange, shownValue, type ValueNode} from './react/shown-value.js'

@@ -44,7 +44,7 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 /// failure saying why it fails, or a warning when `dotnet` didn't answer either time doctor asked. `None` when it
 /// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::extractors::builtin(definition)?;
     if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
         return None;
     }
@@ -52,6 +52,10 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
     // project it finds. A composition read from `inputs.assembly` runs only the prebuilt helper, and no NuGet.
     built(id, &definition["inputs"])?;
     let dotnet = executable(root, &definition["inputs"])?.ok()?;
+    // Doctor never runs a batch file ([`crate::runtime::runs_as_batch`]), so it can't check one.
+    if crate::runtime::runs_as_batch(&dotnet.to_string_lossy()) {
+        return None;
+    }
     let granted: Vec<String> = definition["execution"]["environment"]
         .as_array()
         .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
@@ -65,12 +69,11 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
             return None;
         }
         let base = crate::runtime::Runner::new(root.to_owned(), false).environment(granted).ok()?;
-        answered(
-            &dotnet,
-            scratch.path(),
-            &extraction_environment(base, scratch.path(), cfg!(windows)),
-            PROBE_TIMEOUT,
-        )
+        let mut environment = extraction_environment(base, scratch.path(), cfg!(windows));
+        // What it runs by a bare name is never found in the checkout or a relative directory.
+        let searched = crate::runtime::probe_path(&environment, &[root]);
+        environment.extend(searched);
+        answered(&dotnet, scratch.path(), &environment, PROBE_TIMEOUT)
     })?;
     let said = match said {
         Probed::Works => return None,

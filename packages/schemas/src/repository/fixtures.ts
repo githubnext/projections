@@ -19,6 +19,33 @@ export const VscodeThemeSchema = Closed({
   variables: Dictionary(Type.String(), {propertyNames: {pattern: '^--vscode-'}, minProperties: 1}),
 })
 
+/** A built-in extractor's end-to-end case's repository, or its two (packages/extractors/<id>/tests/cases/<case>/). */
+const CaseRepository = Type.String({minLength: 1, description: "A path relative to the case's directory, inside the extractor's tests/."})
+
+/**
+ * `packages/extractors/<id>/tests/cases/<case>/case.yaml`: a built-in extractor's end-to-end case, which
+ * tools/scripts/extractor-cases.mjs runs through the CLI (packages/extractors/README.md#end-to-end-cases).
+ */
+export const ExtractorCaseSchema = Closed({
+  description: Text,
+  requires: Type.Optional(
+    Type.Array(Type.String({pattern: '^(go|python|java|dotnet|node)(\\s*>=\\s*[0-9]+(\\.[0-9]+)*)?$'}), {
+      description: 'The toolchains it needs, each alone or with its oldest version (go>=1.24).',
+    }),
+  ),
+  trust: Type.Optional(Type.Boolean({description: 'Run it with --trust.'})),
+  inputs: Type.Optional(published('definition', '#/properties/inputs')),
+  execution: Type.Optional(published('definition', '#/properties/execution')),
+  repository: Type.Optional(Type.Union([CaseRepository, Closed({before: CaseRepository, after: CaseRepository})])),
+  expected: Type.Optional(Type.Union([Closed({extraction: Text}), Closed({before: Text, after: Text})])),
+})
+
+/** `packages/extractors/<id>/tests/cases/<case>/expected[-<side>]-failure.json`: the failure a case expects. */
+export const ExtractorCaseFailureSchema = Closed({code: Text, summary: Type.String(), first: Type.Optional(Type.String())})
+
+/** `packages/extractors/<id>/tests/cases/<case>/expected[-<side>]-warnings.json`: the warnings a case expects. */
+export const ExtractorCaseWarningsSchema = Type.Array(Type.String(), {minItems: 1})
+
 /** `examples/extractors/*\/test/cases.json`: each fixture a sample extractor runs on, with the definition inputs. */
 export const ExampleCasesSchema = Type.Array(
   Closed({name: Type.String({pattern: '^[a-z0-9][a-z0-9-]*$'}), inputs: published('definition', '#/properties/inputs')}),
@@ -63,6 +90,7 @@ export const ConformanceSchema = Closed({
             'decode',
             'normalize',
             'canonicalize',
+            'digest',
             'pair',
             'presence',
             'vary',
@@ -93,6 +121,21 @@ export const ConformanceSchema = Closed({
 const NoticeDocument = Type.Object(
   {projection: Type.Object({id: Id}), extraction: Type.Object({}), provenance: Type.Object({revision: Type.Object({})})},
   {description: "An extraction document, cut to what notices read: the projection's ID, the extraction and its revision."},
+)
+
+/**
+ * `packages/engine/tests/fixtures/diagnostics.json`: what the engine answered to each request of its diagnostics corpus
+ * (`packages/engine/tests/diagnostics.rs`), by case ID: a valid extraction's digest, or each diagnostic's code, JSON
+ * Pointer path and message.
+ */
+export const DiagnosticsSnapshotSchema = Dictionary(
+  Type.Union([
+    Type.String({pattern: '^[0-9a-f]{64}$', description: 'A valid extraction: its digest.'}),
+    Type.Array(Type.Array(Type.String(), {minItems: 3, maxItems: 3}), {
+      minItems: 1,
+      description: 'Each diagnostic: code, path and message.',
+    }),
+  ]),
 )
 
 /**
@@ -283,7 +326,8 @@ export const TokenEstimatesSchema = Closed({
  * `repository.root`, then reads `accessors`, calls the request's methods in `checks` (each `[name, argument]`), reports
  * the `warnings` listed, and calls result() with `result` or fail() with `fail` (`[summary, first?]`), and expects
  * `expected` (the checks' values without a `result`), the failure report on stdout (`report`), an `error` or a message
- * starting with `errorStartsWith`.
+ * starting with `errorStartsWith`. A case's `generations` are the generation store's entries (`path`, `basis`, `value`)
+ * its request replays.
  */
 export const ExtractorHelpersSchema = Closed({
   version: Type.Literal(0),
@@ -318,6 +362,11 @@ export const ExtractorHelpersSchema = Closed({
         ]),
         Type.Object({files: Type.Optional(Type.Array(Type.String({minLength: 1}), {minItems: 1}))}),
         Type.Object({warnings: Type.Optional(Type.Array(Type.Unknown(), {minItems: 1}))}),
+        Type.Object({
+          generations: Type.Optional(
+            Type.Array(Closed({path: Type.String({minLength: 1}), basis: Text, value: Type.Unknown()}), {minItems: 1}),
+          ),
+        }),
         Type.Union([
           Type.Object({expected: Type.Unknown()}, {required: ['expected']}),
           Type.Object({report: Type.Unknown()}, {required: ['report']}),
@@ -333,7 +382,7 @@ export const ExtractorHelpersSchema = Closed({
 
 const Camel = Type.String({pattern: '^[a-z][a-zA-Z0-9]*$'})
 const Kebab = Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'})
-const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java'])
+const Language = Type.Enum(['typescript', 'python', 'rust', 'go', 'dotnet', 'java', 'swift', 'elixir', 'php', 'ruby'])
 const Cell = Type.Union([Type.Array(Type.String({minLength: 1}), {minItems: 1}), Closed({gap: Text})])
 
 /**
@@ -357,7 +406,21 @@ export const SdkContractSchema = Closed({
   ),
   concepts: Type.Array(
     Type.Union([
-      Closed({concept: Text, cells: Closed({typescript: Cell, python: Cell, rust: Cell, go: Cell, dotnet: Cell, java: Cell})}),
+      Closed({
+        concept: Text,
+        cells: Closed({
+          typescript: Cell,
+          python: Cell,
+          rust: Cell,
+          go: Cell,
+          dotnet: Cell,
+          java: Cell,
+          swift: Cell,
+          elixir: Cell,
+          php: Cell,
+          ruby: Cell,
+        }),
+      }),
       Closed({
         concept: Text,
         constants: Type.Array(Camel, {minItems: 1}),
@@ -369,6 +432,10 @@ export const SdkContractSchema = Closed({
             go: Type.Optional(Text),
             dotnet: Type.Optional(Text),
             java: Type.Optional(Text),
+            swift: Type.Optional(Text),
+            elixir: Type.Optional(Text),
+            php: Type.Optional(Text),
+            ruby: Type.Optional(Text),
           }),
         ),
       }),
@@ -408,6 +475,10 @@ export const SdkGapsSchema = Closed({
     go: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     dotnet: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
     java: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    swift: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    elixir: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    php: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
+    ruby: Type.Optional(Dictionary(Text, {propertyNames: {pattern: '^[a-z-]+/[a-z0-9-]+$'}})),
   }),
 })
 

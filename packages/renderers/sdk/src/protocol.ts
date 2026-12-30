@@ -64,7 +64,7 @@ export type {ComparisonMode} from './protocol/comparison-modes.js'
 export {isPropertyPath, isEnvelope, rendererNamePattern} from './protocol/validation.js'
 export {summaryFactTones} from './protocol/summary/fact.js'
 export {parseSummaryItems} from './protocol/summary/items.js'
-export type {DeclaredNoun, DeclaredNouns, SummaryNoun} from './protocol/summary/figure.js'
+export type {DeclaredNoun, DeclaredNouns, SummaryCountNoun, SummaryNoun, SummaryParent} from './protocol/summary/figure.js'
 export type {SummaryCountItem} from './protocol/summary/count.js'
 export type {SummaryFactTone, SummaryFactItem} from './protocol/summary/fact.js'
 export type {SummaryItem, RendererSummary} from './protocol/summary/items.js'
@@ -75,7 +75,7 @@ export type {ControlValue} from './protocol/controls/values.js'
 export {annotationShapes, annotationTones, legendShapes} from './protocol/messages.js'
 export {parsePace} from './protocol/capabilities.js'
 export {parseRendererMessage} from './protocol/renderer-messages.js'
-export {drawnRemedy, drawnSinceSdk, fittingDrawnSize, isDrawnSize} from './protocol/drawn-message.js'
+export {drawnRemedy, drawnSinceSdk, fittingDrawnSize, isDrawnSize, sdkVersionMeta} from './protocol/drawn-message.js'
 export {parseDetails} from './protocol/details.js'
 export type {
   DetailsChange,
@@ -87,6 +87,8 @@ export type {
   RendererDetails,
 } from './protocol/details.js'
 export {parseHostMessage} from './protocol/host-messages.js'
+export {frameMessageLimits, parseFrameMessages} from './protocol/frame-messages.js'
+export type {CatalogNoun, FrameCatalog, FrameMessages, NounForms, NounVariant} from './protocol/frame-messages.js'
 export {isComparisonReview} from './protocol/init-fields.js'
 export type {
   InitPayload,

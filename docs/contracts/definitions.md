@@ -65,9 +65,12 @@ The core component fields work as follows:
 - `sources` lists the files or directories whose contents belong to that
   component.
 - `correspondence` maps a current item ID to one or more previous IDs; the
-  runner applies it as `previousIds` before saving the extraction. A revision
-  without the current ID, or that still has a previous ID, claims nothing for
-  it, so revisions before and around a rename compare as they are.
+  runner adds them to the item's `previousIds` before saving the extraction,
+  beside any the extractor wrote, and records them in the extraction's
+  `correspondence`, so comparators match them before the extractor's own claims.
+  A revision without the current ID, or that still has a previous ID, claims
+  nothing for it and keeps the extractor's claims, so revisions before and
+  around a rename compare as they are.
 
 Execution settings control caching and what files an extractor depends on:
 
@@ -184,6 +187,8 @@ folder with project-relative paths:
     rules.test.yaml            their tests
     comparator.yaml            a custom comparator, if it has one
     comparator.test.yaml       its tests
+    messages/                  its catalogs: its words in other languages (see below)
+      es.json
     extract.mjs                its extractor
     package.json               the extractor's dependencies, if it has any
     package-lock.json
@@ -412,3 +417,63 @@ whose definitions differ only in `presentation` share the same digest and
 compare cleanly, with viewers picking up the presentation recorded on the after
 extraction. Tuning `relevance` or `configuration` leaves extractions comparable
 the same way.
+
+## Catalogs: a definition in other languages
+
+A definition's own words (its `title`, `description`, `presentation.noun`, each
+kind's `noun` and each field's `phrase`) are in its source language in
+`projection.json`. Viewers who read another language get them from the
+definition's catalogs: one file per language in its folder's `messages`
+directory, named after the language's BCP 47 locale tag (`messages/es.json`,
+`messages/pt-BR.json`, or with an extension, `messages/ar-u-nu-latn.json`), as
+[decision 0115](../../.decisions/0115-definition-catalogs-are-files-beside-it.md)
+settles. `projection.json` doesn't change, a flat-layout definition has no
+catalogs, and a viewer reads the definition's own text wherever a catalog lacks
+a word.
+
+A catalog is a JSON object (its schema is
+[`definition-catalog/v0.json`](../reference/schemas/definition-catalog.md)).
+Each key that starts with `/` is a JSON Pointer to the text it words, with a `/`
+in a kind's or field's name written `~1` and a `~` written `~0`; each other key
+is a message ID of the kit or the renderer, which the catalog rewords for this
+projection's views alone (in MessageFormat 2):
+
+```json
+{
+  "/title": "Flujos de trabajo de CI",
+  "/presentation/noun": {"forms": {"one": "flujo de trabajo", "other": "flujos de trabajo"}, "gender": "masculine"},
+  "/presentation/kinds/secret/noun": {"forms": {"one": "clave oculta", "other": "claves ocultas"}, "gender": "feminine"},
+  "/presentation/kinds/dependency/fields/version/phrase": "requiere"
+}
+```
+
+- **Text** (`/title`, `/description`, a field's `phrase`) is a non-blank string
+  of at most 2000 characters.
+- **A noun** (`/presentation/noun`, a kind's `noun`) has its `forms`, keyed by
+  the language's CLDR plural categories (`zero`, `one`, `two`, `few`, `many`,
+  `other`; `other` is required), each at most 64 characters, and may add its
+  `gender`, its `cases` (the same forms for each case its language's messages
+  use, `forms` being the nominative), named `variants` (a Swedish definite noun,
+  say, each with `forms` and `cases`) and `traits` (other properties its
+  messages select on, such as `{"animacy": "animate"}`), each with at most 16
+  names of at most 32 characters.
+- A pointer may name only text the definition has, as it is recorded: a built-in
+  extractor's default noun and field phrases count. `messages/en.json` may give
+  the English nouns forms and a gender of their own.
+- A catalog has at most 1024 entries, keys of at most 512 characters and at most
+  128 KiB, and a definition at most 64 catalogs.
+
+The CLI reads the catalogs with the definition, without following a symlink, and
+checks them against it: a pointer to text the definition doesn't have, a noun
+without `other`, text where a noun is expected (or a noun where text is), a file
+not named after a locale tag `Intl.Locale` takes, a file named by a deprecated
+language code (`iw.json`, reported with the tag to use instead, `he.json`), two
+files of one locale and a symlinked file or `messages` directory (or, where Git
+lists a symlink as a special entry, as on Windows, that entry) each make the
+definition [invalid](#invalid-definitions), reported with the catalog's file,
+line and pointer. Each extraction records the catalogs in its provenance
+(`provenance.definitionCatalogs`, by locale), and hosts word the projection from
+the after extraction's, as they take its `presentation`. Like `presentation`,
+catalogs are outside the definition digest: words never keep two extractions
+from being compared, and a reused extraction records the current definition's
+catalogs.

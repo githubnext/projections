@@ -1155,6 +1155,75 @@ fn a_comparison_without_changes_names_what_the_projection_tracks() {
     );
 }
 
+/// A list the extractor couldn't read never shows as one that didn't change: `show` and `compare` print the limitation
+/// that says so, as the JSON document records it.
+#[test]
+fn the_text_says_what_an_extractor_could_not_read() {
+    let root = fixture();
+    let path = no_node_path();
+    let repo = root.path();
+    fs::create_dir_all(repo.join(".projections")).unwrap();
+    fs::write(
+        repo.join(".projections/python.json"),
+        serde_json::to_vec(&json!({"id":"python","extractor":"python-dependencies","renderer":"graph"})).unwrap(),
+    )
+    .unwrap();
+    fs::write(
+        repo.join("setup.py"),
+        "from setuptools import setup\n\nrequirements = open('requirements.in').read().splitlines()\nsetup(name='demo', install_requires=requirements)\n",
+    )
+    .unwrap();
+    fs::write(repo.join("requirements.in"), "numpy\n").unwrap();
+    let before = commit(repo);
+    fs::write(repo.join("requirements.in"), "numpy\nrequests\n").unwrap();
+    let after = commit(repo);
+    let unread = "\n  setup.py passes install_requires to setup() as a value it computes (line 4)";
+
+    let (ok, text, stderr) = run(repo, path.path(), &["show", &after, "-p", "python"]);
+    assert!(ok, "{stderr}");
+    assert!(text.contains("\n\nLimitations (") && text.contains(unread), "{text}");
+
+    let (ok, text, stderr) = run(repo, path.path(), &["compare", &format!("{before}..{after}"), "-p", "python"]);
+    assert!(ok, "{stderr}");
+    assert!(
+        text.contains("\nNo dependency changes. Both revisions present the same items.\n\nLimitations ("),
+        "{text}"
+    );
+    assert_eq!(text.matches(unread).count(), 1, "{text}");
+}
+
+/// An extraction's text can't steer the terminal: plain text shows its control characters and bidirectional overrides
+/// as escapes, while `--json` keeps them as the extractor wrote them.
+#[test]
+#[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
+fn plain_text_escapes_what_an_extractor_wrote_and_json_keeps_it() {
+    let root = fixture();
+    let path = no_node_path();
+    let label = "evil\r\x1b[2Jok\u{202e}gpj.exe";
+    let limitation = "Could not read \x1b[8mhidden\x1b[0m.";
+    let mut extraction = state(label);
+    extraction["metadata"] = json!({"limitations": [limitation]});
+    let raw = serde_json::to_string(&extraction).unwrap();
+    definition(
+        root.path(),
+        "custom",
+        vec!["/bin/sh".into(), "-c".into(), format!("printf '%s' '{raw}'")],
+    );
+    let revision = commit(root.path());
+
+    let (ok, text, stderr) = run(root.path(), path.path(), &["show", &revision, "-p", "custom", "--trust"]);
+    assert!(ok, "{stderr}");
+    assert!(!text.contains(['\x1b', '\r', '\u{202e}']), "{text:?}");
+    assert!(text.contains("\n  evil\\r\\x1b[2Jok\\u{202e}gpj.exe [one]\n"), "{text:?}");
+    assert!(text.contains("\n  Could not read \\x1b[8mhidden\\x1b[0m.\n"), "{text:?}");
+
+    let (ok, json_text, stderr) = run(root.path(), path.path(), &["show", &revision, "-p", "custom", "--trust", "--json"]);
+    assert!(ok, "{stderr}");
+    let document: Value = serde_json::from_str(&json_text).unwrap();
+    assert_eq!(document["extraction"]["entities"][0]["label"], label);
+    assert_eq!(document["extraction"]["metadata"]["limitations"], json!([limitation]));
+}
+
 #[test]
 #[cfg_attr(windows, ignore = "Runs a /bin/sh extractor")]
 fn v2_show_compare_definition_source_and_comparators() {

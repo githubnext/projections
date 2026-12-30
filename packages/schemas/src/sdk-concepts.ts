@@ -1,9 +1,9 @@
 // The concept table of the extractor SDK contract (sdk.ts): each concept every SDK shares, and each SDK's names for
 // it, which tools/sdkgen writes into docs/contracts/extractors.md and extractor-sdks.test.mjs checks the SDKs declare.
 import type {SdkConcept} from './sdk.js'
+import {libraryConcepts} from './sdk-concepts-libraries.js'
 
 const scriptEntry = {gap: 'a script reads `request` and calls `result()`'}
-const scriptFail = {gap: '`fail()` writes it and exits'}
 
 /** Each shared concept and each SDK's names for it. */
 export const sdkConcepts: readonly SdkConcept[] = [
@@ -16,6 +16,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['ReadRequest'],
       dotnet: ['Request.ReadStdin()', 'Request.Read()'],
       java: ['Request.readStdin()', 'Request.read()'],
+      swift: ['Request.readStandardInput()'],
+      elixir: ['Request.read_stdin!()', 'Request.read!()'],
+      php: ['Request::readStdin()', 'Request::read()'],
+      ruby: ['Request.read', 'Request.parse'],
     },
   },
   {
@@ -27,6 +31,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Root'],
       dotnet: ['Request.Root'],
       java: ['Request.root()'],
+      swift: ['Request.root'],
+      elixir: ['Request.root()'],
+      php: ['Request::root()'],
+      ruby: ['Request#root'],
     },
   },
   {
@@ -38,6 +46,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.RepositoryRoot'],
       dotnet: ['Request.RepositoryRoot'],
       java: ['Request.repositoryRoot()'],
+      swift: ['Request.repositoryRoot'],
+      elixir: ['Request.repository_root()'],
+      php: ['Request::repositoryRoot()'],
+      ruby: ['Request#repository_root'],
     },
   },
   {
@@ -49,6 +61,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Project'],
       dotnet: ['Request.Project'],
       java: ['Request.project()'],
+      swift: ['Request.project'],
+      elixir: ['Request.project()'],
+      php: ['Request::project()'],
+      ruby: ['Request#project'],
     },
   },
   {
@@ -60,6 +76,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Files'],
       dotnet: ['Request.Files()'],
       java: ['Request.files()'],
+      swift: ['Request.files()'],
+      elixir: ['Request.files()'],
+      php: ['Request::files()'],
+      ruby: ['Request#files'],
     },
   },
   {
@@ -71,6 +91,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Definition'],
       dotnet: ['Request.Definition'],
       java: ['Request.definition()'],
+      swift: ['Request.definition'],
+      elixir: ['Request.definition()'],
+      php: ['Request::definition()'],
+      ruby: ['Request#definition'],
     },
   },
   {
@@ -82,6 +106,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Inputs', 'Request.DecodeInputs'],
       dotnet: ['Request.Inputs'],
       java: ['Request.inputs()'],
+      swift: ['Request.inputs'],
+      elixir: ['Request.inputs()'],
+      php: ['Request::inputs()'],
+      ruby: ['Request#inputs'],
     },
   },
   {
@@ -93,6 +121,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Checkout'],
       dotnet: ['Request.Checkout'],
       java: ['Request.checkout()'],
+      swift: ['Request.checkout'],
+      elixir: ['Request.checkout()'],
+      php: ['Request::checkout()'],
+      ruby: ['Request#checkout'],
     },
   },
   {
@@ -104,6 +136,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.CacheDirectory'],
       dotnet: ['Request.CacheDirectory'],
       java: ['Request.cacheDirectory()'],
+      swift: ['Request.cacheDirectory'],
+      elixir: ['Request.cache_directory()'],
+      php: ['Request::cacheDirectory()'],
+      ruby: ['Request#cache_directory'],
     },
   },
   {
@@ -115,6 +151,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Trusted'],
       dotnet: ['Request.Trusted'],
       java: ['Request.trusted()'],
+      swift: ['Request.trusted'],
+      elixir: ['Request.trusted?()'],
+      php: ['Request::trusted()'],
+      ruby: ['Request#trusted?'],
     },
   },
   {
@@ -126,6 +166,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Run'],
       dotnet: ['Request.Run()'],
       java: ['Request.run()', 'ToolCommand'],
+      swift: ['Request.run()', 'ToolCommand'],
+      elixir: ['Request.run()'],
+      php: ['Request::run()'],
+      ruby: ['Request#run'],
     },
   },
   {
@@ -137,6 +181,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.SubjectExists'],
       dotnet: ['Request.SubjectExists()'],
       java: ['Request.subjectExists()'],
+      swift: ['Request.subjectExists()'],
+      elixir: ['Request.subject_exists?()'],
+      php: ['Request::subjectExists()'],
+      ruby: ['Request#subject_exists?'],
     },
   },
   {
@@ -148,6 +196,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.SubjectMatches'],
       dotnet: ['Request.SubjectMatches()'],
       java: ['Request.subjectMatches()'],
+      swift: ['Request.subjectMatches()'],
+      elixir: ['Request.subject_matches?()'],
+      php: ['Request::subjectMatches()'],
+      ruby: ['Request#subject_matches?'],
     },
   },
   {
@@ -159,6 +211,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Request.Finish'],
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
+      swift: ['Request.finish()'],
+      elixir: ['Request.finish()'],
+      php: ['Request::finish()'],
+      ruby: ['Request#finish'],
     },
   },
   {
@@ -170,6 +226,10 @@ export const sdkConcepts: readonly SdkConcept[] = [
       go: ['Extraction', 'Normalize'],
       dotnet: ['Request.Finish()'],
       java: ['Request.finish()'],
+      swift: ['Request.finish()'],
+      elixir: ['Request.finish()'],
+      php: ['Request::finish()'],
+      ruby: ['Request#finish', 'Projections.normalize'],
     },
   },
   {
@@ -177,10 +237,14 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {
       typescript: ['result()'],
       python: ['result()'],
-      rust: ['main'],
+      rust: ['run'],
       go: ['Result', 'Write'],
       dotnet: ['Request.Write()'],
       java: ['Request.write()'],
+      swift: ['Extractor.run()'],
+      elixir: ['Request.write()'],
+      php: ['Request::write()'],
+      ruby: ['Request#write'],
     },
   },
   {
@@ -188,161 +252,17 @@ export const sdkConcepts: readonly SdkConcept[] = [
     cells: {
       typescript: scriptEntry,
       python: scriptEntry,
-      rust: ['main', 'serve'],
-      go: ['Main'],
-      dotnet: ['Extractor.Main()', 'Extractor.MainAsync()'],
-      java: ['Extractor.main()', 'Extractor.run()'],
+      rust: ['run', 'serve'],
+      go: ['Run'],
+      dotnet: ['Extractor.Run()', 'Extractor.RunAsync()'],
+      java: ['Extractor.run()'],
+      swift: ['Extractor.run()'],
+      elixir: ['Extractor.run()'],
+      php: ['Extractor::run()'],
+      ruby: ['Projections.run'],
     },
   },
   {concept: "The protocol's version", constants: ['protocolVersion']},
   {concept: 'The default schema', constants: ['defaultSchema']},
-  {
-    concept: "A generated value's basis",
-    cells: {typescript: ['basis()'], python: ['basis()'], rust: ['Basis'], go: ['NewBasis'], dotnet: ['Basis.Of()'], java: ['Basis.of()']},
-  },
-  {
-    concept: 'Its digest',
-    cells: {
-      typescript: ['basisDigest()'],
-      python: ['basis_digest()'],
-      rust: ['basis_digest'],
-      go: ['BasisDigest'],
-      dotnet: ['Basis.Digest()'],
-      java: ['Basis.digest()'],
-    },
-  },
-  {
-    concept: 'The generation store',
-    cells: {
-      typescript: ['generations()'],
-      python: ['generations()'],
-      rust: ['Context::generations'],
-      go: ['LoadGenerations'],
-      dotnet: ['Generations.Read()'],
-      java: ['Generations.read()'],
-    },
-  },
-  {
-    concept: 'Reuse or generate a value',
-    cells: {
-      typescript: ['Generations.generate'],
-      python: ['Generations.generate'],
-      rust: ['Generations::generate'],
-      go: ['Generate'],
-      dotnet: ['Generations.Generate()'],
-      java: ['Generations.generate()'],
-    },
-  },
-  {
-    concept: 'Canonical JSON',
-    cells: {
-      typescript: ['canonicalJson()'],
-      python: ['canonical_json()'],
-      rust: ['canonical_json'],
-      go: ['CanonicalJSON'],
-      dotnet: ['CanonicalJson.Write()'],
-      java: ['CanonicalJson.write()'],
-    },
-  },
-  {concept: 'The basis limits', constants: ['maxBasisParts', 'maxBasisPartBytes']},
-  {
-    concept: 'Compose a pipeline of stages',
-    cells: {
-      typescript: ['Pipeline'],
-      python: ['Pipeline'],
-      rust: ['pipeline::Pipeline'],
-      go: ['pipeline.Pipeline'],
-      dotnet: ['Pipeline'],
-      java: ['Pipeline'],
-    },
-  },
-  {
-    concept: "Check an extension preserves the built-in's items",
-    cells: {
-      typescript: ['compose()'],
-      python: ['compose()'],
-      rust: ['testing::compose'],
-      go: ['pipeline.Preserve'],
-      dotnet: ['Preservation.Compose()'],
-      java: ['Preservation.compose()'],
-    },
-  },
-  {
-    concept: 'Report a warning',
-    cells: {
-      typescript: ['warn()'],
-      python: ['warn()'],
-      rust: ['Context::warn'],
-      go: ['Request.Warn'],
-      dotnet: ['Request.Warn()'],
-      java: ['Request.warn()'],
-    },
-  },
-  {
-    concept: 'A located message',
-    cells: {
-      typescript: ['Diagnostic'],
-      python: {gap: 'a dict with its fields, or a string for a message alone'},
-      rust: ['Diagnostic'],
-      go: ['Diagnostic'],
-      dotnet: ['Diagnostic'],
-      java: ['Diagnostic'],
-    },
-  },
-  {concept: 'The most warnings kept', constants: ['maxWarnings']},
-  {
-    concept: 'Report a failure',
-    cells: {
-      typescript: ['fail()'],
-      python: ['fail()'],
-      rust: ['fail'],
-      go: ['Fail'],
-      dotnet: ['Extractor.Fail()'],
-      java: ['Extractor.fail()'],
-    },
-  },
-  {
-    concept: 'The failure, as an error',
-    cells: {
-      typescript: scriptFail,
-      python: scriptFail,
-      rust: ['Failed'],
-      go: ['Failed'],
-      dotnet: ['ExtractorFailedException'],
-      java: ['ExtractorFailedException'],
-    },
-  },
-  {
-    concept: "Estimate tokens, with the definition's estimator",
-    cells: {
-      typescript: ['Request.estimateTokens()'],
-      python: ['Request.estimate_tokens()'],
-      rust: ['Context::estimate_tokens'],
-      go: ['Request.EstimateTokens'],
-      dotnet: ['Request.EstimateTokens()'],
-      java: ['Request.estimateTokens()'],
-    },
-  },
-  {
-    concept: 'Estimate tokens, with a named estimator',
-    cells: {
-      typescript: ['estimateTokens()'],
-      python: ['estimate_tokens()'],
-      rust: ['estimate_tokens'],
-      go: ['EstimateTokens'],
-      dotnet: ['Tokens.Estimate()'],
-      java: ['Tokens.estimate()'],
-    },
-  },
-  {
-    concept: 'The token estimator versions',
-    cells: {
-      typescript: ['TOKEN_ESTIMATORS'],
-      python: ['TOKEN_ESTIMATORS'],
-      rust: ['token_estimators'],
-      go: ['TokenEstimators'],
-      dotnet: ['Tokens.Estimators'],
-      java: ['Tokens.ESTIMATORS'],
-    },
-  },
+  ...libraryConcepts,
 ]

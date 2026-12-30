@@ -98,11 +98,69 @@ pub(super) async fn stop_replaced(root: &Path, replaced: Option<Replaced>) -> Re
     Ok(None)
 }
 
+/// Whether a viewer this command starts, with `trust` or not, replaces the running one `record` names: one without
+/// trust when it has it, one whose `--hold-extractor` or `--offline` differs from this command's ([`mismatch`]), and,
+/// when the command's link names a built-in theme (`named`), one an earlier version started, whose page can't resolve
+/// it.
+pub(super) fn replaces(record: &registry::Record, trust: bool, named: bool) -> bool {
+    (trust && !record.trust) || mismatch(record).is_some() || (named && !record.theme_names)
+}
+
+/// Why the running viewer `record` names can't run this command's extractions ([`registry::Record::mismatch`]).
+fn mismatch(record: &registry::Record) -> Option<String> {
+    record.mismatch()
+}
+
+/// Whether the viewer's tool `tool` extracts, with the switches the viewer was started with, so the command asking
+/// mustn't differ on them: every one but `current_view`, which only says what the viewer shows.
+fn extracts(tool: &str) -> bool {
+    tool != "current_view"
+}
+
+/// The trust a viewer starts with that replaces `replaced`: asked for, or the replaced one's, so one replaced for a
+/// switch alone (`--offline`) keeps the trust it was started with.
+pub(super) fn kept_trust(trust: bool, replaced: Option<&registry::Record>) -> bool {
+    trust || replaced.is_some_and(|record| record.trust)
+}
+
+/// The running viewer `record` for its tool `tool`: as it is, unless the tool extracts ([`extracts`]) with switches this
+/// command differs on ([`matching`]).
+pub(super) fn usable(record: registry::Record, tool: &str) -> Result<registry::Record> {
+    if extracts(tool) { matching(record) } else { Ok(record) }
+}
+
+/// The running viewer `record` names, for a command that uses it as it is: a failure, saying why, when it differs from
+/// this command's switches ([`mismatch`]).
+fn matching(record: registry::Record) -> Result<registry::Record> {
+    match mismatch(&record) {
+        Some(mismatch) => bail!("{mismatch}"),
+        None => Ok(record),
+    }
+}
+
+/// The input of the viewer `record`'s tool `tool`, as that viewer takes it: a `screenshot` for a viewer an earlier
+/// version started names its color mode `theme`, and fails asking for a theme, which that viewer can't draw in, rather
+/// than drawing without it.
+pub(super) fn for_viewer(record: &registry::Record, tool: &str, input: &mut serde_json::Value) -> Result<()> {
+    if tool != "screenshot" || record.screenshot_color_mode {
+        return Ok(());
+    }
+    ensure!(
+        input.get("theme").is_none(),
+        "The running viewer was started by an earlier version of Projections, which draws screenshots in no theme but its own: stop it with projections view stop, then start this version's with projections view show"
+    );
+    if let Some(color_mode) = input.as_object_mut().and_then(|input| input.remove("colorMode")) {
+        input["theme"] = color_mode;
+    }
+    Ok(())
+}
+
 /// Starts `projections view` in the background for this project of `root`,
 /// stopping itself when idle, and returns its URL once it is recorded and
 /// answers, with the record that says how to reach it. With `trust`, it replaces a viewer running without trust. It
-/// listens on `port`, else the project's kept one.
-pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) -> Result<registry::Record> {
+/// listens on `port`, else the project's kept one. Given the built-in theme the command's link names (`named`), it
+/// replaces a viewer an earlier version started, whose page can't resolve it, as the command did.
+pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>, named: Option<&str>) -> Result<registry::Record> {
     // Said here, since the viewer's own output goes nowhere.
     crate::view::frame_ancestors_from_environment()?;
     let mut command = std::process::Command::new(std::env::current_exe()?);
@@ -119,6 +177,16 @@ pub(super) async fn start_viewer(root: &Path, trust: bool, port: Option<u16>) ->
         .stderr(std::process::Stdio::null());
     if trust {
         command.arg("--trust");
+    }
+    if let Some(name) = named {
+        command.arg("--theme").arg(name);
+    }
+    // This command's switches, which the viewer's own runs need as much as its: the variables are inherited.
+    if crate::runtime::hold::held() {
+        command.arg("--hold-extractor");
+    }
+    if crate::network::offline() {
+        command.arg("--offline");
     }
     if let Some(port) = port {
         // Said here, since the viewer's own output goes nowhere.
@@ -192,4 +260,56 @@ pub(super) fn open_browser(url: &str) -> Result<()> {
         .spawn()
         .context("Cannot open the default browser")?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// This process neither holds the extractor fixed nor is offline, as a test runs.
+    #[test]
+    fn a_viewer_whose_switches_differ_is_replaced_and_isnt_used_as_it_is() {
+        let record = |hold_extractor: bool, offline: bool| registry::Record {
+            url: "http://127.0.0.1:1/t/".into(),
+            control: None,
+            pid: 7,
+            trust: true,
+            hold_extractor,
+            offline,
+            theme_names: true,
+            screenshot_color_mode: true,
+        };
+        assert!(mismatch(&record(false, false)).is_none());
+        assert!(!replaces(&record(false, false), true, true));
+        assert!(matching(record(false, false)).is_ok());
+        let held = format!("{:#}", matching(record(true, false)).unwrap_err());
+        assert!(
+            held.contains("started with --hold-extractor") && held.contains("without it"),
+            "{held}"
+        );
+        assert!(replaces(&record(true, false), false, false));
+        let offline = mismatch(&record(false, true)).unwrap();
+        assert!(offline.contains("started with --offline"), "{offline}");
+        assert!(replaces(&record(false, true), false, false));
+        // A link naming a built-in theme replaces a viewer whose page takes only a seed's JSON, as an earlier version's.
+        let earlier = registry::Record {
+            theme_names: false,
+            screenshot_color_mode: false,
+            ..record(false, false)
+        };
+        assert!(replaces(&earlier, false, true) && !replaces(&earlier, false, false));
+        // A screenshot for it names its color mode `theme`, and one asking for a theme fails; this version's takes both.
+        let mut input = serde_json::json!({"viewer": "v", "colorMode": "dark"});
+        for_viewer(&earlier, "screenshot", &mut input).unwrap();
+        assert_eq!(input, serde_json::json!({"viewer": "v", "theme": "dark"}));
+        let mut themed = serde_json::json!({"colorMode": "dark", "theme": "github"});
+        let refused = format!("{:#}", for_viewer(&earlier, "screenshot", &mut themed).unwrap_err());
+        assert!(refused.contains("projections view stop"), "{refused}");
+        for_viewer(&record(false, false), "screenshot", &mut themed).unwrap();
+        assert_eq!(themed, serde_json::json!({"colorMode": "dark", "theme": "github"}));
+        // Asking what it shows extracts nothing, so its switches needn't match; replacing it keeps its trust.
+        assert!(!extracts("current_view") && extracts("refresh") && extracts("screenshot"));
+        assert!(kept_trust(false, Some(&record(true, false))));
+        assert!(!kept_trust(false, None));
+    }
 }

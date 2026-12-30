@@ -17,8 +17,13 @@ table and links it to the table the package built.
 [`projection.json`](.github/projections/schema/projection.json) runs it as a
 custom extractor and draws the result with the built-in `database` renderer.
 
+Each release attaches both packages, at the CLI's version
+([installing](../../../packages/extractors/prisma-typescript/README.md#use-it)):
+
 ```sh
-npm install --save-dev @githubnext/projections-prisma @githubnext/projections-sdk
+version=$(projections --version | cut -d' ' -f2)
+release="https://github.com/githubnext/projections/releases/download/v$version"
+npm install --save-dev "$release/githubnext-projections-prisma-$version.tgz" "$release/githubnext-projections-sdk-$version.tgz"
 projections show -p schema --trust
 ```
 

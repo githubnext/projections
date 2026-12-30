@@ -38,13 +38,29 @@ export * from './morph-clearance.js'
 export * from './padded-morph.js'
 export type * from './graph-transition.js'
 export * from './emphasis.js'
+export {
+  formatKitMessage,
+  kitCatalogProblems,
+  kitMessageProblems,
+  type KitCatalog,
+  type KitCatalogs,
+  kitWord,
+  kitMessages,
+  type KitMessageArguments,
+  type KitMessageId,
+  type KitMessages,
+  type KitMessageWithArguments,
+  type KitWordId,
+} from './messages.js'
 export * from './domain.js'
 export * from './diff/model.js'
 export * from './diff/fields.js'
 export * from './diff/lines.js'
+export * from './diff/line-words.js'
 export * from './diff/relationship-lines.js'
 export * from './diff/prose-diff.js'
 export * from './diff/list-diff.js'
+export * from './diff/replaced-by.js'
 export {detailField, detailLines, detailPassage, sidesOf, type DetailSides} from './details.js'
 export * from './card-text.js'
 export * from './card-method.js'
@@ -86,10 +102,10 @@ export type {EdgeLabel, EdgeLabelContext, EdgeLabelPart, EdgeLabelTone, Labelled
 export {straightRuns, type StraightRun} from './graph-canvas/edge-label-runs.js'
 export {placeEdgeLabels, pillSize} from './graph-canvas/edge-label-placement.js'
 export type {EdgeLabelObstacles, EdgeLabelRequest, LabelBox, PlacedEdgeLabel, TextMeasure} from './graph-canvas/edge-label-placement.js'
-export {badgeMetrics, badgeText, pillMetrics, placeBadges, textPill} from './graph-canvas/badges.js'
+export {badgeMetrics, badgeText, diffBadges, pillMetrics, placeBadges, textPill} from './graph-canvas/badges.js'
 export {compactCard, compactCardMetrics} from './graph-canvas/compact-card.js'
 export type {CompactCard, CompactCardText} from './graph-canvas/compact-card.js'
-export type {BadgeTone, CardAccent, CardBadge} from './graph-canvas/badges.js'
+export type {BadgeChange, BadgeTone, CardAccent, CardBadge} from './graph-canvas/badges.js'
 export * from './controls.js'
 export * from './table.js'
 export * from './table-controls.js'

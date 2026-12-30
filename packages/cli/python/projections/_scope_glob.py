@@ -6,6 +6,14 @@ by the runner's matcher, hold this port and the other SDKs' to its answers."""
 # The characters that make a scope's path a glob rather than a file or directory, as the runner reads them.
 _GLOB_CHARACTERS = frozenset("*?[{")
 
+# The endings of a glob that hold every path inside the directory the rest of it names, so a subject anchor may name
+# that directory: `notes/**`, `packages/*` and `src/**/*` each hold anything inside theirs.
+_COVERING_ENDINGS = ("/**/*", "/**", "/*")
+
+# The deepest that alternatives which write something may nest: the runner's matcher writes each as two nested levels
+# of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
+_MAX_ALTERNATES_DEPTH = 124
+
 
 class _Unparsed(Exception):
     """A glob the runner's matcher doesn't compile, which then matches nothing."""
@@ -21,6 +29,9 @@ class _Parser:
         self.current = None
         self.branches = [[]]
         self.alternates = []
+        # Each open group of alternatives: the deepest group that writes something closed inside it, and whether
+        # anything does.
+        self.groups = []
 
     def bump(self):
         self.previous = self.current
@@ -112,9 +123,22 @@ class _Parser:
         if ord(end) < ord(span[0]):
             raise _Unparsed()
 
+    def close_group(self):
+        """Closes the innermost group: one whose branches write something nests a level deeper than its deepest, and
+        past _MAX_ALTERNATES_DEPTH the runner's matcher doesn't compile the glob."""
+        inner, writes = self.groups.pop()
+        if not writes:
+            return
+        if inner >= _MAX_ALTERNATES_DEPTH:
+            raise _Unparsed()
+        if self.groups:
+            self.groups[-1] = [max(self.groups[-1][0], inner + 1), True]
+
     def parse(self):
         character = self.bump()
         while character is not None:
+            if self.groups and character not in "{},":
+                self.groups[-1][1] = True
             if character == "?":
                 self.push(("any",))
             elif character == "*":
@@ -124,9 +148,11 @@ class _Parser:
             elif character == "{":
                 self.alternates.append(len(self.branches))
                 self.branches.append([])
+                self.groups.append([0, False])
             elif character == "}":
                 if not self.alternates:
                     raise _Unparsed()
+                self.close_group()
                 start = self.alternates.pop()
                 branches = self.branches[start:]
                 del self.branches[start:]
@@ -293,9 +319,22 @@ def _inside(entry, path):
     return entry == "" or path == entry or path.startswith(entry + "/")
 
 
+def _covers(entry, encoded):
+    """Whether the glob `entry` holds everything inside the directory whose path's bytes are `encoded`: it ends in one
+    of `_COVERING_ENDINGS` and the rest of it, as a glob (a path without a wildcard matches only itself), matches the
+    path (`notes/**` covers `notes`, but not `notesx`)."""
+    for ending in _COVERING_ENDINGS:
+        if entry.endswith(ending):
+            matches = _matcher(entry[: -len(ending)])
+            if matches is not None and matches(encoded):
+                return True
+    return False
+
+
 def _within_declared(scope, path):
     """Whether `path` (repository-relative) is within `scope` as the runner reads a declared one: it is, or is inside,
-    one of its files or directories, or it or a directory holding it matches one of its globs."""
+    one of its files or directories, or it or a directory holding it matches one of its globs, or it is a directory one
+    of its globs covers, whose files the revision's listing then holds every one of."""
     for entry in scope:
         if _inside(entry, path):
             return True
@@ -303,6 +342,6 @@ def _within_declared(scope, path):
         if matches is None:
             continue
         encoded = path.encode("utf-8", "surrogateescape")
-        if matches(encoded) or any(matches(encoded[:at]) for at, byte in enumerate(encoded) if byte == _SEPARATOR):
+        if matches(encoded) or _covers(entry, encoded) or any(matches(encoded[:at]) for at, byte in enumerate(encoded) if byte == _SEPARATOR):
             return True
     return False

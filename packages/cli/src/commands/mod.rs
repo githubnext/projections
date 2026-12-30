@@ -25,7 +25,7 @@ pub use canvas::{Canvas, canvas};
 pub use enforce::{Enforce, enforce};
 pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
-pub use image::{FocusOn, ImageMode, Png, Side, Theme};
+pub use image::{ColorMode, FocusOn, ImageMode, Png, Side, ThemeArgument};
 pub use list::{List, list};
 pub use migrate::{Migrate, migrate};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
@@ -237,8 +237,9 @@ pub fn output(value: &Value, path: Option<&PathBuf>, maximum: usize) -> Result<(
 /// `--output`. In JSON modes notices go to stderr too, beside the document.
 fn present(value: &Value, format: &Format, text: impl FnOnce() -> String, notices: &[String]) -> Result<()> {
     if format.json || format.output.is_some() {
+        let composed = crate::render::Notices::of(value);
         for notice in notices {
-            eprintln!("projections: note: {notice}");
+            eprintln!("projections: note: {}", composed.printable(notice));
         }
         output(value, format.output.as_ref(), crate::artifact::MAX_DOCUMENT_BYTES)
     } else {

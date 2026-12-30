@@ -121,19 +121,27 @@ fn managers<'a>(lockfiles: &[&'a str]) -> BTreeSet<&'a str> {
         .collect()
 }
 
+/// The package managers whose workspaces this extractor reads, by the name `packageManager` gives.
+pub(crate) const SUPPORTED: [&str; 4] = ["npm", "pnpm", "yarn", "bun"];
+
 fn named(name: &str, version: Option<&str>, lockfiles: &[&str], read_text: &dyn Fn(&str) -> Result<Option<String>>) -> Result<Manager> {
     match name {
         "npm" => Ok(Manager::Npm),
         "pnpm" => Ok(Manager::Pnpm),
         "yarn" => yarn(version, lockfiles, read_text),
         "bun" => Ok(Manager::Bun),
-        other => Err(fail(
-            "The package manager isn't one this extractor reads: it reads npm, pnpm, yarn and bun",
-            Some(Diagnostic::new(format!(
-                "Unsupported package manager {other}; expected npm, pnpm, yarn or bun"
-            ))),
-        )),
+        other => Err(unsupported(other)),
     }
+}
+
+/// The failure of a package manager `name` that isn't one of [`SUPPORTED`].
+pub(crate) fn unsupported(name: &str) -> anyhow::Error {
+    fail(
+        "The package manager isn't one this extractor reads: it reads npm, pnpm, yarn and bun",
+        Some(Diagnostic::new(format!(
+            "Unsupported package manager {name}; expected npm, pnpm, yarn or bun"
+        ))),
+    )
 }
 
 /// Yarn classic or Berry: by the lockfile's format, else by the declared version.

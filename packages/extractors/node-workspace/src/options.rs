@@ -43,10 +43,14 @@ pub fn options(definition: &Value) -> Result<Options> {
     })
 }
 
-/// The package manager `name` names, checked as `inputs.packageManager` is: a nonempty string without NULs. The
-/// workspace stage checks it before anything else, so it fails on every revision as the input does.
+/// The package manager `name` names, checked as `inputs.packageManager` is: one of those the extractor reads
+/// ([`crate::manager::SUPPORTED`]). The workspace stage checks it before anything else, so it fails on every revision
+/// as the input does.
 pub(crate) fn package_manager(name: &str) -> Result<&str> {
     text(&json!(name), "inputs.packageManager").map_err(|error| invalid_package_manager(&error))?;
+    if !crate::manager::SUPPORTED.contains(&name) {
+        return Err(crate::manager::unsupported(name));
+    }
     Ok(name)
 }
 

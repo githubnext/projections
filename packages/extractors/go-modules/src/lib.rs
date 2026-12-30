@@ -164,6 +164,8 @@ impl<'c> Modules<'c> {
         if self.absent {
             return Ok(());
         }
+        // What this draws is appended, then sorted in with what earlier stages drew.
+        let (entities, relationships) = (self.entities.len(), self.relationships.len());
         let (gomod, path) = (&self.gomod, self.manifest.as_str());
         let directory = if self.directory.is_empty() { "." } else { &self.directory };
         let evidence = |line: usize| json!([{"kind": "manifest", "source": path, "location": {"line": line}}]);
@@ -214,6 +216,9 @@ impl<'c> Modules<'c> {
             };
             self.relationships.push(relationship);
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut self.entities[entities..]);
+        projections_extractor_sdk::numbers::mark_data(&mut self.relationships[relationships..]);
         self.entities.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         self.relationships.sort_by(|a, b| a["id"].as_str().cmp(&b["id"].as_str()));
         Ok(())

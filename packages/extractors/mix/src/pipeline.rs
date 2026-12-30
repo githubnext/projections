@@ -37,15 +37,7 @@ pub fn lockfile() -> Stage {
 
 /// The graph stage ([`STAGE_GRAPH`]): the projects, the packages and what depends on what.
 pub fn graph_stage() -> Stage {
-    Stage::new(STAGE_GRAPH, |database| {
-        let drawn = database.entities.len();
-        database.draw()?;
-        // What the lockfile says is drawn as it says it, never as a number.
-        if let Some(entities) = database.entities.get_mut(drawn..) {
-            projections_extractor_sdk::numbers::mark_data(entities);
-        }
-        Ok(())
-    })
+    Stage::new(STAGE_GRAPH, |database| database.draw())
 }
 
 /// The `mix-dependencies` built-in: its stages, in order, the projects stage given [`Options::root`].

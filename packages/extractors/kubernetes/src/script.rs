@@ -468,8 +468,9 @@ fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
 }
 
 /// Whether `id` is one `kubernetes-resources` gives what it draws, in any revision: a resource's,
-/// `[group/]Kind:[namespace/]name`. One in a group has a `/` (`apps/Deployment:shop/api`); one in the core group is one
-/// of Kubernetes' own kinds, which are capitalized, as the reader requires (`Service:shop/api`).
+/// `[group/]Kind:[namespace/]name`. One in a group has a `/` before its first `:`, since a group, a DNS subdomain as
+/// the reader requires, has no `:` (`apps/Deployment:shop/api`); one in the core group is one of Kubernetes' own kinds,
+/// which are capitalized, as the reader also requires (`Service:shop/api`).
 fn built_in_id(id: &str) -> bool {
     id.split_once(':')
         .is_some_and(|(kind, _)| kind.contains('/') || kind.starts_with(|c: char| c.is_ascii_uppercase()))

@@ -129,7 +129,8 @@ pub const DECLARED_BY_A_CALLER: &[&str] = &["name", "uses", "if", "matrix"];
 
 /// The names of a job's data that are what the workflow `declaration` (the job's) may say, declared or not.
 pub fn declarable(declaration: &Map<String, Value>) -> &'static [&'static str] {
-    if declaration.contains_key("uses") {
+    // A caller's `uses` names the workflow, as [`Job::uses`] reads it: a `uses` that isn't a string calls nothing.
+    if declaration.get("uses").is_some_and(Value::is_string) {
         DECLARED_BY_A_CALLER
     } else {
         DECLARED
@@ -278,6 +279,9 @@ mod tests {
         });
         let reusable = json!({"name": "Deploy", "uses": "shop/platform/.github/workflows/deploy.yml@v3", "if": "always()",
             "strategy": {"matrix": {"region": ["eu", "us"]}}});
+        // A job whose `uses` names no workflow runs its own steps: everything it may declare is the workflow's.
+        let null = json!({"uses": null, "steps": [{"run": "make"}]});
+        assert_eq!(declarable(null.as_object().unwrap()), DECLARED);
         for job in [job, reusable] {
             let job = job.as_object().unwrap();
             for name in details(job).keys() {

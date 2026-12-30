@@ -149,7 +149,11 @@ impl Object {
         };
         value["apiVersion"].as_str()?;
         let group = object.group();
-        let known = UNQUALIFIED_GROUPS.contains(&group) || (group.contains('.') && !OTHER_GROUPS.contains(&group));
+        // An API group is a DNS subdomain: lowercase letters, digits, `-` and `.`.
+        let named = group
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '.');
+        let known = named && (UNQUALIFIED_GROUPS.contains(&group) || (group.contains('.') && !OTHER_GROUPS.contains(&group)));
         let own_kind = group.contains('.') || object.kind().starts_with(|c: char| c.is_ascii_uppercase());
         if !known || !own_kind || object.kind().is_empty() || object.name().is_empty() {
             return None;

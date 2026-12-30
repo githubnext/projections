@@ -18,12 +18,19 @@ pub const DEFAULT_LAUNCHERS: [&[&str]; 3] = [&["python3"], &["python"], &["py", 
 pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> Result<PathBuf> {
     let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
     let path = OsStr::new(path.unwrap_or_default());
-    if let Some(file) = programs::search(program, path, cfg!(windows), Some(&excluded)) {
+    // On Windows an interpreter is an `.exe`, never a batch file of its name earlier on `PATH` (a version manager's
+    // shim), which the bridge doesn't start and `projections doctor` never asks its version.
+    let name = if cfg!(windows) && programs::is_bare(program) {
+        format!("{program}.exe")
+    } else {
+        program.to_owned()
+    };
+    if let Some(file) = programs::search(&name, path, cfg!(windows), Some(&excluded)) {
         return Ok(file);
     }
     // Why not: one of its name in an absolute directory of `path` is inside, else there is none.
     let absolute = std::env::join_paths(std::env::split_paths(path).filter(|directory| directory.is_absolute()))?;
-    match programs::search(program, &absolute, cfg!(windows), None) {
+    match programs::search(&name, &absolute, cfg!(windows), None) {
         Some(file) => bail!(
             "{program} is on PATH only inside the repository ({}), which controls what it runs",
             file.display()
@@ -159,5 +166,19 @@ mod tests {
         // The main checkout examined: the linked worktree's `bin` is passed over too.
         let examined = [main.canonicalize().unwrap()];
         assert_eq!(resolve("python3", path.to_str(), &examined).unwrap(), tools.join("python3"));
+    }
+
+    // On Windows a batch file of the interpreter's name earlier on PATH is passed over for the `.exe`.
+    #[cfg(windows)]
+    #[test]
+    fn a_batch_file_of_the_interpreters_name_is_passed_over_for_its_exe() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (shims, tools) = (scratch.path().join("shims"), scratch.path().join("tools"));
+        fs::create_dir_all(&shims).unwrap();
+        fs::create_dir_all(&tools).unwrap();
+        fs::write(shims.join("python3.cmd"), "@exit /b 1\r\n").unwrap();
+        fs::write(tools.join("python3.exe"), "").unwrap();
+        let path = std::env::join_paths([shims, tools.clone()]).unwrap();
+        assert_eq!(resolve("python3", path.to_str(), &[]).unwrap(), tools.join("python3.exe"));
     }
 }

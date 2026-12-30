@@ -353,7 +353,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
     }
 
     /// Reports `message` as one of the extraction's warnings, at the entity `at` names (where its evidence says it's
-    /// declared), or else at the script's line.
+    /// declared), or else, and when that entity's evidence names no source, at the script's line.
     fn warn<'v>(
         #[starlark(this)] _this: Value<'v>,
         #[starlark(require = pos)] message: &str,
@@ -362,10 +362,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
     ) -> anyhow::Result<NoneType> {
         let evidence = script_evidence(eval)?;
         let host = host(eval)?;
-        let located = match at.into_option() {
-            Some(id) => known(host.entities, id, host.rules.noun)?["evidence"][0].clone(),
-            None => evidence,
+        let declared = match at.into_option() {
+            Some(id) => Some(known(host.entities, id, host.rules.noun)?["evidence"][0].clone()),
+            None => None,
         };
+        let located = declared.filter(|declared| declared["source"].is_string()).unwrap_or(evidence);
         let mut warning = Diagnostic::new(message);
         if let Some(source) = located["source"].as_str() {
             warning = warning.at(source, located["location"]["line"].as_u64());

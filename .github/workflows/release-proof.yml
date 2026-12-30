@@ -527,7 +527,7 @@ jobs:
           echo "ASSET=$asset" >> "$GITHUB_ENV"
           rm release/asset-name
           # The SDK's library alone at the release's version, installed by RubyGems into an empty directory, running an
-          # extractor and an extension test outside the repository.
+          # extractor outside the repository.
           node packages/extractors/sdk-ruby/scripts/check-gem.mjs --gem "release/$asset"
       - uses: actions/upload-artifact@v7.0.2
         with:

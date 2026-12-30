@@ -247,6 +247,7 @@ def pipeline(options, inputs):
 
 def copy(context):
     context.value("build", "copied", context.job("build")["label"])
+    context.value("build", "declared", context.job("build")["declaration"]["name"])
 "#
         .to_owned(),
     };
@@ -255,6 +256,8 @@ def copy(context):
     let build = entity(&scripted, "job:build").unwrap();
     assert_eq!(build["label"], "\u{E000}123");
     assert_eq!(build["data"]["copied"], "\u{E000}123");
+    // The declaration is in the form the parsed YAML holds it, which a script reads as the workflow writes it.
+    assert_eq!(build["data"]["declared"], "\u{E000}123");
 }
 
 #[test]

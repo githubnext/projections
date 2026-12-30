@@ -166,8 +166,11 @@ impl<'c> Xcode<'c> {
                 data.insert("resolved".into(), json!(by_project));
             }
         }
-        // The projects and pins are read as literal text: what they say is drawn as they say it, never as a number.
-        projections_extractor_sdk::numbers::mark_data(&mut self.graph.entities);
+        // The projects and pins are read as literal text: what they say is drawn as they say it, never as a number. A
+        // target is marked as it's drawn, before a stage's own data joins it ([`graph::build`]).
+        for entity in self.graph.entities.iter_mut().filter(|entity| entity["kind"] != "target") {
+            projections_extractor_sdk::numbers::mark_data(std::slice::from_mut(entity));
+        }
         projections_extractor_sdk::numbers::mark_data(&mut self.graph.relationships);
         Ok(())
     }

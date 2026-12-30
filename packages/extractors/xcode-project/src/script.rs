@@ -64,6 +64,7 @@ const RULES: GraphRules = GraphRules {
         "branch",
         "resolved",
     ],
+    drawn_ids: &["xcode:", "swiftpm:"],
 };
 
 /// The extraction `script` composes, of the Xcode projects the definition selects at the revision `cx` examines: as

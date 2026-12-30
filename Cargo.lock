@@ -2819,11 +2819,14 @@ dependencies = [
 name = "projections-extractor-mcp"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "libc",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 

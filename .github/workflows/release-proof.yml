@@ -5,10 +5,12 @@ name: Release proof
 # .sha256. Beside it, the VS Code extension is packaged with that executable
 # inside, installed by VS Code's own CLI, and published as
 # projections-vscode-<version>-<target>.vsix (not on the Marketplace), with its
-# .sha256. The package job packs @githubnext/projections-sdk, which renderers depend
-# on by the release asset's URL until npm publishing is approved
-# (docs/contracts/packages.md), and proves it with the release's Linux executable;
-# it too is attached with its .sha256. The nuget-packages job packs the .NET
+# .sha256. The package job packs the npm packages, @githubnext/projections-sdk and
+# @githubnext/projections-prisma (NPM_PACKAGES in packages/sdk/scripts/manifest.mjs),
+# which renderers and extractors depend on by the release assets' URLs until npm
+# publishing is approved (docs/contracts/packages.md). It proves the SDK with the
+# release's Linux executable and the Prisma extractor installed beside the SDK's
+# tarball, and attaches each with its .sha256. The nuget-packages job packs the .NET
 # extractor SDK's packages (GitHubNext.Projections.*) with the helper the release
 # embeds, holds them to the contents and metadata packages.json records, installs
 # them from a local folder source, and attaches each .nupkg with its .sha256;
@@ -179,10 +181,10 @@ jobs:
           # Every shipped manifest carries the tag's version (docs/maintainers/releasing.md). A dry run has no tag.
           tag="$TAG"
           npm run --silent tools -- version ${tag:+--tag "$tag"}
-      - name: Build and pack the package
+      - name: Build and pack the packages
         shell: bash
         run: |
-          for workspace in packages/schemas packages/machine packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk; do
+          for workspace in packages/schemas packages/machine packages/renderers/sdk packages/renderers/kit packages/renderers/testing packages/sdk packages/extractors/prisma-typescript; do
             npm run build --workspace "$workspace"
           done
           node packages/sdk/scripts/release-asset.mjs release
@@ -199,13 +201,18 @@ jobs:
           # Vite alone and builds on the framework-free kit with no React in its bundle, the CLI's release URL, and a
           # renderer the CLI scaffolds installing the tarball by path, building and passing its checks.
           PROJECTIONS_CLI="$PWD/cli-release/projections" node packages/sdk/scripts/check-pack.mjs --tarball "release/$ASSET"
+      - name: Prove the Prisma extractor's tarball installed with the SDK's
+        shell: bash
+        # The tarball's contents, every entry and its types, and the default extractor extracting a contract, installed
+        # beside the SDK's tarball as its README says.
+        run: node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release release
       - uses: actions/upload-artifact@v7.0.2
         with:
-          name: artifacts-npm-package
+          name: artifacts-npm-packages
           if-no-files-found: error
           path: |
-            release/${{ env.ASSET }}
-            release/${{ env.ASSET }}.sha256
+            release/*.tgz
+            release/*.tgz.sha256
   maven-package:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

@@ -346,7 +346,7 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         focus: crate::snapshot::Focus::default(),
         theme,
         // Thumbnails keep the Inspector's own look.
-        look: crate::snapshot::Look::Projections,
+        page_theme: None,
         fitted: true,
         frame: crate::snapshot::Frame::Page,
         matte: None,

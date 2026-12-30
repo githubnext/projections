@@ -9,7 +9,7 @@ use std::{
 use super::{Recording, Request, Stepping, Theme, join_frames, record_stepping};
 use crate::browser;
 use crate::runtime::DefinitionSource;
-use crate::snapshot::{CustomRenderer, Focus, Frame, Look, Size};
+use crate::snapshot::{CustomRenderer, Focus, Frame, Size};
 
 /// A small saved comparison the architecture renderer plays in three steps.
 const SERVICES: &str = include_str!("../../../../../examples/mermaid/test/fixtures/services.comparison.json");
@@ -55,7 +55,7 @@ async fn record(browser: &Path, theme: Theme, also: &[Theme], fps: f64, stepping
         progress: None,
         focus: Focus::default(),
         theme,
-        look: Look::Projections,
+        page_theme: None,
         fitted: true,
         frame: Frame::Card,
         matte: None,
@@ -214,7 +214,7 @@ async fn recording_a_large_comparison_opens_its_page_a_fixed_number_of_times_and
         progress,
         focus: Focus::default(),
         theme: Theme::Light,
-        look: Look::Projections,
+        page_theme: None,
         fitted: true,
         frame: Frame::Card,
         matte: None,

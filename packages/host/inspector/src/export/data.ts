@@ -40,6 +40,11 @@ export interface ExportFile {
    * name (`{name: 'github'}` for a pull request artifact on GitHub) or a seed, as the viewer takes one from its link.
    */
   theme?: ThemeChoice
+  /**
+   * The color mode the page opens in (`--color-mode light|dark`, decision 0079), below the reader's choice, a framing
+   * page's and the URL's `?color-mode=`; without it, the reader's system's.
+   */
+  colorMode?: 'light' | 'dark'
   /** The surface showing the page names what it compares (a pull request page, its base and head): `InspectorHost.revisionsNamed`. */
   revisionsNamed?: true
   /** `srcdoc`: renderer frames load their documents as `srcdoc`, for a page whose policy admits no `blob:` frames. */
@@ -57,6 +62,7 @@ export interface ExportData {
   withheld?: string
   origin?: string
   theme?: ThemeChoice
+  colorMode?: 'light' | 'dark'
   revisionsNamed?: true
   frames?: 'srcdoc'
   details?: 'panel'
@@ -64,6 +70,9 @@ export interface ExportData {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 const strings = (record: unknown) => isRecord(record) && Object.values(record).every(item => typeof item === 'string')
+
+/** Whether `value` is absent or one of `allowed`. */
+const absentOr = (value: unknown, ...allowed: readonly unknown[]) => value === undefined || allowed.includes(value)
 
 const workerEngine = ['worker', 'wasm', 'comparator']
 const scriptEngine = ['script']
@@ -97,9 +106,10 @@ function isExport(value: unknown): value is ExportFile {
     (value.withheld === undefined || typeof value.withheld === 'string') &&
     (value.origin === undefined || typeof value.origin === 'string') &&
     (value.theme === undefined || isThemeChoice(value.theme)) &&
-    (value.revisionsNamed === undefined || value.revisionsNamed === true) &&
-    (value.frames === undefined || value.frames === 'srcdoc') &&
-    (value.details === undefined || value.details === 'panel')
+    absentOr(value.colorMode, 'light', 'dark') &&
+    absentOr(value.revisionsNamed, true) &&
+    absentOr(value.frames, 'srcdoc') &&
+    absentOr(value.details, 'panel')
   )
 }
 
@@ -161,6 +171,7 @@ export async function unpackExport(file: ExportFile): Promise<ExportData> {
     ...(file.withheld === undefined ? {} : {withheld: file.withheld}),
     ...(file.origin === undefined ? {} : {origin: file.origin}),
     ...(file.theme === undefined ? {} : {theme: file.theme}),
+    ...(file.colorMode === undefined ? {} : {colorMode: file.colorMode}),
     ...(file.revisionsNamed ? {revisionsNamed: true as const} : {}),
     ...(file.frames === undefined ? {} : {frames: file.frames}),
     ...(file.details === undefined ? {} : {details: file.details}),

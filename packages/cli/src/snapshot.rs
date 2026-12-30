@@ -56,7 +56,7 @@ pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
 pub use late::paint_timeout;
-pub use settings::{CustomRenderer, Focus, FocusOn, Frame, Look, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use settings::{CustomRenderer, Focus, FocusOn, Frame, MAX_PIXELS, Mode, Theme, matte, validate_settings};
 pub use size::{Extent, Size};
 pub use themes::render_themes;
 pub use width::{NARROWEST, READABLE};
@@ -87,9 +87,11 @@ pub struct Request {
     pub progress: Option<f64>,
     /// Where the renderers open their view.
     pub focus: Focus,
+    /// The color mode it is drawn in.
     pub theme: Theme,
-    /// Whose look it is drawn in.
-    pub look: Look,
+    /// The theme it is drawn in (decision 0079), as the page's `?theme=` takes it (`view::theme::read`): a built-in
+    /// theme's name or a seed's compact JSON; none for Projections' own, `projector`.
+    pub page_theme: Option<String>,
     /// Whether a card or bare frame is fitted to its content: hugging it, or drawn smaller to fit an exact size. False
     /// draws a bare frame at exactly its size, as a viewer opens it, whatever its content asks for.
     pub fitted: bool,
@@ -236,11 +238,11 @@ async fn prepare(request: Request) -> Result<Prepared> {
     let mut withheld = false;
     let mut parameters = format!(
         "?view=snapshot{}{}",
-        query("theme", request.theme.name()),
+        query("color-mode", request.theme.name()),
         query("frame", request.frame.name())
     );
-    if request.look == Look::Github {
-        parameters += "&look=github";
+    if let Some(theme) = &request.page_theme {
+        parameters += &query("theme", theme);
     }
     if let Some(matte) = &request.matte {
         parameters += &query("matte", matte);

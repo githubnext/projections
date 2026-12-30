@@ -364,6 +364,11 @@ it does for the Copilot app.
 - The self-contained page `projections show|compare --html FILE` writes takes a
   theme too, with `--theme THEME`, written into the file, and from its own
   `?theme=` (see [HTML pages](html-pages.md#theme)).
+- `?color-mode=light` or `?color-mode=dark` in the URL pins the page's color
+  mode over the app's and the system's. The person's own choice of light or
+  dark, and VS Code's color theme, still come first. An `--html` page takes it
+  too, over the one `--color-mode` wrote into it (see
+  [HTML pages](html-pages.md#color-mode)).
 
 #### Built-in themes
 

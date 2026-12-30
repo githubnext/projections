@@ -77,7 +77,9 @@ impl ToolHost for Agent {
     }
 }
 
-/// The answer to `initialize`.
+/// The answer to `initialize`. Its `_meta` says what a client that runs the CLI itself needs to know: the repository the
+/// server answers for, and the built-in themes' names (`builtInThemes`), which a theme of the `screenshot` tool's may be
+/// besides a seed's JSON, so a client handing it to `projections view screenshot --theme` can tell a name from a file.
 fn initialize(host: &impl ToolHost, params: &Value) -> Value {
     let requested = params["protocolVersion"].as_str().unwrap_or_default();
     let version = VERSIONS
@@ -90,8 +92,9 @@ fn initialize(host: &impl ToolHost, params: &Value) -> Value {
         "serverInfo": {"name": "projections", "title": "Projections", "version": crate::VERSION},
         "instructions": host.instructions(),
     });
+    result["_meta"] = json!({"builtInThemes": crate::view::theme::built_in_names()});
     if let Some(repository) = host.repository() {
-        result["_meta"] = json!({"repository": repository});
+        result["_meta"]["repository"] = json!(repository);
     }
     result
 }

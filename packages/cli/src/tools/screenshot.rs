@@ -83,6 +83,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
     } else {
         crate::snapshot::Theme::Light
     };
+    let page_theme = input["theme"].as_str().map(page_theme).transpose()?;
     let px = |key: &str| input[key].as_u64().map(|px| px as u32);
     let size = crate::snapshot::Size {
         width: crate::snapshot::Extent::given(px("width"), px("maxWidth"), "width")?,
@@ -128,7 +129,7 @@ pub(super) async fn screenshot(service: &Service, input: &Value) -> Answer {
                 ..focus
             },
             theme,
-            look: crate::snapshot::Look::Projections,
+            page_theme,
             fitted: true,
             frame: crate::snapshot::Frame::Card,
             matte: None,
@@ -250,4 +251,16 @@ fn png_size(png: &[u8]) -> Option<(u32, u32)> {
         u32::from_be_bytes(header[..4].try_into().ok()?),
         u32::from_be_bytes(header[4..].try_into().ok()?),
     ))
+}
+
+/// The theme a screenshot is drawn in (its `theme`), as the snapshot page's `?theme=` takes it: a built-in theme's name or
+/// a seed's JSON, checked, and never a file, which an agent's input doesn't name.
+fn page_theme(theme: &str) -> anyhow::Result<String> {
+    let given = theme.trim();
+    anyhow::ensure!(
+        crate::view::theme::is_built_in(given) || given.starts_with('{'),
+        "theme names a built-in theme ({}) or holds a theme seed's JSON, not {given}",
+        crate::view::theme::built_in_names().join(", ")
+    );
+    crate::view::theme::read(theme)
 }

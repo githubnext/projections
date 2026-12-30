@@ -12,7 +12,7 @@ import {
   withCatalogFailure,
   stepHoldMs,
   twoPaneMode,
-  githubThemeTokens,
+  themeChoiceModes,
   useProjection,
   type PaneKey,
   type RendererEntry,
@@ -59,20 +59,21 @@ export function SnapshotPage({
   customRendererBase,
 }: SnapshotPageProps) {
   // The query's theme, until a capture switches it in place (`snapshotThemeEvent`).
-  const theme = useSnapshotTheme(requestedSettings.theme)
+  const theme = useSnapshotTheme(requestedSettings.colorMode)
   // The query's progress and direction, until a recording steps them in place (`snapshotPlaybackEvent`).
   const playback = useSnapshotPlayback(requestedSettings)
   const settings = useMemo((): SnapshotSettings => {
     const {progress: _progress, direction: _direction, ...rest} = requestedSettings
     return {
       ...rest,
-      theme,
+      colorMode: theme,
       ...(playback.progress === undefined ? {} : {progress: playback.progress}),
       ...(playback.direction === undefined ? {} : {direction: playback.direction}),
     }
   }, [requestedSettings, theme, playback.progress, playback.direction])
-  // GitHub's look: its tokens for the renderers, and the page's chrome in its colors, as an artifact's page has them.
-  const themeTokens = useMemo(() => (settings.look === 'github' ? githubThemeTokens(theme) : undefined), [settings.look, theme])
+  // The theme it is drawn in: its tokens for the renderers, and the page's chrome in its colors, as a page drawn in it
+  // has them. None for Projections' own, `projector`, and in a color mode a seed leaves out.
+  const themeTokens = useMemo(() => (settings.theme ? themeChoiceModes(settings.theme).tokens[theme] : undefined), [settings.theme, theme])
   useEffect(() => {
     if (themeTokens) applyAppTheme(document, {colorMode: theme, tokens: themeTokens})
   }, [themeTokens, theme])
@@ -125,11 +126,12 @@ export function SnapshotPage({
     rendererDocuments,
     rendererNotice: resolution.notice,
     presentation,
+    ...(shown.provenance.definitionCatalogs ? {definitionCatalogs: shown.provenance.definitionCatalogs} : {}),
     ...(settings.focus ? {focus: settings.focus} : {}),
     // A snapshot is a static image or recording (`RendererEnvironment.medium`).
     medium: 'static',
     ...scope,
-    colorMode: settings.theme,
+    colorMode: settings.colorMode,
     ...(themeTokens ? {themeTokens} : {}),
     ...initialModeOption(settings),
     progress: settings.progress ?? 1,

@@ -30,12 +30,10 @@ In this walkthrough, we'll build an extractor that reads feature flags from
 ```python
 #!/usr/bin/env python3
 # tools/extract-flags.py
-import pathlib
-
 import yaml
 from projections import request, result
 
-flags = yaml.safe_load((pathlib.Path(request.root) / "flags.yaml").read_text())
+flags = yaml.safe_load(request.read_text("flags.yaml"))
 
 entities = {}
 relationships = []
@@ -71,6 +69,10 @@ revision (or the project subdirectory for a
 points to where dependencies are installed, `request.inputs` holds the
 definition's `inputs`, and `request.files()` lists the project's files in the
 examined revision (see [step 5](#5-make-it-correct-in-place)).
+`request.read_text()` reads one of them, within the definition's scope and never
+through a symbolic link: read the revision only through it, never with `open()`
+on a path under `root`
+([keep an extractor safe](extractor-safety.md#1-read-the-revision-only-through-the-sdk)).
 
 `result()` serializes the extraction for you. Pass entities and relationships
 either as lists where each entry has an `id`, or as dicts keyed by ID. It
@@ -89,17 +91,15 @@ environment installs the SDK:
 In JavaScript or TypeScript, `@githubnext/projections-sdk/extractor` gives you
 the same helpers, and Projections provides its own copy for extractors run with
 `node` when the project has none installed—so there's nothing to install here
-either. Its accessors use camelCase (`request.root`, `request.repositoryRoot`),
-and `result()` takes a single object. With the flags stored in JSON, which Node
+either. Its accessors use camelCase (`request.root`, `request.readText()`), and
+`result()` takes a single object. With the flags stored in JSON, which Node
 reads natively:
 
 ```js
 // tools/extract-flags.mjs
-import {readFileSync} from 'node:fs'
-import {join} from 'node:path'
 import {request, result} from '@githubnext/projections-sdk/extractor'
 
-const flags = JSON.parse(readFileSync(join(request.root, 'flags.json'), 'utf8'))
+const flags = JSON.parse(request.readText('flags.json'))
 result({
   entities: Object.entries(flags).map(([name, flag]) => ({
     id: `flag:${name}`,
@@ -126,7 +126,8 @@ extractor in any language. In Go, the
 [Go extractor SDK](../../packages/extractors/sdk-go/README.md) gives you the
 same helpers as a Go module (`go get` it, since Projections doesn't inject it):
 `extractor.Run` reads the request and writes what your function returns, with
-`request.Root()`, `request.Files()` and `request.Inputs()` to read the revision.
+`request.Root()`, `request.Files()`, `request.ReadText()` and `request.Inputs()`
+to read the revision.
 
 In Java, the [Java extractor SDK](../../packages/extractors/sdk-java/README.md)
 gives you the same helpers, and Projections puts its own copy on the class path
@@ -436,7 +437,7 @@ checking trust before running external tools, supervising child processes,
 reading files safely without following symlinks, and generating stable IDs:
 
 ```rust
-use projections_extractor_sdk::{Context, extraction, key, read_source, relationship};
+use projections_extractor_sdk::{Context, extraction, key, relationship};
 use serde_json::json;
 
 fn main() -> std::process::ExitCode {
@@ -446,7 +447,7 @@ fn main() -> std::process::ExitCode {
         for file in cx.files()?.iter().filter(|file| file.ends_with("flags.txt")) {
             let owner = format!("file:{file}");
             entities.push(json!({"id": owner, "kind": "file", "label": file}));
-            for flag in read_source(cx.root(), file)?.lines().filter(|line| !line.is_empty()) {
+            for flag in cx.read_source(file)?.lines().filter(|line| !line.is_empty()) {
                 let id = key(&["flag", flag]);
                 entities.push(json!({"id": id, "kind": "flag", "label": flag}));
                 relationships.push(relationship("declares", &owner, &id));

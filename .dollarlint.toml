@@ -141,6 +141,12 @@ exclude = [
   "examples/polyglot/services.json",
   "examples/mermaid/test/fixtures/services.before.json",
   "examples/mermaid/test/fixtures/services.after.json",
+  # rails-schema's differential corpus, packed as JSON Lines in a test-only format: each line a repository and its files,
+  # or a case, its inputs and the Rust reader's capture, which the Ruby library's golden test and the Rust output test
+  # both read; and a snapshot that is deliberately not JSON, which the library's test reads to check the failure it
+  # reports.
+  "packages/extractors/rails-schema/tests/fixtures/corpus/*.jsonl",
+  "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
 ]
 
 [schemas]

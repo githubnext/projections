@@ -1,1 +1,0 @@
-A schema file doesn't parse as Ruby: fix it, or dump the schema again. First: db/schema.rb:1: this block is never closed

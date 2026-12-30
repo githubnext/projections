@@ -50,6 +50,10 @@ jobs:
           node-version-file: .node-version
           cache: npm
           cache-dependency-path: package-lock.json
+      # Ruby 3.3, the Ruby SDK's floor, which its tests and rails-schema's Ruby program run on.
+      - uses: ruby/setup-ruby@v1.349.0
+        with:
+          ruby-version: '3.3'
       # The toolchain rust-toolchain.toml pins (with clippy, rustfmt and the Wasm target), then the dependencies' build
       # output, as in the check action. Only runs on main save it (pushes of this file, the weekly run and manual runs);
       # Copilot's sessions run on their own branches and restore main's.

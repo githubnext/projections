@@ -70,6 +70,10 @@ paths:
   - "packages/extractors/phoenix-routes/**"
   - "packages/extractors/sdk-elixir/phoenix/**"
   - "packages/extractors/elixir-support/**"
+  - "packages/extractors/ruby-support/**"
+  - "packages/extractors/rails-schema/**"
+  - "packages/extractors/sdk-ruby/cmd/**"
+  - "packages/extractors/sdk-ruby/rails/**"
   - "packages/cli/build.rs"
 links:
   - ".decisions/0030-bundled-extractors.md"
@@ -148,6 +152,9 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     `githubnext/projections-laravel` (`GitHubNext\Projections\Laravel`);
     Packagist; PHP 8.3 or newer, run without php.ini (`php -n`);
     `helpers/php-extractors`.
+  - **Ruby**: `rails-schema`; `githubnext-projections-rails`
+    (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
+    `helpers/ruby-sdk` and `helpers/ruby-extractors`.
 - A pull request that moves an ecosystem's built-in edits that ecosystem's
   entry, or adds one.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s

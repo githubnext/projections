@@ -113,11 +113,13 @@ fn executable(file: &Path) -> bool {
 /// Whether `file`, found earlier, is still one a process without trust would start outside `excluded` ([`search`]): an
 /// absolute path to a file Rust would start as it is, whose location is outside `excluded`.
 pub fn admissible(file: &Path, excluded: &[&Path]) -> bool {
-    file.is_absolute()
-        && file.is_file()
-        && executable(file)
-        && !(cfg!(windows) && shadowed(file))
-        && roots(excluded).is_some_and(|roots| outside(file, &roots))
+    runnable(file) && roots(excluded).is_some_and(|roots| outside(file, &roots))
+}
+
+/// Whether `file` is one Rust would start as it is, wherever it is: an absolute path to a file that may run, and on
+/// Windows not one a `.exe` beside it shadows ([`admissible`], without its exclusions).
+fn runnable(file: &Path) -> bool {
+    file.is_absolute() && file.is_file() && executable(file) && !(cfg!(windows) && shadowed(file))
 }
 
 /// Each of `excluded` as given and with its links resolved, so a path is matched however it's named, and for one at the

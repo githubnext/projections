@@ -1,10 +1,10 @@
 //! How a bridge finds the interpreter it starts without trust (Python, Ruby, PHP, `dotnet`), and how `projections
 //! doctor` finds the one it asks for its version, named on a search path by a launcher (`python3`) or by an input
 //! (`python3.12`): the first file of that name in an absolute directory of the path that may run outside the examined
-//! repository ([`super::admissible`]). One rule for every name, dotted or not, so a versioned name is found as a bare one
-//! is.
+//! repository ([`super::admissible`], its exclusions expanded once). One rule for every name, dotted or not, so a
+//! versioned name is found as a bare one is.
 
-use super::admissible;
+use super::{outside, roots, runnable};
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
@@ -42,10 +42,12 @@ pub fn interpreter(program: &str, path: &OsStr, windows: bool, excluded: &[&Path
             .map(|directory| directory.join(&name))
             .filter(|candidate| candidate.is_file())
     };
-    if let Some(file) = candidates().find(|file| admissible(file, excluded)) {
+    // The excluded directories' places, expanded once for every candidate; none can be resolved, none is approved.
+    let roots = roots(excluded);
+    if let Some(file) = candidates().find(|file| runnable(file) && roots.as_ref().is_some_and(|roots| outside(file, roots))) {
         return Ok(file);
     }
-    match candidates().find(|file| admissible(file, &[])) {
+    match candidates().find(|file| runnable(file)) {
         Some(file) => Err(NoInterpreter::OnlyExcluded(file)),
         None => Err(NoInterpreter::Missing),
     }

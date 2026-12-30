@@ -154,6 +154,8 @@ def rules(context):
         fail("unexpected workflow: {}".format(workflow))
     if context.job("production")["needs"] != ["staging"] or context.job("nowhere") != None:
         fail("unexpected needs")
+    if [job["id"] for job in context.jobs()] != ["build", "lint", "production", "staging"]:
+        fail("not in the order of their IDs")
     context.remove("lint")
     context.value("build", "owner", "shop")
     context.warn("no timeout", at = "build")
@@ -164,7 +166,7 @@ def rules(context):
     assert!(entity(&extraction, "job:lint").is_none());
     assert_eq!(entity(&extraction, "job:build").unwrap()["data"]["owner"], "shop");
     let at: Vec<(Option<&str>, Option<u64>)> = warnings.iter().map(|warning| (warning.path.as_deref(), warning.line)).collect();
-    assert_eq!(at, [(Some(PATH), None), (Some("extract.star"), Some(16))]);
+    assert_eq!(at, [(Some(PATH), None), (Some("extract.star"), Some(18))]);
 }
 
 #[test]

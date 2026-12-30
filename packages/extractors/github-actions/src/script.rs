@@ -287,7 +287,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
         Ok(to_starlark(heap, &view))
     }
 
-    /// The jobs, in the order the workflow declares them, as dicts (copies).
+    /// The jobs, in the order of their IDs (their keys under `jobs`), as dicts (copies).
     fn jobs<'v>(#[starlark(this)] _this: Value<'v>, eval: &mut Evaluator<'v, '_, '_>) -> anyhow::Result<Value<'v>> {
         let heap = eval.heap();
         let host = host(eval)?;

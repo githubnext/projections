@@ -35,20 +35,10 @@ pub struct GraphRules {
     /// The names in an entity's `data` that stage writes from what it reads, which a script doesn't set.
     pub drawn_values: &'static [&'static str],
     /// The IDs that stage gives what it draws, in any revision: a prefix ending in `:` names a namespace
-    /// (`package:`), [`UNNAMESPACED`] every ID without one (a Terraform address), anything else one ID (`project-root`).
+    /// (`package:`), [`UNNAMESPACED`](crate::UNNAMESPACED) every ID without one (a Terraform address), anything else one ID (`project-root`).
     /// What a script adds takes none of them as its ID or a previous ID, so a comparison never matches it to an entity
     /// the built-in drew in another revision.
     pub drawn_ids: &'static [&'static str],
-}
-
-/// In [`GraphRules::drawn_ids`], every ID that doesn't start with a namespace of its own: a name of letters, digits,
-/// `-` and `_`, then `:` (`team:`). An address (`aws_instance.web`, `/subscriptions/…`) never does.
-pub const UNNAMESPACED: &str = "*";
-
-/// Whether `id` starts with a namespace of its own ([`UNNAMESPACED`]).
-fn namespaced(id: &str) -> bool {
-    id.split_once(':')
-        .is_some_and(|(name, _)| !name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_'))
 }
 
 /// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
@@ -157,10 +147,7 @@ fn known<'e>(entities: &'e [Json], id: &str, noun: &str) -> anyhow::Result<&'e J
 /// Whether `id` is the drawing stage's: in one of its [`GraphRules::drawn_ids`], in any revision, or one it drew in this
 /// one, even if a script stage has removed it since.
 fn claimed(host: &GraphHost, id: &str) -> bool {
-    let named = |drawn: &&str| {
-        (*drawn == UNNAMESPACED && !namespaced(id)) || id.strip_prefix(*drawn).is_some_and(|rest| drawn.ends_with(':') || rest.is_empty())
-    };
-    host.rules.drawn_ids.iter().any(named) || host.recorded.is_some_and(|recorded| recorded.drew(id))
+    crate::ids::reserved(host.rules.drawn_ids, id) || host.recorded.is_some_and(|recorded| recorded.drew(id))
 }
 
 /// Whether an item, an entity or a relationship, already has the ID `id`: they share one namespace.

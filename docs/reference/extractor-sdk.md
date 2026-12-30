@@ -924,6 +924,26 @@ pub fn big_integer(value: &Value) -> Option<&str>
 
 The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value.
 
+### `numbers::literal`
+
+```rust
+pub fn literal(value: &Value) -> Value
+```
+
+`value`, in the form `parse` reads (a document parsed with `parse_yaml`, say), as literal JSON: each string as its
+document wrote it, and an integer past 64 bits as the nearest number JSON holds, which for one past any float's
+range is the largest float of its sign. Each value is converted alone, so one such integer leaves the rest literal.
+
+### `numbers::mark_data`
+
+```rust
+pub fn mark_data(entities: &mut [Value])
+```
+
+Each of `entities`' `data`, built of literal strings (names and versions a lockfile parser of its own read), in the
+form `parse` reads, which the extraction's writer writes: a string that starts with the integer mark gains a second
+one, so it's written as it was read, never as a number.
+
 ### `numbers::parse`
 
 ```rust
@@ -2115,6 +2135,8 @@ document says (a YAML manifest's `maximum: 9223372036854775807`) as it is.
 | Member | Signature | Description |
 |---|---|---|
 | `big_integer` | `pub fn big_integer(value: &Value) -> Option<&str>` | The digits of an integer past 64 bits, which `parse` keeps as a marked string; `None` for any other value. |
+| `literal` | `pub fn literal(value: &Value) -> Value` | `value`, in the form `parse` reads (a document parsed with `parse_yaml`, say), as literal JSON: each string as its document wrote it, and an integer past 64 bits as the nearest number JSON holds, which for one past any float's range is the largest float of its sign. Each value is converted alone, so one such integer leaves the rest literal. |
+| `mark_data` | `pub fn mark_data(entities: &mut [Value])` | Each of `entities`' `data`, built of literal strings (names and versions a lockfile parser of its own read), in the form `parse` reads, which the extraction's writer writes: a string that starts with the integer mark gains a second one, so it's written as it was read, never as a number. |
 | `parse` | `pub fn parse(source: &str) -> Result<Value>` | `source` as JSON, every integer exact: past 64 bits, its digits as a marked string (`big_integer`). A string value that starts with the mark gains a second one, which `string`, `text` and the extraction's writer remove. |
 | `read_written` | `pub fn read_written(extraction: &mut Value)` | An extraction another SDK's writer wrote, as an extractor holds it: what a program in another language that an extractor runs writes (a Python, Go or .NET built-in's), read back before the extractor's own writer, `crate::Context::finish`, writes it again. Each value of its items' `data` and its `metadata` is read as a replayed generated value is: each exact number as the number it is, each escaped key with one `~` less, and each string that starts with the mark given a second one. So the extraction is written as that writer wrote it, its exact numbers never escaped as real objects. Anything but an object is left as it is. |
 | `read_written_value` | `pub fn read_written_value(value: Value) -> Value` | A value a writer wrote, whole, as an extractor holds it (`read_written` for one value rather than an extraction's free-form data): for a document a writer wrote that an extractor puts inside its own data, such as a saved extraction or comparison it embeds, which `crate::Context::finish` then writes again as that writer wrote it. |

@@ -302,4 +302,12 @@ fn a_rooted_path_fails_at_the_factory_s_line() {
     );
     let error = result.err().map(|error| format!("{error:#}")).unwrap_or_default();
     assert!(!error.contains("relative to the project, not"), "{error}");
+    // Off Windows, `:` and `\\` are a file name's own, as the SDK's paths read them.
+    if !cfg!(windows) {
+        let (result, _) = scripted(
+            "load('@projections/nuget', 'nuget')\n\ndef pipeline(options, inputs):\n    return [nuget.assets(paths = ['a:cache/project.assets.json'])]\n",
+        );
+        let error = result.err().map(|error| format!("{error:#}")).unwrap_or_default();
+        assert!(!error.contains("relative to the project, not"), "{error}");
+    }
 }

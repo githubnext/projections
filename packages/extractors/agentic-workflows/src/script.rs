@@ -149,7 +149,8 @@ fn reconcile(workflows: &mut Workflows, groups: &[String]) {
             .get(id)
             .map(|labels| labels.iter().map(String::as_str).collect())
             .unwrap_or_default();
-        entity["data"] = crate::members(labels);
+        // Only the membership: what a script set on the group is its own.
+        entity["data"]["workflows"] = crate::members(labels)["workflows"].take();
     }
 }
 

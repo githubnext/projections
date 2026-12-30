@@ -2103,8 +2103,11 @@ if (args.includes('--color-mode') && (process.env.STAND_IN_COLOR_MODE === 'old' 
   process.stderr.write("error: unexpected argument '--color-mode' found\\n")
   process.exit(2)
 }
-// STAND_IN_IMAGE_THEMES: old refuses a --theme that isn't light or dark, as a CLI from before themes for images does.
-const imageTheme = args.flatMap((arg, at) => (arg === '--theme' && !/^(light|dark)(,(light|dark))*$/u.test(args[at + 1]) ? [args[at + 1]] : []))[0]
+// STAND_IN_IMAGE_THEMES: old refuses a --theme that isn't light or dark, as a CLI from before themes for images does,
+// naming the first comma-separated piece that isn't one.
+const imageTheme = args
+  .flatMap((arg, at) => (arg === '--theme' ? args[at + 1].split(',') : []))
+  .find(piece => !/^(light|dark)$/u.test(piece))
 if (imageTheme !== undefined && process.env.STAND_IN_IMAGE_THEMES === 'old') {
   process.stderr.write("error: invalid value '" + imageTheme + "' for '--theme <THEME>'\\n")
   process.exit(2)
@@ -2328,6 +2331,13 @@ test(
     assert.match(old.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     const index = JSON.parse(readFileSync(path.join(old.outputs.directory, comparisonIndex), 'utf8'))
     assert.equal(index.projections[0].images.length, 2)
+    // A seed with both modes holds a comma, at which such a CLI splits it: it names only the first piece, and is still
+    // drawn again in Projections' own.
+    const both = '{"light": {"background": "#ffffff"}, "dark": {"background": "#000000"}}'
+    const oldSeeded = await render('old-seeded', {INPUT_THEME: both, STAND_IN_IMAGE_THEMES: 'old'})
+    assert.equal(oldSeeded.status, 0, oldSeeded.stderr)
+    assert.match(oldSeeded.stdout, /can't draw images in a theme, so they're drawn in Projections' own/u)
+    assert.match(oldSeeded.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     rmSync(directory, {recursive: true, force: true})
   },
 )

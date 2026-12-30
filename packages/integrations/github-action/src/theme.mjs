@@ -33,10 +33,11 @@ export function drawsInTheme(options) {
 
 /**
  * Whether a CLI run refused `theme` as `--theme`'s value, as a CLI from before themes for images does: it took only
- * color modes there (`light`, `dark`).
+ * color modes there (`light`, `dark`), split at commas, so it names only a seed's first comma-separated piece.
  */
 export function predatesImageThemes(result, theme) {
-  return result.status === 2 && String(result.stderr ?? '').includes(`invalid value '${theme}' for '--theme`)
+  const refused = theme.split(',')[0]
+  return result.status === 2 && String(result.stderr ?? '').includes(`invalid value '${refused}' for '--theme`)
 }
 
 /**

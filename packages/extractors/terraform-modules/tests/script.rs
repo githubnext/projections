@@ -203,6 +203,30 @@ def teams(context):
 }
 
 #[test]
+fn a_script_never_takes_an_address() {
+    // An address this revision doesn't declare may be one another revision does: a comparison would match the two.
+    for (id, previous) in [
+        ("aws_instance.ghost", "team:ghost"),
+        ("team:ghost", "aws_instance.ghost"),
+        ("module:ghost", "team:ghost"),
+    ] {
+        let failed = first(&format!(
+            r#"load("@projections/terraform", "terraform")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return terraform.defaults(options).after(terraform.GRAPH, stage("acme/ghost", ghost))
+
+def ghost(context):
+    context.add({{"id": "{id}", "kind": "group", "label": "ghost", "previousIds": ["{previous}"]}})
+"#
+        ));
+        assert_eq!(failed.line, Some(8), "{id}: {}", failed.message);
+        assert!(failed.message.contains("is an ID"), "{id}: {}", failed.message);
+    }
+}
+
+#[test]
 fn a_value_that_starts_with_the_integer_mark_is_a_string_to_the_built_in_and_a_script() {
     let files = [("main.tf", "module \"odd\" {\n  source = \"\u{E000}123\"\n}\n")];
     let (built_in, _) = run_with(&files, true, |cx| extract(cx, defaults));

@@ -197,6 +197,21 @@ def rewrite(context):
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("\"scm\" is a value"), "{}", failed.message);
+
+    // Every package in the fixture is one a project reaches, and a script can't say one isn't.
+    let failed = first(
+        r#"load("@projections/mix", "mix")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return mix.defaults(options).after(mix.GRAPH, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "package")[0]["id"], "unreferenced", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"unreferenced\" is a value"), "{}", failed.message);
 }
 
 #[test]

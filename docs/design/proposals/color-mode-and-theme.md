@@ -13,10 +13,13 @@ registry), [#1693](https://github.com/githubnext/projections/pull/1693)
 bridge's `colors`), [#1963](https://github.com/githubnext/projections/pull/1963)
 (a page's color mode) and
 [#1991](https://github.com/githubnext/projections/pull/1991) (internal names).
-The deprecated `--theme light|dark`, the thumbnail's `theme=` and the bridge's
-`tokens` are removed later
-([#2057](https://github.com/githubnext/projections/issues/2057)). The
-[open questions](#open-questions) don't change any name and remain open.
+[#2086](https://github.com/githubnext/projections/pull/2086) draws the Action's
+images in `github`, and
+[#2089](https://github.com/githubnext/projections/pull/2089) settles the
+[open questions](#open-questions) (the bridge's `seed`, no GitHub token names)
+and removes every former name, the deprecated `--theme light|dark`, the
+thumbnail's `theme=` and the bridge's `tokens` among them.
+[Color modes and themes](../../concepts/themes.md) defines each term.
 
 Projections added the word "theme" before it had all of its theme-like concepts
 in view. Today `--theme` takes color modes on `show` and `compare` and a theme

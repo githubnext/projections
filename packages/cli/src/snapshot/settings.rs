@@ -1,4 +1,4 @@
-//! What a snapshot shows and how: its theme, comparison mode, focus and frame, and the checks on its view settings.
+//! What a snapshot shows and how: its color mode, comparison mode, focus and frame, and the checks on its view settings.
 
 use std::time::Duration;
 
@@ -10,16 +10,16 @@ use super::size::Size;
 pub const MAX_PIXELS: f64 = 8192.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Theme {
+pub enum ColorMode {
     Light,
     Dark,
 }
 
-impl Theme {
+impl ColorMode {
     pub fn name(self) -> &'static str {
         match self {
-            Theme::Light => "light",
-            Theme::Dark => "dark",
+            ColorMode::Light => "light",
+            ColorMode::Dark => "dark",
         }
     }
 }

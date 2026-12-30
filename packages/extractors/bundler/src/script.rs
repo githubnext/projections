@@ -44,7 +44,25 @@ const RULES: GraphRules = GraphRules {
     noun: "project or gem",
     drawn_by: STAGE_GRAPH,
     drawn_from: "the lockfile",
-    drawn_values: &[],
+    // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
+    // them: a script never supplies one, even where the built-in drew none.
+    drawn_values: &[
+        "path",
+        "platforms",
+        "ruby",
+        "bundler",
+        "gemspec",
+        "name",
+        "version",
+        "source",
+        "revision",
+        "branch",
+        "tag",
+        "ref",
+        "glob",
+        "workspaceMember",
+        "plugin",
+    ],
 };
 
 /// The extraction `script` composes, of the lockfile (or gemspec) the definition selects at the revision `cx`

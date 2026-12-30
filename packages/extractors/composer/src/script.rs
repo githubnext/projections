@@ -45,7 +45,23 @@ const RULES: GraphRules = GraphRules {
     noun: "project or package",
     drawn_by: STAGE_GRAPH,
     drawn_from: "the lockfiles",
-    drawn_values: &[],
+    // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
+    // them: a script never supplies one, even where the built-in drew none.
+    drawn_values: &[
+        "path",
+        "name",
+        "type",
+        "version",
+        "lockfile",
+        "php",
+        "platform",
+        "platformDev",
+        "replace",
+        "provide",
+        "source",
+        "reference",
+        "dev",
+    ],
 };
 
 /// The extraction `script` composes, of the projects the definition selects at the revision `cx` examines: as

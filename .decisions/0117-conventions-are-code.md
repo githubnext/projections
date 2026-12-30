@@ -176,17 +176,19 @@ built-in's library exports.
 
 - `inputs.conventions` is deprecated, with a tracking issue for its removal
   ([0048](0048-deprecation-optional-before-1-0.md)). `prisma-schema` and
-  `go-orm-schema` keep reading it until they move, and their SDK packages don't
-  adopt it. What describes the framework, such as GORM's table prefix, becomes
-  an option of the package's own.
+  `go-orm-schema` keep reading it until they move out of the CLI as packages,
+  and those packages don't take it: `@githubnext/projections-prisma` never has,
+  and the Go SDK's `goorm`, which reads it for the bundled `go-orm-schema`,
+  stops when that moves out. What describes the framework, such as GORM's table
+  prefix, becomes an option of the package's own.
 - A built-in's library exports ready-made stages for the conventions teams
   commonly have, composed like any stage, so a team's tag convention is one
-  line, such as
-  `defaults(options).after(PRISMA.TABLES, tags({pii: 'column', owner: 'table'}))`.
+  line: on Prisma 5–7 schemas, a `tags` stage after the tables,
+  `schemaDefaults(options).after(PRISMA.TABLES, tags({pii: 'column', owner: 'table'}))`.
 - `conventions/v0.json` stays additive within v0
   ([0012](0012-additive-schemas.md)): its sections stay, and its CEL hook
-  properties stay marked `deprecated`. They're removed before 1.0, with the
-  other legacy paths.
+  properties stay, marked `deprecated`, though the CLI already rejects them. A
+  v1 schema leaves them out, with the other legacy paths.
 - A definition that gives a CEL hook fails to load, naming where it is and
   saying to write a stage instead. New extractors and SDKs don't add expression
   options or CEL utilities.

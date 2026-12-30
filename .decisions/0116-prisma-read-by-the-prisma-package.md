@@ -53,6 +53,7 @@ paths:
   - "packages/extractors/prisma-schema/**"
   - "packages/extractors/prisma-typescript/**"
   - "packages/cli/src/explore/prisma*"
+  - "packages/cli/src/explore/prisma/**"
   - "examples/extractors/prisma-soft-delete/**"
   - docs/builtins/extractors/prisma-schema.md
   - docs/design/proposals/extractor-sdks.md
@@ -68,6 +69,7 @@ links:
   - docs/builtins/extractors/prisma-schema.md
   - "https://github.com/githubnext/projections/pull/1312"
   - "https://github.com/githubnext/projections/pull/1794"
+  - "https://github.com/githubnext/projections/pull/2048"
   - "https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md"
 ---
 
@@ -103,9 +105,10 @@ over.
   package asks the schema engine the project's own `prisma` ships, the one
   `prisma validate` runs, instead of a parser of ours, so it accepts and refuses
   what that Prisma version does, with Prisma's own messages. It already gives
-  the built-in's items exactly: same IDs, data and evidence lines on every
-  fixture `prisma-schema`'s tests pin, with Prisma 5.22, 6.19 and 7.10, and on
-  cal.com's schema (4,614 items)
+  the built-in's items exactly, with the same IDs, data and evidence lines: on
+  each fixture `prisma-schema`'s tests pin that the Prisma version accepts (13
+  of 15 with Prisma 5.22, all 15 with 6.19 and 7.10), and on cal.com's schema
+  with Prisma 6.16 (4,614 items)
   ([#1312](https://github.com/githubnext/projections/pull/1312)).
 - **Prisma 8 either way.** The package reads the committed `contract.json`, and
   with `emit` and `--trust` has the project's own Prisma emit it, which covers a
@@ -114,31 +117,38 @@ over.
 ## Implications
 
 - `prisma-schema` keeps working, deprecated, until the package ships (as a
-  release tarball, later on npm) and covers what the built-in still does alone:
-  its `snapshot` input, and explore proposing a Prisma project, which then
-  proposes the package. Its Rust library is removed with it. The deprecation has
-  a tracking issue for the removal
-  ([0048](0048-deprecation-optional-before-1-0.md)).
+  release tarball, [#2048](https://github.com/githubnext/projections/pull/2048),
+  later on npm) and covers what the built-in still does alone: its `snapshot`
+  input, and explore proposing a Prisma project, which then proposes the
+  package. Its Rust library is removed with it. The deprecation has a tracking
+  issue for the removal ([0048](0048-deprecation-optional-before-1-0.md)).
 - A project that moves its definition from the built-in to the package, or from
-  Prisma 7 to Prisma 8, keeps its items' history. How 0062 identified a Prisma 8
-  contract's items (codecs read as Prisma scalars, `unbound` as the default
-  schema, an index Prisma 8 named identified by its content) holds in the
-  package, which already does it
-  ([#1794](https://github.com/githubnext/projections/pull/1794)).
+  Prisma 7 to Prisma 8, keeps its items' IDs. The package identifies a Prisma 8
+  contract's items as 0062 did: the late-bound namespace (`unbound`) is the
+  database's default schema, and an index Prisma 8 named is identified by its
+  content ([#1794](https://github.com/githubnext/projections/pull/1794)). A
+  contract can't tell a model's explicit `@@schema("public")` from the default,
+  so a project moving from such a Prisma 7 schema sets the package's
+  `namespaces` input to `"all"`.
+- IDs carry over, but not every datum: the package records a Prisma 8 column's
+  storage type (`int4`), as its contract does, where the built-in gives the
+  Prisma scalar the same model has in Prisma 7 (`Int`). A comparison across that
+  move shows those columns' types changed, under the same IDs.
 - The Prisma 5–7 reader drives Prisma's schema engine through an interface
   Prisma doesn't document. It fails clearly, naming the Prisma version, on an
   engine it doesn't know, and a Prisma release that changes the interface needs
   a release of the package.
 - Comparing Prisma 5–7 revisions needs each revision's own Prisma installed. The
   runner installs a commit's own packages, with `--trust` and `--remote`, when
-  its JavaScript lockfile differs from the working tree's, and otherwise borrows
-  the working tree's
+  its JavaScript lockfile differs from the working tree's. With `--trust` alone
+  that extraction fails, unless `--hold-extractor` lends it the working tree's
   ([first extractor](../docs/guides/first-extractor.md#6-declare-its-environment-when-it-needs-dependencies)).
 - A Prisma 8 contract records no documentation comments and no source positions:
   Prisma keeps provenance for diagnostics only
   ([Data Contract](https://github.com/prisma/orm/blob/main/docs/architecture%20docs/subsystems/1.%20Data%20Contract.md)).
-  So evidence names the contract without a line, and a convention written in a
-  `///` comment can't be read from it ([0117](0117-conventions-are-code.md)).
+  So evidence names the contract, or the Prisma config the package emitted it
+  with, without a line, and a convention written in a `///` comment can't be
+  read from it ([0117](0117-conventions-are-code.md)).
 
 ## Rejected alternatives
 

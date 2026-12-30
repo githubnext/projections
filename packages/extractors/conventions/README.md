@@ -8,7 +8,7 @@ description: "The one inputs.conventions shape built-in extractors read: shared 
 > ([decision 0117](../../../.decisions/0117-conventions-are-code.md)): a team's
 > conventions are code, stages a built-in's library exports or the team writes.
 > `prisma-schema` and `go-orm-schema` read `inputs.conventions` with this crate
-> until they move to their ecosystems' SDKs, whose packages don't adopt it.
+> until they move out of the CLI as packages, which don't take it.
 
 `projections-extractor-conventions` reads a built-in extractor's
 `inputs.conventions` ([Conventions](../../../docs/contracts/conventions.md)): a

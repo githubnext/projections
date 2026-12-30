@@ -1008,9 +1008,14 @@ use the same ones. It's operational work to schedule, registry by registry:
 
 A built-in moves out once its extractor can be installed from its registry;
 until then it stays bundled, running through the protocol in process with its
-own version, so no team loses an integration it can't install. npm comes first,
-since Prisma is the prototype, and NuGet next, for phase 1. Until then every SDK
-ships through release assets and Git tags, npm included, and each
+own version, so no team loses an integration it can't install. Prisma is the
+exception: `prisma-schema` is removed once `@githubnext/projections-prisma`
+ships as a release tarball
+([#2048](https://github.com/githubnext/projections/pull/2048)) and covers the
+built-in's remaining inputs, before npm
+([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). npm
+comes first, since Prisma is the prototype, and NuGet next, for phase 1. Until
+then every SDK ships through release assets and Git tags, npm included, and each
 `publish-<registry>.yml` stays inert. NuGet and Maven have no workable
 dependency-by-URL path, so their interim channel is a release asset that a team
 adds as a local source: clumsier for CI caches and teams, and the reason they
@@ -1336,11 +1341,13 @@ library in the Rust crate `projections-extractor-kubernetes`),
 [integrations as extractors](#integrations-as-extractors) they are bundled
 extractors in Rust: their formats belong to no programming language, so there's
 no ecosystem language to write them in, and no ecosystem package manager to
-install them with. Their conventions are options, so a team's rare code is a
-local Rust extractor that composes the bundled extractor's stages.
-`aspire-app-model` is the exception: AppHosts are C#, so it moves out to a C#
-extractor ([0018](../../../.decisions/0018-integrations-as-extractors.md)) and
-stays bundled until then.
+install them with. Their options say what they read, and a team's own
+conventions are a Starlark script that composes the bundled extractor's stages
+([0117](../../../.decisions/0117-conventions-are-code.md)), or a local Rust
+extractor. `aspire-app-model` is the exception: AppHosts are C#, so it moves out
+to a C# extractor
+([0018](../../../.decisions/0018-integrations-as-extractors.md)) and stays
+bundled until then.
 
 ### What their conventions look like
 
@@ -1364,7 +1371,11 @@ extensions as attributes.
 
 ### An example of each
 
-Invented examples for `kubernetes-resources`.
+Invented examples for `kubernetes-resources`. They predate
+[0117](../../../.decisions/0117-conventions-are-code.md), under which the team's
+own conventions below (an owner annotation, a grouping label) are code, a
+Starlark script for this format, and only what the extractor reads stays an
+option. The `conventions` shape below is the proposal's original sketch.
 
 **Options.** The platform runs Argo Rollouts, so a `Rollout` is a workload whose
 pod template is `spec.template`, like a Deployment's. A `VaultSecret` creates
@@ -1465,8 +1476,9 @@ extractor reads and how the framework it reads is configured.
 
 "Options" includes conventions that need an expression: a naming strategy, a
 statement whose effect depends on its arguments, a decorator or a macro whose
-routes depend on its arguments. Whether an extractor offers an expression option
-for one, or leaves it to code, is that extractor's design.
+routes depend on its arguments. No option takes an expression
+([0117](../../../.decisions/0117-conventions-are-code.md)), so each of these is
+a stage: one the built-in's library exports, or the team's own.
 
 ### Dependencies
 
@@ -1591,20 +1603,20 @@ else.
 ### What it says about the order
 
 Of the 46 built-ins (the 45 on `main` and `kubernetes-resources`), 37 need only
-options, two need no conventions (`command-output`, `renderer-scenarios`), and
-seven need code regularly: the four dependency injection built-ins,
-`go-request-flows`, `rails-routes` and `phoenix-routes`. Among the 37, a few
-name rare code: joins across objects in the configuration built-ins, an Aspire
-integration's code, and a `django-migrations` operation only running it
-explains. The first review's conclusion holds: code concentrates in dependency
-injection, request flows and route DSLs. Two of its examples don't apply, as the
-database section says.
+options or a ready-made stage, two need no conventions (`command-output`,
+`renderer-scenarios`), and seven need code regularly: the four dependency
+injection built-ins, `go-request-flows`, `rails-routes` and `phoenix-routes`.
+Among the 37, a few name rare code: joins across objects in the configuration
+built-ins, an Aspire integration's code, and a `django-migrations` operation
+only running it explains. The first review's conclusion holds: code concentrates
+in dependency injection, request flows and route DSLs. Two of its examples don't
+apply, as the database section says.
 
 What that means for the SDKs:
 
-- **Options reach the most teams for the least work**, and need no new SDK,
-  since each extractor declares its own. They can ship alongside phase 1,
-  built-in by built-in.
+- **Options and ready-made stages reach the most teams for the least work**.
+  Options need no new SDK, since each extractor declares its own, so they can
+  ship alongside phase 1, built-in by built-in.
 - The languages code is needed in, excluding Go and TypeScript, whose SDKs
   exist: **C#** (`dotnet-di`), **Java** (`spring-di`), **Ruby**
   (`rails-routes`), **Elixir** (`phoenix-routes`), then **PHP**

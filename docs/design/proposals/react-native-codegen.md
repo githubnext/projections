@@ -534,8 +534,8 @@ native reader; options 1, 2 or 5 are still needed for the central question.
 **Where the outputs are.**
 
 - **Committed**: a library with `codegenConfig.includesGeneratedCode` commits
-  its generated code. Reading it is exact and needs nothing, as
-  `@githubnext/projections-prisma` reads Prisma's committed contract
+  its generated code. Reading it is exact and runs none of the project's code,
+  as `@githubnext/projections-prisma` reads Prisma's committed contract
   ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). But
   apps don't commit it, and a committed copy can be stale.
 - **Built**: an app's `pod install` or Gradle build writes it under `ios/build`

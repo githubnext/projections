@@ -74,7 +74,9 @@ a language the team already uses").
 
 Most conventions for these formats are options. Some aren't: a convention that
 needs a loop, a lookup table, state across items or several outputs from one
-stage needs code, and today that code is Rust or nothing.
+stage needs code, and today that code is Rust or nothing. (Since
+[0117](../../../.decisions/0117-conventions-are-code.md), a team's own
+conventions are code in every case; options say what the extractor reads.)
 
 ### The idea
 

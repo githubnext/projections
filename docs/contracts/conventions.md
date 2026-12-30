@@ -5,7 +5,7 @@
 > conventions are code: a stage its built-in's library exports ready-made, such
 > as one that draws a documentation tag as data, or a stage of its own beside
 > them. `inputs.conventions` keeps working in the two built-ins below until each
-> moves to its ecosystem's SDK, and their SDK packages don't read it.
+> moves out of the CLI as a package, and those packages don't take it.
 
 A team's conventions are what it means by its own code: an annotation that names
 an owner, a documentation tag that marks personal data, a prefix its ORM puts on

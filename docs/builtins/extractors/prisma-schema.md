@@ -164,8 +164,9 @@ shares.
 ([decision 0117](../../../.decisions/0117-conventions-are-code.md)): a team's
 conventions are code. On
 [`@githubnext/projections-prisma`](../../../packages/extractors/prisma-typescript/README.md#prisma-57),
-which doesn't read `inputs.conventions`, a tag convention is a stage in a small
-TypeScript extractor.
+which doesn't read `inputs.conventions`, a tag convention on a Prisma 5–7 schema
+is a stage in a small TypeScript extractor. A Prisma 8 contract records no
+documentation comments, so there's no tag to read.
 
 For what a tag can't say, such as `@retention 30` as a number of days, the
 built-in is composable: it is composed from the public

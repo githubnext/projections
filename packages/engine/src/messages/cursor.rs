@@ -72,11 +72,9 @@ impl Cursor {
 
     /// Steps past whitespace, saying whether there was any.
     pub(super) fn skip_space(&mut self) -> bool {
-        let start = self.at;
-        while self.peek().is_some_and(space) {
-            self.at += 1;
-        }
-        self.at > start
+        let skipped = self.chars[self.at..].iter().take_while(|character| space(**character)).count();
+        self.at += skipped;
+        skipped > 0
     }
 
     pub(super) fn done(&self) -> bool {

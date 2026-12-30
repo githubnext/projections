@@ -32,7 +32,7 @@ export interface MessageFormatting {
   isolate?: boolean
   /**
    * How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as a Markdown
-   * code span, in backticks with each backtick and backslash in it escaped.
+   * code span, as CommonMark writes one: fenced by more backticks than it holds in a row, and otherwise as written.
    */
   code?: 'text' | 'markdown'
 }
@@ -83,9 +83,22 @@ export function formatMessage(
   else return text
 }
 
-/** Text as a Markdown code span: in backticks, with each backtick and backslash in it escaped. */
+/**
+ * Text as a Markdown code span (CommonMark): fenced by one backtick more than its longest run of them, padded with a
+ * space where it starts or ends with a backtick or is wrapped in spaces, and otherwise as written, backslashes too.
+ */
 function codeSpan(text: string): string {
-  return `\x60${text.replaceAll(/[\x60\\]/gu, character => `\\${character}`)}\x60`
+  const longest = Math.max(0, ...text.split(/[^\x60]/u).map(run => run.length))
+  const fence = '\x60'.repeat(longest + 1)
+  const padding = codeSpanPadding(text)
+  return `${fence}${padding}${text}${padding}${fence}`
+}
+
+/** The space a code span of `text` needs inside each fence, which CommonMark strips (`codeSpan`). */
+function codeSpanPadding(text: string): string {
+  const wrappedInSpaces = text.startsWith(' ') && text.endsWith(' ') && text.trim().length > 0
+  if (text.startsWith('\x60') || text.endsWith('\x60') || wrappedInSpaces) return ' '
+  else return ''
 }
 
 /** A piece as Markdown: text as itself, code as a code span, a value as its text. */

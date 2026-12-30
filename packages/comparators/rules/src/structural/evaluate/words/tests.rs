@@ -37,9 +37,9 @@ fn each_message_formats_its_samples_as_the_comparator_writes_them() {
 }
 
 #[test]
-fn an_identifier_is_code_with_its_backticks_escaped() {
+fn an_identifier_with_backticks_is_still_one_code_span() {
     let message = Message::new(super::SELF_RELATION).arg("entity", "a`b\\c").arg("rule", "r");
-    assert_eq!(english(&message).unwrap(), "`a\\`b\\\\c` relates to itself (r).");
+    assert_eq!(english(&message).unwrap(), "``a`b\\c`` relates to itself (r).");
 }
 
 #[test]

@@ -88,10 +88,12 @@ Split the keeper's work in two:
   session.** The coordinator is a Copilot app session on the owner's Mac, and
   its hourly check wakes the keeper. The keeper does everything that needs
   judgment, and the writes that follow from it: reading a failed full run's
-  logs, attributing the failure to a merge, opening and updating the "`main` is
-  red" issues, starting local sessions to write fixes, updating open pull
-  requests' branches once a fix lands, and escalating a long red. It reports to
-  the coordinator.
+  logs, attributing the failure to a merge, starting local sessions to write
+  fixes, updating open pull requests' branches once a fix lands, and escalating
+  a long red. It reports each attributed failure to the coordinator, which
+  tracks it: the coordinator adds it to an existing tracking issue, or files a
+  new one only with text the owner approved. The keeper never files, edits or
+  closes issues itself.
 - **Moving `last-known-good`: a small plain GitHub Actions workflow,
   `last-known-good.yml`.** It runs when a full run on `main` finishes, and
   fast-forwards `last-known-good` if the run passed. No agent and no model is
@@ -108,16 +110,17 @@ exposure the nightly run already accepts
 
 ### Triggers
 
-| What                  | Trigger                                                                       | What it does                                                                                                                                                                                                                                                                                                                   |
-| --------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| The nightly           | `schedule`, daily (06:00 UTC), on `main`                                      | Produces the full run the keeper mostly works from. Manual runs and a version bump's push are full runs too.                                                                                                                                                                                                                   |
-| `last-known-good.yml` | `workflow_run` of the Projections workflow (`ci.yml`), `completed`, on `main` | On a passing full run that meets the rules below, fast-forward `last-known-good`. Anything else (a smoke run, a failure) is a no-op.                                                                                                                                                                                           |
-| The keeper            | The coordinator's hourly check                                                | Look at every full run on `main` that finished since its last check. On a failure that still matters: attribute it, open or update its issue and start a fix. On a pass: close the issues it fixes and update open pull requests' branches. Propose a revert once `main` has been red for two full runs with no fix in flight. |
+| What                  | Trigger                                                                       | What it does                                                                                                                                                                                                                                                                                                                          |
+| --------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The nightly           | `schedule`, daily (06:00 UTC), on `main`                                      | Produces the full run the keeper mostly works from. Manual runs and a version bump's push are full runs too.                                                                                                                                                                                                                          |
+| `last-known-good.yml` | `workflow_run` of the Projections workflow (`ci.yml`), `completed`, on `main` | On a passing full run that meets the rules below, fast-forward `last-known-good`. Anything else (a smoke run, a failure) is a no-op.                                                                                                                                                                                                  |
+| The keeper            | The coordinator's hourly check                                                | Look at every full run on `main` that finished since its last check. On a failure that still matters: attribute it, report it to the coordinator and start a fix. On a pass: report the failures it fixes and update open pull requests' branches. Propose a revert once `main` has been red for two full runs with no fix in flight. |
 
 The coordinator's check wakes the keeper only when there's something to look at:
-a full run on `main` that finished since the last check, or an open "`main` is
-red" issue. A green, quiet hour costs nothing. Full runs stay nightly for now.
-If [rolling CI](../../maintainers/last-known-good.md#how-often-full-runs-happen)
+a full run on `main` that finished since the last check, or a failure it
+reported that isn't fixed yet. A green, quiet hour costs nothing. Full runs stay
+nightly for now. If
+[rolling CI](../../maintainers/last-known-good.md#how-often-full-runs-happen)
 comes later, the keeper's check is also where it would start a full run.
 
 ### What stays deterministic
@@ -135,29 +138,33 @@ commit failed, it doesn't move `last-known-good`. Then it pushes that commit to
 Everything else is the keeper's, following the
 [procedure](../../maintainers/last-known-good.md#the-keepers-job). Its decisions
 that a rule settles still rest on data it fetches, not on text: whether a
-failure still matters, and whether a pass closes an issue, come from the runs
-and commits themselves (through `gh`), never from an issue's body or comments. A
-passing full run closes an issue only if its commit is newer than every failed
-commit the issue lists (it contains them and is none of them), no full run of
-its commit failed, and a maintainer hasn't marked the issue flaky. Runs can
-finish out of order, so a pass on a commit between two failures, or a second
-pass on a failing commit, closes nothing. Branch updates go only to open pull
-requests from this repository (not forks) whose latest Projections run failed in
-one of the jobs the issue names, through the REST `update-branch` endpoint; a
-pull request that failed for its own reasons is left alone.
+failure still matters, and whether a pass fixes it, come from the runs and
+commits themselves (through `gh`), never from an issue's body or comments. The
+keeper reports a failure as fixed only if a passing full run's commit is newer
+than every commit the failure was seen on (it contains them and is none of
+them), no full run of that commit failed, and the coordinator hasn't marked the
+failure flaky. Runs can finish out of order, so a pass on a commit between two
+failures, or a second pass on a failing commit, fixes nothing. Branch updates go
+only to open pull requests from this repository (not forks) whose latest
+Projections run failed in one of the jobs the failure named, through the REST
+`update-branch` endpoint; a pull request that failed for its own reasons is left
+alone.
 
 ### Identity and permissions
 
-| Who                                        | Acts as               | Permissions                                                                                                                        | Used for                                                                                                     |
-| ------------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `last-known-good.yml`'s GitHub App         | `<app>[bot]`          | Contents write only. **Not** workflows, issues or pull requests. Its key lives in an environment restricted to the default branch. | Pushing `last-known-good`, as the only bypass actor on its ruleset.                                          |
-| `last-known-good.yml`'s `GITHUB_TOKEN`     | `github-actions[bot]` | Actions read, contents read                                                                                                        | Reading runs and the `ci-plan` artifact.                                                                     |
-| The keeper, and the fix sessions it starts | The owner             | The owner's local `gh`                                                                                                             | Reading runs, logs and diffs; opening and updating the issues; opening fix pull requests; updating branches. |
+| Who                                        | Acts as               | Permissions                                                                                                                        | Used for                                                                                                                |
+| ------------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `last-known-good.yml`'s GitHub App         | `<app>[bot]`          | Contents write only. **Not** workflows, issues or pull requests. Its key lives in an environment restricted to the default branch. | Pushing `last-known-good`, as the only bypass actor on its ruleset.                                                     |
+| `last-known-good.yml`'s `GITHUB_TOKEN`     | `github-actions[bot]` | Actions read, contents read                                                                                                        | Reading runs and the `ci-plan` artifact.                                                                                |
+| The keeper, and the fix sessions it starts | The owner             | The owner's local `gh`                                                                                                             | Reading runs, logs and diffs; opening fix pull requests; updating branches. No issues: the coordinator tracks failures. |
 
 What the keeper doesn't do, whatever its credentials allow:
 
 - It never pushes to `main` or `last-known-good`, merges a pull request, tags or
   approves a release, or re-runs a failure until it passes.
+- It never files, edits or closes issues. The coordinator tracks failures, and a
+  tracking issue closes only through a fix pull request's own "Fixes" line when
+  it merges.
 - It reports to the coordinator: what failed, what it attributed it to, and
   which fixes it started. The owner sees that in the coordinator session.
 - It proposes a revert, never makes one by itself. Once `main` has been red for
@@ -169,10 +176,10 @@ What the keeper doesn't do, whatever its credentials allow:
   process, on their own checks
   ([0027](../../../.decisions/0027-no-merge-queue.md)).
 
-Because the keeper acts as the owner, its issues, branch updates and pull
-requests carry the owner's name, and the CI they start runs without waiting for
-approval, as for any maintainer. No personal token or App credential sits on the
-Mac beyond the owner's own `gh` login.
+Because the keeper acts as the owner, its branch updates and pull requests carry
+the owner's name, and the CI they start runs without waiting for approval, as
+for any maintainer. No personal token or App credential sits on the Mac beyond
+the owner's own `gh` login.
 
 ### Reading untrusted text in a public repository
 
@@ -181,8 +188,8 @@ starts the keeper. No pull request, issue, comment or push triggers it; only the
 coordinator's timer does, on the owner's machine.
 
 It still reads text anyone can influence: pull request titles and bodies, commit
-messages, test output in CI logs, and comments on the "`main` is red" issues. So
-the design still assumes that text can carry planted instructions:
+messages, test output in CI logs, and comments on the tracking issues. So the
+design still assumes that text can carry planted instructions:
 
 - **Rules rest on data, not text.** Moving `last-known-good` is the workflow's,
   and the keeper's own rule-based decisions come from runs and commits it
@@ -213,8 +220,8 @@ the design still assumes that text can carry planted instructions:
   `last-known-good.yml`'s job takes seconds, once per full run.
 - **Model.** The keeper runs in the owner's Copilot app, so its model use is the
   owner's Copilot, not the organization's Actions. It works only when there's a
-  finished full run or an open issue to look at: with the nightly run, about one
-  short session a day, and a longer one with a fix on a red day.
+  finished full run or an unfixed failure to look at: with the nightly run,
+  about one short session a day, and a longer one with a fix on a red day.
 - **Upkeep.** `last-known-good.yml` is a plain workflow, covered by the workflow
   lockfile check like any other. The keeper's brief is the
   [procedure](../../maintainers/last-known-good.md); changing how it works is a
@@ -403,7 +410,6 @@ entries alone.
 - [ ] Start the keeper as a child session of the maintainers' coordinator
       session, with the [procedure](../../maintainers/last-known-good.md) as its
       brief, and have the coordinator's hourly check wake it.
-- [ ] Add the "`main` is red" and flaky labels.
 - [ ] For pinning a release: a decision record that supersedes 0027 and allows
       the version pull request's merge commit; then the `release-fragments`
       rule, `tools version --at`, `--from` and `--tag`, the
@@ -420,8 +426,8 @@ entries alone.
 - [ ] Its release checklist: cut from `last-known-good` (with
       `tools version --at`), approve the notes on the version pull request,
       merge it with a merge commit, then tag the version commit.
-- [ ] Its coordinator watches the "`main` is red" label and escalates from it,
-      rather than polling CI.
+- [ ] Its coordinator takes the keeper's reports and escalates from them, rather
+      than polling CI.
 
 ### Rollback
 

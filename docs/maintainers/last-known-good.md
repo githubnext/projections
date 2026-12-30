@@ -72,10 +72,11 @@ When a full run passes:
 
 - Fast-forward `last-known-good` to that run's commit, if it descends from
   `last-known-good` and no other full run of the same commit failed.
-- Close a "`main` is red" issue if that run's commit is newer than every commit
-  the issue recorded as failing (it contains them and is none of them), and no
-  full run of that commit failed. A second run passing on the same failing
-  commit closes nothing. A flaky test's issue stays open until a fix lands.
+- Report a failure as fixed to the coordinator if that run's commit is newer
+  than every commit the failure was seen on (it contains them and is none of
+  them), and no full run of that commit failed. A second run passing on the same
+  failing commit fixes nothing. A flaky test's failure stays open until a fix
+  lands.
 
 When a full run fails its `ci-ok` (a report-only job, such as
 `renderer-coverage`, doesn't count):
@@ -85,8 +86,8 @@ When a full run fails its `ci-ok` (a report-only job, such as
    at a newer one), a newer commit has passed since: record the failure as
    possible flaky-test evidence, and stop. If `last-known-good` points at the
    failed commit itself, it matters: `last-known-good` can't move back, but its
-   commit is no longer known good. File the issue as below; no release is tagged
-   on that commit, and `last-known-good` moves again only to a newer commit that
+   commit is no longer known good. Report it as below; no release is tagged on
+   that commit, and `last-known-good` moves again only to a newer commit that
    passes.
 2. **Attribute it.** The candidates are the merges between a baseline and the
    failed commit. The baseline is `last-known-good`, unless `last-known-good` is
@@ -97,11 +98,15 @@ When a full run fails its `ci-ok` (a report-only job, such as
    to one. When there's no baseline, or the failed commit had passed before, the
    failure may be flaky or come from outside the code: say the attribution is
    unknown and give the evidence, rather than naming a merge.
-3. **Get a fix started.** File a "`main` is red" issue, or update the open one
-   for the same failure. It names the merge, the failing tests, the evidence and
-   the first commit that showed the failure. Assign a fixer: the merge's author,
-   a maintainer, or a local session the keeper starts to write the fix. A fix
-   merges like any other pull request, through the maintainers' clearing.
+3. **Report it and get a fix started.** Report the attributed failure to the
+   coordinator: the merge, the failing tests, the evidence and the first commit
+   that showed the failure. The coordinator tracks it: it adds the failure to an
+   existing tracking issue, or files a new one only with text the owner
+   approved. The keeper never files, edits or closes issues itself. Then assign
+   a fixer: the merge's author, a maintainer, or a local session the keeper
+   starts to write the fix. A fix merges like any other pull request, through
+   the maintainers' clearing; when the coordinator tracks the failure in an
+   issue, the fix pull request's own "Fixes" line closes it on merge.
 4. **Bring open pull requests up to date** once the fix lands. Update the branch
    of each open pull request whose latest run failed the same way, so its next
    run includes the fix.
@@ -111,7 +116,7 @@ When a full run fails its `ci-ok` (a report-only job, such as
    automatically.
 
 The keeper never pushes to `main`, merges a pull request, tags or approves a
-release, or re-runs a failure until it passes.
+release, files, edits or closes issues, or re-runs a failure until it passes.
 
 ## Fix forward; don't freeze
 

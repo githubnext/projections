@@ -382,9 +382,10 @@ jobs:
     timeout-minutes: 60
     strategy: {fail-fast: false, matrix: {shard: [0, 1]}}
     runs-on: windows-2025
+    # The image's Python and PHP and windows-build's Node: the bridges' Windows tests fail rather than skip without one.
+    env: {PROJECTIONS_REQUIRE_TOOLCHAINS: 'python,php,node'}
     steps:
-      - shell: bash
-        run: git config --global core.autocrlf false
+      - {shell: bash, run: git config --global core.autocrlf false}
       - uses: actions/checkout@v6.1.0
         with: {persist-credentials: false}
       - uses: $/.github/actions/windows-build

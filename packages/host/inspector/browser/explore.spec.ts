@@ -63,7 +63,8 @@ const test = base.extend<{explore: {url: string; repo: string}}>({
       git('commit', '--quiet', '-m', 'Start')
       await merge('posts', 7, 'Add posts', () => writeFile(join(repo, 'prisma/schema.prisma'), `${schema}model Post {\n  id Int @id\n}\n`))
       await merge('docs', 8, 'Write docs', () => writeFile(join(repo, 'README.md'), '# Docs\n'))
-      server = await startHarness(context, ['-C', repo])
+      // prisma-schema runs on Node.
+      server = await startHarness(context, ['-C', repo], {node: true})
       await page.route(
         url => url.pathname === '/api/sweep/thumbnail',
         route => route.fulfill({status: 200, contentType: 'image/png', body: thumbnail}),

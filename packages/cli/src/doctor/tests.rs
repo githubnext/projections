@@ -38,7 +38,7 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
         &files,
         &definition,
         &extractors::catalog(),
-        &[candidate],
+        &[candidate.clone()],
         &json!({}),
         &[],
     );
@@ -52,6 +52,25 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
     assert_eq!((&found[0]["status"], &found[0]["title"]), (&json!("fail"), &json!("Lockfile")));
     assert!(message.starts_with("Cannot read bun.lock: lockfileVersion 4 is newer"), "{message}");
     assert_eq!(report["ok"], false);
+    // A script that adopts the definition reads what it composes, not the proposal: the proposal's need is gone.
+    let scripted = json!({"id": "workspace-dependencies", "extractor": {"builtin": "workspace-dependencies", "script": "extract.star"}});
+    let report = projection(
+        root.path(),
+        &files,
+        &scripted,
+        &extractors::catalog(),
+        &[candidate],
+        &json!({}),
+        &[],
+    );
+    assert!(
+        !report["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["message"] == message.as_str()),
+        "{report}"
+    );
 }
 
 #[test]

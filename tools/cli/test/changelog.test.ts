@@ -127,7 +127,7 @@ test('notes list sections in order, fragments by pull request number then slug, 
     'alpha.md': fragment('fixes', '- **Slug a** (#201).'),
     '50.md': fragment('behavior-changes', '- **Changed** (#50).'),
     '51.md': fragment('renderer-authors', '- **Renamed** (#51).'),
-    'intro.md': fragment('intro', 'Projections 0.3.2 fixes things.', '', 'Read the behaviour changes.'),
+    'intro.md': fragment('intro', 'Projections 0.3.2 fixes things.', '', 'Read the behavior changes.'),
   })
   try {
     const {fragments, problems} = readFragments(root)
@@ -136,7 +136,7 @@ test('notes list sections in order, fragments by pull request number then slug, 
       renderSection(fragments, '0.3.2'),
       `${[
         '## v0.3.2',
-        'Projections 0.3.2 fixes things.\n\nRead the behaviour changes.',
+        'Projections 0.3.2 fixes things.\n\nRead the behavior changes.',
         '### Behavior changes in 0.3.2',
         '- **Changed** (#50).',
         '### For renderer authors in 0.3.2',

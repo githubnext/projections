@@ -48,12 +48,7 @@ const RULES: GraphRules = GraphRules {
     drawn_from: "the metadata",
     // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
     // them: a script never supplies one, even where the built-in drew none.
-    drawn_values: &[
-        "name",
-        "version",
-        "source",
-        "workspaceMember",
-    ],
+    drawn_values: &["name", "version", "source", "workspaceMember"],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

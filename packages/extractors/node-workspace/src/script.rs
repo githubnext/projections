@@ -46,15 +46,7 @@ const RULES: GraphRules = GraphRules {
     drawn_from: "the lockfile",
     // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
     // them: a script never supplies one, even where the built-in drew none.
-    drawn_values: &[
-        "workspaceMember",
-        "path",
-        "name",
-        "version",
-        "source",
-        "sources",
-        "integrity",
-    ],
+    drawn_values: &["workspaceMember", "path", "name", "version", "source", "sources", "integrity"],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

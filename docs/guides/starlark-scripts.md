@@ -398,6 +398,44 @@ def owners(context):
         context.value(vault["id"], "owner", "security")
 ```
 
+## Tetragon policies
+
+`tetragon-policies` offers the same, as `@projections/tetragon`:
+`"extractor": {"builtin": "tetragon-policies", "script": "<path>.star"}`. Its
+`options` are its inputs as the built-in read them (`renderedManifestsPath`, or
+`helm`, `kustomize`, `paths` and `exclude`; `namespace`, `crdPath`,
+`agentValuesPath`, `kernelProfilesPath` and `workloadPaths`).
+
+- **`load("@projections/tetragon", "tetragon")`** gives
+  `tetragon.defaults(options)`; the stage names `tetragon.SOURCES`,
+  `tetragon.CRDS`, `tetragon.POLICIES`, `tetragon.AGENT`, `tetragon.KERNELS` and
+  `tetragon.WORKLOADS`; a factory for each
+  (`tetragon.sources(rendered = None, helm = None, kustomize = None, paths = None, exclude = None)`,
+  `tetragon.crds(paths = None)`, `tetragon.policies(namespace = None)`,
+  `tetragon.agent(path = None)`, `tetragon.kernels(path = None)`,
+  `tetragon.workloads(paths = None, namespace = None)`); and `tetragon.VERSION`.
+  `helm` and `kustomize` are dicts as `inputs.helm` and `inputs.kustomize`, and
+  run only as the definition's own inputs say.
+- **The context** is the graph context the lockfile readers share (below), over
+  the policies, probes, selectors, hooks and subjects, after
+  `tetragon.POLICIES`, and what the deployment stages after it add (the agent,
+  kernels and workloads, and their findings). What the policies say stays as
+  they say it. A policy a script removes is left out of the later stages too, so
+  the workloads stage relates no workload to it.
+
+```python
+load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.WORKLOADS, stage("acme/owners", owners))
+
+def owners(context):
+    for policy in context.entities(kind = "policy"):
+        if policy["data"]["enforcing"]:
+            context.value(policy["id"], "owner", "security")
+```
+
 ## Dependency lockfiles
 
 The lockfile readers offer the same, each as its own module, with the stage

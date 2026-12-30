@@ -3419,11 +3419,14 @@ dependencies = [
 name = "projections-extractor-tetragon"
 version = "0.14.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-kubernetes-rendering",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 

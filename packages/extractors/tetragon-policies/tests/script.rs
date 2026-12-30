@@ -1,0 +1,223 @@
+//! Starlark scripts that compose the built-in (experimental, decision 0100): the conformance test (a script's convention
+//! gives exactly the extraction the same convention in Rust does), what a script reads and may change of what the
+//! policies say, and where its failures point.
+
+use projections_extractor_sdk::testing::Process;
+use projections_extractor_sdk::{Context, Diagnostic, Failed, repository_files};
+use projections_extractor_tetragon::script::{Script, collect_script};
+use projections_extractor_tetragon::{STAGE_POLICIES, Stage, defaults, extract};
+use serde_json::{Value, json};
+use std::collections::BTreeSet;
+use std::fs;
+use std::path::Path;
+
+/// The cluster-wide policy, which covers every workload, the conventions below leave out.
+const PROTECT_CREDENTIALS: &str = "policy:tetragon:TracingPolicy:protect-credentials";
+
+/// What `run` makes of the deployment fixture, in a run `trusted` or not: the normalized extraction, or its failure,
+/// and the warnings either way.
+fn run_on(trusted: bool, run: impl FnOnce(&Context) -> anyhow::Result<Value>) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/deployment");
+    let root = fixture.join("after");
+    let mut inputs: Value = serde_json::from_str(&fs::read_to_string(fixture.join("inputs.json")).unwrap()).unwrap();
+    inputs["team"] = json!("platform");
+    let definition = json!({"id": "runtime-policies", "extractor": "tetragon-policies", "inputs": inputs});
+    let process = Process {
+        trusted,
+        ..Process::new(&root)
+    };
+    let context = process.context(&root, definition).with_files(repository_files(&root).unwrap());
+    let extraction = run(&context)
+        .and_then(|extraction| context.finish(extraction))
+        .map(|extraction| projections_engine::normalize(&extraction, "").unwrap());
+    (extraction, context.warnings())
+}
+
+/// The extraction `source`, a script named `extract.star`, composes, in a trusted run.
+fn scripted(source: &str) -> (anyhow::Result<Value>, Vec<Diagnostic>) {
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: source.to_owned(),
+    };
+    run_on(true, |cx| collect_script(cx, &script))
+}
+
+/// The first diagnostic of the failure `source` ends with.
+fn first(source: &str) -> Diagnostic {
+    let error = scripted(source).0.expect_err("the script should fail");
+    let failed = error
+        .downcast_ref::<Failed>()
+        .unwrap_or_else(|| panic!("not a reported failure: {error:#}"));
+    failed.first.clone().expect("a first diagnostic")
+}
+
+fn items<'e>(extraction: &'e Value, collection: &str, kind: &str) -> Vec<&'e Value> {
+    extraction[collection]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|item| item["kind"] == kind)
+        .collect()
+}
+
+/// A team's convention: it owns every policy, and leaves out the one that protects credentials.
+const TEAMS: &str = r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/teams", teams(inputs["team"])))
+
+def teams(team):
+    def run(context):
+        context.remove("policy:tetragon:TracingPolicy:protect-credentials")
+        for policy in context.entities(kind = "policy"):
+            context.value(policy["id"], "team", team)
+    return run
+"#;
+
+/// [`TEAMS`] as a Rust stage: the policy it removes, it removes from what the later stages read too.
+fn teams() -> Stage {
+    Stage::new("acme/teams", |database| {
+        let model = &mut database.model;
+        model.entities.retain(|entity| entity["id"] != PROTECT_CREDENTIALS);
+        model
+            .relationships
+            .retain(|r| r["from"] != PROTECT_CREDENTIALS && r["to"] != PROTECT_CREDENTIALS);
+        model.identities.remove(PROTECT_CREDENTIALS);
+        model.scopes.retain(|(policy, _)| policy != PROTECT_CREDENTIALS);
+        model.resources.remove(PROTECT_CREDENTIALS);
+        for entity in model.entities.iter_mut().filter(|entity| entity["kind"] == "policy") {
+            entity["data"]["team"] = json!("platform");
+        }
+        Ok(())
+    })
+}
+
+#[test]
+fn a_script_composes_the_same_extraction_as_the_same_stage_in_rust() {
+    let (script, _) = scripted(TEAMS);
+    let (rust, _) = run_on(true, |cx| extract(cx, |options| defaults(options).after(STAGE_POLICIES, [teams()])));
+    let (built_in, _) = run_on(true, |cx| extract(cx, defaults));
+    let (script, built_in) = (script.unwrap(), built_in.unwrap());
+    assert_eq!(script, rust.unwrap());
+    assert_eq!(
+        items(&script, "entities", "policy").len() + 1,
+        items(&built_in, "entities", "policy").len()
+    );
+    assert!(
+        items(&script, "entities", "policy")
+            .iter()
+            .all(|policy| policy["data"]["team"] == "platform")
+    );
+    // The workloads stage after it relates no workload to the removed policy.
+    let covers = |extraction: &Value| -> BTreeSet<String> {
+        items(extraction, "relationships", "covers")
+            .iter()
+            .map(|r| r["from"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    assert!(covers(&built_in).contains(PROTECT_CREDENTIALS));
+    assert!(!covers(&script).contains(PROTECT_CREDENTIALS));
+    assert_eq!(script["metadata"]["policies"], json!(3));
+}
+
+#[test]
+fn a_stage_that_only_reads_leaves_the_extraction_as_the_built_in_draws_it() {
+    let (built_in, _) = run_on(true, |cx| extract(cx, defaults));
+    let built_in = built_in.unwrap();
+    for after in ["tetragon.POLICIES", "tetragon.WORKLOADS"] {
+        let (read, _) = scripted(&format!(
+            r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after({after}, stage("acme/read", read))
+
+def read(context):
+    if not context.entities(kind = "hook") or not context.entities(kind = "subject"):
+        fail("no hooks or subjects")
+"#
+        ));
+        assert_eq!(read.unwrap(), built_in, "after {after}");
+    }
+}
+
+#[test]
+fn a_script_adds_its_own_values_but_never_changes_what_the_policies_say() {
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.AGENT, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    policy = context.entities(kind = "policy")[0]
+    context.value(policy["id"], "mode", "monitor")
+"#,
+    );
+    assert_eq!(failed.line, Some(9), "{}", failed.message);
+    assert!(failed.message.contains("drew from"), "{}", failed.message);
+}
+
+#[test]
+fn a_script_runs_helm_or_kustomize_only_as_the_definition_s_inputs_say() {
+    let (result, _) = scripted(
+        "load('@projections/tetragon', 'tetragon')\n\ndef pipeline(options, inputs):\n    return tetragon.defaults(options).replace(tetragon.SOURCES, tetragon.sources(helm = {'chart': 'charts/tetragon'}))\n",
+    );
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(
+        error.contains("runs helm or kustomize with options the definition's inputs don't name"),
+        "{error}"
+    );
+    // Other files run nothing.
+    let (result, _) = scripted(
+        "load('@projections/tetragon', 'tetragon')\n\ndef pipeline(options, inputs):\n    return tetragon.defaults(options).replace(tetragon.SOURCES, tetragon.sources(paths = ['deploy/tetragon/block-modules.yaml']))\n",
+    );
+    assert_eq!(items(&result.unwrap(), "entities", "policy").len(), 1);
+}
+
+#[test]
+fn what_a_script_gets_wrong_fails_at_its_line() {
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).before(tetragon.POLICIES, stage("acme/early", early))
+
+def early(context):
+    context.entities()
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("put this stage after it"), "{}", failed.message);
+
+    let failed =
+        first("load('@projections/tetragon', 'tetragon')\n\ndef pipeline(options, inputs):\n    return [tetragon.agent(path = '')]\n");
+    assert_eq!(failed.line, Some(4), "{}", failed.message);
+    assert!(failed.message.contains("inputs.agentValuesPath"), "{}", failed.message);
+}
+
+#[test]
+fn a_script_runs_only_when_the_run_is_trusted() {
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: "fail('never runs')\n".to_owned(),
+    };
+    let (result, _) = run_on(false, |cx| collect_script(cx, &script));
+    let error = result.unwrap_err();
+    assert!(format!("{error:#}").contains("--trust"), "{error:#}");
+}
+
+#[test]
+fn the_readme_s_script_runs() {
+    let readme = fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("README.md")).unwrap();
+    let block = readme
+        .split("```python\n")
+        .nth(1)
+        .and_then(|rest| rest.split("```").next())
+        .expect("a Starlark block in the README");
+    let (extraction, _) = scripted(block);
+    extraction.unwrap();
+}

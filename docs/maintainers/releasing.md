@@ -20,10 +20,12 @@ the rule is automatic and needs no manual allowlist:
   `npm run tools -- install` packs the SDK and the VS Code extension under the
   same version (adding `.dirty.<timestamp>` for uncommitted changes).
 - The `version` field of every npm workspace in `packages/` —
-  `@githubnext/projections-sdk` (`packages/sdk`), the renderers along with their
-  harness and testing workspaces, the host, the Inspector, the schemas, the
-  JavaScript packages for the Engine and comparator runtime, the CLI wrapper,
-  the VS Code extension (whose `.vsix` is named
+  `@githubnext/projections-sdk` (`packages/sdk`),
+  `@githubnext/projections-prisma` (`packages/extractors/prisma-typescript`,
+  which requires the SDK at exactly that version), the renderers along with
+  their harness and testing workspaces, the host, the Inspector, the schemas,
+  the JavaScript packages for the Engine and comparator runtime, the CLI
+  wrapper, the VS Code extension (whose `.vsix` is named
   `projections-vscode-<version>-<target>.vsix` and bundles the matching CLI),
   and the GitHub Action's scripts.
 - The `[project] version` of the Python extractor SDK, `githubnext-projections`
@@ -52,7 +54,11 @@ Action has no separate version — `uses: githubnext/projections@v0.1.0` (or
 `@v0`) _is_ its version, and it installs the matching CLI release. Likewise the
 Go extractor SDK (`packages/extractors/sdk-go`): a Go module has no version in
 its `go.mod`, only the tag `packages/extractors/sdk-go/v0.1.0`, which the
-release creates (see [Cutting a release](#cutting-a-release)).
+release creates (see [Cutting a release](#cutting-a-release)). The Swift
+extractor SDK (`packages/extractors/sdk-swift`) has none in its `Package.swift`
+either: its source archive takes `Cargo.toml`'s version, and its mirror
+repository's tag is that version without the `v`
+([the Swift mirror](swift-mirror.md)).
 
 Note that the release version is separate from the protocol and schema versions.
 Those are [contracts](../contracts.md#versioning-and-publishing) with their own
@@ -95,9 +101,9 @@ fails and prints the exact file and line.
 `npm run check` runs this automatically via `npm run check:versions` (the
 `versions` gate of `tools check`), so CI catches partial bumps right away. The
 release workflow also runs it against the release tag before building (in the
-release inputs job), before packing `@githubnext/projections-sdk` (in the
-release proof), and before publishing to npm (`publish-npm.yml`). dist itself
-rejects any tag that doesn't match the CLI's version.
+release inputs job), before packing the npm packages (in the release proof), and
+before publishing to npm (`publish-npm.yml`). dist itself rejects any tag that
+doesn't match the CLI's version.
 
 ## A major release
 
@@ -287,25 +293,30 @@ first release:
    `dist generate` from `dist-workspace.toml`) plans the release, verifies the
    version matches the tag, builds the CLI for every target, verifies each
    binary on its native platform, packages the VS Code extension, and packs
-   `@githubnext/projections-sdk`, the .NET extractor SDK's packages and the Java
-   and Elixir extractor SDKs. Once all checks pass, it pauses at **Release
-   approval / Approve and attest** (`release-approval.yml`, a dist publish job)
-   until a `release` environment reviewer approves it. Only after approval does
-   it attest the assets and draft the `v0.2.0` GitHub release with its
-   [notes](#release-notes), which dist's announce job publishes containing:
+   `@githubnext/projections-sdk`, `@githubnext/projections-prisma`, the .NET
+   extractor SDK's packages and the Java and Elixir extractor SDKs. Once all
+   checks pass, it pauses at **Release approval / Approve and attest**
+   (`release-approval.yml`, a dist publish job) until a `release` environment
+   reviewer approves it. Only after approval does it attest the assets and draft
+   the `v0.2.0` GitHub release with its [notes](#release-notes), which dist's
+   announce job publishes containing:
 
-   | Asset                                                           | What                                                                               |
-   | --------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-   | `projections-cli-<target>.tar.xz`, `.zip` on Windows            | dist's archives; the installers download them                                      |
-   | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                                     |
-   | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs          |
-   | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API               |
-   | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside                       |
-   | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL                      |
-   | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source                        |
-   | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository           |
-   | `githubnext_projections-<version>.tar`                          | the Elixir extractor SDK's Hex package, which hex.pm publishing publishes          |
-   | `githubnext-projections-php-<version>.zip`                      | the PHP extractor SDK as a Composer package, installed from an artifact repository |
+   | Asset                                                           | What                                                                                |
+   | --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+   | `projections-cli-<target>.tar.xz`, `.zip` on Windows            | dist's archives; the installers download them                                       |
+   | `projections-cli-installer.sh`, `projections-cli-installer.ps1` | the installers                                                                      |
+   | `gh-projections-<os>-<arch>`, `.exe` on Windows                 | the executable as a `gh` precompiled extension, which the Action installs           |
+   | `gh-projections-<os>-<arch>[.exe].sigstore.json`                | the approved job's attestation bundle, for verifying without the API                |
+   | `projections-vscode-<version>-<vsce target>.vsix`               | the VS Code extension with that platform's executable inside                        |
+   | `githubnext-projections-sdk-<version>.tgz`                      | `@githubnext/projections-sdk`, which renderers install by URL                       |
+   | `githubnext-projections-prisma-<version>.tgz`                   | `@githubnext/projections-prisma`, installed by URL with the SDK's tarball           |
+   | `GitHubNext.Projections.<name>.<version>.nupkg`                 | the .NET packages, which teams add as a local folder source                         |
+   | `githubnext-projections-maven-<version>.zip`                    | the Java extractor SDK as a Maven repository, added as a file repository            |
+   | `githubnext-projections-swift-<version>.tar.gz`                 | the Swift extractor SDK's source archive, a SwiftPM package                         |
+   | `githubnext_projections-<version>.tar`                          | the Elixir extractor SDK's Hex package, which hex.pm publishing publishes           |
+   | `githubnext-projections-php-<version>.zip`                      | the PHP extractor SDK as a Composer package, installed from an artifact repository  |
+   | `githubnext_projections*-<version>-py3-none-any.whl`, `.tar.gz` | the Python extractor SDK and the built-ins' libraries, which teams install with pip |
+   | `githubnext-projections-<version>.gem`                          | the Ruby extractor SDK, which teams install from the release                        |
 
    Every asset receives an attestation in the approved job, and dist also
    attests its archives as they are built. Every asset except the installers
@@ -344,6 +355,12 @@ first release:
    contents, every entry point and its types, a framework-free renderer built
    with Vite alone (confirming React isn't bundled), and a renderer scaffolded
    by the release CLI against the release URL.
+   `githubnext-projections-prisma-<version>.tgz` is packed the same way (every
+   npm package a release attaches is in `NPM_PACKAGES`, in
+   `packages/sdk/scripts/manifest.mjs`), and
+   `node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release`
+   checks its contents, every entry and its types, and its default extractor
+   extracting a contract, installed beside the SDK's tarball.
 
    The `.nupkg` files are packed deterministically from the release's commit
    with the .NET helper the CLI embeds, held to the contents and metadata
@@ -358,6 +375,14 @@ first release:
    with `node packages/extractors/sdk-java/scripts/check-maven.mjs --zip`: every
    file and checksum where Maven looks, each POM at the release's version, and
    an extractor and an extension test built on the jars alone.
+
+   `githubnext-projections-swift-<version>.tar.gz` is the Swift extractor SDK's
+   SwiftPM package, the one its mirror repository holds at the version. The
+   release proof's `swift-package` job packs it and proves it with
+   `node packages/extractors/sdk-swift/scripts/check-package.mjs --archive`: its
+   files, its README's links at the tag, and an extractor outside the repository
+   built on it by path ([the Swift mirror](swift-mirror.md)).
+
    `githubnext-projections-php-<version>.zip` is the PHP extractor SDK as a
    Composer package archive, until Packagist reads its mirror repository. The
    release proof's `php-package` job packs it deterministically and proves it on
@@ -374,6 +399,24 @@ first release:
    and inner checksum, its metadata at the release's version, Hex unpacking it,
    and an extractor built on it alone.
 
+   The `.whl` and `.tar.gz` files are the Python distributions
+   (`githubnext-projections`, `githubnext-projections-django` and
+   `githubnext-projections-python`), a wheel and an sdist of each, named with
+   the version as PEP 440 spells it (`0.7.0rc4` for `v0.7.0-rc.4`), until PyPI
+   publishing is configured. The `python-dists` job builds them
+   deterministically on Python 3.9 and proves them with
+   `node packages/extractors/sdk-python/scripts/check-dists.mjs --dir`: the same
+   bytes built again, each one's files and metadata at the release's version,
+   and extractors run from the wheels pip installed into a fresh environment
+   ([PyPI publishing](pypi-publishing.md)).
+
+   `githubnext-projections-<version>.gem` is the Ruby extractor SDK, built
+   deterministically on Ruby 3.3 and proved by the `gem-package` job with
+   `node packages/extractors/sdk-ruby/scripts/check-gem.mjs --gem`: the same
+   bytes built again, the library's files alone at the release's version,
+   installed by RubyGems and run outside the repository
+   ([RubyGems publishing](rubygems-publishing.md)).
+
 5. After the announcement, post-announce jobs publish the JSON Schemas
    ([schema publishing](schema-publishing.md)), publish
    `@githubnext/projections-sdk` to npm once approved
@@ -382,8 +425,13 @@ first release:
    PHP SDK's archive to its mirror repository, which Packagist reads, once
    approved ([Packagist publishing](packagist-publishing.md)), publish the
    attached Hex package to hex.pm once configured
-   ([Hex publishing](hex-publishing.md)), tag the Go extractor SDK, and — for
-   stable releases — advance the major-version tag (`v0`) that
+   ([Hex publishing](hex-publishing.md)), publish the attached Python
+   distributions to PyPI once configured
+   ([PyPI publishing](pypi-publishing.md)), publish the attached gem to
+   rubygems.org once approved ([RubyGems publishing](rubygems-publishing.md)),
+   tag the Go extractor SDK, sync the Swift extractor SDK's mirror repository
+   once it's configured ([the Swift mirror](swift-mirror.md)), and — for stable
+   releases — advance the major-version tag (`v0`) that
    `uses: githubnext/projections@v0` tracks.
 
    Go versions a module in a subdirectory by tags prefixed with its directory,
@@ -492,7 +540,8 @@ dist build --tag v0.2.0 --allow-dirty --artifacts=local --target aarch64-apple-d
 node packages/cli/scripts/release-asset.mjs target/distrib aarch64-apple-darwin gh-projections-darwin-arm64 dist/release
 dist/release/gh-projections-darwin-arm64 --version
 node packages/integrations/vscode/scripts/release-asset.mjs --target darwin-arm64 --binary dist/release/gh-projections-darwin-arm64 --out dist/release
-node packages/sdk/scripts/release-asset.mjs dist/release
+node packages/sdk/scripts/release-asset.mjs dist/release   # the SDK's and the Prisma extractor's tarballs
+node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release dist/release
 ```
 
 Passing `--allow-dirty` stops dist from comparing

@@ -287,14 +287,14 @@ fonts are loaded it sets `<html data-projections-snapshot="ready">`, with
 picture draws (the largest pane's `drawn` report), when its renderer says; a
 renderer that is missing, stops, reports an error or lacks the requested mode
 sets `"failed"` and `data-projections-snapshot-error` instead. A ready page
-names the theme it drew in (`data-projections-snapshot-theme`); a
-`projections-snapshot-theme` event on its window, its `detail` `light` or
-`dark`, switches it in place (`src/snapshot/theme.ts`), which
-`--theme light,dark` uses to draw the second theme from the first's layout: the
-page cancels the event to say it switches, its renderers get the new theme as an
-environment rather than a new document, and it marks itself ready again in it.
-`projections adopt` reads the drawn size this way to judge whether a change is
-legible enough to bookmark.
+names the color mode it drew in (`data-projections-snapshot-color-mode`); a
+`projections-snapshot-color-mode` event on its window, its `detail` `light` or
+`dark`, switches it in place (`src/snapshot/color-mode.ts`), which
+`--color-mode light,dark` uses to draw the second color mode from the first's
+layout: the page cancels the event to say it switches, its renderers get the new
+color mode as an environment rather than a new document, and it marks itself
+ready again in it. `projections adopt` reads the drawn size this way to judge
+whether a change is legible enough to bookmark.
 
 ## Offline artifacts
 

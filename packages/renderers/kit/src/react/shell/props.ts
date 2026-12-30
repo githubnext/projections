@@ -23,7 +23,7 @@ import type {EmphasisOf} from '../../emphasis.js'
 import type {ComparisonModel} from '../../model.js'
 import type {ScopedParts, ScopeView} from '../../scope.js'
 import type {ScheduledStep} from '../../timeline.js'
-import type {KitMessageId} from '../../messages.js'
+import type {NoRendererWords, RendererCatalog, RendererWords} from '../messages.js'
 
 /**
  * The extraction type a renderer receives: `RendererProps<'database/v0'>` types a renderer of one domain
@@ -61,9 +61,9 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
    */
   pane: 'before' | 'after' | undefined
   /**
-   * Where the host wants the opening view (`InitPayload.focus`), or a comparison's changes while the host shows
-   * changes only; undefined for the renderer's own choice. The shell scrolls the first focused item of a list into
-   * view itself; a renderer that places its own view (`useStageZoom`) frames what it names.
+   * Where the host wants the opening view (`InitPayload.focus`); undefined when it asks for none, and the view opens
+   * at its start. The shell scrolls the first focused item of a list into view itself; a renderer that places its own
+   * view (`useStageZoom`) frames what it names.
    */
   focusRequest: RendererFocus | undefined
   /**
@@ -122,6 +122,12 @@ export interface RendererProps<T extends DomainSchema | readonly RendererAccepts
   rendererName: string
   /** The selected item's ID (an entity row ID, or a part's `data-entity-id`), or `null` when nothing is selected. */
   selectedId: string | null
+  /**
+   * Increments for every host `select` message, so a renderer can tell the host selected again: the same item, or one
+   * it left and came back to before the renderer drew in between. `selectedId` alone can't say so, since React draws
+   * selections that arrive together once, with the last.
+   */
+  selectionVersion: number
   /**
    * The entity the host says is hovered, in this frame or another pane, or
    * `null`. The shell already marks its elements with
@@ -225,8 +231,11 @@ export type StepSlotsOf = (
   context: {model: ComparisonModel; controls: Record<string, ControlValue>; travel: 1 | -1},
 ) => readonly (number | undefined)[]
 
-/** How `mountRenderer` connects a renderer component to its host. */
-export interface MountOptions {
+/**
+ * How `mountRenderer` connects a renderer component to its host. `W` is the renderer's own English words
+ * (`defineMessages`), whose IDs `messages` and `catalogs` may word beside the kit's.
+ */
+export interface MountOptions<W extends RendererWords = NoRendererWords> {
   /** Bundle name, used for `data-renderer` on the root element. */
   name: string
   /**
@@ -334,14 +343,26 @@ export interface MountOptions {
   /**
    * The renderer's own wording of the kit's fixed words, by ID (`kitMessages`, `KitMessageId`): the table's `Change`
    * heading, the status words (`status.added`), an absent revision's titles and the rest. Each ID left out keeps its
-   * English. The kit's components read them through `useKitMessage`. Only words without arguments can be replaced so
-   * far: words with a count, a name or a noun in them stay English.
+   * English. The kit's components read them through `useKitMessage`. A message with arguments (`KitMessageArguments`:
+   * a count, a noun, a name) is replaced with MessageFormat 2 that takes the same arguments; one that doesn't keeps its
+   * English and logs an error (`kitMessageProblems`).
    *
    * ```tsx
    * mountRenderer(View, {name: 'catalog', capabilities, messages: {'status.added': 'Añadido', 'table.change-heading': 'Cambio'}})
    * ```
    */
-  messages?: Partial<Record<KitMessageId, string>>
+  messages?: RendererCatalog<W>
+  /**
+   * Catalogs by BCP 47 locale, each the kit's words and the renderer's own (`words`) in one language, typed by their
+   * English, so an ID neither has fails to type-check (and to mount):
+   * `{fr: {'status.added': 'Ajouté', 'tools.heading': 'Outils'}}`. The frame's locale (the viewer's) chooses among them
+   * one message at a time: its locale (`fr-CA`), each shorter tag (`fr`), then English. An override in `messages`
+   * comes before a catalog, message by message. Catalogs are data the renderer's build imports (a `messages.fr.ts`
+   * beside its English): nothing loads one at run time.
+   */
+  catalogs?: Readonly<Record<string, RendererCatalog<W>>>
+  /** The renderer's own English words (`defineMessages`), which `useMessage` says and `messages` and `catalogs` word. */
+  words?: W
   /**
    * Splits every passage the renderer draws into sentences (`PassageDiff`, and `useSentenceSplitter` for passages of
    * your own) in place of the SDK's own rules, such as `nlcstSplitter(ParseEnglish)` from `parse-english`. A
@@ -364,4 +385,4 @@ export interface MountOptions {
  * export const options: ViewOptions = {nouns: {service: {singular: 'service', plural: 'services'}}}
  * ```
  */
-export type ViewOptions = Omit<MountOptions, 'name' | 'capabilities' | 'accepts'>
+export type ViewOptions<W extends RendererWords = NoRendererWords> = Omit<MountOptions<W>, 'name' | 'capabilities' | 'accepts'>

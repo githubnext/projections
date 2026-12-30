@@ -34,6 +34,15 @@ impl Runner {
 
     /// Whether `definition`'s built-in extractor only reads the revision's files, served from Git objects, with no
     /// container to run in: it needs nothing prepared.
+    /// Whether the extraction depends only on the revision's files, the definition (a script among its sources) and the
+    /// producer: a [`Runner::files_only`] built-in, or one composed by a script that reads only files. Unlike
+    /// `files_only`, it doesn't choose where the extractor runs: a script is materialized from its revision, never read
+    /// from Git objects.
+    fn reads_only_files(&self, definition: &Value) -> bool {
+        self.files_only(definition)
+            || self.isolation.is_none() && extractors::script(definition).is_some() && crate::environment::reads_files(definition)
+    }
+
     fn files_only(&self, definition: &Value) -> bool {
         self.isolation.is_none()
             && definition["extractor"]
@@ -75,9 +84,10 @@ impl Runner {
         let skips = self.skips_preparation(program, definition, files_only)?;
         // Nor one lent the working tree's installed packages, whatever its determinism: what it loads from them is
         // nothing the key holds. One that holds the extractor fixed runs over them ([`Runner::may_lend`]).
-        let cacheable = self.cache.is_some() && !observed && !outside && !skips && (files_only || examined.is_commit());
+        let reads_only_files = self.reads_only_files(definition);
+        let cacheable = self.cache.is_some() && !observed && !outside && !skips && (reads_only_files || examined.is_commit());
         let key = (cacheable && !self.may_lend(examined, program, definition)?)
-            .then(|| self.cache_key(examined, program, definition, &definition_digest, files_only))
+            .then(|| self.cache_key(examined, program, definition, &definition_digest, reads_only_files))
             .transpose()?;
         // A commit's official extraction is the run its CI published: it comes
         // first, then this machine's cache. CI ran it with the commit's own
@@ -101,6 +111,7 @@ impl Runner {
                     Self::restamp(&mut document, examined, definition);
                     // Restamped with this definition, whose configuration may differ from the one CI recorded.
                     self.rerecord_configuration(&mut document, examined, definition)?;
+                    self.record_catalogs(&mut document["provenance"], program, definition)?;
                     let document = artifact::validate_extraction(&document)?;
                     // Not cached: whether CI's extraction is official depends on the
                     // artifact policy, which is checked again on every run.
@@ -137,6 +148,7 @@ impl Runner {
             && let Some(mut document) = self.cached(key, examined, definition, &definition_digest)
         {
             self.record_producer(&mut document["provenance"], examined, definition)?;
+            self.record_catalogs(&mut document["provenance"], program, definition)?;
             let document = artifact::validate_extraction(&document)?;
             self.harvest(definition, &document, crate::generation_store::Source::Local);
             return Ok(document);
@@ -196,6 +208,7 @@ impl Runner {
                 );
                 extractors::command(self, builtin)?
             }
+            None if extractors::script(definition).is_some() => self.script_argv(definition, program, placement)?,
             None => {
                 let mut argv: Vec<String> = definition["extractor"]["command"]
                     .as_array()
@@ -303,19 +316,22 @@ impl Runner {
         // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
+        // A built-in composed by a script runs as the built-in does, in its own process under its memory ceiling.
+        let builtin = extractors::builtin(definition).is_some();
         let python = custom.then(|| self.python_module()).flatten();
         let node = (custom && argv.first().is_some_and(|program| program == "node"))
             .then(|| self.node_module())
             .flatten();
         let java = self.java_sdk(custom, argv, &environment)?;
+        let swift = self.swift_sdk(custom, argv, &mut environment)?;
         let timeout = timeout_ms(definition);
         // Stdout is the extraction, bounded by the definition; stderr is never a
         // failure, its end kept and the rest written to this run's log.
         let log = super::limits::extraction_log(self, definition);
         // A built-in extractor's own process, run here, may hold only so much memory, so a runaway extraction fails
         // rather than the machine. A container has its own limits.
-        let memory = match (custom, &self.isolation) {
-            (false, None) => Some(super::limits::extractor_memory()?),
+        let memory = match (builtin, &self.isolation) {
+            (true, None) => Some(super::limits::extractor_memory()?),
             _ => None,
         };
         // Where the extractor publishes its document instead of stdout (`.decisions/0070`), removed once read.
@@ -327,6 +343,8 @@ impl Runner {
             memory: memory.as_ref().map(|(ceiling, source)| (*ceiling, source.as_str())),
             running,
             result: result.as_ref(),
+            workspace: Some(root),
+            own: false,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
@@ -344,6 +362,7 @@ impl Runner {
                     python: python.as_deref(),
                     node: node.as_deref(),
                     java: java.as_deref(),
+                    swift: swift.as_deref(),
                     bounds,
                 },
             )
@@ -366,9 +385,11 @@ impl Runner {
             let directory = crate::project::directory(program);
             let parent = super::temporary::parent(&environment);
             // Removed once the extractor has ended, however it ended.
-            let _temporary = super::temporary::Temporary::within(&parent, &mut environment);
+            let temporary = super::temporary::Temporary::within(&parent, &mut environment);
             // Toolchains build into Projections' own caches, never the user's.
-            let _caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
+            let caches = self.lease_caches(definition, &mut request, root, program, custom, &mut environment);
+            let built = super::cache_scope::swift_build(argv, custom, &caches, temporary.as_ref())?;
+            let argv = &built[..];
             // Added last, once nothing reads the request to key anything by it.
             super::result_file::name_in(&mut request, result.as_ref());
             self.run_bounded(
@@ -484,7 +505,7 @@ const DEFAULT_TIMEOUT_MS: u64 = 30_000;
 pub fn timeout_ms(definition: &Value) -> u64 {
     definition["execution"]["timeoutMs"]
         .as_u64()
-        .or_else(|| definition["extractor"].as_str().and_then(extractors::default_timeout_ms))
+        .or_else(|| extractors::builtin(definition).and_then(extractors::default_timeout_ms))
         .unwrap_or(DEFAULT_TIMEOUT_MS)
 }
 
@@ -504,23 +525,21 @@ pub fn timeout_text(milliseconds: u64) -> String {
 pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism {
     use projections_extractor_sdk::Determinism;
     let declared = definition["execution"]["determinism"].as_str().and_then(Determinism::parse);
-    match definition["extractor"]
-        .as_str()
-        .and_then(|id| extractors::determinism(id, &definition["inputs"]))
-    {
+    match extractors::builtin(definition).and_then(|id| extractors::determinism(id, &definition["inputs"])) {
         Some(builtin) => declared.map_or(builtin, |declared| declared.max(builtin)),
         None => declared.unwrap_or(Determinism::Environmental),
     }
 }
 
 /// The scope that applies to a definition, repository-relative: its own
-/// `execution.scope`, else the files a built-in's inputs name, else, in a
-/// nested project, the project itself. Its paths are relative to the project;
+/// `execution.scope`, else the files a built-in's inputs name (not for a
+/// scripted built-in, whose script may read others through its stages), else,
+/// in a nested project, the project itself. Its paths are relative to the project;
 /// one that resolves to the repository's root means the whole revision (`None`).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
     let paths = definition_scope(definition)
         .or_else(|| {
-            let builtin = definition["extractor"].as_str()?;
+            let builtin = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none())?;
             let scope = extractors::scope(builtin, &definition["inputs"])?;
             artifact::scope(&json!(scope)).ok().map(|value| {
                 value
@@ -605,5 +624,17 @@ mod tests {
         assert_eq!(timeout_text(30_000), "30 s");
         assert_eq!(timeout_text(180_000), "3 min");
         assert_eq!(timeout_text(150_000), "2 min 30 s");
+    }
+
+    #[test]
+    fn a_scripted_built_in_is_scoped_only_by_its_definition_s_declared_scope() {
+        let inputs = json!({"workflowPath": ".github/workflows/ci.yml"});
+        let named = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
+        assert_eq!(effective_scope(&named), Some(vec![".github/workflows/ci.yml".to_owned()]));
+        // Its script's stages may read files the inputs don't name.
+        let mut scripted = json!({"id": "jobs", "extractor": {"builtin": "github-actions-jobs", "script": "jobs.star"}, "inputs": inputs});
+        assert_eq!(effective_scope(&scripted), None);
+        scripted["execution"] = json!({"scope": [".github/workflows"]});
+        assert_eq!(effective_scope(&scripted), Some(vec![".github/workflows".to_owned()]));
     }
 }

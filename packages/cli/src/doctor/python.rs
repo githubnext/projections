@@ -16,7 +16,9 @@ const EXTRACTOR: &str = "python-public-api";
 /// parses with is older than its project requires, naming the version to install and `inputs.python`.
 pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<String> {
     let path = std::env::var("PATH").ok();
-    unmet(root, project, definition, path.as_deref(), crate::python::version)
+    unmet(root, project, definition, path.as_deref(), |prefix| {
+        crate::python::version(prefix, &[root, project])
+    })
 }
 
 /// [`need`], with the search path `path`, and `version` asking an interpreter's argv prefix for its version
@@ -28,7 +30,7 @@ fn unmet(
     path: Option<&str>,
     version: impl Fn(&[String]) -> Option<String>,
 ) -> Option<String> {
-    if definition["extractor"] != EXTRACTOR {
+    if crate::extractors::builtin(definition) != Some(EXTRACTOR) {
         return None;
     }
     let inputs = &definition["inputs"];

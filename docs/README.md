@@ -58,13 +58,19 @@ the same tasks: [explore](agents/explore.md), [install](agents/install.md),
   [write an extractor in TypeScript](guides/write-an-extractor.md) as a pipeline
   of named stages that teams can add to, and
   [test it](guides/test-an-extractor.md) with fixtures and golden files, and
-  [share it](guides/share-an-extractor.md) as a package or a built-in. Keep the
+  [share it](guides/share-an-extractor.md) as a package or a built-in.
+  [Keep an extractor safe](guides/extractor-safety.md) lists what every
+  extractor must do with the revision, programs, the network and what it shares.
+  To add a team's conventions to `openapi-spec` without a toolchain,
+  [customize it with a Starlark script](guides/starlark-scripts.md)
+  (experimental). Keep the
   [TypeScript extractor SDK API](reference/typescript-extractor-sdk.md), the
   [extractor SDK API](reference/extractor-sdk.md) (Rust), the
   [Go extractor SDK API](reference/go-extractor-sdk.md), the
   [Python extractor SDK API](reference/python-extractor-sdk.md), the
   [Elixir extractor SDK API](reference/elixir-extractor-sdk.md), the
-  [PHP extractor SDK API](reference/php-extractor-sdk.md) and the
+  [PHP extractor SDK API](reference/php-extractor-sdk.md), the
+  [Ruby extractor SDK API](reference/ruby-extractor-sdk.md) and the
   [extraction schemas](reference/schemas/README.md) nearby as references. Before
   you declare a value volatile, generated, presentation or propagated, read
   [special values](concepts/special-values.md) (draft).
@@ -152,6 +158,9 @@ single renderer and comparator can work for all of them:
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),
   [Hex publishing](maintainers/hex-publishing.md),
+  [the Swift mirror](maintainers/swift-mirror.md),
+  [PyPI publishing](maintainers/pypi-publishing.md),
+  [turning on registry publishing](maintainers/registry-publishing.md),
   [schema publishing](maintainers/schema-publishing.md),
   [runner coverage](maintainers/runner-coverage.md),
   [file standards](maintainers/file-standards.md),

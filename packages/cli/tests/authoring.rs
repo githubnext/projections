@@ -257,20 +257,40 @@ fn the_swift_starter_runs_as_scaffolded() {
     )
     .unwrap();
     git(root, &["commit", "--quiet", "--allow-empty", "-m", "Start"]);
-    // Package.swift selects Swift, which has no extractor SDK: the starter speaks the protocol itself.
+    // Package.swift selects Swift: the starter is a package on the Swift extractor SDK, which the runner gives it.
     succeed(cli(root, &["init", "layout", "--no-skill"]));
     let definition = read(root, ".github/projections/layout/projection.json");
     assert_eq!(
         definition["extractor"]["command"],
-        json!(["swift", ".github/projections/layout/extract.swift"])
+        json!(["swift", "run", "--package-path", ".github/projections/layout"])
     );
+    assert_eq!(
+        definition["extractor"]["sources"],
+        json!([".github/projections/layout/Package.swift", ".github/projections/layout/Sources"])
+    );
+    let manifest = fs::read_to_string(root.join(".github/projections/layout/Package.swift")).unwrap();
+    assert!(manifest.contains(r#"Context.environment["PROJECTIONS_SWIFT_SDK"]"#), "{manifest}");
+    assert!(root.join(".github/projections/layout/Sources/Extract.swift").is_file());
     // The compiler finds its toolchain, SDK and module cache from these.
     let granted = definition["execution"]["environment"].as_array().unwrap();
     for name in ["HOME", "LOCALAPPDATA", "DEVELOPER_DIR", "SDKROOT"] {
         assert!(granted.contains(&json!(name)), "{name}: {definition}");
     }
-    if Command::new("swift").arg("--version").output().is_err() {
+    // The SDK, and so the starter, needs Swift 6.4 or newer; a runner's older Xcode toolchain skips the run.
+    let Some(version) = Command::new("swift")
+        .arg("--version")
+        .output()
+        .ok()
+        .and_then(|output| swift_version(&output.stdout))
+    else {
         eprintln!("skipping the Swift starter's run: swift is not on PATH");
+        return;
+    };
+    if version < (6, 4) {
+        eprintln!(
+            "skipping the Swift starter's run: it needs Swift 6.4 or newer, and swift is {}.{}",
+            version.0, version.1
+        );
         return;
     }
     let saved: Value = serde_json::from_str(&succeed(cli(root, &["show", "-p", "layout", "--trust", "--json"]))).unwrap();
@@ -280,6 +300,18 @@ fn the_swift_starter_runs_as_scaffolded() {
         json!([".yaml"]),
         "{saved}"
     );
+    // SwiftPM built outside the repository, which holds only the starter's own source.
+    assert!(!root.join(".github/projections/layout/.build").exists());
+    assert!(!root.join(".github/projections/layout/Package.resolved").exists());
+}
+
+/// The major and minor version `swift --version` printed ("Swift version 6.4.4 (swift-6.4.4-RELEASE)", or Apple's
+/// "swift-driver version: 1.120.5 Apple Swift version 6.3.3 (swiftlang-6.3.3.2.1 clang-1700.3.19.1)").
+fn swift_version(output: &[u8]) -> Option<(u32, u32)> {
+    let text = String::from_utf8_lossy(output);
+    let version = text.split("Swift version ").nth(1)?.split_whitespace().next()?;
+    let mut parts = version.split('.').map(|part| part.parse::<u32>().ok());
+    Some((parts.next()??, parts.next().flatten().unwrap_or(0)))
 }
 
 fn read(root: &Path, path: &str) -> Value {
@@ -1445,6 +1477,11 @@ fn explore_proposes_jpa_schema_only_where_sources_declare_entities() {
     assert_eq!(jpa["basis"]["examples"], json!(["src/main/java/shop/Order.java"]));
     assert_eq!(jpa["requiresTrust"], false);
     assert_eq!(jpa["definition"]["inputs"], json!({"naming": "spring-boot"}));
+    // It runs its program with the machine's Java, untrusted.
+    assert!(
+        crate::support::java_programs(),
+        "jpa-schema's program can't be built: it needs a JDK 17 or newer"
+    );
     let runner = crate::support::runner(root.to_path_buf(), false)
         .with_executable(env!("CARGO_BIN_EXE_projections"))
         .with_trials(vec![jpa["definition"].clone()])
@@ -3088,8 +3125,8 @@ printf '%s' '{"protocolVersion":0,"schema":"graph/v0","presence":"absent","missi
 /// fails with the helper's diagnosis, not with what the application logged before it, cut to its end, or the compiler
 /// warnings and notes the build wrote, which come after it (a synthetic JDK and Gradle wrapper write what the real
 /// ones do). The synthetic JDK's `java` runs spring-di's program with the real JDK's `java` (the program is built here
-/// first, with `packages/extractors/sdk-java/scripts/publish.mjs`, which needs a JDK 17 or newer), and answers as the
-/// helper does otherwise.
+/// first, with `packages/extractors/sdk-java/scripts/publish.mjs`, which needs a JDK 17 or newer: `java_programs`), and
+/// answers as the helper does otherwise.
 #[test]
 #[cfg(unix)]
 fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() {
@@ -3099,13 +3136,8 @@ fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() 
         fs::write(path, script).unwrap();
         fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
     };
-    let published = Command::new(std::env::var("PROJECTIONS_NODE").unwrap_or_else(|_| "node".into()))
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("../extractors/sdk-java/scripts/publish.mjs"))
-        .args(["--only", "programs"])
-        .status()
-        .unwrap();
     assert!(
-        published.success(),
+        crate::support::java_programs(),
         "spring-di's program can't be built: it needs a JDK 17 or newer"
     );
     let java = std::env::var_os("JAVA_HOME")
@@ -5675,4 +5707,78 @@ fn the_java_starter_runs_as_scaffolded() {
         json!([".yaml"]),
         "{saved}"
     );
+}
+
+/// `doctor` reports a custom extractor's program as the trusted run will find it, the repository's own
+/// `node_modules/.bin` included, but never starts it: it runs without `--trust`.
+#[test]
+#[cfg(unix)]
+fn doctor_reports_a_trusted_commands_program_in_the_repository_without_running_it() {
+    let repo = repository(None);
+    let root = repo.path();
+    let bin = root.join("node_modules/.bin");
+    fs::create_dir_all(&bin).unwrap();
+    let ran = root.join("ran.txt");
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::write(bin.join("tool"), format!("#!/bin/sh\necho ran > '{}'\n", ran.display())).unwrap();
+        fs::set_permissions(bin.join("tool"), fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    fs::write(root.join("extract.mjs"), "").unwrap();
+    fs::write(
+        root.join(".github/projections/tooled.json"),
+        serde_json::to_vec(&json!({"id": "tooled", "renderer": "graph", "extractor": {"command": ["tool", "extract.mjs"]}})).unwrap(),
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let path = std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    let output = cli_with(root, &["doctor", "--json", "-p", "tooled"], &path);
+    let doctor: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap_or_else(|| panic!("{doctor}"));
+    let extractor = items
+        .iter()
+        .find(|item| item["title"] == "Extractor")
+        .unwrap_or_else(|| panic!("{items:?}"));
+    assert_eq!(extractor["status"], "pass", "{extractor}");
+    assert!(
+        extractor["message"]
+            .as_str()
+            .is_some_and(|message| message.contains("node_modules/.bin/tool")),
+        "{extractor}"
+    );
+    assert!(!ran.exists(), "doctor ran the repository's tool");
+}
+
+/// `doctor` checks a built-in that runs under `--trust` (`command-output`) for its programs as that run finds them,
+/// the repository's own `node_modules/.bin` included, and never starts them.
+#[test]
+#[cfg(unix)]
+fn doctor_checks_a_trusted_built_ins_program_as_its_run_finds_it_without_running_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let repo = repository(None);
+    let root = repo.path();
+    let bin = root.join("node_modules/.bin");
+    fs::create_dir_all(&bin).unwrap();
+    let ran = root.join("ran.txt");
+    fs::write(bin.join("report-tool"), format!("#!/bin/sh\necho ran > '{}'\n", ran.display())).unwrap();
+    fs::set_permissions(bin.join("report-tool"), fs::Permissions::from_mode(0o755)).unwrap();
+    fs::create_dir_all(root.join(".github/projections")).unwrap();
+    let commands = json!([{"id": "a", "label": "A", "command": ["report-tool"]}]);
+    fs::write(
+        root.join(".github/projections/reported.json"),
+        serde_json::to_vec(
+            &json!({"id": "reported", "renderer": "graph", "extractor": "command-output", "inputs": {"commands": commands}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    let path = std::env::join_paths(std::iter::once(bin.clone()).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    let doctor: Value = serde_json::from_slice(&cli_with(root, &["doctor", "--json", "-p", "reported"], &path).stdout).unwrap();
+    let items = doctor["projections"][0]["items"].as_array().unwrap_or_else(|| panic!("{doctor}"));
+    assert!(items.iter().all(|item| item["title"] != "Extractor tools"), "{items:?}");
+    assert!(!ran.exists(), "doctor ran the repository's tool");
 }

@@ -461,6 +461,15 @@ defmodule Projections.Request do
   def subject_matches?(request, pattern), do: Subject.matches?(request, pattern)
 
   @doc """
+  `subject_matches?/2` among `files`, those of the project's `files/1` that hold the subject, as the
+  extractor finds it: whether `pattern` matches one of them. For a subject that only some files
+  matching a pattern hold, such as Elixir sources that declare a schema among every `lib/**/*.ex`.
+  """
+  @spec subject_matches?(t(), String.t(), [String.t()]) :: boolean()
+  def subject_matches?(request, pattern, files) when is_list(files),
+    do: Subject.matches?(request, pattern, files)
+
+  @doc """
   `subject_matches?/2` for alternative globs an extractor discovers its subject with when its
   inputs don't name it, such as `**/mix.exs` and `**/rebar.config`: whether any matches one of the
   project's `files/1`. Those that match are the anchors, so an alternative the revision doesn't use
@@ -516,12 +525,17 @@ defmodule Projections.Request do
 
   @doc """
   The finished extraction (`finish/2`) as the document the extractor writes: its JSON, with the
-  warnings reported so far beside it, which Projections takes off before reading it.
+  warnings reported so far beside it, which Projections takes off before reading it. In its items'
+  `data` and its `metadata`, each number past JavaScript's safe-integer range (an integer outside
+  ±(2^53 − 1), or an integer-valued float of that magnitude) is written as an exact number,
+  `{"exactNumber": "<text>"}`, and a real object that looks like one is escaped with `~` ("Exact
+  numbers" and "Reserved forms" in the extractions contract).
   """
   @spec document(t(), map()) :: iodata()
   def document(request, finished) do
+    written = Projections.ExactNumbers.written(finished)
     warnings = Enum.map(warnings(request), &Diagnostic.to_json/1)
-    JSON.encode!(if warnings == [], do: finished, else: Map.put(finished, "warnings", warnings))
+    JSON.encode!(if warnings == [], do: written, else: Map.put(written, "warnings", warnings))
   end
 
   @doc """

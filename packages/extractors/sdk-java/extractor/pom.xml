@@ -2,14 +2,14 @@
 <!--
   The Java extractor SDK's published POM (.sdks/java.yaml). Released with Projections at its version, which
   the tools CLI's `version` command sets here as in every shipped manifest. Build.java builds and packages the artifact with the
-  JDK alone (.decisions/0058-java-sdk-jdk-alone.md) and publishes this file with it; Maven builds it from here too.
+  JDK alone (.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md) and publishes this file with it; Maven builds it from here too.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
     xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
   <groupId>com.githubnext.projections</groupId>
   <artifactId>projections-extractor</artifactId>
-  <version>0.13.0</version>
+  <version>0.14.0</version>
   <packaging>jar</packaging>
   <name>Projections extractor SDK</name>
   <description>Write Projections extractors in Java: the extractor request, the extraction, failures and warnings, tools, paths, generated values, token estimates and pipelines of named stages</description>

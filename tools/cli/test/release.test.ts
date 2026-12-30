@@ -43,13 +43,16 @@ function repository(): string {
     'packages/py/pyproject.toml': '[build-system]\nrequires = ["setuptools>=61"]\n\n[project]\nname = "x-sdk"\nversion = "0.1.0"\n',
     '.built-ins/extractors/shop.yaml': 'parts:\n  extractors/shop:\n    library: [packages/py-shop/x_shop/schema]\n',
     'packages/py-shop/x_shop/schema/__init__.py': '',
-    'packages/py-shop/pyproject.toml': '[project]\nname = "x-shop"\nversion = "0.1.0"\n',
+    'packages/py-shop/pyproject.toml':
+      '[project]\nname = "x-shop"\nversion = "0.1.0"\ndependencies = ["x-sdk==0.1.0", "requests==0.1.0"]\n',
     '.sdks/dotnet.yaml': 'language: dotnet\nmanifest: packages/cs/Directory.Build.props\n',
     'packages/cs/Directory.Build.props': '<Project>\n  <PropertyGroup>\n    <Version>0.1.0</Version>\n  </PropertyGroup>\n</Project>\n',
     '.sdks/elixir.yaml': 'language: elixir\nmanifest: packages/ex/mix.exs\n',
     'packages/ex/mix.exs':
       'defmodule X.MixProject do\n  use Mix.Project\n\n  @version "0.1.0"\n\n  def project, do: [version: @version]\nend\n',
     '.sdks/java.yaml': 'language: java\nroot: packages/java\nmanifest: packages/java/core/pom.xml\n',
+    '.sdks/ruby.yaml': 'language: ruby\nmanifest: packages/rb/lib/x/version.rb\n',
+    'packages/rb/lib/x/version.rb': 'module X\n  VERSION = "0.1.0"\nend\n',
     'packages/java/core/pom.xml': pom(
       'core',
       '<parent><groupId>org.parent</groupId><artifactId>p</artifactId><version>9</version></parent>',
@@ -123,9 +126,11 @@ test('setting the version changes every shipped manifest, their dependencies and
       'packages/php/composer.json',
       'packages/py-shop/pyproject.toml',
       'packages/py/pyproject.toml',
+      'packages/rb/lib/x/version.rb',
       'packages/sdk/Cargo.toml',
       'tools/cli/package.json',
     ])
+    assert.equal(read(root, 'packages/rb/lib/x/version.rb'), 'module X\n  VERSION = "0.2.0"\nend\n')
     assert.match(
       read(root, 'packages/java/core/pom.xml'),
       /<artifactId>p<\/artifactId><version>9<\/version>/u,
@@ -140,6 +145,11 @@ test('setting the version changes every shipped manifest, their dependencies and
     assert.match(
       read(root, 'packages/py/pyproject.toml'),
       /requires = \["setuptools>=61"\]\n\n\[project\]\nname = "x-sdk"\nversion = "0\.2\.0"\n/u,
+    )
+    assert.equal(
+      read(root, 'packages/py-shop/pyproject.toml'),
+      '[project]\nname = "x-shop"\nversion = "0.2.0"\ndependencies = ["x-sdk==0.2.0", "requests==0.1.0"]\n',
+      'a library requires the SDK at its own version; another package keeps its requirement',
     )
     assert.equal(
       read(root, 'packages/cs/Directory.Build.props'),
@@ -220,7 +230,11 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       read(root, 'Cargo.lock').replace('name = "engine"\nversion = "0.1.0"', 'name = "engine"\nversion = "0.0.9"'),
     )
     writeFileSync(join(root, 'packages/py/pyproject.toml'), '[project]\nname = "x-sdk"\nversion = "0.0.9"\n')
-    writeFileSync(join(root, 'packages/py-shop/pyproject.toml'), '[project]\nname = "x-shop"\nversion = "0.0.9"\n')
+    writeFileSync(
+      join(root, 'packages/py-shop/pyproject.toml'),
+      '[project]\nname = "x-shop"\nversion = "0.0.9"\ndependencies = ["x-sdk==0.0.8"]\n',
+    )
+    writeFileSync(join(root, 'packages/rb/lib/x/version.rb'), 'module X\n  VERSION = "0.0.9"\nend\n')
     writeFileSync(
       join(root, 'packages/cs/Directory.Build.props'),
       '<Project>\n  <PropertyGroup>\n    <Version>0.0.9</Version>\n  </PropertyGroup>\n</Project>\n',
@@ -238,9 +252,11 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       'Cargo.lock: Cargo.lock has engine 0.0.9, not 0.1.0: run cargo update --workspace',
       'packages/py/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
       'packages/py-shop/pyproject.toml: The Python package is 0.0.9, not the release version 0.1.0: set [project] version',
+      'packages/py-shop/pyproject.toml: The Python package requires x-sdk==0.0.8, which releases with it at 0.1.0',
       'packages/cs/Directory.Build.props: The .NET packages are 0.0.9, not the release version 0.1.0: set <Version>',
       'packages/php/composer.json: The Composer package is 0.0.9, not the release version 0.1.0: set "version"',
       'packages/ex/mix.exs: The Hex package is 0.0.9, not the release version 0.1.0: set @version',
+      'packages/rb/lib/x/version.rb: The Ruby gem is 0.0.9, not the release version 0.1.0: set VERSION',
       'packages/java/testing/pom.xml: The Maven artifact is 0.0.9, not the release version 0.1.0: set its <version>',
       'packages/java/testing/pom.xml: The Maven artifact depends on core 0.0.8, which releases with it at 0.1.0',
       'packages/js/sdk/package.json: @x/sdk is 0.1.1, not the release version 0.1.0',
@@ -252,6 +268,14 @@ test('a shipped manifest, dependency or lockfile that disagrees is a problem', (
       'package-lock.json: package-lock.json records @x/sdk (packages/js/sdk) at another version or with other workspace dependencies: run npm install --package-lock-only',
       'package-lock.json: package-lock.json records @x/tools (tools/cli) at another version or with other workspace dependencies: run npm install --package-lock-only',
     ])
+    writeFileSync(join(root, 'packages/rb/lib/x/version.rb'), 'module X\nend\n')
+    assert.ok(
+      versionProblems(root).some(
+        problem =>
+          problem.file === 'packages/rb/lib/x/version.rb' &&
+          problem.message === 'The Ruby gem is unversioned, not the release version 0.1.0: set VERSION',
+      ),
+    )
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

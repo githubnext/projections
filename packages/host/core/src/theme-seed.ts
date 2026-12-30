@@ -4,7 +4,7 @@
 // rest, so it is a small, stable contract rather than the token set.
 
 import {type ColorMode, type ThemeTokenName, rendererLimits} from '@githubnext/projections-renderer-sdk/protocol'
-import {appThemeTokens, fontList} from './app-theme.js'
+import {themeColorTokens, fontList} from './app-theme.js'
 import {parseColor} from './color.js'
 import {themeSeedMaxLength} from './constants.js'
 export {themeSeedMaxLength} from './constants.js'
@@ -105,11 +105,11 @@ export function formatThemeSeed(seed: ThemeSeed): string {
 }
 
 /**
- * Renderer theme token overrides from a seed for `colorMode` (`appThemeTokens`, with the app's own rules), or
+ * Renderer theme token overrides from a seed for `colorMode` (`themeColorTokens`, with the app's own rules), or
  * `undefined` when the seed leaves that mode out, so the page keeps its own theme in it.
  */
 export function themeSeedTokens(seed: ThemeSeed, colorMode: ColorMode): Partial<Record<ThemeTokenName, string>> | undefined {
   const colors = seed[colorMode]
   // A seed is an app's own look, so its rules are drawn in its border as given (see `AppThemeRules`).
-  return colors ? appThemeTokens(colors, colorMode, 'app') : undefined
+  return colors ? themeColorTokens(colors, colorMode, 'app') : undefined
 }

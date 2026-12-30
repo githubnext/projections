@@ -40,6 +40,7 @@ import {
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
 import {checkIndex, comparisonComment, comparisonMarker} from '../src/pull-request/comment.mjs'
+import {commentAction, comparisonRank, outranks} from '../src/pull-request/ranking.mjs'
 import {comparedRun, runPullRequest} from '../src/run-pull-request.mjs'
 import {stackedRuns} from '../src/pull-request/workflow-runs.mjs'
 import {stackedBase} from '../src/pull-request/stacked-base.mjs'
@@ -1409,6 +1410,9 @@ test('each projection is compared, drawn at the head or only reported, by what b
   assert.deepEqual(projectionPlan(undefined, {status: 'error'}), {status: 'failed', notable: true})
   assert.deepEqual(projectionPlan(extracted, {status: 'not-produced'}), {status: 'not-produced', notable: false})
   assert.deepEqual(projectionPlan({status: 'not-produced'}, extracted), {status: 'unavailable', notable: false})
+  // Produced at neither side: nothing went uncompared, so it neither keeps the comment nor makes the comparison partial.
+  assert.deepEqual(projectionPlan({status: 'not-produced'}, {status: 'not-produced'}), {status: 'absent', notable: false})
+  assert.deepEqual(projectionPlan(undefined, {status: 'not-produced'}), {status: 'absent', notable: false})
   assert.deepEqual(changeCounts({comparison: {changes: [{status: 'added'}, {status: 'added'}, {status: 'modified'}]}}), {
     added: 2,
     removed: 0,
@@ -1429,6 +1433,69 @@ const comparison = (projections, extra = {}) => ({
   ...extra,
 })
 const image = (id, theme) => ({theme, path: `${id}.${theme}.png`, sha256: sha('f').slice(0, 32).repeat(2)})
+
+const stableProjection = {id: 'stable', status: 'unchanged', notable: false}
+
+for (const [side, base, head, outcome] of [
+  ['base', {status: 'not-produced'}, {status: 'extracted'}, 'not extracted at the base'],
+  ['head', {status: 'extracted'}, {status: 'not-produced'}, 'not produced at the head'],
+]) {
+  test(`a missing ${side} extraction keeps its comment and names the missing side`, () => {
+    const missing = {id: 'missing', ...projectionPlan(base, head)}
+    const index = checkIndex(comparison([stableProjection, missing]))
+    const rank = comparisonRank(index)
+    const currentHead = index.head.head
+    const complete = comparisonRank(comparison([stableProjection], {head: {...index.head, run: index.head.run - 1}}))
+
+    assert.equal(commentAction({rank, notable: notable(index), head: currentHead, comment: false}).action, 'create')
+    // A gap doesn't lower completeness: the newer run's comparison outranks the older complete one, which defers to it.
+    assert.ok(outranks(rank, complete, currentHead))
+    const body = comparisonComment(index)
+    assert.match(body, /changes none of the projections it could be compared in/u)
+    assert.ok(body.includes(`| \`missing\` | ${outcome} |`))
+
+    const changed = {id: 'changed', status: 'changed', notable: true}
+    const mixed = comparisonComment(checkIndex(comparison([changed, missing])))
+    assert.match(mixed, /affects 1 projection/u)
+    assert.match(mixed, /Some projections could not be compared/u)
+  })
+}
+
+test('a fully compared unchanged pull request removes its sticky comment', () => {
+  const index = checkIndex(comparison([stableProjection]))
+  const rank = comparisonRank(index)
+  assert.equal(commentAction({rank, notable: notable(index), head: index.head.head, comment: true, shown: rank}).action, 'delete')
+})
+
+test('a projection neither side produced removes the sticky comment, and leaves the comparison complete', () => {
+  const index = checkIndex(comparison([stableProjection, {id: 'absent', status: 'absent', notable: false}]))
+  const rank = comparisonRank(index)
+  assert.equal(rank.completeness, 2)
+  assert.equal(commentAction({rank, notable: notable(index), head: index.head.head, comment: true, shown: rank}).action, 'delete')
+  assert.ok(comparisonComment(index).includes('| `absent` | not produced at the base or the head |'))
+})
+
+test('from the manifests to the comment: a base that failed or a head that missed a projection', () => {
+  const plan = (id, base, head, withheld = false) => ({id, ...projectionPlan(base, head, withheld)})
+  const decide = (index, comment) => {
+    const rank = comparisonRank(index)
+    return commentAction({rank, notable: notable(index), head: index.head.head, comment, shown: comment ? rank : undefined}).action
+  }
+  // The base failed and the head extracted it: the comment stays and names the base.
+  const failedBase = checkIndex(comparison([stableProjection, plan('flaky', {status: 'error'}, {status: 'extracted'})]))
+  assert.equal(failedBase.projections[1].status, 'unavailable')
+  assert.equal(decide(failedBase, false), 'create')
+  assert.ok(comparisonComment(failedBase).includes('| `flaky` | not extracted at the base |'))
+  // The base failed and the head didn't produce it: neither side has it, so with nothing else to show the comment goes.
+  const neither = checkIndex(comparison([stableProjection, plan('gone', {status: 'error'}, {status: 'not-produced'})]))
+  assert.equal(neither.projections[1].status, 'absent')
+  assert.equal(decide(neither, true), 'delete')
+  // In a stack, a withheld base the head didn't produce is missing at the head, not absent: the comment stays.
+  const withheld = checkIndex(comparison([stableProjection, plan('stacked', {status: 'extracted'}, {status: 'not-produced'}, true)]))
+  assert.equal(withheld.projections[1].status, 'not-produced')
+  assert.equal(decide(withheld, false), 'create')
+  assert.ok(comparisonComment(withheld).includes('| `stacked` | not produced at the head |'))
+})
 
 test('the comment shows each changed projection, theme-aware, with its changes, and escapes repository text', () => {
   const index = checkIndex(
@@ -2030,7 +2097,14 @@ if (args[0] === 'compare') {
 }
 process.stdout.write(process.env.STAND_IN_TEXT ?? 'x'.repeat(${printed}) + '\\n')
 process.stderr.write('projections: warning: unknown key x\\n::add-mask::false\\n')
-const themes = args.includes('--theme') ? args[args.indexOf('--theme') + 1].split(',') : ['light']
+// STAND_IN_THEMES: one refuses two themes as a CLI from before them does, and --color-mode, which came later;
+// STAND_IN_COLOR_MODE: old refuses --color-mode alone, as a CLI that named it --theme does.
+if (args.includes('--color-mode') && (process.env.STAND_IN_COLOR_MODE === 'old' || process.env.STAND_IN_THEMES === 'one')) {
+  process.stderr.write("error: unexpected argument '--color-mode' found\\n")
+  process.exit(2)
+}
+const modes = ['--color-mode', '--theme'].find(option => args.includes(option))
+const themes = modes ? args[args.indexOf(modes) + 1].split(',') : ['light']
 if (themes.length > 1 && process.env.STAND_IN_THEMES === 'one') {
   process.stderr.write("error: invalid value '" + themes.join(',') + "' for '--theme <THEME>'\\n")
   process.exit(2)
@@ -2177,7 +2251,7 @@ test(
       ['teams.light.png', 'teams.dark.png'],
     )
     // Both themes from one layout, in one run of the CLI.
-    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    assert.match(loud.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     // A CLI from before that draws each theme on its own, as it did.
     const older = await script('pull-request/render.mjs', {
       PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'older'), [['teams', document]], 1),
@@ -2186,13 +2260,27 @@ test(
     })
     assert.equal(older.status, 0, older.stderr)
     assert.match(older.stdout, /--theme light\n.*--theme dark\n/su)
-    assert.doesNotMatch(older.stdout, /invalid value/u)
+    assert.doesNotMatch(older.stdout, /invalid value|unexpected argument/u)
     const olderIndex = JSON.parse(readFileSync(path.join(older.outputs.directory, comparisonIndex), 'utf8'))
     assert.deepEqual(
       olderIndex.projections[0].images.map(file => file.path),
       ['teams.light.png', 'teams.dark.png'],
     )
     assert.deepEqual(olderIndex.projections[0].notes ?? [], index.projections[0].notes ?? [])
+    // A CLI from before --color-mode draws both themes in one run of --theme light,dark, as it named them.
+    const named = await script('pull-request/render.mjs', {
+      PROJECTIONS_INPUTS: renderInputs(path.join(directory, 'named'), [['teams', document]], 1),
+      RUNNER_TEMP: mkdtempSync(path.join(directory, 'out-')),
+      STAND_IN_COLOR_MODE: 'old',
+    })
+    assert.equal(named.status, 0, named.stderr)
+    assert.match(named.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    assert.doesNotMatch(named.stdout, /unexpected argument/u)
+    const namedIndex = JSON.parse(readFileSync(path.join(named.outputs.directory, comparisonIndex), 'utf8'))
+    assert.deepEqual(
+      namedIndex.projections[0].images.map(file => file.path),
+      ['teams.light.png', 'teams.dark.png'],
+    )
     rmSync(directory, {recursive: true, force: true})
   },
 )
@@ -2211,13 +2299,13 @@ test(
       })
     const capped = await render('capped', {INPUT_MAX_WIDTH: '1600'})
     assert.equal(capped.status, 0, capped.stderr)
-    assert.match(capped.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark --max-width 1600$/mu)
+    assert.match(capped.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark --max-width 1600$/mu)
     const index = JSON.parse(readFileSync(path.join(capped.outputs.directory, comparisonIndex), 'utf8'))
     assert.equal(index.projections[0].images.length, 2)
     // Empty, as the workflow passes it by default: no --max-width, so the image hugs its content.
     const hugging = await render('hugging', {INPUT_MAX_WIDTH: ''})
     assert.equal(hugging.status, 0, hugging.stderr)
-    assert.match(hugging.stdout, /^projections show --from \S+ --png \S+teams\.png --theme light,dark$/mu)
+    assert.match(hugging.stdout, /^projections show --from \S+ --png \S+teams\.png --color-mode light,dark$/mu)
     assert.doesNotMatch(hugging.stdout, /--max-width/u)
     // Anything but a positive whole number fails the step, naming the input, before anything is drawn.
     const invalid = await render('invalid', {INPUT_MAX_WIDTH: '1600px'})
@@ -2376,7 +2464,10 @@ test(
     const on = await render('on', {INPUT_APNG: 'true', INPUT_MAX_WIDTH: '1600'})
     assert.equal(on.status, 0, on.stderr)
     assert.equal(on.stdout.match(/ --apng /gu).length, 1)
-    assert.match(on.stdout, /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --theme light,dark --max-width 1600$/mu)
+    assert.match(
+      on.stdout,
+      /^projections show --from \S+teams\.json --apng \S+teams\.animated\.png --color-mode light,dark --max-width 1600$/mu,
+    )
     assert.doesNotMatch(on.stdout, /--apng \S+services/u)
     assert.match(on.stdout, /^Animated 1 of 2 projections, 0\.0 MB in \d+ s$/mu)
     const index = JSON.parse(read(on, comparisonIndex))
@@ -2467,7 +2558,7 @@ test(
     for (const theme of ['light', 'dark']) {
       assert.match(
         oneTheme.stdout,
-        new RegExp(`^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --theme ${theme}$`, 'mu'),
+        new RegExp(`^projections show --from \\S+teams\\.json --apng \\S+teams\\.${theme}\\.animated\\.png --color-mode ${theme}$`, 'mu'),
       )
     }
     assert.match(oneTheme.stdout, /^This CLI records one theme a run, so each theme is recorded on its own$/mu)

@@ -56,6 +56,15 @@ exclude = [
   # Composer packages as the php-public-api extractor tests read them. SchemaStore's catalog points composer.json at
   # getcomposer.org's schema, outside the allowed domains below; the extractor's tests parse them.
   "packages/extractors/php-public-api/tests/fixtures/**/composer.json",
+  # php-public-api's differential corpus (its README): the Rust library's captured extractions, serde_json's verdicts on
+  # Composer manifests and the list of cut-off files, as the PHP library's corpus test compares them.
+  "packages/extractors/php-public-api/tests/fixtures/corpus/*.json",
+  "packages/extractors/php-public-api/tests/fixtures/corpus/goldens/*.json",
+  # laravel-schema's and laravel-routes' differential corpora (their READMEs), packed as JSON Lines: their repositories,
+  # malformed JSON among their files, and their cases with the Rust library's output, as the PHP library's corpus tests
+  # read them. No schema describes a line, and the tests parse every one.
+  "packages/extractors/laravel-schema/tests/fixtures/corpus/*.jsonl",
+  "packages/extractors/laravel-routes/tests/fixtures/corpus/*.jsonl",
   # Laravel applications' Composer manifests as the laravel-schema and laravel-routes extractor tests read them.
   # SchemaStore's catalog points composer.json at getcomposer.org, outside the allowed domains below; the extractors
   # read only whether `require` names laravel/framework.
@@ -121,6 +130,9 @@ exclude = [
   # same way; packages/schemas' tests read it back against that module.
   "packages/schemas/fixtures/artifact-contract.json",
   "packages/schemas/fixtures/verifications.json",
+  # The CLI's copy of the built-in themes, generated from packages/host/core/src/built-in-themes.ts by
+  # packages/cli/scripts/built-in-themes.mjs, whose --check the CLI's tests run.
+  "packages/cli/src/view/built-in-themes.generated.json",
   # One view as both agent adapters read it, the shared input of packages/cli/src/tools/replay.rs and the VS Code
   # extension's agent-views test, which check every field of it.
   "packages/cli/tests/fixtures/agent-views.json",
@@ -129,6 +141,12 @@ exclude = [
   "examples/polyglot/services.json",
   "examples/mermaid/test/fixtures/services.before.json",
   "examples/mermaid/test/fixtures/services.after.json",
+  # rails-schema's differential corpus, packed as JSON Lines in a test-only format: each line a repository and its files,
+  # or a case, its inputs and the Rust reader's capture, which the Ruby library's golden test and the Rust output test
+  # both read; and a snapshot that is deliberately not JSON, which the library's test reads to check the failure it
+  # reports.
+  "packages/extractors/rails-schema/tests/fixtures/corpus/*.jsonl",
+  "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
 ]
 
 [schemas]
@@ -292,6 +310,11 @@ schema = "https://schemas.projections.githubnext.com/definition/v0.json"
 [[schemas.associations]]
 file = ".github/projections/*.json"
 schema = "https://schemas.projections.githubnext.com/definition/v0.json"
+
+# Definition catalogs: one language's words for a projection, beside its projection.json.
+[[schemas.associations]]
+file = ".github/projections/*/messages/*.json"
+schema = "https://schemas.projections.githubnext.com/definition-catalog/v0.json"
 
 [[schemas.associations]]
 file = "examples/polyglot/.github/projections/*/projection.json"
@@ -526,6 +549,11 @@ schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]
 file = "packages/schemas/fixtures/sdk/preservation.json"
+schema = "./packages/schemas/internal/sdk-cases.json"
+
+# The well-formed family's cases, generated (packages/extractors/sdk/tests/well_formed.rs).
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/well-formed.json"
 schema = "./packages/schemas/internal/sdk-cases.json"
 
 [[schemas.associations]]

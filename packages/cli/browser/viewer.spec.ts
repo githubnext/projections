@@ -317,6 +317,36 @@ test("in the Copilot app's canvas, the page follows the app's theme tokens and c
   await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'light')
 })
 
+test("the link's color mode is the page's, over the system's and the Copilot app's", async ({page}) => {
+  await page.emulateMedia({colorScheme: 'light'})
+  await page.goto(`${url}?color-mode=dark`)
+  await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'dark')
+  // The app's dark variables color only its own mode: in the link's light mode, the page keeps its own theme.
+  const appTheme = () =>
+    page.evaluate(() => {
+      const style = document.createElement('style')
+      style.textContent = ':root { --background-color-default: #14161c; --text-color-default: #e6e8ee; }'
+      document.head.append(style)
+      document.documentElement.setAttribute('data-color-mode', 'dark')
+    })
+  const darkRule = () =>
+    page.evaluate(() => document.getElementById('pi-app-theme-chrome')?.textContent.includes("[data-color-mode='dark']"))
+  await page.goto(`${url}?color-mode=light`)
+  await expect(page.locator('.pi-viewer-header')).toBeVisible()
+  await appTheme()
+  // The page has read the app's theme: its dark colors are kept for the dark mode.
+  await expect.poll(darkRule).toBe(true)
+  await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'light')
+  await expect(page.locator('.pi-viewer-header')).not.toHaveCSS('background-color', 'rgb(20, 22, 28)')
+  // A reader who chooses Dark gets the app's dark colors.
+  await page.evaluate(() => localStorage.setItem('projections-inspector-color-mode', 'dark'))
+  await page.reload()
+  await expect(page.locator('.pi-viewer-header')).toBeVisible()
+  await appTheme()
+  await expect(page.locator('.pi-viewer').first()).toHaveAttribute('data-color-mode', 'dark')
+  await expect(page.locator('.pi-viewer-header')).toHaveCSS('background-color', 'rgb(20, 22, 28)')
+})
+
 /** The canvas panel the GitHub Copilot app shows the page in. */
 const canvas = {width: 870, height: 900}
 
@@ -745,6 +775,34 @@ test("a theme seed in the link colors the stage and chrome in each mode it has, 
   expect((await painted()).stage).not.toBe(light.stage)
   await page.emulateMedia({colorScheme: 'light'})
   await expect.poll(painted).toEqual(light)
+})
+
+test("a built-in theme the link names draws in its colors, and projector keeps the page's own over the app's", async ({page}) => {
+  /** The renderer frame's stage, as it paints, and whether the chrome takes an app's theme. */
+  const painted = async () => ({
+    stage: await (await rendererFrame(page)).evaluate(() => getComputedStyle(document.body).backgroundColor),
+    themed: await page.evaluate(() => document.documentElement.classList.contains('pi-app-theme')),
+  })
+  await page.emulateMedia({colorScheme: 'dark'})
+  await openCanvas(page, themed('github'))
+  // GitHub's dark default background, `bgColor-default`.
+  await expect.poll(painted).toEqual({stage: 'rgb(13, 17, 23)', themed: true})
+  await expect.poll(async () => (await state()).page?.theme).toEqual({builtIn: 'github'})
+  expect((await currentView()).content[0].text).toContain('Theme: the built-in theme github')
+
+  // projector covers both modes with the page's own theme: the Copilot app's variables don't replace it.
+  await page.goto(themed('projector'))
+  await expect(page.locator('.ph')).toHaveAttribute('data-renderer-status', 'ready', {timeout: 60_000})
+  const own = await painted()
+  await page.evaluate(() => {
+    const style = document.createElement('style')
+    style.textContent = ':root { --background-color-default: #14161c; --text-color-default: #e6e8ee; --border-color-default: #2d3340; }'
+    document.head.prepend(style)
+    document.documentElement.setAttribute('data-color-mode', 'dark')
+  })
+  await expect.poll(async () => (await state()).page?.theme).toEqual({builtIn: 'projector'})
+  expect(own.themed).toBe(false)
+  await expect.poll(painted).toEqual(own)
 })
 
 test("a theme seed that isn't valid is ignored, and the page and the agent say so", async ({page}) => {

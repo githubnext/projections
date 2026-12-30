@@ -165,8 +165,10 @@ export type {
   EmbeddingAnnotation,
   EmbeddingCapability,
   EmbeddingRect,
+  EmbeddingThemeColorKey,
+  EmbeddingThemeColors,
 } from './embedding/protocol.js'
-export {embeddingTheme, embeddingThemeTokens} from './embedding/theme.js'
+export {embeddingTheme, embeddingThemeColors, embeddingThemeTokens} from './embedding/theme.js'
 export type {EmbeddingTheme} from './embedding/theme.js'
 export * as embeddingLimits from './embedding/constants.js'
 export type {ProjectionStageProps} from './stage.js'
@@ -229,16 +231,20 @@ export type {
   RendererSubject,
   WithheldRenderer,
 } from './registry.js'
-export {hostTheme, themeStyle} from './theme.js'
+export {rendererTheme, themeStyle} from './theme.js'
 export {composite, contrast, ensureContrast, formatColor, luminance, mix, parseColor, withAlpha} from './color.js'
 export type {Rgba} from './color.js'
-export {appThemeTokens, hostChromeVariables} from './app-theme.js'
-export type {AppThemeColors, AppThemeRules} from './app-theme.js'
+export {themeColorTokens, hostChromeVariables} from './app-theme.js'
+export type {AppThemeRules} from './app-theme.js'
 export {copilotCanvasThemeTokens, copilotCanvasVariableNames, readCopilotCanvasTheme} from './copilot-canvas-theme.js'
 export type {CopilotCanvasTheme, CopilotCanvasVariables} from './copilot-canvas-theme.js'
 export {formatThemeSeed, parseThemeSeed, parseThemeSeedText, themeSeedKeys, themeSeedMaxLength, themeSeedTokens} from './theme-seed.js'
 export type {ThemeSeed, ThemeSeedColors, ThemeSeedResult} from './theme-seed.js'
-export {githubThemeSeed, githubThemeTokens} from './github-theme.js'
+export {githubThemeTokens} from './github-theme.js'
+export {builtInThemeNames, builtInThemes, isBuiltInThemeName} from './built-in-themes.js'
+export type {BuiltInTheme, BuiltInThemeName} from './built-in-themes.js'
+export {builtInThemeTokens, parseThemeChoiceText, themeChoiceFamilies, themeChoiceModes} from './theme-choice.js'
+export type {ThemeChoice, ThemeChoiceModes, ThemeChoiceResult} from './theme-choice.js'
 export {
   rendererContentSecurityPolicy,
   rendererMetaContentSecurityPolicy,
@@ -352,3 +358,17 @@ export type {
   SettingsSubmenu,
   SettingsView,
 } from './settings.js'
+export {
+  formatHostMessage,
+  hostMessages,
+  resolveHostMessages,
+  type HostCatalog,
+  hostWord,
+  spokenAround,
+  type HostMessageArguments,
+  type HostMessageId,
+  type HostMessages,
+  type HostMessageWithArguments,
+  type HostSpokenSlotId,
+  type HostWordId,
+} from './messages.js'

@@ -5,9 +5,12 @@ use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
+pub use named::{builtin, scripted_definition};
 pub use projections_extractor_sdk::{Program, Trust};
+pub use projections_extractor_starlark::Script;
 
 mod inputs;
+mod named;
 mod phrases;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
 
@@ -325,8 +328,7 @@ pub fn default_definitions() -> Vec<Value> {
 /// project, naming the files whose changes may change what it shows. Empty for a custom extractor, and for a built-in
 /// any file may change. Soft: they never limit what an extractor reads.
 pub fn relevance(definition: &Value) -> Vec<String> {
-    definition["extractor"]
-        .as_str()
+    builtin(definition)
         .and_then(find)
         .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
 }
@@ -336,9 +338,7 @@ pub fn relevance(definition: &Value) -> Vec<String> {
 /// Each extraction records their digests (with the definition's own `configuration`), so a comparison can say when they
 /// differ. Empty for a custom extractor and for built-ins that read no such file.
 pub fn configuration(definition: &Value) -> Vec<String> {
-    definition["extractor"]
-        .as_str()
-        .map_or_else(Vec::new, |id| configuration_of(id, &definition["inputs"]))
+    builtin(definition).map_or_else(Vec::new, |id| configuration_of(id, &definition["inputs"]))
 }
 
 /// The built-in extractor `id`'s own configuration globs for `inputs`, from its crate.
@@ -359,8 +359,9 @@ fn hints(extractor: &Extractor, inputs: &Value) -> Vec<String> {
 }
 
 /// Read-only eligibility; extractors still enforce trust immediately before executing tools.
+/// A script is repository code, so a scripted definition always needs it, as a custom extractor does.
 pub fn requires_trust(definition: &Value) -> bool {
-    let Some(id) = definition["extractor"].as_str() else {
+    let Some(id) = builtin(definition).filter(|_| !scripted_definition(definition)) else {
         return true;
     };
     find(id).is_some_and(|extractor| (extractor.requires_trust)(&definition["inputs"]))
@@ -445,6 +446,48 @@ pub fn packages(id: &str) -> Packages {
     }
 }
 
+/// The built-ins whose runtime can't read the revision's files on disk without following a link on these operating
+/// systems (`linux`, `macos`, `windows`, as `extractor.linkFree` names them): on those, wherever the revision is on disk,
+/// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
+/// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
+/// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`). One in TypeScript reads
+/// one on Windows, where Node can't open a file relative to its folder, so a junction swapped in during a read couldn't
+/// otherwise be ruled out. A built-in in Elixir reads one on every operating system, since Erlang can't open a file
+/// without following a link at some component of its path (`packages/extractors/sdk-elixir/README.md`). One in Java
+/// reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
+/// machine's Java may be 17 to 21. Each entry also says, given the definition's inputs, whether its runtime reads the
+/// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
+const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
+    ("nestjs-routes", &["windows"], always),
+    (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"], always),
+    (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
+    ("php-public-api", &["macos", "windows"], always),
+    ("laravel-schema", &["macos", "windows"], always),
+    ("laravel-routes", &["macos", "windows"], always),
+    (
+        projections_extractor_jpa_schema::ID,
+        &["macos", "windows"],
+        projections_extractor_jpa_schema::runs_program,
+    ),
+];
+
+/// For a built-in whose runtime reads the revision whatever its inputs.
+fn always(_inputs: &Value) -> bool {
+    true
+}
+
+/// Whether a built-in's runtime reads the revision's files, given its inputs.
+type ReadsWithRuntime = fn(&Value) -> bool;
+
+/// The operating systems on which the built-in extractor `id`, with `inputs`, reads the revision's files from a copy
+/// with no links in it ([`LINK_FREE`]'s entry, when its runtime reads them with these inputs); none for any other.
+pub fn link_free(id: &str, inputs: &Value) -> &'static [&'static str] {
+    LINK_FREE
+        .iter()
+        .find(|(listed, _, reads)| *listed == id && reads(inputs))
+        .map_or(&[], |(_, systems, _)| systems)
+}
+
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
 /// exists: the one it declares, or `environmental` when a `pure` extractor's
 /// inputs make it run a tool, whose output depends on the toolchain.
@@ -512,9 +555,11 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 
 /// Why the lockfile `definition` reads can't be read because of its version (a newer `bun.lock` than
 /// `workspace-dependencies` reads, say), as extracting would fail with it; `read` reads a file relative to the project.
-/// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors.
+/// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors, and for a
+/// scripted definition.
 pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    if definition["extractor"] != projections_extractor_workspace_dependencies::ID {
+    // A script may read another workspace than the inputs name, so only its extraction says which lockfile it reads.
+    if builtin(definition) != Some(projections_extractor_workspace_dependencies::ID) || scripted_definition(definition) {
         return None;
     }
     projections_extractor_workspace_dependencies::unsupported_lockfile(definition, read)
@@ -601,6 +646,67 @@ pub fn scip_document_root<'a>(
 pub fn collect(id: &str, cx: &Context) -> Result<Value> {
     let extractor = find(id).with_context(|| format!("No built-in extractor is registered for {id}"))?;
     (extractor.collect)(cx).with_context(|| format!("Extractor {id}"))
+}
+
+/// A built-in extractor that offers Starlark scripts (experimental, decision 0100): the module a script loads, and how
+/// it runs one.
+struct Scripted {
+    id: &'static str,
+    module: &'static str,
+    collect: fn(&Context, &Script) -> Result<Value>,
+}
+
+/// The built-in extractors that offer scripts.
+const SCRIPTED: &[Scripted] = &[
+    Scripted {
+        id: projections_extractor_openapi_spec::ID,
+        module: projections_extractor_openapi_spec::SCRIPT_MODULE,
+        collect: projections_extractor_openapi_spec::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_kubernetes_resources::ID,
+        module: projections_extractor_kubernetes_resources::SCRIPT_MODULE,
+        collect: projections_extractor_kubernetes_resources::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_sql_schema::ID,
+        module: projections_extractor_sql_schema::SCRIPT_MODULE,
+        collect: projections_extractor_sql_schema::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_graphql_schema::ID,
+        module: projections_extractor_graphql_schema::SCRIPT_MODULE,
+        collect: projections_extractor_graphql_schema::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_terraform_modules::ID,
+        module: projections_extractor_terraform_modules::SCRIPT_MODULE,
+        collect: projections_extractor_terraform_modules::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_github_actions_jobs::ID,
+        module: projections_extractor_github_actions_jobs::SCRIPT_MODULE,
+        collect: projections_extractor_github_actions_jobs::collect_script,
+    },
+];
+
+/// The IDs of the built-in extractors that offer scripts.
+pub fn scripted() -> impl Iterator<Item = &'static str> {
+    SCRIPTED.iter().map(|scripted| scripted.id)
+}
+
+/// The module a script for the built-in extractor `id` loads, when it offers scripts.
+pub fn script_module(id: &str) -> Option<&'static str> {
+    SCRIPTED.iter().find(|scripted| scripted.id == id).map(|scripted| scripted.module)
+}
+
+/// Runs the built-in extractor `id` with the pipeline `script` composes for it.
+pub fn collect_script(id: &str, cx: &Context, script: &Script) -> Result<Value> {
+    let scripted = SCRIPTED
+        .iter()
+        .find(|scripted| scripted.id == id)
+        .with_context(|| format!("The built-in extractor {id} doesn't offer scripts"))?;
+    (scripted.collect)(cx, script).with_context(|| format!("Extractor {id}"))
 }
 
 /// Whether `id` names a built-in extractor.

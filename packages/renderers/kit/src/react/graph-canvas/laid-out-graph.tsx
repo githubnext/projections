@@ -23,6 +23,7 @@ import {useAnchoredScroll} from './anchored-scroll.js'
 import {shownIn, useOpenedView} from './opened-view.js'
 import {useSelectable} from '../shell/frame.js'
 import {useKitMessages} from '../messages.js'
+import {formatKitMessage} from '../../messages.js'
 import {useDrawnPart} from '../drawn-report.js'
 import {changedEnds, drawnSize} from '../../drawn.js'
 import {labelledPairs} from '../../graph-canvas/relationship-fields.js'
@@ -129,7 +130,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
   const onItem = item !== undefined && !moved
   const view = useOpenedView(scroller, onItem, bounds, scale)
   const inView = shownIn({nodes, edges, junctions: frame.junctions}, view, scale, itemCards(item, nodeById, edges))
-  const draw = drawing({...props, sections}, diff, emphasisInset(borders), borders.normal, selectable)
+  const draw = drawing({...props, sections}, diff, emphasisInset(borders), borders.normal, selectable, messages)
   const caption = props.focus ? props.focus.label : ''
   // A block's tray holds only the cards drawn, so a view opened on one item draws none round cards it leaves out.
   const drawnById = new Map(inView.nodes.map(node => [node.id, node] as const))
@@ -213,7 +214,7 @@ export function LaidOutGraph(props: LaidOutGraphProps) {
             <svg
               className="graph"
               role="group"
-              aria-label={`Graph, ${nodes.length} entities`}
+              aria-label={formatKitMessage('graph.label', {count: nodes.length}, messages)}
               data-orientation={orientation}
               viewBox={`${bounds.minX} ${bounds.minY} ${bounds.width} ${bounds.height}`}
               data-scale={scale}

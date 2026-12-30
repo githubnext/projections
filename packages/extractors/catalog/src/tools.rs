@@ -56,6 +56,12 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_go_orm_schema::programs,
         reaches_nothing,
     ),
+    // Its program is a prebuilt jar of first-party code, which reads the revision's files and fetches nothing.
+    (
+        projections_extractor_jpa_schema::ID,
+        projections_extractor_jpa_schema::programs,
+        reaches_nothing,
+    ),
     (
         projections_extractor_swift_package_dependencies::ID,
         projections_extractor_swift_package_dependencies::programs,
@@ -66,9 +72,33 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_swift_public_api::programs,
         projections_extractor_swift_public_api::network,
     ),
+    // Its program only reads files, so it reaches nothing.
+    (
+        projections_extractor_aspire_app_model::ID,
+        projections_extractor_aspire_app_model::programs,
+        reaches_nothing,
+    ),
     (
         projections_extractor_python_public_api::ID,
         projections_extractor_python_public_api::programs,
+        reaches_nothing,
+    ),
+    // Its program reads the package's source with PHP's built-in extensions alone.
+    (
+        projections_extractor_php_public_api::ID,
+        projections_extractor_php_public_api::programs,
+        reaches_nothing,
+    ),
+    // Its program reads the migrations and schema dumps with PHP's built-in extensions alone.
+    (
+        projections_extractor_laravel_schema::ID,
+        projections_extractor_laravel_schema::programs,
+        reaches_nothing,
+    ),
+    // Its program reads the route files and routing registrations with PHP's built-in extensions alone.
+    (
+        projections_extractor_laravel_routes::ID,
+        projections_extractor_laravel_routes::programs,
         reaches_nothing,
     ),
     (
@@ -76,11 +106,27 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_django_migrations::programs,
         reaches_nothing,
     ),
+    (
+        projections_extractor_ecto_schema::ID,
+        projections_extractor_ecto_schema::programs,
+        reaches_nothing,
+    ),
+    (
+        projections_extractor_phoenix_routes::ID,
+        projections_extractor_phoenix_routes::programs,
+        reaches_nothing,
+    ),
     // Importing the project runs whatever it does on import, which rarely reaches the network: offline, it gets the
     // offline variables like any other.
     (
         projections_extractor_django_schema::ID,
         projections_extractor_django_schema::programs,
+        reaches_nothing,
+    ),
+    // Its program uses only Ruby's standard library and reads the schema files as text, so it reaches nothing.
+    (
+        projections_extractor_rails_schema::ID,
+        projections_extractor_rails_schema::programs,
         reaches_nothing,
     ),
     // These run the command or server the definition names, which declares its own network use (execution.network).
@@ -127,6 +173,12 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_nestjs_di::programs,
         reaches_nothing,
     ),
+    // Node.js alone, running the built-in's own library over the revision's files.
+    (
+        projections_extractor_nestjs_routes::ID,
+        projections_extractor_nestjs_routes::programs,
+        reaches_nothing,
+    ),
     (
         projections_extractor_spring_di::ID,
         projections_extractor_spring_di::programs,
@@ -156,7 +208,7 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
 
 /// The built-in that runs a tool `definition` names, from [`TOOLS`].
 fn tools(definition: &Value) -> Option<&'static (&'static str, Programs, Reaches)> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::builtin(definition)?;
     TOOLS.iter().find(|(tool, ..)| *tool == id)
 }
 

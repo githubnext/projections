@@ -9,6 +9,7 @@ mod build_outputs;
 mod cache_key;
 mod cache_scope;
 mod capture;
+mod catalogs;
 mod compare;
 mod components;
 mod configuration;
@@ -50,6 +51,7 @@ mod request;
 mod result_file;
 mod revision;
 pub mod scope;
+mod scripted;
 mod shared;
 pub mod sizes;
 mod stale_outputs;
@@ -75,6 +77,9 @@ pub(crate) use install_report::unavailable_for;
 pub use install_report::{InstallFailure, install_notices};
 pub use not_installed::{Blocked, InstallNeedsNetwork};
 pub use partial::{CloneShape, Partial};
+pub(crate) use process::{
+    Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,
+};
 pub use process::{ProcessFailure, which, which_in};
 pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
 pub use revision::read_regular;
@@ -542,7 +547,11 @@ impl Runner {
     /// any subdirectory. A bare repository or a path Git doesn't recognize is used
     /// as given, and `repository_root` reports what is wrong with it.
     pub fn at_checkout(path: PathBuf, trust: bool) -> Self {
-        let probe = Self::new(path.clone(), false);
+        // Git, found as without trust, is never one in the checkout `path` is in, which isn't known until Git says: the
+        // nearest directory holding a `.git` stands for it, and stays the root when Git can't say, so no later lookup
+        // excludes less.
+        let boundary = process::enclosing_checkout(&path);
+        let probe = Self::new(boundary.clone(), false);
         let root = projections_extractor_sdk::canonical(&path)
             .ok()
             .and_then(|start| {
@@ -551,7 +560,7 @@ impl Runner {
                     .then(|| probe.git_text(&start, &["rev-parse", "--show-toplevel"]).ok())
                     .flatten()
             })
-            .map_or(path, PathBuf::from);
+            .map_or(boundary, PathBuf::from);
         Self::new(root, trust)
     }
 

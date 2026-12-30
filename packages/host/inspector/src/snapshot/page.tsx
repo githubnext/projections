@@ -12,7 +12,7 @@ import {
   withCatalogFailure,
   stepHoldMs,
   twoPaneMode,
-  githubThemeTokens,
+  themeChoiceModes,
   useProjection,
   type PaneKey,
   type RendererEntry,
@@ -31,7 +31,7 @@ import {sizeWaiting, snapshotReadiness} from './readiness.js'
 import {snapshotScope} from './scope.js'
 import type {SnapshotSettings} from './settings.js'
 import {usePageViewport} from './viewport.js'
-import {useSnapshotTheme} from './theme.js'
+import {useSnapshotColorMode} from './color-mode.js'
 import {useSnapshotPlayback} from './playback.js'
 import {sleep} from '../sleep.js'
 
@@ -58,24 +58,28 @@ export function SnapshotPage({
   rendererFailure,
   customRendererBase,
 }: SnapshotPageProps) {
-  // The query's theme, until a capture switches it in place (`snapshotThemeEvent`).
-  const theme = useSnapshotTheme(requestedSettings.theme)
+  // The query's color mode, until a capture switches it in place (`snapshotColorModeEvent`).
+  const colorMode = useSnapshotColorMode(requestedSettings.colorMode)
   // The query's progress and direction, until a recording steps them in place (`snapshotPlaybackEvent`).
   const playback = useSnapshotPlayback(requestedSettings)
   const settings = useMemo((): SnapshotSettings => {
     const {progress: _progress, direction: _direction, ...rest} = requestedSettings
     return {
       ...rest,
-      theme,
+      colorMode,
       ...(playback.progress === undefined ? {} : {progress: playback.progress}),
       ...(playback.direction === undefined ? {} : {direction: playback.direction}),
     }
-  }, [requestedSettings, theme, playback.progress, playback.direction])
-  // GitHub's look: its tokens for the renderers, and the page's chrome in its colors, as an artifact's page has them.
-  const themeTokens = useMemo(() => (settings.look === 'github' ? githubThemeTokens(theme) : undefined), [settings.look, theme])
+  }, [requestedSettings, colorMode, playback.progress, playback.direction])
+  // The theme it is drawn in: its tokens for the renderers, and the page's chrome in its colors, as a page drawn in it
+  // has them. None for Projections' own, `projector`, and in a color mode a seed leaves out.
+  const themeTokens = useMemo(
+    () => (settings.theme ? themeChoiceModes(settings.theme).tokens[colorMode] : undefined),
+    [settings.theme, colorMode],
+  )
   useEffect(() => {
-    if (themeTokens) applyAppTheme(document, {colorMode: theme, tokens: themeTokens})
-  }, [themeTokens, theme])
+    if (themeTokens) applyAppTheme(document, {colorMode, tokens: themeTokens})
+  }, [themeTokens, colorMode])
   const comparing = snapshot.format === 'projections.comparison'
   const shown = comparing ? snapshot.after : snapshot
   const requested = shown.projection.renderer
@@ -125,11 +129,12 @@ export function SnapshotPage({
     rendererDocuments,
     rendererNotice: resolution.notice,
     presentation,
+    ...(shown.provenance.definitionCatalogs ? {definitionCatalogs: shown.provenance.definitionCatalogs} : {}),
     ...(settings.focus ? {focus: settings.focus} : {}),
     // A snapshot is a static image or recording (`RendererEnvironment.medium`).
     medium: 'static',
     ...scope,
-    colorMode: settings.theme,
+    colorMode: settings.colorMode,
     ...(themeTokens ? {themeTokens} : {}),
     ...initialModeOption(settings),
     progress: settings.progress ?? 1,
@@ -163,8 +168,8 @@ export function SnapshotPage({
     // A frame is painted at a size, and the page marks the viewport it is ready at: a resize of either starts over.
     panes.map(pane => [pane.renderedSize ?? null, pane.frameSize ?? null, pane.resizedSincePaint ?? false]),
     viewport,
-    // A theme switched in place repaints every frame, and the page marks the theme it is ready in.
-    theme,
+    // A color mode switched in place repaints every frame, and the page marks the color mode it is ready in.
+    colorMode,
   ])
   const readiness = snapshotReadiness({
     projection,
@@ -202,7 +207,7 @@ export function SnapshotPage({
                 direction,
                 turnFrameMs,
               )
-        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes), theme, playback.step)
+        markSnapshot('ready', undefined, turn, viewport, snapshotDrawn(panes), colorMode, playback.step)
       })
     return () => {
       abort.abort()

@@ -73,7 +73,12 @@ fn explicit_assets_git_ignores_are_named_not_treated_as_missing() {
 
 /// A trusted context whose `dotnet restore` writes the fixture's assets where it is told to.
 fn restoring(root: &Path, inputs: Value, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
-    testing::trusted(root, definition(inputs)).with_tools(move |call| {
+    stubbed(testing::trusted(root, definition(inputs)), runs)
+}
+
+/// `cx`, whose `dotnet restore` writes the fixture's assets where it is told to.
+fn stubbed(cx: Context, runs: Arc<Mutex<Vec<Vec<String>>>>) -> Context {
+    cx.with_tools(move |call| {
         runs.lock().unwrap().push(call.argv.to_vec());
         for (name, value) in FIRST_RUN {
             assert_eq!(
@@ -102,6 +107,27 @@ fn restoring(root: &Path, inputs: Value, runs: Arc<Mutex<Vec<Vec<String>>>>) -> 
             stderr: String::new(),
         })
     })
+}
+
+#[test]
+fn a_nested_projection_restores_a_project_outside_it_in_the_repository() {
+    let fixture = Fixture::new("nested");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    let mut request = testing::request(&fixture.0, definition(json!({"projects": ["../Shared/Shared.csproj"]})), true);
+    request["repository"]["project"] = json!("src/App");
+    let cx = Context::new("nuget-dependencies", request)
+        .unwrap()
+        .with_environment(Default::default());
+    let runs = Arc::default();
+    let extraction = collect(&stubbed(cx, Arc::clone(&runs))).unwrap();
+    assert!(labels(&extraction).contains(&"Example.Client"), "{extraction}");
+    let runs = runs.lock().unwrap();
+    let restore = runs.iter().find(|argv| argv[1] == "restore").expect("dotnet restore ran");
+    assert_eq!(
+        restore[2],
+        fixture.0.join("src").join("Shared").join("Shared.csproj").to_string_lossy()
+    );
 }
 
 #[test]

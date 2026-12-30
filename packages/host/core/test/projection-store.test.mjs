@@ -324,3 +324,12 @@ test('stopping while the first preferences are told stops watching them', () => 
     globalThis.window = original
   }
 })
+
+test("catalogs a host edits in place still change the frame's words when it updates", () => {
+  const definitionCatalogs = {en: {'/title': 'Workflows'}}
+  const {store, snapshot} = started({definitionCatalogs})
+  assert.equal(snapshot().stage.environment.messages.definition.en['/title'], 'Workflows')
+  definitionCatalogs.en['/title'] = 'Pipelines'
+  store.update(options({definitionCatalogs}))
+  assert.equal(snapshot().stage.environment.messages.definition.en['/title'], 'Pipelines')
+})

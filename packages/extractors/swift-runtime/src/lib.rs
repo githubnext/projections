@@ -201,12 +201,14 @@ fn confined(
 }
 
 /// The variable the program's package commands (`swift package dump-symbol-graph`, which run the project's code behind
-/// `--trust`) find their `swift` with, in place of the program's own confined `PATH`: the extractor's `PATH` as it was.
+/// `--trust`) find their `swift` with, in place of the program's own confined `PATH`: the extractor's `PATH`'s absolute
+/// directories, in order.
 pub const TOOL_PATH_VARIABLE: &str = "PROJECTIONS_SWIFT_TOOL_PATH";
 
 /// What the program runs with: `granted` (the extractor's environment, with the definition's grants) [`confined`], so
-/// nothing it runs by name is the repository's; and, when the run is `trusted`, the extractor's `PATH` as it was in
-/// [`TOOL_PATH_VARIABLE`], so the package's commands find the toolchain the repository selects, as they did in Rust.
+/// nothing it runs by name is the repository's; and, when the run is `trusted`, the absolute directories of the
+/// extractor's `PATH` in [`TOOL_PATH_VARIABLE`] (no relative or empty entry, which would search the working directory),
+/// so the package's commands find the toolchain the repository selects, as they did in Rust.
 fn program_environment(
     granted: BTreeMap<String, String>,
     swift: &Path,
@@ -219,7 +221,12 @@ fn program_environment(
     // Only the bridge sets it, never a granted variable of the same name.
     environment.remove(TOOL_PATH_VARIABLE);
     if let Some(path) = original.filter(|_| trusted) {
-        environment.insert(TOOL_PATH_VARIABLE.to_owned(), path.to_string_lossy().into_owned());
+        let absolute: Vec<PathBuf> = std::env::split_paths(&path).filter(|directory| directory.is_absolute()).collect();
+        let joined = std::env::join_paths(absolute)
+            .context("A directory on PATH can't be put on a search path")?
+            .into_string()
+            .map_err(|_| anyhow::anyhow!("A directory on PATH isn't UTF-8"))?;
+        environment.insert(TOOL_PATH_VARIABLE.to_owned(), joined);
     }
     Ok(environment)
 }
@@ -453,6 +460,22 @@ mod tests {
         // The program's own PATH stays confined either way.
         assert_eq!(trusted.get("PATH"), untrusted.get("PATH"));
         assert_eq!(trusted.get("PATH").map(String::as_str), Some(toolchain.to_string_lossy().as_ref()));
+    }
+
+    #[test]
+    fn the_packages_commands_path_holds_no_relative_or_empty_entry() {
+        use super::{TOOL_PATH_VARIABLE, program_environment};
+        let machine = tempfile::tempdir().unwrap();
+        let toolchain = machine.path().join("bin");
+        program(&toolchain.join("swift"));
+        let other = machine.path().join("other");
+        let separator = if cfg!(windows) { ";" } else { ":" };
+        let path = ["relative/bin", &toolchain.to_string_lossy(), "", ".", &other.to_string_lossy(), ""].join(separator);
+        let granted = BTreeMap::from([("PATH".to_owned(), path)]);
+        let repository = tempfile::tempdir().unwrap();
+        let trusted = program_environment(granted, &toolchain.join("swift"), &[repository.path()], false, true).unwrap();
+        let expected = std::env::join_paths([toolchain.as_path(), other.as_path()]).unwrap();
+        assert_eq!(trusted.get(TOOL_PATH_VARIABLE).map(String::as_str), expected.to_str());
     }
 
     #[test]

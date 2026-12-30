@@ -261,7 +261,7 @@ extension SwiftAPI {
         /// Writes a line to the run's log.
         var log: (String) -> Void = { Extractor.log($0) }
         /// The `PATH` the package's commands find their `swift` on, when a bridge that confines the program's own gives
-        /// it (`PROJECTIONS_SWIFT_TOOL_PATH`, only with trust): the extractor's as it was. Otherwise they inherit the
+        /// it (`PROJECTIONS_SWIFT_TOOL_PATH`, only with trust): the extractor's absolute directories. Otherwise they inherit the
         /// program's.
         var toolPath: String? = ProcessInfo.processInfo.environment["PROJECTIONS_SWIFT_TOOL_PATH"]
 

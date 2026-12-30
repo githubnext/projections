@@ -166,15 +166,16 @@ enum Dumps {
         }
         let resolved = FileManager.default.fileExists(
             atPath: (directory as NSString).appendingPathComponent("Package.resolved"))
-        // Run with trust, they find the toolchain the repository selects on the extractor's PATH as it was, which a
-        // bridge that confines the program's own gives them (`toolPath`).
-        let toolPath = database.toolPath
+        // Run with trust, they find the toolchain the repository selects on the extractor's PATH's absolute directories,
+        // which a bridge that confines the program's own gives them (`toolPath`), with Windows never searching the
+        // working directory first, as the program's own runs.
+        let toolPath = database.toolPath.map { ["PATH": $0, "NoDefaultCurrentDirectoryInExePath": "1"] } ?? [:]
         func package(_ command: [String], _ purpose: String) -> ToolCommand {
             ToolCommand(
                 swift,
                 ["package", "--package-path", directory, "--scratch-path", scratch]
                     + (resolved ? ["--force-resolved-versions"] : []) + command,
-                purpose: purpose, workingDirectory: directory, environment: toolPath.map { ["PATH": $0] } ?? [:])
+                purpose: purpose, workingDirectory: directory, environment: toolPath)
         }
         let described = try database.tools(package(["dump-package"], "Evaluating the Swift package's manifest"))
         let document = try JSONValue.parse(described)

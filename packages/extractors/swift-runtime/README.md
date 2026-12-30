@@ -44,13 +44,14 @@ directory and the absolute directories outside the repository alone (with
 `NoDefaultCurrentDirectoryInExePath` set), so nothing the repository holds is
 found by name, or loads as a DLL on Windows; on Windows the `swift` found is
 `swift.exe`, the file that runs. Only with `--trust`, the program also gets the
-extractor's `PATH` as it was in `PROJECTIONS_SWIFT_TOOL_PATH`, and its
-`swift package` commands, which run the project's code, find `swift` on it, so
-they use the toolchain the repository selects, as the Rust extractor did. The
-build directories are private (mode 700 on Unix, owned by the current user,
-never a link), since the program built there runs without `--trust`. While it
-builds and runs the program it holds a shared lock on `swift-builds/.lock`, and
-`projections cache prune` (`prune`) removes an older CLI's build directories
+absolute directories of the extractor's `PATH` (no relative or empty entry) in
+`PROJECTIONS_SWIFT_TOOL_PATH`, and its `swift package` commands, which run the
+project's code, find `swift` on them, with `NoDefaultCurrentDirectoryInExePath`
+set, so they use the toolchain the repository selects, as the Rust extractor
+did. The build directories are private (mode 700 on Unix, owned by the current
+user, never a link), since the program built there runs without `--trust`. While
+it builds and runs the program it holds a shared lock on `swift-builds/.lock`,
+and `projections cache prune` (`prune`) removes an older CLI's build directories
 only once it holds the lock exclusively. Then it runs the program with the
 request on stdin and the revision's files listed for it, in the extractor's
 environment with the definition's grants, as any extractor runs. Its warnings

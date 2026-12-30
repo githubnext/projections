@@ -59,14 +59,18 @@ func imported(_ root: String, _ graphs: String, _ module: String) throws -> Run 
             let paths = Recorded()
             let trusted = try request(root: root, inputs: ["swiftPath": "project-swift"], trusted: true)
             let ran = dumping(trusted, toolPath: toolPath) { command in
-                paths.add([command.environment["PATH"] ?? "inherited"])
+                paths.add([
+                    command.environment["PATH"] ?? "inherited",
+                    command.environment["NoDefaultCurrentDirectoryInExePath"] ?? "unset",
+                ])
                 if command.arguments.contains("dump-package") {
                     return dumpedPackage("Ledger")
                 }
                 return "Build complete!\nFiles written to \(graphs)\n"
             }
             _ = try ran.entity("swift:Ledger.Ledger")
-            #expect(paths.all == Array(repeating: [toolPath ?? "inherited"], count: 2), "\(toolPath ?? "none")")
+            let expected = toolPath.map { [$0, "1"] } ?? ["inherited", "unset"]
+            #expect(paths.all == Array(repeating: expected, count: 2), "\(toolPath ?? "none")")
         }
     }
 

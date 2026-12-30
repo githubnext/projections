@@ -6,13 +6,35 @@ import {MILLISECONDS_PER_SECOND, READER_WAIT_MS} from './constants.ts'
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
 
+/** The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository. */
+export const GIT_VARIABLE = 'PROJECTIONS_GIT'
+
+/** Its value when the bridge found no Git there: nothing that needs Git runs one by name instead. */
+export const NO_GIT = '-'
+
+/** What a step that needs Git fails with when the bridge found none. */
+export const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
+
 /**
- * Git's arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
+ * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
+ * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner
+ * found no Git outside the repository, and this throws rather than run one by name.
+ */
+export function gitProgram(): string {
+  const named = process.env[GIT_VARIABLE]
+  if (named === NO_GIT) throw new Error(GIT_NEEDED)
+  else if (named === undefined || named === '') return 'git'
+  else return named
+}
+
+/**
+ * The Git to start ({@link gitProgram}), and its arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
  * or global configuration, hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of
  * missing objects.
  */
-export function git(directory: string, args: readonly string[]): {argv: string[]; env: NodeJS.ProcessEnv} {
+export function git(directory: string, args: readonly string[]): {program: string; argv: string[]; env: NodeJS.ProcessEnv} {
   return {
+    program: gitProgram(),
     argv: ['--git-dir', directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args],
     env: {
       ...process.env,
@@ -34,7 +56,7 @@ export function git(directory: string, args: readonly string[]): {argv: string[]
 const READER = String.raw`
 const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
-const {argv, env, signal, port, tree} = workerData
+const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
 // However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
 process.on('exit', () => {
@@ -116,7 +138,7 @@ const end = why => {
 parentPort.on('message', request => {
   if (stopped) return answer({error: stopped})
   if (!batch) {
-    batch = spawn('git', argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
+    batch = spawn(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
     batch.on('error', () => end('Could not start git, which reading the revision needs'))
     batch.on('exit', code => end('git exited with exit code ' + code))
     batch.stdin.on('error', () => {})
@@ -171,12 +193,12 @@ export class Batch {
   constructor(directory: string, tree: string) {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
-    const {argv, env} = git(directory, ['cat-file', '--batch'])
+    const {program, argv, env} = git(directory, ['cat-file', '--batch'])
     this.#worker = new Worker(READER, {
       eval: true,
       // The reader is CommonJS, whatever flags the extractor runs with (`--input-type=module`, a loader).
       execArgv: [],
-      workerData: {argv, env, signal, port: port2, tree},
+      workerData: {program, argv, env, signal, port: port2, tree},
       transferList: [port2],
     })
     // A reader left open never keeps the extractor running.

@@ -149,7 +149,11 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
     let mut dotnet = Dotnet::with_executable(cx, &scratch.0, Dotnet::resolve(cx, dotnet)?)?;
     let (mut assets, mut skipped) = (vec![], vec![]);
     for (index, project) in projects.iter().enumerate() {
-        let file = path(root, project, false, false)?;
+        // A project may be outside the definition's project, in the repository (`../Shared/App.csproj`).
+        let file = match cx.repository_root() {
+            Some(repository) => path(repository, &cx.repository_path(project)?, false, false)?,
+            None => path(root, project, false, false)?,
+        };
         dotnet.use_packages(cx, file.parent().unwrap_or(root), &scratch.0)?;
         let output = scratch.0.join("assets").join(index.to_string());
         let arguments = |windows: bool| {

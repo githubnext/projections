@@ -34,6 +34,10 @@ pub struct GraphRules {
     pub drawn_from: &'static str,
     /// The names in an entity's `data` that stage writes from what it reads, which a script doesn't set.
     pub drawn_values: &'static [&'static str],
+    /// The IDs that stage gives what it draws, in any revision: a prefix ending in `:` names a namespace
+    /// (`package:`), anything else one ID (`project-root`). What a script adds takes none of them as its ID or a
+    /// previous ID, so a comparison never matches it to an entity the built-in drew in another revision.
+    pub drawn_ids: &'static [&'static str],
 }
 
 /// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
@@ -155,6 +159,17 @@ fn known<'e>(entities: &'e [Json], id: &str, noun: &str) -> anyhow::Result<&'e J
         .iter()
         .find(|entity| entity["id"] == id)
         .ok_or_else(|| anyhow!("No {noun} is named {id:?}"))
+}
+
+/// The ID among `rules`' [`GraphRules::drawn_ids`] that `id` is, or is in the namespace of.
+fn drawn_id(rules: &GraphRules, id: &str) -> Option<&'static str> {
+    rules.drawn_ids.iter().copied().find(|drawn| {
+        if drawn.ends_with(':') {
+            id.starts_with(drawn)
+        } else {
+            id == *drawn
+        }
+    })
 }
 
 /// Whether an item, an entity or a relationship, already has the ID `id`: they share one namespace.
@@ -335,6 +350,23 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(drawn) = drawn_id(host.rules, &id) {
+            bail!(
+                "{id:?} is an ID {} gives what it draws ({drawn:?}), in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
+                host.rules.drawn_by
+            );
+        } else if let Some((previous, drawn)) = fields
+            .get("previousIds")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .find_map(|previous| Some((previous, drawn_id(host.rules, previous)?)))
+        {
+            bail!(
+                "{previous:?} is an ID {} gives what it draws ({drawn:?}), so it's no previous ID of what the script adds: a replacement is a removal and an addition",
+                host.rules.drawn_by
+            );
         } else if let Some(previous) = fields
             .get("previousIds")
             .and_then(Json::as_array)

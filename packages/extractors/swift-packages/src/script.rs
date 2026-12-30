@@ -47,7 +47,7 @@ const RULES: GraphRules = GraphRules {
     drawn_by: STAGE_GRAPH,
     drawn_from: "the manifests and Package.resolved",
     // What the graph stage draws from the lockfile, even where it draws none (an unpinned dependency).
-    drawn_values: &["version", "revision", "branch"],
+    drawn_values: &["version", "revision", "branch", "transitive", "requirement", "path", "linkage"],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

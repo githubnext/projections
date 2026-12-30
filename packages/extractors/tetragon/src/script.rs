@@ -206,24 +206,21 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
 /// The probes each policy declares and the selectors those probes filter by, by the policy's ID: what's the policy's own
 /// and goes with it.
 fn owned(relationships: &[Json]) -> BTreeMap<String, BTreeSet<String>> {
-    let edges = |kind: &str| -> Vec<(&str, &str)> {
+    let edges = |kind: &'static str| {
         relationships
             .iter()
-            .filter(|r| r["kind"] == kind)
+            .filter(move |r| r["kind"] == kind)
             .filter_map(|r| Some((r["from"].as_str()?, r["to"].as_str()?)))
-            .collect()
     };
-    let filters = edges("filters");
+    let mut selectors: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for (probe, selector) in edges("filters") {
+        selectors.entry(probe).or_default().push(selector);
+    }
     let mut owned: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     for (policy, probe) in edges("declares") {
         let entry = owned.entry(policy.to_owned()).or_default();
         entry.insert(probe.to_owned());
-        entry.extend(
-            filters
-                .iter()
-                .filter(|(from, _)| *from == probe)
-                .map(|(_, selector)| (*selector).to_owned()),
-        );
+        entry.extend(selectors.get(probe).into_iter().flatten().map(|selector| (*selector).to_owned()));
     }
     owned
 }

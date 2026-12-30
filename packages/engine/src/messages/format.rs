@@ -1,0 +1,155 @@
+//! Formatting a parsed message in English: choosing its variant, saying each argument with its function, and drawing
+//! `{#code}` markup as a Markdown code span.
+
+use super::list::list;
+use super::syntax::{Expression, Function, Part, Source, Variant};
+use serde_json::{Map, Value};
+
+/// Text as a Markdown code span: in backticks, with each backtick and backslash in it escaped.
+pub(super) fn code_span(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('`');
+    for character in text.chars() {
+        if character == '`' || character == '\\' {
+            out.push('\\');
+        }
+        out.push(character);
+    }
+    out.push('`');
+    out
+}
+
+/// `source` in English with `args`.
+pub(super) fn format(source: &Source, args: &Map<String, Value>) -> Result<String, String> {
+    let variant = select(source, args)?;
+    let mut out = String::new();
+    let mut code: Option<String> = None;
+    for part in &variant.pattern {
+        match part {
+            Part::Text(text) => write(&mut out, &mut code, text),
+            Part::Expression(expression) => write(&mut out, &mut code, &say(expression, function(source, expression), args)?),
+            Part::Open(name) => {
+                known_markup(name)?;
+                if code.replace(String::new()).is_some() {
+                    return Err(format!("`{{#{name}}}` is inside another `{{#{name}}}`"));
+                }
+            }
+            Part::Close(name) => {
+                known_markup(name)?;
+                let inner = code.take().ok_or_else(|| format!("`{{/{name}}}` closes no `{{#{name}}}`"))?;
+                out.push_str(&code_span(&inner));
+            }
+        }
+    }
+    match code {
+        Some(_) => Err("`{#code}` isn't closed".to_owned()),
+        None => Ok(out),
+    }
+}
+
+/// Text written where the pattern is: inside the open code span, else after what is written.
+fn write(out: &mut String, code: &mut Option<String>, text: &str) {
+    match code {
+        Some(inner) => inner.push_str(text),
+        None => out.push_str(text),
+    }
+}
+
+/// The only markup: `code`, an identifier a viewer reads as code.
+fn known_markup(name: &str) -> Result<(), String> {
+    if name == "code" {
+        Ok(())
+    } else {
+        Err(format!("unknown markup `{name}`: only `code` is supported"))
+    }
+}
+
+/// The function that formats `expression`: its own, or the one its variable's `.input` declares.
+fn function<'a>(source: &'a Source, expression: &'a Expression) -> Option<&'a Function> {
+    expression.function.as_ref().or_else(|| {
+        source
+            .inputs
+            .iter()
+            .find(|input| input.variable == expression.variable)
+            .and_then(|input| input.function.as_ref())
+    })
+}
+
+fn argument<'a>(args: &'a Map<String, Value>, name: &str) -> Result<&'a Value, String> {
+    args.get(name).ok_or_else(|| format!("no argument `{name}` was given"))
+}
+
+/// A function that takes no options refuses any.
+fn no_options(function: &Function) -> Result<(), String> {
+    match function.options.first() {
+        Some((option, _)) => Err(format!("`:{}` takes no option `{option}`", function.name)),
+        None => Ok(()),
+    }
+}
+
+/// An argument said by its function: a string as itself (`:string`, or none), a count with `:integer`, a list with
+/// `:kit:list`.
+fn say(expression: &Expression, function: Option<&Function>, args: &Map<String, Value>) -> Result<String, String> {
+    let name = &expression.variable;
+    let value = argument(args, name)?;
+    match function {
+        None => string(name, value),
+        Some(function) if function.name == "string" => no_options(function).and_then(|()| string(name, value)),
+        Some(function) if function.name == "integer" => no_options(function).and_then(|()| integer(name, value)),
+        Some(function) if function.name == "kit:list" => list(name, value, &function.options),
+        Some(function) => Err(format!("unknown function `:{}`", function.name)),
+    }
+}
+
+fn string(name: &str, value: &Value) -> Result<String, String> {
+    match value {
+        Value::String(text) => Ok(text.clone()),
+        _ => Err(format!(
+            "the argument `{name}` isn't a string: format a count with `:integer`, a list with `:kit:list`"
+        )),
+    }
+}
+
+/// A whole number with English's thousands separators (`1,234`), as `:integer` formats it in `en`.
+fn integer(name: &str, value: &Value) -> Result<String, String> {
+    let number = value
+        .as_i64()
+        .map(i128::from)
+        .or_else(|| value.as_u64().map(i128::from))
+        .ok_or_else(|| format!("the argument `{name}` isn't a whole number"))?;
+    let digits = number.unsigned_abs().to_string();
+    let mut grouped = String::new();
+    for (position, digit) in digits.chars().enumerate() {
+        if position > 0 && (digits.len() - position) % 3 == 0 {
+            grouped.push(',');
+        }
+        grouped.push(digit);
+    }
+    Ok(if number < 0 { format!("-{grouped}") } else { grouped })
+}
+
+/// The variant whose keys match the selectors' values, exact keys preferred over `*` in selector order, as MF2
+/// selects for `:string`.
+fn select<'a>(source: &'a Source, args: &Map<String, Value>) -> Result<&'a Variant, String> {
+    let mut values = Vec::new();
+    for selector in &source.selectors {
+        let input = source.inputs.iter().find(|input| &input.variable == selector);
+        match input.and_then(|input| input.function.as_ref()) {
+            Some(function) if function.name == "string" => no_options(function)?,
+            _ => return Err(format!("the selector `${selector}` must be declared `:string`")),
+        }
+        values.push(string(selector, argument(args, selector)?)?);
+    }
+    source
+        .variants
+        .iter()
+        .filter(|variant| {
+            variant
+                .keys
+                .iter()
+                .zip(&values)
+                .all(|(key, value)| key.as_ref().is_none_or(|key| key == value))
+        })
+        .min_by_key(|variant| variant.keys.iter().map(Option::is_none).collect::<Vec<bool>>())
+        .ok_or_else(|| "no variant matches".to_owned())
+}

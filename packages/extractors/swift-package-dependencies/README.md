@@ -139,7 +139,8 @@ def owners(context):
 ```json
 {
   "id": "dependencies",
-  "extractor": { "builtin": "swift-package-dependencies", "script": ".github/projections/dependencies/extract.star" }
+  "extractor": { "builtin": "swift-package-dependencies", "script": ".github/projections/dependencies/extract.star" },
+  "renderer": "dependencies"
 }
 ```
 

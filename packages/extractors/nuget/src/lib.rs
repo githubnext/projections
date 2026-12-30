@@ -36,6 +36,8 @@ mod options;
 mod paths;
 mod pipeline;
 mod restore;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use assets::{Library, Project, Target};
 pub use constants::{

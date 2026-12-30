@@ -114,6 +114,38 @@ extractor does. The [`swift-packages` README](../swift-packages/README.md)
 describes the core (`read`, `mode`, the IDs), the stages, and the example its
 extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the targets, products and
+external packages, sets values of its own, removes an entity with every
+relationship to it, and reports warnings. What the manifests and
+`Package.resolved` say stays as they say it. The definition names the built-in
+and the script, and runs with `--trust`:
+
+```python
+load("@projections/swift", "swift")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return swift.defaults(options).after(swift.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "external-package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "swift-package-dependencies", "script": ".github/projections/dependencies/extract.star" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/output.rs` pins the extraction (or failure) the built-in writes for each

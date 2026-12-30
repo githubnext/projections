@@ -6,6 +6,7 @@ import {test, type TestContext} from 'node:test'
 import type {BuiltExtraction} from '@githubnext/projections-sdk/extractor'
 import {fixtureRequest, isolated} from '@githubnext/projections-sdk/extractor/testing'
 import {extract} from '../src/index.ts'
+import {DrizzleError} from '../src/failure.ts'
 import {isObject} from '../src/json.ts'
 import {fixtures, revision} from './fixtures.ts'
 
@@ -36,7 +37,7 @@ test('open tips are named, then a completed merge includes both branches and its
   await migration(root, 1, 'base', [0], [])
   await migration(root, 2, 'left', [1], [create('likes')])
   await migration(root, 3, 'right', [1], [create('groups')])
-  await assert.rejects(run(root), /unmerged.*left.*right.*drizzle-schema/u)
+  await assert.rejects(run(root), /unmerged latest migrations: .*_left, .*_right\. Drizzle Kit: .*2 leaf snapshots/u)
   await migration(root, 4, 'merge', [3, 2], [create('members')])
   const result = await run(root)
   assert.deepEqual(
@@ -101,6 +102,35 @@ test('a schema rename and table move preserve the last edit of each column and i
   for (const label of ['book_id', 'loans_book_member_idx']) {
     assert.deepEqual(memberSource(entities, moved.id, label), memberSource(original, table.id, label))
   }
+})
+
+// Each tip alone reconstructs, but reading one would drop the other branch's changes, compatible or not.
+test("unmerged branches fail with Drizzle Kit's own message, never reading one branch", async t => {
+  const root = await project(t)
+  await migration(root, 1, 'base', [0], [])
+  await migration(root, 2, 'likes', [1], [create('likes')])
+  await migration(root, 3, 'loans', [1], [create('loans')])
+  const failure = (error: unknown) =>
+    error instanceof DrizzleError &&
+    /unmerged migrations\. Merge them with Drizzle Kit/u.test(error.summary) &&
+    /unmerged latest migrations: 20261217000002_likes, 20261217000003_loans\. Drizzle Kit: .*2 leaf snapshots/u.test(error.message)
+  await assert.rejects(run(root), failure)
+})
+
+// After a no-op child, the tips aren't the migrations that conflict: the failure calls them the latest, nothing more.
+test('the failure names the latest migrations, not the ones that conflict', async t => {
+  const root = await project(t)
+  await migration(root, 1, 'base', [0], [])
+  const alter = (value: string) => ({op: 'alter', key: 'tables\0["public","books"]', set: {isRlsEnabled: value === 'on'}})
+  await migration(root, 2, 'enable', [1], [alter('on')])
+  await migration(root, 3, 'disable', [1], [alter('off')])
+  await migration(root, 4, 'noop', [2], [])
+  await assert.rejects(run(root), (error: unknown) => {
+    assert.ok(error instanceof DrizzleError)
+    assert.match(error.message, /^The history has unmerged latest migrations: 20261217000003_disable, 20261217000004_noop\./u)
+    assert.doesNotMatch(error.message, /conflict/iu)
+    return true
+  })
 })
 
 test('conflicting tips cannot silently overwrite one another', async t => {

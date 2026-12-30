@@ -11,7 +11,7 @@ use crate::pipeline::{
     Pipeline, STAGE_CAPABILITIES, STAGE_FILES, STAGE_GRAPH, STAGE_GROUPS, STAGE_LOCKS, STAGE_WORKFLOWS, Stage, capabilities_stage, files,
     graph, groups_stage, locks, workflows,
 };
-use crate::{Options, extract, options};
+use crate::{Options, Workflows, extract, options};
 use anyhow::{Result, anyhow, bail};
 use projections_extractor_sdk::Context;
 use projections_extractor_starlark::{
@@ -23,6 +23,7 @@ use starlark::starlark_module;
 use starlark::values::list::UnpackList;
 use starlark::values::none::NoneOr;
 use starlark::values::{Heap, Value};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 pub use projections_extractor_starlark::Script;
@@ -99,9 +100,56 @@ fn made(composed: Composed, runtime: &Rc<Runtime>, drawn: bool, recorded: &Drawn
                     rules: &RULES,
                     recorded: Some(&recorded),
                 };
-                runtime.run_stage(&stage, &run, GraphContext, &mut host)
+                let groups: Vec<String> = host
+                    .entities
+                    .iter()
+                    .filter(|entity| entity["kind"] == "group" && entity["data"]["workflows"].is_array())
+                    .filter_map(|entity| entity["id"].as_str().map(str::to_owned))
+                    .collect();
+                let ran = runtime.run_stage(&stage, &run, GraphContext, &mut host);
+                // Before the graph stage nothing is drawn, so there's nothing to bring in line.
+                if drawn {
+                    reconcile(workflows, &groups);
+                }
+                ran
             }))
         }
+    }
+}
+
+/// Brings what `workflows` summarizes in line with the graph a script's stage left: the workflows it removed leave the
+/// model (so the extraction's count and compilers leave them out), and each of `groups`, the groups the built-in drew,
+/// lists the workflows it still contains.
+fn reconcile(workflows: &mut Workflows, groups: &[String]) {
+    let drawn: BTreeMap<&str, &Json> = workflows
+        .entities
+        .iter()
+        .filter_map(|entity| Some((entity["id"].as_str()?, entity)))
+        .collect();
+    workflows
+        .workflows
+        .retain(|workflow| drawn.contains_key(format!("workflow:{}", workflow.path).as_str()));
+    let mut members: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for edge in workflows.relationships.iter().filter(|edge| edge["kind"] == "contains") {
+        let (Some(group), Some(member)) = (edge["from"].as_str(), edge["to"].as_str().and_then(|to| drawn.get(to))) else {
+            continue;
+        };
+        if member["kind"] == "workflow" {
+            members
+                .entry(group.to_owned())
+                .or_default()
+                .push(member["label"].as_str().unwrap_or_default().to_owned());
+        }
+    }
+    for entity in workflows.entities.iter_mut() {
+        let Some(id) = entity["id"].as_str().filter(|id| groups.iter().any(|group| group == id)) else {
+            continue;
+        };
+        let labels = members
+            .get(id)
+            .map(|labels| labels.iter().map(String::as_str).collect())
+            .unwrap_or_default();
+        entity["data"] = crate::members(labels);
     }
 }
 

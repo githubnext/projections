@@ -46,7 +46,8 @@ const RULES: GraphRules = GraphRules {
     noun: "resource or module",
     drawn_by: STAGE_GRAPH,
     drawn_from: "the plan",
-    drawn_values: &[],
+    // What the plan does to a resource, which it omits for one it leaves alone: never a script's to say.
+    drawn_values: &["action"],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

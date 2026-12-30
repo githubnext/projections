@@ -91,6 +91,13 @@ pub fn options(definition: &Value) -> Result<Options> {
 pub(crate) fn check_assets_paths(paths: &[String]) -> Result<()> {
     for path in paths {
         text(&json!(path), "inputs.assetsPaths").map_err(|error| failing(ASSETS_PATHS, None, error))?;
+        if rooted(path) {
+            return Err(failing(
+                ASSETS_PATHS,
+                None,
+                anyhow!("inputs.assetsPaths names files relative to the project, not {path}"),
+            ));
+        }
     }
     if paths.is_empty() {
         return Err(failing(
@@ -145,4 +152,9 @@ pub(crate) fn stage_options(given: &Value) -> Result<Options> {
         .map(|(name, value)| (name.clone(), value.clone()))
         .collect();
     options(&serde_json::json!({ "inputs": inputs }))
+}
+
+/// Whether `path` starts at a root or a drive (`/tmp/x`, `\\share\x`, `C:\x`), so it can't be relative to the project.
+fn rooted(path: &str) -> bool {
+    path.starts_with(['/', '\\']) || path.as_bytes().get(1) == Some(&b':')
 }

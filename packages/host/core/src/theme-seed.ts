@@ -113,6 +113,6 @@ export function formatThemeSeed(seed: ThemeSeed): string {
  */
 export function themeSeedTokens(seed: ThemeSeed, colorMode: ColorMode): Partial<Record<ThemeTokenName, string>> | undefined {
   const colors = seed[colorMode]
-  // A seed is an app's own look, so its rules are drawn in its border as given (see `AppThemeRules`).
+  // A seed is an app's own theme, so its rules are drawn in its border as given (see `AppThemeRules`).
   return colors ? themeColorTokens(colors, colorMode, 'app') : undefined
 }

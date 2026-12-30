@@ -15,7 +15,7 @@ type ColorMode = 'light' | 'dark'
 export interface ExportPageMode {
   /** Renderer token overrides; none for the page's own theme (`projector`). */
   tokens?: Readonly<Record<string, string>>
-  /** The font families colors from a framing page keep, since the embedding bridge carries none. */
+  /** The font families a framing page's seed keeps where it gives none. */
   families: Pick<ThemeSeedMode, 'sans' | 'mono'>
 }
 

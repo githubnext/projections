@@ -165,10 +165,9 @@ export type {
   EmbeddingAnnotation,
   EmbeddingCapability,
   EmbeddingRect,
-  EmbeddingThemeColorKey,
-  EmbeddingThemeColors,
+  EmbeddingSeed,
 } from './embedding/protocol.js'
-export {embeddingTheme, embeddingThemeColors, embeddingThemeTokens} from './embedding/theme.js'
+export {embeddingThemeSeed} from './embedding/theme.js'
 export type {EmbeddingTheme} from './embedding/theme.js'
 export * as embeddingLimits from './embedding/constants.js'
 export type {ProjectionStageProps} from './stage.js'

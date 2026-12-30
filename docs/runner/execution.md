@@ -367,11 +367,9 @@ extractor reads a commit from Git objects, and before the runner copies a commit
 out (for a fresh workspace or a container), the runner fetches the files the
 commit holds within the definition's scope that the clone lacks, in one request,
 and that time doesn't count against the extractor's timeout. If that fetch
-fails, a built-in written in Rust still fetches each file as it reads it; an
-extractor written with an SDK fails, saying a Git object is missing from the
-tree, until the clone's files are fetched as below. A tool that reads other
-files, or reads them another way, still fetches them one at a time, within its
-timeout.
+fails, a Rust built-in still fetches each file as it reads it, but an SDK's
+extractor fails until the files are fetched as below. A tool that reads other
+files, or reads them another way, still fetches each one within its timeout.
 
 When an extractor in a partial clone times out, or fails because Git couldn't
 fetch a file, the error says the clone is partial and how to fetch everything at

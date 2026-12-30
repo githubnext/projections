@@ -456,7 +456,7 @@ fn an_interpreter_inside_the_repository_is_refused() {
 
 /// An executable at `file` that leaves `marker` behind when it runs, and fails.
 #[cfg(unix)]
-fn planted(file: &Path, marker: &Path) {
+fn marking_program(file: &Path, marker: &Path) {
     use std::os::unix::fs::PermissionsExt;
     fs::create_dir_all(file.parent().unwrap()).unwrap();
     fs::write(file, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display())).unwrap();
@@ -470,7 +470,7 @@ fn an_absolute_interpreter_in_the_repository_is_refused_in_any_case_that_names_i
     fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
     fs::write(root.join("acme.py"), "X = 1\n").unwrap();
     let marker = root.with_extension("ran");
-    planted(&root.join("bin").join("tool"), &marker);
+    marking_program(&root.join("bin").join("tool"), &marker);
     // The repository's directory named in another case, which a file system that ignores case takes for the same one.
     let parent = root.parent().unwrap();
     let variant = parent
@@ -496,7 +496,7 @@ fn a_python_on_path_in_the_repository_in_another_case_never_runs() {
     fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
     fs::write(root.join("acme.py"), "X = 1\n").unwrap();
     let marker = root.with_extension("ran");
-    planted(&root.join("bin").join("python3"), &marker);
+    marking_program(&root.join("bin").join("python3"), &marker);
     let parent = root.parent().unwrap();
     let variant = parent
         .with_file_name(parent.file_name().unwrap().to_string_lossy().to_uppercase())
@@ -544,7 +544,7 @@ fn an_absolute_interpreter_in_another_worktree_of_the_repository_is_refused() {
     let linked = root.with_extension("linked");
     git(&root, &["worktree", "add", "-q", &linked.to_string_lossy()]);
     let marker = root.with_extension("ran");
-    planted(&linked.join("bin").join("python3"), &marker);
+    marking_program(&linked.join("bin").join("python3"), &marker);
     let error = extract(&root, json!({"python": linked.join("bin").join("python3")})).unwrap_err();
     assert!(!marker.exists(), "another worktree's interpreter ran: {error:#}");
     assert!(format!("{error:#}").contains("inside the repository"), "{error:#}");

@@ -121,6 +121,7 @@ mod tests {
         assert_eq!(resolve("python3", path.to_str(), &[]).unwrap(), second.join("python3"));
     }
     /// Runs `git` in `directory` with no system or global configuration.
+    #[cfg(unix)]
     fn git(directory: &Path, arguments: &[&str]) {
         let output = std::process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])

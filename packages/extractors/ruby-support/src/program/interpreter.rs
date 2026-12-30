@@ -69,6 +69,7 @@ mod tests {
         assert!(resolve("ruby", only.to_str(), &repositories).is_err());
     }
     /// Runs `git` in `directory` with no system or global configuration.
+    #[cfg(unix)]
     fn git(directory: &Path, arguments: &[&str]) {
         let output = std::process::Command::new("git")
             .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])

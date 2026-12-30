@@ -150,7 +150,7 @@ impl Checker<'_> {
                 progress: None,
                 focus: snapshot::Focus::default(),
                 theme: snapshot::Theme::Light,
-                look: snapshot::Look::Projections,
+                page_theme: None,
                 fitted: true,
                 frame: snapshot::Frame::Card,
                 matte: None,

@@ -22,9 +22,8 @@ mod pages;
 mod theme;
 
 pub use color_mode::ColorMode;
-pub(super) use color_mode::chosen_color_mode;
 pub use theme::ThemeArgument;
-use theme::theme_argument;
+pub(super) use theme::{screenshot_theme, theme_argument};
 
 #[derive(Clone, Copy, ValueEnum)]
 pub enum Side {
@@ -169,7 +168,7 @@ pub struct Png {
     /// [default: light]
     #[arg(long, value_enum, value_name = "MODE", value_delimiter = ',', requires = "image")]
     pub color_mode: Vec<ColorMode>,
-    /// The theme the --html page is drawn in, as the site that shows it: a built-in theme's name (`projector`,
+    /// The theme images and the --html page are drawn in, as the site that shows them: a built-in theme's name (`projector`,
     /// Projections' own; `github`, GitHub's; `claude`; `chatgpt`; `t3code`), or a theme seed, inline JSON or a JSON file
     /// (`./github` for a file named github), `{"light": {"background": …, "border": …}, "dark": {…}}`, as `view --theme`
     /// takes one. The page takes it in the color modes it covers (the reader's light or dark preference still chooses
@@ -377,7 +376,7 @@ pub(super) async fn draw_with(
         progress: png.progress,
         focus: png.focus(),
         theme: png.color_modes()[0].snapshot(),
-        look: snapshot::Look::Projections,
+        page_theme: png.page_theme().map(str::to_owned),
         fitted: true,
         frame: match png.frame {
             ImageFrame::Card => snapshot::Frame::Card,

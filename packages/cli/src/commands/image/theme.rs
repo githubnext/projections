@@ -1,12 +1,12 @@
-//! `--theme` on `show` and `compare`: the theme the `--html` page is drawn in, a built-in theme's name or a theme seed as
-//! `view --theme` takes one (decision 0079); or, deprecated, `light`, `dark` or both, the color modes images draw in
+//! `--theme` on `show` and `compare`: the theme images and the `--html` page are drawn in, a built-in theme's name or a
+//! theme seed as `view --theme` takes one (decision 0079); or, deprecated, `light`, `dark` or both, the color modes images draw in
 //! under `--color-mode`'s former name.
 
 use std::path::Path;
 
 use anyhow::{Result, ensure};
 
-use super::{ColorMode, Png};
+use super::{ColorMode, Png, color_mode::chosen_color_mode};
 
 /// What one `--theme` gives.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -22,7 +22,7 @@ pub enum ThemeArgument {
 /// theme's name, inline JSON or a JSON file), read once the command knows its -C directory ([`Png::resolve_theme`]). The
 /// two never overlap: no built-in theme is named `light` or `dark`, JSON starts with `{`, and a seed file named `light`
 /// or `dark` is `./light`.
-pub(super) fn theme_argument(text: &str) -> Result<ThemeArgument, String> {
+pub(in crate::commands) fn theme_argument(text: &str) -> Result<ThemeArgument, String> {
     let named: Option<Vec<ColorMode>> = text
         .split(',')
         .map(|name| match name.trim() {
@@ -69,7 +69,7 @@ impl Png {
     }
 
     /// Fails when `--theme` is given twice over, or where nothing takes it: its former form, color modes, needs an image
-    /// and no `--color-mode`, and a theme colors only the `--html` page.
+    /// and no `--color-mode`, and a theme needs an image or the `--html` page to color.
     pub(super) fn check_theme(&self) -> Result<()> {
         let themes = self
             .theme
@@ -90,16 +90,9 @@ impl Png {
             !former || images,
             "--color-mode (formerly --theme light, dark or light,dark) is the color mode images draw in, so it needs --png, --apng or --frames"
         );
-        if themes == 0 {
-            return Ok(());
-        }
         ensure!(
-            !images,
-            "A theme colors the --html page; --png, --apng and --frames don't take one, so write the image in another run"
-        );
-        ensure!(
-            self.html.is_some(),
-            "A theme colors the --html page, so --theme with one needs --html FILE{}",
+            themes == 0 || images || self.html.is_some(),
+            "A theme colors images and the --html page, so --theme with one needs --png, --apng, --frames or --html FILE{}",
             if self.pr_artifact.is_some() {
                 "; the --pr-artifact page is drawn in GitHub's theme"
             } else {
@@ -107,6 +100,45 @@ impl Png {
             }
         );
         Ok(())
+    }
+}
+
+/// What `view screenshot` draws in: its color mode, `--color-mode` or `--theme`'s deprecated former form, and its theme,
+/// read and checked with a seed file's path in the -C directory `directory`.
+pub(in crate::commands) struct ScreenshotTheme {
+    pub color_mode: Option<ColorMode>,
+    /// As the snapshot page's `?theme=` takes it: a built-in theme's name or a seed's compact JSON.
+    pub theme: Option<String>,
+}
+
+/// `view screenshot`'s `--color-mode` and `--theme`: a theme, which `--page` doesn't take, since it captures the page as
+/// it is, or the deprecated color mode, light or dark alone and not beside `--color-mode`.
+pub(in crate::commands) fn screenshot_theme(
+    color_mode: Option<ColorMode>,
+    theme: Option<&ThemeArgument>,
+    page: bool,
+    directory: &Path,
+) -> Result<ScreenshotTheme> {
+    match theme {
+        Some(ThemeArgument::Theme(given)) => {
+            ensure!(!page, "--page captures the viewer's page as it is, so it takes no --theme");
+            let theme = crate::view::theme::read(&crate::view::theme::in_directory(given, directory))?;
+            Ok(ScreenshotTheme {
+                color_mode,
+                theme: Some(theme),
+            })
+        }
+        Some(ThemeArgument::ColorModes(modes)) => {
+            ensure!(
+                modes.len() == 1 && color_mode.is_none(),
+                "--theme light or dark is --color-mode's former name: give --color-mode light or dark alone"
+            );
+            Ok(ScreenshotTheme {
+                color_mode: chosen_color_mode(None, modes.first().copied()),
+                theme: None,
+            })
+        }
+        None => Ok(ScreenshotTheme { color_mode, theme: None }),
     }
 }
 

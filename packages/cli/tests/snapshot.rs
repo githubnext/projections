@@ -2281,6 +2281,17 @@ fn the_card_frame_is_transparent_outside_its_corners_unless_matted() {
     assert!(matted(0, 0).get(3).is_none_or(|alpha| *alpha == 255));
     let bare = draw("bare.png", &["--frame", "none"]);
     assert!(bare(0, 0).get(3).is_none_or(|alpha| *alpha == 255), "--frame none fills the image");
+    // A theme reaches the renderer: a seed's background is its stage, wherever the content leaves it showing.
+    let _ = draw(
+        "themed.png",
+        &["--frame", "none", "--theme", r##"{"light": {"background": "#ff00ff"}}"##],
+    );
+    let (width, height, channels, bytes) = pixels(&fs::read(file("themed.png")).unwrap());
+    let magenta = bytes.chunks(channels).filter(|pixel| pixel[..3] == [255, 0, 255]).count();
+    assert!(
+        magenta * 20 > (width * height) as usize,
+        "{magenta} of {width}×{height} pixels are the seed's background"
+    );
 }
 
 /// A definition's custom renderer is served from its definition revision, under
@@ -2657,7 +2668,7 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         progress: None,
         focus: snapshot::Focus::default(),
         theme: snapshot::Theme::Light,
-        look: snapshot::Look::Projections,
+        page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
@@ -2701,7 +2712,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         progress: None,
         focus: snapshot::Focus::default(),
         theme,
-        look: snapshot::Look::Projections,
+        page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
@@ -2790,7 +2801,10 @@ fn arguments_are_checked_before_any_work() {
     assert!(
         run(&["show", "-p", "files", "--png", "x.png", "--theme", "dark", "--color-mode", "light"]).contains("give --color-mode alone")
     );
-    assert!(run(&["view", "screenshot", "--out", "x.png", "--theme", "dark", "--color-mode", "light"]).contains("cannot be used with"));
+    assert!(
+        run(&["view", "screenshot", "--out", "x.png", "--theme", "dark", "--color-mode", "light"])
+            .contains("give --color-mode light or dark alone")
+    );
     assert!(
         run(&[
             "show",
@@ -3196,14 +3210,10 @@ fn a_theme_colors_the_html_page_alone() {
     };
     let page = file("page.html");
     refused(
-        &["--html", &page, "--png", &file("page.png"), "--theme", "claude"],
-        "write the image in another run",
-    );
-    refused(
         &["--pr-artifact", &page, "--theme", "claude"],
         "the --pr-artifact page is drawn in GitHub's theme",
     );
-    refused(&["--theme", "claude"], "needs --html FILE");
+    refused(&["--theme", "claude"], "needs --png, --apng, --frames or --html FILE");
     refused(&["--html", &page, "--theme", "dark"], "needs --png, --apng or --frames");
     refused(
         &["--html", &page, "--png", &file("page.png"), "--theme", "claude", "--theme", "dark"],
@@ -3313,7 +3323,7 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
         progress: None,
         focus: snapshot::Focus::default(),
         theme: snapshot::Theme::Light,
-        look: snapshot::Look::Github,
+        page_theme: Some("github".to_owned()),
         fitted,
         frame,
         matte: None,

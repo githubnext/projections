@@ -137,7 +137,22 @@ def rewrite(context):
 "#,
     );
     assert_eq!(failed.line, Some(9), "{}", failed.message);
-    assert!(failed.message.contains("drew from"), "{}", failed.message);
+    assert!(failed.message.contains("is a value"), "{}", failed.message);
+
+    // A project has no version, only the artifacts it depends on do, and a script can't give it one.
+    let failed = first(
+        r#"load("@projections/openrewrite", "openrewrite")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openrewrite.defaults(options).after(openrewrite.DEPENDENCIES, stage("acme/rewrite", rewrite))
+
+def rewrite(context):
+    context.value(context.entities(kind = "project")[0]["id"], "version", "1.0.0")
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"version\" is a value"), "{}", failed.message);
 }
 
 #[test]

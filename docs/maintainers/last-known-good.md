@@ -6,10 +6,15 @@ we change it as we learn. How the keeper will run, and how a release pins its
 code and notes, are designed in the
 [`last-known-good` proposal](../design/proposals/last-known-good.md).
 
-Where this stands: the procedure applies now, run by hand. The `last-known-good`
-branch and an automated keeper aren't set up yet; the proposal's
+Where this stands: the keeper's job applies now, run by hand. The
+`last-known-good` branch and the automated keeper aren't set up yet; the
+proposal's
 [migration checklist](../design/proposals/last-known-good.md#migration) lists
-what's left.
+what's left. Until the branch exists, nothing points at the last known good
+commit: wherever this page uses the branch, find that commit by hand instead, as
+the newest `main` commit with a full run that passed and none that failed (the
+full runs are in the Projections workflow's runs on `main`). Don't create or
+move the branch by hand.
 
 ## Why
 
@@ -161,6 +166,7 @@ out pull requests.
 [Releasing](releasing.md#cutting-a-release) describes how a release is cut
 today. `last-known-good` changes one thing: the commit to cut from is the one
 `last-known-good` points at, once you've checked that no full run of it has
-failed since it moved. How a release pins its code and its approved notes
-together, so later merges can't change either, is designed in the proposal's
+failed since it moved. Until the branch exists, use the commit you found by hand
+as above. How a release pins its code and its approved notes together, so later
+merges can't change either, is designed in the proposal's
 [pinning a release](../design/proposals/last-known-good.md#pinning-a-release).

@@ -148,11 +148,11 @@ pull request that failed for its own reasons is left alone.
 
 ### Identity and permissions
 
-| Who                                        | Acts as      | Permissions                                                                                                                        | Used for                                                                                                     |
-| ------------------------------------------ | ------------ | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `last-known-good.yml`'s GitHub App         | `<app>[bot]` | Contents write only. **Not** workflows, issues or pull requests. Its key lives in an environment restricted to the default branch. | Pushing `last-known-good`, as the only bypass actor on its ruleset.                                          |
-| `last-known-good.yml`'s `GITHUB_TOKEN`     | —            | Actions read, contents read                                                                                                        | Reading runs and the `ci-plan` artifact.                                                                     |
-| The keeper, and the fix sessions it starts | The owner    | The owner's local `gh`                                                                                                             | Reading runs, logs and diffs; opening and updating the issues; opening fix pull requests; updating branches. |
+| Who                                        | Acts as               | Permissions                                                                                                                        | Used for                                                                                                     |
+| ------------------------------------------ | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `last-known-good.yml`'s GitHub App         | `<app>[bot]`          | Contents write only. **Not** workflows, issues or pull requests. Its key lives in an environment restricted to the default branch. | Pushing `last-known-good`, as the only bypass actor on its ruleset.                                          |
+| `last-known-good.yml`'s `GITHUB_TOKEN`     | `github-actions[bot]` | Actions read, contents read                                                                                                        | Reading runs and the `ci-plan` artifact.                                                                     |
+| The keeper, and the fix sessions it starts | The owner             | The owner's local `gh`                                                                                                             | Reading runs, logs and diffs; opening and updating the issues; opening fix pull requests; updating branches. |
 
 What the keeper doesn't do, whatever its credentials allow:
 

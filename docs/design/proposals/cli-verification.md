@@ -1,0 +1,439 @@
+# Proposal: names for what the CLI verifies
+
+Status: **proposed**. Nothing here is implemented. It precedes, and changes the
+first two open questions of, the
+[extractor testing proposal](https://github.com/githubnext/projections/blob/agorischek-extractor-testing-proposal/docs/design/proposals/extractor-testing.md)
+on its branch.
+
+When the CLI got `projections check`, it verified a definition, an extraction
+and a renderer. Since then the set has grown: comparator tests, structural rules
+and their tests, determinism, scope and own-files audits, parity with CI,
+renderer checks in a headless browser, and now proposed extractor tests. They
+all sit under one verb, `check`, and they differ by orders of magnitude in what
+they run and how long they take. Some read a document in memory in a tenth of a
+second. Some run the repository's own code four times. Some start a browser and
+take three minutes.
+
+"Check" suggests the first kind: like a type check, fast, judging what's
+written, safe to run on every save. It doesn't comfortably cover running an
+extractor, which can be slow and write to disk, or driving a browser. This
+proposal catalogs everything the CLI verifies today (part 1) and proposes names
+and command structure that say what each kind costs (part 2).
+
+## Contents
+
+- [Recommendation in brief](#recommendation-in-brief)
+- [Settled decisions this touches](#settled-decisions-this-touches)
+- [Part 1: what the CLI verifies today](#part-1-what-the-cli-verifies-today)
+- [What the catalog shows](#what-the-catalog-shows)
+- [Part 2: names](#part-2-names)
+- [Migration](#migration)
+- [Open questions](#open-questions)
+
+## Recommendation in brief
+
+Name each kind of verification by what it does, so the command says what it
+costs and whether it runs code:
+
+| Command                | What it does                                                                                                                                             | Runs an extractor, a build or a browser? | Needs `--trust`?    | Takes               |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ------------------- | ------------------- |
+| `projections check`    | Reads definitions, rules, comparators, their tests and supplied extractions, and judges them                                                             | Never                                    | Never               | About a second      |
+| `projections test`     | Runs extractors and renderers and observes what they produce: extractor tests, the working tree's extraction and its audits, renderer tests in a browser | Yes                                      | For repository code | Seconds to minutes  |
+| `projections enforce`  | Judges a revision's extraction by its structural rules (unchanged)                                                                                       | When it extracts                         | When it extracts    | As its extraction   |
+| `projections validate` | Validates a saved document (unchanged)                                                                                                                   | Never                                    | Never               | A tenth of a second |
+| `projections doctor`   | Diagnoses what this machine needs (unchanged)                                                                                                            | Probes toolchains only                   | Never               | Seconds             |
+
+`check` keeps its name and narrows to what never runs an extractor, a build or a
+browser, which is what the word promises. Everything that does moves to a new
+`projections test`. Extractor tests land in `projections test`. The narrowing is
+a behavior change, so it comes in three releases, and no gate turns green
+silently: first `test` arrives and `check` warns about each step that's moving;
+then a bare `check` fails, asking for `--static` or `--all` (today's whole run);
+last, a bare `check` means `--static`
+([0048](../../../.decisions/0048-deprecation-optional-before-1-0.md)).
+
+## Settled decisions this touches
+
+- [0016](../../../.decisions/0016-like-a-test-runner.md) Projections runs code,
+  like a test runner. Running an extractor is normal; this proposal names it
+  plainly, as `test`.
+- [0098](../../../.decisions/0098-programs-need-trust-per-input.md) A built-in
+  runs a program only with `--trust`. Trust stays per extractor and per input: a
+  built-in that only reads files needs none, under any verb.
+- [0040](../../../.decisions/0040-no-surprise-network-use.md) Network use is
+  never a surprise. No verb here adds network use; what goes online today stays
+  behind its flag, input or setting.
+- [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md)
+  Deprecation is optional before 1.0, and each shipped deprecation has a removal
+  issue. Every move below is a deprecation with an issue.
+- [0041](../../../.decisions/0041-ci-flag-becomes-remote.md) The precedent for
+  renaming a CLI flag: the old name kept as a hidden alias with a note for one
+  minor version. Narrowing what a command does is a bigger change than a rename,
+  so this proposal keeps the old behavior reachable longer.
+- [0012](../../../.decisions/0012-additive-schemas.md) Additive schemas. A
+  `projections.test` document would be new; `projections.check` keeps its shape,
+  with fewer steps.
+- [0002](../../../.decisions/0002-runs-last-in-ci.md) and
+  [0003](../../../.decisions/0003-ci-job-projects-own-commit.md) Projections
+  runs last in CI, and a CI job projects only the commit it checked out. The
+  Action keeps extracting and enforcing and runs no tests; `test` in CI examines
+  only the checked-out commit and fixtures.
+- [0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md) Built-ins'
+  end-to-end tests are data cases run through the CLI. Their runner keeps
+  calling `show` and `compare` as it does.
+- [0014](../../../.decisions/0014-failing-check-is-evidence.md) A failing check
+  is evidence. Moving a step never drops it: every step in part 1 lands in
+  part 2.
+- The [structural verification](verification-proposal.md) proposal, implemented,
+  settled its vocabulary: a team writes **rules**, enforcing them judges an
+  extraction, what they find are **violations**, the result's severity is its
+  **enforcement**, and `rules.test.yaml` holds **rule tests**. Those names stay,
+  whichever command runs them. Its guide also draws the line this proposal draws
+  for the CLI:
+  "[Tests run code and observe what it does](../../guides/structural-verification.md).
+  Structural verification inspects a model". Because "verification" names
+  structural rules there (`projections.verification`), this proposal doesn't use
+  it as an umbrella verb.
+
+## Part 1: what the CLI verifies today
+
+### How to read the tables
+
+**Runs** says what an item does to reach its answer, from cheapest to dearest:
+
+- **Data**: judges what's already in memory: a document, a definition, an
+  extraction.
+- **Reads**: reads the repository's files or Git, and may interpret its rules or
+  comparator in their sandbox, but runs no program of it.
+- **Runs code**: runs an extractor (repository code, for a custom one, or a
+  built-in's program), a renderer build, or a toolchain probe.
+- **Browser**: drives a headless Chrome, Chromium or Edge.
+- **Network**: goes online. Today that's behind `--remote` or the
+  configuration's `remote`, an input that declares it, a partial clone's fetch,
+  or the Action's uploads
+  ([0040](../../../.decisions/0040-no-surprise-network-use.md)).
+
+**Speed** is a whole-command sample where it says _measured_: the v0.14.0
+release binary on an Apple silicon Mac, on this repository's own projections,
+wall clock, with the flags given. Other speeds are _estimated_ from what the
+item runs. One extraction took 1.6 to 1.9 s here (_measured_, `show --json` of
+the built-in `workspace-dependencies` with `--no-cache` and of the custom Node
+extractor of `decisions` with `--trust`); a toolchain extractor that loads a
+.NET solution or a Go module can take minutes (_estimated_).
+
+### The steps of `projections check`
+
+In the order they run
+([`check/projection.rs`](../../../packages/cli/src/check/projection.rs)). A
+`fail` makes the document's `ok` false and the exit status nonzero; `warn` and
+`skip` don't.
+
+| Step (ID)                             | What it verifies                                                                                                                                                                                                                                   | Runs                                                                                                       | Side effects                                                                  | `--trust`                                                                                                           | Speed                                                                                                                                                                                                                                                                                                   | When it runs                                                                                                                                                           |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Definition (`definition`)             | The working tree's definition is valid                                                                                                                                                                                                             | Reads                                                                                                      | None                                                                          | No                                                                                                                  | Part of the 1.2 s below                                                                                                                                                                                                                                                                                 | Always                                                                                                                                                                 |
+| Extraction (`extract`)                | The working tree extracts; the Engine validates and normalizes it; declared inputs exist. With `--from`, that the supplied extraction is this projection's, and valid                                                                              | Runs code (one extraction); with `--from`, Data                                                            | Extraction cache, generation store                                            | For a custom extractor, or a built-in's program ([0098](../../../.decisions/0098-programs-need-trust-per-input.md)) | One extraction; with `--from`, milliseconds                                                                                                                                                                                                                                                             | Default; skipped when `--scenario` names only package scenarios                                                                                                        |
+| Determinism (`determinism`)           | A rerun gives the same extraction, up to declared `volatile` fields                                                                                                                                                                                | Runs code (one uncached extraction)                                                                        | As `extract`                                                                  | As `extract`                                                                                                        | One extraction                                                                                                                                                                                                                                                                                          | Default; warns on a difference, fails with `--strict-determinism`; not for `observed` extractions or `--from`                                                          |
+| Scope (`scope`)                       | Extracting only the effective scope (declared or inferred) gives the same extraction                                                                                                                                                               | Runs code (a fresh full extraction and a scoped one)                                                       | Records or removes the scope as verified, in a persistent file the cache uses | As `extract`                                                                                                        | Two extractions                                                                                                                                                                                                                                                                                         | When there's an effective scope; not with `--from`; warns                                                                                                              |
+| Own files (`own-files`)               | A custom extractor gives the same result from a copy holding only the definition's own files                                                                                                                                                       | Runs code (one more extraction)                                                                            | Temporary copy                                                                | Yes                                                                                                                 | One extraction, plus the copy                                                                                                                                                                                                                                                                           | Custom extractors, not `observed` or in a container; not with `--from`; warns                                                                                          |
+| Data churn (`data`)                   | `data` holds no fields that change when unrelated items do (counts, external lists, line numbers)                                                                                                                                                  | Data (a heuristic)                                                                                         | None                                                                          | No                                                                                                                  | Milliseconds (_estimated_)                                                                                                                                                                                                                                                                              | Custom extractors, when it finds a suspect field; warns                                                                                                                |
+| Comparison (`compare`)                | `HEAD` and the working tree compare under the working tree's definition                                                                                                                                                                            | Runs code (both sides, which the cache may serve), then Data                                               | Extraction cache                                                              | As `extract`                                                                                                        | Up to two extractions                                                                                                                                                                                                                                                                                   | Default; warns when `HEAD` can't be extracted; skipped with `--from` or no commits                                                                                     |
+| Parity (`parity`)                     | A local extraction of a commit matches CI's artifact for it                                                                                                                                                                                        | Runs code; reads an artifact; Network with `--remote`                                                      | A downloaded artifact                                                         | As `extract`                                                                                                        | One extraction, plus the artifact                                                                                                                                                                                                                                                                       | Only with `--parity REV`; skips without a matching artifact, warns on drift, fails on errors                                                                           |
+| Comparator tests (`comparator-tests`) | Each case's comparison meets its expectations and snapshots                                                                                                                                                                                        | Reads (the sandboxed interpreter over fixtures); a `{revision}` case runs code                             | `--update` writes snapshot files                                              | A `{revision}` case needs what its extraction needs, and skips without it                                           | Milliseconds per case (_estimated_; 4 cases ran inside the 1.2 s below)                                                                                                                                                                                                                                 | Default for a custom comparator; `--update`, `--coverage`; warns when a comparator has no tests                                                                        |
+| Rule tests (`rule-tests`)             | Each case passes, and every rule fires and has a conforming witness                                                                                                                                                                                | Reads (the rules interpreter over fixtures)                                                                | None                                                                          | No                                                                                                                  | Milliseconds per case (_estimated_; 2 cases ran inside the 1.2 s below)                                                                                                                                                                                                                                 | When the projection has rules; warns when they have no tests                                                                                                           |
+| Structural rules (`rules`)            | The extraction (the working tree's, or the supplied one) meets the projection's rules                                                                                                                                                              | Data                                                                                                       | None                                                                          | No                                                                                                                  | Milliseconds (_estimated_; 15 rules ran inside the 1.2 s below)                                                                                                                                                                                                                                         | When the projection has rules and something was extracted; its enforcement says pass, warn or fail                                                                     |
+| Renderer (`renderer`)                 | The renderer's bundle exists, its manifest is valid, and it's no older than its sources                                                                                                                                                            | Reads; with `--trust`, Runs code to build a custom renderer that declares a build, even with `--no-render` | The build's output; a single-document renderer's bundle in the per-user cache | To build                                                                                                            | Milliseconds; a build, seconds to minutes (_estimated_)                                                                                                                                                                                                                                                 | Always                                                                                                                                                                 |
+| Renderer package (`renderer-package`) | A renderer package's SDK dependency matches the CLI                                                                                                                                                                                                | Reads                                                                                                      | None                                                                          | No                                                                                                                  | Milliseconds (_estimated_)                                                                                                                                                                                                                                                                              | When it finds a mismatch; warns                                                                                                                                        |
+| Diff mode (`diff`)                    | The renderer has a diff mode                                                                                                                                                                                                                       | Reads                                                                                                      | None                                                                          | No                                                                                                                  | Milliseconds (_estimated_)                                                                                                                                                                                                                                                                              | When the renderer's modes are known; warns without one                                                                                                                 |
+| Renderer checks (`render`)            | The renderer meets the built-in renderer checks (about sixty, from `opens-fitted` to `changes-shown`, [listed here](../../../packages/renderers/testing/checks.md)) on the working tree, `HEAD` → working tree, and its package's `scenarios.json` | Browser; Runs code for a custom renderer                                                                   | Temporary scenario files                                                      | For a custom renderer                                                                                               | Minutes (_measured_: 186 s for `check -p workspace-dependencies --json`, two scenarios of a 933-entity graph with all checks; 25 s for `--scenario working-tree --only palette`); per scenario, bounded by `--timeout` (default 120 to 900 s, [`budget.rs`](../../../packages/cli/src/check/budget.rs)) | Default; skipped by `--no-render` or without a browser; `--scenario` and `--only` narrow it; advice and inconclusive results warn, a check that runs out of time fails |
+| Image (`png`)                         | The working tree draws to a PNG                                                                                                                                                                                                                    | Browser                                                                                                    | Writes the new file                                                           | For a custom renderer                                                                                               | Seconds (_estimated_)                                                                                                                                                                                                                                                                                   | Only with `--png FILE`, which conflicts with `--no-render` and `--scenario`                                                                                            |
+
+Whole-command samples (_measured_):
+
+| Command                                                           | Took  | What ran                                                                                                                |
+| ----------------------------------------------------------------- | ----- | ----------------------------------------------------------------------------------------------------------------------- |
+| `check -p decisions --trust --no-render --from saved.json --json` | 1.2 s | Definition, the supplied extraction, comparator tests (4), rule tests (2), rules (15), renderer, renderer package, diff |
+| `check -p workspace-dependencies --no-render --no-cache`          | 6.2 s | A built-in: three extractions (extract, determinism, `HEAD`), rule tests (6), rules (3)                                 |
+| `check -p decisions --trust --no-render --no-cache --json`        | 7.4 s | A custom Node extractor: extract, determinism, own files, `HEAD`, then the steps of the first row                       |
+| `check -p workspace-dependencies --json`                          | 186 s | The 6.2 s run, plus renderer checks on two scenarios                                                                    |
+
+### Other commands and flags
+
+| Item                                                                                 | What it verifies                                                                                                                                                                                                                                                                                              | Runs                                                                                                                   | Side effects                                                                                        | `--trust`             | Speed                                                            |
+| ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------- | ---------------------------------------------------------------- |
+| `validate FILE` ([`authoring.rs`](../../../packages/cli/src/commands/authoring.rs))  | A saved extraction (or an extractor's raw output), comparison or scenarios document is valid, with the files a scenarios document names; with `--comparator`, a comparison reproduces                                                                                                                         | Data, or Reads for a scenarios document's files                                                                        | None                                                                                                | No                    | 0.07 to 0.11 s (_measured_, a saved extraction)                  |
+| `enforce [REVISION]` ([`enforce.rs`](../../../packages/cli/src/commands/enforce.rs)) | A revision's extraction meets its projections' rules; `--strict` fails an inconclusive rule                                                                                                                                                                                                                   | Runs code (extracts the revision), then Data; with `--from FILE`, Data, under the rules of the commit the file records | `--record` (with `--add`) rewrites rules files; `--sarif`, `--output` write files; extraction cache | When it extracts      | 1.0 s with `--from`; 1.6 s with a cached extraction (_measured_) |
+| `show --all` ([`batch.rs`](../../../packages/cli/src/runtime/batch.rs))              | Extracts every projection and attaches, to each with rules, what enforcing them found; it doesn't fail on a violation itself                                                                                                                                                                                  | Runs code, then Data                                                                                                   | `--sarif`, `--output` write files                                                                   | When it extracts      | One extraction per projection                                    |
+| `show --from FILE`, `compare --before-extraction … --after-extraction …`             | The Engine validates the documents; a comparison's claims are checked against both extractions, so a comparator can't hide or invent a change ([comparators](../../guides/comparators.md))                                                                                                                    | Data (the comparator in its sandbox)                                                                                   | None, unless asked to draw                                                                          | No                    | Milliseconds to seconds (_estimated_)                            |
+| `compare REV..REV`, `bookmark run`                                                   | As above, after extracting both revisions                                                                                                                                                                                                                                                                     | Runs code, then Data                                                                                                   | Extraction cache                                                                                    | When it extracts      | Two extractions                                                  |
+| `--artifact DIR` (with `--remote`)                                                   | A CI artifact's manifest and attestation (`gh attestation verify`) before it's trusted as a commit's official extraction                                                                                                                                                                                      | Reads; Network                                                                                                         | None                                                                                                | No                    | Seconds (_estimated_)                                            |
+| `pr`                                                                                 | Reviews a pull request without running its code: fetches its commits and compares its merge base with its head, reusing CI's artifacts                                                                                                                                                                        | Reads; Network; Runs code only for what isn't in an artifact and the trust given                                       | Fetched commits, downloaded artifacts                                                               | For what it runs      | Seconds to minutes (_estimated_)                                 |
+| `doctor` ([`doctor.rs`](../../../packages/cli/src/doctor.rs))                        | What this checkout needs: Git, definitions, the environment and its prepare steps, toolchains, workspaces, custom renderers, a browser                                                                                                                                                                        | Reads; probes toolchains (such as `java -version`), never repository code                                              | None                                                                                                | No                    | 4.5 to 5.6 s (_measured_)                                        |
+| `prepare`                                                                            | Runs the environment's prepare steps when their key files changed, failing on a step that fails                                                                                                                                                                                                               | Runs code                                                                                                              | The steps' outputs                                                                                  | Yes                   | The steps                                                        |
+| `list` ([`list.rs`](../../../packages/cli/src/commands/list.rs))                     | Which projections apply, and which definitions are invalid                                                                                                                                                                                                                                                    | Reads                                                                                                                  | None                                                                                                | No                    | 3.0 s warm, 9.6 s cold (_measured_)                              |
+| `explore` (with `--sweep`)                                                           | Which built-ins apply and whether they're ready; with `--sweep`, how they look on recent changes                                                                                                                                                                                                              | Reads; `--sweep` runs code                                                                                             | None                                                                                                | For what a sweep runs | Seconds; a sweep, minutes (_estimated_)                          |
+| `adopt`                                                                              | Writes the explored projections' definitions, after checking them, and bookmarks their best changes (three by default), sweeping recent changes itself when it must                                                                                                                                           | Reads; Runs code when it sweeps                                                                                        | Writes definitions and bookmarks                                                                    | For what a sweep runs | Seconds to minutes (_estimated_)                                 |
+| `init`                                                                               | Writes a definition or a part of one, validating what it writes                                                                                                                                                                                                                                               | Reads                                                                                                                  | Writes the files it scaffolds                                                                       | No                    | Under a second (_estimated_)                                     |
+| `migrate --dry-run`                                                                  | What the flat-layout migration would move                                                                                                                                                                                                                                                                     | Reads                                                                                                                  | None                                                                                                | No                    | Under a second (_estimated_)                                     |
+| Every command                                                                        | Definitions as they load ([`definitions.rs`](../../../packages/cli/src/runtime/definitions.rs)); every extraction, comparison and saved document the Engine reads ([`parse/extraction.rs`](../../../packages/engine/src/parse/extraction.rs), [`supplied.rs`](../../../packages/cli/src/runtime/supplied.rs)) | Data                                                                                                                   | None                                                                                                | No                    | Milliseconds (_estimated_)                                       |
+
+The hidden `__extract` runs a built-in as an extractor process; it handles the
+protocol rather than verifying anything.
+
+### Other surfaces
+
+| Surface                                                                                                                                                                                               | What it runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| MCP tools ([`tools/catalog.rs`](../../../packages/cli/src/tools/catalog.rs), [`checks.rs`](../../../packages/cli/src/tools/checks.rs))                                                                | `check`: the command's steps, with no browser unless `render: true`, and 60 s per renderer scenario; `run_comparator_tests`; `update_snapshots` (writes comparator snapshots); `prepare`; `sweep`                                                                                                                                                                                                                                                                                              |
+| The stdio backend ([its API](../../runner/stdio-backend.md))                                                                                                                                          | `/api/comparator-tests/run` (sandboxed; `update` needs `--trust`), `/api/rule-tests/run`, `/api/enforce`, `/api/environment` (the environment's status, not the whole `doctor` report), `/api/prepare`                                                                                                                                                                                                                                                                                         |
+| The VS Code extension's Testing view ([`test-items.ts`](../../../packages/integrations/vscode/src/test-items.ts), [`run-checks.ts`](../../../packages/integrations/vscode/src/testing/run-checks.ts)) | Calls the MCP `check` tool for one projection, without a browser, and lists its steps, comparator test cases and rule test cases together as tests; its rules step feeds the Problems panel                                                                                                                                                                                                                                                                                                    |
+| The GitHub Action ([`action.yml`](../../../action.yml), [`cli-arguments.mjs`](../../../packages/integrations/github-action/src/cli-arguments.mjs))                                                    | Verifies the CLI it downloads (checksum and attestation), then runs `show --all <commit> --json --in-place` (with `--trust` and `--sarif` when asked), which extracts and attaches what enforcing rules found. Its `enforce` input (default true) fails the job on a rule, `fail-on-error` (default false) on a failed extraction; `snapshots` draws saved documents in a browser; it checks the artifact's limits; uploads (artifact, SARIF, attestation) use the network. It runs no `check` |
+
+## What the catalog shows
+
+1. **`check` holds four kinds of work.** Judgments of data (supplied
+   extractions, data churn, rules), reads that interpret the team's rules and
+   comparators in their sandbox (comparator and rule tests) or inspect files
+   (definition, renderer, diff), runs of code (extract, determinism, scope, own
+   files, compare, parity, a renderer build), and a browser (renderer checks,
+   PNG). By cost they span three orders of magnitude: about a second for the
+   first two, several seconds per extraction (three or four by default), minutes
+   for the browser.
+2. **The light part is already nearly separable.** `check --from FILE` replaces
+   the working tree's extraction with the supplied one and skips the audits and
+   the comparison, in 1.2 s here. It isn't static, though: it can still build a
+   renderer, start a browser, run `--parity`, and extract the revisions
+   comparator cases name. What's missing is a way to run only the light part,
+   with a guarantee that it never runs code.
+3. **Trust follows the same line.** Nothing in the light part needs `--trust`,
+   except building a custom renderer; everything that runs repository code needs
+   it.
+4. **"Test" already means cases with expected outcomes.** Comparator tests and
+   rule tests run in a sandbox, in milliseconds, yet they're tests in the
+   ordinary sense, and VS Code's Testing view already lists them beside
+   `check`'s steps. The structural verification guide uses "test" for running
+   code and observing it; a comparator or rule test runs the team's own rules,
+   which are code of a kind, sandboxed.
+5. **This repository's own tooling already splits it this way.** `tools check`
+   is lint, typecheck and format, with no builds or tests; `tools test` runs
+   tests ([AGENTS.md](../../../AGENTS.md)). Cargo (`check`, `test`), Go (`vet`,
+   `test`) and TypeScript (`tsc --noEmit`, then a test runner) make the same
+   split.
+
+## Part 2: names
+
+### What a name should tell
+
+- **Whether it runs code.** A command that never runs an extractor, a build or a
+  browser needs no `--trust`, and a team can run it on every save, in a
+  pre-commit hook or on a fork's pull request.
+- **Roughly what it costs.** About a second, seconds per extraction, or minutes
+  in a browser.
+- **What it judges.** Files, a revision's extraction, or a program's behavior.
+
+### The kinds
+
+| Kind                  | Items                                                                                                                                                                                     | Verb today                                 | Cost                                        |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------- |
+| Static                | Definitions, comparator files and their fixture tests (with coverage), rules files and their tests, renderer manifests and bundles' freshness, a supplied extraction and its rules        | `check`, `check --from`                    | About a second                              |
+| Documents             | A saved extraction, comparison or scenarios document                                                                                                                                      | `validate`                                 | A tenth of a second                         |
+| Rules over a revision | Structural rules on a revision's extraction                                                                                                                                               | `enforce`, `show --all`, `check`'s `rules` | As the extraction, then milliseconds        |
+| Extractor runs        | The working tree's extraction and its audits (determinism, scope, own files, data churn), the comparison with `HEAD`, parity, comparator `{revision}` cases, the proposed extractor tests | `check`                                    | Seconds per extraction, several extractions |
+| Renderer runs         | A custom renderer's build, renderer checks over scenarios, images                                                                                                                         | `check`, `show`                            | Seconds to minutes                          |
+| Environment           | Toolchains, workspaces, a browser                                                                                                                                                         | `doctor`                                   | Seconds                                     |
+
+### Option 1, recommended: `check` for static, `test` for runs
+
+- **`projections check`** is the static kind and nothing else, for every
+  projection or those `-p` names: definitions, rules files and their tests,
+  comparator files and their fixture tests (`--update`, `--coverage`), renderer
+  manifests and bundle freshness. With `-p ID --from FILE`, it judges a supplied
+  extraction as the projection's, as today: identity, validity, declared inputs,
+  data churn and rules. It never runs an extractor, a build or a browser, and
+  takes no `--trust`: a stale custom renderer is reported, with the command that
+  builds it, and a comparator case of a revision is reported as moved to
+  `projections test`.
+- **`projections test [extractors | renderers]`** runs things and observes them.
+  - `extractors`: the working tree's extraction and the rules over it, the
+    audits (determinism, scope, own files, data churn), the comparison with
+    `HEAD`, comparator `{revision}` cases, `--parity`, and the proposed
+    `extractor.test.yaml` cases.
+  - `renderers`: a custom renderer's build, then the renderer checks over the
+    working tree, `HEAD` and `scenarios.json` (`--scenario`, `--only`,
+    `--timeout`, the browser options), or over `--from FILE`. With
+    `--no-browser`, only the build, so a broken build still fails where no
+    browser runs, as it does in `check --no-render` and VS Code's Testing view
+    today.
+  - With neither, both. It takes `--trust` and the execution options
+    (`--container-image`, `--workspace`, `--remote`, …).
+  - In a CI job, it examines only the checked-out commit and fixtures (0003): a
+    comparator case of another revision and `--parity` are local tools, which
+    `test` skips in CI with a note. The comparison with `HEAD` stays, since
+    `HEAD` is the commit checked out.
+- **`enforce`**, **`validate`**, **`doctor`** stay as they are. **`--png`**,
+  which only draws, moves to `show`, which already draws images, with `--from`
+  too.
+
+Its tradeoffs:
+
+- For: each verb says what it costs and whether it runs code; `check` becomes
+  safe anywhere, needing no trust or browser; it matches the CLI's own tooling
+  and the ecosystems a team uses; extractor tests have an obvious home.
+- Against: what today's `check` does changes, which needs a careful
+  three-release migration; a team runs two commands in CI where it ran one;
+  "renderer checks" become tests run by `test`, a name to settle (open question
+  3).
+
+### Option 2: one `check`, tiered by flags
+
+`projections check` runs only the static kind by default, and opts into more:
+`--extract` (extractor runs, audits, extractor tests) and `--render` (renderer
+checks), with `--all` for today's behavior.
+
+- For: one verb, one report, one JSON format; fewer documents to change; flags
+  name the cost.
+- Against: `check --extract --render` still calls running a program and driving
+  a browser a check, the confusion this proposal is about; and a script's
+  `projections check` silently does less, unless the default stays "all", which
+  keeps the problem.
+
+### Option 3: a verb per part
+
+Group by what's verified, under nouns the CLI partly has
+(`projections extractor list|view`): `projections extractor test`,
+`projections renderer test`, `projections comparator test`,
+`projections rules test`, and `check` for the static whole.
+
+- For: each part's verification is found beside the part; a renderer team runs
+  only `renderer test`.
+- Against: up to five commands where a team wants one or two before it pushes;
+  `extractor` today lists built-ins, not a team's extractors; comparator and
+  rule tests take milliseconds and run nothing, so they'd sit under `test` here
+  but under `check` in option 1, blurring the line by cost that motivates this.
+
+### Comparison
+
+|                                     | Option 1: `check` and `test`    | Option 2: tiered `check`      | Option 3: per part           |
+| ----------------------------------- | ------------------------------- | ----------------------------- | ---------------------------- |
+| Verb says whether code runs         | Yes                             | Only through flags            | Mostly                       |
+| Commands a team runs before pushing | Two                             | One                           | Up to five                   |
+| Static check safe without `--trust` | Yes                             | Yes, by default               | Yes                          |
+| Change to today's `check`           | It narrows, over three releases | Its default narrows           | It narrows                   |
+| Extractor tests                     | `projections test extractors`   | `projections check --extract` | `projections extractor test` |
+| Renderer checks                     | `projections test renderers`    | `projections check --render`  | `projections renderer test`  |
+
+### Verbs considered and not proposed
+
+- **`verify`**: already names structural verification
+  (`projections.verification`, the structural verification guide), and suggests
+  a proof.
+- **`lint`**: suggests style; only data churn is lint-like, and it needs an
+  extraction.
+- **`audit`**: suits determinism, scope, own files and data churn, which judge
+  an extractor's hygiene rather than its output. Proposed as the name of that
+  group of steps inside `test extractors` ("audits"), not as a command.
+- **Folding `validate` into `check FILE`**: `validate` has its own contract
+  (standard input, `--quiet`, `--comparator`, raw extractor output, any of three
+  document kinds), and the word fits it. It stays.
+
+### Where extractor tests land
+
+Under option 1, `extractor.test.yaml` runs with `projections test extractors`,
+and with plain `projections test`. That answers the extractor testing proposal's
+first two open questions differently from its draft: extractor tests don't join
+`check`, and `--tests` isn't needed. Comparator tests and rule tests, which run
+nothing, stay with `check`. The draft's `--case`, `--keep` and `--update` (for
+extractor snapshots) become flags of `test`; `check --update` keeps rewriting
+comparator snapshots.
+
+### The GitHub Action
+
+The Action extracts the commit its job checked out and enforces rules
+(`show --all`), and stays that way (0002, 0003): its `enforce` and
+`fail-on-error` inputs keep their names, and it runs neither `check` nor `test`.
+A team runs `projections check` and `projections test` in its own test job, as
+it runs its other tests, separate from the job that produces the projection
+artifact. The CI setup guide says so.
+
+## Migration
+
+Under option 1, over three releases, with the old behavior reachable until the
+last and no gate turning green unnoticed:
+
+1. **The first release** adds `projections test` (`extractors`, `renderers`).
+   Today's `check` keeps running every step, and each step that will move says
+   so, naming the `projections test` command that will run it. `check --all`
+   arrives too, meaning exactly today's `check`. First-party callers switch in
+   this release: the VS Code extension's Testing view and Problems panel, the
+   MCP `check` tool (which gains a `test` sibling), the agent skill, the CI
+   setup guide and the guides.
+2. **The next minor release** makes the caller choose, so an unchanged script
+   fails rather than passing on less. `check --static` runs only the static
+   kind; `check --all` runs everything, as today. A bare `check` of a projection
+   with steps that moved fails, naming `--static`, `--all` and the
+   `projections test` command that runs those steps. A flag only `test` takes
+   (`--trust`, `--strict-determinism`, `--parity`, `--scenario`, `--only`,
+   `--timeout`, `--no-render`, `--browser`, `--browser-no-sandbox`, the
+   execution options) fails the same way, unless `--all` is given.
+3. **A later release** makes a bare `check` mean `--static`, keeps `--static` as
+   an alias, and removes `--all`. Each step opens its removal issue (0048), and
+   the release notes list it under behavior changes. A test per first-party
+   caller shows that a failing extractor, rule or renderer build still fails its
+   gate after each step.
+
+`check --all` is exactly today's `check`, so it can still run `--parity` and
+extract the revisions comparator cases name; a CI job that uses it keeps what it
+has today, and moves to `test`, which honors 0003 in CI, as the guide says.
+
+| Today                                                                                            | Under option 1                                                                                                  |
+| ------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `projections check`                                                                              | `projections check` and `projections test`; `projections check --all` until its removal                         |
+| `-p ID`, `--json`                                                                                | On both commands                                                                                                |
+| `projections check --no-render`                                                                  | `projections check` and `projections test --no-browser`                                                         |
+| `projections check --scenario S`, `--only C`, `--timeout N`, `--browser`, `--browser-no-sandbox` | `projections test renderers` with the same flags                                                                |
+| `projections check --strict-determinism`, `--parity REV`                                         | `projections test extractors` with the same flags                                                               |
+| `projections check --trust`, the execution options                                               | `projections test`                                                                                              |
+| `projections check -p ID --from FILE`                                                            | Unchanged for the static judgments; `projections test renderers -p ID --from FILE` to run renderer checks on it |
+| `projections check --update`, `--coverage`                                                       | Unchanged for fixture cases; `projections test extractors` for `{revision}` cases                               |
+| `projections check --png FILE`                                                                   | `projections show --png FILE`                                                                                   |
+| `projections validate`, `enforce`, `doctor`                                                      | Unchanged                                                                                                       |
+| MCP tool `check` (VS Code calls it without a browser)                                            | `check` (static) and a new `test` tool, with `browser: false` for VS Code                                       |
+| `projections.check` document                                                                     | Unchanged in shape, with the static steps; `projections.test` is new                                            |
+
+Docs to change: the generated [CLI reference](../../reference/cli.md) and
+[commands](../../runner/commands.md); the 68 pages that mention
+`projections check` (16 guides, among them
+[write an extractor](../../guides/write-an-extractor.md),
+[develop a renderer](../../guides/develop-a-renderer.md),
+[renderer checks](../../guides/renderer-checks.md),
+[comparators](../../guides/comparators.md) and
+[structural verification](../../guides/structural-verification.md); the runner
+and contract pages; eight built-in renderer pages); the agent skill
+([`SKILL.md`](../../../packages/cli/templates/SKILL.md)); the
+[CI setup](../../setup/ci.md); and the extractor testing proposal's first two
+open questions.
+
+## Open questions
+
+1. **Which option?** Recommendation: option 1. It's the only one in which the
+   verb alone tells a person, an agent or a CI author whether repository code
+   will run.
+2. **Should plain `projections test` run renderer tests?** They take minutes.
+   Recommendation: yes, since a team asking for tests wants all of them, with
+   `test extractors` as the fast loop; revisit if CI times say otherwise.
+3. **Are renderer checks renamed renderer tests?** Recommendation: the command
+   is `test renderers`, and the step and guide say "renderer tests"; each check
+   keeps its ID (`opens-fitted`, `--only opens-fitted`), since a test run is
+   made of checks. The renderer testing package's API keeps its names until a
+   change of its own.
+4. **Does `test` skip other revisions in CI?** Recommendation: yes, as option 1
+   says, so a team's test job never extracts a commit it didn't check out;
+   locally, comparator cases of revisions and `--parity` run as today.
+5. **How long does the explicit-choice release last?** Recommendation: one minor
+   release, as 0041 gave `--ci`. Unlike a rename, an unchanged script fails
+   loudly in it rather than passing on less, so one release is enough for a team
+   to notice and choose.
+6. **Do the built-ins' cases move to `test`?** Their runner
+   ([0065](../../../.decisions/0065-end-to-end-tests-are-data-cases.md)) calls
+   `show` and `compare` offline and checks expected failures. Recommendation:
+   leave it until `test` can express those cases, including expected failures
+   and comparisons, then decide with the extractor testing proposal.

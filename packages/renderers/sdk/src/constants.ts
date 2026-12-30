@@ -135,6 +135,19 @@ export const proseCertainWords = 6
  */
 export const domainNameSuffixes: readonly string[] = ['ai', 'co', 'com', 'dev', 'gg', 'io', 'me', 'net', 'org', 'xyz']
 
+// presentation/messages/functions.ts
+
+/**
+ * The language of every noun a message words (`:kit:noun`), whose plural rules choose its form: English, the language
+ * nouns are declared in until catalogs give them others (decision 0099).
+ */
+export const nounLocale = 'en'
+
+/** How many items a list has before English puts a serial comma before its last (`:kit:list serial=false` drops it). */
+export const serialListLength = 3
+/** The items a list's last joining word stands between: its last two. */
+export const pairLength = 2
+
 // presentation/progress.ts
 
 /**
@@ -207,6 +220,25 @@ export const rendererLimits = {
   /** Time a renderer waits for the host's `document` after a `document-request`, in milliseconds. */
   documentTimeoutMs: 10_000,
 } as const
+
+// protocol/frame-messages.ts
+
+/**
+ * A frame's words from catalogs (`RendererEnvironment.messages`), as a host may send them: the most locales of one
+ * owner (a frame's chain is usually two or three with English, and room is kept for a long tag's whole chain,
+ * `de-Latn-DE-1996`, `de-Latn-DE`, `de-Latn`, `de`, `en`, with some to spare), the most entries one catalog has, the longest key (a JSON
+ * Pointer into a definition, or a message ID) and text, one noun form's length (as a summary noun's), the longest name
+ * of a case, variant, gender or trait, and the most cases, variants or traits one noun has.
+ */
+export const frameMessageLimits = {
+  locales: 8,
+  entries: 1024,
+  key: 512,
+  text: 2000,
+  nounWord: rendererLimits.summaryNoun,
+  grammarName: 32,
+  grammarNames: 16,
+}
 
 // schedule.ts
 

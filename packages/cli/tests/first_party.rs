@@ -58,6 +58,37 @@ fn python_toolchain() -> bool {
     })
 }
 
+/// Whether PHP 8.3 or newer, which runs the PHP built-ins' programs, is on PATH.
+fn php() -> bool {
+    Command::new("php")
+        .args(["-n", "-r", "exit(PHP_VERSION_ID < 80300 ? 1 : 0);"])
+        .output()
+        .is_ok_and(|output| output.status.success())
+}
+
+/// Whether a JDK 17 or newer is on PATH, which builds `jpa-schema`'s program and runs it: its `javac -version` names
+/// its feature release (`javac 21.0.13`, or `javac 1.8.0_402` for Java 8).
+fn jdk() -> bool {
+    let Ok(output) = Command::new("javac").arg("-version").output() else {
+        return false;
+    };
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let feature = said
+        .split_whitespace()
+        .skip_while(|word| *word != "javac")
+        .nth(1)
+        .and_then(|version| version.split(['.', '_', '-', '+']).next())
+        .and_then(|feature| feature.parse::<u32>().ok());
+    output.status.success() && feature.is_some_and(|feature| feature >= JAVA_FLOOR)
+}
+
+/// The oldest Java the Java built-ins' programs build and run on: the Java SDK's floor.
+const JAVA_FLOOR: u32 = 17;
+
 /// Whether the TypeScript extractors' toolchain is present: Node.js on PATH and
 /// the built Node helper.
 /// Whether Node runs, for `mcp-server`'s fixture server.
@@ -78,6 +109,20 @@ fn go() -> bool {
                 Some(projections_extractor_go_support::MINIMUM_GO.0),
                 Some(projections_extractor_go_support::MINIMUM_GO.1),
             )
+}
+
+/// Whether `aspire-app-model`'s program, which the CLI's build embeds when it is published, runs here: on a .NET 10
+/// runtime on PATH.
+fn aspire_program() -> bool {
+    let published = extractors().join("sdk-dotnet/cmd/publish/Projections.AspireAppModel.dll").is_file();
+    published
+        && Command::new("dotnet").arg("--list-runtimes").output().is_ok_and(|output| {
+            String::from_utf8_lossy(&output.stdout).lines().any(|line| {
+                line.strip_prefix("Microsoft.NETCore.App ")
+                    .and_then(|version| version.split('.').next()?.parse::<u32>().ok())
+                    .is_some_and(|major| major >= 10)
+            })
+        })
 }
 
 fn node() -> bool {
@@ -136,7 +181,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             &root.join("composer").join(file),
         );
     }
-    copy(&fixtures("php-public-api").join("ledgerkit/v2"), &root.join("php-api"));
     copy(
         &fixtures("terraform-infrastructure").join("aws/base.plan.json"),
         &root.join("terraform/plan.json"),
@@ -220,7 +264,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("go-dependencies", json!({"module": "go"})),
         ("mix-dependencies", json!({"root": "mix"})),
         ("composer-dependencies", json!({"root": "composer"})),
-        ("php-public-api", json!({"root": "php-api"})),
         ("terraform-infrastructure", json!({"planJsonPath": "terraform/plan.json"})),
         ("terraform-modules", json!({"include": ["terraform-modules/**/*.tf"]})),
         (
@@ -228,12 +271,10 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"whatIfJsonPath": "azure/what-if.json", "templateJsonPath": "azure/main.json"}),
         ),
         ("kubernetes-resources", json!({"paths": ["kubernetes/**/*.yaml"]})),
-        ("aspire-app-model", json!({"include": ["aspire/**/*.cs"]})),
         ("rust-public-api", json!({"rustdocJson": "rust/rustdoc.json"})),
         ("github-actions-jobs", json!({"workflowPath": "workflows/ci.yml"})),
         ("github-agentic-workflows", json!({"paths": ["agentic/.github/workflows/*.md"]})),
         ("prisma-schema", json!({"schema": "prisma/schema.prisma"})),
-        ("jpa-schema", json!({"sources": ["jpa"]})),
         ("django-migrations", json!({"apps": ["django/**"], "userModel": "accounts.User"})),
         ("rails-schema", json!({"schema": "rails/db/schema.rb"})),
         ("rails-routes", json!({"routes": "rails/config/routes.rb"})),
@@ -242,9 +283,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             json!({"paths": ["phoenix/lib"], "migrations": "phoenix/priv/repo/migrations"}),
         ),
         ("phoenix-routes", json!({"router": "phoenix/lib/storefront_web/router.ex"})),
-        ("laravel-schema", json!({"application": "laravel"})),
-        ("laravel-routes", json!({"application": "laravel"})),
-        ("nestjs-routes", json!({"sources": "nestjs/src"})),
         ("sql-schema", json!({"migrations": "sql/db/migrations"})),
         ("drizzle-schema", json!({"out": "drizzle/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
@@ -296,10 +334,31 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         copy(&fixtures("mcp-server").join("notes/after"), &root.join("mcp"));
         cases.push(("mcp-server", json!({"command": ["node", "server.mjs"], "directory": "mcp"})));
     }
+    if jdk() {
+        assert!(support::java_programs(), "jpa-schema's program can't be built with the JDK on PATH");
+        cases.push(("jpa-schema", json!({"sources": ["jpa"]})));
+    } else {
+        eprintln!("jpa-schema is not compared: it needs a JDK 17 or newer on PATH, which builds and runs its program");
+    }
     if go() {
         cases.push(("go-orm-schema", json!({"paths": ["go-orm"]})));
     } else {
         eprintln!("go-orm-schema is not compared: it needs Go on PATH, which runs its program");
+    }
+    if php() {
+        copy(&fixtures("php-public-api").join("ledgerkit/v2"), &root.join("php-api"));
+        cases.push(("php-public-api", json!({"root": "php-api"})));
+        cases.push(("laravel-schema", json!({"application": "laravel"})));
+        cases.push(("laravel-routes", json!({"application": "laravel"})));
+    } else {
+        eprintln!(
+            "php-public-api, laravel-schema and laravel-routes are not compared: they need PHP 8.3 or newer on PATH, which runs their programs"
+        );
+    }
+    if aspire_program() {
+        cases.push(("aspire-app-model", json!({"include": ["aspire/**/*.cs"]})));
+    } else {
+        eprintln!("aspire-app-model is not compared: its program needs publishing and a .NET 10 runtime on PATH");
     }
     if python_toolchain() {
         copy(&fixtures("python-public-api").join("tinyconf"), &root.join("python-api"));
@@ -334,8 +393,11 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ));
         copy(&extractors().join("typescript-support/test/fixtures/effect"), &root.join("effects"));
         cases.push(("effect-di", json!({"tsconfig": "effects/tsconfig.json"})));
+        cases.push(("nestjs-routes", json!({"sources": "nestjs/src"})));
     } else {
-        eprintln!("typescript-public-api and effect-di are not compared: they need Node.js and the built Node helper (npm run build)");
+        eprintln!(
+            "typescript-public-api, effect-di and nestjs-routes are not compared: they need Node.js and the built Node helper (npm run build)"
+        );
     }
     cases
 }
@@ -353,6 +415,11 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         let mut command = builtin.clone();
         command["id"] = json!(format!("{id}-command"));
         command["extractor"] = json!({"command": [EXECUTABLE, "__extract", id]});
+        // A built-in that reads from a copy with no links in it declares so in the catalog; as a command, it declares
+        // the same systems in its definition.
+        if !extractors::link_free(id, inputs).is_empty() {
+            command["extractor"]["linkFree"] = json!(extractors::link_free(id, inputs));
+        }
         for definition in [builtin, command] {
             fs::write(
                 root.join(".projections")
@@ -378,14 +445,18 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
     );
 
     let covered: BTreeSet<&str> = cases.iter().map(|(id, _)| *id).collect();
+    let java = jdk();
     let expected: BTreeSet<&str> = extractors::IDS
         .iter()
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
-        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di"].contains(id))
+        .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di", "nestjs-routes"].contains(id))
         .filter(|id| python_toolchain() || *id != "python-public-api")
+        .filter(|id| php() || !["php-public-api", "laravel-schema", "laravel-routes"].contains(id))
         .filter(|id| go() || *id != "go-orm-schema")
+        .filter(|id| java || *id != "jpa-schema")
         .filter(|id| node() || *id != "mcp-server")
+        .filter(|id| aspire_program() || *id != "aspire-app-model")
         .collect();
     assert_eq!(covered, expected, "every built-in extractor is compared");
 

@@ -1,12 +1,12 @@
 ---
 id: '0068'
 title: Extractors take data conventions, not expression hooks
-status: accepted
+status: superseded
 date: 2026-12-26
 kind: decision
 supersedes:
   - '0029'
-superseded_by: []
+superseded_by: ['0100']
 keywords:
   - CEL
   - Common Expression Language
@@ -42,7 +42,7 @@ paths:
   - "packages/extractors/sdk/**"
   - "packages/extractors/prisma/**"
   - "packages/extractors/prisma-schema/**"
-  - "packages/extractors/go-orm/**"
+  - "packages/extractors/sdk-go/goorm/**"
   - "packages/extractors/go-orm-schema/**"
   - packages/schemas/src/typebox/conventions.ts
   - docs/contracts/conventions.md

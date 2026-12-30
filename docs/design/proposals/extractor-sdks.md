@@ -613,7 +613,7 @@ a change to how one ecosystem is read is a release of all of Projections.
 | `django-migrations`                                                    | `django`                                                | Rust, reading migrations                           | a Python extractor, on PyPI    |
 | `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                 | Ruby extractors, on RubyGems   |
 | `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                               | Elixir extractors, on Hex      |
-| `nestjs-routes`                                                        | `nestjs-routing`                                        | Rust, reading TypeScript controllers               | a TypeScript extractor, on npm |
+| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files           | a TypeScript extractor, on npm |
 | `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                  | PHP extractors, on Composer    |
 | `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                  | a Swift extractor, on SwiftPM  |
 | `drizzle-schema`                                                       | `drizzle`                                               | Rust, reading drizzle-kit's migration snapshots    | a TypeScript extractor, on npm |
@@ -1078,9 +1078,10 @@ follow:
   small strict reader of its own, which it needs anyway to reject duplicate keys
   and unsafe numbers as the Engine does. Elixir's does too: its `JSON` arrived
   in 1.18, past the oldest Elixir still supported
-  ([0087](../../../.decisions/0087-elixir-sdk-elixir-and-otp-alone.md)). A team
-  adding an SDK then fetches nothing new, and the ecosystems the proxy doesn't
-  serve (Go, Cargo, RubyGems, Hex, Composer, SwiftPM) need nothing from it.
+  ([the Elixir SDK](../../../packages/extractors/sdk-elixir/README.md#why-it-is-built-this-way)).
+  A team adding an SDK then fetches nothing new, and the ecosystems the proxy
+  doesn't serve (Go, Cargo, RubyGems, Hex, Composer, SwiftPM) need nothing from
+  it.
 
 ## Built from public parts: the rule and its gate
 
@@ -1289,11 +1290,11 @@ team uses the first that can say what it means:
 or a value from two fields is a stage in the team's own language, not an
 expression in an option: one way to customize beyond data, in a language the
 team already uses
-([0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md),
-which removed the CEL hooks `prisma-schema` and `go-orm-schema` once took, and
-the Rust SDK's `hooks` feature,
-[#1256](https://github.com/githubnext/projections/pull/1256)). CEL stays the
-expression language of [comparators](../../contracts/comparisons.md) and
+([0100](../../../.decisions/0100-how-a-built-in-is-customized.md), which removes
+the CEL hooks `prisma-schema` and `go-orm-schema` once took, and the Rust SDK's
+`hooks` feature, [#1256](https://github.com/githubnext/projections/pull/1256)).
+CEL stays the expression language of
+[comparators](../../contracts/comparisons.md) and
 [structural rules](../../contracts/structural-rules.md).
 
 A team that outgrows one option writes that one as a stage in its local
@@ -1808,12 +1809,17 @@ reads an ecosystem's source or runs its toolchain moves to its ecosystem's SDK
    Central is approved.
 2. **Ruby and Elixir**: `rails-routes`, `rails-schema`, `phoenix-routes` and
    `ecto-schema`. A team's routing helper is a `Method` (`rails-routing`) or a
-   `Macro` (`phoenix-routing`) inside today's Rust evaluator; in a Ruby or
-   Elixir extractor it is code in the team's own language, between the
-   evaluator's stages. So the route built-ins need a staged evaluator boundary,
-   at which a helper in Ruby or Elixir takes part, before they move; the schema
-   built-ins don't wait for it. Until then, a data-driven DSL stays a Rust stage
-   on the existing `Method` and `Macro` extension points.
+   `Macro` (`phoenix-routing`, `laravel-routing`) inside today's Rust evaluator:
+   called mid-evaluation, given the call, and read in its place. A route
+   built-in (`rails-routes`, `phoenix-routes`, and `laravel-routes` in item 3)
+   meets the staged evaluator boundary by moving its whole evaluator into the
+   team's language with that hook kept there: the helper becomes code in the
+   team's own language, called at the same point with the same arguments, its
+   result used as before. It needs no separate staging change before the move.
+   `laravel-routes` did so, its `Macros` now PHP callables
+   (`GitHubNext\Projections\Laravel\Macros`). The schema built-ins don't wait
+   for the route built-ins. Until a route built-in moves, its helpers stay on
+   the Rust `Method` and `Macro` extension points.
 3. **Python and PHP**. Python: the runner's module becomes the published SDK
    from the same source, and `python-public-api`, `django-schema` and
    `django-migrations` move to Python extractors, the first two with their
@@ -1953,12 +1959,12 @@ The owner's decisions:
     [extractors are self-contained](#extractors-are-self-contained)).
 19. **CEL isn't a central tier** (2026-12-18; superseded 2026-12-26). Whether an
     extractor's options accept an expression language was that extractor's own
-    design. Superseded by
-    [0068](../../../.decisions/0068-extractors-take-data-conventions-not-hooks.md):
-    extractors take conventions as data, with no expression hooks, and the CEL
-    hooks of `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks`
-    feature are removed. CEL in structural rules and custom comparators is
-    unchanged ([conventions](#conventions-options-then-code)).
+    design. Superseded by 0068, itself superseded by
+    [0100](../../../.decisions/0100-how-a-built-in-is-customized.md): extractors
+    take conventions as data, with no expression hooks, and the CEL hooks of
+    `prisma-schema` and `go-orm-schema` and the Rust SDK's `hooks` feature are
+    removed. CEL in structural rules and custom comparators is unchanged
+    ([conventions](#conventions-options-then-code)).
 
 20. **What ships bundled** (2026-12-18). The CLI bundles the extractors for
     language-neutral formats and the dependency and lockfile readers, in Rust.

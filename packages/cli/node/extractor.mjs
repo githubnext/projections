@@ -122,6 +122,21 @@ const messages$1 = {
   extensionNotDeterministic: 'The extension is not deterministic',
   /** Said when an extraction the harness reads claims an ID it has as a previous ID, or entities and relationships claim one previous ID. */
   extensionAmbiguousPreviousId: 'Ambiguous previous ID {id}',
+  /** Said when an item of an extraction the harness reads has a field the extraction schema does not define. */
+  wellFormedItemField: 'Extraction is not well formed: {item} has no field {field}',
+  /** Said when an extraction the harness reads nests a value deeper than 50 levels, the document being level 0. */
+  wellFormedNesting: 'Extraction JSON nesting exceeds 50 levels',
+  /** Said when an extraction the harness reads holds a number beyond the safe integers outside free-form data, where none is written exactly. */
+  wellFormedNumber: 'Extraction is not well formed: {path} is a number beyond ±9007199254740991',
+  /** Said when an extraction the harness reads has `volatile` or `presentation` declarations that aren't an array of objects. */
+  wellFormedDeclarations: 'Extraction is not well formed: {path} must be an array of objects',
+  /** Said when an extraction the harness reads names more than 256 missing inputs. */
+  wellFormedMissingInputCount: 'Extraction is not well formed: /missingInputs names at most 256 paths, not {count}',
+  /** Said when a missing input of an extraction the harness reads isn't a nonblank string of at most 1024 Unicode scalar values without NUL. */
+  wellFormedMissingInput:
+    'Extraction is not well formed: {path} must be a nonblank path of at most 1024 Unicode scalar values, without NUL',
+  /** Said when an extraction the harness reads names one missing input more than once. */
+  wellFormedMissingInputTwice: 'Extraction is not well formed: /missingInputs names {input} more than once',
   /** Said when a value to write as JSON holds a number JSON cannot hold. */
   numberNotFinite: 'JSON numbers are finite, not {value}',
   /** Said when a basis has no parts, or too many. */
@@ -315,6 +330,45 @@ function decodedValue(value) {
 function decoded$1(value) {
   return decodedValue(value)
 }
+// src/extractor/constants.ts
+/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
+const MILLI_PER_TOKEN = 1e3
+/**
+ * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
+ * one as an escape the runner's reader refuses.
+ */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
+/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
+const A_COMMAND = 'A command'
+/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
+const MAX_SUMMARY_CHARS = 1e3
+/**
+ * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
+ * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
+ * password.
+ */
+const WHITE_SPACE = /\p{White_Space}/u
+/** A kibibyte, for sizes said to people. */
+const KIBIBYTE = 1024
+/** A mebibyte, for sizes said to people. */
+const MEBIBYTE = KIBIBYTE * KIBIBYTE
+/**
+ * How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
+ * inside the 4,096 characters of an extractor's stderr that the runner shows.
+ */
+const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
+/** The most bytes `request.readText()` reads, and `request.readBytes()` by default: 32 MiB, as every SDK reads. */
+const MAX_READ_BYTES = 32 * MEBIBYTE
+/** How much of a file a read takes at a time past what its size said, when it grew since. */
+const READ_CHUNK_BYTES = 64 * KIBIBYTE
+/** Milliseconds in a second, to say a wait in seconds. */
+const MILLISECONDS_PER_SECOND = 1e3
+/** How long a read from Git objects waits for the reader's answer before it gives up on the reader. */
+const READER_WAIT_MS = 6e4
+/** macOS's `O_NOFOLLOW_ANY` (macOS 11 and later): `open` refuses a symbolic link at any component of the path. */
+const O_NOFOLLOW_ANY = 536870912
+/** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
+const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
 // src/extractor/scope-glob-token.ts
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
 var Unparsed = class extends Error {}
@@ -410,6 +464,18 @@ function star(parser) {
   else push({kind: suffix ? 'recursiveSuffix' : 'recursiveZeroOrMore'})
 }
 // src/extractor/scope-glob-parse.ts
+/**
+ * Closes `group` inside `parent`: one whose branches write something nests a level deeper than its deepest, and
+ * past `MAX_ALTERNATES_DEPTH` the runner's matcher doesn't compile the glob.
+ */
+function close(group, parent) {
+  if (!group.writes) return
+  if (group.inner >= 124) throw new Unparsed()
+  if (parent) {
+    parent.inner = Math.max(parent.inner, group.inner + 1)
+    parent.writes = true
+  }
+}
 /** `glob`'s tokens, as globset parses them. */
 function parse(glob) {
   const characters = Array.from(glob)
@@ -418,6 +484,7 @@ function parse(glob) {
   let current
   const branches = [[]]
   const alternates = []
+  const groups = []
   const bump = () => {
     previous = current
     current = characters[index++]
@@ -433,16 +500,24 @@ function parse(glob) {
     branch,
     depth: () => branches.length,
   }
-  for (let character = bump(); character !== void 0; character = bump())
+  for (let character = bump(); character !== void 0; character = bump()) {
+    const group = groups.at(-1)
+    if (group && !'{},'.includes(character)) group.writes = true
     if (character === '?') push({kind: 'any'})
     else if (character === '*') star(parser)
     else if (character === '[') push(characterClass(bump, peek))
     else if (character === '{') {
       alternates.push(branches.length)
       branches.push([])
+      groups.push({
+        inner: 0,
+        writes: false,
+      })
     } else if (character === '}') {
       const start = alternates.pop()
-      if (start === void 0) throw new Unparsed()
+      const closed = groups.pop()
+      if (start === void 0 || closed === void 0) throw new Unparsed()
+      close(closed, groups.at(-1))
       push({
         kind: 'alternates',
         branches: branches.splice(start),
@@ -460,48 +535,10 @@ function parse(glob) {
         kind: 'literal',
         character,
       })
+  }
   if (branches.length > 1) throw new Unparsed()
   return last(branches)
 }
-// src/extractor/constants.ts
-/** Token estimates' costs are thousandths of a token, and their ranges per mille of the estimate. */
-const MILLI_PER_TOKEN = 1e3
-/**
- * A UTF-16 surrogate that isn't half of a pair: in a `u` pattern a pair is one character outside this range. JSON writes
- * one as an escape the runner's reader refuses.
- */
-const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
-/** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
-const A_COMMAND = 'A command'
-/** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
-const MAX_SUMMARY_CHARS = 1e3
-/**
- * Unicode's White_Space characters, where a summary may be cut: what ends a URL in running text for the runner's
- * credential redaction (Rust's `char::is_whitespace`). JavaScript's `\s` also takes U+FEFF, which can be inside a URL's
- * password.
- */
-const WHITE_SPACE = /\p{White_Space}/u
-/** A kibibyte, for sizes said to people. */
-const KIBIBYTE = 1024
-/** A mebibyte, for sizes said to people. */
-const MEBIBYTE = KIBIBYTE * KIBIBYTE
-/**
- * How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
- * inside the 4,096 characters of an extractor's stderr that the runner shows.
- */
-const SHOWN_TOOL_BYTES = 3 * KIBIBYTE
-/** The most bytes `request.readText()` reads, and `request.readBytes()` by default: 32 MiB, as every SDK reads. */
-const MAX_READ_BYTES = 32 * MEBIBYTE
-/** How much of a file a read takes at a time past what its size said, when it grew since. */
-const READ_CHUNK_BYTES = 64 * KIBIBYTE
-/** Milliseconds in a second, to say a wait in seconds. */
-const MILLISECONDS_PER_SECOND = 1e3
-/** How long a read from Git objects waits for the reader's answer before it gives up on the reader. */
-const READER_WAIT_MS = 6e4
-/** macOS's `O_NOFOLLOW_ANY` (macOS 11 and later): `open` refuses a symbolic link at any component of the path. */
-const O_NOFOLLOW_ANY = 536870912
-/** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
-const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
 // src/extractor/scope-glob-nfa.ts
 /** The byte `/`. */
 const SEPARATOR$1 = '/'.charCodeAt(0)
@@ -1913,13 +1950,29 @@ function readBeneath(root, normalized, given, limit) {
 // src/extractor/objects-reader.ts
 /** The file Git reads as an empty configuration on this platform. */
 const noConfiguration = () => (process.platform === 'win32' ? 'NUL' : '/dev/null')
+/** The variable a Projections bridge sets to the absolute path of the Git it found outside the examined repository. */
+const GIT_VARIABLE = 'PROJECTIONS_GIT'
+/** What a step that needs Git fails with when the bridge found none. */
+const GIT_NEEDED = 'git is needed on PATH, outside the repository: install Git'
 /**
- * Git's arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
+ * The Git to start: the one `PROJECTIONS_GIT` names when it is set, as the runner sets it for a built-in, so no lookup by
+ * name (Windows' searches the working directory first) chooses it; else `git` on `PATH`. When it is `-`, the runner
+ * found no Git outside the repository, and this throws rather than run one by name.
+ */
+function gitProgram() {
+  const named = process.env[GIT_VARIABLE]
+  if (named === '-') throw new Error(GIT_NEEDED)
+  else if (named === void 0 || named === '') return 'git'
+  else return named
+}
+/**
+ * The Git to start ({@link gitProgram}), and its arguments and environment for the Git directory `directory`, configured as the runner configures it: no system
  * or global configuration, hooks, pager, filesystem monitor, replacement objects, optional locks, prompts or fetching of
  * missing objects.
  */
 function git(directory, args) {
   return {
+    program: gitProgram(),
     argv: ['--git-dir', directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...args],
     env: {
       ...process.env,
@@ -1940,7 +1993,7 @@ function git(directory, args) {
 const READER = String.raw`
 const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
-const {argv, env, signal, port, tree} = workerData
+const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
 // However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
 process.on('exit', () => {
@@ -2022,7 +2075,7 @@ const end = why => {
 parentPort.on('message', request => {
   if (stopped) return answer({error: stopped})
   if (!batch) {
-    batch = spawn('git', argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
+    batch = spawn(program, argv, {env, stdio: ['pipe', 'pipe', 'ignore']})
     batch.on('error', () => end('Could not start git, which reading the revision needs'))
     batch.on('exit', code => end('git exited with exit code ' + code))
     batch.stdin.on('error', () => {})
@@ -2072,11 +2125,12 @@ var Batch = class {
   constructor(directory, tree) {
     const signal = new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT)
     const {port1, port2} = new MessageChannel()
-    const {argv, env} = git(directory, ['cat-file', '--batch'])
+    const {program, argv, env} = git(directory, ['cat-file', '--batch'])
     this.#worker = new Worker(READER, {
       eval: true,
       execArgv: [],
       workerData: {
+        program,
         argv,
         env,
         signal,
@@ -2178,10 +2232,10 @@ var GitObjects = class {
   }
   /** Each file of the tree, by its repository-relative path. */
   #listed() {
-    const {argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
+    const {program, argv, env} = git(this.directory, ['ls-tree', '-r', '-z', '--full-tree', this.tree])
     let listing
     try {
-      listing = execFileSync('git', argv, {
+      listing = execFileSync(program, argv, {
         env,
         maxBuffer: MAX_GIT_LISTING_BYTES,
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -2260,7 +2314,7 @@ function walk(directory, prefix = '') {
 }
 /** What Git lists in the checkout directory `directory`, relative to it: tracked files and untracked ones it doesn't ignore. */
 function listed(directory) {
-  return execFileSync('git', ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
+  return execFileSync(gitProgram(), ['-c', 'core.fsmonitor=false', 'ls-files', '-z', '--cached', '--others', '--exclude-standard'], {
     cwd: directory,
     encoding: 'utf8',
     maxBuffer: MAX_GIT_LISTING_BYTES,
@@ -4676,7 +4730,7 @@ async function generations(request) {
       if (!line.trim()) continue
       try {
         const entry = JSON.parse(line)
-        if (typeof entry.path === 'string' && typeof entry.basis === 'string' && 'value' in entry)
+        if (typeof entry.path === 'string' && typeof entry.basis === 'string' && entry.value !== void 0)
           values.set(key(entry.path, entry.basis), decoded$1(entry.value))
       } catch {}
     }

@@ -294,3 +294,35 @@ def release(context):
         .unwrap();
     assert_eq!(release["data"]["version"], "2.0.0");
 }
+
+#[test]
+fn a_script_can_t_make_a_dependency_a_member_or_a_replacement_the_original() {
+    let failed = first(
+        r#"load("@projections/workspace", "workspace")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return workspace.defaults(options).after(workspace.GRAPH, stage("acme/member", member))
+
+def member(context):
+    context.value(context.entities(kind = "external-package")[0]["id"], "workspaceMember", True)
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"workspaceMember\" is a value"), "{}", failed.message);
+    let failed = first(
+        r#"load("@projections/workspace", "workspace")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return workspace.defaults(options).after(workspace.GRAPH, stage("acme/replace", replace))
+
+def replace(context):
+    package = context.entities(kind = "external-package")[0]
+    context.remove(package["id"])
+    context.add({"id": "acme:fork", "kind": "external-package", "label": "fork", "previousIds": [package["id"]]})
+"#,
+    );
+    assert_eq!(failed.line, Some(10), "{}", failed.message);
+    assert!(failed.message.contains("no previous ID"), "{}", failed.message);
+}

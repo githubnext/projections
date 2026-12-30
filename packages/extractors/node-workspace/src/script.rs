@@ -45,7 +45,7 @@ const RULES: GraphRules = GraphRules {
     drawn_by: STAGE_GRAPH,
     drawn_from: "the lockfile",
     // What the graph stage draws from the lockfile, even where it draws none (an unpinned dependency).
-    drawn_values: &["version"],
+    drawn_values: &["version", "workspaceMember"],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

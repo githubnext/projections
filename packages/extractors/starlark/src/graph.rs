@@ -49,6 +49,10 @@ pub struct DrawnValues(Rc<RefCell<Recorded>>);
 struct Recorded {
     /// The names the built-in wrote in each entity's `data`, by the entity's ID.
     drawn: BTreeMap<String, BTreeSet<String>>,
+    /// The kind of each entity the built-in drew, by its ID.
+    kinds: BTreeMap<String, String>,
+    /// The names the built-in wrote on any entity of a kind, by the kind.
+    by_kind: BTreeMap<String, BTreeSet<String>>,
     /// The values scripts set, as (entity ID, name).
     set: BTreeSet<(String, String)>,
     /// The entities scripts added, by ID.
@@ -60,14 +64,24 @@ impl DrawnValues {
     /// and on the entities they added.
     pub fn record(&self, entities: &[Json]) {
         let mut recorded = self.0.borrow_mut();
-        let Recorded { drawn, set, added } = &mut *recorded;
+        let Recorded {
+            drawn,
+            kinds,
+            by_kind,
+            set,
+            added,
+        } = &mut *recorded;
         for entity in entities {
             let Some(id) = entity["id"].as_str().filter(|id| !added.contains(*id)) else {
                 continue;
             };
             let names = entity["data"].as_object().into_iter().flat_map(|data| data.keys());
             let own = |name: &&String| !set.contains(&(id.to_owned(), (*name).clone()));
-            drawn.entry(id.to_owned()).or_default().extend(names.filter(own).cloned());
+            let names: Vec<String> = names.filter(own).cloned().collect();
+            let kind = entity["kind"].as_str().unwrap_or_default().to_owned();
+            by_kind.entry(kind.clone()).or_default().extend(names.iter().cloned());
+            kinds.insert(id.to_owned(), kind);
+            drawn.entry(id.to_owned()).or_default().extend(names);
         }
     }
 
@@ -76,9 +90,21 @@ impl DrawnValues {
         self.0.borrow().drawn.contains_key(id)
     }
 
-    /// Whether the built-in wrote the value `name` on the entity `id`.
+    /// Whether the value `name` of the entity `id` is the built-in's: it wrote it there, or on another entity of that
+    /// kind it drew. A name a script set there stays the script's.
     fn holds(&self, id: &str, name: &str) -> bool {
-        self.0.borrow().drawn.get(id).is_some_and(|names| names.contains(name))
+        let recorded = self.0.borrow();
+        if recorded.set.contains(&(id.to_owned(), name.to_owned())) || recorded.added.contains(id) {
+            return false;
+        }
+        let kind_has = || {
+            recorded
+                .kinds
+                .get(id)
+                .and_then(|kind| recorded.by_kind.get(kind))
+                .is_some_and(|names| names.contains(name))
+        };
+        recorded.drawn.get(id).is_some_and(|names| names.contains(name)) || kind_has()
     }
 
     /// That a script set the value `name` on the entity `id`.
@@ -339,6 +365,19 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(previous) = fields
+            .get("previousIds")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            .find(|previous| host.recorded.is_some_and(|recorded| recorded.drew(previous)))
+        {
+            bail!(
+                "{previous:?} is a {} {} drew, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
+                host.rules.noun,
+                host.rules.drawn_by
+            );
         } else if host.recorded.is_some_and(|recorded| recorded.drew(&id)) {
             bail!(
                 "{id:?} is a {} {} drew, though removed: give what the script adds a prefix of its own, such as \"team:\"",
@@ -421,4 +460,26 @@ fn context_methods(builder: &mut MethodsBuilder) {
 fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
     let runtime = host(eval)?.runtime;
     Ok(runtime.evidence(eval))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_drawn_on_one_entity_of_a_kind_is_the_built_in_s_on_all_of_that_kind() {
+        let recorded = DrawnValues::default();
+        recorded.record(&[
+            json!({"id": "a", "kind": "package", "data": {"version": "1.0.0", "transitive": true}}),
+            json!({"id": "b", "kind": "package", "data": {"version": "2.0.0"}}),
+            json!({"id": "p", "kind": "project", "data": {}}),
+        ]);
+        assert!(recorded.holds("b", "transitive"));
+        assert!(!recorded.holds("p", "transitive"));
+        assert!(!recorded.holds("b", "owner"));
+        assert!(recorded.drew("a") && !recorded.drew("team:x"));
+        // What a script sets is its own, even a name the built-in writes elsewhere.
+        recorded.set_by_script("p", "owner");
+        assert!(!recorded.holds("p", "owner"));
+    }
 }

@@ -40,7 +40,7 @@ fn unmet(
     path: Option<&str>,
     version: impl Fn(&Path, Option<&str>) -> Option<u32>,
 ) -> Option<String> {
-    if definition["extractor"] != EXTRACTOR || !starts_java(definition, files) {
+    if crate::extractors::builtin(definition) != Some(EXTRACTOR) || !starts_java(definition, files) {
         return None;
     }
     let directories: Vec<PathBuf> = [root, project].iter().map(|directory| directory.to_path_buf()).collect();

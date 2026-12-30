@@ -2,6 +2,7 @@
 // crash's, so a failed run says where, not only how its output ended.
 import {readdirSync} from 'node:fs'
 import {join} from 'node:path'
+import {crashBacktraceLines, crashContextLines} from '../constants.ts'
 import {msbuildProblem} from './msbuild-problems.ts'
 import type {Problem} from './problems.ts'
 
@@ -67,6 +68,29 @@ export function crashProblem(line: string, root: string, directory: string): Pro
     return {file: path, line: Number(frame[3]), message: `crashed in ${frame[1]}`}
   }
   return undefined
+}
+
+/**
+ * The backtrace of the first crash Swift's backtracer reported in `output`, for a failed run to show whole: the
+ * {@link crashContextLines} lines before it, which say what was running, then the crash's reason and the crashed
+ * thread's frames, up to its registers and at most {@link crashBacktraceLines} lines. A crash outside the package's
+ * sources (in Foundation, the runtime or SwiftPM) names no frame {@link crashProblem} keeps, so without this its
+ * reason alone says nothing of where. Undefined when nothing crashed.
+ */
+export function crashBacktrace(output: string): string[] | undefined {
+  const lines = output.split('\n').map(line => line.trimEnd())
+  const crashed = lines.findIndex(line => line.includes('Program crashed: '))
+  if (crashed < 0) return undefined
+  const before = lines
+    .slice(0, crashed)
+    .filter(line => line.trim())
+    .slice(-crashContextLines)
+  const after: string[] = []
+  for (const line of lines.slice(crashed)) {
+    if (/^\s*(?:Registers|Images\b)/u.test(line) || after.length === crashBacktraceLines) break
+    if (line.trim()) after.push(line)
+  }
+  return [...before, ...after]
 }
 
 /** A line MSBuild ({@link msbuildProblem}) or Swift ({@link swiftProblem}, {@link crashProblem}) wrote that names a problem and where. */

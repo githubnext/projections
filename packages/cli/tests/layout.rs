@@ -594,6 +594,7 @@ fn a_catalog_that_does_not_fit_its_definition_makes_it_invalid() {
         ),
         ("fr.json", r#"{"/presentation/noun": "fichiers"}"#, "is a noun"),
         ("french.json", "{}", "isn't named after a BCP 47 locale tag"),
+        ("iw.json", "{}", "use he.json"),
     ] {
         let repo = translated(&[(name, text)]);
         let (list, _) = listed(repo.path());
@@ -622,6 +623,30 @@ fn a_catalog_that_is_not_utf_8_makes_its_definition_invalid() {
     let (id, said) = only_invalid(&list);
     assert_eq!(id, "map");
     assert!(said.contains("isn't UTF-8 text"), "{said}");
+}
+
+#[test]
+fn a_catalog_git_skips_is_refused_as_a_symlink_on_windows_is() {
+    // A gitlink is a special entry Git lists but nothing materializes, on every platform, as a symlink is on Windows.
+    let repo = translated(&[]);
+    let root = repo.path();
+    let head = String::from_utf8(
+        std::process::Command::new("git")
+            .args(["rev-parse", "HEAD"])
+            .current_dir(root)
+            .output()
+            .unwrap()
+            .stdout,
+    )
+    .unwrap();
+    // Checked out, a submodule is a directory.
+    fs::create_dir_all(root.join(".github/projections/map/messages/fr.json")).unwrap();
+    let entry = format!("160000,{},.github/projections/map/messages/fr.json", head.trim());
+    git(root, &["update-index", "--add", "--cacheinfo", &entry]);
+    let (list, _) = listed(root);
+    let (id, said) = only_invalid(&list);
+    assert_eq!(id, "map");
+    assert!(said.contains("not a symlink or another special entry"), "{said}");
 }
 
 #[cfg(unix)]

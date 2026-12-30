@@ -81,14 +81,12 @@ pub struct Program {
 /// repository, the one of the Git the SDK runs by name first ([`programs::confine`]).
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
-    // The program lists the revision's files as this context does, whoever made the request.
+    // The program lists the revision's files as this context does, whoever made the request. It and Python's version
+    // probe run in the run's own directory, never the repository's, as the PHP built-ins' do: what Python or a version
+    // manager's shim finds from where it starts is never the repository's. The program finds an `inputs.python`
+    // without its working directory: by its absolute path, or a bare name on `PATH`'s absolute directories.
     let scratch = Scratch::temporary("python")?;
-    // The project's directory, where a relative `inputs.python` is found from, unless the revision has none on disk (a
-    // nested project before it was added, or one read from Git objects): then the run's own, so Python still starts.
-    let directory = cx
-        .directory()
-        .filter(|directory| directory.is_dir())
-        .map_or_else(|| scratch.0.clone(), Path::to_path_buf);
+    let directory = scratch.0.clone();
     // The SDK runs Git by name to read a commit from Git objects, and a version manager's shim its own tools: the probe
     // and the program search only `PATH`'s absolute directories outside the repository, Git's first.
     // Python itself is found on the extractor's own `PATH`, in its order.

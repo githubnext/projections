@@ -498,6 +498,42 @@ fn a_ruby_and_git_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
     assert_eq!(ruby.parent(), Some(checkout.join("bin").as_path()));
 }
 
+// The runner starts an extractor in the examined repository's checkout, which a request read from Git objects may not
+// name. This test runs in this repository's checkout, the crate's directory, examining another: a `ruby` and a `git`
+// planted in this checkout, first on PATH, are passed over because the process runs inside it, as the bridge's
+// `repository_directories` adds the checkout of the working directory.
+#[cfg(unix)]
+#[test]
+fn a_ruby_and_git_in_the_checkout_the_process_runs_in_are_passed_over() {
+    if !ruby_here() {
+        return;
+    }
+    let planted = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/ruby-support-working-directory")
+        .join(std::process::id().to_string())
+        .join("bin");
+    let _ = fs::remove_dir_all(&planted);
+    fs::create_dir_all(&planted).unwrap();
+    let planted = fs::canonicalize(&planted).unwrap();
+    let marker = planted.join("ran");
+    script(&planted.join(LAUNCHER), &format!("echo ran > '{}'\nexit 1", marker.display()));
+    script(&planted.join(programs::GIT), &format!("echo ran > '{}'\nexit 1", marker.display()));
+    let mut entries = vec![planted.clone()];
+    entries.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    let path = std::env::join_paths(entries).unwrap().into_string().unwrap();
+    // A repository elsewhere: nothing in the request names this checkout.
+    let installed = Installed::new("working-directory", "");
+    let cx = installed.context(vec![], echo(), &[("PATH", &path)]);
+    let (environment, _) = confined(&cx).unwrap();
+    let searched: Vec<PathBuf> = std::env::split_paths(&environment["PATH"]).collect();
+    assert!(!searched.contains(&planted), "{searched:?}");
+    assert!(environment[programs::GIT_VARIABLE] != planted.join(programs::GIT).to_string_lossy());
+    let ruby = found_ruby(&cx, &installed.root).unwrap();
+    assert_ne!(ruby.parent(), Some(planted.as_path()));
+    assert!(!marker.exists(), "a planted program ran");
+    let _ = fs::remove_dir_all(planted.parent().unwrap());
+}
+
 #[test]
 fn a_program_loads_nothing_the_repository_holds_even_when_granted() {
     if !ruby_here() {

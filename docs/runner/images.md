@@ -104,10 +104,13 @@ using a lightweight built-in client. It looks for a browser in this order:
 `--browser PATH`, the `PROJECTIONS_BROWSER` environment variable, the first
 match on `PATH` among `google-chrome`, `google-chrome-stable`, `chromium`,
 `chromium-browser`, `microsoft-edge`, `msedge` (plus `chrome.exe` and
-`msedge.exe` on Windows), and finally standard install paths
-(`/Applications/*.app` on macOS, Program Files and local AppData on Windows,
-`/opt/google/chrome` on Linux). If none is found, the command fails and mentions
-`--browser`. GitHub-hosted runners include Chrome out of the box.
+`msedge.exe` on Windows), found as the runner finds a program without `--trust`
+([program search](program-search.md)): only in absolute directories, never in
+the checkout the command runs in or another checkout of its repository, and
+finally standard install paths (`/Applications/*.app` on macOS, Program Files
+and local AppData on Windows, `/opt/google/chrome` on Linux). If none is found,
+the command fails and mentions `--browser`. GitHub-hosted runners include Chrome
+out of the box.
 
 **Running as root.** The browser keeps its sandbox unless you turn it off, and
 Chrome refuses to launch as root (such as inside a container) with its sandbox

@@ -114,6 +114,29 @@ pub fn definition_files_on_disk(root: &Path, directory: &str) -> Vec<(PathBuf, L
     found.into_iter().map(|(layout, path)| (path, layout)).collect()
 }
 
+/// A folder definition's catalogs' directory (`directory`) and each `.json`
+/// file directly in it, on disk: what the working tree's watcher fingerprints,
+/// so editing, adding or removing a catalog is a change to its definition. Links are never followed, as the catalog reader
+/// refuses them: a linked directory gives nothing, and a linked file isn't
+/// listed (its replacing a catalog still changes the list).
+pub fn catalog_files_on_disk(directory: &Path) -> Vec<PathBuf> {
+    let is_directory = std::fs::symlink_metadata(directory).is_ok_and(|metadata| metadata.file_type().is_dir());
+    if !is_directory {
+        return Vec::new();
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(directory)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+        .map(|entry| entry.path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "json"))
+        .collect();
+    files.sort();
+    files.insert(0, directory.to_path_buf());
+    files
+}
+
 /// Projection `id`'s definition file in `directory` in the folder layout.
 pub fn folder_definition(directory: &str, id: &str) -> String {
     format!("{directory}/{id}/{DEFINITION}")

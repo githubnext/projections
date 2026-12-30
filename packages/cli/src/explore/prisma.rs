@@ -178,7 +178,9 @@ fn uninstalled_prisma(project: &Path, folder: &str) -> Option<Value> {
 fn uncommitted_contract(files: &[String], schemas: &[String]) -> Option<Value> {
     let beside = |schema: &String| {
         let folder = directory(schema);
-        let stem = schema.rsplit('/').next().unwrap_or(schema).trim_end_matches(".prisma");
+        // Its last extension alone, as `contractBeside` drops it: `report.prisma.prisma`'s is `report.prisma.json`.
+        let name = schema.rsplit('/').next().unwrap_or(schema);
+        let stem = name.rsplit_once('.').map_or(name, |(stem, _)| stem);
         let at = |name: &str| {
             if folder.is_empty() {
                 name.to_owned()

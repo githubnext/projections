@@ -2010,11 +2010,13 @@ fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize
     } else {
         file("compared.light.png")
     };
+    // What the CLI said, when it wrote no image: why it didn't.
+    let image = fs::read(&first).unwrap_or_else(|error| panic!("no image at {first} ({error}): {notes}"));
     // Keeps the image for a person to look at, as a pull request showing the fix does.
     if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
         fs::copy(&first, kept).unwrap();
     }
-    let (width, height, channels, data) = pixels(&fs::read(&first).unwrap());
+    let (width, height, channels, data) = pixels(&image);
     (width, height, channels, data, notes, drawn.status)
 }
 

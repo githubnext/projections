@@ -483,6 +483,15 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(!requires_trust(
         &json!({"extractor": "kubernetes-resources", "inputs": {"paths": ["deploy/*.yaml"]}})
     ));
+    // A script may read another workspace, so the doctor doesn't judge the lockfile the inputs name.
+    let read = |path: &str| match path {
+        "package.json" => Some(r#"{"name": "app", "packageManager": "bun@1.2.0"}"#.to_owned()),
+        "bun.lock" => Some(r#"{"lockfileVersion": 4}"#.to_owned()),
+        _ => None,
+    };
+    assert!(unsupported_lockfile(&json!({"extractor": "workspace-dependencies"}), &read).is_some());
+    let scripted = json!({"extractor": {"builtin": "workspace-dependencies", "script": "deps.star"}});
+    assert_eq!(unsupported_lockfile(&scripted, &read), None);
 }
 
 #[test]

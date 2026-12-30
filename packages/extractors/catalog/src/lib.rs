@@ -555,9 +555,11 @@ pub fn per_file_input(id: &str) -> Option<&'static str> {
 
 /// Why the lockfile `definition` reads can't be read because of its version (a newer `bun.lock` than
 /// `workspace-dependencies` reads, say), as extracting would fail with it; `read` reads a file relative to the project.
-/// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors.
+/// `projections doctor` and `explore` say it before the extractor runs. `None` for other extractors, and for a
+/// scripted definition.
 pub fn unsupported_lockfile(definition: &Value, read: &dyn Fn(&str) -> Option<String>) -> Option<String> {
-    if builtin(definition) != Some(projections_extractor_workspace_dependencies::ID) {
+    // A script may read another workspace than the inputs name, so only its extraction says which lockfile it reads.
+    if builtin(definition) != Some(projections_extractor_workspace_dependencies::ID) || scripted_definition(definition) {
         return None;
     }
     projections_extractor_workspace_dependencies::unsupported_lockfile(definition, read)

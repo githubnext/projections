@@ -334,11 +334,14 @@ The lockfile readers offer the same, each as its own module, with the stage
 names and a factory for each stage that takes its inputs as named arguments,
 checked as the definition's are:
 
-| Built-in                | Module                  | Stages                           | Factories                                                       |
-| ----------------------- | ----------------------- | -------------------------------- | --------------------------------------------------------------- |
-| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`         | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`   |
-| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH` | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()` |
-| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`  | `projects(root = None)`, `lockfile()`, `graph()`                |
+| Built-in                | Module                  | Stages                              | Factories                                                                             |
+| ----------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`            | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`                         |
+| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH`    | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()`                       |
+| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None)`, `lockfile()`, `graph()`                                      |
+| `cargo-dependencies`    | `@projections/cargo`    | `METADATA`, `PACKAGES`, `GRAPH`     | `metadata(path = None, manifest = None, cargo = None)`, `packages()`, `graph()`       |
+| `go-dependencies`       | `@projections/go`       | `MANIFEST`, `REQUIREMENTS`, `GRAPH` | `manifest(module = None)`, `requirements()`, `graph()`                                |
+| `python-dependencies`   | `@projections/python`   | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None, manager = None, requirements = None)`, `lockfile()`, `graph()` |
 
 A team's stage goes after the graph stage, and its context is the graph context
 those built-ins share. Before the graph stage, the context fails.

@@ -46,8 +46,9 @@ links:
   pointer to text the definition doesn't have, or a catalog that doesn't fit its
   schema, makes the definition invalid. Hosts get the catalogs as data, recorded
   with each extraction, never by reading the files themselves.
-- Catalogs stay outside `provenance.definitionDigest`: changing a translation
-  never keeps two extractions from being compared.
+- Catalogs stay outside `provenance.definitionDigest`, even when an extractor's
+  declared sources include the definition's folder: changing a translation never
+  keeps two extractions from being compared.
 
 This settles where a definition keeps its catalogs, which 0099 left to step 3 of
 the proposal; everything in 0099 stands.

@@ -1,0 +1,113 @@
+# The test-runner model
+
+Status: **adopted** for 0.17, rolling out in a series of pull requests. The
+settled decisions it changes are restated in the decision-records reset, not
+here.
+
+Projections runs a repository's projections as a test runner runs its tests:
+whether to run them at all is the host's choice. Every program Projections
+starts goes through one place in each language, so a run can say what it
+started. That record is for auditing; it isn't a guarantee.
+
+## Why
+
+Projections has always been a test runner at heart
+([0016](../../.decisions/0016-like-a-test-runner.md)): the most definitive
+answers come from a project's own tools and code. Until now, though, it also
+offered an untrusted mode. Without `--trust`, it promised to read the repository
+as data and run nothing the repository supplies, with `--trust` turning on
+custom extractors, toolchain-based built-ins, custom renderers and scripts.
+
+That promise is the part we're dropping, for three reasons:
+
+- **It can't be kept with confidence.** Projections starts real programs even
+  for built-ins that only read files: an ecosystem's runtime, Git, a browser.
+  What a program does, and what it reads before it does it, depends on the
+  machine it runs on, not on Projections
+  ([0098](../../.decisions/0098-programs-need-trust-per-input.md) says as much
+  about the programs it already gates). A boundary that depends on every runtime
+  and tool behaving as we expect, in 10 SDK languages, is not one we can stand
+  behind.
+- **Most real use needs the flag anyway.** Custom extractors and renderers,
+  which `init` leads with, always needed `--trust`, and so did more than a third
+  of the built-ins for some of their inputs. Most of this repository's own
+  projections need it. A switch that most people turn on to get anything useful
+  isn't a safety feature, just a hurdle.
+- **The hosts already decide.** No test runner has a trust flag: you decide
+  whether to run a repository's tests. The places Projections runs have the same
+  decision built in: VS Code's Workspace Trust, the Copilot app's repository
+  trust, and a CI workflow's permissions for pull requests.
+
+## What changes
+
+| Where                                 | Before                                                 | With the test-runner model                                                                                                                                                                                                                                 |
+| ------------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CLI                                   | Repository code ran only with `--trust`                | Runs a repository's projections. `--trust` is accepted and ignored, then removed ([`.deprecations.yaml`](../../.deprecations.yaml)).                                                                                                                       |
+| `list` / `explore` JSON               | `requiresTrust`, `rendererRequiresTrust`               | Always `false`, deprecated, then removed. `TRUST_REQUIRED` only from `pr`.                                                                                                                                                                                 |
+| Custom renderers and Starlark scripts | Only with `--trust`                                    | Always. A renderer still runs in its sandboxed frame.                                                                                                                                                                                                      |
+| Extractor SDKs                        | `require_trust`, `trusted`, per-input `requires_trust` | Deprecated. `programs(inputs)` stays: `doctor` lists what a projection's inputs will start.                                                                                                                                                                |
+| GitHub Action                         | `trust` input                                          | Deprecated and ignored. Run Projections on pull requests as you run their tests: on `pull_request`, with read-only `permissions`, no secrets and `persist-credentials: false`. The Action won't project a pull request's code under `pull_request_target`. |
+| VS Code                               | Restricted Mode ran built-ins without trust            | Restricted Mode runs no extraction. It still opens artifacts, and offers to trust the workspace.                                                                                                                                                           |
+| Copilot canvas, `mcp`                 | Without `--trust` unless relaunched with it            | Follow the host's own trust: the Copilot app's repository trust, or the agent's approvals.                                                                                                                                                                 |
+| `projections pr`                      | Never trusted                                          | Unchanged for now. Its behaviour under this model is still open.                                                                                                                                                                                           |
+
+What stays exactly as it is:
+
+- **The renderer sandbox.** A renderer runs in a sandboxed frame with a content
+  security policy and no network, whoever wrote it
+  ([renderer trust](renderer-trust.md)). The browser's boundary is one we can
+  rely on.
+- **The network gate.** Trust was never network permission
+  ([0040](../../.decisions/0040-no-surprise-network-use.md)): every network
+  access is still named, announced and switched off by `--offline`.
+- **A comparison's definition.** A comparison still uses the base revision's
+  definition, so a pull request can't rewrite how its own diff is explained.
+- **Hosted views never extract**
+  ([0001](../../.decisions/0001-extraction-on-owners-compute.md)), and a CI job
+  projects only the commit it checked out
+  ([0003](../../.decisions/0003-ci-job-projects-own-commit.md)).
+
+## Knowing what ran
+
+Running code is special even when we can't promise anything about it, so
+Projections is built to know when it does it:
+
+- **One chokepoint per language.** The CLI starts every process through its
+  runner, and each extractor SDK starts every program through its tool API
+  (`Context::tool` in Rust, and the equivalent in each SDK). Nothing in
+  Projections' own code starts a process any other way.
+- **A record of each start.** For each program started, the record keeps the
+  program as it was resolved, why it was started, the directory it ran in and
+  how it ended. An SDK reports its starts with its result, and the runner merges
+  them with its own. `--verbose` prints them, and the run's log keeps them.
+- **A lint keeps it that way.** Clippy's `disallowed-methods` and
+  `check:processes`, modelled on [`check:network`](network-inventory.md), flag a
+  process start outside the chokepoint in any language Projections ships.
+
+This is a record, not a sandbox. An extractor you write can start processes
+however it likes, and the programs it starts can start others. The record says
+what Projections' own code started and why, which is what you need to audit a
+run, and it claims nothing more.
+
+## Migration
+
+Everything removed is deprecated first, with its entry in
+[`.deprecations.yaml`](../../.deprecations.yaml) (deprecated in 0.17.0, removed
+in 0.19.0):
+
+- the `--trust` flag on every command;
+- the Action's `trust` input;
+- `requiresTrust` and `rendererRequiresTrust` in the `list` and `explore`
+  documents (schema fields follow
+  [0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md));
+- each SDK's trust API.
+
+Workflows and scripts that pass `--trust` keep working, and print a note that
+it's no longer needed.
+
+## Open
+
+- **`projections pr`.** It reviews a pull request on your own machine without
+  running its code, and it keeps doing that until its behaviour under this model
+  is decided. Its untrusted mode stays in place until then, alongside everything
+  that serves it.

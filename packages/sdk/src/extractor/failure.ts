@@ -2,7 +2,7 @@
 // with `fail` says where others read it, only in the SDK's words (.decisions/0034-failure-summaries-are-the-sdks-words.md),
 // which report.ts writes as the failure report.
 import {toolFailure} from './child-process.ts'
-import {MAX_FAILURE_CAUSES} from './constants.ts'
+import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS} from './constants.ts'
 import {isError} from './errors.ts'
 import {say} from './messages.ts'
 import {shared, type Summaries} from './shared.ts'
@@ -23,7 +23,17 @@ import {
 
 /** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
 function led(purpose: string | undefined, summary: string): string {
-  return bounded(purpose === undefined ? summary : `${purpose} failed: ${summary}`)
+  return bounded(ledText(purpose, summary))
+}
+
+/** `summary` led by `purpose`, unbounded. */
+function ledText(purpose: string | undefined, summary: string): string {
+  return purpose === undefined ? summary : `${purpose} failed: ${summary}`
+}
+
+/** The words of a summary whose whole text is `text`: none when the summary had to be cut, which they'd no longer say. */
+function wordsFitting(text: string, words: FailureWords | undefined): FailureWords | undefined {
+  return Array.from(text).length > MAX_SUMMARY_CHARS ? undefined : words
 }
 
 /** The error types JavaScript itself defines, which a failure's summary may name. */
@@ -108,10 +118,8 @@ export function failureSaid(error: unknown, chosen: Summaries = shared.summaries
     if (tool !== undefined) {
       const purpose = toolWords(at)?.purpose
       if (chosen === 'messages') return {summary: led(purpose, [...said, tool.words].join(': '))}
-      return {
-        summary: led(purpose, [...stages, tool.words].join(': ')),
-        words: wordsOf([...purposeSaid(purpose), ...staged, tool.said]),
-      }
+      const text = ledText(purpose, [...stages, tool.words].join(': '))
+      return {summary: bounded(text), words: wordsFitting(text, wordsOf([...purposeSaid(purpose), ...staged, tool.said]))}
     }
     const stage = stageWords(at)
     const cause = causeOf(at)
@@ -127,8 +135,6 @@ export function failureSaid(error: unknown, chosen: Summaries = shared.summaries
   if (chosen === 'messages') return {summary: said.length ? bounded(said.join(': ')) : say('extractorFailed')}
   const failed = stages.pop() ?? say('extractorFailed')
   const last = stages.length < staged.length ? staged.pop() : sdkMessage(EXTRACTOR_FAILED)
-  return {
-    summary: bounded([...stages, type === undefined ? failed : `${failed} with ${type}`].join(': ')),
-    words: wordsOf([...staged, withType(last, type)]),
-  }
+  const text = [...stages, type === undefined ? failed : `${failed} with ${type}`].join(': ')
+  return {summary: bounded(text), words: wordsFitting(text, wordsOf([...staged, withType(last, type)]))}
 }

@@ -95,14 +95,14 @@ impl Lookup {
                 "{program} names a drive or a stream, which a tool never runs as without --trust: name the tool's .exe"
             )));
         }
-        if program.is_empty() || (self.trusted && (programs::has_directory(program) || (windows && program.contains(':')))) {
+        if program.is_empty() || (self.trusted && programs::runs_as_written(program, windows)) {
             return Ok(as_written());
         }
         // Only a missing `PATH` falls back; an empty one, as any empty entry, searches nothing.
         let path = programs::path_of(environment, windows)
             .or_else(|| fallback.map(std::ffi::OsStr::to_os_string))
             .unwrap_or_default();
-        if programs::has_directory(program) {
+        if programs::runs_as_written(program, windows) {
             // Without trust, a path is started only outside the repository, by the absolute path checked; a batch file's
             // own bare commands are never found there either.
             let excluded = self.excluded(cwd, here);

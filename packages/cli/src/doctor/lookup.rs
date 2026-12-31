@@ -43,11 +43,18 @@ pub(super) fn asked(command: &mut Command) -> Option<String> {
 /// without running it: a path from `directory`, or a name as a trusted run finds it on `PATH`, the checkout's own
 /// directories included ([`crate::runtime::trusted`]). Nothing runs, so a report needs no trust to say it.
 pub(super) fn find_trusted(directory: &Path, program: &str) -> Option<PathBuf> {
-    if program.contains('/') || program.contains('\\') {
+    find_trusted_on(directory, program, std::env::var_os("PATH").as_deref())
+}
+
+/// [`find_trusted`] on the search path `path`, if any. A name runs as written or is found on it as the SDK's tool runner
+/// decides ([`projections_extractor_sdk::programs::runs_as_written`]), so doctor checks what the extraction starts; a
+/// path is found without a search path, and a name isn't.
+fn find_trusted_on(directory: &Path, program: &str, path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
+    if projections_extractor_sdk::programs::runs_as_written(program, cfg!(windows)) {
         let path = directory.join(program);
         return path.is_file().then_some(path);
     }
-    crate::runtime::trusted(program, &std::env::var_os("PATH")?)
+    crate::runtime::trusted(program, path?)
 }
 
 /// A bare `name` on the search path `path` as a built-in extractor's own runtime starts it, never in the checkout at `root`: on Windows,
@@ -86,13 +93,14 @@ pub(super) fn executable(path: &Path) -> bool {
 }
 
 /// `program`, as a path from `root` or a name on `PATH`, where `accept` takes it, as a process the runner starts without
-/// `--trust` finds it, on every platform: never in the checkout, `root` or a relative directory. A path is only the
+/// `--trust` finds it, on every platform: never in the checkout, `root` or a relative directory. Whether it is a path or a
+/// name is as the SDK's tool runner decides ([`projections_extractor_sdk::programs::runs_as_written`]). A path is only the
 /// absolute one it names outside them ([`projections_extractor_sdk::programs::named_path`]), and a name is found by its
 /// absolute path; on Windows a bare one with its pinned extension order ([`crate::runtime::spawned`]). When it isn't
 /// found, why a path inside them is refused.
 fn search(root: &Path, checkout: &Path, program: &str, accept: fn(&Path) -> bool) -> Result<PathBuf, Option<String>> {
-    use projections_extractor_sdk::programs::{Refused, named_path};
-    if program.contains('/') || program.contains('\\') {
+    use projections_extractor_sdk::programs::{Refused, named_path, runs_as_written};
+    if runs_as_written(program, cfg!(windows)) {
         return match named_path(program, root, &[checkout, root]) {
             Ok(path) if accept(&path) => Ok(path),
             Err(Refused::Inside(reason)) => Err(Some(reason)),
@@ -107,6 +115,32 @@ fn search(root: &Path, checkout: &Path, program: &str, accept: fn(&Path) -> bool
 
 #[cfg(test)]
 mod tests {
+    /// A name with a `\\` is a path on Windows alone: elsewhere it's a file name the extraction finds on `PATH`, and so
+    /// does doctor.
+    #[cfg(unix)]
+    #[test]
+    fn a_name_is_a_path_or_found_on_path_as_the_extraction_decides() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (project, machine) = (scratch.path().join("project"), scratch.path().join("machine"));
+        std::fs::create_dir_all(project.join("sub")).unwrap();
+        std::fs::create_dir_all(&machine).unwrap();
+        for file in [machine.join("tool\\x"), project.join("sub").join("tool")] {
+            crate::test_support::write_executable(&file, "#!/bin/sh\n");
+        }
+        let path = Some(machine.as_os_str());
+        assert_eq!(super::find_trusted_on(&project, "tool\\x", path), Some(machine.join("tool\\x")));
+        assert_eq!(
+            super::find_trusted_on(&project, "sub/tool", path),
+            Some(project.join("sub").join("tool"))
+        );
+        // Without a search path, a path is still found, and a name isn't.
+        assert_eq!(
+            super::find_trusted_on(&project, "sub/tool", None),
+            Some(project.join("sub").join("tool"))
+        );
+        assert_eq!(super::find_trusted_on(&project, "tool\\x", None), None);
+    }
+
     #[cfg(windows)]
     #[test]
     fn a_built_in_programs_bare_name_is_found_only_as_the_exe_it_starts() {

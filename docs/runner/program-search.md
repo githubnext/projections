@@ -28,26 +28,31 @@ found, the failure says so, and that relative directories were skipped when
 interpreter is found the same way; `doctor` asks it, and `go` and `dotnet`, its
 version from a fresh directory of its own in the temporary directory, with a
 `PATH` without relative directories or the repository's, and never runs a batch
-file. For a command that runs under `--trust`, `doctor` reports the program that
-run would find, the repository's own included, but starts only one outside the
-repository: an interpreter in an activated `.venv` counts as found, unverified.
-A batch file runs through Rust's spawning, which escapes each argument for
-`cmd.exe`, with `NoDefaultCurrentDirectoryInExePath` set and relative
-directories (and without trust, the repository's) left off its `PATH`. Under
-`--trust`, an explicit path like `.venv/bin/python` runs as written. Without
-`--trust`, an explicit path runs only when the file it names, from the directory
-the command runs in, is outside the same directories: the examined repository
-with its Git directory and every checkout of it, the revision's workspace, the
-command's directory, the checkout each of those is in, and the directory
-Projections itself runs in with its checkout, when that is in a checkout. That
-holds as the path is named (its `.` and `..` steps taken from its text) and with
-its links resolved, and without regard to case on Windows. It then runs by that
-absolute path. A path inside them is refused, however it reaches there
-(relative, absolute, through `..` or through a link), with a failure that says
-it is inside the repository, and `doctor` reports it as missing for the same
-reason. The runner's own executable, which runs the built-in extractors, is the
-exception. Commands inside a container (`--isolation container`) always run as
-written.
+file. When no directory is left, a probe, or a program a bridge starts for a
+built-in, gets `/dev/null` as its `PATH` on Unix (empty on Windows, which then
+searches nothing), never an empty `PATH`, which Unix reads as the directory it
+runs in. `doctor` decides whether a name is a path or is found on `PATH` as the
+extraction does: by the platform's separators, and on Windows a drive or a
+stream. For a command that runs under `--trust`, `doctor` reports the program
+that run would find, the repository's own included, but starts only one outside
+the repository: an interpreter in an activated `.venv` counts as found,
+unverified. A batch file runs through Rust's spawning, which escapes each
+argument for `cmd.exe`, with `NoDefaultCurrentDirectoryInExePath` set and
+relative directories (and without trust, the repository's) left off its `PATH`.
+Under `--trust`, an explicit path like `.venv/bin/python` runs as written.
+Without `--trust`, an explicit path runs only when the file it names, from the
+directory the command runs in, is outside the same directories: the examined
+repository with its Git directory and every checkout of it, the revision's
+workspace, the command's directory, the checkout each of those is in, and the
+directory Projections itself runs in with its checkout, when that is in a
+checkout. That holds as the path is named (its `.` and `..` steps taken from its
+text) and with its links resolved, and without regard to case on Windows. It
+then runs by that absolute path. A path inside them is refused, however it
+reaches there (relative, absolute, through `..` or through a link), with a
+failure that says it is inside the repository, and `doctor` reports it as
+missing for the same reason. The runner's own executable, which runs the
+built-in extractors, is the exception. Commands inside a container
+(`--isolation container`) always run as written.
 
 An extractor on the Rust SDK finds the Git it reads the revision with by the
 same rules, from the SDK's `programs` module, which the runner's search is:

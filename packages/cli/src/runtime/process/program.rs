@@ -279,7 +279,8 @@ pub(super) fn probe_path_on(
         Ok(kept) => kept.to_string_lossy().into_owned(),
         Err(_) => String::new(),
     };
-    vec![(name, kept)]
+    // With nothing kept, a search path that searches nothing, never an empty one, which Unix reads as where it runs.
+    vec![(name, projections_extractor_sdk::programs::or_no_search_path(kept))]
 }
 
 /// Whether `program` runs as a batch file here: on Windows, one [`is_batch`] names. `projections doctor` and explore,

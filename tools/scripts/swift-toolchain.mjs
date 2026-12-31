@@ -3,7 +3,9 @@
 // check jobs run it before the swift gate, the SDK's tests and the conformance suite; a contributor can too.
 //
 //   node tools/scripts/swift-toolchain.mjs install    install it unless the swift on PATH is already this version, and
-//                                                    print the directory of its `swift` (added to GITHUB_PATH in CI)
+//                                                    print the directory of its `swift` (added to GITHUB_PATH in CI).
+//                                                    In CI on Linux and macOS it always uses its own copy: a runner's
+//                                                    swift of this version may be removed while the job runs.
 //   node tools/scripts/swift-toolchain.mjs --version  print the pinned version
 import {createHash} from 'node:crypto'
 import {spawnSync} from 'node:child_process'
@@ -112,9 +114,19 @@ async function download(url, file, digest) {
   }
 }
 
+/**
+ * Whether a `swift` of this version already on PATH will do. Not in CI on Linux or macOS: the runner's own toolchain
+ * (Linux's /usr/share/swift) is removed in the background to free disk space while the job runs, so the job uses the
+ * copy in the cache, on PATH ahead of it. On Windows, swift.org's installer is the toolchain either way.
+ */
+function pathSwiftWillDo() {
+  if (process.env['GITHUB_ACTIONS'] === 'true' && process.platform !== 'win32') return false
+  return versionOf('swift') === version
+}
+
 /** Installs the pinned toolchain unless it is there, and returns the directory of its `swift`. */
 async function install() {
-  if (versionOf('swift') === version) return undefined
+  if (pathSwiftWillDo()) return undefined
   const directory = cacheDirectory()
   const installed = existsSync(directory) ? binIn(directory) : undefined
   if (installed) return installed

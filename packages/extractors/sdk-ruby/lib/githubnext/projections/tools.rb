@@ -96,7 +96,7 @@ module GitHubNext
       # How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
       # inside the 4,096 characters of an extractor's stderr that the runner shows.
       SHOWN_BYTES = 3 * 1024
-      # How much of a pipe one read takes.
+      # How much of a pipe one read takes. (TEMPORARY: touched so the diagnostic runs on Windows.)
       CHUNK_BYTES = 8 * 1024
       # How long a tool stopped for writing too much has for its stderr to end before the SDK stops reading it: a child
       # it started may hold the pipe open for as long as it runs.

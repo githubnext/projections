@@ -476,6 +476,43 @@ fn an_import_s_reference_follows_the_path_its_assets_record_over_one_inferred_fr
 }
 
 #[test]
+fn a_reference_its_recorded_path_leaves_ambiguous_is_never_given_to_a_project_outside_it() {
+    // Web's assets record `/ci/src/Web/Web.csproj`, so its reference `../Domain/Domain.csproj` names the two assets files
+    // that record `/ci/src/Domain/Domain.csproj`. Inferred from the tracked files, Web is `src/Web/Web.csproj`, beside
+    // another Domain's `src/Domain/Domain.csproj`: not one the reference can name, so it stays unresolved.
+    let fixture = Fixture::new("narrowed");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("src/Web/obj/project.assets.json", "Web", "/ci/src/Web/Web.csproj"),
+        ("ci/src/Domain/obj/project.assets.json", "Domain", "/ci/src/Domain/Domain.csproj"),
+        (
+            "ci/src/Domain/obj/Release/project.assets.json",
+            "Domain",
+            "/ci/src/Domain/Domain.csproj",
+        ),
+        ("src/Domain/obj/project.assets.json", "Domain", "/other/src/Domain/Domain.csproj"),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    for project in ["src/Web/Web.csproj", "ci/src/Domain/Domain.csproj", "src/Domain/Domain.csproj"] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"assetsPaths": [
+        "src/Web/obj/project.assets.json",
+        "ci/src/Domain/obj/project.assets.json",
+        "ci/src/Domain/obj/Release/project.assets.json",
+        "src/Domain/obj/project.assets.json",
+    ]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let other = projections_extractor_sdk::key(&["nuget-project", "src/Domain/Domain.csproj"]);
+    assert!(!references(&extraction, &web, &other), "{extraction}");
+}
+
+#[test]
 fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let fixture = Fixture::new("restore");
     fixture.put("src/App/App.csproj", "<Project />");

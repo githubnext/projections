@@ -128,6 +128,32 @@ fn without_trust_a_tool_is_never_started_from_this_process_s_directory_even_outs
     assert_eq!(find("tool", None).unwrap().program, planted);
 }
 
+#[cfg(unix)]
+#[test]
+fn without_trust_a_path_s_links_are_followed_before_its_dot_dot_as_the_system_follows_them() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (repository, tools, elsewhere) = (base.join("repository"), base.join("tools"), base.join("elsewhere"));
+    fs::create_dir_all(&elsewhere).unwrap();
+    fs::create_dir_all(repository.join("bin").join("sub")).unwrap();
+    // `tools/link` leads to `tools/versions/bin`, so `tools/link/../python` is `tools/versions/python`, which runs; the
+    // `tools/python` its text names isn't there.
+    fs::create_dir_all(tools.join("versions").join("bin")).unwrap();
+    let kernels = program(&tools.join("versions"), "python");
+    std::os::unix::fs::symlink(tools.join("versions").join("bin"), tools.join("link")).unwrap();
+    let untrusted = lookup(false, &[&repository]);
+    let find = |named: &Path| untrusted.find_on(&named.to_string_lossy(), &elsewhere, &BTreeMap::new(), false);
+    assert_eq!(find(&tools.join("link").join("..").join("python")).unwrap().program, kernels);
+    // Where the file the system opens is the repository's, though the text names one outside it, it is refused.
+    program(&repository.join("bin"), "python");
+    std::os::unix::fs::symlink(repository.join("bin").join("sub"), tools.join("into")).unwrap();
+    program(&tools, "python");
+    let error = find(&tools.join("into").join("..").join("python")).err().unwrap();
+    assert!(error.to_string().contains("is inside the examined repository"), "{error}");
+    // A path whose last step isn't a name doesn't run.
+    assert!(find(&tools.join("versions").join("..")).is_err());
+}
+
 #[test]
 fn without_trust_a_batch_file_named_by_a_path_never_finds_its_commands_in_the_repository() {
     let scratch = tempfile::tempdir().unwrap();

@@ -134,3 +134,32 @@ fn only_the_runners_own_executable_is_exempt_not_a_file_whose_name_reads_the_sam
     let error = format!("{:#}", launched_builtin(&runner, &argv, &repository, &environment).unwrap_err());
     assert!(error.contains("is inside the examined repository"), "{error}");
 }
+
+#[test]
+fn without_trust_a_path_s_links_are_followed_before_its_dot_dot_and_what_the_system_opens_is_checked() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let (repository, tools) = (base.join("repository"), base.join("tools"));
+    fs::create_dir_all(tools.join("versions").join("bin")).unwrap();
+    fs::create_dir_all(repository.join("bin").join("sub")).unwrap();
+    script(&tools.join("versions"), "python", "kernels");
+    std::os::unix::fs::symlink(tools.join("versions").join("bin"), tools.join("link")).unwrap();
+    script(&repository.join("bin"), "python", "planted");
+    std::os::unix::fs::symlink(repository.join("bin").join("sub"), tools.join("into")).unwrap();
+    script(&tools, "python", "lexical");
+    let elsewhere = base.join("elsewhere");
+    fs::create_dir_all(&elsewhere).unwrap();
+    let environment = BTreeMap::from([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]);
+    let runner = crate::runtime::Runner::new(repository.clone(), false);
+    let run = |named: &Path| {
+        let argv = [named.to_string_lossy().into_owned()];
+        runner
+            .run_argv(&argv, &elsewhere, None, 30_000, &environment)
+            .map(|output| output.stdout)
+    };
+    // The file the system opens for `link/../python` runs, not the `python` beside `link`.
+    assert_eq!(run(&tools.join("link").join("..").join("python")).unwrap(), "kernels\n");
+    // One the system opens in the repository is refused, though its text names a file outside it.
+    let error = format!("{:#}", run(&tools.join("into").join("..").join("python")).unwrap_err());
+    assert!(error.contains("is inside the examined repository"), "{error}");
+}

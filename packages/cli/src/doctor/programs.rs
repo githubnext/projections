@@ -138,8 +138,8 @@ mod tests {
         std::fs::create_dir_all(project.path().join("app")).unwrap();
         let indexer =
             |root: &str| json!({"extractor": "scip-file-references", "inputs": {"root": root, "indexer": ["./indexer", "index"]}});
-        std::fs::write(project.path().join("app/indexer"), "").unwrap();
-        executable(&project.path().join("app/indexer"));
+        std::fs::write(project.path().join("app").join("indexer"), "").unwrap();
+        executable(&project.path().join("app").join("indexer"));
         assert!(super::missing(project.path(), project.path(), &indexer("app"), none).is_empty());
         let found = super::missing(project.path(), project.path(), &indexer("."), none);
         assert!(found[0].starts_with("./indexer isn't an executable in the project"), "{found:?}");
@@ -189,7 +189,7 @@ mod tests {
     fn without_trust_a_program_named_by_a_path_inside_the_repository_is_missing_saying_why() {
         let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let none = |_: &str| None;
-        let venv = project.path().join(".venv/bin");
+        let venv = project.path().join(".venv").join("bin");
         std::fs::create_dir_all(&venv).unwrap();
         let planted = venv.join("python");
         let installed = machine.path().join("python");
@@ -217,6 +217,42 @@ mod tests {
         }
         // One outside it is found.
         assert!(named(&installed.to_string_lossy()).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn without_trust_doctor_looks_for_the_file_the_system_opens_for_a_path_through_a_link() {
+        let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let tools = machine.path().canonicalize().unwrap();
+        // `link` leads to `versions/bin`: `link/../python` is `versions/python`, and no `python` is beside `link`.
+        std::fs::create_dir_all(tools.join("versions").join("bin")).unwrap();
+        let python = tools.join("versions").join("python");
+        std::fs::write(&python, "").unwrap();
+        executable(&python);
+        std::os::unix::fs::symlink(tools.join("versions").join("bin"), tools.join("link")).unwrap();
+        let missing = |named: &str| {
+            let definition = json!({"extractor": "python-public-api", "inputs": {"python": named}});
+            super::missing(project.path(), project.path(), &definition, |_: &str| None)
+                .into_iter()
+                .filter(|found| found.starts_with(named))
+                .collect::<Vec<_>>()
+        };
+        let through = tools.join("link").join("..").join("python").to_string_lossy().into_owned();
+        assert!(missing(&through).is_empty(), "{:?}", missing(&through));
+        // One that opens a file in the project is missing, saying so.
+        let inside = project.path().canonicalize().unwrap();
+        std::fs::create_dir_all(inside.join("bin").join("sub")).unwrap();
+        std::fs::write(inside.join("bin").join("python"), "").unwrap();
+        executable(&inside.join("bin").join("python"));
+        std::os::unix::fs::symlink(inside.join("bin").join("sub"), tools.join("into")).unwrap();
+        std::fs::write(tools.join("python"), "").unwrap();
+        executable(&tools.join("python"));
+        let into = tools.join("into").join("..").join("python").to_string_lossy().into_owned();
+        let found = missing(&into);
+        assert!(
+            found.len() == 1 && found[0].contains("is inside the examined repository"),
+            "{found:?}"
+        );
     }
 
     #[cfg(windows)]

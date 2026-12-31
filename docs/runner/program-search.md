@@ -45,14 +45,17 @@ directory the command runs in, is outside the same directories: the examined
 repository with its Git directory and every checkout of it, the revision's
 workspace, the command's directory, the checkout each of those is in, and the
 directory Projections itself runs in with its checkout, when that is in a
-checkout. That holds as the path is named (its `.` and `..` steps taken from its
-text) and with its links resolved, and without regard to case on Windows. It
-then runs by that absolute path. A path inside them is refused, however it
-reaches there (relative, absolute, through `..` or through a link), with a
-failure that says it is inside the repository, and `doctor` reports it as
-missing for the same reason. The runner's own executable, which runs the
-built-in extractors, is the exception. Commands inside a container
-(`--isolation container`) always run as written.
+checkout. The file is the one the system opens: the path's directory resolved as
+the system resolves it, links before `..`, so `link/../tool` is the `tool`
+beside where `link` leads, with its own name kept. That file must be outside
+them with its links resolved, and so must the path as it is written, its `.` and
+`..` steps taken from its text, without regard to case on Windows. It then runs
+by that file's absolute path. A path inside them is refused, however it reaches
+there (relative, absolute, through `..` or through a link), with a failure that
+says it is inside the repository, and `doctor` reports it as missing for the
+same reason. The runner's own executable, which runs the built-in extractors, is
+the exception. Commands inside a container (`--isolation container`) always run
+as written.
 
 An extractor on the Rust SDK finds the Git it reads the revision with by the
 same rules, from the SDK's `programs` module, which the runner's search is:

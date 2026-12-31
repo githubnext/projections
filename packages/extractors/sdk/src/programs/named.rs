@@ -25,32 +25,58 @@ impl Refused {
 }
 
 /// The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`):
-/// the absolute path it names from `from`, the directory the process runs in, its `.` and `..` steps taken from its text
-/// ([`lexical`]), when that is [`admissible`] outside `excluded` (the examined repository, the directory the process runs
-/// in, and the checkouts each is in), as named and with its links resolved, on Windows without regard to case. One inside
-/// them names a program the repository chose, so it never starts without trust, however it is reached (a relative path,
-/// `..`, an absolute path or a link); nor does one that isn't a file this process may start as it is named, or, on
-/// Windows, one with a drive but no root ([`drive_relative`]), which names a file from this process's directory on that
-/// drive, not from `from`. Starting the file returned starts what was checked.
+/// the path it names from `from`, the directory the process runs in, with its directory resolved as the system resolves
+/// it (links first, then `..`, so `link/../tool` is the file beside where `link` leads) and its own name kept (a
+/// virtual environment's `python`, a link, keeps its name). It starts only when that file is [`admissible`] outside
+/// `excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and
+/// with its links resolved, on Windows without regard to case, and when the path as written, its `.` and `..` steps
+/// taken from its text ([`lexical`]), isn't inside them either. One inside them names a program the repository chose, so
+/// it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one
+/// that isn't a file this process may start, one whose last step isn't a name (`.`, `..`), one whose directory can't be
+/// resolved, or, on Windows, one with a drive but no root ([`drive_relative`]), which names a file from this process's
+/// directory on that drive, not from `from`. Starting the file returned starts what was checked.
 pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused> {
     if drive_relative(program, cfg!(windows)) {
         return Err(Refused::Unrunnable(format!(
             "{program} names a drive without its root, which is read from this process's directory on that drive rather than the one the program runs in: name it by its full path"
         )));
     }
+    let unrunnable = || {
+        Refused::Unrunnable(format!(
+            "{program} isn't a program that can run here: name a program this process may start, outside the repository"
+        ))
+    };
     let joined = from.join(program);
-    let file = lexical(&std::path::absolute(&joined).unwrap_or(joined));
-    if admissible(&file, excluded) {
+    let named = std::path::absolute(&joined).unwrap_or(joined);
+    let file = resolved_directory(program, &named).ok_or_else(unrunnable)?;
+    if !admissible(&file, &[]) {
+        return Err(unrunnable());
+    }
+    if admissible(&file, excluded) && !lexically_inside(&lexical(&named), excluded) {
         Ok(file)
-    } else if admissible(&file, &[]) {
+    } else {
         Err(Refused::Inside(format!(
             "{program} is inside the examined repository or the directory it runs in, where a program never runs from without --trust"
         )))
-    } else {
-        Err(Refused::Unrunnable(format!(
-            "{program} isn't a program that can run here: name a program this process may start, outside the repository"
-        )))
     }
+}
+
+/// The file `named` (the absolute path `program` names) opens as: its directory resolved as the system resolves it,
+/// links and `..` alike ([`crate::canonical`]), and its last name, as `program` ends, kept. `None` when `program` ends in
+/// no name (a separator, `.` or `..`) or its directory can't be resolved.
+fn resolved_directory(program: &str, named: &Path) -> Option<PathBuf> {
+    let last = program.rsplit(std::path::is_separator).next().unwrap_or_default();
+    if matches!(last, "" | "." | "..") {
+        return None;
+    }
+    let directory = crate::canonical(named.parent()?).ok()?;
+    Some(directory.join(named.file_name()?))
+}
+
+/// Whether `path`, as named, is inside one of `excluded` (or with them, their repositories' other places), on Windows
+/// without regard to case; and when one of `excluded` can't be resolved, as nothing is outside then.
+fn lexically_inside(path: &Path, excluded: &[&Path]) -> bool {
+    super::roots(excluded).is_none_or(|roots| roots.iter().any(|root| super::within(path, root, cfg!(windows))))
 }
 
 /// Whether `program` names, on `windows`, a path from a drive's current directory: a drive with no root after it

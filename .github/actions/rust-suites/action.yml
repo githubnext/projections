@@ -1,11 +1,17 @@
 name: Projections Rust suites
-description: The Rust suites with cargo-nextest, all of them or one shard, and the doctests, after the workspace is built
+description: The Rust suites with cargo-nextest, all of them or one shard, the doctests and, if asked, Clippy on the extractor SDK crates, after the workspace is built
 inputs:
   shard:
     description: >-
       `i/n`: run only nextest's slice i+1 of n (https://nexte.st/docs/ci-features/partitioning/), and the doctests only
       with shard 0. Empty runs every suite and the doctests.
     default: ''
+  sdk-clippy:
+    description: >-
+      `true`: after the suites, Clippy with warnings denied on the extractor SDK crates (the SDK, each language's support
+      and runtime crates, python-api), every target and feature, for this runner's own cfg. Linux and macOS lint the
+      workspace (test:rust:lint), where an import only a Unix test uses still counts as used.
+    default: 'false'
 runs:
   using: composite
   steps:
@@ -30,3 +36,12 @@ runs:
         if [ -z "$SHARD" ] || [ "$index" = 0 ]; then
           cargo test --locked --workspace --doc
         fi
+    - name: Clippy, the extractor SDK crates
+      if: inputs.sdk-clippy == 'true'
+      shell: bash
+      run: |
+        crates=()
+        for manifest in packages/extractors/{sdk,*-support,*-runtime,python-api}/Cargo.toml; do
+          crates+=(-p "projections-extractor-$(basename "$(dirname "$manifest")")")
+        done
+        cargo clippy --locked --all-targets --all-features "${crates[@]}" -- -D warnings

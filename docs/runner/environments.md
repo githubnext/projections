@@ -186,9 +186,9 @@ Projections picks the workspace strategy in this precedence order:
    otherwise `none`.
 
 In `config.json`, `"remote": true` turns on `--remote` by default, and
-`"network": "off"` turns every network access off, as `--offline` does ([network use](network.md)).
-`"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
-`--remote` accepts, just like
+`"network": "off"` turns every network access off, as `--offline` does
+([network use](network.md)). `"ciWorkflows": [".github/workflows/ci.yml"]`
+restricts which workflow runs `--remote` accepts, just like
 [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).
 `"toolchainCaches": {"go": {"budgetBytes": 4294967296}}` sets the budget of the
 Go build cache Projections keeps, `"goModules"` that of its Go module cache,

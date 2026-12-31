@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand, error::ErrorKind};
 use projections_cli::commands::{
     self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Enforce, Explore, Extractor, Init, List, Mcp, Migrate, Prepare,
     PullRequest, Reported, Serve, Show, Tokens, Validate, View, Workspace, output,
@@ -238,7 +238,17 @@ fn wants_json(command: &Commands) -> bool {
 }
 
 fn main() -> std::process::ExitCode {
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => {
+            if error.kind() == ErrorKind::UnknownArgument && std::env::args_os().any(|argument| argument == "--ci") {
+                clap::Error::raw(ErrorKind::UnknownArgument, "`--ci` was removed; use `--remote` instead")
+                    .with_cmd(&mut Cli::command())
+                    .exit();
+            }
+            error.exit();
+        }
+    };
     // An extractor process stays small: no async runtime, no signal handling;
     // the runner supervises and stops it.
     if let Commands::Extract {
@@ -323,6 +333,7 @@ fn checkout(directory: &Path, root: Option<&Path>) -> (PathBuf, PathBuf) {
 }
 
 async fn run(directory: &Path, command: Commands) -> Result<()> {
+    projections_cli::workspaces::validate_config()?;
     match command {
         Commands::Init(args) => commands::init(directory, args),
         Commands::Check(args) => commands::check(directory, args).await,

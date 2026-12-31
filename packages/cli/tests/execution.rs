@@ -1014,16 +1014,20 @@ fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
     let refused = "Not looking up CI's extraction of";
     let stderr = run(&["--remote", "--offline"], json!({}));
     assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
-    assert!(!stderr.contains("--ci is deprecated"), "{stderr}");
-    // `--ci` still turns remote use on, and says it is deprecated.
-    let stderr = run(&["--ci", "--offline"], json!({}));
-    assert!(stderr.contains("--ci is deprecated") && stderr.contains("use --remote"), "{stderr}");
-    assert!(stderr.contains(refused), "{stderr}");
-    // So do the configuration's `remote` and its deprecated `ci`, and its `"network": "off"` is `--offline`.
+    // The configuration's `remote` and its `"network": "off"` are the configuration forms of `--remote` and `--offline`.
     let stderr = run(&[], json!({"remote": true, "network": "off"}));
     assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
-    let stderr = run(&[], json!({"ci": true, "network": "off"}));
-    assert!(stderr.contains("configuration's \"ci\" is deprecated"), "{stderr}");
+    let stderr = run(&[], json!({"ci": true}));
+    assert!(
+        stderr.contains("configuration setting \"ci\" was removed") && stderr.contains("\"remote\""),
+        "{stderr}"
+    );
+    let repository_settings = json!({"repositories": {(repository.path().to_string_lossy().to_string()): {"ci": true}}});
+    let stderr = run(&[], repository_settings);
+    assert!(
+        stderr.contains("configuration setting \"ci\" was removed") && stderr.contains("\"remote\""),
+        "{stderr}"
+    );
     assert!(!bin.path().join("calls.log").exists());
 }
 

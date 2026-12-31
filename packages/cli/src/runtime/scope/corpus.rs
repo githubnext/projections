@@ -293,6 +293,12 @@ fn fixture() -> String {
     let sequences = ("{a", "x", ",b}");
     // `{a,{a,…[!a]*}}`: the innermost branch is a class then a star, so 123 groups compile and 124 don't.
     let class_and_star = ("{a,", "[!a]*", "}");
+    // `{a,{a,…**/x}}`: the innermost branch's `**/` is a group of an alternation of a sequence holding a star, four
+    // levels, in a sequence with `x`, so 122 groups compile and 123 don't.
+    let recursive_prefix = ("{a,", "**/x", "}");
+    // `{a,{a,…b/**}}`: the innermost branch's trailing `/**` is a slash then a star, in a sequence with `b`, so 123
+    // groups compile and 124 don't.
+    let recursive_suffix = ("{a,", "b/**", "}");
     let generated = [
         deeply_nested(),
         nested_alternatives("alternatives-nested-as-deep-as-they-compile", "{a,", deepest),
@@ -339,6 +345,30 @@ fn fixture() -> String {
             ("{a,", "[é]", "}"),
             deepest,
             &["a", "é", "c"],
+        ),
+        nested_expression(
+            "a-recursive-prefix-in-groups-nested-as-deep-as-it-compiles",
+            recursive_prefix,
+            122,
+            &["x", "a/x", "a", "b"],
+        ),
+        nested_expression(
+            "a-recursive-prefix-in-groups-nested-too-deep-names-only-itself",
+            recursive_prefix,
+            123,
+            &["x", "a/x", "a", "b"],
+        ),
+        nested_expression(
+            "a-recursive-suffix-in-groups-nested-as-deep-as-it-compiles",
+            recursive_suffix,
+            123,
+            &["a", "b/c", "c"],
+        ),
+        nested_expression(
+            "a-recursive-suffix-in-groups-nested-too-deep-names-only-itself",
+            recursive_suffix,
+            124,
+            &["a", "b/c", "c"],
         ),
     ];
     let lines: Vec<String> = CORPUS

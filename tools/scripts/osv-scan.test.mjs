@@ -228,7 +228,7 @@ test('a dependant that moves to a version locked elsewhere is a change, and one 
     ),
     ['ws@8.0.0'],
   )
-  // Two copies of a@1.0.0, one moving to the other's ws; an alias moving to another alias's ws; the root moving to a's.
+  // Two copies of a@1.0.0, one moving to the ws the other already uses: a@1.0.0 already used it, so it isn't new.
   const twins = first => ({
     'node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}},
     ...(first ? {'node_modules/a/node_modules/ws': {version: first}} : {}),
@@ -236,7 +236,8 @@ test('a dependant that moves to a version locked elsewhere is a change, and one 
     'node_modules/b/node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}},
     'node_modules/ws': {version: '8.0.0'},
   })
-  assert.deepEqual(changed(npm(twins('7.0.0')), npm(twins(undefined))), ['ws@8.0.0'])
+  assert.deepEqual(changed(npm(twins('7.0.0')), npm(twins(undefined))), [])
+  // An alias moving to another alias's ws; the root moving to a's.
   const aliases = first => ({
     'package-lock.json': JSON.stringify({
       packages: {
@@ -270,6 +271,20 @@ test('a dependant that moves to a version locked elsewhere is a change, and one 
       'node_modules/ws': {version: '8.0.0'},
     })
   assert.deepEqual(changed(kept('1.0.0'), kept('2.0.0')), ['a@2.0.0'])
+  // a@1 shared by the root, b and c becomes a@2 for the root and nested copies of a@1 for b and c: nothing moved.
+  const shared = (rootA, nested) =>
+    npm({
+      'node_modules/a': {version: rootA, dependencies: {ws: '*'}},
+      'node_modules/b': {version: '1.0.0', dependencies: {a: '1'}},
+      'node_modules/c': {version: '1.0.0', dependencies: {a: '1'}},
+      ...nested,
+      'node_modules/ws': {version: '8.0.0'},
+    })
+  const copy = {version: '1.0.0', dependencies: {ws: '*'}}
+  assert.deepEqual(
+    changed(shared('1.0.0', {}), shared('2.0.0', {'node_modules/b/node_modules/a': copy, 'node_modules/c/node_modules/a': copy})),
+    ['a@2.0.0'],
+  )
   // a@2 goes, and the a@1 that stays moves to the ws a@2 had.
   const leaving = packages =>
     npm({'node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}}, 'node_modules/ws': {version: '8.0.0'}, ...packages})

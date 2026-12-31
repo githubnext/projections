@@ -232,26 +232,20 @@ export function distinctPackages(entries) {
   return [...new Map(entries.map(({file, at, by, byVersion, as, ...item}) => [packageKey(item), item])).values()]
 }
 
-/** Removes and reports the first of `pairs` that `matches`, if any. */
-function take(pairs, matches) {
-  const index = pairs.findIndex(matches)
-  if (index !== -1) pairs.splice(index, 1)
-  return index !== -1
-}
-
 /**
- * The dependencies of one dependant and name a lockfile moves: of the copies' (dependant version, package) pairs `after`
- * has beyond `before`'s, each one where a copy of that dependant version lost one of its own (it moved), then each that
- * no lost pair of the same package explains as a dependant's upgrade that kept it (it's new).
+ * The dependencies of one dependant and name a lockfile moves, given the (dependant version, package) pairs `before`
+ * had: a pair that's new for a dependant version locked before is a move; one for a new dependant version (an upgrade)
+ * is new only if no version of it had that package. Copies don't count: npm can duplicate or hoist a dependant without
+ * changing what it uses, so a copy that moves to what another copy of the same version already uses isn't new.
  */
 function movedInSlot(before, after) {
-  const lost = [...before]
-  const gained = []
-  for (const entry of after) {
-    if (!take(lost, pair => pair.byVersion === entry.byVersion && pair.key === packageKey(entry))) gained.push(entry)
-  }
-  const kept = gained.filter(entry => !take(lost, pair => pair.byVersion === entry.byVersion))
-  return [...gained.filter(entry => !kept.includes(entry)), ...kept.filter(entry => !take(lost, pair => pair.key === packageKey(entry)))]
+  const pairs = new Set(before.map(pair => `${pair.byVersion} ${pair.key}`))
+  const versions = new Set(before.map(pair => pair.byVersion))
+  const packages = new Set(before.map(pair => pair.key))
+  return after.filter(entry => {
+    if (pairs.has(`${entry.byVersion} ${packageKey(entry)}`)) return false
+    return versions.has(entry.byVersion) || !packages.has(packageKey(entry))
+  })
 }
 
 /** Where a locked package is: its lockfile and, for NuGet, its target framework. */

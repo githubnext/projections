@@ -12,8 +12,8 @@ import {
   listedCount,
   partOwners,
   connectingContext,
-  isNeighbourGroup,
-  neighbourGroupMinimum,
+  isNeighborGroup,
+  neighborGroupMinimum,
   unconnectedCards,
   placingContext,
   scopedModel,
@@ -532,7 +532,7 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   const {ids: extra, groups} = subsetContext(all, scope, undefined, 'graph', 'omit', true)
   // `json` is both packages' neighbour, and `rake` is alone of its kind: each drawn on its own.
   assert.deepEqual(extra.toSorted(), ['app>json', 'app>rake', 'json', 'rake', 'web>json'])
-  assert.equal(neighbourGroupMinimum, 2)
+  assert.equal(neighborGroupMinimum, 2)
   const [group] = [...groups.values()]
   assert.deepEqual(
     [groups.size, group.anchor, group.direction, group.kind, group.members],
@@ -553,7 +553,7 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   const link = scoped.model.relationships.find(row => row.id === `${group.id}:link`)
   // A canvas tells a group's card and link from every other row in any view, as one fades out of a view without it.
   assert.deepEqual(
-    [...scoped.model.entities, ...scoped.model.relationships].filter(row => isNeighbourGroup(row.id)).map(row => row.id),
+    [...scoped.model.entities, ...scoped.model.relationships].filter(row => isNeighborGroup(row.id)).map(row => row.id),
     [group.id, `${group.id}:link`],
   )
   assert.deepEqual([link.status, link.after.kind, link.after.from, link.after.to], ['unchanged', 'depends-on', 'app', group.id])

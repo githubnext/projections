@@ -4,7 +4,7 @@ import {useEffect, useMemo, useRef, useState} from 'react'
 import type {Entity} from '@githubnext/projections-schemas'
 import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentation'
 import type {GraphAnchor, GraphCanvasProps} from './props.js'
-import {isNeighbourGroup} from '../../scope-neighbourhood.js'
+import {isNeighborGroup} from '../../scope-neighborhood.js'
 import type {ComparisonModel} from '../../model.js'
 import {formatKitMessage, kitWord, type KitMessages} from '../../messages.js'
 import {useKitMessages} from '../messages.js'
@@ -20,7 +20,7 @@ import {useKitMessages} from '../messages.js'
  * selected item (one of its members, or a member's link) clears the selection: the item was drawn before the fold and
  * the model after it no longer has it. An item the fold leaves drawn, such as the group's anchor, stays selected.
  */
-export function useNeighbourGroups(props: GraphCanvasProps): GraphCanvasProps {
+export function useNeighborGroups(props: GraphCanvasProps): GraphCanvasProps {
   const scope = props.scope
   const groups = scope?.groups
   // The group card last activated, and the renderer's own anchor then: a newer one of the renderer's wins.
@@ -37,7 +37,7 @@ export function useNeighbourGroups(props: GraphCanvasProps): GraphCanvasProps {
     if (selectedId === fold.id && !draws(model, fold.id)) select(null)
   }, [model, selectedId, select])
   return useMemo(() => {
-    // A group's card or link is drawn as one in any view, as it fades out of one that no longer has it (`isNeighbourGroup`);
+    // A group's card or link is drawn as one in any view, as it fades out of one that no longer has it (`isNeighborGroup`);
     // only a group the scope has now opens.
     const groupOf = (id: string) => {
       const card = id.replace(/:link$/u, '')
@@ -47,16 +47,16 @@ export function useNeighbourGroups(props: GraphCanvasProps): GraphCanvasProps {
     return {
       ...props,
       ...(anchor ? {anchor} : {}),
-      synthetic: (id: string) => isNeighbourGroup(id) || (synthetic?.(id) ?? false),
+      synthetic: (id: string) => isNeighborGroup(id) || (synthetic?.(id) ?? false),
       syntheticAction: (entity: Entity) => {
-        if (!isNeighbourGroup(entity.id)) return syntheticAction?.(entity)
+        if (!isNeighborGroup(entity.id)) return syntheticAction?.(entity)
         const open = entity.data?.open === true
         const label = open ? hideLabel(entity, messages) : formatKitMessage('fold.show', {label: kitWord(entity.label)}, messages)
         return {label, expanded: open}
       },
-      compact: (row: EntityChange<Entity>) => isNeighbourGroup(row.id) || (compact?.(row) ?? false),
+      compact: (row: EntityChange<Entity>) => isNeighborGroup(row.id) || (compact?.(row) ?? false),
       onSelect: (id: string | null) => {
-        if (id === null || !isNeighbourGroup(id)) {
+        if (id === null || !isNeighborGroup(id)) {
           onSelect(id)
           return
         }

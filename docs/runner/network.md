@@ -51,8 +51,7 @@ every run, or for one repository's, when the command line doesn't. Otherwise it
 is off, except in the commands that serve a host (`serve`, `view` and `mcp`,
 which the VS Code extension, the viewer and the Copilot canvas run): there it is
 `auto`, so a person signed in to GitHub sees CI's extractions, each labeled as
-it is shown. `--ci`, and the configuration's `"ci"`, are its deprecated names:
-they still turn it on, with a warning, for one more minor release.
+it is shown.
 
 A host shows a side that came from the network where it shows the result: "CI
 run 4242 of owner/repo, downloaded just now", or "…, downloaded 18 Dec". The

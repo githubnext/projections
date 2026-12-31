@@ -371,7 +371,10 @@ public final class Request: @unchecked Sendable {
     }
 
     /// `extraction` as the protocol writes it, with the warnings ``warn(_:)-(Diagnostic)`` reported beside it (the
-    /// runner takes them off before reading it). Call ``finish(_:)-(Extraction)`` first; the entry point does both.
+    /// runner takes them off before reading it). In its items' `data` and its `metadata`, each number past JavaScript's
+    /// safe-integer range is written as an exact number, `{"exactNumber": "<text>"}` (`JSONNumber.exactNumberText`),
+    /// and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the
+    /// extractions contract). Call ``finish(_:)-(Extraction)`` first; the entry point does both.
     ///
     /// - Throws: `EncodingError` when it holds a number JSON can't hold.
     public func encode(_ extraction: Extraction) throws -> Data {
@@ -379,9 +382,9 @@ public final class Request: @unchecked Sendable {
     }
 
     /// `document`, an extraction as JSON, as the protocol writes it, with the warnings beside it, as
-    /// ``encode(_:)-(Extraction)`` writes a typed one.
+    /// ``encode(_:)-(Extraction)`` writes a typed one, its exact numbers and reserved forms included.
     public func encode(_ document: JSONObject) -> Data {
-        var written = document
+        var written = ExactNumbers.written(document)
         let warnings = self.warnings
         if !warnings.isEmpty {
             written["warnings"] = .array(warnings.map { .object($0.json) })

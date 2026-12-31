@@ -74,7 +74,8 @@ pub(super) fn node_installs(root: &Path, definitions: &[Value], report: Option<&
     }
     let unavailable: std::collections::BTreeSet<String> = definitions
         .iter()
-        .filter(|definition| crate::runtime::reads_node_packages(definition))
+        // Any commit's: the working tree's schemas say nothing of another commit's.
+        .filter(|definition| crate::runtime::reads_node_packages(definition, None))
         .flat_map(|definition| crate::runtime::unavailable_for(root, definition))
         .collect();
     unavailable

@@ -218,7 +218,7 @@ class ToolTest(unittest.TestCase):
         unstarted = self.failed(request_for(self.root), missing)
         self.assertEqual(words(unstarted), [{"id": "sdk.tool-not-started", "args": {"tool": missing}}])
         over = self.failed(
-            request_for(self.root, {"maxOutputBytes": 2000}), *python("print('x' * 1499)"), max_stdout=1000
+            request_for(self.root, {"maxOutputBytes": 2000}), *python("import sys; sys.stdout.write('x' * 1500)"), max_stdout=1000
         )
         self.assertEqual(
             words(over),

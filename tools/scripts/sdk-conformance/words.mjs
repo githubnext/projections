@@ -20,13 +20,38 @@ const JOINED = ': '
 /** Whether `value` is an object, as JSON writes one: never an array or null. */
 const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** Whether `value` is an argument a report's reader takes: text, a whole number, or a list of text. */
-const isArgument = value =>
-  typeof value === 'string' || Number.isSafeInteger(value) || (Array.isArray(value) && value.every(item => typeof item === 'string'))
+/**
+ * The bounds within which the SDKs' report reader keeps a failure's words, and past which it drops them all
+ * (packages/extractors/sdk/src/report/structured.rs): so many messages, an ID's characters, a message's arguments, an
+ * argument name's characters, and a list argument's items.
+ */
+export const READER_BOUNDS = {words: 4, idChars: 128, args: 32, argNameChars: 64, listItems: 32}
 
-/** Whether `value` is a message, as a report's reader takes one: an ID and an object of arguments. */
+/** A message ID's shape, as the reader takes it: its producer, a dot and a kebab-case name, in lowercase ASCII. */
+const messageId = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$/u
+
+/** Whether `value` is an argument a report's reader takes: text, a whole number, or a list of at most so many texts. */
+const isArgument = value =>
+  typeof value === 'string' ||
+  Number.isSafeInteger(value) ||
+  (Array.isArray(value) && value.length <= READER_BOUNDS.listItems && value.every(item => typeof item === 'string'))
+
+/** Whether `name` names an argument as the reader takes it: nonblank, and at most so many characters. */
+const isArgumentName = name => name.length > 0 && [...name].length <= READER_BOUNDS.argNameChars
+
+/** Whether `args` are a message's arguments as the reader takes them: at most so many, each named and readable. */
+const areArguments = args =>
+  isObject(args) &&
+  Object.keys(args).length <= READER_BOUNDS.args &&
+  Object.entries(args).every(([name, value]) => isArgumentName(name) && isArgument(value))
+
+/** Whether `value` is a message, as a report's reader takes one: an ID of its shape and length, and its arguments. */
 const isMessage = value =>
-  isObject(value) && typeof value.id === 'string' && isObject(value.args) && Object.values(value.args).every(isArgument)
+  isObject(value) &&
+  typeof value.id === 'string' &&
+  value.id.length <= READER_BOUNDS.idChars &&
+  messageId.test(value.id) &&
+  areArguments(value.args)
 
 /**
  * Why a report's `words` fail `testCase`: words beside a summary a `worded: false` case says isn't the SDK's own, none
@@ -44,7 +69,7 @@ export function wordsVerdict(testCase, words, summary) {
 
 /** Why `words` don't say `summary`: not a list of messages, an ID the catalog hasn't, or English other than the summary. */
 export function wordsMismatch(words, summary) {
-  if (!Array.isArray(words) || words.length === 0 || !words.every(isMessage)) {
+  if (!Array.isArray(words) || words.length === 0 || words.length > READER_BOUNDS.words || !words.every(isMessage)) {
     return `expected the summary's words to be a nonempty list of messages, got ${JSON.stringify(words)}`
   }
   const unknown = words.filter(({id}) => !Object.hasOwn(CATALOG, id)).map(({id}) => id)

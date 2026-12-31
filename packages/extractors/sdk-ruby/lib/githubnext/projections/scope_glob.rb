@@ -50,7 +50,7 @@ module GitHubNext
           end
           raise Unparsed if @branches.length > 1
 
-          @branches.first
+          Nesting.checked(@branches.first)
         end
 
         private
@@ -85,7 +85,7 @@ module GitHubNext
           close_group
           start = @alternates.pop
           branches = @branches.slice!(start..)
-          push([:alternates, branches])
+          push([:alternates, branches, Nesting.alternates(branches)])
         end
 
         # Closes the innermost group: one whose branches write something nests a level deeper than its deepest, and past

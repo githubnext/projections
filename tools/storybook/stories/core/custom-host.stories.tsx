@@ -28,7 +28,7 @@ import {themeOf} from '../../src/theme.js'
  * design system and no UI package: the views and which controls show (`useViewChoice`, `viewControls`), the mode and
  * scope switches (`scopeChoice`, `rovingIndex`), playback (`playButton`, `handlePlaybackShortcut`), a table view of
  * `visibleRows`, and the summary's figures as filter toggles (`summaryToggle`). Everything here is presentation:
- * behaviour and defaults are the core's, so it matches the default and VS Code UIs.
+ * behavior and defaults are the core's, so it matches the default and VS Code UIs.
  */
 const meta = {
   title: 'Core/Custom host',

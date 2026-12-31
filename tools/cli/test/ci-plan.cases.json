@@ -223,7 +223,7 @@
       }
     },
     {
-      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognised files, run every job on every platform",
+      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognized files, run every job on every platform",
       "each": true,
       "files": [
         ".github/workflows/ci.yml",
@@ -474,6 +474,23 @@
       "expect": {
         "jobs": {
           "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "windows-node": true
+        }
+      }
+    },
+    {
+      "name": "The Swift built-ins' library, its manifest among it, runs the upgrade test as the Rust built-ins' code does, beside the macOS checks and windows-node its reads need",
+      "each": true,
+      "files": ["packages/extractors/swift-api/Sources/ProjectionsSwiftAPI/Model.swift", "packages/extractors/swift-api/Package.swift"],
+      "expect": {
+        "jobs": {
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "ubuntu-latest, upgrade",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }

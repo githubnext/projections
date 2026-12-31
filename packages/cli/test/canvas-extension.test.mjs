@@ -109,18 +109,19 @@ echo Rendered
         ['view screenshot --viewer v --color-mode dark'],
       )
 
-      // A theme goes to --theme, beside the color mode; `light` or `dark` is an earlier agent's color mode.
+      // A theme goes to --theme, beside the color mode.
       await rm(log)
       const take = async input => {
         await screenshot.handler({instanceId: 'shot', input: {viewer: 'v', ...input}, session: {workingDirectory: workspace}})
         return (await calls()).at(-1).replace(/--out \S+ /u, '')
       }
       assert.equal(await take({colorMode: 'dark', theme: 'github'}), 'view screenshot --viewer v --color-mode dark --theme github')
-      assert.equal(await take({theme: 'light'}), 'view screenshot --viewer v --color-mode light')
       // Never a file: anything but a name the CLI lists or JSON is refused before the CLI runs, a bare word included.
       const before = (await calls()).length
       await assert.rejects(() => take({theme: '../site.json'}))
       await assert.rejects(() => take({theme: 'site'}))
+      // A color mode is colorMode's, never theme's.
+      await assert.rejects(() => take({theme: 'light'}))
       assert.equal((await calls()).length, before)
 
       await rm(log)

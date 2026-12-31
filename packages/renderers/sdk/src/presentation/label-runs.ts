@@ -29,7 +29,7 @@ export interface LabelledItem {
 /** What `labelRuns` reads of the extraction an item comes from: the vocabularies it declares. */
 export type LabelSource = Pick<Extraction, 'vocabularies'>
 
-/** Runs with no empty text, and neighbours in one format joined into one run. */
+/** Runs with no empty text, and neighbors in one format joined into one run. */
 export function normalizedRuns(runs: readonly LabelRun[]): LabelRun[] {
   const result: LabelRun[] = []
   for (const run of runs) {
@@ -51,7 +51,7 @@ export function wholeLabelFormat(item: LabelledItem, source?: LabelSource): Labe
 }
 
 /**
- * An item's label as runs of code and text, in order, normalised (`normalizedRuns`): its `labelParts` when it declares
+ * An item's label as runs of code and text, in order, normalized (`normalizedRuns`): its `labelParts` when it declares
  * them, else the whole label in `wholeLabelFormat`. An empty or absent label has no runs. The runs always join to the
  * label: parts that don't (the engine rejects them) give way to the whole label.
  */

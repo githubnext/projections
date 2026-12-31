@@ -1,7 +1,8 @@
 parts:
   extractors/prisma-schema:
-    library: [packages/extractors/prisma]
-    entry: [packages/extractors/prisma-schema/src/lib.rs]
-    composition: defaults
-    conformance: packages/extractors/prisma/tests/extend.rs
+    library: ['@githubnext/projections-prisma/schema/library']
+    entry: [packages/extractors/prisma-schema/src/lib.rs, packages/extractors/prisma-schema/src/prisma.ts]
+    runtime: [packages/extractors/typescript-support, packages/extractors/conventions]
+    composition: schemaDefaults
+    conformance: packages/extractors/prisma-typescript/test/builtin.test.ts
 pending: []

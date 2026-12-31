@@ -33,8 +33,10 @@ fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
 }
 
 /// The checks for one definition, whose paths are relative to its project in
-/// the checkout at `root`.
+/// the checkout at `root`, with `runner`'s granted values.
+#[allow(clippy::too_many_arguments)]
 fn projection(
+    runner: &Runner,
     root: &Path,
     files: &[String],
     definition: &Value,
@@ -49,13 +51,9 @@ fn projection(
     let extractor = &definition["extractor"];
     if let Some(builtin) = extractor.as_str() {
         items.push(builtin_extractor(builtin, catalog));
-    } else if let Some(command) = extractor["command"].as_array() {
-        items.push(command_extractor(
-            root,
-            &project,
-            command,
-            &granted_environment(&Runner::new(root.to_owned(), false), definition),
-        ));
+    } else if extractor["command"].is_array() {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        items.push(command_extractor(runner, root, &project, definition, &path));
     }
     items.push(timeout(definition));
     items.extend(prepare::item(definition, steps));
@@ -147,9 +145,10 @@ fn builtin_extractor(builtin: &str, catalog: &Value) -> Value {
     }
 }
 
-/// Whether the extractor command's program is on `PATH`, a bare Python launcher asked with `environment`, and the files
-/// it names exist.
-fn command_extractor(root: &Path, project: &Path, command: &[Value], environment: &BTreeMap<String, String>) -> Value {
+/// Whether `definition`'s extractor command's program is on the search path `path`, a bare Python launcher asked with
+/// the variables `definition` grants, their values `runner`'s ([`granted_environment`]), and the files it names exist.
+fn command_extractor(runner: &Runner, root: &Path, project: &Path, definition: &Value, path: &std::ffi::OsStr) -> Value {
+    let command = definition["extractor"]["command"].as_array().map(Vec::as_slice).unwrap_or_default();
     let program = command.first().and_then(Value::as_str).unwrap_or_default();
     let files: Vec<&str> = command
         .iter()
@@ -160,8 +159,8 @@ fn command_extractor(root: &Path, project: &Path, command: &[Value], environment
         })
         .collect();
     let missing: Vec<&&str> = files.iter().filter(|file| !project.join(file).is_file()).collect();
-    let path = std::env::var_os("PATH").unwrap_or_default();
-    match (extractor_program(root, project, program, environment, &path), missing.is_empty()) {
+    let environment = granted_environment(runner, definition);
+    match (extractor_program(root, project, program, &environment, path), missing.is_empty()) {
         (Err(message), _) => item("fail", "Extractor", message),
         (Ok(_), false) => item(
             "fail",
@@ -301,7 +300,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, &files, definition, &catalog, &candidates, &sizes, &steps));
+                projections.push(projection(runner, &root, &files, definition, &catalog, &candidates, &sizes, &steps));
             }
         }
     }

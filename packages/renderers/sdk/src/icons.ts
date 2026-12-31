@@ -274,7 +274,7 @@ const badges = [
  *
  * - `filled`: a badge, a solid disc with the glyph cut out of it, so it reads as a mark rather than text;
  * - `outline`: the glyph inside an unfilled ring, both at the outline icons' stroke (`outlineIconStrokeWidth`), the
- *   glyph its badge's drawn smaller about the centre in an image of its own (`outlineIconValues`);
+ *   glyph its badge's drawn smaller about the center in an image of its own (`outlineIconValues`);
  * - `bare`: the glyph alone, drawn again on the outline icons' grid (`bareIconValues`) so that it matches them, as
  *   Lucide draws its icons: the same stroke, padding and optical size.
  *

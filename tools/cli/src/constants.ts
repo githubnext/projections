@@ -121,7 +121,7 @@ export const filesShownPerCommand = 4
 
 // Guards (lib/guards.ts)
 
-/** Characters of unexpected JSON an error quotes: enough to recognise it, not a whole file. */
+/** Characters of unexpected JSON an error quotes: enough to recognize it, not a whole file. */
 export const jsonPreviewLength = 120
 
 // Problems (lib/problems.ts)
@@ -149,7 +149,7 @@ export const dotnetTestMessageLines = 3
 
 /** Results `tools docs search` returns (`--limit`). */
 export const docsSearchResults = 8
-/** Lines `tools docs read` prints before summarising the rest by its headings (`--max-lines`). */
+/** Lines `tools docs read` prints before summarizing the rest by its headings (`--max-lines`). */
 export const docsReadMaxLines = 200
 /** The deepest heading level `tools docs read` lists for the part of a document it didn't print. */
 export const summaryHeadingLevel = 3

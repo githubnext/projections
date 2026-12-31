@@ -8,7 +8,7 @@ import {KitPanels, type KitView} from '../../src/kit-panels.js'
  * side by side: a column of value lists that wraps within the width the table has to spare (`wrap`), so the columns
  * after it stay in view; rows in groups (`group`), each group's heading once above its rows; and each row's status as
  * an icon at the end of its heading (`statusPlacement="heading"`) in place of the Change column; and peer columns that
- * share one width (`width: 'equal'`), centred, one tinted and one after a divider; and a tinted last column set apart by
+ * share one width (`width: 'equal'`), centered, one tinted and one after a divider; and a tinted last column set apart by
  * a divider, at the frame's right edge, which keeps that edge beside every row, in a group and bare.
  */
 const meta = {
@@ -226,7 +226,7 @@ interface Deployment {
   canary: string
 }
 
-/** Services by environment: one column per environment, peers that share one width, centred, the canary set apart. */
+/** Services by environment: one column per environment, peers that share one width, centered, the canary set apart. */
 const deploymentRows: TableRow<Deployment>[] = [
   {
     id: 'service:orders',
@@ -250,7 +250,7 @@ const deploymentColumns: DataTableColumn<Deployment>[] = [
 ]
 
 export const ColumnLayout: Story = {
-  name: 'Columns that share a width, centred, tinted and after a divider',
+  name: 'Columns that share a width, centered, tinted and after a divider',
   render: () => (
     <KitPanels
       views={views}

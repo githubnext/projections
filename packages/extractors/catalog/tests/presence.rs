@@ -121,6 +121,39 @@ fn a_nested_project_reads_a_hoisted_prisma_and_its_data_as_written() {
     assert_eq!(limits["data"]["default"], json!({"exactNumber": "12"}), "{limits}");
 }
 
+#[test]
+fn an_untrusted_copy_of_a_revision_reads_prisma_from_the_checkout_it_borrows() {
+    use projections_extractor_sdk::{Context, repository_files, testing};
+    // A materialized copy of the revision, and the user's checkout where its packages are installed.
+    let copy = tempfile::tempdir().unwrap();
+    let checkout = tempfile::tempdir().unwrap();
+    fs::write(copy.path().join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../node_modules/prisma");
+    for file in ["package.json", "build/prisma_schema_build_bg.wasm"] {
+        let to = checkout.path().join("node_modules/prisma").join(file);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(installed.join(file), &to).unwrap();
+    }
+    let files = repository_files(copy.path()).unwrap();
+    let listing = tempfile::NamedTempFile::new().unwrap();
+    fs::write(listing.path(), json!(files).to_string()).unwrap();
+    let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": {}});
+    let mut request = testing::request(copy.path(), definition, false);
+    request["repository"]["mode"] = json!("materialized");
+    request["repository"]["checkout"] = json!(checkout.path());
+    request["repository"]["files"] = json!({"file": listing.path()});
+    let cx = Context::new("prisma-schema", request).unwrap().with_files(files);
+    let extraction = collect("prisma-schema", &cx).map_err(|error| format!("{error:#}")).unwrap();
+    assert!(
+        extraction["entities"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entity| entity["label"] == "User"),
+        "{extraction}"
+    );
+}
+
 /// Inputs naming what an empty revision lacks, and the presence expected there.
 fn cases() -> Vec<(&'static str, Value, &'static str)> {
     vec![

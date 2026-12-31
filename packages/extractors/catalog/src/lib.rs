@@ -378,11 +378,14 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
-/// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node
-/// packages (its own TypeScript compiler and the types it resolves, or its own
-/// Prisma), so a revision whose JavaScript lockfile differs needs its own install.
+/// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node packages, so a revision whose
+/// JavaScript lockfile differs needs its own install: the built-ins whose Node helper loads the checkout's installed
+/// packages (`LOADS_INSTALLED_PACKAGES`), which it refuses without `--trust`, and `prisma-schema`, which reads a Prisma
+/// 5–7 schema with the schema engine of the project's installed `prisma`. `prisma-schema` isn't among the former: it
+/// loads only that engine, WebAssembly in V8's sandbox with no imports beyond building errors, never the repository's
+/// JavaScript, so it needs no `--trust`. It reads a snapshot in Rust, with no packages.
 pub fn reads_node_packages(id: &str, inputs: &Value) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
+    projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.contains(&id)
         || (id == projections_extractor_prisma_schema::ID && projections_extractor_prisma_schema::reads_with_node(inputs))
 }
 
@@ -652,6 +655,21 @@ const SCRIPTED: &[Scripted] = &[
         id: projections_extractor_github_actions_jobs::ID,
         module: projections_extractor_github_actions_jobs::SCRIPT_MODULE,
         collect: projections_extractor_github_actions_jobs::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_bundler_dependencies::ID,
+        module: projections_extractor_bundler_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_bundler_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_composer_dependencies::ID,
+        module: projections_extractor_composer_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_composer_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_mix_dependencies::ID,
+        module: projections_extractor_mix_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_mix_dependencies::collect_script,
     },
 ];
 

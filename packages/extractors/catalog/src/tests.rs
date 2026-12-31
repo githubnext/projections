@@ -480,6 +480,23 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
 }
 
 #[test]
+fn a_built_in_that_loads_the_repository_s_installed_packages_requires_trust() {
+    // Loading a package installed in the repository runs its code, whatever the built-in reads with it.
+    let mut loading: Vec<_> = projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.to_vec();
+    loading.sort_unstable();
+    assert_eq!(loading, ["effect-di", "nestjs-di", "typescript-public-api"]);
+    for id in loading {
+        assert!(reads_node_packages(id, &json!({})), "{id}");
+        assert!(requires_trust(&json!({"extractor": id, "inputs": {}})), "{id}");
+        assert_eq!((find(id).unwrap().descriptor)().trust, Trust::WhenExecutingTools, "{id}");
+    }
+    // prisma-schema reads the project's installed Prisma, but only its schema engine, WebAssembly in V8's sandbox, never
+    // the repository's JavaScript: it reads installed packages without trust.
+    assert!(reads_node_packages("prisma-schema", &json!({})));
+    assert!(!requires_trust(&json!({"extractor": "prisma-schema", "inputs": {}})));
+}
+
+#[test]
 fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     let inputs = json!({"helm": {"chart": "charts/app"}});
     let named = json!({"extractor": "kubernetes-resources", "inputs": inputs});

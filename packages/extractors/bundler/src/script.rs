@@ -64,6 +64,7 @@ const RULES: GraphRules = GraphRules {
         "plugin",
     ],
     drawn_ids: &["package:", "project-root"],
+    owns: &[],
 };
 
 /// The extraction `script` composes, of the lockfile (or gemspec) the definition selects at the revision `cx`

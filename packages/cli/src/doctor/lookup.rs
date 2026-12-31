@@ -43,17 +43,18 @@ pub(super) fn asked(command: &mut Command) -> Option<String> {
 /// without running it: a path from `directory`, or a name as a trusted run finds it on `PATH`, the checkout's own
 /// directories included ([`crate::runtime::trusted`]). Nothing runs, so a report needs no trust to say it.
 pub(super) fn find_trusted(directory: &Path, program: &str) -> Option<PathBuf> {
-    find_trusted_on(directory, program, &std::env::var_os("PATH")?)
+    find_trusted_on(directory, program, std::env::var_os("PATH").as_deref())
 }
 
-/// [`find_trusted`] on the search path `path`. A name runs as written or is found on it as the SDK's tool runner decides
-/// ([`projections_extractor_sdk::programs::runs_as_written`]), so doctor checks what the extraction starts.
-fn find_trusted_on(directory: &Path, program: &str, path: &std::ffi::OsStr) -> Option<PathBuf> {
+/// [`find_trusted`] on the search path `path`, if any. A name runs as written or is found on it as the SDK's tool runner
+/// decides ([`projections_extractor_sdk::programs::runs_as_written`]), so doctor checks what the extraction starts; a
+/// path is found without a search path, and a name isn't.
+fn find_trusted_on(directory: &Path, program: &str, path: Option<&std::ffi::OsStr>) -> Option<PathBuf> {
     if projections_extractor_sdk::programs::runs_as_written(program, cfg!(windows)) {
         let path = directory.join(program);
         return path.is_file().then_some(path);
     }
-    crate::runtime::trusted(program, path)
+    crate::runtime::trusted(program, path?)
 }
 
 /// A bare `name` on the search path `path` as a built-in extractor's own runtime starts it, never in the checkout at `root`: on Windows,
@@ -115,12 +116,18 @@ mod tests {
         for file in [machine.join("tool\\x"), project.join("sub").join("tool")] {
             crate::test_support::write_executable(&file, "#!/bin/sh\n");
         }
-        let path = machine.as_os_str();
+        let path = Some(machine.as_os_str());
         assert_eq!(super::find_trusted_on(&project, "tool\\x", path), Some(machine.join("tool\\x")));
         assert_eq!(
             super::find_trusted_on(&project, "sub/tool", path),
             Some(project.join("sub").join("tool"))
         );
+        // Without a search path, a path is still found, and a name isn't.
+        assert_eq!(
+            super::find_trusted_on(&project, "sub/tool", None),
+            Some(project.join("sub").join("tool"))
+        );
+        assert_eq!(super::find_trusted_on(&project, "tool\\x", None), None);
     }
 
     #[cfg(windows)]

@@ -20,7 +20,7 @@ export function ScopeNotice({projection}: {projection: ProjectionController}) {
 /** What `ScopeNotice` draws, in its view's medium. */
 function Notice({projection: p}: {projection: ProjectionController}) {
   const words = useHostMessages()
-  const text = p.comparing && p.scope === 'changes' ? scopeHiddenText(p.scopeHidden) : undefined
+  const text = p.comparing && p.scope === 'changes' ? scopeHiddenText(p.scopeHidden, words) : undefined
   if (!text) return null
   return (
     // A full-width row centres the pill on whole pixels; only the pill takes the pointer.

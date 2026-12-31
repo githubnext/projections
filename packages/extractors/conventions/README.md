@@ -34,11 +34,11 @@ the problems the first error's message, which stays in the run's log. A CEL hook
 (`fields.<key>.value`, `naming.<rule>.name`), which conventions no longer take,
 is a problem that says to use a stage instead.
 
-`prisma-schema` reads `fields`, through the `prisma` library's `conventions`
-module, and `go-orm-schema` reads `naming.tables`, through the `go-orm`
-library's. Built-ins adopt conventions one at a time, each in its own library:
-each convention builds a stage the library exports, and the library's
-conformance test holds a convention to the hand-written stage it stands for.
+`prisma-schema` reads `fields`: its crate checks them with this one, and
+`@githubnext/projections-prisma`'s ready-made `tags()` stage draws them, which
+its conformance test holds to the same extraction. `go-orm-schema` reads
+`naming.tables`, through the `go-orm` library's conventions. No other built-in
+adopts them.
 
 ## Tests
 

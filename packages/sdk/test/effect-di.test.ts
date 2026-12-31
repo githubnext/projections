@@ -190,7 +190,10 @@ await run(options => defaults(options).after(EFFECT_DI.SERVICES, {
 })
 
 test('analyze reads the configuration its options name', async () => {
-  await assert.rejects(analyze(extractorContext(), {tsconfig: 'missing/tsconfig.json'}), /effect-shop[\\/]missing/u)
+  await assert.rejects(
+    analyze(extractorContext(), {tsconfig: 'missing/tsconfig.json'}),
+    /Missing TypeScript input: \x60missing\/tsconfig\.json\x60/u,
+  )
 })
 
 test('analyses and runs started together take turns and match those run alone', async () => {

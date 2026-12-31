@@ -4,7 +4,7 @@ import type {Theme} from './smoke.spec.js'
 const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
 
 /**
- * Core/Custom host: a UI on the headless core alone, with plain elements. Its behaviour is the core's (the view model,
+ * Core/Custom host: a UI on the headless core alone, with plain elements. Its behavior is the core's (the view model,
  * the Space shortcut, roving choice), so it should act as the default and VS Code UIs do.
  */
 test('a custom host on the core alone plays with Space and chooses views with the arrow keys', async ({page, theme}) => {

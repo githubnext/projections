@@ -1,4 +1,4 @@
-// The repository's gates, as `npm run check` and CI run them, and a runner that summarises each one.
+// The repository's gates, as `npm run check` and CI run them, and a runner that summarizes each one.
 import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'
@@ -11,6 +11,7 @@ import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail,
 import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
+import {deprecationProblems} from './deprecations.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {releaseSince} from './release-fragments.ts'
 import {existsSync} from 'node:fs'
@@ -184,6 +185,13 @@ export const gates: Gate[] = [
     plan: () => ({commands: [npm('run', '--silent', 'check:removed-in-v1')]}),
   },
   {
+    name: 'deprecations',
+    fast: true,
+    description:
+      '.deprecations.yaml, the scheduled removals, matches its schema, each entry is removed after it was deprecated and its locations still match, and every deprecation marker in packages/ names an entry, `(deprecations: <id>)` (npm run check:deprecations)',
+    plan: context => ({internal: () => deprecationProblems(context.root)}),
+  },
+  {
     name: 'tsdoc',
     description: 'Every public TypeScript symbol has a documentation comment (npm run check:tsdoc)',
     plan: context =>
@@ -225,7 +233,7 @@ export const gates: Gate[] = [
     name: 'versions',
     fast: true,
     description:
-      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version (npm run check:versions)',
+      'Every shipped manifest, their dependencies on each other and both lockfiles carry the release version, and .deprecations.yaml has nothing due by it (npm run check:versions)',
     plan: context => ({internal: () => versionProblems(context.root).map(({file, line, message}) => ({file, line, message}))}),
     fix: `${TOOLS} version <version>`,
   },

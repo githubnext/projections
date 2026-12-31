@@ -6,11 +6,10 @@ description: "Shared support for the Ruby extractors: the runner of the Ruby bui
 
 `projections-extractor-ruby-support` registers no extractor itself. It runs the
 Ruby built-ins' programs ([`program`](#programs):
-[`rails-schema`](../rails-schema/README.md)'s), and reads the declarative Ruby
-that Rails keeps its routes in without running Ruby, for
-[`rails-routes`](../rails-routes/README.md), which so needs no Ruby, Bundler,
-gems or database and works on any revision, however old its dependencies. Its
-ActiveSupport inflections serve the Laravel built-ins' support too.
+[`rails-schema`](../rails-schema/README.md)'s and
+[`rails-routes`](../rails-routes/README.md)'), and holds ActiveSupport's
+inflections, which the Laravel built-ins' support uses, with a reader of the
+declarative Ruby an inflections initializer is written in, which never runs it.
 
 ```rust
 let statements = projections_extractor_ruby_support::parse(source, "config/routes.rb")?;

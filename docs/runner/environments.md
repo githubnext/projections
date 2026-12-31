@@ -186,8 +186,7 @@ Projections picks the workspace strategy in this precedence order:
    otherwise `none`.
 
 In `config.json`, `"remote": true` turns on `--remote` by default, and
-`"network": "off"` turns every network access off, as `--offline` does
-([network use](network.md)).
+`"network": "off"` turns every network access off, as `--offline` does ([network use](network.md)).
 `"ciWorkflows": [".github/workflows/ci.yml"]` restricts which workflow runs
 `--remote` accepts, just like
 [`--ci-workflow`](caches.md#ci-artifacts-as-a-source).

@@ -238,10 +238,10 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if matches!(extractor.id, "php-public-api" | "laravel-schema" | "laravel-routes") {
             continue;
         }
-        // rails-schema reads its schema files through its program, which uses only Ruby's standard library and is run
-        // with the machine's Ruby outside the repository, isolated from the user's Ruby settings. That one tool run is its
-        // exception; its native tests run it.
-        if extractor.id == "rails-schema" {
+        // rails-schema and rails-routes read their schema and routes files through their programs, which use only Ruby's
+        // standard library and are run with the machine's Ruby outside the repository, isolated from the user's Ruby
+        // settings. That one tool run is each one's exception; their native tests run it.
+        if matches!(extractor.id, "rails-schema" | "rails-routes") {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
@@ -471,6 +471,18 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     assert!(network(&definition("drizzle-schema", json!({}))).is_none());
     assert_eq!(programs(&definition("drizzle-schema", json!({})))[0].program, "node");
     assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
+}
+
+#[test]
+fn a_built_in_that_loads_the_repository_s_installed_packages_requires_trust() {
+    // Loading a package installed in the repository runs its code, whatever the built-in reads with it.
+    let mut loading: Vec<_> = IDS.iter().copied().filter(|id| reads_node_packages(id)).collect();
+    loading.sort_unstable();
+    assert_eq!(loading, ["effect-di", "nestjs-di", "typescript-public-api"]);
+    for id in loading {
+        assert!(requires_trust(&json!({"extractor": id, "inputs": {}})), "{id}");
+        assert_eq!((find(id).unwrap().descriptor)().trust, Trust::WhenExecutingTools, "{id}");
+    }
 }
 
 #[test]

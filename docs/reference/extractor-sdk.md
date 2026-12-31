@@ -904,7 +904,7 @@ pub fn label_parts(item: Value, parts: &[(LabelFormat, &str)]) -> Value
 
 Sets an item's label from runs of code and text (`labelParts`), and
 returns it: the label is the runs joined. Empty runs are dropped and
-neighbours in one format joined; a label of one format is declared whole
+neighbors in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
 ### `link_beneath`
@@ -2547,6 +2547,7 @@ same whoever starts it.
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
+| `files_given` | `pub fn files_given(&self) -> bool` | Whether the revision's files were given (`Context::with_files`) rather than listed by this context: a bridge that hands the request to a program of its own passes a given list on, so the program reads the same files. |
 | `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run (`Context::missing_inputs`: the subject's anchors only when none of them exists, or when it reports `presence` as `absent` itself) added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python, Go and .NET helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. It is the extraction's writer: each number past JavaScript's safe-integer range in its free-form data, and each integer `crate::numbers::parse` kept, becomes an exact number, `{"exactNumber": "9223372036854775807"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the extractions contract). `crate::serve` applies it to what an extractor returns, and `crate::testing::extract` to what a test extracts. |
 | `generations` | `pub fn generations(&self) -> Generations` | The generation store's snapshot the runner handed this run (`request.generations.file`), or an empty one: the first run, `--regenerate`, or an unreadable file. Reuse a value for an equal basis with `crate::Generations::generate`. |
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
@@ -2619,7 +2620,7 @@ constraints of one kind on one table apart: a database name, or the columns (`st
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `kind` | `pub kind: &'a str` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labelled `label`. |
+| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labeled `label`. |
 | `primary_key` | `pub fn primary_key(columns: &'a [String]) -> Self` | The primary key on `columns`, in order: `primary-key (<columns>)`, told apart by its columns. |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same constraint, with `data` added to what its data holds. |
 
@@ -2634,7 +2635,7 @@ added twice: the first one stays, and the call that would add it returns `None`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labelled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
+| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labeled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
 | `constraint` | `pub fn constraint(&mut self, table: &dyn Table, constraint: Constraint<'_>, origin: Origin<'_>) -> Option<String>` | Adds `constraint` on `table`, the table's `contains` link to it and its `constrains` link to each of its columns the table has; its ID when it's added. |
 | `entity` | `pub fn entity(&mut self, kind: &str, id: String, label: &str, data: Value, origin: Origin<'_>) -> Option<String>` | Adds an entity of `kind` with `id`, `label` and `data`, unless an item has its ID; its ID when it's added. |
 | `finish` | `pub fn finish(self) -> (Vec<Value>, Vec<Value>)` | The entities and relationships, in the order they were added. |
@@ -2659,7 +2660,7 @@ the table it names isn't in the extraction: the constraint is still drawn, linke
 | `data` | `pub data: Map<String, Value>` | What its data holds besides its `table`, `type`, `columns`, `target` and `references`. |
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labelled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
+| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labeled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
 | `references` | `pub references: &'a [String]` |  |
 | `target` | `pub target: Option<&'a dyn Table>` |  |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same foreign key, with `data` added to what its data holds. |
@@ -3345,7 +3346,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `correspondence` | `pub correspondence: Option<BTreeMap<String, Vec<String>>>` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `entities` | `pub entities: Vec<Entity>` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. |
 | `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
-| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
+| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `presentation` | `pub presentation: Option<Vec<Presentation>>` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |

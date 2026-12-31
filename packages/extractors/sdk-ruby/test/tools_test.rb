@@ -54,11 +54,13 @@ class ToolsTest < Minitest::Test
     assert_nil error.written
   end
 
+  # The child sleeps far longer than the test waits, so the run can't have waited for it; the wait leaves room for a
+  # slow runner (Windows') to write the 128 MiB that stops the tool.
   def test_a_tool_whose_quiet_child_holds_stderr_fails_when_it_writes_too_much
-    script = "spawn(RbConfig.ruby, '-e', 'sleep 20', #{AWAY}); loop { $stdout.write('x' * 65_536) }"
+    script = "spawn(RbConfig.ruby, '-e', 'sleep 90', #{AWAY}); loop { $stdout.write('x' * 65_536) }"
     program, arguments = Fixtures.ruby(script)
 
-    error = Timeout.timeout(15) do
+    error = Timeout.timeout(60) do
       assert_raises(Projections::ToolOutputTooLargeError) { Fixtures.request(@root).run(program, arguments) }
     end
     assert_nil error.written

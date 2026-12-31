@@ -2,9 +2,8 @@
 
 > **Experimental.** Starlark scripts are an experiment
 > ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)),
-> offered by `openapi-spec`, `kubernetes-resources`, `sql-schema`,
-> `graphql-schema`, `terraform-modules` and `github-actions-jobs`. What a script
-> can call may change in any release; the changelog says when it does.
+> offered by the built-ins whose sections follow. What a script can call may
+> change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
 OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
@@ -341,6 +340,53 @@ def pipeline(options, inputs):
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
 
+## Dependency lockfiles
+
+The lockfile readers offer the same, each as its own module, with the stage
+names and a factory for each stage that takes its inputs as named arguments,
+checked as the definition's are:
+
+| Built-in                | Module                  | Stages                              | Factories                                                                             |
+| ----------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`            | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`                         |
+| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH`    | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()`                       |
+| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None)`, `lockfile()`, `graph()`                                      |
+| `cargo-dependencies`    | `@projections/cargo`    | `METADATA`, `PACKAGES`, `GRAPH`     | `metadata(path = None, manifest = None, cargo = None)`, `packages()`, `graph()`       |
+| `go-dependencies`       | `@projections/go`       | `MANIFEST`, `REQUIREMENTS`, `GRAPH` | `manifest(module = None)`, `requirements()`, `graph()`                                |
+| `python-dependencies`   | `@projections/python`   | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None, manager = None, requirements = None)`, `lockfile()`, `graph()` |
+
+A team's stage goes after the graph stage, and its context is the graph context
+those built-ins share. Before the graph stage, the context fails.
+
+| Method                               | What it does                                                                                                                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entities(kind = None, type = None)` | The project and its packages, each a `graph/v0` entity (`id`, `kind`, `label`, `data`, `evidence`). `kind` is `project` or `package`.                                                                    |
+| `entity(id)`                         | One entity, or `None`.                                                                                                                                                                                   |
+| `relationships(kind = None)`         | The relationships drawn: what depends on what.                                                                                                                                                           |
+| `remove(id)`                         | Removes an entity, what it contains, and every relationship to them.                                                                                                                                     |
+| `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage drew from the lockfile, such as a package's `version`, isn't a script's to change; its own are. |
+| `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`.                                                                                                                                           |
+| `relate(kind, source, target)`       | Relates two entities with a relationship of `kind`.                                                                                                                                                      |
+| `warn(message, at = None)`           | Reports a warning, at the entity `at` names, else at the script's line.                                                                                                                                  |
+
+A team's convention, which names the owner of its own packages:
+
+```python
+load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+Each built-in's `tests/script.rs` checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## GitHub Actions workflows
 
 `github-actions-jobs` offers the same, as `@projections/github-actions`:
@@ -398,6 +444,11 @@ extraction on every machine, so its extractions are cached like the built-in's.
 - **No files, network, processes, clock, randomness or environment.** It loads
   only the bundled modules above, and has no `print`. It reads the revision only
   through the context.
+- **No tool its definition doesn't run.** A stage that runs a tool (such as
+  `cargo metadata`) runs it only as the definition's own inputs say, because the
+  CLI checks the program, declares and gates its network and keys the cache by
+  them before the script runs. A factory that would run it otherwise fails
+  before anything runs; one that reads a saved file instead is fine.
 - **Bounded.** A script has an execution budget (ten million steps, each a
   function call or loop iteration) across its whole run, and a call depth of
   100, and it runs in the built-in's own process under its memory ceiling and

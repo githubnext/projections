@@ -28,7 +28,7 @@ first.
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema`, and what runs `aspire-app-model`'s program ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di`, `nestjs-di` and `nestjs-routes`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
-| `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s), and the reader for declarative Ruby and ActiveSupport's inflections that `rails-routes` uses ([Ruby support](ruby-support/README.md)) |
+| `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s and `rails-routes`'), and ActiveSupport's inflections, which the Laravel built-ins' support uses ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | Interim: the bridge that runs the Elixir built-ins' programs ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 | `swift-runtime/` | Interim: builds and runs the Swift built-ins' programs with the machine's Swift, until they publish from their mirror ([Swift runtime](swift-runtime/README.md)) |
@@ -123,7 +123,7 @@ verifies it on every use (see
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/ruby-sdk` | `sdk-ruby/lib`, the Ruby SDK's library, which the Ruby built-ins' programs require |
-| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s, which uses only Ruby's standard library and Prism), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
+| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s and `rails-routes`', which use only Ruby's standard library and Prism), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/swift-sdk` | `sdk-swift`'s manifest and the targets it declares, the Swift extractor SDK that custom Swift extractors and the Swift built-ins' package build with ([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)) |
 | `helpers/swift-extractors` | `swift-api`'s manifest and the targets it declares, the Swift built-ins' library and programs, which the machine's Swift builds, until they publish from their mirror ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/elixir-extractors` | `sdk-elixir`'s sources the Elixir built-ins' programs run with, which the machine's Elixir compiles in memory: the SDK's (`lib`), the programs (`cmd`) and the libraries' (`elixir/lib`, the reader of Elixir source, and `ecto/lib` and `phoenix/lib`, the built-ins'), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
@@ -227,10 +227,11 @@ checkout, because materialized revisions omit ignored files such as
 toolchain on `PATH` does. For `typescript-public-api` this includes the types of
 installed dependencies, while workspace packages linked there are read from the
 examined revision; `nestjs-di` loads the application's packages from there too.
-The project's own dependencies (its NuGet packages, Go modules) remain the
-project's. .NET restores follow the repository's NuGet configuration and
-otherwise reuse your NuGet global packages folder; grant a prepared cache
-through `execution.environment` to extract offline.
+Loading a package installed in the repository runs repository code, so these
+three need `--trust`. The project's own dependencies (its NuGet packages, Go
+modules) remain the project's. .NET restores follow the repository's NuGet
+configuration and otherwise reuse your NuGet global packages folder; grant a
+prepared cache through `execution.environment` to extract offline.
 
 Extractors are **not** network or filesystem sandboxed. Built-in and custom
 extractors, the ecosystem tools they run and the repository code those tools

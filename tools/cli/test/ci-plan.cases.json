@@ -223,7 +223,7 @@
       }
     },
     {
-      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognised files, run every job on every platform",
+      "name": "CI itself (the planner and the scripts browser jobs run included), toolchain, lockfile and rules changes, and unrecognized files, run every job on every platform",
       "each": true,
       "files": [
         ".github/workflows/ci.yml",

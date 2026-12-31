@@ -79,6 +79,7 @@ paths:
   - "packages/extractors/elixir-support/**"
   - "packages/extractors/ruby-support/**"
   - "packages/extractors/rails-schema/**"
+  - "packages/extractors/rails-routes/**"
   - "packages/extractors/sdk-ruby/cmd/**"
   - "packages/extractors/sdk-ruby/rails/**"
   - "packages/extractors/drizzle-schema/**"
@@ -161,7 +162,7 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     `githubnext/projections-laravel` (`GitHubNext\Projections\Laravel`);
     Packagist; PHP 8.3 or newer, run without php.ini (`php -n`);
     `helpers/php-extractors`.
-  - **Ruby**: `rails-schema`; `githubnext-projections-rails`
+  - **Ruby**: `rails-schema` and `rails-routes`; `githubnext-projections-rails`
     (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
     `helpers/ruby-sdk` and `helpers/ruby-extractors`.
   - **Swift**: `swift-public-api`; `projections-swift-api`

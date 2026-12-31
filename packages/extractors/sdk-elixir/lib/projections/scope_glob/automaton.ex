@@ -31,10 +31,11 @@ defmodule Projections.ScopeGlob.Automaton do
     end)
   end
 
-  # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
+  # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their
+  # parser noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
   defp empty?(tokens) do
     Enum.all?(tokens, fn
-      {:alternates, branches} -> Enum.all?(branches, &empty?/1)
+      {:alternates, _branches, {items, _nesting}} -> items == 0
       _ -> false
     end)
   end
@@ -60,7 +61,7 @@ defmodule Projections.ScopeGlob.Automaton do
     end)
   end
 
-  defp token({:alternates, branches}, following, automaton) do
+  defp token({:alternates, branches, _written}, following, automaton) do
     {starts, automaton} =
       branches
       |> Enum.reject(&empty?/1)

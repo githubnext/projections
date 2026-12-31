@@ -117,6 +117,14 @@ public class FailureWordsTests
         Assert.Null(WordsOf(new ToolFailedException()));
     }
 
+    [Theory]
+    [InlineData(1310720, "1.3 MiB")]
+    [InlineData(1153433, "1.1 MiB")]
+    [InlineData(2097151, "2.0 MiB")]
+    [InlineData(3 << 20, "3 MiB")]
+    public void ASizeIsSaidInWholeTenthsWithAHalfRoundedUpAsTheCatalogSaysIt(long bytes, string said) =>
+        Assert.Equal(said, ToolRunner.Size(bytes));
+
     [Fact]
     public void AStageThatFailedIsSaidAsItsSummaryQuotesIt()
     {

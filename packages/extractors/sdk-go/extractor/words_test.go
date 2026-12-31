@@ -136,3 +136,21 @@ func TestASummaryCutToItsBoundHasNoWordsWhichWouldSayMore(t *testing.T) {
 		t.Fatalf("words %v", words)
 	}
 }
+
+func TestAToolsCutSummaryWithoutAPurposeHasNoWordsEither(t *testing.T) {
+	tool := strings.Repeat("t", 1200)
+	if words := ledWords(errors.New("failed"), tool+" exited with code 3", said(wordsToolExited, map[string]any{"tool": tool, "code": 3})); words != nil {
+		t.Fatalf("words %v", words)
+	}
+	if words := ledWords(errors.New("failed"), "sh exited with code 3", said(wordsToolExited, map[string]any{"tool": "sh", "code": 3})); len(words) != 1 {
+		t.Fatalf("words %v", words)
+	}
+}
+
+func TestASizeIsSaidInWholeTenthsWithAHalfRoundedUpAsTheCatalogSaysIt(t *testing.T) {
+	for bytes, want := range map[int]string{1310720: "1.3 MiB", 1153433: "1.1 MiB", 2097151: "2.0 MiB", 3 << 20: "3 MiB"} {
+		if got := sizeText(bytes); got != want {
+			t.Errorf("sizeText(%d) = %q, want %q", bytes, got, want)
+		}
+	}
+}

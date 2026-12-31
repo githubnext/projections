@@ -34,6 +34,8 @@ _BATCH_SYNTAX = frozenset('"%&|<>^!\r\n')
 # A kibibyte and a mebibyte, for sizes said to people.
 _KIBIBYTE = 1024
 _MEBIBYTE = 1024 * 1024
+# Tenths in one, for a size said in tenths of a mebibyte.
+_TENTHS = 10
 # The setting of a run that bounds its stdout below the extraction's limit, as this SDK names it.
 _SETTING = "max_stdout"
 
@@ -170,7 +172,10 @@ def _size(count):
     if count >= _MEBIBYTE and count % _MEBIBYTE == 0:
         return f"{count // _MEBIBYTE} MiB"
     if count >= _MEBIBYTE:
-        return f"{count / _MEBIBYTE:.1f} MiB"
+        # In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a float's
+        # approximation, nor Python's half to even.
+        tenths = count // _MEBIBYTE * _TENTHS + (count % _MEBIBYTE * _TENTHS + _MEBIBYTE // 2) // _MEBIBYTE
+        return f"{tenths // _TENTHS}.{tenths % _TENTHS} MiB"
     if count >= _KIBIBYTE:
         return f"{count // _KIBIBYTE} KiB"
     return f"{count} bytes"

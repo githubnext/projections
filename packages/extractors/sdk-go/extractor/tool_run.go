@@ -134,12 +134,14 @@ func tooMuch(tool string, limit, written, extraction int) string {
 
 // sizeText is bytes for people: 64 MiB, 1.5 MiB, 812 KiB, 96 bytes.
 func sizeText(bytes int) string {
-	const kibibyte, mebibyte = 1024, 1024 * 1024
+	const kibibyte, mebibyte, tenths = 1024, 1024 * 1024, 10
 	switch {
 	case bytes >= mebibyte && bytes%mebibyte == 0:
 		return fmt.Sprintf("%d MiB", bytes/mebibyte)
 	case bytes >= mebibyte:
-		return fmt.Sprintf("%.1f MiB", float64(bytes)/mebibyte)
+		// In whole tenths, a half rounded up, as the SDKs' catalog's :kit:bytes rounds it: never a float's approximation.
+		whole := bytes/mebibyte*tenths + (bytes%mebibyte*tenths+mebibyte/2)/mebibyte
+		return fmt.Sprintf("%d.%d MiB", whole/tenths, whole%tenths)
 	case bytes >= kibibyte:
 		return fmt.Sprintf("%d KiB", bytes/kibibyte)
 	}

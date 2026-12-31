@@ -14,7 +14,7 @@ import projections  # noqa: E402
 from projections import Request, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError  # noqa: E402
 from projections import _report  # noqa: E402
 from projections._contract import MAX_STDOUT  # noqa: E402
-from projections._tools import _check_batch_arguments, _tail  # noqa: E402
+from projections._tools import _check_batch_arguments, _size, _tail  # noqa: E402
 
 
 def request_for(root, execution=None, trusted=True):
@@ -308,6 +308,10 @@ class ToolTest(unittest.TestCase):
         self.assertEqual(summary(caused(str(error), caused("Building failed", error)), "messages"), f"Building failed: {ended}")
         # Words that only quote part of what the tool wrote are the author's own.
         self.assertEqual(summary(caused("Building failed (token)", error), "messages"), f"Building failed (token): {ended}")
+
+    def test_a_size_is_said_in_whole_tenths_with_a_half_rounded_up_as_the_catalog_says_it(self):
+        for count, said in {1310720: "1.3 MiB", 1153433: "1.1 MiB", 2097151: "2.0 MiB", 3 << 20: "3 MiB"}.items():
+            self.assertEqual(_size(count), said)
 
     def test_a_standard_signal_is_named_where_the_platform_names_none(self):
         # As on Windows, whose signal module names neither SIGKILL nor most of the others.

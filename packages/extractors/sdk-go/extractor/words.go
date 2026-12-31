@@ -83,7 +83,7 @@ func wordsOf(parts ...message) []message {
 func ledWords(program error, summary string, words message) []message {
 	text, purpose := purposed(program, summary)
 	if purpose == "" {
-		return wordsOf(words)
+		return fitting(text, wordsOf(words))
 	}
 	return fitting(text, wordsOf(said(wordsPurposeFailed, map[string]any{"purpose": purpose}), words))
 }

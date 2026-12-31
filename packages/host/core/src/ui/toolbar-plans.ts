@@ -15,10 +15,10 @@ export const actionCollapseOrder: readonly ToolbarAction[] = ['varied', 'zoom', 
 export interface ToolbarPlan {
   rows: 1 | 2
   /**
-   * Where the mode region (the mode and scope switches) sits: centred on the whole row, with the start region at the
+   * Where the mode region (the mode and scope switches) sits: centered on the whole row, with the start region at the
    * row's start and the actions at its end; or after the start region, the row's free space between it and the actions.
    */
-  cluster: 'centre' | 'start'
+  cluster: 'center' | 'start'
   /** The pair picker: two selects, two compact triggers, or one compare button. */
   pair: PairForm
   /** The mode switch: icons and labels, icons only, or one dropdown button. */
@@ -44,7 +44,7 @@ export interface ToolbarContent {
   actions: readonly ToolbarAction[]
   /**
    * The sides layout: one row, the mode region always at its start (after the start content) and the actions at its
-   * end, never centred, and playback never in the toolbar (it floats on the stage).
+   * end, never centered, and playback never in the toolbar (it floats on the stage).
    */
   sides?: boolean
 }

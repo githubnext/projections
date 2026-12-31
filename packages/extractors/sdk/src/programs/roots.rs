@@ -42,12 +42,12 @@ impl Roots {
 
     /// Whether a directory at or above `path` has a `.git` (a directory, a file naming one, or a link to either,
     /// dangling too) that leads into one of [`Roots::commons`]: its Git directory, as named or as its links lead, is in
-    /// one (the common directory itself, or a worktree's own under its `worktrees`, recorded there or not), or names one
-    /// as its common directory ([`Held::Inside`]); or, failing that, one whose Git directory can't be placed
-    /// ([`Held::Unplaced`]). Every such directory is asked, not only the nearest, so a checkout of another repository
-    /// inside a missed one doesn't hide it. This finds a checkout of the repository that nothing under its Git directory
-    /// names, such as a main checkout whose `.git` links to metadata elsewhere, examined from a linked worktree, or one
-    /// only Git's own reading of its config names.
+    /// one (the common directory itself, or a worktree's own under its `worktrees`, recorded there or not), or names
+    /// one as its common directory, as named or as followed ([`Held::Inside`]); or, failing that, one whose Git
+    /// directory, or the common directory it names, can't be placed ([`Held::Unplaced`]). Every such directory is
+    /// asked, not only the nearest, so a checkout of another repository inside a missed one doesn't hide it. This finds
+    /// a checkout of the repository that nothing under its Git directory names, such as a main checkout whose `.git`
+    /// links to metadata elsewhere, examined from a linked worktree, or one only Git's own reading of its config names.
     fn checkout_held(&self, path: &Path, windows: bool) -> Option<Held> {
         if self.commons.is_empty() {
             return None;
@@ -61,13 +61,17 @@ impl Roots {
             // As named and as followed both, and one that can't be placed (links that go round, a `..` after what
             // doesn't exist) is held: excluding too much is safe, and too little isn't.
             let followed = resolved_where_it_exists(&git);
+            // Its common directory too, read from its `commondir`, the same two ways.
+            let common = common_directory(&git);
+            let common_followed = resolved_where_it_exists(&common);
             if leads_in(&git)
                 || followed.as_deref().is_some_and(leads_in)
-                || common_directory(&git).canonicalize().is_ok_and(|common| leads_in(&common))
+                || leads_in(&common)
+                || common_followed.as_deref().is_some_and(leads_in)
             {
                 return Some(Held::Inside);
             }
-            unplaced |= followed.is_none();
+            unplaced |= followed.is_none() || common_followed.is_none();
         }
         unplaced.then_some(Held::Unplaced)
     }
@@ -156,7 +160,7 @@ pub(super) fn roots(excluded: &[&Path]) -> Option<Roots> {
         let common = common_directory(&git);
         roots.commons.extend(common.canonicalize().ok());
         roots.commons.push(common.clone());
-        for place in repository_places(common) {
+        for place in repository_places(&git, common) {
             // One Git records that is gone (a removed worktree) is kept out as named.
             roots.places.extend(place.canonicalize().ok());
             roots.places.push(place);
@@ -165,13 +169,14 @@ pub(super) fn roots(excluded: &[&Path]) -> Option<Roots> {
     Some(roots)
 }
 
-/// The places the repository whose common Git directory is `common` holds its code in, as Git records them: that
-/// directory and every checkout of it ([`checkouts`]: the main one, each linked worktree, a submodule's own), so a
-/// sibling worktree is the repository's as much as the excluded one is.
-fn repository_places(common: PathBuf) -> Vec<PathBuf> {
+/// The places the repository whose Git directory is `git`, and common Git directory `common`, holds its code in, as Git
+/// records them: that directory and every checkout of it ([`checkouts`]: the main one, each linked worktree, a
+/// submodule's own, and those `git`'s own configs name, though `git` isn't one its common directory's `worktrees`
+/// records), so a sibling worktree is the repository's as much as the excluded one is.
+fn repository_places(git: &Path, common: PathBuf) -> Vec<PathBuf> {
     // As named and resolved both: a `.git` that links to metadata elsewhere names the checkout it is in, and the one
     // its metadata is in is the repository's too.
-    let mut places = checkouts(&common);
+    let mut places = checkouts(git);
     if let Ok(resolved) = common.canonicalize() {
         places.extend(checkouts(&resolved));
         places.push(resolved);
@@ -179,3 +184,7 @@ fn repository_places(common: PathBuf) -> Vec<PathBuf> {
     places.push(common);
     places
 }
+
+#[cfg(test)]
+#[path = "roots_tests.rs"]
+mod tests;

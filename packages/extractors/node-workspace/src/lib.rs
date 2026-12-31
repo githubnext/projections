@@ -254,8 +254,13 @@ impl<'c> Dependencies<'c> {
         if !limitations.is_empty() {
             metadata["limitations"] = json!(limitations);
         }
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut entities);
+        projections_extractor_sdk::numbers::mark_data(&mut relationships);
         self.entities = entities;
         self.relationships = relationships;
+        // Its metadata too, such as the lockfile's version as Yarn Berry writes it.
+        let metadata = projections_extractor_sdk::numbers::parse(&metadata.to_string()).unwrap_or(metadata);
         self.metadata = metadata.as_object().cloned().unwrap_or_default();
         Ok(())
     }

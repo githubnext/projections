@@ -412,15 +412,10 @@ GitHub handles vulnerability gating here rather than `npm audit`—the package
 proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 `audit=false` and no check calls it.
 
-- **Dependency review** (the `dependency-review` job in
-  `.github/workflows/ci.yml`, which `ci-ok` requires) blocks any pull request
-  that adds a dependency, or moves one to a version, with a known advisory, at
-  any severity and in any scope
+- **Dependency review** (the `dependency-review` job, which `ci-ok` requires)
+  blocks a pull request that adds a dependency, or moves one to a version, with
+  a known advisory, and nothing else
   ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
-  GitHub's dependency review reads the change through the dependency graph, and
-  an OSV check reads the npm, Cargo, NuGet, Go and Python lockfiles, checking
-  only the packages whose locked version the change adds or moves. An advisory
-  in a dependency the change leaves alone never fails it.
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
   locked npm package or Rust crate, and alerting on what's already locked.
@@ -428,16 +423,10 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
   fix.
-- **OSV** (`npm run check:advisories`, run nightly by the **Advisories**
-  workflow, `.github/workflows/advisories.yml`) scans every locked npm, Cargo,
-  NuGet, Go and Python dependency for any known advisory, including maintenance
-  notices. A run fails when it finds an advisory that isn't allowed: that's the
-  report. It's outside `ci-ok` and the release's green-`main` requirement, so it
-  blocks no pull request and no release. Each finding is fixed by a version bump
-  or allowed in `.github/advisory-allowances.json` with a reason and the release
-  by which it's revisited; see
-  [dependency advisories](docs/maintainers/dependency-advisories.md), which also
-  covers overrides patching transitive dependencies.
+- **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)
+  scans everything locked and blocks nothing. See
+  [dependency advisories](docs/maintainers/dependency-advisories.md) for both
+  checks, allowances and overrides.
 
 If the `dependency-review` job flags your change, move to a fixed version, or,
 if the advisory doesn't apply, allow it with its reason in

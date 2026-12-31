@@ -87,17 +87,9 @@ for a local preview. Review the release notes, commit everything together (for
 example, "Release 0.2.0"), and merge through the normal PR flow with the
 `no changelog` label. For a prerelease, use a tag like `0.2.0-beta.1`.
 
-The bump also lists, under `advisories`, the advisories OSV knows in the
-dependencies the release adds or moves to another version since the previous
-release's tag, and the [allowances](dependency-advisories.md#allowed) due to be
-revisited by this version, and says how many in its next steps. Weigh them
-before tagging: fix one with a version bump, or allow it with a reason and a
-later `revisit`. They never fail the release
-([decision 0123](../../.decisions/0123-dependency-advisories-block-only-their-change.md)),
-and neither does the scheduled scan of what is already locked: the release's
-green-`main` requirement reads only `ci-ok`. `--offline` skips the listing;
-`node tools/scripts/osv-scan.mjs --base <previous tag> --warn --revisit <version>`
-makes it by hand.
+The bump also lists the advisories in dependencies changed since the previous
+release, to weigh before tagging; they never fail the release (see
+[dependency advisories](dependency-advisories.md#at-a-release)).
 
 ## Checking the version
 

@@ -87,6 +87,10 @@ dependencies the release adds or changes since the previous release's tag, and
 the allowances due to be revisited by it, for the maintainer to weigh before
 tagging ([releasing](releasing.md#bumping-the-version)). They never fail the
 release: the previous release already shipped any dependency it didn't change.
+Fix one with a version bump, or allow it with a reason and a later `revisit`.
+`--offline` skips the listing, and
+`node tools/scripts/osv-scan.mjs --base <previous tag> --warn --revisit <version>`
+makes it by hand.
 
 ## Allowed
 

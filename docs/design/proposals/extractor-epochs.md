@@ -226,8 +226,14 @@ again. An absent epoch against a present one is 1 against that value, so an old
 extraction is never placed by its release, as 0071's alternative E also rejected
 for vocabulary versions.
 
-Change detection, the comparators and integrity never see an incommensurate
-pair. Attribution still runs on it, so a host can say who read each side.
+Because the epoch is in the extraction itself, not only in the document's
+provenance, the same check guards the entry points that compare raw extractions
+without pairing them: the Engine's `compare` and the comparator runtime refuse
+two extractions whose epochs differ, and the host's `compareExtractions` (which
+the Inspector's fixture workbench uses) reports them as incommensurate rather
+than calling either. So change detection, the comparators and integrity never
+see an incommensurate pair, whichever way a caller reaches them. Attribution
+still runs on a pair of documents, so a host can say who read each side.
 
 ### 3. The incommensurate comparison
 
@@ -324,7 +330,14 @@ can't extract (an artifact-only range, `--workspace none`).
   again. When both sides were then extracted here and still differ, each
   revision ran its own installed version of the extractor (a pull request that
   upgrades the package, say), and the CLI reports the pair as incommensurate
-  rather than run one revision's installed packages on the other's files.
+  rather than run one revision's installed packages on the other's files. Its
+  message names the opt-in route that does exactly that, where it applies:
+  `--hold-extractor` already runs the working tree's installed Node packages,
+  and the extractor they hold, over each commit's files, passing over the cache
+  and CI's extractions, so both sides share one epoch. Its extractions are
+  `approximate` and say so, and it holds only Node packages today, not what
+  other ecosystems' prepare steps install
+  ([holding the extractor fixed](../../runner/network.md#holding-the-extractor-fixed)).
 - **`serve`, `view`, VS Code and the Copilot canvas** get comparisons from the
   CLI, so they re-extract when it does and show its incommensurate result when
   it doesn't.
@@ -337,20 +350,31 @@ Hosts that can't extract show the result:
   the extractor's epoch changed" in the comment's table, and is drawn from the
   head alone, as `redefined` projections are, with the remedy as its lead. The
   Action compares one exact pair: the pull request run's artifact and the
-  artifact of the base branch commit its merge commit merges into. So the remedy
-  says what has to run again, from `reextract`:
-  - `before` (the pull request was read in a later epoch than its base, as one
-    that upgrades Projections or an extractor package does): "This pull request
-    changes how the extractor reads code, so CI can't compare it with its base.
-    Pull requests that run after it merges compare as usual." The base gets the
-    new epoch only when the upgrade reaches the base branch, which for this pull
-    request means never.
-  - `after` (the pull request was read in an earlier epoch than its base, as
-    when it pins an older extractor): "It compares once this pull request
-    extracts with the base's extractor."
+  artifact of the base branch commit its merge commit merges into. An epoch
+  mismatch doesn't by itself show that the pull request upgraded anything: the
+  Action's `version` input can float (`latest`, or a major such as `v0`), so an
+  unchanged workflow installs a newer release than the base commit's run did. So
+  the remedy depends on how the CLI was installed, and on `reextract`:
+  - **A floating version.** The side `reextract` names was extracted by an older
+    release than the other. Its own CI run, run again, installs the current
+    release and publishes an artifact in the new epoch: "It compares once the
+    base commit's Projections run is run again" (or "this pull request's run",
+    when `reextract` is `after`). That run projects only its own commit, as 0003
+    requires.
+  - **A pinned version, `reextract` is `before`** (the pull request upgrades
+    Projections or an extractor package): "This pull request changes how the
+    extractor reads code, so CI can't compare it with its base. Pull requests
+    that run after it merges compare as usual." The base gets the new epoch only
+    when the upgrade reaches the base branch, which for this pull request means
+    never.
+  - **A pinned version, `reextract` is `after`** (the pull request pins an older
+    extractor than its base): "It compares once this pull request extracts with
+    the base's extractor."
 
-  It offers `projections compare <base>..<head>` as well only when one extractor
-  on a reader's machine can read both revisions: a built-in, which the CLI is.
+  It also offers a local comparison when one extractor on a reader's machine can
+  read both revisions: `projections compare <base>..<head>` for a built-in,
+  which the CLI is, and `projections compare --hold-extractor <base>..<head>`
+  for a command extractor whose extractor is a Node package (see section 4).
 
 - **The Inspector** and other browser hosts get the result from `engine.pair`
   (or a saved document) and show a "Not compared" state, not an error: the
@@ -439,8 +463,11 @@ hosts draw one side alone, as an extraction.
   Projections to that release shows its `typescript-public-api` projections as
   not compared, since its base was read with epoch 1. Pull requests whose last
   run merged into an older base keep comparing epoch 1 with epoch 1, and those
-  that run after the upgrade merges compare epoch 2 with epoch 2. That one-time
-  cost is the point: the upgrade's comparison would have been wrong.
+  that run after the upgrade merges compare epoch 2 with epoch 2. A repository
+  whose Action floats to the latest release gets the new epoch without such a
+  pull request: its pull requests that run on the new release show as not
+  compared until their base commit's run is run again or the base branch moves
+  on. That one-time cost is the point: those comparisons would have been wrong.
 
 ## Alternatives
 
@@ -515,11 +542,12 @@ only.
 3. **The CLI's exit status.** A new status 3, or 0 with the document, or 1.
    _Recommendation:_ 3, so scripts can't mistake "not compared" for "no changes"
    or a crash, with the document still written.
-4. **Locally, should the CLI run the head's installed command extractor on the
-   base's files** to resolve a pair in which a pull request upgrades a package
-   extractor? It can for an extractor with `access: files`, but not for one that
-   reads what the base's own prepare steps built. _Recommendation:_ not now;
-   report the pair, and revisit if package extractors start bumping epochs.
+4. **Locally, should the CLI hold the extractor fixed on its own** when a pair
+   of command extractions is incommensurate, as `--hold-extractor` does when
+   asked? That route exists for Node packages, approximately. _Recommendation:_
+   not automatically: an `approximate` extraction should stay a choice the
+   person makes. Name `--hold-extractor` in the remedy where it applies, and
+   revisit if package extractors start bumping epochs.
 5. **Where `producer` lives.** In the extraction (it's the extractor's own
    statement, and the runner doesn't rewrite output, 0070), which puts it in the
    digest, or lifted by the runner into `provenance.extractor`, which keeps the

@@ -542,3 +542,23 @@ test("a change count's accessible name is one host message: its count, noun and 
   assert.equal(summaryDeltaLabel(workflows, 'modified', polish), 'zmieniono 2 przepływy')
   assert.equal(summaryDeltaCount('added', 2, polish), 'dodano 2')
 })
+
+test("the Changes scope's hidden kinds take their own figure's noun, though two figures count the same kind", async () => {
+  const {hiddenNouns} = await import('../dist/summary-nouns.js')
+  const figure = (key, collection, noun, sourceNoun) => ({type: 'count', key, noun, sourceNoun, kinds: [{collection, kind: 'service'}]})
+  const summary = [
+    figure('services', 'entities', {singular: 'usługa', plural: 'usługi'}, {singular: 'service', plural: 'services'}),
+    figure('calls', 'relationships', {singular: 'wywołanie', plural: 'wywołania'}, {singular: 'call', plural: 'calls'}),
+  ]
+  const hidden = [
+    {noun: {singular: 'service', plural: 'services'}, kind: 'service', figure: 'services', count: 2},
+    {noun: {singular: 'call', plural: 'calls'}, kind: 'service', figure: 'calls', count: 3},
+  ]
+  assert.deepEqual(
+    hiddenNouns(hidden, summary).map(item => [item.noun.plural, item.sourceNoun.plural]),
+    [
+      ['usługi', 'services'],
+      ['wywołania', 'calls'],
+    ],
+  )
+})

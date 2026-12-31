@@ -57,10 +57,11 @@ function firstWorded(locales: readonly (readonly [string, FrameCatalog])[], poin
  * (`sourceNoun`) for a notice worded in English. Counts and their order stay as they were counted.
  */
 export function hiddenNouns(hidden: readonly ScopeHidden[], summary: readonly SummaryFigure[]): readonly ScopeHidden[] {
-  const said = new Map(summary.flatMap(figure => (figure.sourceNoun ? [[figure.kinds[0]?.kind, figure] as const] : [])))
+  // By figure, since two figures may count the same kind in different collections, each in its own noun.
+  const said = new Map(summary.flatMap(figure => (figure.sourceNoun ? [[figure.key, figure] as const] : [])))
   if (said.size === 0) return hidden
   return hidden.map(item => {
-    const figure = said.get(item.kind)
+    const figure = item.figure === undefined ? undefined : said.get(item.figure)
     if (!item.noun || !figure?.noun) return item
     else return {...item, noun: figure.noun, sourceNoun: figure.sourceNoun ?? item.noun}
   })

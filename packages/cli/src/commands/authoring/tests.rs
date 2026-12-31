@@ -19,3 +19,15 @@ fn validate_s_json_holds_the_most_notices_with_their_entries_and_words() {
     let printed = serde_json::to_vec(&result).unwrap().len() + 1;
     assert!(printed <= VALIDATION_BYTES, "{printed} > {VALIDATION_BYTES}");
 }
+
+#[test]
+fn validate_s_json_holds_words_longer_than_their_notice_within_what_it_read() {
+    // A saved notice's words, as its producer said them, may be far longer than its English.
+    let entry = json!({"message": "Short", "words": [{"id": "cli.x", "args": {"a": "x".repeat(2 * 1024 * 1024)}}]});
+    let read = serde_json::to_vec(&json!({"noticeEntries": [entry]})).unwrap().len();
+    let mut result = json!({"valid": true, "format": "projections.comparison", "reproduced": false});
+    set_on(&mut result, &[Notice::from_entry(&entry).unwrap()]);
+    let printed = serde_json::to_vec(&result).unwrap().len() + 1;
+    assert!(printed > VALIDATION_BYTES, "the case is past the notices' own budget");
+    assert!(printed <= VALIDATION_BYTES + read, "{printed} > {VALIDATION_BYTES} + {read}");
+}

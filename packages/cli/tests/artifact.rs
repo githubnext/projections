@@ -795,6 +795,9 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
             validated["noticeEntries"][0]["words"][0]["id"], "cli.saved-comparator-version",
             "{validated}"
         );
+        // Ordered and limited as the document holds them: the one saying why, then as many saved as fit.
+        assert_eq!(validated["notices"].as_array().unwrap().len(), 20, "{validated}");
+        assert_eq!(validated["noticeEntries"].as_array().unwrap().len(), 20, "{validated}");
     }
     // A comparator file of the same name is the repository's own, never the built-in.
     let file = json!("api-compatibility.comparator.yaml");

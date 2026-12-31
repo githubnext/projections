@@ -518,7 +518,7 @@ fn in_saved_form(saved: &Value, mut validated: Value) -> Value {
 }
 
 /// A saved comparison whose comparator can't be rerun here, as saved: its extractions validated and paired, and its
-/// changes checked against them by the Engine.
+/// changes checked against them by the Engine, with its notices in both forms ([`checked`] keeps the saved one).
 fn as_saved(value: &Value, notices: Vec<Notice>) -> Result<Value> {
     let before = validate_extraction(&value["before"])?;
     let after = validate_extraction(&value["after"])?;
@@ -540,7 +540,7 @@ fn as_saved(value: &Value, notices: Vec<Notice>) -> Result<Value> {
     });
     set_attribution(&mut validated);
     set_notices(&mut validated, &notices);
-    Ok(in_saved_form(value, validated))
+    Ok(validated)
 }
 
 /// Validates a saved comparison by rerunning its comparator, never trusting its claims.
@@ -639,18 +639,21 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<Checked
         "Comparison does not match the comparator result"
     );
     set_notices(&mut comparison, &notices);
-    Ok(Checked {
-        document: in_saved_form(value, comparison),
-        reproduced: true,
+    Ok(checked(value, comparison, true))
+}
+
+/// `validated` (its notices in both forms, ordered and limited as saved) checked: as `value` was saved, and with the
+/// notices it holds, their words included.
+fn checked(value: &Value, validated: Value, reproduced: bool) -> Checked {
+    let notices = notice_entries(&validated);
+    Checked {
+        document: in_saved_form(value, validated),
+        reproduced,
         notices,
-    })
+    }
 }
 
 /// A saved comparison whose comparator couldn't be rerun, checked as saved ([`as_saved`]), with `notices`.
 fn unreproduced(value: &Value, notices: Vec<Notice>) -> Result<Checked> {
-    Ok(Checked {
-        document: as_saved(value, notices.clone())?,
-        reproduced: false,
-        notices,
-    })
+    Ok(checked(value, as_saved(value, notices)?, false))
 }

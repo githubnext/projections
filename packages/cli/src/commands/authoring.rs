@@ -499,7 +499,8 @@ pub fn validate(args: Validate) -> Result<()> {
         return Ok(());
     }
     if args.json {
-        return output(&result, None, VALIDATION_BYTES);
+        // A saved document's notices may carry words its own producer said at any length: it prints no more than it read.
+        return output(&result, None, VALIDATION_BYTES + bytes.len());
     }
     let mut text = format!("Valid {}", result["format"].as_str().unwrap_or_default());
     if let Some(count) = result["scenarios"].as_u64() {
@@ -519,8 +520,8 @@ pub fn validate(args: Validate) -> Result<()> {
     Ok(())
 }
 
-/// The most bytes `validate --json` prints: its own fields, and the notices of a comparison it didn't reproduce, each
-/// said three times over (in `notices`, as its entry's `message`, and in its words' arguments, which say no more than
+/// The most bytes `validate --json` prints beyond the document it read (whose notices' words it may print as saved): its
+/// own fields, and the notices of a comparison it didn't reproduce, each said three times over (in `notices`, as its entry's `message`, and in its words' arguments, which say no more than
 /// it does), every character of which JSON may escape into as many as [`JSON_ESCAPE_BYTES`], with its words' IDs and
 /// argument names besides ([`artifact::WORDS_STRUCTURE_BYTES`]).
 const VALIDATION_BYTES: usize =

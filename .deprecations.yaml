@@ -161,7 +161,7 @@ deprecations:
     decision: '0093'
     note: Writers stop writing it in 0.17.0 (decision 0093's second step); readers keep reading it, and the v0 schema keeps it, until extraction-document/v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
     locations:
-      - {path: packages/schemas/src/typebox/documents.ts, contains: 'limitations: Type.Array'}
+      - {path: packages/schemas/src/typebox/documents.ts, contains: 'limitations: Type.Optional('}
       - {path: packages/cli/src/limitation/mod.rs, contains: 'pub(crate) fn recorded'}
       - {path: packages/cli/src/limitation/read.rs, contains: SUPPLIED_PREFIX}
       - {path: packages/cli/src/runtime/limits.rs, contains: 'provenance["limitations"]'}

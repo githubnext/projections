@@ -66,26 +66,34 @@ func failedOf(err error) *Failed {
 // failedWith is [failedOf], or with [SummariesMessages], the [Failed] err wraps, else how a program it holds ended,
 // else err's message (its %w chain included, as Go writes it), cut as [bounded] cuts it, or the shared words for one
 // that says nothing.
-func failedWith(err error, summaries Summaries) (failed *Failed) {
+func failedWith(err error, summaries Summaries) *Failed {
+	failed, _ := summarized(err, summaries)
+	return failed
+}
+
+// summarized is [failedWith] and, when its summary is all in the SDK's own words, those words as the SDKs' messages,
+// in order (.decisions/0119-producer-words-are-a-catalog-beside-it.md): none for a [Failed] err wraps, which is the
+// extractor's own, or with [SummariesMessages].
+func summarized(err error, summaries Summaries) (failed *Failed, words []message) {
 	defer func() {
 		if recover() != nil {
-			failed = &Failed{Summary: messageExtractorFailed}
+			failed, words = &Failed{Summary: messageExtractorFailed}, wordsOf(said(wordsExtractorFailed, nil))
 		}
 	}()
 	if reported := failureIn(err); reported != nil {
-		return reported
+		return reported, nil
 	}
 	program, _ := held(err, isProgram)
 	if summaries == SummariesMessages {
-		return &Failed{Summary: led(program, messagesOf(err, program))}
+		return &Failed{Summary: led(program, messagesOf(err, program))}, nil
 	}
 	if program != nil {
-		return &Failed{Summary: led(program, ended(program))}
+		return &Failed{Summary: led(program, ended(program))}, ledWords(program, endedWords(program))
 	}
 	if kind := typeOf(err); kind != "" {
-		return &Failed{Summary: messageExtractorFailed + " with " + kind}
+		return &Failed{Summary: messageExtractorFailed + " with " + kind}, wordsOf(said(wordsExtractorFailedWithType, map[string]any{"type": kind}))
 	}
-	return &Failed{Summary: messageExtractorFailed}
+	return &Failed{Summary: messageExtractorFailed}, wordsOf(said(wordsExtractorFailed, nil))
 }
 
 // messagesOf is err's summary with [SummariesMessages]: each error's own words along its chain of Unwrap() error,

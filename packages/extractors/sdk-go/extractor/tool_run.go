@@ -77,14 +77,18 @@ func (e *ToolError) Summary() string {
 		return "Extractor tool stdout is not UTF-8"
 	}
 	if e.ExitCode < 0 {
-		var exited *exec.ExitError
-		var state *os.ProcessState
-		if errors.As(e.Err, &exited) {
-			state = exited.ProcessState
-		}
-		return e.Tool + " was stopped by " + stoppedBy(state)
+		return e.Tool + " was stopped by " + stoppedBy(e.state())
 	}
 	return fmt.Sprintf("%s exited with exit code %d", e.Tool, e.ExitCode)
+}
+
+// state is how its process ended, as os/exec's error says it; nil when it has none.
+func (e *ToolError) state() *os.ProcessState {
+	var exited *exec.ExitError
+	if errors.As(e.Err, &exited) {
+		return exited.ProcessState
+	}
+	return nil
 }
 
 // Error is its [ToolError.Summary] then, for a tool that exited, what it said: the end of its stderr or, when that is
@@ -124,25 +128,40 @@ var signalNames = map[syscall.Signal]string{
 // stoppedBy is what stopped the process that ended as state says, said after "was stopped by": its signal's name when
 // the platform knows it (SIGKILL), else "signal" and its number, or "a signal" when state doesn't say which.
 func stoppedBy(state *os.ProcessState) string {
-	if state == nil {
+	signal, ok := signalOf(state)
+	if !ok {
 		return "a signal"
+	}
+	return signalName(signal)
+}
+
+// signalOf is the signal that stopped the process that ended as state says, if state says one did.
+func signalOf(state *os.ProcessState) (syscall.Signal, bool) {
+	if state == nil {
+		return 0, false
 	}
 	status, ok := state.Sys().(syscall.WaitStatus)
 	if !ok || !status.Signaled() {
-		return "a signal"
+		return 0, false
 	}
-	return signalName(status.Signal())
+	return status.Signal(), true
 }
 
 // signalName is signal's name when the platform knows it (SIGKILL), else "signal" and its number.
 func signalName(signal syscall.Signal) string {
-	if name, known := signalNames[signal]; known {
-		return name
-	}
-	if name, known := platformSignals[signal]; known {
+	if name, known := knownSignal(signal); known {
 		return name
 	}
 	return fmt.Sprintf("signal %d", int(signal))
+}
+
+// knownSignal is signal's name, when the platform knows it (SIGKILL).
+func knownSignal(signal syscall.Signal) (string, bool) {
+	if name, known := signalNames[signal]; known {
+		return name, true
+	}
+	name, known := platformSignals[signal]
+	return name, known
 }
 
 // tooMuch is what tool writing written bytes (-1: more than [MaxStdout]) past limit says: the command's own MaxStdout

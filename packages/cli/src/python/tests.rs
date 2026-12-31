@@ -800,6 +800,8 @@ fn a_probe_checks_a_path_written_with_a_tilde_or_a_scheme() {
     assert!(receives(checkout.path(), "~/venv", Some(elsewhere.path())));
     // With no `HOME`, a `~` can't be told apart from the checkout.
     assert!(!receives(checkout.path(), "~/venv", None));
+    // Another user's home is never looked up.
+    assert!(!receives(checkout.path(), "~someone/venv", Some(elsewhere.path())));
     let inside = checkout.path().join(".venv").to_string_lossy().into_owned();
     assert!(!receives(checkout.path(), &format!("path:{inside}"), None));
     assert!(!receives(checkout.path(), &format!("file://{inside}"), None));

@@ -128,13 +128,13 @@ enum Element {
     Relative,
     /// A path from the top of a file system, to check.
     Path(PathBuf),
-    /// One whose location can't be told: a `~` with no `HOME`, a `file:` URL naming a host, a path relative to another
+    /// One whose location can't be told: a `~` with no `HOME`, another user's `~user`, a `file:` URL naming a host, a path relative to another
     /// drive's working directory on Windows (`C:x`).
     Unresolvable,
 }
 
 /// The path `text` names as a tool might read it: without a leading `path:` or `file://` (and, on `windows`, the `/`
-/// before a drive in `file:///C:/x`), with a leading `~` standing for `home`, and on Windows a path from the top of the
+/// before a drive in `file:///C:/x`), with a leading `~` alone or before a separator standing for `home`, and on Windows a path from the top of the
 /// current drive (`\Users\x`) taken as one.
 fn element(text: &str, home: Option<&str>, windows: bool) -> Element {
     let mut text = Cow::Borrowed(text);
@@ -148,6 +148,10 @@ fn element(text: &str, home: Option<&str>, windows: bool) -> Element {
         text = Cow::Owned(rest.to_owned());
     }
     let tilde = text == "~" || text.starts_with("~/") || (windows && text.starts_with("~\\"));
+    // Another user's home (`~user/x`) is never looked up.
+    if text.starts_with('~') && !tilde {
+        return Element::Unresolvable;
+    }
     if tilde {
         let Some(home) = home else {
             return Element::Unresolvable;

@@ -21,6 +21,7 @@ import {appendFileSync, writeFileSync} from 'node:fs'
 import {fileURLToPath} from 'node:url'
 import {parseArgs} from 'node:util'
 import {changeBetween, changeSince, pushBase} from '../cli/src/lib/ci-change.ts'
+import {notVersionBump} from '../cli/src/lib/ci-release.ts'
 import {git} from '../cli/src/lib/repo.ts'
 import {repoFacts} from '../cli/src/lib/ci-facts.ts'
 import {ciPlan, executions, planOutputs} from '../cli/src/lib/ci-plan.ts'
@@ -47,14 +48,19 @@ const pushed =
     ? undefined
     : pushBase(values.before, values.forced, sha => git(root, ['cat-file', '-e', `${sha}^{commit}`]) !== undefined, values.ref)
 const reasons = pushed && 'full' in pushed ? [pushed.full] : []
+// A push to a release branch runs the release set when its commit is the version bump alone, else everything.
+const notBump = pushed && 'release' in pushed ? notVersionBump(root, pushed.release) : undefined
+if (notBump !== undefined) reasons.push(`a push to a release branch that isn't the version bump alone: ${notBump}`)
+const release = pushed !== undefined && 'release' in pushed && notBump === undefined
 let change
-if (pushed && 'since' in pushed) change = changeBetween(root, pushed.since)
+if (pushed && 'release' in pushed) change = changeBetween(root, pushed.release)
+else if (pushed && 'since' in pushed) change = changeBetween(root, pushed.since)
 else if (pushed) change = {commit: 'HEAD', paths: [], contents: undefined}
 else change = changeSince(root, values.base)
 const {commit, paths, contents} = change
 const labels = values.labels.split(',').filter(Boolean)
 const rules = loadCiRules(root)
-const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents, draft: values.draft, reasons})
+const plan = ciPlan(repoFacts(root), rules, {paths, event: values.event, labels, contents, draft: values.draft, reasons, release})
 // The plan, with the checks it runs, for the workflow's artifact: what a run decided and why, after the fact.
 if (values.plan) {
   writeFileSync(

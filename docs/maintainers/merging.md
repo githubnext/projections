@@ -20,8 +20,9 @@ it was made, and when to revisit it.
   commit known to be good on every platform, and says what happens when a full
   run fails.
 - A release is cut on a release branch from a `main` commit whose own full CI
-  run passed, and tagged on its version commit once that commit's own full run
-  passed. See [Cutting a release](releasing.md#cutting-a-release).
+  run passed on its first attempt, and tagged on its version commit once that
+  commit's release set passed. See
+  [Cutting a release](releasing.md#cutting-a-release).
 - Pull requests keep merging while a release is prepared: the release branch
   holds only what was on `main` at its cut. The `release-fragments` gate keeps
   the release's notes complete: CI fails a version commit that leaves a fragment
@@ -33,9 +34,9 @@ it was made, and when to revisit it.
 A release branch merging back conflicts only where `main` changed the same lines
 after the cut. Merge `main` into the release branch
 (`git switch release/0.2.0 && git merge origin/main`), resolve, and push; the
-push runs CI in full again, but the tag still goes on the version commit, whose
-own full run already passed. In the merge, "ours" is the release branch and
-"theirs" is `main`:
+push runs CI in full, since it's more than the bump, but the tag still goes on
+the version commit, whose release set already passed. In the merge, "ours" is
+the release branch and "theirs" is `main`:
 
 - **Version fields** (the manifests `tools version` sets): keep the release's
   version and `main`'s other changes. `npm run tools -- version` (no version)

@@ -19,8 +19,8 @@ export const CiPlanCase = Type.Object(
       {
         full: Type.Optional(Type.Boolean({description: 'Whether everything runs'})),
         mode: Type.Optional(
-          Type.Union([Type.Literal('draft'), Type.Literal('smoke'), Type.Literal('change')], {
-            description: "How the plan is made: a draft's cheap jobs, the smoke set, or following the change",
+          Type.Union([Type.Literal('draft'), Type.Literal('smoke'), Type.Literal('release'), Type.Literal('change')], {
+            description: "How the plan is made: a draft's cheap jobs, the smoke set, the release set, or following the change",
           }),
         ),
         platforms: Type.Optional(Type.Boolean({description: 'Whether macOS, Windows and WebKit run'})),

@@ -1,8 +1,8 @@
 # Proposal: moving `last-known-good`, and pinning a release
 
 Status: **in progress**. The release cut is implemented: `tools version --at`,
-full CI on release branches, the `release-fragments` rule for a merge back, the
-merge settings and decision
+the release set on a version commit, the `release-fragments` rule for a merge
+back, the merge settings and decision
 [0124](../../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md),
 which superseded 0027. Moving the branch, `tools version --from` and `--tag`'s
 fragment check, and the release approval's new checks aren't yet.
@@ -161,9 +161,9 @@ check covers it like any other.
 2. **Approve.** Open the version pull request from that branch. The approver
    reviews and approves the notes at `V`. Merges to `main` carry on; they can't
    change `V`.
-3. **Prove `V`.** Push the branch: every push to a `release/*` branch runs
-   everything, so the push runs `V`'s own full run. To run it again,
-   `gh workflow run ci.yml --ref release/0.14.0`.
+3. **Prove `V`.** Push the branch: a version commit that is the bump alone runs
+   the release set, the checks that could catch what the bump changes (decision
+   0124); anything else on a release branch runs everything.
 4. **Merge with a merge commit.** Once `V`'s run passes, merge the version pull
    request into `main` with "Create a merge commit", not squash. `V` is then on
    `main`'s history, unchanged. Fragments that merged after the cut stay in
@@ -329,10 +329,11 @@ them) before approving again.
 - [x] For pinning a release: decision
       [0124](../../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md),
       which supersedes 0027, with [merging](../../maintainers/merging.md) to
-      match; the `release-fragments` rule; `tools version --at`; full CI on
-      every push to a `release/*` branch; the merge settings (merge commits
-      allowed, and `merge` in the `main` ruleset's methods), with a check on
-      `main` that fails any merge commit that isn't a release branch's; and
+      match; the `release-fragments` rule; `tools version --at`; the release set
+      on a version commit, and full CI on any other push to a `release/*`
+      branch; the merge settings (merge commits allowed, and `merge` in the
+      `main` ruleset's methods), with a check on `main` that fails any merge
+      commit that isn't a release branch's; and
       [releasing](../../maintainers/releasing.md#cutting-a-release).
 - [ ] The rest of [what changes](#what-changes): `tools version --from` and
       `--tag`'s fragment check, and the `release-approval.yml` check.

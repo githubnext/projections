@@ -63,6 +63,7 @@ export function ruleProblems(rules: CiRules, suites: readonly string[]): string[
     }
   }
   selection(rules.smoke.jobs, 'smoke.jobs')
+  selection(rules.release.jobs, 'release.jobs')
   selection(rules.platforms.jobs, 'platforms.jobs')
   visit(rules.smoke.full.when, 'smoke.full')
   visit(rules.platforms.when, 'platforms')

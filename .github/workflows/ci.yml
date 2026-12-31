@@ -1,8 +1,8 @@
 name: Projections
 on:
   push:
-    # A release branch (tools version --at) runs everything on every push: its version commit is tagged on its own full
-    # run (docs/maintainers/releasing.md).
+    # A release branch (tools version --at): its version commit, the bump alone, runs the release set, and any other
+    # push there everything (docs/maintainers/releasing.md).
     branches: [main, 'release/*']
   # ready_for_review: a draft runs its cheap checks alone, and marking it ready runs its plan.
   pull_request:

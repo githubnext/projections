@@ -13,6 +13,7 @@ import {CreditError} from '../src/lib/changelog-credit.ts'
 import {distAllowance, releaseBodyLimit} from '../src/lib/release-notes.ts'
 import {isRecord, isString, optional, parseJson, recordOf, shape} from '../src/lib/guards.ts'
 import type {CommitRun} from '../src/lib/last-known-good.ts'
+import {notVersionBump} from '../src/lib/ci-release.ts'
 import {listReleaseAdvisories} from '../src/lib/release-advisories.ts'
 
 const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`
@@ -704,6 +705,37 @@ test("the bump sets the VERSION the Ruby SDK's generated reference shows, and th
       versionProblems(root).filter(problem => problem.file === 'docs/reference/ruby-extractor-sdk.md'),
       [],
     )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test("a commit is a release's version commit only when its change is the bump alone", () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    mkdirSync(join(root, 'changelog.d'))
+    writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
+    writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\ncredit: none\n---\n\n- **Fix**.\n')
+    gitIn(root, 'init', '--quiet')
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'cut')
+    versionReport(root, {set: '0.2.0', offline: true})
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0')
+    assert.equal(notVersionBump(root, 'HEAD^1'), undefined)
+
+    // An edit beside the version in a manifest it bumps, or to any other file, is more than the bump.
+    const core = read(root, 'packages/js/core/package.json').replace('"left": "^0.1.0"', '"left": "^0.1.1"')
+    writeFileSync(join(root, 'packages/js/core/package.json'), core)
+    gitIn(root, 'commit', '--quiet', '--amend', '-am', 'Release 0.2.0, and a dependency')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/js\/core\/package\.json changes a line that isn't its version/u)
+    gitIn(root, 'reset', '--quiet', '--hard', 'HEAD^1')
+    versionReport(root, {set: '0.2.0', offline: true})
+    writeFileSync(join(root, 'packages/py/notes.txt'), 'new\n')
+    gitIn(root, 'add', '-A')
+    gitIn(root, 'commit', '--quiet', '-m', 'Release 0.2.0, and a file')
+    assert.match(notVersionBump(root, 'HEAD^1') ?? '', /packages\/py\/notes\.txt \(A\) isn't a file the bump edits/u)
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

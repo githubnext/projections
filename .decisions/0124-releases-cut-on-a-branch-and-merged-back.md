@@ -52,11 +52,17 @@ checks pass, without a merge queue, and `main` may be red between releases. The
 one exception is a release:
 
 - A release is cut on a `release/<version>` branch from a `main` commit whose
-  own full CI run passed (`tools version <version> --at <commit>`). Its version
-  commit folds exactly the fragments that commit holds, and every push to a
-  release branch runs CI in full.
-- The release is tagged on that version commit once its own full run passed, on
-  the release branch, before or after it reaches `main`.
+  own full CI run passed on its first attempt, with no run of it failed
+  (`tools version <version> --at <commit>`). Its version commit folds exactly
+  the fragments that commit holds.
+- The version commit runs the release set, not everything: the checks that could
+  catch what the bump changes (every language's build with the new manifests,
+  the lockfiles, the documentation, the packages and the release plan). No code
+  changed since the cut, whose full run covered it. Any other change on a
+  release branch runs everything.
+- The release is tagged on that version commit once its release set passed (a
+  re-run of a flaky job counts), on the release branch, before or after it
+  reaches `main`.
 - The release branch merges back into `main` with a merge commit, so the version
   commit and its tag stay on `main`'s history. Fragments merged to `main` after
   the cut stay in `changelog.d/` for the next release. Only a release branch
@@ -72,7 +78,9 @@ rejected ran CI twice for every pull request, held merges to two or three an
 hour and dropped pull requests over flaky tests. But cutting from `main`'s head
 meant a release shipped whatever had merged when its version commit landed, and
 every fragment merged in between failed the version pull request, so merges
-paused while a release was open: a freeze in all but name.
+paused while a release was open: a freeze in all but name. And a full run of the
+version commit, about 90 minutes on every platform, repeated whenever a flaky
+test failed, retested code the cut's own full run had already passed.
 
 ## Implications
 
@@ -81,5 +89,12 @@ paused while a release was open: a freeze in all but name.
   on a merge back, only for one at a path the release branch folded.
 - On a push to `main`, a merge commit that isn't a release branch's fails CI:
   GitHub can't limit a merge method to some pull requests.
+- The release approval accepts a version commit's passing release set only when
+  its cut is known good; it still accepts a passing full run of the tagged
+  commit. This narrows
+  [0051](0051-ci-scope-linux-chromium-on-pull-requests.md)'s rule that a release
+  is tagged only on a commit whose own full run passed: the cut's full run, and
+  the version commit's release set.
+- The release set is `release` in `.github/ci-rules.json`.
 - See [releasing](../docs/maintainers/releasing.md#cutting-a-release) and
   [merging](../docs/maintainers/merging.md).

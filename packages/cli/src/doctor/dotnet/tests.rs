@@ -142,6 +142,7 @@ fn the_pins_the_sdk_commands_resolve_are_checked() {
     assert_eq!(need(json!({"project": "src/App/App.csproj"})), None);
     // NuGet is asked from the project's directory too.
     std::fs::write(checkout.join("src/App/global.json"), r#"{"sdk": {"version": "9.0.100"}}"#).unwrap();
+    std::fs::write(checkout.join("src/App/App.csproj"), "<Project />").unwrap();
     let restore =
         json!({"extractor": "nuget-dependencies", "inputs": {"projects": ["src/App/App.csproj"], "dotnet": dotnet.display().to_string()}});
     let missing = super::need(checkout, checkout, &[], &restore).unwrap();
@@ -174,8 +175,15 @@ fn a_nuget_restore_s_pins_are_those_of_the_projects_it_restores() {
             &json!({"extractor": "nuget-dependencies", "inputs": inputs}),
         )
     };
-    // `../Shared/Shared.csproj` restores from its own directory, under the met root pin, never the projection's.
-    assert_eq!(restore(json!({"projects": ["../Shared/Shared.csproj"]}), &[]), None);
+    // `../Shared/Shared.csproj` restores from its own directory, under the met root pin, never the projection's; a named
+    // project the checkout lacks isn't restored, so the pin beside where it would be doesn't apply.
+    std::fs::write(checkout.join("src/Shared/Shared.csproj"), "<Project />").unwrap();
+    std::fs::create_dir_all(project.join("Missing")).unwrap();
+    std::fs::write(project.join("Missing/global.json"), r#"{"sdk": {"version": "9.0.100"}}"#).unwrap();
+    assert_eq!(
+        restore(json!({"projects": ["../Shared/Shared.csproj", "Missing/Missing.csproj"]}), &[]),
+        None
+    );
     // A project the restore finds itself restores under its own pin, beside it.
     std::fs::write(project.join("global.json"), r#"{"sdk": {"version": "11.0.100"}}"#).unwrap();
     std::fs::write(project.join("Lib/global.json"), r#"{"sdk": {"version": "9.0.100"}}"#).unwrap();

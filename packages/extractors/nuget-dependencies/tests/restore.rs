@@ -513,6 +513,40 @@ fn a_reference_its_recorded_path_leaves_ambiguous_is_never_given_to_a_project_ou
 }
 
 #[test]
+fn a_reference_several_assets_files_of_one_project_file_match_follows_its_name_among_them() {
+    // Two assets files record `src/Domain/Domain.csproj`, one as Domain and one as Domain.Tests: by path, Web's reference
+    // `../Domain/Domain.csproj` matches both, and its name, Domain, tells which.
+    let fixture = Fixture::new("named-tie");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("src/Web/obj/project.assets.json", "Web", "/ci/src/Web/Web.csproj"),
+        ("src/Domain/obj/project.assets.json", "Domain", "/ci/src/Domain/Domain.csproj"),
+        (
+            "src/Domain/obj/Tests/project.assets.json",
+            "Domain.Tests",
+            "/ci/src/Domain/Domain.csproj",
+        ),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    for project in ["src/Web/Web.csproj", "src/Domain/Domain.csproj"] {
+        fixture.put(project, "<Project />");
+    }
+    let inputs = json!({"assetsPaths": [
+        "src/Web/obj/project.assets.json",
+        "src/Domain/obj/project.assets.json",
+        "src/Domain/obj/Tests/project.assets.json",
+    ]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
+#[test]
 fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let fixture = Fixture::new("restore");
     fixture.put("src/App/App.csproj", "<Project />");

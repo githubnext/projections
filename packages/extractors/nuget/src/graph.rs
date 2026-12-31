@@ -133,13 +133,22 @@ impl Dependencies<'_> {
                             (Some(candidates), Some(ids)) => Some(ids.into_iter().filter(|id| candidates.contains(id)).collect()),
                             (_, then) => then,
                         };
-                        unique(first.clone()).or_else(|| unique(narrowed)).or(first).or(then)
+                        let remaining = narrowed.clone().filter(|ids| first.is_some() && !ids.is_empty());
+                        unique(first.clone()).or_else(|| unique(narrowed)).or(remaining).or(first).or(then)
                     });
+                    let named = by_name.get(&library.name.to_lowercase());
                     let referenced = match by_reference.as_deref() {
                         Some([only]) => Some(only.clone()),
-                        // Several projects at the path: none is the one it names, and its name says no more.
-                        Some(_) => None,
-                        None => match by_name.get(&library.name.to_lowercase()).map(Vec::as_slice) {
+                        // Several projects at the path: the one with its name, if only one has it among them.
+                        Some(several) => match several
+                            .iter()
+                            .filter(|id| named.is_some_and(|named| named.contains(id)))
+                            .collect::<Vec<_>>()[..]
+                        {
+                            [only] => Some(only.clone()),
+                            _ => None,
+                        },
+                        None => match named.map(Vec::as_slice) {
                             Some([only]) => Some(only.clone()),
                             _ => None,
                         },

@@ -101,6 +101,12 @@ that runs the same commands from anywhere, using the checkout you are in.
   [changelog.d/README.md](changelog.d/README.md)) and check it with
   `tools changelog`. For pull requests users won't notice, apply the
   `no changelog` label instead.
+- Deprecating something (rather than removing it at once) adds its entry to
+  [`.deprecations.yaml`](.deprecations.yaml), with the release it must be gone
+  by, and every deprecation marker in code names that entry:
+  ``@deprecated Use `newName` (deprecations: old-name).``. Removing it deletes
+  the entry. A release can't be cut while an entry is due by it (see
+  [deprecating something](CONTRIBUTING.md#deprecating-something)).
 - Run `npm ci` only in a fresh checkout or when `tools doctor` says
   `node_modules` doesn't match the lockfile.
 - Built-in renderers follow the same rules as custom ones: the

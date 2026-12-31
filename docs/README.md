@@ -154,6 +154,7 @@ single renderer and comparator can work for all of them:
   Verus proves.
 - Maintainer guides cover [merging](maintainers/merging.md),
   [releasing](maintainers/releasing.md),
+  [scheduled removals](maintainers/scheduled-removals.md),
   [npm publishing](maintainers/npm-publishing.md),
   [NuGet publishing](maintainers/nuget-publishing.md),
   [Hex publishing](maintainers/hex-publishing.md),

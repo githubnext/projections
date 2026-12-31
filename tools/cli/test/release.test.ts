@@ -405,6 +405,47 @@ test("only a major's first release and its prereleases wait on the ledger", () =
   }
 })
 
+test('a release fails while .deprecations.yaml has an entry due by it, its prereleases included, and changes nothing', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    writeFileSync(
+      join(root, '.deprecations.yaml'),
+      [
+        'deprecations:',
+        '  - id: old-flag',
+        '    kind: flag',
+        '    what: The `--old` flag.',
+        '    replacement: "`--new`."',
+        '    deprecated: 0.1.0',
+        '    remove: 0.2.0',
+        '    locations: [Cargo.toml]',
+        '',
+      ].join('\n'),
+    )
+    const cargo = read(root, 'Cargo.toml')
+    assert.deepEqual(versionProblems(root), [])
+    for (const version of ['0.2.0', '0.2.0-beta.1', '0.3.0']) {
+      assert.throws(
+        () => versionReport(root, {set: version, offline: true}),
+        (error: unknown) => error instanceof UsageError && error.message.includes('.deprecations.yaml:2: old-flag must be gone by 0.2.0'),
+        version,
+      )
+      assert.equal(read(root, 'Cargo.toml'), cargo, version)
+    }
+    // A version set by hand fails the version check, at the entry.
+    writeFileSync(join(root, 'Cargo.toml'), cargo.replace('version = "0.1.0"', 'version = "0.2.0"'))
+    assert.deepEqual(
+      versionProblems(root)
+        .filter(problem => problem.file === '.deprecations.yaml')
+        .map(problem => problem.line),
+      [2],
+    )
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test('entries that share a pointer are each reported at their own line', () => {
   const {root, text, ledgerLines} = ledgerRepository()
   try {

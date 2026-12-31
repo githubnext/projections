@@ -517,6 +517,16 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
         Some(vec![".".to_owned(), "../Shared".to_owned()])
     );
     assert_eq!(scope("nuget-dependencies", &json!({"projects": ["App/App.csproj"]})), None);
+    // However it is spelled: a path that leaves through a subdirectory is outside too, one that comes back is inside.
+    assert_eq!(
+        scope("nuget-dependencies", &json!({"projects": ["sub/../../Shared/Shared.csproj"]})),
+        Some(vec![".".to_owned(), "../Shared".to_owned()])
+    );
+    assert_eq!(
+        scope("nuget-dependencies", &json!({"projects": ["../App/../src/App/App.csproj"]})),
+        Some(vec![".".to_owned(), "../src/App".to_owned()])
+    );
+    assert_eq!(scope("nuget-dependencies", &json!({"projects": ["./sub/../App/App.csproj"]})), None);
 }
 
 #[test]

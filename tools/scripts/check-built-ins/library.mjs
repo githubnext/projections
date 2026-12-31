@@ -8,7 +8,7 @@ export {goImportPath} from './go.mjs'
 
 /**
  * What a declared library is, by what is at its path: `npm` (an SDK export), `rust` (a crate), `csharp` (a project), `java`
- * (a project), `go` (a package), `python` (a package), `elixir` (a Mix project), `php` (a Composer package) or `ruby` (a module).
+ * (a project), `go` (a package), `python` (a package), `elixir` (a Mix project), `php` (a Composer package), `ruby` (a module) or `swift` (a target).
  */
 export const libraryKind = (repo, library) => adapterOfLibrary(repo, library)?.kind
 
@@ -17,7 +17,7 @@ export function libraryProblems(repo, library, sdkExports, packageExports = {}) 
   const adapter = adapterOfLibrary(repo, library)
   if (!adapter) {
     return [
-      `${library} is not a Go package, a Rust crate, a C# project, a Java project, a Python package, a Mix project, a PHP package, a Ruby module or an export of ${npmSdk}`,
+      `${library} is not a Go package, a Rust crate, a C# project, a Java project, a Python package, a Mix project, a PHP package, a Ruby module, a SwiftPM library target or an export of ${npmSdk}`,
     ]
   }
   return adapter.libraryProblems(repo, library, {sdkExports, packageExports})

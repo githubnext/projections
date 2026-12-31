@@ -1028,6 +1028,115 @@ function errorMessage(error) {
     return ''
   }
 }
+// src/extractor/words.ts
+/** An extractor that ended with an error the SDK has no other words for. */
+const EXTRACTOR_FAILED = 'sdk.extractor-failed'
+/** What the extractor was doing when a tool its runner ran failed, in its author's words (`purpose`). */
+const PURPOSE_FAILED = 'sdk.purpose-failed'
+/** The message `id` with `args`. */
+const sdkMessage = (id, args = {}) => ({
+  id,
+  args,
+})
+/** How a signal stopped a process, as `sdk.tool-stopped` and `sdk.command-stopped` take it: by its name, else unnamed. */
+const stoppedArgs = named =>
+  named === void 0
+    ? {by: 'unnamed'}
+    : {
+        by: 'name',
+        signal: named,
+      }
+/** Each message whose summary also says the error's type, by the message without it. */
+const WITH_TYPE = {
+  [EXTRACTOR_FAILED]: 'sdk.extractor-failed-with-type',
+  'sdk.stage-failed': 'sdk.stage-failed-with-type',
+}
+/** `said`, which ends a summary, also saying the error's `type` (`TypeError`) when there is one. */
+function withType(said, type) {
+  if (said === void 0 || type === void 0) return said
+  const typed = WITH_TYPE[said.id]
+  if (typed === void 0) return void 0
+  return sdkMessage(typed, {
+    ...said.args,
+    type,
+  })
+}
+/**
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+function bounded(text) {
+  const characters = Array.from(text)
+  if (characters.length <= 1e3) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+/** `arg` bounded as a summary is when it is text; a number as it is. */
+const boundedArgument = arg => (typeof arg === 'string' ? bounded(arg) : arg)
+/** `said` with each text argument bounded as a summary is, so the words never take a report past the runner's bound. */
+const boundedMessage = said =>
+  sdkMessage(said.id, Object.fromEntries(Object.entries(said.args).map(([name, arg]) => [name, boundedArgument(arg)])))
+/**
+ * `parts` as a failure's words, each argument {@link bounded}: none when there are more than {@link MAX_WORDS}, or a part
+ * has none, as a summary partly in other words has none.
+ */
+function wordsOf(parts) {
+  const known = parts.filter(part => part !== void 0)
+  if (known.length !== parts.length || known.length === 0 || known.length > 4) return void 0
+  else return known.map(boundedMessage)
+}
+/** The registry's key on `globalThis`. */
+const REGISTRY$2 = Symbol.for('githubnext.projections.extractor.failureMessages')
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry$2 = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+/** The process's registry: another copy of this module's, or a new one. */
+function registry$2() {
+  const found = Reflect.get(globalThis, REGISTRY$2)
+  if (isRegistry$2(found)) return found
+  const raised = /* @__PURE__ */ new WeakMap()
+  const made = Object.freeze({
+    get: failure => raised.get(failure),
+    set: (failure, said) => void raised.set(failure, said),
+  })
+  Object.defineProperty(globalThis, REGISTRY$2, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const raised$2 = registry$2()
+/** Records that the SDK raised `failure` saying `said`. */
+function recordSaid(failure, said) {
+  raised$2.set(failure, said)
+}
+/** Whether `value` is a message's argument: text, or a whole number. */
+const isArgument = value => typeof value === 'string' || Number.isSafeInteger(value)
+/** Whether `value` is a message, as any copy of this module records one. */
+const isMessage = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'id' in value &&
+  typeof value.id === 'string' &&
+  'args' in value &&
+  typeof value.args === 'object' &&
+  value.args !== null &&
+  Object.values(value.args).every(isArgument)
+/** What the SDK raised `value` saying, as a message: undefined for any other value. */
+function saidOf(value) {
+  const said = typeof value === 'object' && value !== null ? raised$2.get(value) : void 0
+  return isMessage(said) ? said : void 0
+}
 // src/extractor/tool-error.ts
 /** The registry's key on `globalThis`. */
 const REGISTRY$1 = Symbol.for('githubnext.projections.extractor.toolFailures')
@@ -1069,7 +1178,10 @@ function oneLine(purpose) {
 /** `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`. */
 function sizeText(bytes) {
   if (bytes >= 1048576 && bytes % 1048576 === 0) return `${bytes / MEBIBYTE} MiB`
-  if (bytes >= 1048576) return `${(bytes / MEBIBYTE).toFixed(1)} MiB`
+  if (bytes >= 1048576) {
+    const tenths = Math.floor(bytes / MEBIBYTE) * 10 + Math.floor(((bytes % MEBIBYTE) * 10 + MEBIBYTE / 2) / MEBIBYTE)
+    return `${Math.floor(tenths / 10)}.${tenths % 10} MiB`
+  }
   if (bytes >= 1024) return `${Math.floor(bytes / KIBIBYTE)} KiB`
   return `${bytes} bytes`
 }
@@ -1083,7 +1195,10 @@ var ToolError = class extends Error {
   tool
   /** What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. */
   purpose
-  /** The tool `tool`, which couldn't run, saying so in `message`; a summary says `words` of it. */
+  /**
+   * The tool `tool`, which couldn't run, saying so in `message`; a summary says `words` of it, which `options.said` is
+   * as a message of the SDKs' catalog.
+   */
   constructor(message, tool, words, options = {}) {
     super(message, options.cause === void 0 ? void 0 : {cause: options.cause})
     this.name = new.target.name
@@ -1093,23 +1208,40 @@ var ToolError = class extends Error {
       words,
       purpose: this.purpose,
     })
+    if (options.said !== void 0) recordSaid(this, options.said)
   }
 }
 /** A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing. */
 var ToolNotStartedError = class extends ToolError {
   /** The tool `tool`, which didn't start because of `options.cause`. */
   constructor(tool, options = {}) {
-    super(`Could not start ${tool}`, tool, `Could not start ${tool}`, options)
+    super(`Could not start ${tool}`, tool, `Could not start ${tool}`, {
+      ...options,
+      said: sdkMessage('sdk.tool-not-started', {tool}),
+    })
   }
 }
+/** `signal`'s name when Node knows it (`SIGKILL`). */
+const signalName = signal => (typeof signal === 'string' && Object.hasOwn(constants$1.signals, signal) ? signal : void 0)
 /**
  * What stopped a process, said after `was stopped by`: `signal`'s name when Node knows it (`SIGKILL`), else `a signal`,
  * as for one Node can't name (SIGEMT on macOS, a real-time signal on Linux), which it gives as `''`, with no number.
  */
-const stoppedBy = signal => (typeof signal === 'string' && Object.hasOwn(constants$1.signals, signal) ? signal : 'a signal')
+const stoppedBy = signal => signalName(signal) ?? 'a signal'
 /** How `ending` ended, in the SDK's words, after `tool`. */
 const endedWords = (tool, ending) =>
   ending.exitCode === null ? `${tool} was stopped by ${stoppedBy(ending.signal)}` : `${tool} exited with exit code ${ending.exitCode}`
+/** How `ending` ended, as the SDKs' message ({@link endedWords}). */
+const endedMessage = (tool, ending) =>
+  ending.exitCode === null
+    ? sdkMessage('sdk.tool-stopped', {
+        tool,
+        ...stoppedArgs(signalName(ending.signal)),
+      })
+    : sdkMessage('sdk.tool-exited', {
+        tool,
+        code: ending.exitCode,
+      })
 /** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
 var ToolFailedError = class extends ToolError {
   /** Its exit code, or null when a signal stopped it. */
@@ -1125,7 +1257,10 @@ var ToolFailedError = class extends ToolError {
   /** The tool `tool`, which ended as `ending` says. */
   constructor(tool, ending, options = {}) {
     const words = endedWords(tool, ending)
-    super(ending.said ? `${words}: ${ending.said}` : words, tool, words, options)
+    super(ending.said ? `${words}: ${ending.said}` : words, tool, words, {
+      ...options,
+      said: endedMessage(tool, ending),
+    })
     this.exitCode = ending.exitCode
     this.signal = ending.signal
     this.stdout = ending.stdout
@@ -1149,6 +1284,38 @@ function overWords(tool, limit, written, extractionLimit) {
     return `${tool} wrote more than ${MAX_STDOUT} bytes (${max}) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several`
   return `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the extraction's limit of ${limit} bytes (${sizeText(limit)}), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least ${written} (it may be up to ${MAX_STDOUT}, ${max})`
 }
+/** The setting of a run that bounds its stdout below the extraction's limit, as this SDK names it. */
+const SETTING = 'maxStdout'
+/** What {@link overWords} says, as the SDKs' message: which limit `tool` wrote past (`over`), and which setting raises it. */
+function overMessage(tool, limit, written, extractionLimit) {
+  const args = {
+    tool,
+    setting: SETTING,
+    most: MAX_STDOUT,
+  }
+  if (written === void 0)
+    return sdkMessage('sdk.tool-output-too-large', {
+      ...args,
+      over: 'most',
+    })
+  const sizes = {
+    written,
+    limit,
+  }
+  if (extractionLimit === void 0)
+    return sdkMessage('sdk.tool-output-too-large', {
+      ...args,
+      ...sizes,
+      over: 'extraction',
+    })
+  const over = written <= extractionLimit ? 'command' : 'command-and-extraction'
+  return sdkMessage('sdk.tool-output-too-large', {
+    ...args,
+    ...sizes,
+    extraction: extractionLimit,
+    over,
+  })
+}
 /**
  * A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
  * or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
@@ -1164,7 +1331,10 @@ var ToolOutputTooLargeError = class extends ToolError {
   /** The tool `tool`, which wrote `written` bytes (undefined: more than `MAX_STDOUT`) past `limit`. */
   constructor(tool, limit, written, options = {}) {
     const words = overWords(tool, limit, written, options.extractionLimit)
-    super(words, tool, words, options)
+    super(words, tool, words, {
+      ...options,
+      said: overMessage(tool, limit, written, options.extractionLimit),
+    })
     this.limit = limit
     this.written = written
     this.extractionLimit = options.extractionLimit
@@ -1207,7 +1377,11 @@ function errorLike(value) {
  */
 function toolFailure(thrown) {
   const ran = toolWords(thrown)?.words
-  if (ran !== void 0) return ran
+  if (ran !== void 0)
+    return {
+      words: ran,
+      said: saidOf(thrown),
+    }
   if (errorLike(thrown) !== true || !isError(thrown)) return void 0
   const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
     property(thrown, key),
@@ -1215,9 +1389,20 @@ function toolFailure(thrown) {
   const [outputs, argv] = [output, spawnargs].map(list)
   if (!(outputs === true && pid !== void 0 && status !== void 0) && typeof cmd !== 'string' && argv !== true) return void 0
   const ended = typeof status === 'number' ? status : code
-  if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
-  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${stoppedBy(signal)}`
-  return `${A_COMMAND} failed`
+  if (typeof ended === 'number' && Number.isSafeInteger(ended))
+    return {
+      words: `${A_COMMAND} exited with exit code ${ended}`,
+      said: sdkMessage('sdk.command-exited', {code: ended}),
+    }
+  if (typeof signal === 'string')
+    return {
+      words: `${A_COMMAND} was stopped by ${stoppedBy(signal)}`,
+      said: sdkMessage('sdk.command-stopped', stoppedArgs(signalName(signal))),
+    }
+  return {
+    words: `${A_COMMAND} failed`,
+    said: sdkMessage('sdk.command-failed'),
+  }
 }
 // src/extractor/shared.ts
 /** Where every copy of the SDK finds the process's shared state. */
@@ -1277,9 +1462,11 @@ function registry() {
 const raised = registry()
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
-  const words = `Stage ${JSON.stringify(name)} failed`
+  const stage = JSON.stringify(name)
+  const words = `Stage ${stage} failed`
   const failure = new Error(words, {cause})
   raised.set(failure, words)
+  recordSaid(failure, sdkMessage('sdk.stage-failed', {stage}))
   return failure
 }
 /**
@@ -1356,22 +1543,17 @@ function withoutTool(message, whole) {
   return message
 }
 // src/extractor/failure.ts
-/**
- * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
- * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
- * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
- * runner's redaction ends a URL ({@link WHITE_SPACE}).
- */
-function bounded(text) {
-  const characters = Array.from(text)
-  if (characters.length <= 1e3) return text
-  let end = MAX_SUMMARY_CHARS
-  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
-  return `${characters.slice(0, end).join('').trimEnd()}…`
-}
 /** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
 function led(purpose, summary) {
-  return bounded(purpose === void 0 ? summary : `${purpose} failed: ${summary}`)
+  return bounded(ledText(purpose, summary))
+}
+/** `summary` led by `purpose`, unbounded. */
+function ledText(purpose, summary) {
+  return purpose === void 0 ? summary : `${purpose} failed: ${summary}`
+}
+/** The words of a summary whose whole text is `text`: none when the summary had to be cut, which they'd no longer say. */
+function wordsFitting(text, words) {
+  return Array.from(text).length > 1e3 ? void 0 : words
 }
 /** The error types JavaScript itself defines, which a failure's summary may name. */
 const BUILT_IN_ERRORS = [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError, AggregateError]
@@ -1398,15 +1580,16 @@ function setSummaries(chosen) {
   if (!['sdk', 'messages'].includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
   shared.summaries = chosen
 }
+/** `purpose`, which leads a summary, as the SDKs' message: none without one. */
+const purposeSaid = purpose => (purpose === void 0 ? [] : [sdkMessage(PURPOSE_FAILED, {purpose})])
 /**
- * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
- * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
- * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
- * summary points to. Report a reason you want shared with `fail`.
+ * A failure's summary ({@link failureSummary}) and, in the SDK's own words, those words as messages of the SDKs'
+ * catalog, shown in order (decision 0119): none with messages shared, which are the extractor's own.
  */
-function failureSummary(error, chosen = shared.summaries) {
+function failureSaid(error, chosen = shared.summaries) {
   const whole = chosen === 'messages' ? toolMessageIn(error) : ''
   const stages = []
+  const staged = []
   const said = []
   let type
   let at = error
@@ -1414,18 +1597,34 @@ function failureSummary(error, chosen = shared.summaries) {
   for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    if (tool !== void 0) return led(toolWords(at)?.purpose, [...(chosen === 'messages' ? said : stages), tool].join(': '))
+    if (tool !== void 0) {
+      const purpose = toolWords(at)?.purpose
+      if (chosen === 'messages') return {summary: led(purpose, [...said, tool.words].join(': '))}
+      const text = ledText(purpose, [...stages, tool.words].join(': '))
+      return {
+        summary: bounded(text),
+        words: wordsFitting(text, wordsOf([...purposeSaid(purpose), ...staged, tool.said])),
+      }
+    }
     const stage = stageWords(at)
     const cause = causeOf(at)
     if (stage === void 0) type ??= typeOf(at)
-    else if (!stages.includes(stage)) stages.push(stage)
+    else if (!stages.includes(stage)) {
+      stages.push(stage)
+      staged.push(saidOf(at))
+    }
     const words = stage ?? withoutTool(ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause), whole)
     if (words && !said.includes(words)) said.push(words)
     at = cause
   }
-  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
+  if (chosen === 'messages') return {summary: said.length ? bounded(said.join(': ')) : say('extractorFailed')}
   const failed = stages.pop() ?? say('extractorFailed')
-  return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
+  const last = stages.length < staged.length ? staged.pop() : sdkMessage(EXTRACTOR_FAILED)
+  const text = [...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': ')
+  return {
+    summary: bounded(text),
+    words: wordsFitting(text, wordsOf([...staged, withType(last, type)])),
+  }
 }
 // src/extractor/publish.ts
 /** Where the runner asked for the document: its request's `result`, when it is one the SDK can publish to. */
@@ -1638,12 +1837,15 @@ function exitNow() {
 }
 /** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
 function reportUncaught(error) {
-  const summary = failureSummary(error)
+  const {summary, words} = failureSaid(error)
   if (shared.stdout === void 0) {
     publishReport(
       reportJson({
         protocolVersion: 0,
-        failure: {summary},
+        failure: {
+          summary,
+          ...(words ? {words} : {}),
+        },
         ...(reported.length ? {warnings: reported} : {}),
       }),
     )
@@ -2098,6 +2300,11 @@ const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
 const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
+// An error that ends the worker is posted where a read takes its answer, which it can do while it waits: the worker's
+// 'error' event reaches the extractor only once its event loop runs again.
+process.on('uncaughtExceptionMonitor', error => {
+  port.postMessage({failed: error instanceof Error ? error.message : String(error)})
+})
 // However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
 process.on('exit', () => {
   Atomics.store(flag, 0, 2)
@@ -2211,6 +2418,20 @@ function awaitAnswer(flag, timeout) {
     Atomics.wait(flag, 0, WAITING, remaining)
   }
 }
+/** Why a read fails when the reader ended without saying why (`outcome`). */
+function unanswered(outcome) {
+  if (outcome === 'timed-out') return `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
+  else return 'The Git object reader stopped before it answered'
+}
+/** Every read's failure once the worker threw `reason`. */
+function failure(reason) {
+  return `The Git object reader failed: ${reason}`
+}
+/** The error the worker posted as it ended, when `message` is that post. */
+function failed(message) {
+  if (typeof message === 'object' && message !== null && 'failed' in message && typeof message.failed === 'string') return message.failed
+  else return void 0
+}
 /** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
 function answered(message) {
   if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
@@ -2244,7 +2465,7 @@ var Batch = class {
     })
     this.#worker.unref()
     this.#worker.on('error', error => {
-      this.#stopped ??= `The Git object reader failed: ${error instanceof Error ? error.message : String(error)}`
+      this.#stopped ??= failure(error instanceof Error ? error.message : String(error))
       this.close()
     })
     this.#port = port1
@@ -2263,19 +2484,29 @@ var Batch = class {
     })
     const outcome = awaitAnswer(this.#flag, READER_WAIT_MS)
     const message = receiveMessageOnPort(this.#port)?.message
-    if (message === void 0) this.#fail(outcome)
+    if (message === void 0 || failed(message) !== void 0) this.#fail(outcome, message)
     const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
   }
-  /** Stops the reader, which gave no answer (`outcome`), and fails the read: this one and every one after it. */
-  #fail(outcome) {
-    this.#stopped =
-      outcome === 'timed-out'
-        ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
-        : 'The Git object reader stopped before it answered'
+  /**
+   * Stops the reader, which gave no answer (`outcome`), and fails the read: this one and every one after it, with the
+   * error that ended the worker when it posted one (`message`, or one still on the port).
+   */
+  #fail(outcome, message) {
+    this.#stopped = this.#reported(message) ?? unanswered(outcome)
     this.close()
     throw new Error(this.#stopped)
+  }
+  /** Why the worker ended, as it posted it: in `message`, or in a message still on the port. */
+  #reported(message) {
+    let reason = failed(message)
+    while (reason === void 0) {
+      const next = receiveMessageOnPort(this.#port)
+      if (next === void 0) break
+      else reason = failed(next.message)
+    }
+    return reason === void 0 ? void 0 : failure(reason)
   }
   /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
   close() {
@@ -4006,6 +4237,7 @@ function decoded(tool, stdout, purpose) {
     throw new ToolError('Extractor tool stdout is not UTF-8', tool, 'Extractor tool stdout is not UTF-8', {
       purpose,
       cause: error,
+      said: sdkMessage('sdk.tool-stdout-not-utf8'),
     })
   }
 }

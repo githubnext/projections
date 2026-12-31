@@ -1,0 +1,155 @@
+# yaml-language-server: $schema=packages/schemas/internal/deprecations.json
+# Scheduled removals: everything deprecated that still ships, and the release it must be gone by
+# (docs/maintainers/scheduled-removals.md). This file is their only schedule.
+#
+# - Deprecating something adds its entry here, in the same pull request. Its markers in code name the entry:
+#   `@deprecated <text> (deprecations: <id>)`, or `note = "<text> (deprecations: <id>)"` in Rust.
+# - `npm run tools -- version <v>` refuses to bump while an entry's `remove` is <v> or earlier, and the version check
+#   fails a release that has one, so nothing outlives its release unnoticed.
+# - `locations` are where it lives: a path or glob, or `{path: …, contains: …}` for text a file there must hold.
+# - Removing it deletes its entry, in the same pull request. A location that no longer matches fails `tools check`.
+# - Quote a value with characters YAML reads specially (`: `, `?`, `|`, `(`, or a leading backtick or quote).
+#
+# Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json (decision 0093).
+deprecations:
+  - id: kit-fold-label-locale
+    kind: api
+    what: The kit's `MassFoldOptions.locale` and `IdenticalFoldOptions.locale`, and the locale string `massFoldLabel` and `identicalGroupLabel` take in place of `messages`.
+    replacement: The kit's words, `messages` (`useKitMessages()`).
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 1989
+    decision: '0099'
+    locations:
+      - {path: packages/renderers/kit/src/mass-fold/model.ts, contains: 'locale?'}
+      - {path: packages/renderers/kit/src/change-groups/fold.ts, contains: 'locale?'}
+      - {path: packages/renderers/kit/src/messages.ts, contains: givenMessages}
+
+  - id: kit-use-kit-message
+    kind: api
+    what: kit/react's `useKitMessage`.
+    replacement: "`useKitMessages()[id]` for a kit word, and `defineMessages`' `useMessage` for a renderer's own words."
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 2006
+    decision: '0099'
+    locations:
+      - {path: packages/renderers/kit/src/react/messages.ts, contains: exportedUseKitMessage}
+      - {path: packages/renderers/kit/src/react.ts, contains: useKitMessage}
+
+  - id: host-nothing-hidden-title
+    kind: api
+    what: The host's `nothingHiddenTitle`, the scope switch's English title when it has nothing to switch.
+    replacement: "`scopeChoice`'s `noteTitle`, the `scope.nothing-hidden-title` message with the number of changes, in the host's words (`nothingHiddenNote`)."
+    deprecated: 0.16.0
+    remove: 0.17.0
+    issue: 2139
+    note: Deprecated in pull request 2129. The host workspace is private, so nothing outside this repository imports it.
+    locations:
+      - {path: packages/host/core/src/scope.ts, contains: nothingHiddenTitle}
+      - {path: packages/host/core/src/index.ts, contains: nothingHiddenTitle}
+
+  - id: definition-conventions-input
+    kind: setting
+    what: A definition's `inputs.conventions`, which `prisma-schema` and `go-orm-schema` read.
+    replacement: Ready-made stages a built-in's library exports, or a stage of the team's own (decision 0120).
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 2052
+    decision: '0120'
+    note: Waits for registry publishing, as prisma-schema does. It goes with prisma-schema, and when go-orm-schema moves out as a Go module, whose goorm takes GORM's naming strategy as an option. `conventions/v0.json` stays additive within v0, in packages/schemas/removed-in-v1.json.
+    locations:
+      - packages/extractors/conventions
+      - docs/contracts/conventions.md
+
+  - id: prisma-schema-built-in
+    kind: built-in
+    what: The `prisma-schema` built-in extractor and its Rust `prisma` library.
+    replacement: '`@githubnext/projections-prisma`, run as the definition''s extractor (with `namespaces: "all"` for a Prisma 7 schema that declared `@@schema("public")`).'
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 2053
+    decision: '0116'
+    note: An interim registry bridge (decision 0102), so it stays until `@githubnext/projections-prisma` publishes to npm and covers what the built-in does. Pull request 2080 makes the built-in run the package and removes the Rust library.
+    locations:
+      - packages/extractors/prisma-schema
+      - .built-ins/extractors/prisma-schema.yaml
+
+  - id: renderer-uk-names
+    kind: api
+    what: >-
+      The renderer kit's and SDK's UK-spelled names: `NeighbourGroup`, `isNeighbourGroup`, `neighbourGroupMinimum`,
+      `neighbourGroupPrefix`, `MassFoldOptions.byNeighbours` (and `useMassFolds`' option), `LabelledEdge`,
+      `LabelledItem`, `gapCentre`, `align: 'centre'` in `contentStart` and `focusStart`, the `centre` field of
+      `PlacedEdgeLabel`, `RolledGlyph` and `changeArrowGlyph`, `StageZoomOptions.opening.centred` and the
+      `pk-pixel-centred` class.
+    replacement: >-
+      The US-spelled names: `NeighborGroup`, `isNeighborGroup`, `neighborGroupMinimum`, `neighborGroupPrefix`,
+      `byNeighbors`, `LabeledEdge`, `LabeledItem`, `gapCenter`, `align: 'center'`, `center`, `opening.centered` and
+      `pk-pixel-centered`.
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/kit/src/scope-neighborhood.ts, contains: neighbourGroupMinimum}
+      - {path: packages/renderers/kit/src/scope-neighborhood.ts, contains: isNeighbourGroup}
+      - {path: packages/renderers/kit/src/index.ts, contains: NeighbourGroup}
+      - {path: packages/renderers/kit/src/mass-fold/model.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/react/mass-folds.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/mass-fold.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/graph-canvas/edge-labels.ts, contains: LabelledEdge}
+      - {path: packages/renderers/sdk/src/presentation/label-runs.ts, contains: LabelledItem}
+      - {path: packages/renderers/kit/src/edge-arrows/gaps.ts, contains: gapCentre}
+      - {path: packages/renderers/kit/src/content-start.ts, contains: "'centre'"}
+      - {path: packages/renderers/kit/src/graph-canvas/edge-label-placement.ts, contains: 'centre:'}
+      - {path: packages/renderers/kit/src/version-roll.ts, contains: withEarlierCentre}
+      - {path: packages/renderers/kit/src/change-arrow.ts, contains: 'centre:'}
+      - {path: packages/renderers/kit/src/zoom.ts, contains: centred}
+      - {path: packages/renderers/kit/styles/status.css, contains: pk-pixel-centred}
+      - {path: packages/renderers/kit/styles/diff.css, contains: pk-pixel-centred}
+
+  - id: changelog-behaviour-changes-key
+    kind: setting
+    what: "A changelog fragment's `section: behaviour-changes`, the behavior changes section's key under its earlier spelling."
+    replacement: '`section: behavior-changes`.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. `tools changelog` reads it silently until then, so open pull requests' fragments keep passing; removing it makes the old key a problem that names the new one.
+    locations:
+      - {path: tools/cli/src/lib/changelog.ts, contains: earlierKeys}
+
+  - id: runner-cancelled-status
+    kind: value
+    what: "`cancelled`, a canceled job's, sweep's or prepare run's `status` from a CLI before 0.16, which the runner schema, the VS Code extension and the Inspector still read."
+    replacement: '`canceled`, which the CLI reports.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. Goes with stdio-protocol-1, which still writes it.
+    locations:
+      - {path: packages/schemas/src/runner/api.ts, contains: "'cancelled'"}
+      - {path: packages/integrations/vscode/src/canceled.ts, contains: "'cancelled'"}
+      - {path: packages/integrations/vscode/src/environment-model.ts, contains: "'cancelled'"}
+      - {path: packages/host/inspector/src/types.ts, contains: "'cancelled'"}
+      - {path: packages/host/inspector/src/app/extraction-state.ts, contains: "'cancelled'"}
+
+  - id: stdio-protocol-1
+    kind: protocol
+    what: "`serve --stdio`'s protocol 1, which answers a host whose `initialize` names no protocol, spelling a canceled `status` `cancelled`."
+    replacement: 'Protocol 2: `initialize {"protocol": 2}`, whose statuses say `canceled`.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. A host that names no protocol should then be refused, saying to ask for protocol 2.
+    locations:
+      - {path: packages/cli/src/stdio/mod.rs, contains: EARLIER_PROTOCOL}
+      - {path: packages/cli/src/stdio/session.rs, contains: EARLIER_PROTOCOL}
+      - {path: packages/integrations/vscode/src/runner/cli.ts, contains: 'supportedProtocols = [1, 2]'}
+
+  - id: comparator-cancelled-code
+    kind: value
+    what: "The comparator runtime's `cancelled` error code, which it still knows as a code."
+    replacement: '`canceled`, the code it reports.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/comparators/runtime/js/src/abi.ts, contains: "'cancelled'"}

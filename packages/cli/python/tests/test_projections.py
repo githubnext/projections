@@ -281,6 +281,29 @@ class FailureTest(unittest.TestCase):
         self.assertTrue(installed)
 
 
+    def test_a_failure_report_in_the_sdks_words_carries_them_as_its_messages_and_fails_own_none(self):
+        saved, shown = sys.excepthook, []
+        sys.excepthook = lambda *uncaught: shown.append(uncaught)
+        try:
+            projections._report._report_failures()
+            with fresh_result() as stdout, contextlib.redirect_stderr(io.StringIO()):
+                sys.excepthook(RuntimeError, RuntimeError("Cannot read s3cr3t.yaml"), None)
+            uncaught = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+            with fresh_result() as stdout, contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    projections.fail("The schema has no tables")
+            failed = json.loads(stdout.buffer.getvalue().decode("utf-8"))
+        finally:
+            sys.excepthook = saved
+        self.assertEqual(
+            uncaught["failure"],
+            {
+                "summary": "The extractor failed with RuntimeError",
+                "words": [{"id": "sdk.extractor-failed-with-type", "args": {"type": "RuntimeError"}}],
+            },
+        )
+        self.assertEqual(failed["failure"], {"summary": "The schema has no tables"})
+
     def test_a_cleanup_error_after_fail_writes_no_second_report(self):
         saved, shown = sys.excepthook, []
         sys.excepthook = lambda *uncaught: shown.append(uncaught)
@@ -594,11 +617,22 @@ class FailureTest(unittest.TestCase):
                 raise RuntimeError("Cannot read the schema") from failed
             except RuntimeError as error:
                 summary = projections._report._failure_summary(error)
+                said = projections._report._failure_said(error)[1]
         # Any other message could repeat what it was given or wrote: an exception holding it says only how it ended.
         # Never named: a command, even a list, may be a command line, which isn't parsed (.decisions/0031).
         self.assertEqual(summary, "A command exited with exit code 3")
+        self.assertEqual(said, [{"id": "sdk.command-exited", "args": {"code": 3}}])
         timed_out = subprocess.TimeoutExpired("curl -H 'Authorization: Bearer s3cr3t' https://example.test", 5)
         self.assertEqual(projections._report._failure_summary(timed_out), "A command timed out")
+        self.assertEqual(projections._report._failure_said(timed_out)[1], [{"id": "sdk.command-timed-out", "args": {}}])
+        self.assertEqual(
+            projections._report._failure_said(subprocess.CalledProcessError(-200, "make"))[1],
+            [{"id": "sdk.command-stopped", "args": {"by": "number", "signal": 200}}],
+        )
+        self.assertEqual(
+            projections._report._failure_said(RuntimeError("s3cr3t"))[1],
+            [{"id": "sdk.extractor-failed-with-type", "args": {"type": "RuntimeError"}}],
+        )
 
     def test_a_message_raised_while_handling_a_failed_subprocess_does_not_repeat_it(self):
         # Raised in its `except` without `from`, the wrapper holds the subprocess only as its context.

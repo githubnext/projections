@@ -152,23 +152,18 @@ function options(input, keys) {
 const showKeys = ['projection', 'choice', 'before', 'after', 'mode', 'entity', 'scenario', 'viewer', 'document', 'projections']
 
 /**
- * The screenshot action's color mode and theme: `colorMode`, or a `theme` of `light` or `dark` from an agent that read
- * an earlier CLI's tools, which named the color mode so; and any other `theme`, a built-in theme's name (one of
- * `names`, the CLI's) or a seed's JSON. The tool never takes a file, and `projections view screenshot --theme` reads
- * anything else as one, so anything else is refused before the CLI runs.
+ * The screenshot action's theme (decision 0122): a built-in theme's name (one of `names`, the CLI's) or a seed's JSON.
+ * The tool never takes a file, and `projections view screenshot --theme` reads anything else as one, so anything else
+ * is refused before the CLI runs; its color mode is `colorMode`.
  */
-function screenshotLook(input, names) {
-  const legacy = input.theme === 'light' || input.theme === 'dark'
-  const theme = !legacy && typeof input.theme === 'string' ? input.theme.trim() : undefined
-  if (theme !== undefined && !theme.startsWith('{') && !names.includes(theme)) {
-    throw new CanvasError(
-      'projections_failed',
-      `theme names a built-in theme (${names.join(', ')}) or holds a theme seed's JSON, not ${theme}`,
-    )
-  }
-  if (typeof input.colorMode === 'string') return {colorMode: input.colorMode, theme}
-  else if (legacy) return {colorMode: input.theme, theme}
-  else return {colorMode: undefined, theme}
+function screenshotTheme(input, names) {
+  if (typeof input.theme !== 'string') return undefined
+  const theme = input.theme.trim()
+  if (theme.startsWith('{') || names.includes(theme)) return theme
+  throw new CanvasError(
+    'projections_failed',
+    `theme names a built-in theme (${names.join(', ')}) or holds a theme seed's JSON, not ${theme}`,
+  )
 }
 
 /**
@@ -184,7 +179,8 @@ async function call({cwd, root}, name, input, themes) {
       // Started outside any repository, `projections mcp` named no themes; the project the action names has them.
       let names = themes
       if (!names.length && typeof input.theme === 'string') names = (await describe(cwd, root)).themes
-      const {colorMode, theme} = screenshotLook(input, names)
+      const theme = screenshotTheme(input, names)
+      const colorMode = typeof input.colorMode === 'string' ? input.colorMode : undefined
       // The color mode is `--color-mode`, which a CLI from before it refuses before doing anything, having named it
       // `--theme`; such a CLI draws in no theme but its own, so a screenshot asking for one fails rather than drawing
       // without it.

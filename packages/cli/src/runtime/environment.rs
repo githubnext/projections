@@ -173,21 +173,7 @@ impl Runner {
             Ok(Some(environment)) => {
                 let keys = crate::environment::checkout_keys(self, &root, &environment)?;
                 let steps = crate::environment::status(&environment, &keys, &self.working_records()?)?;
-                let missing: Vec<String> = environment
-                    .prepare
-                    .iter()
-                    .map(|step| step.run[0].clone())
-                    .chain(environment.toolchain.iter().map(|command| command[0].clone()))
-                    .filter(|program| {
-                        // Found as a step's run, which is trusted, finds it, without running repository code.
-                        let path = std::env::var_os("PATH").unwrap_or_default();
-                        !super::process::has_directory(program)
-                            && super::trusted(program, &path).is_none()
-                            && !(crate::python::launches_python(program) && crate::python::find_trusted(program, &root).is_some())
-                    })
-                    .collect::<BTreeSet<_>>()
-                    .into_iter()
-                    .collect();
+                let missing = self.missing_programs(&environment, &root, &std::env::var_os("PATH").unwrap_or_default())?;
                 if let Some(strategy) = &environment.strategy
                     && let Ok(choice) = crate::workspaces::choose(self, self.workspace, Some(strategy))
                 {
@@ -203,6 +189,41 @@ impl Runner {
         Ok(report)
     }
 
+    /// The programs `environment`'s prepare steps and toolchain commands run that aren't found on the search path `path`
+    /// as their trusted runs find them, without running repository code. A bare Python launcher outside the checkout at
+    /// `root` is asked its version with the environment its command runs with: a step's own
+    /// ([`crate::environment::step_variables`]), so a version manager's shim finds the Python a variable the step is
+    /// granted selects; a toolchain command's, only this process's `PATH` and `SystemRoot`.
+    fn missing_programs(
+        &self,
+        environment: &crate::environment::Environment,
+        root: &std::path::Path,
+        path: &std::ffi::OsStr,
+    ) -> Result<Vec<String>> {
+        let mut programs = Vec::new();
+        for step in &environment.prepare {
+            programs.push((&step.run[0], crate::environment::step_variables(self, step)?));
+        }
+        programs.extend(
+            environment
+                .toolchain
+                .iter()
+                .map(|command| (&command[0], crate::python::own_environment())),
+        );
+        Ok(programs
+            .into_iter()
+            .filter(|(program, variables)| {
+                !super::process::has_directory(program)
+                    && super::trusted(program, path).is_none()
+                    && !(crate::python::launches_python(program)
+                        && crate::python::find_trusted_on(program, path, variables, root).is_some())
+            })
+            .map(|(program, _)| program.clone())
+            .collect::<BTreeSet<_>>()
+            .into_iter()
+            .collect())
+    }
+
     /// The environment the working tree declares, if any.
     pub fn working_environment(&self) -> Result<Option<crate::environment::Environment>> {
         let revision = self.capture_paths("working-tree", Some(&definition_paths()))?;
@@ -213,7 +234,8 @@ impl Runner {
     /// extraction with `definition` ([`super::borrowing`]): their installed packages, which a copy of the commit
     /// borrows, may be what it reads.
     pub(super) fn borrowed_lockfiles_for(&self, examined: &Revision, definition: &Value) -> Result<Vec<String>> {
-        let reads = super::borrowing::Reads::of(definition);
+        let files = super::install::ProjectFiles::new(self, examined, definition);
+        let reads = super::borrowing::Reads::of(definition, Some(&files));
         let mut differing = self.borrowed_lockfiles(examined)?;
         differing.retain(|lockfile| reads.concerns(lockfile));
         Ok(differing)

@@ -5,7 +5,7 @@ import type {RecentChange} from './recent.ts'
 /** The state of the run over the recent commits, as the Recent changes group shows it. */
 export interface RecentState {
   /** `none` until it first runs. */
-  status: 'none' | 'running' | 'done' | 'cancelled' | 'failed'
+  status: 'none' | 'running' | 'done' | 'canceled' | 'failed'
   changes: readonly RecentChange[]
   /** `Checking recent commits… 3 of 10`. */
   progress?: string
@@ -28,7 +28,7 @@ export type ViewingRow =
 /** Why a finished run over the recent commits listed nothing, as the row offering to look again says. */
 const emptyRuns: Record<Exclude<RecentState['status'], 'none' | 'running'>, string> = {
   failed: 'Checking recent commits failed: try again',
-  cancelled: 'Checking recent commits cancelled: try again',
+  canceled: 'Checking recent commits canceled: try again',
   done: 'No recent commit changes a projection',
 }
 

@@ -1,7 +1,10 @@
 // `tools version`: the release version every shipped manifest carries (docs/maintainers/releasing.md). Without a
 // version it checks them, against a release tag with --tag; with one it sets them all, assembles the changelog
 // fragments into CHANGELOG.md (changelog.d/README.md), crediting each entry's outside authors as GitHub has them
-// (changelog-credit.ts; --offline leaves the credit unresolved), then checks, its release notes' length among them.
+// (changelog-credit.ts; --offline leaves the credit unresolved), then checks, its release notes' length among them. It
+// refuses a version while .deprecations.yaml has an entry due by it (deprecations.ts), changing nothing. A bump also lists
+// the advisories in dependencies changed since the previous release for the maintainer to weigh (release-advisories.ts;
+// never a failure, and --offline skips it).
 import {changelogFile, readFragments, type Fragment} from '../lib/changelog.ts'
 import {CreditError, creditFragments, creditHint, type CreditLookup} from '../lib/changelog-credit.ts'
 import {ghCreditLookup} from '../lib/changelog-credit-github.ts'
@@ -9,8 +12,10 @@ import {foldFragments} from '../lib/changelog-notes.ts'
 import {isVersion, readRelease, tagVersion, type VersionProblem} from '../lib/release.ts'
 import {setReleaseVersion} from '../lib/release-bump.ts'
 import {pendingRemovals} from '../lib/pending-removals.ts'
+import {deprecationsFile, overdueDeprecations} from '../lib/deprecations.ts'
 import {versionProblems} from '../lib/release-check.ts'
 import {releaseNotesReport} from '../lib/release-notes.ts'
+import {advisoryNote, listReleaseAdvisories, type AdvisoryListing, type AdvisoryLister} from '../lib/release-advisories.ts'
 import {feedbackRepository} from './feedback.ts'
 import {UsageError} from './work/change-set.ts'
 
@@ -29,6 +34,8 @@ export interface VersionOptions {
   offline?: boolean | undefined
   /** How the fold looks pull requests up: `gh`, unless a test says otherwise. */
   lookup?: CreditLookup | undefined
+  /** How the bump lists advisories since the previous release: the OSV scan, unless a test says otherwise. */
+  advisories?: AdvisoryLister | undefined
 }
 
 /** The fragments `set` folds, credited, or a usage error naming every problem before anything changes. */
@@ -57,6 +64,8 @@ export interface VersionReport {
   changed?: string[]
   /** With a version: how many changelog fragments became its notes in CHANGELOG.md. */
   notes?: number
+  /** With a version, online: advisories in dependencies changed since the previous release, to weigh, never a failure. */
+  advisories?: AdvisoryListing
   problems: VersionProblem[]
   next: string[]
 }
@@ -108,6 +117,13 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
       "Ship each schema's next major without them and empty the ledger (decision 0093), then bump again: nothing was changed",
     )
   }
+  const overdue = options.set === undefined ? [] : overdueDeprecations(root, options.set)
+  if (overdue.length) {
+    throw new UsageError(
+      `${overdue.length} problem(s) with the scheduled removals in ${deprecationsFile} stop ${options.set}:\n${overdue.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
+      `Remove each, deleting its entry in the same pull request, or move its \`remove\` to a later release if it can't go yet, then bump again: nothing was changed (docs/maintainers/scheduled-removals.md)`,
+    )
+  }
   const fragments = options.set === undefined ? [] : creditedFragments(root, options)
   const bumped = options.set === undefined ? undefined : setReleaseVersion(root, options.set)
   const notes = options.set === undefined ? [] : foldFragments(root, options.set, fragments)
@@ -117,6 +133,9 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   // The bump is the last step before tagging, so the place to find notes too long for a GitHub release.
   const notesProblems = options.set === undefined ? [] : releaseNotesReport(root, options.set).problems
   problems.push(...notesProblems.map(({file = changelogFile, line, message}) => ({file, ...(line === undefined ? {} : {line}), message})))
+  const advisories =
+    options.set === undefined || options.offline ? undefined : (options.advisories ?? listReleaseAdvisories)(root, options.set)
+  const note = advisoryNote(advisories)
   const next = versionNext({
     set: options.set,
     tag: options.tag,
@@ -126,6 +145,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
     changed,
     noted: notes.length > 0,
   })
+  if (note !== undefined) next.unshift(note)
   return {
     status: problems.length ? 'fail' : 'pass',
     version: version ?? 'none',
@@ -136,6 +156,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
     },
     ...(changed === undefined ? {} : {changed}),
     ...(options.set === undefined ? {} : {notes: Math.max(notes.length - 1, 0)}),
+    ...(advisories === undefined ? {} : {advisories}),
     problems,
     next,
   }

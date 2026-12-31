@@ -111,11 +111,25 @@ func Fail(summary string, first *Diagnostic) error {
 
 // FailureReport is the failure report for failed, with the warnings request reported (request may be nil).
 func FailureReport(failed *Failed, request *Request) []byte {
+	return failureReport(failed, nil, request)
+}
+
+// failureReport is [FailureReport], its failure's summary also said as words, the SDKs' messages
+// (.decisions/0119-producer-words-are-a-catalog-beside-it.md), when it has them.
+func failureReport(failed *Failed, words []message, request *Request) []byte {
+	type failure struct {
+		Summary string      `json:"summary"`
+		First   *Diagnostic `json:"first,omitempty"`
+		Words   []message   `json:"words,omitempty"`
+	}
 	report := struct {
 		ProtocolVersion int          `json:"protocolVersion"`
-		Failure         *Failed      `json:"failure"`
+		Failure         *failure     `json:"failure"`
 		Warnings        []Diagnostic `json:"warnings,omitempty"`
-	}{ProtocolVersion: ProtocolVersion, Failure: failed}
+	}{ProtocolVersion: ProtocolVersion}
+	if failed != nil {
+		report.Failure = &failure{Summary: failed.Summary, First: failed.First, Words: words}
+	}
 	if request != nil {
 		report.Warnings = request.warnings
 	}

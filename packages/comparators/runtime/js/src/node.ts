@@ -14,7 +14,7 @@ import {
   loadRulesInterpreter,
   type RulesRuntime,
 } from './rules.js'
-import {ComparatorRuntimeError, abortable, cancelled, isObject, limits, type ComparatorErrorCode} from './abi.js'
+import {ComparatorRuntimeError, abortable, canceled, isObject, limits, type ComparatorErrorCode} from './abi.js'
 import {runnerEnvelopeBytes} from './constants.js'
 
 const noop = () => undefined
@@ -152,7 +152,7 @@ const runnerCodes: readonly ComparatorErrorCode[] = [
 function runNative(executable: string, interpreter: string, request: unknown, deadlineMs: number, signal?: AbortSignal): Promise<unknown> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(cancelled(signal))
+      reject(canceled(signal))
       return
     }
     const child = spawn(executable, ['--interpreter', interpreter], {stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true})
@@ -160,7 +160,7 @@ function runNative(executable: string, interpreter: string, request: unknown, de
     let size = 0
     let settled = false
     const abort = () => {
-      if (signal) finish(cancelled(signal))
+      if (signal) finish(canceled(signal))
     }
     const timer = setTimeout(
       () => finish(new ComparatorRuntimeError('deadline', `the rules runner exceeded its ${deadlineMs} ms deadline`)),

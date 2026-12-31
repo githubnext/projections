@@ -1869,7 +1869,7 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
     }
     const index = {
       format: 'projections.pull-request-comparison',
-      version: 0,
+      version: 1,
       repository,
       number: 3,
       head: {revision: stack.lowerMerge, head: stack.lower, run: stack.runs.lower.id},

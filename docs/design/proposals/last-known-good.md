@@ -108,10 +108,11 @@ so the branch moves at least once a day while `main` is green.
 The workflow takes no input from a model, from logs or from issue text. On a
 completed run of the Projections workflow, it checks that the run's `ci-plan`
 artifact ran everything, its `ci-ok` passed, it's `run_attempt` 1, and its
-commit is on `main` and descends from `last-known-good`. It also checks every
-other full run of the same commit, by its ID: `run_attempt` counts attempts of
-one run, so a new nightly or manual run of a commit that failed before starts at
-1 again. If any full run of the commit failed, it doesn't move the branch. Then
+commit is on `main` and descends from `last-known-good`. It also reads every
+other run of the same commit, and every attempt of each: a re-run keeps its run
+ID, and a run listing shows only the latest attempt, so it reads each run's jobs
+across all attempts (`jobs?filter=all`). If any job of any run of the commit
+failed, in any attempt, it doesn't move the branch, whatever passed later. Then
 it pushes that commit to `last-known-good` without force, so Git refuses
 anything but a fast-forward.
 
@@ -310,9 +311,9 @@ them) before approving again.
       workflow whose `push` trigger has no branch filter, so without that,
       moving `last-known-good` past a change to it would start its run.
 - [ ] Create `last-known-good` at the newest `main` commit with a passing full
-      run, and a ruleset for `refs/heads/last-known-good` that blocks deletion
-      and non-fast-forward updates and restricts updates, with the App as its
-      only bypass actor.
+      run and no failed run or attempt (the rules above), and a ruleset for
+      `refs/heads/last-known-good` that blocks deletion and non-fast-forward
+      updates and restricts updates, with the App as its only bypass actor.
 - [ ] Add `last-known-good.yml` (the fast-forward above), and update the
       workflow lockfile.
 - [ ] For pinning a release: a decision record that supersedes 0027, allows the

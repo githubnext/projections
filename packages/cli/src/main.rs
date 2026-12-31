@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use clap::{CommandFactory, Parser, Subcommand};
+use clap::{CommandFactory, Parser, Subcommand, error::ErrorKind};
 use projections_cli::commands::{
     self, Adopt, Bookmark, Cache, Canvas, Check, Compare, Doctor, Enforce, Explore, Extractor, Init, List, Mcp, Migrate, Prepare,
     PullRequest, Reported, Serve, Show, Tokens, Validate, View, Workspace, output,
@@ -238,7 +238,23 @@ fn wants_json(command: &Commands) -> bool {
 }
 
 fn main() -> std::process::ExitCode {
-    let cli = Cli::parse();
+    let cli = match Cli::try_parse() {
+        Ok(cli) => cli,
+        Err(error) => {
+            let removed_ci = error.kind() == ErrorKind::UnknownArgument
+                && matches!(
+                    error.get(clap::error::ContextKind::InvalidArg),
+                    Some(clap::error::ContextValue::String(argument)) if argument == "--ci"
+                );
+            if removed_ci {
+                clap::Error::raw(ErrorKind::UnknownArgument, "`--ci` was removed; use `--remote` instead")
+                    .with_cmd(&Cli::command())
+                    .exit();
+            } else {
+                error.exit();
+            }
+        }
+    };
     // An extractor process stays small: no async runtime, no signal handling;
     // the runner supervises and stops it.
     if let Commands::Extract {
@@ -325,6 +341,9 @@ fn checkout(directory: &Path, root: Option<&Path>) -> (PathBuf, PathBuf) {
 }
 
 async fn run(directory: &Path, command: Commands) -> Result<()> {
+    if !bypasses_config_validation(&command) {
+        projections_cli::workspaces::validate_config()?;
+    }
     match command {
         Commands::Init(args) => commands::init(directory, args),
         Commands::Check(args) => commands::check(directory, args).await,
@@ -382,4 +401,8 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         }
         Commands::Extract { .. } => unreachable!("handled before the async runtime starts"),
     }
+}
+
+fn bypasses_config_validation(command: &Commands) -> bool {
+    matches!(command, Commands::Help { .. } | Commands::Reference)
 }

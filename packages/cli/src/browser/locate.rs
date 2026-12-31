@@ -91,10 +91,19 @@ pub fn examining(directory: &Path) {
     let _ = EXAMINED.set(directory.to_path_buf());
 }
 
+/// The nearest directory at or above `directory` that is a Git directory itself, as a bare repository is: one holding a
+/// `HEAD` file and `objects` and `refs` directories. Taking one Git wouldn't only excludes more.
+fn enclosing_git_directory(directory: &Path) -> Option<&Path> {
+    directory
+        .ancestors()
+        .find(|above| above.join("HEAD").is_file() && above.join("objects").is_dir() && above.join("refs").is_dir())
+}
+
 /// The checkouts a browser on `PATH` is never found in: the one the CLI runs in (`here`) and the one it examines
 /// (`examined`, `-C`), each as named and with its links resolved, only when a `.git` is at or above it, as an extractor keeps out of the checkout it runs in
-/// ([`programs::repository_directories`]). A directory in no checkout (`/`, a home directory) holds no repository, and
-/// excluding it would pass over the machine's browser in it. The search adds each one's other checkouts.
+/// ([`programs::repository_directories`]), or, in no checkout, the Git directory at or above it (a bare repository). A
+/// directory in neither (`/`, a home directory) holds no repository, and excluding it would pass over the machine's
+/// browser in it. The search adds each one's other checkouts, a bare repository's worktrees too.
 fn excluded_checkouts(here: Option<&Path>, examined: Option<&Path>) -> Vec<PathBuf> {
     let in_checkout = |directory: &Path| {
         directory
@@ -106,10 +115,13 @@ fn excluded_checkouts(here: Option<&Path>, examined: Option<&Path>) -> Vec<PathB
     let named = [here, examined].into_iter().flatten();
     let resolved: Vec<PathBuf> = named.clone().filter_map(|directory| directory.canonicalize().ok()).collect();
     for directory in named.chain(resolved.iter().map(PathBuf::as_path)) {
-        if !in_checkout(directory) {
+        let checkout = if in_checkout(directory) {
+            programs::enclosing_checkout(directory)
+        } else if let Some(git) = enclosing_git_directory(directory) {
+            git.to_path_buf()
+        } else {
             continue;
-        }
-        let checkout = programs::enclosing_checkout(directory);
+        };
         if !checkouts.contains(&checkout) {
             checkouts.push(checkout);
         }
@@ -243,6 +255,41 @@ mod tests {
         assert_eq!(checkouts, std::slice::from_ref(&repository));
         let excluded: Vec<&Path> = checkouts.iter().map(|checkout| checkout.as_path()).collect();
         let path = std::env::join_paths([base.join("work").join("bin"), base.join("machine")]).unwrap();
+        assert_eq!(on_path(&path, &excluded), Some(machine));
+    }
+
+    // `-C` may name a bare repository, which has no `.git` above it: it is kept out, and so are its worktrees.
+    #[test]
+    fn a_bare_repository_examined_with_dash_c_and_its_worktrees_are_excluded() {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let (elsewhere, bare, worktree) = (base.join("elsewhere"), base.join("repository.git"), base.join("worktree"));
+        fs::create_dir_all(&elsewhere).unwrap();
+        let git = |arguments: &[&std::ffi::OsStr]| {
+            let output = std::process::Command::new("git")
+                .args(["-c", "user.name=test", "-c", "user.email=test@example.com"])
+                .args(arguments)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        };
+        git(&["init".as_ref(), "-q".as_ref(), "--bare".as_ref(), bare.as_os_str()]);
+        let git_dir = format!("--git-dir={}", bare.display());
+        git(&[
+            git_dir.as_ref(),
+            "worktree".as_ref(),
+            "add".as_ref(),
+            "-q".as_ref(),
+            "--orphan".as_ref(),
+            worktree.as_os_str(),
+        ]);
+        browser(&bare.join("bin"));
+        browser(&worktree.join("bin"));
+        let machine = browser(&base.join("machine"));
+        let checkouts = excluded_checkouts(Some(&elsewhere), Some(&bare));
+        assert_eq!(checkouts, std::slice::from_ref(&bare));
+        let excluded: Vec<&Path> = checkouts.iter().map(|checkout| checkout.as_path()).collect();
+        let path = std::env::join_paths([bare.join("bin"), worktree.join("bin"), base.join("machine")]).unwrap();
         assert_eq!(on_path(&path, &excluded), Some(machine));
     }
 

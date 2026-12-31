@@ -438,7 +438,13 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"]
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ]
         }
       }
     },
@@ -452,7 +458,13 @@
       ],
       "expect": {
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -468,6 +480,7 @@
             "ubuntu-latest, Node",
             "ubuntu-latest, Rust",
             "ubuntu-latest, upgrade",
+            "macos-latest, checks",
             "macos-latest, Node"
           ],
           "windows-node": true
@@ -488,7 +501,13 @@
         "full": false,
         "platforms": true,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -505,7 +524,13 @@
         "full": false,
         "platforms": true,
         "jobs": {
-          "public-product": ["ubuntu-latest, checks", "ubuntu-latest, Node", "ubuntu-latest, Rust", "macos-latest, Node"],
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "macos-latest, checks",
+            "macos-latest, Node"
+          ],
           "windows-node": true
         }
       }
@@ -686,6 +711,7 @@
             "ubuntu-latest, Rust",
             "macos-latest, Rust 1/2",
             "macos-latest, Rust 2/2",
+            "macos-latest, checks",
             "macos-latest, Node"
           ],
           "windows-node": true,
@@ -735,7 +761,7 @@
         "Cargo.lock"
       ],
       "expect": {
-        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"]
+        "productIncludes": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, checks", "macos-latest, Node"]
       },
       "labels": ["ci:platforms"]
     },

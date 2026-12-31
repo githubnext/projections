@@ -323,7 +323,7 @@ export interface MountOptions<W extends RendererWords = NoRendererWords> {
    * change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws
    * keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed
    * keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the
-   * neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged
+   * neighbours nothing else needs as one card per card, direction and relationship kind (`NeighborGroup`: `3 unchanged
    * packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to
    * place a change than its relationships' endpoints, owners and containers (a
    * package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given

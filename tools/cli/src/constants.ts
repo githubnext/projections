@@ -42,6 +42,8 @@ export const decimalRadix = 10
  * repository, or a full log, fits with room to spare.
  */
 export const gitOutputBytes = 64 * 1024 * 1024
+/** The most output, in bytes, the OSV scan may print as JSON for `tools version`'s advisory listing. */
+export const advisoryListingBytes = 16 * 1024 * 1024
 /** The most output, in bytes, `git archive` of the CI planner and its rules may write for `ci replay` (256 MiB). */
 export const plannerArchiveBytes = 1 << 28
 /**

@@ -224,7 +224,7 @@ What runs where
 | Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                    |
 | …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                     |
 | …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
-| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `advisories`, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                         |
+| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                       |
 | Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
 | Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
 
@@ -413,9 +413,14 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 `audit=false` and no check calls it.
 
 - **Dependency review** (the `dependency-review` job in
-  `.github/workflows/ci.yml`) blocks any pull request that adds or upgrades a
-  dependency with a known high or critical advisory in `package-lock.json`,
-  `Cargo.lock`, or any other manifest GitHub's dependency graph inspects.
+  `.github/workflows/ci.yml`, which `ci-ok` requires) blocks any pull request
+  that adds a dependency, or moves one to a version, with a known advisory, at
+  any severity and in any scope
+  ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
+  GitHub's dependency review reads the change through the dependency graph, and
+  an OSV check reads the npm, Cargo, NuGet, Go and Python lockfiles, checking
+  only the packages whose locked version the change adds or moves. An advisory
+  in a dependency the change leaves alone never fails it.
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
   locked npm package or Rust crate, and alerting on what's already locked.
@@ -423,16 +428,20 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
   fix.
-- **OSV** (`npm run check:advisories`, run in the `advisories` job nightly, on
-  `main` and on pull requests that change a dependency manifest or lockfile)
-  scans the locked npm, Cargo, NuGet, Go and Python dependencies for any known
-  advisory, including maintenance notices and ones dependency review lets
-  through. See
-  [dependency advisories](docs/maintainers/dependency-advisories.md) for allowed
-  exceptions and overrides patching transitive dependencies.
+- **OSV** (`npm run check:advisories`, run nightly by the **Advisories**
+  workflow, `.github/workflows/advisories.yml`) scans every locked npm, Cargo,
+  NuGet, Go and Python dependency for any known advisory, including maintenance
+  notices. It reports and blocks nothing: it's outside `ci-ok` and the release's
+  green-`main` requirement. Each finding is fixed by a version bump or allowed
+  in `.github/advisory-allowances.json` with a reason and the release by which
+  it's revisited; see
+  [dependency advisories](docs/maintainers/dependency-advisories.md), which also
+  covers overrides patching transitive dependencies.
 
-If dependency review flags your change, upgrade to a fixed version or explain in
-the pull request why the advisory doesn't apply—never dismiss it silently.
+If the `dependency-review` job flags your change, move to a fixed version, or,
+if the advisory doesn't apply, allow it with its reason in
+`.github/advisory-allowances.json` in the same pull request—never dismiss it
+silently.
 
 ### Documentation
 

@@ -60,7 +60,6 @@ jobs:
       renderer-coverage: ${{ steps.plan.outputs.renderer-coverage }}
       mutants-diff: ${{ steps.plan.outputs.mutants-diff }}
       actions-lock: ${{ steps.plan.outputs.actions-lock }}
-      advisories: ${{ steps.plan.outputs.advisories }}
       browser: ${{ steps.plan.outputs.browser }}
       browser-macos: ${{ steps.plan.outputs.browser-macos }}
     steps:
@@ -215,19 +214,35 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       - uses: $/.github/actions/release-fragments
-  # The vulnerability gate: a pull request may not add a dependency with a known high or critical advisory (npm, Cargo
-  # and the other manifests GitHub's dependency graph reads). It uses the dependency graph, not an npm audit endpoint;
-  # Dependabot (.github/dependabot.yml) covers what is already locked.
+  # The vulnerability gate (decision 0123): a pull request may not add a dependency, or move one to a version, with a
+  # known advisory. Dependency review reads the change through GitHub's dependency graph (npm, Cargo and the other
+  # manifests it inspects), at any severity and in any scope. The OSV check reads the lockfiles the scheduled scan reads
+  # (npm, Cargo, NuGet, Go and Python; advisories.yml) and checks only the packages whose locked version the merge
+  # commit adds or changes from its base, HEAD^1, which it reads for those files alone: it projects nothing. An advisory
+  # in what is already locked, which the change leaves alone, never fails it. Both pass the advisories
+  # .github/advisory-allowances.json accepts.
   dependency-review:
     if: github.event_name == 'pull_request'
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v6.1.0
-        with: {persist-credentials: false}
+        with: {persist-credentials: false, fetch-depth: 2}
+      - uses: actions/setup-node@v6.5.0
+        with: {node-version-file: .node-version}
+      - id: allowed
+        name: Allowed GitHub advisories
+        run: echo "ghsas=$(jq -r '[.allowances[].ids[] | select(startswith("GHSA-"))] | join(",")' .github/advisory-allowances.json)" >> "$GITHUB_OUTPUT"
       - uses: actions/dependency-review-action@v5.0.0
         with:
-          fail-on-severity: high
+          fail-on-severity: low
+          fail-on-scopes: runtime, development, unknown
+          allow-ghsas: ${{ steps.allowed.outputs.ghsas }}
+      - name: OSV advisories in the dependencies this change adds or moves
+        if: success() || failure()
+        run: |
+          node --test tools/scripts/osv-scan.test.mjs
+          node tools/scripts/osv-scan.mjs --base HEAD^1
   # The workflow dependency lockfile, .github/workflows/actions.lock (CONTRIBUTING.md#workflow-dependency-lockfile):
   # every action the workflows use, directly or through another action, is locked, and every locked commit still
   # verifies upstream. It runs when a workflow or action changes, on main's pushes and nightly, so a release tag that
@@ -250,23 +265,6 @@ jobs:
         run: |
           gh extension install github/gh-actions-lock --pin v0.4.1
           gh actions-lock --verify --ignore-local-actions
-  # Known advisories in what is already locked: OSV (GitHub's advisories, RustSec's for crates) against the root npm and
-  # Cargo lockfiles, NuGet lockfiles, go.mod files and Python requirements and lockfiles. It runs nightly, on main, and
-  # on a pull request that changes one of those ecosystems' manifests or lockfiles, since dependency review can pass a
-  # locked version OSV knows is affected. Other pull requests
-  # leave it out (unless they run everything), so an advisory published upstream doesn't block a change that can't fix
-  # it.
-  advisories:
-    needs: changes
-    if: needs.changes.outputs.advisories == 'true'
-    timeout-minutes: 10
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v6.1.0
-        with: {persist-credentials: false}
-      - uses: actions/setup-node@v6.5.0
-        with: {node-version-file: .node-version}
-      - run: npm run --silent check:advisories
   # Verus proves the Engine's verified crate and the mutation check plants one bug per specification clause
   # (packages/engine/VERIFICATION.md), when a change reaches the Engine's crates. It needs no npm install or build, so it
   # runs alongside the other jobs.
@@ -635,7 +633,6 @@ jobs:
       - dollarlint
       - dependency-review
       - actions-lock
-      - advisories
       - verus
       - dotnet
       - browser

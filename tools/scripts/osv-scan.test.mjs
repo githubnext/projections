@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {test} from 'node:test'
-import {goPackages, nugetPackages, pythonLockPackages, requirementsPackages, scanned, vendoredCrate} from './osv-scan.mjs'
+import {
+  changedPackages,
+  dueAllowances,
+  goPackages,
+  lockedPackages,
+  nugetPackages,
+  pythonLockPackages,
+  requirementsPackages,
+  scanned,
+  vendoredCrate,
+} from './osv-scan.mjs'
 
 const fixtures = new URL('../../packages/extractors/python-dependencies/tests/fixtures/', import.meta.url)
 const names = packages => packages.map(({name, version}) => `${name}@${version}`)
@@ -120,4 +130,52 @@ test("a vendored crate is scanned as the crates.io package it was copied from, b
     scanned(['packages/vendor/starlark/Cargo.toml', 'packages/cli/Cargo.toml']).map(({path}) => path),
     ['packages/vendor/starlark/Cargo.toml'],
   )
+})
+
+test("a pull request's check covers only the dependencies it adds or moves to another version", () => {
+  const revision = files => ({paths: Object.keys(files), read: path => files[path]})
+  const lock = packages =>
+    JSON.stringify({packages: Object.fromEntries(packages.map(([name, version]) => [`node_modules/${name}`, {version}]))})
+  const base = revision({
+    'package-lock.json': lock([
+      ['ws', '8.23.0'],
+      ['glob', '14.0.6'],
+      ['left-pad', '1.3.0'],
+    ]),
+    'service/requirements.txt': 'django==5.2.1\nrequests==2.32.3\n',
+  })
+  const head = revision({
+    'package-lock.json': lock([
+      ['ws', '8.23.1'],
+      ['glob', '14.0.6'],
+      ['minimatch', '11.0.22'],
+    ]),
+    'service/requirements.txt': 'django==5.2.1\nrequests==2.32.4\n',
+  })
+  // glob and django, which the change leaves alone, aren't checked, so an advisory in them can't fail it.
+  assert.deepEqual(names(changedPackages(lockedPackages(base.paths, base.read), lockedPackages(head.paths, head.read))), [
+    'ws@8.23.1',
+    'minimatch@11.0.22',
+    'requests@2.32.4',
+  ])
+  // A revision without a root lockfile has no npm or crates.io packages, rather than failing.
+  assert.deepEqual(
+    names(lockedPackages(['service/requirements.txt'], path => (path === 'service/requirements.txt' ? 'django==5.2.1\n' : undefined))),
+    ['django@5.2.1'],
+  )
+})
+
+test('an allowance is due at the release it names and every later one, a prerelease of it included', () => {
+  const text = JSON.stringify({
+    allowances: [
+      {ids: ['RUSTSEC-2020-0163'], revisit: '0.16.0'},
+      {ids: ['GHSA-p9q2-3w37-w9wr'], revisit: '0.15.2'},
+      {ids: ['RUSTSEC-2024-0436'], revisit: '1.0.0'},
+    ],
+  })
+  const due = version => dueAllowances(text, version).flatMap(({ids}) => ids)
+  assert.deepEqual(due('0.15.0'), [])
+  assert.deepEqual(due('0.15.10'), ['GHSA-p9q2-3w37-w9wr'])
+  assert.deepEqual(due('0.16.0-beta.1'), ['RUSTSEC-2020-0163', 'GHSA-p9q2-3w37-w9wr'])
+  assert.deepEqual(due('1.2.0'), ['RUSTSEC-2020-0163', 'GHSA-p9q2-3w37-w9wr', 'RUSTSEC-2024-0436'])
 })

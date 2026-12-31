@@ -330,6 +330,38 @@ test('the release bump fails when its notes would be too long for a GitHub relea
   }
 })
 
+test('the release bump lists advisories since the previous release to weigh, never as a problem, and --offline skips it', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    const offline = versionReport(root, {set: '0.2.0', offline: true, advisories: () => assert.fail('an offline bump lists no advisories')})
+    assert.equal(offline.advisories, undefined)
+    const listing = {
+      since: 'v0.1.0',
+      findings: [
+        {id: 'GHSA-25qv-j4h4-x525', ecosystem: 'npm', name: 'ws', version: '8.23.0', allowed: false, summary: 'DoS'},
+        {id: 'RUSTSEC-2024-0436', ecosystem: 'crates.io', name: 'paste', version: '1.0.15', allowed: true, summary: 'Unmaintained'},
+      ],
+      due: [{ids: ['RUSTSEC-2020-0163'], revisit: '0.2.0', reason: 'Only the binary calls it', exit: 'A tokei release'}],
+    }
+    const listed: string[] = []
+    const report = versionReport(root, {
+      set: '0.2.0',
+      lookup: () => new Map(),
+      advisories: (_root, version) => {
+        listed.push(version)
+        return listing
+      },
+    })
+    assert.deepEqual(listed, ['0.2.0'])
+    assert.equal(report.status, 'pass')
+    assert.deepEqual(report.advisories, listing)
+    assert.match(report.next[0] ?? '', /1 unallowed advisories in dependencies changed since v0\.1\.0, 1 allowances due to revisit/u)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test('a major release fails while its removal ledger still lists fields, naming each, and changes nothing', () => {
   const root = repository()
   try {

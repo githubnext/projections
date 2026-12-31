@@ -1,14 +1,21 @@
 // Checks the repository's locked dependencies against OSV (https://osv.dev), which aggregates GitHub's advisories and
 // RustSec's: the root package-lock.json (npm) and Cargo.lock (crates.io), and every tracked NuGet packages.lock.json,
 // Go go.mod, Python requirements*.txt (exact pins only: a range names no one version), uv.lock and poetry.lock. Files
-// under fixtures/ and testdata/ are test data and aren't scanned.
+// under fixtures/ and testdata/ are test data and aren't scanned. The advisories .github/advisory-allowances.json accepts
+// pass (decision 0123, docs/maintainers/dependency-advisories.md).
 //
-//   node tools/scripts/osv-scan.mjs           fail on any advisory affecting a locked version
-//   node tools/scripts/osv-scan.mjs --allow <id>  ignore one advisory (repeatable), e.g. a tracked maintenance notice
+//   node tools/scripts/osv-scan.mjs                 every locked dependency: the scheduled scan; fails on an advisory
+//   node tools/scripts/osv-scan.mjs --base <ref>    only the dependencies added, or moved to another version, since
+//                                                   <ref>: a pull request's check, against its base
+//   --warn                                          list what it finds, never fail: release preparation, since the
+//                                                   previous release's tag
+//   --revisit <version>                             also list the allowances due by that Projections release
+//   --json                                          print the findings as JSON instead of lines
 //
 // It needs network access to api.osv.dev and sends only package names and versions. It never calls npm's audit endpoint.
 import {execFileSync} from 'node:child_process'
-import {readFile} from 'node:fs/promises'
+import {readFileSync} from 'node:fs'
+import {parseArgs} from 'node:util'
 import {fileURLToPath} from 'node:url'
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
@@ -16,6 +23,9 @@ const api = 'https://api.osv.dev/v1'
 const batchSize = 1000
 // How much of `git ls-files -z` to read: the file list of a large tree outgrows Node's 1 MiB default for execFileSync.
 const maxFileListBytes = 64 * 1024 * 1024
+// How much of one file `git show` may print: the root package-lock.json alone is several MiB.
+const maxFileBytes = 256 * 1024 * 1024
+export const allowancesFile = '.github/advisory-allowances.json'
 
 /** Registry packages in an npm v2/v3 lockfile; workspace links and the root aren't published packages. */
 export function npmPackages(lock) {
@@ -141,6 +151,11 @@ export const readers = [
   {match: /^packages\/vendor\/[^/]+\/Cargo\.toml$/u, read: vendoredCrate},
 ]
 const testData = /(?:^|\/)(?:fixtures|testdata)\//u
+/** The root lockfiles, always read: npm's and Cargo's. */
+const rootLockfiles = [
+  {path: 'package-lock.json', read: text => npmPackages(JSON.parse(text))},
+  {path: 'Cargo.lock', read: cratePackages},
+]
 
 /** Which of these repository paths are scanned, each with its reader. */
 export function scanned(paths) {
@@ -184,27 +199,94 @@ async function summary(id) {
   return vuln.summary ?? vuln.details?.split('\n')[0] ?? ''
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const allowed = new Set(process.argv.flatMap((argument, index, argv) => (argv[index - 1] === '--allow' ? [argument] : [])))
-  const tracked = execFileSync('git', ['ls-files', '-z'], {cwd: root, encoding: 'utf8', maxBuffer: maxFileListBytes})
-    .split('\0')
-    .filter(Boolean)
-  const files = scanned(tracked)
-  const found = [
-    ...npmPackages(JSON.parse(await readFile(`${root}package-lock.json`, 'utf8'))),
-    ...cratePackages(await readFile(`${root}Cargo.lock`, 'utf8')),
-    ...(await Promise.all(files.map(async ({path, read}) => read(await readFile(`${root}${path}`, 'utf8'))))).flat(),
-  ]
-  const packages = [...new Map(found.map(item => [`${item.ecosystem} ${item.name}@${item.version}`, item])).values()]
-  const affected = await advisories(packages)
-  let failures = 0
-  for (const {ecosystem, name, version, ids} of affected) {
-    for (const id of ids) {
-      const status = allowed.has(id) ? 'allowed' : 'advisory'
-      if (status === 'advisory') failures++
-      console.log(`${status} ${id} ${ecosystem} ${name}@${version}: ${await summary(id)}`)
-    }
+/** Each allowed advisory ID, with the allowance that accepts it, from the allowances file's text. */
+export function allowedAdvisories(text) {
+  const allowed = new Map()
+  for (const allowance of JSON.parse(text).allowances ?? []) {
+    for (const id of allowance.ids) allowed.set(id, allowance)
   }
-  console.log(`osv: ${packages.length} packages checked (root lockfiles and ${files.length} more), ${failures} unallowed advisories`)
-  if (failures) process.exit(1)
+  return allowed
+}
+
+/** The allowances to revisit by this release: those whose `revisit` is this version or an earlier one. */
+export function dueAllowances(text, version) {
+  // A prerelease counts as the release it leads to; numeric collation orders 0.15.10 after 0.15.9.
+  const release = version.split(/[-+]/u)[0]
+  return (JSON.parse(text).allowances ?? []).filter(({revisit}) => revisit.localeCompare(release, 'en', {numeric: true}) <= 0)
+}
+
+/** A package's identity across ecosystems and versions. */
+const packageKey = ({ecosystem, name, version}) => `${ecosystem} ${name}@${version}`
+
+/**
+ * The locked packages one revision holds: its root lockfiles and every scanned file among `paths`, read by `read`
+ * (which gives undefined for a file the revision lacks), without duplicates.
+ */
+export function lockedPackages(paths, read) {
+  const files = [...rootLockfiles, ...scanned(paths)]
+  const found = files.flatMap(({path, read: parse}) => {
+    const text = read(path)
+    return text === undefined ? [] : parse(text)
+  })
+  return [...new Map(found.map(item => [packageKey(item), item])).values()]
+}
+
+/** The packages `after` locks that `before` didn't: each added dependency, and each moved to another version. */
+export function changedPackages(before, after) {
+  const known = new Set(before.map(packageKey))
+  return after.filter(item => !known.has(packageKey(item)))
+}
+
+/** The output of a git command run in the repository. */
+const git = (args, maxBuffer = maxFileListBytes) => execFileSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer})
+
+/** The working tree's tracked files, and a reader of them. */
+function workingTree() {
+  return {paths: git(['ls-files', '-z']).split('\0').filter(Boolean), read: path => readFileSync(`${root}${path}`, 'utf8')}
+}
+
+/** A revision's files, and a reader that gives undefined for a file the revision lacks. */
+function revision(ref) {
+  const paths = git(['ls-tree', '-r', '-z', '--name-only', ref]).split('\0').filter(Boolean)
+  const tracked = new Set(paths)
+  return {paths, read: path => (tracked.has(path) ? git(['show', `${ref}:${path}`], maxFileBytes) : undefined)}
+}
+
+/** Of the packages locked now, those added or moved to another version since a revision. */
+function changedSince(ref, locked) {
+  const before = revision(ref)
+  return changedPackages(lockedPackages(before.paths, before.read), locked)
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const {values} = parseArgs({
+    options: {base: {type: 'string'}, revisit: {type: 'string'}, warn: {type: 'boolean'}, json: {type: 'boolean'}},
+  })
+  const {base, revisit: release, warn: warnOnly, json} = values
+  const allowancesText = readFileSync(`${root}${allowancesFile}`, 'utf8')
+  const allowed = allowedAdvisories(allowancesText)
+  const head = workingTree()
+  const locked = lockedPackages(head.paths, head.read)
+  const packages = base === undefined ? locked : changedSince(base, locked)
+  const findings = []
+  for (const {ecosystem, name, version, ids} of await advisories(packages)) {
+    for (const id of ids) findings.push({id, ecosystem, name, version, allowed: allowed.has(id), summary: await summary(id)})
+  }
+  const blocking = findings.filter(finding => !finding.allowed)
+  // An allowance no advisory matched in a full scan is left over from a fix that landed.
+  const matched = new Set(findings.map(({id}) => id))
+  const unused = base === undefined ? [...allowed.keys()].filter(id => !matched.has(id)) : []
+  const due = release === undefined ? [] : dueAllowances(allowancesText, release)
+  const scope = base === undefined ? `${packages.length} locked packages` : `${packages.length} packages added or changed since ${base}`
+  if (json) {
+    console.log(JSON.stringify({scope, base, checked: packages.length, findings, unused, due}, undefined, 2))
+  } else {
+    for (const {id, ecosystem, name, version, allowed: accepted, summary: text} of findings) {
+      console.log(`${accepted ? 'allowed' : 'advisory'} ${id} ${ecosystem} ${name}@${version}: ${text}`)
+    }
+    for (const id of unused) console.log(`unused allowance ${id}: no locked package has it any more; remove it from ${allowancesFile}`)
+    for (const {ids, revisit} of due) console.log(`due allowance ${ids.join(', ')}: to revisit by ${revisit}; see ${allowancesFile}`)
+    console.log(`osv: ${scope} checked, ${blocking.length} unallowed advisories`)
+  }
+  if (blocking.length && !warnOnly) process.exit(1)
 }

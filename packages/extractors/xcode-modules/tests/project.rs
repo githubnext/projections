@@ -270,6 +270,23 @@ fn a_product_without_its_package_is_the_local_package_that_declares_it_or_unreso
 }
 
 #[test]
+fn an_unresolved_product_that_starts_with_the_integer_mark_is_reported_as_the_project_names_it() {
+    let extraction = edited(|text| {
+        text.replace(
+            "\t\t\tpackage = 25614AEF581B3B88D6796DC1 /* XCLocalSwiftPackageReference \"Packages/Telemetry\" */;\n",
+            "",
+        )
+        .replace("productName = Telemetry;", "productName = \"\u{E000}1\";")
+    });
+    assert_eq!(
+        extraction["metadata"]["unresolved"],
+        json!([[APP, "\u{E000}1"]]),
+        "{}",
+        extraction["metadata"]
+    );
+}
+
+#[test]
 fn a_listed_source_the_revision_lacks_is_a_limitation_not_a_failure() {
     // A generated, gitignored source the Sources build phase lists, as code generators' `.g.swift` files are.
     let extraction = edited(|text| text.replace("path = Berth.swift; sourceTree", "path = Generated/Berth.g.swift; sourceTree"));

@@ -4,10 +4,9 @@
 
 The public API of `githubnext-projections`, the Ruby extractor SDK: `GitHubNext::Projections` (the request,
 the extraction, failures and warnings, tools, reads of the revision, token estimates, generated values and the pipeline an
-extractor runs) and `GitHubNext::Projections::Testing` (fixtures, golden files and the check for stages added on top of an
-extractor's). The protocol's and domain schemas' types, `Schema` and `Domains`, are generated records whose fields are the
-schemas' (`entity.previous_ids` for `previousIds`). Read with Ruby from the gem's public constants and methods;
-descriptions are the comments above each. Start with [the guide](../../packages/extractors/sdk-ruby/README.md).
+extractor runs). The protocol's and domain schemas' types, `Schema` and `Domains`, are generated records whose fields
+are the schemas' (`entity.previous_ids` for `previousIds`). Read with Ruby from the gem's public constants and
+methods; descriptions are the comments above each. Start with [the guide](../../packages/extractors/sdk-ruby/README.md).
 
 > The Projections extractor SDK for Ruby (githubnext-projections): write a Projections extractor without handling its protocol (docs/contracts/extractors.md).
 
@@ -653,7 +652,7 @@ A run that isn't trusted (`--trust`) asked to run ecosystem tools or repository 
 ### `VERSION`
 
 ```ruby
-VERSION = "0.14.0"
+VERSION = "0.15.0"
 ```
 
 The SDK's version: the release of Projections it ships with.
@@ -675,70 +674,3 @@ it, as ordered fragments that join to exactly `data.signature`.
 | `#fragments` | `def fragments` | The fragments so far, in order, as new `Domains::Api::WrittenFragment`s (copies, strings and all): `data.written`. |
 | `#push` | `def push(text, of: nil, kind: nil)` | Appends `text`, belonging to the `contract` structure `of` (a JSON Pointer) and of kind `kind` (such as `"keyword"`, `"name"` or `"type"`); answers the written form, to push the next fragment. Empty text appends nothing. |
 | `#signature` | `def signature` | The declaration's text: the fragments' texts joined, `data.signature`. |
-
-## Testing (`GitHubNext::Projections::Testing`)
-
-### `Composition`
-
-```ruby
-Composition = Data.define(:built_in, :extraction, :added)
-```
-
-What `compose` answers for the extension's own assertions: both extractions, checked and in ID order, and the
-IDs of the items the extension adds.
-
-| Member | Signature | Description |
-|---|---|---|
-| `#added` | `added` |  |
-| `#built_in` | `built_in` |  |
-| `#extraction` | `extraction` |  |
-
-### `PreservationError`
-
-```ruby
-class PreservationError < Error; end
-```
-
-An extension that doesn't preserve the built-in it extends, or an extraction the harness can't read: the shared
-message says which.
-
-### `Testing.compose`
-
-```ruby
-def compose(built_in, extend, &equivalent)
-```
-
-Checks that an extension, a pipeline composed on top of a built-in's, preserves every item the built-in draws,
-unchanged, keeps its schema and draws the same extraction when run again; answers both extractions and the
-items it adds (a `Composition`), for the extension's own assertions. `built_in` and `extend` (each anything
-that responds to `call`) each run a fresh analysis and pipeline, and answer an extraction: a hash, or a
-`Schema::Extraction`. A block is a documented built-in-specific exception to exact preservation, if any:
-whether an item the extension changed, given the built-in's and the extension's, still counts as the built-in's.
-
-### `Testing.fixture_request`
-
-```ruby
-def fixture_request(root, inputs: {}, trusted: false, id: "fixture")
-```
-
-A request for the revision in `root`, a fixture directory: what the runner would send an extractor for a copy
-of that revision, its files those under `root` (walked, so a fixture needs no Git repository). Give it to the
-function your extractor's process runs, instead of reading stdin.
-
-### `Testing.match_golden`
-
-```ruby
-def match_golden(file, value)
-```
-
-Checks `value` against the golden file `file` (JSON, two-space indented, ending in a newline), and fails,
-naming the file, when they differ or the file is missing. With `PROJECTIONS_UPDATE_GOLDEN=1` in the
-environment, it writes the file instead: review each difference before committing it.
-
-### `UPDATE_GOLDEN`
-
-```ruby
-UPDATE_GOLDEN = "PROJECTIONS_UPDATE_GOLDEN"
-```
-
-The environment variable that makes `match_golden` write golden files rather than compare with them.

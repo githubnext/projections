@@ -27,7 +27,7 @@ section: fixes
 Write each item on a single line, however long, because GitHub can render a hard
 line break in release notes as a visible line break. Write links relative to the
 repository root (`docs/guide.md`), as `CHANGELOG.md` sees them. Links to a
-heading (`#behaviour-changes-in-032`) are checked once the release assembles the
+heading (`#behavior-changes-in-032`) are checked once the release assembles the
 notes. Never quote a credential, even a placeholder
 (`Authorization: Bearer KEY`): GitHub Actions masks it, which breaks the release
 (see [Releasing](../docs/maintainers/releasing.md#release-notes)). Indent two
@@ -75,7 +75,7 @@ The release notes list sections in this order:
 | ------------------- | --------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `intro`             | (none)                            | Opening paragraphs under the version heading, usually written at release time                             |
 | `security`          | Security in _version_             | Security fixes and what users need to do                                                                  |
-| `behaviour-changes` | Behaviour changes in _version_    | Anything that might make a passing check, command or workflow fail or act differently, and what to adjust |
+| `behaviour-changes` | Behavior changes in _version_     | Anything that might make a passing check, command or workflow fail or act differently, and what to adjust |
 | `renderer-authors`  | For renderer authors in _version_ | Required or optional changes for custom renderers using `@githubnext/projections-sdk`                     |
 | `highlights`        | Highlights                        | The release's biggest features                                                                            |
 | `built-ins`         | New built-ins                     | New built-in extractors, renderers, comparators and themes                                                |
@@ -89,10 +89,12 @@ The release notes list sections in this order:
 Within a section, entries follow fragment name order: pull request numbers
 first, then slugs. The headings for `security`, `behaviour-changes` and
 `renderer-authors` include the version so a release's intro can link to them
-without colliding with an older release's anchor. When `renderer-authors` has
-entries, the release notes for a version include a line telling renderer authors
-which package tarball to upgrade to: the release being cut, a prerelease's own
-included.
+without colliding with an older release's anchor. Earlier releases spelled the
+`behaviour-changes` heading "Behaviour changes", and keep that heading and its
+anchor; a release that adds to a prerelease's notes under that heading keeps it
+too. When `renderer-authors` has entries, the release notes for a version
+include a line telling renderer authors which package tarball to upgrade to: the
+release being cut, a prerelease's own included.
 
 ## Checking
 

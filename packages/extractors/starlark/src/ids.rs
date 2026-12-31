@@ -5,9 +5,9 @@
 /// never does.
 pub const UNNAMESPACED: &str = "*";
 
-/// In [`GraphRules::drawn_ids`](crate::GraphRules::drawn_ids), every ID that is an address after a namespace: an
-/// identifier of letters, digits, `-` and `_`, then `.` (`app:aws_instance.web`), as a built-in that names a
-/// declaration by its directory and its address gives one.
+/// In [`GraphRules::drawn_ids`](crate::GraphRules::drawn_ids), every ID that is an address after a directory: a `.`
+/// anywhere after a `:` (`app:aws_instance.web`), as a built-in that names a declaration by its directory and its
+/// address gives one. An address's type is a quoted label, which may hold any text (`é_instance`, `a:b`).
 pub const DIRECTORY_ADDRESSES: &str = "*:*.*";
 
 /// Whether `text` is an identifier: letters, digits, `-` and `_`.
@@ -15,11 +15,10 @@ fn identifier(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// Whether `id` is an address after a namespace ([`DIRECTORY_ADDRESSES`]): after any of its `:`, since a directory may
-/// hold one (`app:blue:aws_instance.web`) and so may an address's index (`app:aws_instance.web["a:b"]`).
+/// Whether `id` is an address after a directory ([`DIRECTORY_ADDRESSES`]): a `.` after its first `:`, since a
+/// directory, or the label after it, may hold another (`app:blue:aws_instance.web`).
 fn directory_address(id: &str) -> bool {
-    id.match_indices(':')
-        .any(|(at, _)| id[at + 1..].split_once('.').is_some_and(|(head, _)| identifier(head)))
+    id.split_once(':').is_some_and(|(_, rest)| rest.contains('.'))
 }
 
 /// Whether `id` starts with a namespace of its own ([`UNNAMESPACED`]).

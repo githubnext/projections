@@ -17,7 +17,7 @@ export const creditFile = `${fragmentDirectory}/credit.json`
 
 /**
  * The sections a release's notes can have, in the order CHANGELOG.md lists them. A fragment names one by its key.
- * `versioned` headings carry the version (`Behaviour changes in 0.3.1`), so a release's intro can link to them without
+ * `versioned` headings carry the version (`Behavior changes in 0.3.1`), so a release's intro can link to them without
  * an older release's heading of the same name taking the anchor.
  */
 export const sections = [
@@ -25,7 +25,7 @@ export const sections = [
   {key: 'security', title: 'Security', versioned: true, description: 'Security fixes, and what to do about them'},
   {
     key: 'behaviour-changes',
-    title: 'Behaviour changes',
+    title: 'Behavior changes',
     versioned: true,
     description: 'Anything that might make a passing check, command or workflow fail or act differently, and what to adjust',
   },
@@ -65,7 +65,14 @@ export interface Fragment {
   lines: string[]
 }
 
-/** The heading a section gets in `version`'s notes (`### Behaviour changes in 0.3.1`); none for the intro. */
+/**
+ * Titles a section had before, which notes already in CHANGELOG.md (a prerelease's) may still carry. A release adds to
+ * a section under its earlier heading rather than starting a second one; earlier releases' headings, and so their
+ * anchors, stay as they were published.
+ */
+export const earlierTitles: readonly {key: SectionKey; title: string}[] = [{key: 'behaviour-changes', title: 'Behaviour changes'}]
+
+/** The heading a section gets in `version`'s notes (`### Behavior changes in 0.3.1`); none for the intro. */
 export function sectionHeading(key: SectionKey, version: string | undefined): string | undefined {
   const section = sections.find(candidate => candidate.key === key)
   if (!section?.title) return undefined

@@ -420,7 +420,8 @@ mod tests {
         let extractor = root.path().join("git");
         std::fs::write(&extractor, "#!/bin/sh\necho 'token: pj-canary-named-git' >&2\nexit 1\n").unwrap();
         std::fs::set_permissions(&extractor, std::fs::Permissions::from_mode(0o755)).unwrap();
-        let runner = Runner::new(root.path().into(), false);
+        // A custom extractor runs only under --trust, which starts it from the repository.
+        let runner = Runner::new(root.path().into(), true);
         for program in ["./git".to_owned(), extractor.to_string_lossy().into_owned()] {
             let error = runner
                 .run_argv(std::slice::from_ref(&program), root.path(), None, 30_000, &Default::default())

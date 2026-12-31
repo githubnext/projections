@@ -179,9 +179,9 @@ suites. Generated files are never linted as authored code. CI runs the same
 public composite action on both Linux and macOS, so passing locally on macOS
 doesn't guarantee those remote matrix jobs will pass. Rust suites run with
 [cargo-nextest](https://nexte.st)—giving each test its own process via
-`npm run test:rust:nextest`, while `.config/nextest.toml` keeps the .NET suites
-serialized because they share a published helper—and restore dependency build
-outputs from a cache populated on pushes to `main`.
+`npm run test:rust:nextest`, while `.config/nextest.toml` serializes the .NET
+suites, which share a published helper, and fails a hung test by name—and
+restore dependency build outputs from a cache populated on pushes to `main`.
 
 - **Linux** runs the browser suites in dedicated jobs (sharding the larger ones)
   that test one build of the workspace, which `browser-build` makes once a run,
@@ -194,8 +194,8 @@ outputs from a cache populated on pushes to `main`.
   proof, and file-system checks, and `windows-integration` runs the CLI browser
   suite, a renderer smoke test and the GitHub Action end to end in one job and
   the VS Code extension in VS Code in another.
-- **macOS** runs the Rust suites in two nextest slices and everything else in a
-  third job, and also runs the renderers in WebKit.
+- **macOS** runs the Rust suites in two nextest slices, the checks and the Node
+  suites in a job each, and also runs the renderers in WebKit.
 
 Windows, macOS and WebKit run nightly and in every full run, and on a pull
 request only when its change is platform-dependent or it has the `ci:platforms`

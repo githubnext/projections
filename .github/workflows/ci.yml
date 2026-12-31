@@ -199,7 +199,7 @@ jobs:
           path: ~/.cache/dollarlint
           key: dollarlint-schemas-${{ steps.day.outputs.day }}
           restore-keys: dollarlint-schemas-
-      - uses: dollarlint/dollarlint@v0.1.28
+      - uses: dollarlint/dollarlint@v0.1.29
         with:
           upload-sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
   # A release leaves no changelog fragment behind (docs/maintainers/releasing.md#cutting-a-release): when the commit
@@ -235,7 +235,7 @@ jobs:
       - id: allowed
         name: Allowed GitHub advisories
         run: echo "ghsas=$(jq -r '[.allowances[].ids[] | select(startswith("GHSA-"))] | join(",")' .github/advisory-allowances.json)" >> "$GITHUB_OUTPUT"
-      - uses: actions/dependency-review-action@v5.0.0
+      - uses: actions/dependency-review-action@v5.0.1
         with:
           fail-on-severity: low
           fail-on-scopes: runtime, development, unknown

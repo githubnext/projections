@@ -80,7 +80,8 @@ its locations alone, as a flag, a setting or an emitted value is.
 The `deprecations` gate of `tools check` (`npm run check:deprecations`) keeps
 the file honest between releases. It fails when:
 
-- the file doesn't match its schema;
+- the file is missing, or doesn't match its schema (when nothing is scheduled,
+  it says `deprecations: []`);
 - an entry repeats an ID, or its `remove` isn't later than its `deprecated`;
 - a location no longer matches: the thing moved, so update the entry, or it's
   gone, so delete the entry;
@@ -90,11 +91,12 @@ the file honest between releases. It fails when:
 
 `npm run tools -- version <version>` refuses to bump while an entry's `remove`
 is that release or an earlier one, its prereleases included (`0.16.0-beta.1`
-counts as `0.16.0`), naming each entry and changing nothing. The version check
-(`npm run tools -- version`, and with `--tag` in the release workflow) fails a
-version set by hand the same way ([releasing](releasing.md)). So before cutting
-a release, remove what is due, or, when something can't go yet, move its
-`remove` to a later release in a pull request that says why in its `note`.
+counts as `0.16.0`), naming each entry and changing nothing. A missing or
+unreadable file stops it too. The version check (`npm run tools -- version`, and
+with `--tag` in the release workflow) fails a version set by hand the same way
+([releasing](releasing.md)). So before cutting a release, remove what is due,
+or, when something can't go yet, move its `remove` to a later release in a pull
+request that says why in its `note`.
 
 A field a published v0 schema marks `deprecated` is also in
 [`removed-in-v1.json`](releasing.md#a-major-release), which 1.0.0 must empty

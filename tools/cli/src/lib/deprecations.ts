@@ -80,7 +80,18 @@ function schemaFor(root: string): object | undefined {
 /** The file's entries, each with its line and whether the schema accepts it, and what is wrong with the file. */
 function readLedger(root: string): Ledger {
   const text = readText(root, deprecationsFile)
-  if (text === undefined) return {entries: [], problems: []}
+  if (text === undefined) {
+    return {
+      entries: [],
+      problems: [
+        {
+          file: deprecationsFile,
+          line: undefined,
+          message: `${deprecationsFile} is missing or can't be read, so no schedule can be checked: restore it, with \`deprecations: []\` when nothing is scheduled`,
+        },
+      ],
+    }
+  }
   const counter = new LineCounter()
   const document = parseDocument(text, {lineCounter: counter})
   if (document.errors.length) {

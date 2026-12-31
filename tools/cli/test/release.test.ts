@@ -35,6 +35,7 @@ function repository(): string {
     'Cargo.lock':
       '# generated\nversion = 4\n\n[[package]]\nname = "demo"\nversion = "0.0.0"\n\n[[package]]\nname = "engine"\nversion = "0.1.0"\n\n[[package]]\nname = "sdk"\nversion = "0.1.0"\ndependencies = [\n "engine",\n]\n\n[[package]]\nname = "serde"\nversion = "0.1.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n',
     'package.json': json({name: 'root', version: '0.0.0', private: true, workspaces: ['packages/js/*', 'tools/cli']}),
+    '.deprecations.yaml': 'deprecations: []\n',
     'packages/js/core/package.json': json({name: '@x/core', version: '0.1.0', private: true, dependencies: {left: '^0.1.0'}}),
     'packages/js/sdk/package.json': json({name: '@x/sdk', version: '0.1.0', devDependencies: {'@x/core': '0.1.0'}}),
     'tools/cli/package.json': json({name: '@x/tools', version: '0.0.0', private: true, dependencies: {'@x/sdk': '0.1.0'}}),
@@ -449,6 +450,9 @@ test('a release fails while .deprecations.yaml has an entry due by it, its prere
       (error: unknown) => error instanceof UsageError && error.message.includes("0.1.1's scheduled removals can't be read"),
     )
     assert.equal(read(root, 'Cargo.toml'), cargo)
+    // So does a missing one: a release can't tell what it would ship.
+    rmSync(join(root, '.deprecations.yaml'))
+    assert.ok(versionProblems(root).some(problem => problem.file === '.deprecations.yaml' && problem.message.includes('is missing')))
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

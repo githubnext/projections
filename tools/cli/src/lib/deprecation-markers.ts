@@ -26,6 +26,8 @@ type Span = (lines: readonly string[], index: number, start: number) => string
 /** A marker in one kind of file: where one starts on a line, and how far its text runs. */
 interface Rule {
   start: RegExp
+  /** Whether the start counts only on a line inside a doc comment (`/** … *\/`). */
+  inDoc?: boolean
   span: Span
   /** Whether the span is a marker at all, for a start that only sometimes is (`@available`, `warnings.warn`). */
   is?: (text: string) => boolean
@@ -94,18 +96,21 @@ const elixirMessage: Span = (lines, index, start) => {
 /** `text` without its string literals, so a marker's arguments are read apart from its message. */
 const unquoted = (text: string) => text.replaceAll(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/gu, '""')
 
-/** A doc comment's deprecated tag where a line starts with it, after the comment's opening or a leading star, not in prose. */
-const docTagStart = /^\s*(?:\/\*{2,}\s*|\*\s*)@deprecated\b/u
+/**
+ * A doc comment's deprecated tag where a line of the comment starts with it (after its opening, a leading star or
+ * nothing), not in its prose. `markersIn` only tries it on lines inside a doc comment.
+ */
+const docTagStart = /^\s*(?:\/\*{2,}\s*|\*\s*)?@deprecated\b/u
 
 const rules: Record<string, Rule[]> = {
-  ts: [{start: docTagStart, span: docTag}],
-  java: [{start: docTagStart, span: docTag}],
+  ts: [{start: docTagStart, span: docTag, inDoc: true}],
+  java: [{start: docTagStart, span: docTag, inDoc: true}],
   kt: [
-    {start: docTagStart, span: docTag},
+    {start: docTagStart, span: docTag, inDoc: true},
     {start: /^\s*@Deprecated\s*\(/u, span: bracketed('"')},
   ],
   php: [
-    {start: docTagStart, span: docTag},
+    {start: docTagStart, span: docTag, inDoc: true},
     {start: /^\s*#\[\\?Deprecated\b/u, span: bracketed(`"'`)},
   ],
   rs: [{start: /^\s*#\[deprecated\b/u, span: bracketed('"')}],
@@ -149,7 +154,7 @@ const languages: Record<string, string> = {
 const skippedSegment = /^(?:tests?|__tests__|testdata|fixtures|goldens|_?vendor|Tests|spec|e2e|.+\.Tests)$/u
 /** Test files beside the code they test. */
 const skippedFile =
-  /(?:\.(?:test|spec|stories)\.[cm]?[jt]sx?|\.d\.[cm]?ts|^tests?\.rs|_tests?\.rs|^test_support\.rs|_test\.go|^test_.*\.py|_test\.py|Tests?\.(?:cs|java|kt|php|swift)|_test\.exs)$/u
+  /(?:\.(?:test|spec|stories)\.[cm]?[jt]sx?|^tests?\.rs|_tests?\.rs|^test_support\.rs|_test\.go|^test_.*\.py|_test\.py|Tests?\.(?:cs|java|kt|php|swift)|_test\.exs)$/u
 
 /** Whether `path`'s markers must name an entry: shipped code in a language with a marker. */
 function isMarked(path: string): boolean {
@@ -158,15 +163,29 @@ function isMarked(path: string): boolean {
   return extname(name) in languages && !skippedFile.test(name) && !segments.some(segment => skippedSegment.test(segment))
 }
 
+/** For each line, whether it is inside a doc comment: from a line that opens one (`/**`) to the line that closes it. */
+function docCommentLines(lines: readonly string[]): boolean[] {
+  let open = false
+  return lines.map(line => {
+    const opens = !open && /\/\*{2,}(?!\/)/u.test(line)
+    const inside = open || opens
+    const rest = opens ? line.slice(line.search(/\/\*{2,}/u) + 2) : line
+    open = inside && !rest.includes('*/')
+    return inside
+  })
+}
+
 /** The deprecation markers in one file's text, each with the entry it names. */
 export function markersIn(file: string, text: string): Marker[] {
   const language = languages[extname(file)]
   const fileRules = language === undefined ? [] : (rules[language] ?? [])
   if (!fileRules.length || !/eprecat|Obsolete|obsoleted/u.test(text)) return []
   const lines = text.split('\n')
+  const inDoc = docCommentLines(lines)
   const found: Marker[] = []
   lines.forEach((line, index) => {
     for (const rule of fileRules) {
+      if (rule.inDoc && !inDoc[index]) continue
       const match = rule.start.exec(line)
       if (!match) continue
       // A Rust string continued on the next line (`\` at a line's end) reads as one.

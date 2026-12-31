@@ -79,6 +79,17 @@ test("an entry that breaks the schema, repeats an ID, isn't removed after it was
   }
 })
 
+test('a missing ledger is a problem, and an empty one is not', () => {
+  const root = mkdtempSync(join(tmpdir(), 'tools-deprecations-'))
+  try {
+    assert.match(problems(root).join('\n'), /^\.deprecations\.yaml: \.deprecations\.yaml is missing/u)
+    writeFileSync(join(root, '.deprecations.yaml'), 'deprecations: []\n')
+    assert.deepEqual(problems(root), [])
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
 test('a marker in shipped code that names no entry, or one the ledger lacks, fails; tests and fixtures are skipped', () => {
   const root = repository(
     {
@@ -86,6 +97,7 @@ test('a marker in shipped code that names no entry, or one the ledger lacks, fai
       'packages/kit/src/a.ts': '/** @deprecated Use `new`. */\nexport const a = 1\n',
       'packages/kit/src/b.ts': '/** @deprecated Use `new` (deprecations: unknown-thing). */\nexport const b = 1\n',
       'packages/kit/src/c.test.ts': '/** @deprecated Use `new`. */\nexport const c = 1\n',
+      'packages/kit/src/e.d.ts': '/**\n  The old way.\n\n  @deprecated Use `new`.\n*/\nexport declare const e: number\n',
       'packages/kit/tests/fixtures/d.rs': '#[deprecated]\npub fn d() {}\n',
     },
     [entry('old-function')],
@@ -94,6 +106,7 @@ test('a marker in shipped code that names no entry, or one the ledger lacks, fai
     assert.deepEqual(problems(root), [
       "packages/kit/src/a.ts:1 This deprecation marker names no entry in .deprecations.yaml: add one there and name it in the marker's text, (deprecations: <id>)",
       "packages/kit/src/b.ts:1 This deprecation marker names unknown-thing, which .deprecations.yaml doesn't list: add its entry, or name the right one",
+      "packages/kit/src/e.d.ts:4 This deprecation marker names no entry in .deprecations.yaml: add one there and name it in the marker's text, (deprecations: <id>)",
     ])
   } finally {
     rmSync(root, {recursive: true, force: true})
@@ -104,6 +117,7 @@ test("each language's marker is read with the entry its message names, and prose
   const ids = (file: string, text: string) => markersIn(file, text).map(marker => marker.id ?? 'none')
   assert.deepEqual(ids('a.ts', "/** A tag such as `@deprecated Use other.` isn't one. */\n"), [])
   assert.deepEqual(ids('a.ts', '/**\n * @deprecated Use `new`.\n * @see (deprecations: elsewhere)\n */\n'), ['none'])
+  assert.deepEqual(ids('a.ts', 'const tag = `\n@deprecated in a string\n`\n/* @deprecated in a plain comment */\n'), [])
   assert.deepEqual(ids('a.rs', '#[deprecated]\nfn a() {}\n'), ['none'])
   assert.deepEqual(ids('a.cs', '// Attribute lists (`[Obsolete]`) first.\n[Obsolete("Use B (deprecations: b-type)")]\nclass A {}\n'), [
     'b-type',

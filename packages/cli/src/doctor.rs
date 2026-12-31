@@ -301,11 +301,11 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
 }
 
 /// Whether any of `definitions` runs a toolchain rather than only reading files: a custom extractor does, and a
-/// built-in (given a script or not) does unless its inputs have it read files alone.
+/// built-in (given a script or not) does unless its inputs have it run no tool.
 pub(crate) fn needs_toolchains(definitions: &[Value]) -> bool {
     definitions
         .iter()
-        .any(|definition| extractors::builtin(definition).is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"])))
+        .any(|definition| extractors::builtin(definition).is_none_or(|id| !extractors::runs_no_tool(id, &definition["inputs"])))
 }
 
 /// The environment's items: what is declared, what is prepared in the working

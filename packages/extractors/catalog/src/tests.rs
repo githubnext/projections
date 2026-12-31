@@ -503,12 +503,20 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(!builtin_requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
     assert!(requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
     assert!(builtin_requires_trust(&nuget(json!({}))));
-    // An import reads the revision's files alone, which the runner and doctor both read from the same answer.
-    assert!(reads_files_only(
-        "nuget-dependencies",
-        &json!({"assetsPaths": ["obj/project.assets.json"]})
-    ));
-    assert!(!reads_files_only("nuget-dependencies", &json!({})));
+    // An import runs no tool, but reads the revision on disk, where Git-ignored files and build outputs are.
+    let import = json!({"assetsPaths": ["obj/project.assets.json"]});
+    assert!(runs_no_tool("nuget-dependencies", &import));
+    assert!(!reads_files_only("nuget-dependencies", &import));
+    assert!(!runs_no_tool("nuget-dependencies", &json!({})));
+    // A restore of a project outside the projection reads its directory too; one inside needs no more than the default.
+    assert_eq!(
+        scope(
+            "nuget-dependencies",
+            &json!({"projects": ["App/App.csproj", "../Shared/Shared.csproj"]})
+        ),
+        Some(vec![".".to_owned(), "../Shared".to_owned()])
+    );
+    assert_eq!(scope("nuget-dependencies", &json!({"projects": ["App/App.csproj"]})), None);
 }
 
 #[test]

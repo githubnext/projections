@@ -1,9 +1,7 @@
 # Merging
 
 Pull requests merge into `main` directly, without a merge queue. This page
-records that decision
-([0124](../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)), why
-it was made, and when to revisit it.
+records that decision, why it was made, and when to revisit it.
 
 ## The decision
 

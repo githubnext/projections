@@ -91,7 +91,7 @@ jobs:
               echo "Run $run ran everything on $SHA, and its ci-ok passed."
               exit 0
             fi
-            # A version commit, the bump alone, runs the release set (decision 0124); its cut must be known good.
+            # A version commit, the bump alone, runs the release set (docs/maintainers/releasing.md); its cut must be known good.
             if jq -e '.plan.mode == "release"' "$scratch/ci-plan.json" > /dev/null; then
               cut=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA" --jq '.parents[0].sha')
               if node tools/scripts/known-good.mjs "$cut"; then

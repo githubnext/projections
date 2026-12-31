@@ -230,7 +230,7 @@ What runs where
 
 A break that shows only on macOS, Windows or WebKit is caught by the nightly
 run, and `main` may be red until it's fixed, as it may between releases
-([decision 0124](.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)).
+([decision 0027](.decisions/0027-no-merge-queue.md)).
 
 Pull requests run only the jobs their changes reach, as
 [`.github/ci-rules.json`](.github/ci-rules.json) decides. The first job,

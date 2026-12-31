@@ -273,18 +273,19 @@ first release:
 ## Cutting a release
 
 A release is cut on a `release/<version>` branch from a known good commit, so
-pull requests keep merging into `main` the whole time: nothing pauses
-([decision 0124](../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)).
+pull requests keep merging into `main` the whole time: nothing pauses. Only the
+release branch merges back with a merge commit; every other pull request
+squash-merges ([merging](merging.md)).
 
-1. **Cut.** Pick the cut, usually
+1. **Cut.** Pick the cut, a `main` commit whose own full run passed on its first
+   attempt with no run of it failed, usually
    [the last known good commit](last-known-good.md), and run
    `npm run tools -- version 0.2.0 --at <cut>` (see
    [bumping the version](#bumping-the-version)), review and edit the notes in
    `CHANGELOG.md`, commit the result as one commit, the version commit, and push
    the branch: `git push -u origin release/0.2.0`.
 2. **Prove the version commit.** A push to a `release/*` branch whose commit is
-   the bump alone runs the release set (`release` in `.github/ci-rules.json`,
-   [decision 0124](../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)):
+   the bump alone runs the release set (`release` in `.github/ci-rules.json`):
    the builds, lockfiles, documentation, packages and dist's plan the bump could
    break. Anything else there runs everything. Wait for its `ci-ok`, re-running
    a flaky job if one fails; the release approval needs it and a known good cut.

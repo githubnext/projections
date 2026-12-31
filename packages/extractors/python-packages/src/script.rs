@@ -49,6 +49,7 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["path", "version", "requiresPython", "buildBackend", "buildRequires", "source"],
     drawn_ids: &["project:", "package:", "project-root"],
+    owns: &[],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

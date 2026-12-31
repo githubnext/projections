@@ -150,9 +150,13 @@ const LIMITATIONS: [&str; 5] = [
 /// The extraction of a revision the library would find nothing to read in, with nothing it needs Node to read: absent,
 /// as the library's is. That is one where `inputs.out`, or else `inputs.config`, names nothing the revision has, or, for
 /// a definition that names neither, one with no config or migrations folder. `None` for any other revision or
-/// definition, and for an input the library refuses (one that leaves the project, say), which it reports.
+/// definition: one the library refuses (an input it doesn't take, or a path that leaves the project), which it reports,
+/// and one whose existence this can't tell (a path the declared scope lists files below but not itself).
 fn without_migrations(cx: &Context) -> Result<Option<Value>> {
     let inputs = &cx.definition()["inputs"];
+    if !accepted(inputs) {
+        return Ok(None);
+    }
     let named = ["out", "config"].into_iter().find_map(|key| inputs.get(key));
     match named {
         Some(Value::String(path)) => {
@@ -160,14 +164,13 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
             let Some(path) = project_path(path).filter(|path| path != ".") else {
                 return Ok(None);
             };
-            if cx.exists(&path)? {
+            if !matches!(cx.exists(&path), Ok(false)) {
                 return Ok(None);
             }
             cx.subject_exists(&path)?;
             cx.missing_input(&path);
         }
         Some(_) => return Ok(None),
-        None if inputs.as_object().is_some_and(|inputs| !inputs.is_empty()) => return Ok(None),
         None => {
             let files = cx.files()?;
             if files.iter().any(|file| is_config(file) || migration_root(file, files).is_some()) {
@@ -183,6 +186,18 @@ fn without_migrations(cx: &Context) -> Result<Option<Value>> {
         "sources": [],
     });
     Ok(Some(extraction("database/v0", vec![], vec![], Some(metadata))))
+}
+
+/// Whether the library takes `inputs` as the built-in's options (its `SNAPSHOT_OPTIONS`): none, or only `out` and
+/// `config`, each a string that names something.
+fn accepted(inputs: &Value) -> bool {
+    match inputs {
+        Value::Null => true,
+        Value::Object(inputs) => inputs
+            .iter()
+            .all(|(key, value)| matches!(key.as_str(), "out" | "config") && value.as_str().is_some_and(|path| !path.is_empty())),
+        _ => false,
+    }
 }
 
 /// `path` as a project-relative path, read lexically as the library's `projectPath` reads it (`./drizzle/` is

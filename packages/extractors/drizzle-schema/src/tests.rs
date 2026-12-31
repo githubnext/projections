@@ -69,10 +69,37 @@ fn a_revision_without_migrations_is_absent_as_the_library_writes_it() {
         json!({"out": "apps/../../elsewhere"}),
         json!({"out": "./"}),
         json!({"out": 2}),
+        // Definitions the library refuses, whatever the revision holds: it reports them.
+        json!({"out": "db/migrations", "extra": true}),
+        json!({"out": "db/migrations", "config": 42}),
+        json!({"out": ""}),
+        json!({"owner": "Library"}),
     ] {
         assert!(
             without_migrations(&context(root.path(), inputs.clone())).unwrap().is_none(),
             "{inputs}"
         );
     }
+}
+
+#[test]
+fn an_input_whose_existence_the_scope_cant_tell_is_the_library_s_to_read() {
+    // The declared scope lists the history's files, not the folder that holds them.
+    let root = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(root.path().join("drizzle/meta")).unwrap();
+    std::fs::write(root.path().join("drizzle/meta/_journal.json"), "{\"entries\":[]}\n").unwrap();
+    let request = json!({
+        "protocolVersion": 0,
+        "projection": {"id": "database", "definition": {"id": "database", "extractor": ID, "inputs": {"out": "drizzle"}}},
+        "repository": {
+            "mode": "materialized",
+            "root": root.path(),
+            "scope": ["drizzle/meta/_journal.json"],
+            "declaredScope": ["drizzle/meta/_journal.json"],
+            "revision": {"kind": "commit", "ref": "HEAD", "commit": "c", "dirty": false},
+        },
+        "capabilities": {"trusted": false, "network": false},
+    });
+    let cx = Context::new(ID, request).unwrap();
+    assert!(without_migrations(&cx).unwrap().is_none());
 }

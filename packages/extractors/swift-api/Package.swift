@@ -33,7 +33,6 @@ let package = Package(
             dependencies: [
                 "ProjectionsSwiftAPI",
                 .product(name: "ProjectionsExtractor", package: "projections-swift"),
-                .product(name: "ProjectionsExtractorTesting", package: "projections-swift"),
             ]
         ),
     ],

@@ -45,45 +45,54 @@ pub struct GraphRules {
 }
 
 /// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
-/// after it runs, so no script stage changes them: they're what the built-in read. A binding shares one across its
-/// run's stages, and gives each stage's [`GraphHost`] a reference to it.
+/// after it runs, so no script stage changes them: they're what the built-in read. A name it wrote on any entity of a
+/// kind is the built-in's on every entity of that kind it drew, so a script can't supply a fact the source left out
+/// (a pin a dependency doesn't have). A binding shares one across its run's stages, and gives each stage's
+/// [`GraphHost`] a reference to it.
 #[derive(Clone, Default)]
 pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
 
-/// The names in each entity's `data`, by the entity's ID.
-type Recorded = BTreeMap<String, BTreeSet<String>>;
+/// What [`DrawnValues`] keeps.
+#[derive(Default)]
+struct Recorded {
+    /// Each entity's kind, by its ID.
+    kinds: BTreeMap<String, String>,
+    /// The names in the `data` of any entity of a kind, by the kind.
+    by_kind: BTreeMap<String, BTreeSet<String>>,
+}
 
 impl DrawnValues {
     /// Records the names in each of `entities`' `data`, unless an earlier stage recorded them.
     pub fn record(&self, entities: &[Json]) {
         let mut recorded = self.0.borrow_mut();
-        if recorded.is_none() {
-            let names = |entity: &Json| -> BTreeSet<String> {
-                entity["data"]
-                    .as_object()
-                    .map(|data| data.keys().cloned().collect())
-                    .unwrap_or_default()
-            };
-            *recorded = Some(
-                entities
-                    .iter()
-                    .filter_map(|entity| Some((entity["id"].as_str()?.to_owned(), names(entity))))
-                    .collect(),
-            );
+        if recorded.is_some() {
+            return;
         }
+        let mut drawn = Recorded::default();
+        for entity in entities {
+            let Some(id) = entity["id"].as_str() else { continue };
+            let kind = entity["kind"].as_str().unwrap_or_default().to_owned();
+            let names = entity["data"].as_object().into_iter().flat_map(|data| data.keys().cloned());
+            drawn.by_kind.entry(kind.clone()).or_default().extend(names);
+            drawn.kinds.insert(id.to_owned(), kind);
+        }
+        *recorded = Some(drawn);
     }
 
-    /// Whether the drawing stage drew the entity `id`, even if a script stage has removed it since.
+    /// Whether the drawing stage drew the entity `id`, even if a script has since removed it.
     fn drew(&self, id: &str) -> bool {
-        self.0.borrow().as_ref().is_some_and(|recorded| recorded.contains_key(id))
+        self.0.borrow().as_ref().is_some_and(|recorded| recorded.kinds.contains_key(id))
     }
 
-    /// Whether the drawing stage wrote the value `name` on the entity `id`.
+    /// Whether the value `name` of the entity `id` is the drawing stage's: it wrote it on an entity of that kind it drew,
+    /// this one or another.
     fn holds(&self, id: &str, name: &str) -> bool {
-        self.0
-            .borrow()
-            .as_ref()
-            .and_then(|recorded| recorded.get(id))
+        let recorded = self.0.borrow();
+        let Some(recorded) = recorded.as_ref() else { return false };
+        recorded
+            .kinds
+            .get(id)
+            .and_then(|kind| recorded.by_kind.get(kind))
             .is_some_and(|names| names.contains(name))
     }
 }
@@ -265,14 +274,18 @@ fn context_methods(builder: &mut MethodsBuilder) {
             bail!("A {}'s value is a string, number, bool or None, not a list or dict", rules.noun);
         } else if name.is_empty() {
             bail!("A value's name is a nonempty string, such as \"owner\"");
-        } else if rules.drawn_values.contains(&name) {
+        }
+        known(host.entities, id, rules.noun)?;
+        // A name the drawing stage draws is reserved on what it drew, even where it drew none; a script's own entity is
+        // the script's to describe.
+        let drawn = host.recorded.is_none_or(|recorded| recorded.drew(id));
+        if drawn && rules.drawn_values.contains(&name) {
             bail!(
                 "{name:?} is a value {} draws from {}: name the script's own, such as \"owner\"",
                 rules.drawn_by,
                 rules.drawn_from
             );
         }
-        known(host.entities, id, rules.noun)?;
         if host.recorded.is_some_and(|recorded| recorded.holds(id, name)) {
             bail!(
                 "{id}'s {name:?} is a value {} drew from {}: name the script's own, such as \"owner\"",
@@ -396,7 +409,7 @@ fn context_methods(builder: &mut MethodsBuilder) {
     }
 
     /// Reports `message` as one of the extraction's warnings, at the entity `at` names (where its evidence says it's
-    /// declared), or else at the script's line.
+    /// declared), or else, and when that entity's evidence names no source, at the script's line.
     fn warn<'v>(
         #[starlark(this)] _this: Value<'v>,
         #[starlark(require = pos)] message: &str,
@@ -405,10 +418,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
     ) -> anyhow::Result<NoneType> {
         let evidence = script_evidence(eval)?;
         let host = host(eval)?;
-        let located = match at.into_option() {
-            Some(id) => known(host.entities, id, host.rules.noun)?["evidence"][0].clone(),
-            None => evidence,
+        let declared = match at.into_option() {
+            Some(id) => Some(known(host.entities, id, host.rules.noun)?["evidence"][0].clone()),
+            None => None,
         };
+        let located = declared.filter(|declared| declared["source"].is_string()).unwrap_or(evidence);
         let mut warning = Diagnostic::new(message);
         if let Some(source) = located["source"].as_str() {
             warning = warning.at(source, located["location"]["line"].as_u64());
@@ -423,4 +437,23 @@ fn context_methods(builder: &mut MethodsBuilder) {
 fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
     let runtime = host(eval)?.runtime;
     Ok(runtime.evidence(eval))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_drawn_on_one_entity_of_a_kind_is_the_built_in_s_on_all_of_that_kind() {
+        let recorded = DrawnValues::default();
+        recorded.record(&[
+            json!({"id": "a", "kind": "package", "data": {"version": "1.0.0", "transitive": true}}),
+            json!({"id": "b", "kind": "package", "data": {"version": "2.0.0"}}),
+            json!({"id": "p", "kind": "project", "data": {}}),
+        ]);
+        assert!(recorded.holds("b", "transitive"));
+        assert!(!recorded.holds("p", "transitive"));
+        assert!(!recorded.holds("b", "owner"));
+        assert!(recorded.drew("a") && !recorded.drew("team:x"));
+    }
 }

@@ -279,6 +279,8 @@ fn main() -> std::process::ExitCode {
     // A relative --root is in the -C directory, as every other path is.
     let root = cli.root.as_ref().map(|root| cli.directory.join(root));
     let (directory, toplevel) = checkout(&cli.directory, root.as_deref());
+    // A browser is never found in the repository examined, wherever the CLI runs from.
+    projections_cli::browser::examining(&directory);
     match projections_cli::project::choose(&toplevel, &directory, root.as_deref()) {
         Ok(prefix) => projections_cli::project::set(prefix),
         Err(error) => {

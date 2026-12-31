@@ -1514,9 +1514,12 @@ fn listing_definitions_runs_no_git_per_custom_renderer() {
             ),
         );
         let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+        // Run from the repository, its own checkout: the wrapper beside it is outside every directory a run without
+        // trust keeps out of, which the checkout this test runs in, holding `target`, is among.
         let mut child = crate::support::projections()
             .args(["serve", "--stdio", "-C"])
             .arg(&repo)
+            .current_dir(&repo)
             .env("PATH", path)
             .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
             .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))
@@ -1623,9 +1626,12 @@ fn an_idle_working_tree_poll_runs_only_git_status() {
         &format!("#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n", log.display(), real.display()),
     );
     let path = std::env::join_paths(std::iter::once(tools).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap()))).unwrap();
+    // Run from the repository, its own checkout: the wrapper beside it is outside every directory a run without trust
+    // keeps out of, which the checkout this test runs in, holding `target`, is among.
     let mut child = crate::support::projections()
         .args(["serve", "--stdio", "-C"])
         .arg(&repo)
+        .current_dir(&repo)
         .env("PATH", path)
         .env("PROJECTIONS_CACHE_DIR", root.join("cache"))
         .env("PROJECTIONS_INSPECTOR_ASSETS", root.join("assets"))

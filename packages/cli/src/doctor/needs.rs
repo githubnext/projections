@@ -46,14 +46,15 @@ pub(super) fn items(definition: &Value, candidates: &[Value], found: &[Value]) -
 
 /// What `definition` still needs, as `projections explore` says for the candidate it adopts among `candidates`: what to
 /// install, build or configure. Explore judges the proposal, so these hold only while the definition reads as proposed:
-/// once its inputs or execution change (which is how a configuration need is met, and may make an install moot, as a
-/// saved plan does Terraform's), doctor's own checks of its toolchain are what remain.
+/// once its extractor, inputs or execution change (which is how a configuration need is met, and may make an install
+/// moot, as a saved plan does Terraform's, or a script that reads other files does), doctor's own checks of its toolchain
+/// are what remain.
 fn needs(definition: &Value, candidates: &[Value]) -> Vec<Value> {
     let Some(candidate) = candidates.iter().find(|candidate| candidate["adopted"] == definition["id"]) else {
         return Vec::new();
     };
     let proposed = crate::artifact::validate_definition(&candidate["definition"]).unwrap_or_else(|_| candidate["definition"].clone());
-    let as_proposed = ["inputs", "execution"]
+    let as_proposed = ["extractor", "inputs", "execution"]
         .iter()
         .all(|field| definition.get(field) == proposed.get(field));
     candidate["needs"]

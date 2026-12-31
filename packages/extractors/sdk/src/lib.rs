@@ -14,6 +14,7 @@ mod descriptor;
 mod entry;
 mod generation;
 mod lines;
+mod marked;
 mod network;
 pub mod numbers;
 mod paths;

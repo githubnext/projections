@@ -2,10 +2,11 @@
 // a `.library` product of its `Package.swift`), read from source without a toolchain. An entry is a built-in's program,
 // `main.swift` composing its library, in an executable target of its own. A conformance test is a Swift Testing test
 // (`@Test`, neither disabled nor in a disabled `@Suite`) that imports the library as an extension does, without `@testable`.
-import {escape, functionAt, reachable} from '../bodies.mjs'
+import {escape, functionAt} from '../bodies.mjs'
 import {languages, swiftSdkModules} from '../names.mjs'
 import {lineAt} from '../stages-text.mjs'
-import {swiftCode, swiftFunctions, swiftImports, swiftProgram, swiftShadows, swiftTestCases, swiftTypes} from '../swift-code.mjs'
+import {swiftCode, swiftFunctions, swiftImports, swiftProgram, swiftShadows, swiftTestCases} from '../swift-code.mjs'
+import {swiftReachable} from '../swift-reachability.mjs'
 
 /** The modules any Swift entry may import besides its libraries and the SDK: Foundation's. */
 const foundation = /^Foundation(?:Essentials|Networking|XML)?$/u
@@ -34,17 +35,8 @@ function usesComposition(code, modules, composition) {
   const [type, member] = composition.replace(/\(\)$/u, '').split('.').slice(-2)
   if (!member) return false
   const imported = swiftImports(code).some(({module}) => modules.includes(module))
-  const names = [...(imported && !swiftTypes(code).includes(type) ? [type] : []), ...modules.map(module => `${module}.${type}`)]
-  // A call through `Self.`, `self.` or a type the file declares reads as a bare one, so reachability follows it; one
-  // through another type, such as the library's (`Shop.items()`), never reaches a function of the file by its name.
-  const qualifier = new RegExp(String.raw`\b(?:${['self', 'Self', ...swiftTypes(code)].map(escape).join('|')})\.(?=[a-z_])`, 'gu')
-  const functions = swiftFunctions(code).map(original => ({
-    ...original,
-    body: original.body.replaceAll(qualifier, match => ' '.repeat(match.length)),
-    original,
-  }))
-  const roots = functions.filter(({original}) => swiftTestCases([original]).length)
-  const live = reachable(functions, roots, swiftShadows).map(({original}) => original)
+  const names = [...(imported ? [type] : []), ...modules.map(module => `${module}.${type}`)]
+  const live = swiftReachable(code)
   const call = name => new RegExp(`(?<![\\w.])${escape(name)}\\s*\\.\\s*${escape(member)}\\b`, 'u')
   return live.some(({body, text}) => names.some(name => !swiftShadows(text, name.split('.')[0]) && call(name).test(body)))
 }

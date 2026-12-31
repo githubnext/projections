@@ -139,7 +139,7 @@ export const swiftImports = code =>
     ),
   ].map(([, prefix, module]) => ({module, testable: /@testable\b/u.test(prefix)}))
 
-/** The functions `code` declares: `{name, body, text, attributes}`, the attributes written before `func`. */
+/** The functions `code` declares: `{name, body, text, start, attributes}`, the attributes written before `func`. */
 export function swiftFunctions(code) {
   const disabled = disabledSuites(code)
   return [
@@ -151,6 +151,7 @@ export function swiftFunctions(code) {
     ),
   ].map(match => ({
     ...functionAt(code, match, match[2], match.index + match[0].length),
+    start: match.index,
     attributes: match[1],
     inDisabledSuite: disabled.some(([start, end]) => match.index > start && match.index < end),
   }))
@@ -195,9 +196,6 @@ function disabledSuites(code) {
 /** The test cases among `functions`: Swift Testing's `@Test`, run whatever the conditions: neither it nor a suite it's in may be disabled. */
 export const swiftTestCases = functions =>
   functions.filter(({attributes, inDisabledSuite}) => /@Test\b/u.test(attributes) && !disables(attributes, '@Test') && !inDisabledSuite)
-
-/** The types `code` declares, by name. */
-export const swiftTypes = code => [...code.matchAll(/\b(?:struct|class|enum|actor|protocol)\s+(\w+)/gu)].map(([, name]) => name)
 
 /** Whether `text`, a function's signature and body, declares `name` itself: a parameter or a local of that name. */
 export const swiftShadows = (text, name) => new RegExp(`\\b(?:let|var)\\s+${name}\\b|[(,]\\s*(?:\\w+\\s+)?${name}\\s*:`, 'u').test(text)

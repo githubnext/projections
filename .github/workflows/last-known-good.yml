@@ -1,0 +1,35 @@
+# Moves the last-known-good branch (docs/maintainers/last-known-good.md) to the commit of main's nightly full run once
+# that commit is known good: a full run of it passed and no run of it on main failed, in any attempt, apart from jobs
+# that only report (tools/cli/src/lib/last-known-good.ts). The first good commit creates the branch; after that it only
+# fast-forwards, through the API with force off, and never moves back. It runs from main and checks main out for its
+# script alone: it reads the nightly run's results through the API, and never checks out, builds, extracts or projects
+# that commit. A ref updated with GITHUB_TOKEN starts no other workflow.
+name: Last known good
+on:
+  workflow_run:
+    workflows: [Projections]
+    types: [completed]
+    branches: [main]
+concurrency:
+  group: last-known-good
+  cancel-in-progress: false
+permissions: {}
+jobs:
+  advance:
+    # Nightly full runs only, for now; manual and push runs still count against a commit when they fail.
+    if: github.event.workflow_run.event == 'schedule'
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read # the commit's runs and their jobs
+      contents: write # create or fast-forward the branch
+    steps:
+      - uses: actions/checkout@v6.1.0
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@v6.5.0
+        with: {node-version-file: .node-version}
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: node tools/scripts/last-known-good.mjs

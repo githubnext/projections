@@ -1,16 +1,17 @@
 # Proposal: moving `last-known-good`, and pinning a release
 
-Status: **in progress**. The release cut is implemented: `tools version --at`,
-full CI on release branches, the `release-fragments` rule for a merge back, the
-merge settings and decision
+Status: **in progress**. Moving the branch and the release cut are implemented:
+`tools version --at`, full CI on release branches, the `release-fragments` rule
+for a merge back, the merge settings and decision
 [0124](../../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md),
-which superseded 0027. Moving the branch, `tools version --from` and `--tag`'s
-fragment check, and the release approval's new checks aren't yet.
+which superseded 0027, and the nightly workflow that moves the branch.
+`tools version --from`, `--tag`'s fragment check and the release approval's new
+checks aren't yet.
 [The `last-known-good` branch](../../maintainers/last-known-good.md) says what
 the branch is and how to use it. This proposal designs two parts it leaves open:
 
 1. [Moving the branch](#moving-the-branch): a small plain workflow fast-forwards
-   it after each full run on `main` that passes.
+   it after each nightly full run on `main` whose commit is known good.
 2. [Pinning a release](#pinning-a-release): once a release's notes are approved,
    what ships is exactly that code with exactly those notes, while other
    maintainers keep merging.
@@ -92,51 +93,68 @@ hold.
 
 ## Moving the branch
 
-### Recommendation
+### What runs
 
-A small plain GitHub Actions workflow, `last-known-good.yml`, moves the branch.
-It runs when a full run on `main` finishes, and fast-forwards `last-known-good`
-if the run passed. No agent or model is involved: moving the branch is a pure
-rule, so it runs in Actions on every full run, and the credential that can push
-to a protected branch stays in Actions.
+A small plain GitHub Actions workflow,
+[`last-known-good.yml`](../../../.github/workflows/last-known-good.yml), moves
+the branch. It runs when the nightly full run on `main` finishes, and creates or
+fast-forwards `last-known-good` to that run's commit when the commit is known
+good. No agent or model is involved: moving the branch is a pure rule, so it
+runs in Actions on every nightly, whether or not anyone is around.
 
-| Trigger                                                                       | What it does                                                                                                                         |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `workflow_run` of the Projections workflow (`ci.yml`), `completed`, on `main` | On a passing full run that meets the rules below, fast-forward `last-known-good`. Anything else (a smoke run, a failure) is a no-op. |
+| Trigger                                                                                     | What it does                                                                                                                                |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workflow_run` of the Projections workflow (`ci.yml`), `completed`, on `main`, a `schedule` | When the nightly's commit is known good and ahead of the branch, fast-forward `last-known-good` to it, or create the branch the first time. |
 
-Full runs are the nightly run, manual runs and a version bump's push
-([0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)),
-so the branch moves at least once a day while `main` is green.
+Nightly runs only, for now. Other runs of the commit still count against it when
+they fail, and a manual run or a version bump's full push can make a commit
+known good for `tools version --at`, which reads the same rule.
 
 ### The rules
 
-The workflow takes no input from a model, from logs or from issue text. On a
-completed run of the Projections workflow, it checks that the run's `ci-plan`
-artifact ran everything, its `ci-ok` passed, it's `run_attempt` 1, and its
-commit is on `main` and descends from `last-known-good`. It also reads every
-other run of the same commit, and every attempt of each: a re-run keeps its run
-ID, and a run listing shows only the latest attempt, so it reads each run's jobs
-across all attempts (`jobs?filter=all`). If any job of any run of the commit
-failed, in any attempt, it doesn't move the branch, whatever passed later. Then
-it pushes that commit to `last-known-good` without force, so Git refuses
-anything but a fast-forward.
+The workflow takes no input from a model, from logs or from issue text. Its
+script (`tools/scripts/last-known-good.mjs`) and `tools version --at` share one
+rule (`tools/cli/src/lib/last-known-good.ts`). A commit is known good when a
+full run of it passed and no run of it, full or not, failed in any attempt:
+
+- It reads every run of the Projections workflow on the commit except pull
+  requests', and each run's jobs across all attempts (`jobs?filter=all`): a
+  re-run keeps its run ID, and a run listing shows only the latest attempt.
+- A job that failed, timed out or was cancelled in any attempt fails the commit,
+  whatever passed later. A run still in progress can't make the commit good, but
+  a job it already failed counts.
+- `ci-ok` and `ci-miss` only summarize, and `renderer-coverage` and `advisories`
+  only report, so they don't count either way. The plan's job, `changes`, must
+  succeed.
+- A run is full when it's a nightly or manual run, or a push whose `ci-plan`
+  artifact ran everything.
+
+Then, if the commit is on `main`, the workflow creates the branch at it, or
+fast-forwards it through the REST API with `force: false`, so GitHub refuses
+anything but a fast-forward. A commit that isn't ahead of the branch leaves it
+where it is.
 
 ### Identity and permissions
 
-| Who                                    | Acts as               | Permissions                                                                                                                        | Used for                                                            |
-| -------------------------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `last-known-good.yml`'s GitHub App     | `<app>[bot]`          | Contents write only. **Not** workflows, issues or pull requests. Its key lives in an environment restricted to the default branch. | Pushing `last-known-good`, as the only bypass actor on its ruleset. |
-| `last-known-good.yml`'s `GITHUB_TOKEN` | `github-actions[bot]` | Actions read, contents read                                                                                                        | Reading runs and the `ci-plan` artifact.                            |
+The workflow's job uses its `GITHUB_TOKEN` (`github-actions[bot]`) with
+`actions: read`, for the runs, their jobs and the `ci-plan` artifacts, and
+`contents: write`, for the ref. A ref the token updates starts no other
+workflow, so moving the branch runs no CI. It runs only on `main`'s nightly
+runs, never on a fork's pull request, so no fork code runs in its context, and
+it reads nothing a pull request author writes.
 
-The workflow runs only on `main`'s full runs, never on a fork's pull request, so
-no fork code runs in its context. It reads nothing a pull request author writes.
+The branch's ruleset blocks deletion and non-fast-forward updates for everyone.
+It doesn't restrict updates: GitHub doesn't accept the Actions app as a
+ruleset's bypass actor ([releasing](../../maintainers/releasing.md)), so
+restricting them would stop the workflow too. Nobody pushes to the branch by
+hand.
 
 ### Cost
 
 Standard GitHub-hosted runners cost no money on a public repository
 ([Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)).
-The workflow's job takes seconds, once per full run, and the workflow lockfile
-check covers it like any other.
+The workflow's job takes seconds, once a night, and the workflow lockfile check
+covers it like any other.
 
 ## Pinning a release
 
@@ -308,19 +326,10 @@ them) before approving again.
 
 ### This repository
 
-- [ ] Create the GitHub App that moves `last-known-good`, with contents write
-      alone, installed on this repository alone. Keep its private key in a
-      `last-known-good` environment restricted to the default branch, with no
-      required reviewers.
-- [ ] Limit `copilot-setup-steps.yml`'s `push` trigger to `main`. It's the only
-      workflow whose `push` trigger has no branch filter, so without that,
-      moving `last-known-good` past a change to it would start its run.
-- [ ] Create `last-known-good` at the newest `main` commit with a passing full
-      run and no failed run or attempt (the rules above), and a ruleset for
-      `refs/heads/last-known-good` that blocks deletion and non-fast-forward
-      updates and restricts updates, with the App as its only bypass actor.
-- [ ] Add `last-known-good.yml` (the fast-forward above), and update the
-      workflow lockfile.
+- [x] Add `last-known-good.yml` (the nightly fast-forward above), which creates
+      the branch on the first good nightly.
+- [ ] A ruleset for `refs/heads/last-known-good` that blocks deletion and
+      non-fast-forward updates, with no bypass actors (an admin creates it).
 - [x] For pinning a release: decision
       [0124](../../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md),
       which supersedes 0027, with [merging](../../maintainers/merging.md) to
@@ -345,8 +354,8 @@ them) before approving again.
 
 ### Rollback
 
-Delete `last-known-good.yml`, the `last-known-good` branch, its ruleset and the
-App. Restore squash-only merges and the strict `release-fragments` rule, and
+Delete `last-known-good.yml`, the `last-known-good` branch and its ruleset.
+Restore squash-only merges and the strict `release-fragments` rule, and
 supersede the record that made the version pull request's exception. Nothing
 else depends on them.
 

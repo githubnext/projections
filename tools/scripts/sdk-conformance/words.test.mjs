@@ -31,3 +31,26 @@ test("a secret in a message's arguments is a secret in the report", () => {
   assert.match(failuresVerdict(testCase, report({summary: 'The extractor failed', words: leaked}), matched), /repeats s3cr3t/u)
   assert.equal(failuresVerdict(testCase, report({summary: 'The extractor failed', words}), matched), undefined)
 })
+
+test("a report's words say its summary in the catalog's English, else the case fails", () => {
+  const testCase = {expected: {exit: 1, report: {protocolVersion: 0, failure: {summary: 'Building failed: sh exited with exit code 3'}}}}
+  const said = [
+    {id: 'sdk.purpose-failed', args: {purpose: 'Building'}},
+    {id: 'sdk.tool-exited', args: {tool: 'sh', code: 3}},
+  ]
+  const summary = 'Building failed: sh exited with exit code 3'
+  assert.equal(failuresVerdict(testCase, report({summary, words: said}), matched), undefined)
+  const otherwise = [said[0], {id: 'sdk.tool-exited', args: {tool: 'sh', code: 4}}]
+  assert.match(failuresVerdict(testCase, report({summary, words: otherwise}), matched), /words to say/u)
+  const unknown = [{id: 'sdk.never-said', args: {}}]
+  assert.match(failuresVerdict(testCase, report({summary, words: unknown}), matched), /catalog hasn't: sdk\.never-said/u)
+})
+
+test('a worded case needs words beside its summary, and an unworded one none', () => {
+  const summary = 'The extractor failed'
+  const expected = {exit: 1, report: {protocolVersion: 0, failure: {summary}}}
+  assert.match(failuresVerdict({expected, worded: true}, report({summary}), matched), /got none/u)
+  assert.equal(failuresVerdict({expected, worded: true}, report({summary, words}), matched), undefined)
+  assert.match(failuresVerdict({expected, worded: false}, report({summary, words}), matched), /expected no words/u)
+  assert.equal(failuresVerdict({expected, worded: false}, report({summary}), matched), undefined)
+})

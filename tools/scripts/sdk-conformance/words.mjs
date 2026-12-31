@@ -1,0 +1,45 @@
+// The failures family's verdict on a report's `words` (decision 0119): the summary as messages of the extractor SDKs'
+// English catalog, which a viewer words in their language, so they must say exactly what the summary says.
+import {readFileSync} from 'node:fs'
+
+/** The extractor SDKs' English catalog, every ID a report's words may name. */
+const CATALOG = JSON.parse(readFileSync(new URL('../../../packages/extractors/sdk/messages/en.json', import.meta.url), 'utf8'))
+
+/** The renderer SDK's formatter, which words a catalog's messages as viewers see them; absent until that SDK is built. */
+const presentation = await import('../../../packages/renderers/sdk/dist/presentation.js').catch(() => undefined)
+
+/** What joins a summary's messages, as every SDK joins their English. */
+const JOINED = ': '
+
+/** Whether `value` is a message: an ID and an object of arguments. */
+const isMessage = value =>
+  typeof value === 'object' && value !== null && typeof value.id === 'string' && typeof value.args === 'object' && value.args !== null
+
+/**
+ * Why a report's `words` fail `testCase`: words beside a summary a `worded: false` case says isn't the SDK's own, none
+ * beside one a `worded: true` case says is, or words that don't say the summary (`wordsMismatch`).
+ */
+export function wordsVerdict(testCase, words, summary) {
+  if (words === undefined) {
+    return testCase.worded === true ? `expected the SDK's words beside its summary ${JSON.stringify(summary)}, got none` : undefined
+  } else if (testCase.worded === false) {
+    return `expected no words beside a summary that isn't the SDK's own, got ${JSON.stringify(words)}`
+  } else {
+    return wordsMismatch(words, summary)
+  }
+}
+
+/** Why `words` don't say `summary`: not a list of messages, an ID the catalog hasn't, or English other than the summary. */
+export function wordsMismatch(words, summary) {
+  if (!Array.isArray(words) || words.length === 0 || !words.every(isMessage)) {
+    return `expected the summary's words to be a nonempty list of messages, got ${JSON.stringify(words)}`
+  }
+  const unknown = words.filter(({id}) => !Object.hasOwn(CATALOG, id)).map(({id}) => id)
+  if (unknown.length > 0) return `the summary's words name messages the SDKs' catalog hasn't: ${unknown.join(', ')}`
+  if (presentation === undefined) {
+    return "the summary's words can't be said until the renderer SDK is built: npm run tools -- build packages/renderers/sdk"
+  }
+  const said = words.map(({id, args}) => presentation.formatMessage(CATALOG[id], 'en', args, {isolate: false})).join(JOINED)
+  if (said !== summary) return `expected the summary's words to say ${JSON.stringify(summary)}, they say ${JSON.stringify(said)}`
+  return undefined
+}

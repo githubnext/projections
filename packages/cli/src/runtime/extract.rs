@@ -351,6 +351,8 @@ impl Runner {
             result: result.as_ref(),
             workspace: Some(root),
             own: false,
+            // A built-in's argv is this executable's own ([`crate::extractors::command`]).
+            builtin,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(
@@ -538,20 +540,20 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 }
 
 /// The scope that applies to a definition, repository-relative: its own
-/// `execution.scope`, else the files a built-in's inputs name (not for a
-/// scripted built-in, whose script may read others through its stages), else,
-/// in a nested project, the project itself, unless the built-in's inputs name a
-/// file outside it, when it reads the whole revision. Its paths are relative to
-/// the project; one that resolves to the repository's root means the whole
-/// revision (`None`).
+/// `execution.scope`, else the files a built-in's inputs name, else, in a nested
+/// project, the project itself, unless the built-in's inputs name a file outside
+/// it, when it reads the whole revision. A built-in composed by a script has the
+/// built-in's scope, so a script that changes nothing reads what the built-in
+/// does; one that reads more declares it. Its paths are relative to the project;
+/// one that resolves to the repository's root means the whole revision (`None`).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
-    let unscripted = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none());
-    if definition_scope(definition).is_none() && unscripted.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
+    let builtin = extractors::builtin(definition);
+    if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
         return None;
     }
     let paths = definition_scope(definition)
         .or_else(|| {
-            let builtin = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none())?;
+            let builtin = builtin?;
             let scope = extractors::scope(builtin, &definition["inputs"])?;
             artifact::scope(&json!(scope)).ok().map(|value| {
                 value

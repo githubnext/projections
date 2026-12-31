@@ -8,6 +8,7 @@ import {
   type ExtractorContext,
   type Project,
 } from '@githubnext/projections-typescript-support/api'
+import {revisionReader} from '../revision-reader.ts'
 import {inTurn} from '../turns.ts'
 import {options as optionsOf, withOptions, type Options} from './options.ts'
 
@@ -38,6 +39,6 @@ export async function analyzeNow(context: ExtractorContext, options: Options): P
   const start = startDirectory(context.toolchain, typeof configuration === 'string' ? path.posix.dirname(configuration) : undefined)
   const compiler = loadTypeScript(context.toolchain, start, context.extractor).ts
   selectTypeScript(compiler)
-  const project = await projectFor(withOptions(context, options), {api: true})
+  const project = await projectFor(withOptions(context, options), {api: true, reader: revisionReader(context)})
   return {compiler, project, scoped: options.entrypoints !== undefined}
 }

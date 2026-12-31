@@ -25,6 +25,7 @@ import {
 } from '@githubnext/projections-renderer-sdk/presentation'
 import type {FrameMessages} from '@githubnext/projections-renderer-sdk/protocol'
 import {kitMessagesLocale} from '../constants/messages.js'
+import {Code} from './type.js'
 import {statusLabels, statusMessageIds, type StatusPart} from '../emphasis.js'
 import {wideCharacterAdvance} from '../constants/react.js'
 
@@ -188,13 +189,20 @@ export function useKitMessageParts<Id extends KitMessageWithArguments>(id: Id, a
   return formatKitMessageParts(id, args, use(KitMessagesContext))
 }
 
+/** What `keyed` names a message's piece by: its type, and its text where it has text of its own. */
+function pieceKey(piece: MessagePiece): string {
+  if (piece.type === 'value') return 'value'
+  else return `${piece.type}:${piece.value}`
+}
+
 /**
- * A message's pieces (`useKitMessageParts`) as React nodes: its text, and each element argument as given. Any other
- * value is left out.
+ * A message's pieces (`useKitMessageParts`) as React nodes: its text, its code as `Code`, and each element argument as
+ * given. Any other value is left out.
  */
 export function messageNodes(pieces: readonly MessagePiece[]): ReactNode[] {
-  return keyed(pieces, piece => (piece.type === 'text' ? `text:${piece.value}` : 'value')).map(([key, piece]) => {
+  return keyed(pieces, pieceKey).map(([key, piece]) => {
     if (piece.type === 'text') return createElement(Fragment, {key}, piece.value)
+    else if (piece.type === 'code') return createElement(Code, {key, children: piece.value})
     else return isValidElement(piece.value) ? createElement(Fragment, {key}, piece.value) : null
   })
 }

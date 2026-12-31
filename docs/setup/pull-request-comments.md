@@ -220,6 +220,16 @@ each projection the pull request changes as a
 pull request's **Artifacts** tab, and the comment links each one. The comment
 stays as it is.
 
+**Theme.** The images, animated images and `html` viewers are drawn in GitHub's
+theme, `github`, light and dark, so they look like the pull request page they
+sit on. `theme` (an input of the workflow and of the compare command) names
+another: a built-in theme's name (`projector`, Projections' own; `claude`;
+`chatgpt`; `t3code`) or a theme seed's JSON, as `--theme` takes it (see
+[images](../runner/images.md)). Empty draws them in Projections' own. The
+[pull request artifact pages](pull-request-artifacts.md) are always drawn in
+`github`. A CLI release from before themes for images draws them in Projections'
+own, and the log says so.
+
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)
 caps it, in CSS pixels, scaling wider content down to fit; the workflow's

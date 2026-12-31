@@ -16,6 +16,8 @@ const libraries = ['effect-di', 'nestjs-di', 'nestjs-routes', 'typescript-public
 const bundled = [
   ...libraries.flatMap(id => [path.join(root, `../${id}/src`) + path.sep, path.join(sdk, `extractors/${id}`) + path.sep]),
   path.join(sdk, 'extractors/turns.ts'),
+  // The reader typescript-public-api's and effect-di's analyses read the revision through: the SDK's request.
+  path.join(sdk, 'extractors/revision-reader.ts'),
   path.join(sdk, 'extractor/pipeline.ts'),
   // The record of the failures the pipeline raises for its stages, which a failure's summary reads.
   path.join(sdk, 'extractor/stage-failure.ts'),

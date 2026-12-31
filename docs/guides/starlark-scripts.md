@@ -1,9 +1,8 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
-> `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`,
-> `terraform-modules` and `github-actions-jobs`. What a script can call may
+> ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)),
+> offered by the built-ins whose sections follow. What a script can call may
 > change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
@@ -128,6 +127,11 @@ part of the extraction, where the `security` attribute says the same as text.
 
 A method given an ID no declaration has fails, so a misspelled ID can't pass
 silently.
+
+What a script adds never takes an ID the built-in gives what it draws
+(`operation:`, `schema:` and the like), in this revision or another, as its own
+ID or in `previousIds`: a comparison would match it to what the built-in drew.
+That fails at the script's line, as does an ID another item has.
 
 What a script writes is JSON: `None`, bools, `int`s of any size, finite
 `float`s, strings, lists and dicts with string keys, nested at most 48 deep. An
@@ -335,6 +339,50 @@ def pipeline(options, inputs):
 `terraform-modules`'
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
+
+## Dependency lockfiles
+
+The lockfile readers offer the same, each as its own module, with the stage
+names and a factory for each stage that takes its inputs as named arguments,
+checked as the definition's are:
+
+| Built-in                | Module                  | Stages                           | Factories                                                       |
+| ----------------------- | ----------------------- | -------------------------------- | --------------------------------------------------------------- |
+| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`         | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`   |
+| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH` | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()` |
+| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`  | `projects(root = None)`, `lockfile()`, `graph()`                |
+
+A team's stage goes after the graph stage, and its context is the graph context
+those built-ins share. Before the graph stage, the context fails.
+
+| Method                               | What it does                                                                                                                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entities(kind = None, type = None)` | The project and its packages, each a `graph/v0` entity (`id`, `kind`, `label`, `data`, `evidence`). `kind` is `project` or `package`.                                                                    |
+| `entity(id)`                         | One entity, or `None`.                                                                                                                                                                                   |
+| `relationships(kind = None)`         | The relationships drawn: what depends on what.                                                                                                                                                           |
+| `remove(id)`                         | Removes an entity, what it contains, and every relationship to them.                                                                                                                                     |
+| `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage drew from the lockfile, such as a package's `version`, isn't a script's to change; its own are. |
+| `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`.                                                                                                                                           |
+| `relate(kind, source, target)`       | Relates two entities with a relationship of `kind`.                                                                                                                                                      |
+| `warn(message, at = None)`           | Reports a warning, at the entity `at` names, else at the script's line.                                                                                                                                  |
+
+A team's convention, which names the owner of its own packages:
+
+```python
+load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+Each built-in's `tests/script.rs` checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
 
 ## GitHub Actions workflows
 

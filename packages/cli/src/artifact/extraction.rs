@@ -95,8 +95,15 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
             "version": text(&provenance["extractor"]["version"], "extractor.version")?,
         },
         "reproducibility": reproducibility(&provenance["reproducibility"], "provenance reproducibility")?,
-        "limitations": strings(&provenance["limitations"], "limitations")?,
     });
+    // A document has its limitations as strings, as entries, or both (decision 0093): it keeps whichever it has.
+    ensure!(
+        provenance.get("limitations").is_some() || provenance.get("limitationEntries").is_some(),
+        "provenance has neither limitations nor limitationEntries"
+    );
+    if let Some(limitations) = provenance.get("limitations") {
+        normalized_provenance["limitations"] = strings(limitations, "limitations")?;
+    }
     if let Some(release) = provenance["extractor"].get("release") {
         let release = text(release, "extractor.release")?;
         ensure!(

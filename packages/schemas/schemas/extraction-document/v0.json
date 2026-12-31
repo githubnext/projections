@@ -23,7 +23,7 @@
     "provenance": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["revision", "extractor", "definition", "definitionDigest", "reproducibility", "limitations"],
+      "required": ["revision", "extractor", "definition", "definitionDigest", "reproducibility"],
       "properties": {
         "revision": {"$ref": "#/$defs/revision"},
         "extractor": {
@@ -64,7 +64,7 @@
           "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/reproducibility"
         },
         "limitations": {
-          "description": "What the run left out or relied on, in English alone: the messages of `limitationEntries`, in the same order. Deprecated for `limitationEntries`, which v1 keeps in its place; writers write both until then.",
+          "description": "What the run left out or relied on, in English alone: the messages of `limitationEntries`, in the same order. Deprecated for `limitationEntries`, which v1 keeps in its place; writers write both until then, and a document has at least one of the two.",
           "type": "array",
           "items": {"type": "string", "minLength": 1},
           "deprecated": true
@@ -101,7 +101,8 @@
             }
           }
         }
-      }
+      },
+      "anyOf": [{"required": ["limitations"]}, {"required": ["limitationEntries"]}]
     },
     "digest": {"$ref": "#/$defs/sha256", "description": "Lowercase SHA-256 of the canonical extraction bytes."}
   },

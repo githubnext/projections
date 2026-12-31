@@ -148,6 +148,9 @@ fn a_count_selects_an_exact_number_then_its_english_plural_category() {
     let categories = ".input {$n :integer}\n.match $n\none {{one}}\nother {{other}}\n* {{any}}";
     assert_eq!(english(categories, message().arg("n", 1_i64)), "one");
     assert_eq!(english(categories, message().arg("n", 21_i64)), "other");
+    // As `Intl.PluralRules` says it: -1 is `one` too.
+    assert_eq!(english(categories, message().arg("n", -1_i64)), "one");
+    assert_eq!(english(categories, message().arg("n", -2_i64)), "other");
 }
 
 #[test]

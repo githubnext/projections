@@ -128,9 +128,10 @@ enum Fit {
     Any,
 }
 
-/// The plural category of `number` in English: `one` for 1, `other` for every other whole number.
+/// The plural category of `number` in English, as `Intl.PluralRules` gives it: `one` for 1 and -1, `other` for every
+/// other whole number.
 fn plural_category(number: i64) -> &'static str {
-    if number == 1 { "one" } else { "other" }
+    if number.unsigned_abs() == 1 { "one" } else { "other" }
 }
 
 /// How `key` (`None` for `*`) fits `value`, or `None` when it doesn't.

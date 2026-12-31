@@ -57,7 +57,7 @@ function suppliedPath(provenance: Provenance): string | undefined {
     const file = entries.find(entry => entry.words?.[0]?.id === suppliedOutputId)?.words?.[0]?.args.file
     return typeof file === 'string' ? file : undefined
   }
-  const limitation = provenance.limitations.find(text => text.startsWith(suppliedPrefix))
+  const limitation = provenance.limitations?.find(text => text.startsWith(suppliedPrefix))
   return limitation?.slice(suppliedPrefix.length).split('; ')[0]
 }
 
@@ -97,7 +97,7 @@ export function limitations(choices: readonly ExtractionChoice[]): Diagnostic[] 
     const {limitationEntries, limitations: english} = choice.document.provenance
     const [field, messages] = limitationEntries
       ? ['limitationEntries', limitationEntries.map(entry => entry.message)]
-      : ['limitations', english]
+      : ['limitations', english ?? []]
     return messages.map(message => ({
       severity: 'warning' as const,
       code: 'EXTRACTION_LIMITATION',

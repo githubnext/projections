@@ -941,3 +941,30 @@ fn a_probe_drops_a_selector_picking_an_installation_linked_into_the_checkout() {
         "ASDF_NODEJS_VERSION"
     ));
 }
+
+/// An installation outside the checkout whose program links into it doesn't make its selector safe: pyenv runs
+/// `versions/3.13/bin/python`, though `versions/3.13` is outside.
+#[cfg(unix)]
+#[test]
+fn a_probe_drops_a_selector_whose_installations_program_links_into_the_checkout() {
+    let (checkout, pyenv) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let python = checkout.path().join(".venv").join("bin").join("python");
+    std::fs::create_dir_all(python.parent().unwrap()).unwrap();
+    std::fs::write(&python, "").unwrap();
+    let installed = |version: &str| {
+        let bin = pyenv.path().join("versions").join(version).join("bin");
+        std::fs::create_dir_all(&bin).unwrap();
+        bin.join("python")
+    };
+    std::os::unix::fs::symlink(&python, installed("3.13")).unwrap();
+    std::fs::write(installed("3.11"), "").unwrap();
+    let receives = |version: &str| {
+        let granted = BTreeMap::from([
+            ("PYENV_ROOT".to_owned(), pyenv.path().to_string_lossy().into_owned()),
+            ("PYENV_VERSION".to_owned(), version.to_owned()),
+        ]);
+        super::probe::environment(&granted, checkout.path(), false).contains_key("PYENV_VERSION")
+    };
+    assert!(!receives("3.13"));
+    assert!(receives("3.11"));
+}

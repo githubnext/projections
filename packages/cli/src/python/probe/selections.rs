@@ -20,9 +20,9 @@ enum Selection {
     Installations(Vec<PathBuf>),
 }
 
-/// Drops from `environment`, what a probe receives so far, each selector whose installations aren't all outside the
-/// checkout at `root` and its repository's other places, as named and with links resolved
-/// ([`projections_extractor_sdk::programs::beyond`]), and each it can't place. A name is matched as `windows` reads it.
+/// Drops from `environment`, what a probe receives so far, each selector whose installations, and the programs they
+/// hold, aren't all outside the checkout at `root` and its repository's other places ([`placed`]), and each it can't
+/// place. A name is matched as `windows` reads it.
 pub(super) fn keep_placed(environment: &mut BTreeMap<String, String>, root: &Path, windows: bool) {
     let value = |name: &str| {
         environment
@@ -35,15 +35,32 @@ pub(super) fn keep_placed(environment: &mut BTreeMap<String, String>, root: &Pat
         .filter(|name| match selection(&folded(name, windows), &value, windows) {
             Selection::None => false,
             Selection::Unplaced => true,
-            Selection::Installations(directories) => !directories
-                .iter()
-                .all(|directory| projections_extractor_sdk::programs::beyond(directory, &[root])),
+            Selection::Installations(directories) => !directories.iter().all(|directory| placed(directory, root, windows)),
         })
         .cloned()
         .collect();
     for name in dropped {
         environment.remove(&name);
     }
+}
+
+/// Whether `installation` and every program it holds are outside the checkout at `root` and its repository's other
+/// places, as named and with links resolved ([`projections_extractor_sdk::programs::beyond`]): a resolver runs one of
+/// its programs (pyenv its `bin/python`), which may link into the checkout though the installation doesn't. Its
+/// programs are each entry of its `bin`, and on `windows` of its `Scripts` and its own top level, where conda keeps
+/// `python.exe`. A directory of them that's absent holds none; one that's there but can't be listed isn't placed.
+fn placed(installation: &Path, root: &Path, windows: bool) -> bool {
+    let outside = |path: &Path| projections_extractor_sdk::programs::beyond(path, &[root]);
+    let mut holding = vec![installation.join("bin")];
+    if windows {
+        holding.extend([installation.join("Scripts"), installation.to_path_buf()]);
+    }
+    outside(installation)
+        && holding.iter().all(|directory| match std::fs::read_dir(directory) {
+            Ok(entries) => outside(directory) && entries.into_iter().all(|entry| entry.is_ok_and(|entry| outside(&entry.path()))),
+            // Absent, not a link to somewhere absent, which may yet be made.
+            Err(_) => std::fs::symlink_metadata(directory).is_err(),
+        })
 }
 
 /// What `name`, as matched ([`folded`]), selects, with the other variables' values from `value`. Where a root has a

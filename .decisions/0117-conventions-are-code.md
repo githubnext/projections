@@ -1,11 +1,11 @@
 ---
 id: '0117'
 title: Conventions are code
-status: accepted
+status: superseded
 date: 2026-12-29
 kind: decision
 supersedes: ['0100']
-superseded_by: []
+superseded_by: ['0120']
 keywords:
   - conventions are code
   - customize a built-in

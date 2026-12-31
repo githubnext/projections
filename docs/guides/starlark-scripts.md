@@ -1,10 +1,10 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
-> `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`,
-> `terraform-modules` and `github-actions-jobs`. What a script can call may
-> change in any release; the changelog says when it does.
+> ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)),
+> offered by `openapi-spec`, `kubernetes-resources`, `sql-schema`,
+> `graphql-schema`, `terraform-modules` and `github-actions-jobs`. What a script
+> can call may change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
 OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
@@ -128,6 +128,11 @@ part of the extraction, where the `security` attribute says the same as text.
 
 A method given an ID no declaration has fails, so a misspelled ID can't pass
 silently.
+
+What a script adds never takes an ID the built-in gives what it draws
+(`operation:`, `schema:` and the like), in this revision or another, as its own
+ID or in `previousIds`: a comparison would match it to what the built-in drew.
+That fails at the script's line, as does an ID another item has.
 
 What a script writes is JSON: `None`, bools, `int`s of any size, finite
 `float`s, strings, lists and dicts with string keys, nested at most 48 deep. An

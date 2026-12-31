@@ -1091,8 +1091,8 @@ absolute path to a file Rust would start as it is, whose location is outside `ex
 pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool
 ```
 
-Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either
-can't be resolved.
+Whether `directory`, as named and with its links resolved, is outside every one of `excluded` and every checkout of
+their repositories. Not when either can't be resolved.
 
 ### `programs::checkouts`
 
@@ -1102,9 +1102,12 @@ pub fn checkouts(git: &Path) -> Vec<PathBuf>
 
 The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too):
 the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its
-superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), and the
-common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one). When
-`git`'s common directory is elsewhere, `git`'s own `config` and `worktrees` are read too: excluding more is safe.
+superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), in its
+`config` or its `config.worktree` (which Git reads under `extensions.worktreeConfig`; read either way, since
+excluding more is safe), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the
+`.git` file at the top of one, and its own `config.worktree` may name another). When `git`'s common directory is
+elsewhere, `git`'s own configs and `worktrees` are read too. The files a config includes aren't read: a checkout
+only they name is found from its own `.git`, if it has one (`super::kept_directories`).
 
 ### `programs::child_path`
 
@@ -1177,9 +1180,24 @@ first.
 pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>
 ```
 
-The directories of the search path `path` a program started without trust may search: the absolute ones outside every
-one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of
-`excluded` can't be resolved.
+The directories of the search path `path` a program started without trust may search: the absolute ones outside
+every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on
+`windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a
+kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run
+by that name runs it (`projections doctor` lists them: `links_into`).
+
+### `programs::links_into`
+
+```rust
+pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf)>
+```
+
+Each link in a directory of the search path `path` that a program started without trust may search
+(`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, with the
+target: as it resolves, or, for one that doesn't, as far as the path it names resolves (its links and `..`), the
+rest as named. A link to a directory isn't one, as it runs nothing; nor is one that names nothing to read, such as a
+Windows app execution alias, nor a file that isn't a link, which no search path lookup can tell from any other
+installed program.
 
 ### `programs::path_of`
 
@@ -1222,13 +1240,13 @@ pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Pa
 ```
 
 The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
-`WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is.
-On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe`
-(`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the
-system's lookup passes over too. With `excluded` (the examined repository and the
-directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose
-directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and
-when one of `excluded` can't be resolved, nothing is found.
+`WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it
+is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus
+`.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit,
+which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs
+in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of
+`excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be
+resolved; and when one of `excluded` can't be resolved, nothing is found.
 
 ### `programs::within`
 
@@ -2190,8 +2208,8 @@ programs that program runs by name, each found by the same rules (`confine`).
 | Member | Signature | Description |
 |---|---|---|
 | `admissible` | `pub fn admissible(file: &Path, excluded: &[&Path]) -> bool` | Whether `file`, found earlier, is still one a process without trust would start outside `excluded` (`search`): an absolute path to a file Rust would start as it is, whose location is outside `excluded`. |
-| `beyond` | `pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool` | Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either can't be resolved. |
-| `checkouts` | `pub fn checkouts(git: &Path) -> Vec<PathBuf>` | The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too): the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one). When `git`'s common directory is elsewhere, `git`'s own `config` and `worktrees` are read too: excluding more is safe. |
+| `beyond` | `pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool` | Whether `directory`, as named and with its links resolved, is outside every one of `excluded` and every checkout of their repositories. Not when either can't be resolved. |
+| `checkouts` | `pub fn checkouts(git: &Path) -> Vec<PathBuf>` | The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too): the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), in its `config` or its `config.worktree` (which Git reads under `extensions.worktreeConfig`; read either way, since excluding more is safe), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at the top of one, and its own `config.worktree` may name another). When `git`'s common directory is elsewhere, `git`'s own configs and `worktrees` are read too. The files a config includes aren't read: a checkout only they name is found from its own `.git`, if it has one (`super::kept_directories`). |
 | `child_path` | `pub fn child_path(environment: &BTreeMap<String, String>, programs: &[&str], excluded: &[&Path], windows: bool) -> Result<ChildPath>` | What a child given `environment` searches for programs it runs by name: the absolute directories of its search path (`super::path_of`) outside `excluded` (`kept_directories`), those holding `programs` first, each found there as `search` finds it (on `windows` only as an `.exe`), all in the search path's order. A program not found has no directory of its own first. Fails when, from those directories, another file of a program's name would run first, as the child's lookup finds one: on `windows` its name with `.com` or `.exe`, a link or a directory too, since Node tries `.com` before `.exe`; elsewhere an executable one, such as a link into the repository beside another program. |
 | `ChildPath` | `pub struct ChildPath { .. }` | The search path a child program runs with: the variable's name and value, and the file each program it runs by name was found as. |
 | `confine` | `pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, programs: &[&str]) -> Result<ChildPath>` | Gives `environment`, which a bridge starts its program (or that program's version probe) with, the search path that program runs `programs` and anything else by name from (`child_path`), outside the examined repository (`repository_directories`), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names `GIT`, fails unless Git was found, as the program's SDK would fail without it. |
@@ -2202,13 +2220,14 @@ programs that program runs by name, each found by the same rules (`confine`).
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
-| `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. |
+| `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run by that name runs it (`projections doctor` lists them: `links_into`). |
+| `links_into` | `pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf)>` | Each link in a directory of the search path `path` that a program started without trust may search (`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, with the target: as it resolves, or, for one that doesn't, as far as the path it names resolves (its links and `..`), the rest as named. A link to a directory isn't one, as it runs nothing; nor is one that names nothing to read, such as a Windows app execution alias, nor a file that isn't a link, which no search path lookup can tell from any other installed program. |
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
 | `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
 | `repository_directories` | `pub fn repository_directories(cx: &Context) -> Vec<PathBuf>` | The directories holding the examined repository, canonical: its root and the working checkout, where there are any on disk, and, for a commit read from Git objects, its Git directory and every checkout of it; and the checkout this process runs in (`repository_directories_from`). A program a built-in starts without trust, or one that program runs by name (`super::confine`), is never found inside them. |
 | `repository_directories_from` | `pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<PathBuf>` | `repository_directories`, for a process running in `here`: with the checkout `here` is in, as Git finds it (`super::enclosing_checkout`), as the SDK finds its own Git. A commit read from Git objects may not name it, such as one whose Git directory is elsewhere (`git init --separate-git-dir`); the runner starts an extractor in the repository's checkout, wherever the command was run from (`-C`), so `here` is in it. Only when a `.git` is at or above `here`: a directory in no checkout (the user's home, say) holds no repository, and excluding it would pass over the machine's programs in it. |
-| `search` | `pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf>` | The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of `WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and when one of `excluded` can't be resolved, nothing is found. |
+| `search` | `pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf>` | The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of `WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of `excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be resolved; and when one of `excluded` can't be resolved, nothing is found. |
 | `UNSAFE_PATH` | `pub const UNSAFE_PATH: &str = "A program the built-in's program runs by name isn't safe to run from PATH: remove what the error names from PATH"` | What a run fails with when a program its program runs by name would be another file than the one found. |
 | `WINDOWS_EXTENSIONS` | `pub const WINDOWS_EXTENSIONS: [&str; 4] = _` | The extensions a bare name is found with on Windows, in the order they're tried: `PATHEXT`'s usual order, pinned so the inherited `PATHEXT` doesn't change which file runs. Batch files (`.bat`, `.cmd`), such as `elixir.bat` and `npm.cmd`, run through Rust's own spawning, which escapes each argument for `cmd.exe`. |
 | `within` | `pub fn within(path: &Path, root: &Path, windows: bool) -> bool` | Whether `path` is `root` or inside it, component by component: on `windows`, whose file names ignore case, without regard to case, so `C:\REPO\bin` is inside `C:\repo`. |

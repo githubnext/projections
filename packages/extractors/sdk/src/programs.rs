@@ -60,13 +60,13 @@ pub fn path_of(environment: &std::collections::BTreeMap<String, String>, windows
 }
 
 /// The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
-/// [`WINDOWS_EXTENSIONS`] in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is.
-/// On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe`
-/// (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the
-/// system's lookup passes over too. With `excluded` (the examined repository and the
-/// directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose
-/// directory is, in one of `excluded` or a checkout of their repositories, as named or with its links resolved,
-/// or whose location can't be resolved; and when one of `excluded` can't be resolved, nothing is found.
+/// [`WINDOWS_EXTENSIONS`] in turn in each directory, and a name with an extension as it is; elsewhere, the name as it
+/// is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus
+/// `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit,
+/// which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs
+/// in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of
+/// `excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be
+/// resolved; and when one of `excluded` can't be resolved, nothing is found.
 pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf> {
     let names: Vec<String> = if windows && is_bare(program) {
         WINDOWS_EXTENSIONS
@@ -185,9 +185,9 @@ fn shadowed(file: &Path) -> bool {
     !name.to_ascii_lowercase().ends_with(".exe") && std::fs::symlink_metadata(format!("{name}.exe")).is_ok()
 }
 
-/// The directories of the search path `path` a program started without trust may search: the absolute ones outside every
-/// one of `excluded` and every checkout of their repositories, as named and with their links resolved,
-/// on `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a
+/// The directories of the search path `path` a program started without trust may search: the absolute ones outside
+/// every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on
+/// `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a
 /// kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run
 /// by that name runs it (`projections doctor` lists them: [`links_into`]).
 pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf> {

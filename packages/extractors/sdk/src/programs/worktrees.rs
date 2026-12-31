@@ -6,11 +6,11 @@ use std::path::{Path, PathBuf};
 /// The checkouts of the Git directory `git`, any of its repository's (a worktree's own, `.git/worktrees/<name>`, too):
 /// the one holding the `.git` it, or its common directory (`commondir`), is in or under (a submodule's is in its
 /// superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), in its
-/// `config` or its `config.worktree` (which Git reads under `extensions.worktreeConfig`; read either way, since excluding
-/// more is safe), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at
-/// the top of one, and its own `config.worktree` may name another). When `git`'s common directory is elsewhere, `git`'s own configs and `worktrees` are read too. The
-/// files a config includes aren't read: a checkout only they name is found from its own `.git`, if it has one
-/// ([`super::kept_directories`]).
+/// `config` or its `config.worktree` (which Git reads under `extensions.worktreeConfig`; read either way, since
+/// excluding more is safe), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the
+/// `.git` file at the top of one, and its own `config.worktree` may name another). When `git`'s common directory is
+/// elsewhere, `git`'s own configs and `worktrees` are read too. The files a config includes aren't read: a checkout
+/// only they name is found from its own `.git`, if it has one ([`super::kept_directories`]).
 pub fn checkouts(git: &Path) -> Vec<PathBuf> {
     let common = super::common_directory(git);
     let mut found: Vec<PathBuf> = holding(git).into_iter().collect();

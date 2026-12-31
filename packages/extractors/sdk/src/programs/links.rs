@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 
 /// Each link in a directory of the search path `path` that a program started without trust may search
 /// ([`super::kept_directories`]) whose target is inside one of `excluded` or a checkout of their repositories, with the
-/// target: as it resolves, or, for one that doesn't, as far as the path it names resolves (its links and `..`), the rest
-/// as named. A link to a directory isn't one, as it runs
-/// nothing; nor is one that names nothing to read, such as a Windows app execution alias, nor a file that isn't a link,
-/// which no search path lookup can tell from any other installed program.
+/// target: as it resolves, or, for one that doesn't, as far as the path it names resolves (its links and `..`), the
+/// rest as named. A link to a directory isn't one, as it runs nothing; nor is one that names nothing to read, such as a
+/// Windows app execution alias, nor a file that isn't a link, which no search path lookup can tell from any other
+/// installed program.
 pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf)> {
     let Some(roots) = roots(excluded) else {
         return Vec::new();

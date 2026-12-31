@@ -276,9 +276,10 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
     model.identities.retain(|policy, _| !removed.contains(policy));
     model.scopes.retain(|(policy, _)| !removed.contains(policy));
     model.resources.retain(|policy, _| !removed.contains(policy));
-    // A removed policy's probes and selectors are its own, so they go with it; the hooks and subjects they reach may be
-    // another policy's too, so they stay.
-    let orphaned: BTreeSet<&String> = removed.iter().filter_map(|policy| owned.get(*policy)).flatten().collect();
+    // A removed policy's probes and selectors are its own, and a removed probe's selectors are its own, so they go with
+    // it, now, while the edges that say so are there; the hooks and subjects they reach may be another policy's too, so
+    // they stay.
+    let orphaned: BTreeSet<&String> = removed.iter().filter_map(|removed| owned.get(*removed)).flatten().collect();
     model
         .entities
         .retain(|entity| !entity["id"].as_str().is_some_and(|id| orphaned.contains(&id.to_owned())));
@@ -289,8 +290,7 @@ fn run_script(database: &mut Database, script: impl FnOnce(&mut Vec<Json>, &mut 
     ran
 }
 
-/// The probes each policy declares and the selectors those probes filter by, by the policy's ID: what's the policy's own
-/// and goes with it.
+/// What goes with each policy and probe, by its ID: a policy's probes and their selectors, and a probe's selectors.
 fn owned(relationships: &[Json]) -> BTreeMap<String, BTreeSet<String>> {
     let edges = |kind: &'static str| {
         relationships
@@ -302,7 +302,15 @@ fn owned(relationships: &[Json]) -> BTreeMap<String, BTreeSet<String>> {
     for (probe, selector) in edges("filters") {
         selectors.entry(probe).or_default().push(selector);
     }
-    let mut owned: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut owned: BTreeMap<String, BTreeSet<String>> = selectors
+        .iter()
+        .map(|(probe, selectors)| {
+            (
+                (*probe).to_owned(),
+                selectors.iter().map(|selector| (*selector).to_owned()).collect(),
+            )
+        })
+        .collect();
     for (policy, probe) in edges("declares") {
         let entry = owned.entry(policy.to_owned()).or_default();
         entry.insert(probe.to_owned());

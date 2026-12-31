@@ -16,7 +16,8 @@ if (!repo || !sha) throw new Error('GITHUB_REPOSITORY and HEAD_SHA are required'
 
 /** Runs `gh api`, returning its parsed output, or undefined for a 404 when `missingOk`. */
 function api(args, {missingOk = false} = {}) {
-  const result = spawnSync('gh', ['api', ...args], {encoding: 'utf8'})
+  // Compare responses carry every changed file's patch: callers filter them to the status with --jq.
+  const result = spawnSync('gh', ['api', ...args], {encoding: 'utf8', maxBuffer: 1 << 26})
   if (result.status === 0) return result.stdout.trim() ? JSON.parse(result.stdout) : undefined
   if (missingOk && /HTTP 404|Not Found/u.test(result.stderr)) return undefined
   throw new Error(`gh api ${args.join(' ')}: ${result.stderr.trim()}`)
@@ -33,12 +34,13 @@ const verdict = commitVerdict(ghCommitRuns(repo, sha))
 if (!verdict.good) {
   say(`\`${branch}\` stays where it is: ${short} isn't known good, ${verdict.reason}.`)
 } else {
-  const onMain = api([`repos/${repo}/compare/main...${sha}`]).status
+  const onMain = api([`repos/${repo}/compare/main...${sha}`, '--jq', '{status}']).status
   if (!['behind', 'identical'].includes(onMain)) {
     say(`\`${branch}\` stays where it is: ${short} isn't on \`main\` (${onMain}).`)
   } else {
     const current = api([`repos/${repo}/git/ref/heads/${branch}`], {missingOk: true})?.object?.sha
-    const comparison = current === undefined || current === sha ? undefined : api([`repos/${repo}/compare/${current}...${sha}`]).status
+    const comparison =
+      current === undefined || current === sha ? undefined : api([`repos/${repo}/compare/${current}...${sha}`, '--jq', '{status}']).status
     const move = branchMove(sha, current, comparison)
     if (dryRun && move.action !== 'none') {
       say(

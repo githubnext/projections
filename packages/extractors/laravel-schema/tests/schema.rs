@@ -5,7 +5,7 @@
 
 mod common;
 
-use projections_extractor_laravel_schema::{ID, collect, programs, requires_trust};
+use projections_extractor_laravel_schema::{ID, collect, programs, relevance, requires_trust};
 use projections_extractor_php_runtime::Program;
 use projections_extractor_sdk::testing::{self, golden};
 use projections_extractor_sdk::{Diagnostic, Failed, Summaries, normalize_extraction};
@@ -455,4 +455,31 @@ fn a_revision_without_migrations_is_absent_as_its_program_says() {
     // Inputs that name paths are the program's to read: it runs, and finds none.
     let program = testing::extract(&common::context(&root, json!({"paths": []})), collect).unwrap();
     assert_eq!(absent, program);
+}
+
+/// Whether a commit that changes only `path` touches the relevance hints for `inputs`, as a sweep matches them.
+fn hinted(inputs: Value, path: &str) -> bool {
+    relevance(&inputs)
+        .iter()
+        .any(|hint| projections_extractor_sdk::runner_globs::matcher(hint).is_some_and(|glob| glob.is_match(path)))
+}
+
+#[test]
+fn a_commit_that_only_changes_what_finds_an_application_is_relevant() {
+    // Applications::find reads each composer.json, and an artisan or route file marks a directory as an application.
+    for path in [
+        "composer.json",
+        "apps/helpdesk/composer.json",
+        "artisan",
+        "apps/helpdesk/routes/web.php",
+    ] {
+        assert!(hinted(json!({}), path), "{path}");
+    }
+    // An application the inputs name isn't found, so only what the library reads of it is relevant.
+    let named = json!({"application": "apps/helpdesk"});
+    assert!(!hinted(named.clone(), "apps/helpdesk/composer.json"));
+    assert!(hinted(
+        named,
+        "apps/helpdesk/database/migrations/2024_01_01_000000_create_users_table.php"
+    ));
 }

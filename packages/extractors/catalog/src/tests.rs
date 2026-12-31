@@ -518,6 +518,10 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
         "nuget-dependencies",
         &json!({"projects": ["../Shared/Shared.csproj"], "assetsPaths": ["obj/project.assets.json"]})
     ));
+    // Its default hints cover only files inside the projection, so such a restore has none.
+    let restore = |projects: Value| json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"projects": projects}});
+    assert!(relevance(&restore(json!(["../Shared/Shared.csproj"]))).is_empty());
+    assert!(!relevance(&restore(json!(["App/App.csproj"]))).is_empty());
     // Only Windows separates a path's parts at `\`, as the SDK resolves it: elsewhere `sub\part` is one name.
     assert_eq!(beyond(json!(["sub\\part/../../Domain/Domain.csproj"])), cfg!(unix));
 }

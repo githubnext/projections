@@ -328,11 +328,13 @@ pub fn default_definitions() -> Vec<Value> {
 
 /// The default relevance hints of the built-in extractor a definition names, for its inputs: globs, relative to its
 /// project, naming the files whose changes may change what it shows. Empty for a custom extractor, for a built-in
-/// any file may change, and for a scripted definition, whose script may read other files and is one itself. Soft:
+/// any file may change, for a scripted definition, whose script may read other files and is one itself, and for one
+/// whose inputs name a file outside its project ([`reads_beyond_project`]), which may read shared files anywhere. Soft:
 /// they never limit what an extractor reads.
 pub fn relevance(definition: &Value) -> Vec<String> {
     builtin(definition)
         .filter(|_| !scripted_definition(definition))
+        .filter(|id| !reads_beyond_project(id, &definition["inputs"]))
         .and_then(find)
         .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
 }

@@ -7,7 +7,7 @@ import type {EntityChange} from '@githubnext/projections-renderer-sdk/presentati
 import type {ComparisonModel} from '../model.js'
 import {containmentOf} from '../mass-fold/groups.js'
 import {isMassFold} from '../mass-fold/model.js'
-import {isNeighbourGroup} from '../scope-neighbourhood.js'
+import {isNeighborGroup} from '../scope-neighborhood.js'
 import {identicalGroupMinimum, identicalGroupPrefix, isIdenticalGroup, type ChangeGroup, type IdenticalGroupOptions} from './model.js'
 
 /**
@@ -18,7 +18,7 @@ import {identicalGroupMinimum, identicalGroupPrefix, isIdenticalGroup, type Chan
 function groupable(row: EntityChange<Entity> | EntityChange<Relationship>): boolean {
   if (row.status === 'unchanged' || row.renamed === true) return false
   if (row.correspondence !== undefined && row.correspondence !== 'exact' && row.correspondence !== 'none') return false
-  return !isMassFold(row.id) && !isNeighbourGroup(row.id) && !isIdenticalGroup(row.id)
+  return !isMassFold(row.id) && !isNeighborGroup(row.id) && !isIdenticalGroup(row.id)
 }
 
 /** A relationship row's ends as the model's entity rows, the same in every revision that has it; undefined otherwise. */

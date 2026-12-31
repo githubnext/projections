@@ -239,6 +239,15 @@ transitive `never` violation says the path:
 `` `ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). `` and
 the description. Keys and exceptions always use IDs.
 
+A generated message also carries its `words`: the message's ID in the rules
+comparator's catalog,
+[`messages/en.json`](../../packages/comparators/rules/messages/en.json), and its
+arguments, which hosts word in the viewer's language, falling back to `message`
+([0119](../../.decisions/0119-producer-words-are-a-catalog-beside-it.md)). A
+relationship's message selects its verb by the relationship kind (`kind`) and
+names every kind (`kinds`); a list of names, such as a cycle's members or a
+transitive path, is a list argument. A rule's own `message` has no `words`.
+
 ## Exceptions
 
 Exceptions are listed under their rule. An entry names one violation by its
@@ -456,6 +465,18 @@ enforces rules on:
           "field": "data.capabilityModules.jsonValue",
           "value": "src/pairing",
           "message": "`crate:projections-engine` has `src/pairing` in `data.capabilityModules.jsonValue`, outside `src/main`, `src/parse` and `src/wasm` (engine-json-at-the-boundary).",
+          "words": [
+            {
+              "id": "rules.value-outside",
+              "args": {
+                "entity": "crate:projections-engine",
+                "value": "src/pairing",
+                "field": "data.capabilityModules.jsonValue",
+                "listed": ["src/main", "src/parse", "src/wasm"],
+                "rule": "engine-json-at-the-boundary"
+              }
+            }
+          ],
           "evidence": {"entities": ["crate:projections-engine"], "relationships": []},
           "exception": "/rules/1/exceptions/0",
           "reason": "…"

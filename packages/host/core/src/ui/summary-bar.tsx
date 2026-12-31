@@ -1,6 +1,6 @@
 import {type CSSProperties, type ReactNode, type RefObject, useId, useRef} from 'react'
 import {Activity, Ellipsis, Sparkle} from 'lucide-react'
-import {presenceLabel, summaryDeltas, summaryDeltaWords, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
+import {presenceLabel, summaryDeltas, type SummaryDelta} from '@githubnext/projections-renderer-sdk/presentation'
 import {iconMaskStyle, type IconVariant} from '@githubnext/projections-renderer-sdk/protocol'
 import {ChangeMark, Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import {summaryFactIconVariant} from '../constants.js'
@@ -8,6 +8,8 @@ import type {ProjectionController} from '../projection.js'
 import {
   figureText,
   figuresSentence,
+  summaryDeltaCount,
+  summaryDeltaLabel,
   summaryDeltaTitle,
   summaryFactTitle,
   summaryFilterable,
@@ -205,7 +207,7 @@ function Fact({
             data-summary-delta={delta}
           >
             <DeltaCount delta={delta} count={figure[delta]} hidden />
-            <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
+            <span className="pj:sr-only">{summaryDeltaCount(delta, figure[delta], words)}</span>
           </span>
         ))}
     </li>
@@ -280,7 +282,7 @@ function Figure({
             still={
               <span className={cn(figureStill, 'pj:shrink-0 pj:px-0.5 pj:tabular-nums', deltaTone[delta])} data-summary-delta={delta}>
                 <DeltaCount delta={delta} count={figure[delta]} hidden />
-                <span className="pj:sr-only">{summaryDeltaWords(delta, figure[delta])}</span>
+                <span className="pj:sr-only">{summaryDeltaCount(delta, figure[delta], words)}</span>
               </span>
             }
           >
@@ -288,7 +290,7 @@ function Figure({
               type="button"
               className={cn(buttonClass(menu), 'pj:px-0.5 pj:tabular-nums', deltaTone[delta])}
               aria-pressed={pressed(delta)}
-              aria-label={`${figureText(figure, figure[delta], undefined, words)} ${delta}`}
+              aria-label={summaryDeltaLabel(figure, delta, words)}
               title={summaryDeltaTitle(figure, delta, pressed(delta), words)}
               data-summary-delta={delta}
               tabIndex={tab}
@@ -309,14 +311,17 @@ function Figure({
  */
 function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) {
   const words = useHostMessages()
-  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
+  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden, words) : undefined
   if (!short) return null
   return (
     // Narrower than its words, it cuts them with an ellipsis (the whole sentence is its tooltip), never the figures' "…".
     // It clips only across: `ph-cap` trims its box to the capitals and baseline, so hiding the overflow both ways (as
     // `truncate` does) would cut its descenders.
     <span data-summary-fixed="" data-scope-hidden="" className="pj:flex pj:min-w-0 pj:items-center pj:gap-1">
-      <span className="ph-cap pj:min-w-0 pj:overflow-x-clip pj:text-ellipsis pj:whitespace-nowrap" title={scopeHiddenText(p.scopeHidden)}>
+      <span
+        className="ph-cap pj:min-w-0 pj:overflow-x-clip pj:text-ellipsis pj:whitespace-nowrap"
+        title={scopeHiddenText(p.scopeHidden, words)}
+      >
         {short}
       </span>
       <Interactive>
@@ -334,14 +339,15 @@ function ScopeHiddenFigure({projection: p}: {projection: ProjectionController}) 
  * another scope shows, or when Changes hides nothing.
  */
 function ScopeHiddenSegment({projection: p, first}: {projection: ProjectionController; first: boolean}) {
-  const words = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden) : undefined
-  if (!words) return null
+  const words = useHostMessages()
+  const short = p.comparing && p.scope === 'changes' ? scopeHiddenShort(p.scopeHidden, words) : undefined
+  if (!short) return null
   return (
     // It may wrap its own words, when narrower than them, rather than be cut (`summaryBarLeast` reads it so).
     <li data-summary-figure="" data-summary-wraps="" data-scope-hidden="" className="ph-summary-figure pj:flex pj:min-w-0 pj:items-center">
       {!first && <Separator />}
       <span className="pj:inline-flex pj:min-h-5 pj:min-w-0 pj:items-center pj:px-1">
-        <span className="ph-cap">{words}</span>
+        <span className="ph-cap">{short}</span>
       </span>
     </li>
   )
@@ -422,7 +428,7 @@ function SummaryBarContent({
   const fitted = useSummaryFit(
     bar,
     figures.length,
-    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden) ?? '') : ''}`,
+    `${sentence}|${within}|${regenerated}|${rules}|${p.comparing}|${p.scope === 'changes' ? (scopeHiddenShort(p.scopeHidden, words) ?? '') : ''}`,
     room,
   )
   // A static medium (an image) can't open the "…" popover: its bar wraps, showing every figure.

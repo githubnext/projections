@@ -104,6 +104,8 @@ export async function run(compose: (options: Options) => Pipeline<Api> = default
     const context: ExtractorContext = {
       extractor: 'typescript-public-api',
       input: {...request.toJSON(), repository: {...repository, root: request.root}},
+      // The request as it came, repository-relative with its listing and scope, which a revision host reads through.
+      request: request.toJSON(),
       files: request.files(),
       toolchain: {checkout: realpathSync(request.checkout ?? request.root)},
     }

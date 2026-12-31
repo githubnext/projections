@@ -14,9 +14,9 @@ function isListStyle(value: unknown): value is Intl.ListFormatStyle {
   return value === 'long' || value === 'short' || value === 'narrow'
 }
 
-/** A list's pieces: each item as given (`element`), and the literal text between them. */
+/** A list's pieces: each item as given (`element`), or as code (`item=code`), and the literal text between them. */
 export interface ListPiece {
-  type: 'element' | 'literal'
+  type: 'element' | 'code' | 'literal'
   value: unknown
 }
 
@@ -64,6 +64,21 @@ function serialList(serial: unknown): boolean {
   return serial !== 'false' && serial !== false
 }
 
+/** `items` joined by `separator`, a literal of the message's own (a path's ` → `), not a language's list words. */
+function separatedPieces(items: readonly unknown[], separator: string): ListPiece[] {
+  return items.flatMap((item, index): ListPiece[] => {
+    const element: ListPiece = {type: 'element', value: item}
+    if (index === 0) return [element]
+    else return [{type: 'literal', value: separator}, element]
+  })
+}
+
+/** The literal `separator=` joins a list's items with, when the message gives one. */
+function separatorOf(options: Record<string, unknown>): string | undefined {
+  const separator = plainOf(options.separator)
+  return typeof separator === 'string' ? separator : undefined
+}
+
 /** `:kit:list`'s options for `Intl.ListFormat`, from the message's: its `type` and `style` where they are valid. */
 function listOptions(options: Record<string, unknown>): Intl.ListFormatOptions {
   const type = plainOf(options.type)
@@ -74,16 +89,22 @@ function listOptions(options: Record<string, unknown>): Intl.ListFormatOptions {
 /**
  * `:kit:list`: a list argument's items joined as the message's locale joins them (`Intl.ListFormat`, with its `type`,
  * `conjunction` by default, and `style`, `long` by default). `serial=false` drops English's serial comma
- * (`a, b and c`). An item may be any value, which keeps its place in the message's parts; `:kit:case` sets the case its
- * words start with.
+ * (`a, b and c`); `separator=|…|` joins them with that literal instead (a path's `| → |`); `item=code` says each text
+ * item as code, as `{#code}` markup says an argument. An item may be any value, which keeps its place in the message's
+ * parts; `:kit:case` sets the case its words start with.
  */
 export const list: MessageFunction<string> = (context, options, input) => {
   const given = plainOf(input)
   const locale = context.locales[0] ?? nounLocale
   const items: readonly unknown[] = Array.isArray(given) ? given : [given]
+  const separator = separatorOf(options)
   // The list reads each item's own text to choose its words (Spanish's `e` before `Italia`), then isolates its data.
-  const listed = listPieces(items.map(wordOf), locale, listOptions(options), serialList(plainOf(options.serial)))
-  const pieces = isolatedItems(listed, items, locale)
+  const listed =
+    separator === undefined
+      ? listPieces(items.map(wordOf), locale, listOptions(options), serialList(plainOf(options.serial)))
+      : separatedPieces(items, separator)
+  const isolated = isolatedItems(listed, items, locale)
+  const pieces = plainOf(options.item) === 'code' ? codeItems(isolated) : isolated
   const text = pieces.map(piece => textOf(piece.value)).join('')
   const dir = getLocaleDir(locale)
   const known = dir === 'auto' ? {} : {dir}
@@ -123,4 +144,9 @@ function isolatedItems(pieces: readonly ListPiece[], items: readonly unknown[], 
     index += 1
     return {...piece, value: wordText(item, piece.value, locale)}
   })
+}
+
+/** A list's text items as code (`item=code`): each said as `{#code}` markup says an argument; an element stays itself. */
+function codeItems(pieces: readonly ListPiece[]): ListPiece[] {
+  return pieces.map(piece => (piece.type === 'element' && typeof piece.value === 'string' ? {type: 'code', value: piece.value} : piece))
 }

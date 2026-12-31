@@ -141,6 +141,33 @@ fn node_toolchain() -> bool {
             .is_ok_and(|output| output.status.success())
 }
 
+/// Whether drizzle-schema's program is built and Node.js runs it.
+fn drizzle_program() -> bool {
+    extractors().join("drizzle-typescript/dist/helper/drizzle-schema.mjs").is_file()
+        && Command::new("node")
+            .arg("--version")
+            .output()
+            .ok()
+            .filter(|output| output.status.success())
+            .is_some_and(|output| drizzle_node(&String::from_utf8_lossy(&output.stdout)))
+}
+
+/// Whether `node --version` (`v22.12.0`) names a release Drizzle Kit runs on, as its program requires: 20.19 or newer,
+/// or 22.12 or newer from Node.js 21 on.
+fn drizzle_node(version: &str) -> bool {
+    let mut parts = version
+        .trim()
+        .trim_start_matches('v')
+        .split('.')
+        .map(|part| part.parse::<u32>().unwrap_or(0));
+    let (major, minor) = (parts.next().unwrap_or(0), parts.next().unwrap_or(0));
+    match major {
+        20 => minor >= 19,
+        22 => minor >= 12,
+        major => major > 22,
+    }
+}
+
 /// Each built-in extractor with inputs that need no toolchain beyond Node.js:
 /// pre-exported snapshots, imported tool output, or a shell command.
 fn cases(root: &Path) -> Vec<(&'static str, Value)> {
@@ -284,7 +311,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ),
         ("phoenix-routes", json!({"router": "phoenix/lib/storefront_web/router.ex"})),
         ("sql-schema", json!({"migrations": "sql/db/migrations"})),
-        ("drizzle-schema", json!({"out": "drizzle/migrations"})),
         ("openapi-spec", json!({"document": "openapi/openapi.yaml"})),
         ("graphql-schema", json!({"paths": ["graphql/schema/*.graphql"]})),
         ("renderer-scenarios", json!({"include": ["scenarios/**/scenarios.json"]})),
@@ -399,6 +425,13 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
             "typescript-public-api, effect-di and nestjs-routes are not compared: they need Node.js and the built Node helper (npm run build)"
         );
     }
+    if drizzle_program() {
+        cases.push(("drizzle-schema", json!({"out": "drizzle/migrations"})));
+    } else {
+        eprintln!(
+            "drizzle-schema is not compared: it needs Node.js 20.19 or newer (22.12 or newer on Node.js 22) and its built program (npm run build)"
+        );
+    }
     cases
 }
 
@@ -451,6 +484,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .copied()
         .filter(|id| cfg!(unix) || !["go-public-api", "go-request-flows", "command-output"].contains(id))
         .filter(|id| node_toolchain() || !["typescript-public-api", "effect-di", "nestjs-routes"].contains(id))
+        .filter(|id| drizzle_program() || *id != "drizzle-schema")
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| php() || !["php-public-api", "laravel-schema", "laravel-routes"].contains(id))
         .filter(|id| go() || *id != "go-orm-schema")

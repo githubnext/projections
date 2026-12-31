@@ -1,0 +1,78 @@
+{
+  "description": "Sample arguments for each message of the rules comparator's catalog (messages/en.json), with the English the comparator writes for them. The comparator's unit tests format each case with the Engine's formatter, and the renderer SDK's tests with `messageformat`, so the two can't drift.",
+  "cases": [
+    {"id": "rules.self-relation", "args": {"entity": "api", "rule": "acyclic"}, "english": "`api` relates to itself (acyclic)."},
+    {"id": "rules.cycle", "args": {"members": ["a", "b"], "rule": "acyclic"}, "english": "`a` and `b` form a cycle (acyclic)."},
+    {"id": "rules.cycle", "args": {"members": ["a", "b", "c"], "rule": "acyclic"}, "english": "`a`, `b` and `c` form a cycle (acyclic)."},
+    {
+      "id": "rules.relation-forbidden",
+      "args": {"source": "@demo/web", "target": "@demo/billing", "kind": "dependencies", "kinds": ["dependencies"], "rule": "web-skips-billing", "description": "The web app reaches billing only through the API."},
+      "english": "`@demo/web` depends on `@demo/billing` directly (web-skips-billing). The web app reaches billing only through the API."
+    },
+    {
+      "id": "rules.relation-forbidden",
+      "args": {"source": "a", "target": "b", "kind": "devDependencies", "kinds": ["devDependencies"], "rule": "r", "description": "Why."},
+      "english": "`a` depends on `b` directly in development (r). Why."
+    },
+    {
+      "id": "rules.relation-forbidden",
+      "args": {"source": "a", "target": "b", "kind": "dependencies", "kinds": ["dependencies", "devDependencies"], "rule": "r", "description": "Why."},
+      "english": "`a` depends on `b` directly (r). Why."
+    },
+    {
+      "id": "rules.relation-forbidden",
+      "args": {"source": "a", "target": "b", "kind": "writes", "kinds": ["writes"], "rule": "r", "description": "Why."},
+      "english": "`a` writes to `b` directly (r). Why."
+    },
+    {
+      "id": "rules.relation-forbidden",
+      "args": {"source": "a", "target": "b", "kind": "", "kinds": ["calls", "imports"], "rule": "r", "description": "Why."},
+      "english": "`a` is related to `b` directly by `calls` and `imports` (r). Why."
+    },
+    {
+      "id": "rules.relation-forbidden",
+      "args": {"source": "a", "target": "b", "kind": "wires", "kinds": ["wires"], "rule": "r", "description": "Why."},
+      "english": "`a` is related to `b` directly by `wires` (r). Why."
+    },
+    {
+      "id": "rules.reach-forbidden",
+      "args": {"source": "ui", "target": "db", "path": ["ui", "api", "db"], "rule": "ui-never-reaches-db", "description": "The UI never depends on the database layer, directly or not."},
+      "english": "`ui` reaches `db` through `ui` → `api` → `db` (ui-never-reaches-db). The UI never depends on the database layer, directly or not."
+    },
+    {
+      "id": "rules.relation-not-allowed",
+      "args": {"source": "a", "target": "b", "kind": "peerDependencies", "kinds": ["peerDependencies"], "rule": "r", "description": "Why."},
+      "english": "`a` depends on `b` as a peer, a form no `allow` entry of r permits. Why."
+    },
+    {
+      "id": "rules.relation-not-allowed",
+      "args": {"source": "a", "target": "b", "kind": "", "kinds": ["calls", "imports", "wires"], "rule": "r", "description": "Why."},
+      "english": "`a` is related to `b` by `calls`, `imports` and `wires`, a form no `allow` entry of r permits. Why."
+    },
+    {
+      "id": "rules.row-missing",
+      "args": {"entity": "@acme/example", "key": "data.path", "keyed": "true", "value": "packages/example", "table": "layers", "rule": "workspaces-depend-downward"},
+      "english": "`@acme/example` (`data.path` `packages/example`) has no `layers` row (workspaces-depend-downward)."
+    },
+    {
+      "id": "rules.row-missing",
+      "args": {"entity": "x", "key": "data.path", "keyed": "false", "table": "layers", "rule": "r"},
+      "english": "`x` (no `data.path`) has no `layers` row (r)."
+    },
+    {
+      "id": "rules.value-forbidden",
+      "args": {"entity": "api", "value": "net", "field": "data.capabilities", "listed": ["fs", "net"], "rule": "no-network"},
+      "english": "`api` has `net` in `data.capabilities`, one of `fs` and `net` (no-network)."
+    },
+    {
+      "id": "rules.value-outside",
+      "args": {"entity": "api", "value": "3", "field": "data.levels", "listed": ["1", "2", "true"], "rule": "r"},
+      "english": "`api` has `3` in `data.levels`, outside `1`, `2` and `true` (r)."
+    },
+    {
+      "id": "rules.values-differ",
+      "args": {"count": 3, "field": "data.version", "values": ["1.0", "2.0", "null"], "rule": "r"},
+      "english": "The selected entities hold 3 values of `data.version`: `1.0`, `2.0` and `null` (r)."
+    }
+  ]
+}

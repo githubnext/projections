@@ -53,7 +53,10 @@ export type EmbedderMessage =
         }
       | {
           colors?: never
-          /** @deprecated Its colors by design token names (`bgColor-default`, …): send `colors` instead. */
+          /**
+           * @deprecated Its colors by design token names (`bgColor-default`, …): send `colors` instead (deprecations:
+           * embedding-theme-tokens).
+           */
           tokens?: Record<string, string>
         }
     ))

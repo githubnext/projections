@@ -205,7 +205,7 @@ separate inspector to start.
   prints. It follows T3 Code's light or dark appearance by itself; don't ask
   the person which T3 Code theme they use.
 - **In your own app's browser pane** (a custom harness showing the page beside
-  you), when the page's default whites and greys don't match the app around it,
+  you), when the page's default whites and grays don't match the app around it,
   give it the app's colors: `projections view show --theme SEED` (inline JSON
   or a JSON file) puts a theme seed in the link it prints, as `?theme=`; over
   MCP, add `?theme=` with the seed's percent-encoded JSON to the URL yourself.
@@ -598,7 +598,7 @@ installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ, except that an extractor Node or
+labeled approximate when the lockfiles differ, except that an extractor Node or
 Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
 own packages when its JavaScript lockfile differs: with `--trust` and
 `--remote` (the install may download from the registry), the runner installs

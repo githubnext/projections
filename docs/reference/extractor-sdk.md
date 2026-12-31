@@ -572,6 +572,17 @@ pub const NO_GIT: &str = "-"
 `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which
 Windows may drop from an environment.
 
+### `programs::NO_SEARCH_PATH`
+
+```rust
+pub const NO_SEARCH_PATH: &str = _
+```
+
+The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is
+never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the
+child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the
+working directory out.
+
 ### `programs::UNSAFE_PATH`
 
 ```rust
@@ -893,7 +904,7 @@ pub fn label_parts(item: Value, parts: &[(LabelFormat, &str)]) -> Value
 
 Sets an item's label from runs of code and text (`labelParts`), and
 returns it: the label is the runs joined. Empty runs are dropped and
-neighbours in one format joined; a label of one format is declared whole
+neighbors in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
 ### `link_beneath`
@@ -1181,6 +1192,14 @@ The directories of the search path `path` a program started without trust may se
 one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of
 `excluded` can't be resolved.
 
+### `programs::or_no_search_path`
+
+```rust
+pub fn or_no_search_path(joined: String) -> String
+```
+
+`joined`, a search path for a child, or `NO_SEARCH_PATH` when it names no directory.
+
 ### `programs::path_of`
 
 ```rust
@@ -1214,6 +1233,17 @@ one whose Git directory is elsewhere (`git init --separate-git-dir`); the runner
 repository's checkout, wherever the command was run from (`-C`), so `here` is in it. Only when a `.git` is at or
 above `here`: a directory in no checkout (the user's home, say) holds no repository, and excluding it would pass
 over the machine's programs in it.
+
+### `programs::runs_as_written`
+
+```rust
+pub fn runs_as_written(program: &str, windows: bool) -> bool
+```
+
+Whether `program` runs as written rather than being found on a search path: a path with a directory
+(`has_directory`), or on `windows` one with a drive or a stream (`C:tool`, `tool.exe::$DATA`), which Windows reads
+as a path. The runner, the SDK's tool runner and `projections doctor` all ask this, so they agree on which names
+they look for.
 
 ### `programs::search`
 
@@ -2205,9 +2235,12 @@ programs that program runs by name, each found by the same rules (`confine`).
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. |
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
+| `NO_SEARCH_PATH` | `pub const NO_SEARCH_PATH: &str = _` | The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the working directory out. |
+| `or_no_search_path` | `pub fn or_no_search_path(joined: String) -> String` | `joined`, a search path for a child, or `NO_SEARCH_PATH` when it names no directory. |
 | `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
 | `repository_directories` | `pub fn repository_directories(cx: &Context) -> Vec<PathBuf>` | The directories holding the examined repository, canonical: its root and the working checkout, where there are any on disk, and, for a commit read from Git objects, its Git directory and every checkout of it; and the checkout this process runs in (`repository_directories_from`). A program a built-in starts without trust, or one that program runs by name (`super::confine`), is never found inside them. |
 | `repository_directories_from` | `pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<PathBuf>` | `repository_directories`, for a process running in `here`: with the checkout `here` is in, as Git finds it (`super::enclosing_checkout`), as the SDK finds its own Git. A commit read from Git objects may not name it, such as one whose Git directory is elsewhere (`git init --separate-git-dir`); the runner starts an extractor in the repository's checkout, wherever the command was run from (`-C`), so `here` is in it. Only when a `.git` is at or above `here`: a directory in no checkout (the user's home, say) holds no repository, and excluding it would pass over the machine's programs in it. |
+| `runs_as_written` | `pub fn runs_as_written(program: &str, windows: bool) -> bool` | Whether `program` runs as written rather than being found on a search path: a path with a directory (`has_directory`), or on `windows` one with a drive or a stream (`C:tool`, `tool.exe::$DATA`), which Windows reads as a path. The runner, the SDK's tool runner and `projections doctor` all ask this, so they agree on which names they look for. |
 | `search` | `pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf>` | The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of `WINDOWS_EXTENSIONS` in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and when one of `excluded` can't be resolved, nothing is found. |
 | `UNSAFE_PATH` | `pub const UNSAFE_PATH: &str = "A program the built-in's program runs by name isn't safe to run from PATH: remove what the error names from PATH"` | What a run fails with when a program its program runs by name would be another file than the one found. |
 | `WINDOWS_EXTENSIONS` | `pub const WINDOWS_EXTENSIONS: [&str; 4] = _` | The extensions a bare name is found with on Windows, in the order they're tried: `PATHEXT`'s usual order, pinned so the inherited `PATHEXT` doesn't change which file runs. Batch files (`.bat`, `.cmd`), such as `elixir.bat` and `npm.cmd`, run through Rust's own spawning, which escapes each argument for `cmd.exe`. |
@@ -2514,6 +2547,7 @@ same whoever starts it.
 | `exists` | `pub fn exists(&self, relative: &str) -> Result<bool>` | Whether `relative` is a file or directory of the examined revision: one of its files, or a directory some file is inside. A path Git ignores in a checkout isn't part of the revision. |
 | `extractor` | `pub fn extractor(&self) -> &str` | The name of the extractor this process runs. |
 | `files` | `pub fn files(&self) -> Result<&[String]>` | The project's files, as project-relative POSIX paths in byte order: the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), with the build outputs the definition declares; only those in the scope when one is declared. The runner lists them before any prepare step runs (`repository.files`), so they are the same in every workspace mode, and installed dependencies and generated files are never among them, though they stay on disk to read by path. Files outside the project aren't listed, but a scope that includes them lets them be read with `..` paths. |
+| `files_given` | `pub fn files_given(&self) -> bool` | Whether the revision's files were given (`Context::with_files`) rather than listed by this context: a bridge that hands the request to a program of its own passes a given list on, so the program reads the same files. |
 | `finish` | `pub fn finish(&self, extraction: Value) -> Result<Value>` | `extraction` with the missing inputs recorded during the run (`Context::missing_inputs`: the subject's anchors only when none of them exists, or when it reports `presence` as `absent` itself) added to its `missingInputs` (their union with those it gives, in byte order, as the TypeScript, Python, Go and .NET helpers add them), and, when the extractor checked its subject's anchors (`Context::subject_exists`) and doesn't report `presence` itself, its `presence`: `absent` when none exists, else `present`. A `missingInputs` that isn't an array of strings is left as given, for the runner to report. Fails when none exists but the extractor returned items: an absent subject has none. It is the extraction's writer: each number past JavaScript's safe-integer range in its free-form data, and each integer `crate::numbers::parse` kept, becomes an exact number, `{"exactNumber": "9223372036854775807"}`, and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the extractions contract). `crate::serve` applies it to what an extractor returns, and `crate::testing::extract` to what a test extracts. |
 | `generations` | `pub fn generations(&self) -> Generations` | The generation store's snapshot the runner handed this run (`request.generations.file`), or an empty one: the first run, `--regenerate`, or an unreadable file. Reuse a value for an equal basis with `crate::Generations::generate`. |
 | `granted` | `pub fn granted(&self) -> Result<Vec<String>>` | The names the definition grants through `execution.environment`. |
@@ -2586,7 +2620,7 @@ constraints of one kind on one table apart: a database name, or the columns (`st
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `kind` | `pub kind: &'a str` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labelled `label`. |
+| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labeled `label`. |
 | `primary_key` | `pub fn primary_key(columns: &'a [String]) -> Self` | The primary key on `columns`, in order: `primary-key (<columns>)`, told apart by its columns. |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same constraint, with `data` added to what its data holds. |
 
@@ -2601,7 +2635,7 @@ added twice: the first one stays, and the call that would add it returns `None`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labelled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
+| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labeled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
 | `constraint` | `pub fn constraint(&mut self, table: &dyn Table, constraint: Constraint<'_>, origin: Origin<'_>) -> Option<String>` | Adds `constraint` on `table`, the table's `contains` link to it and its `constrains` link to each of its columns the table has; its ID when it's added. |
 | `entity` | `pub fn entity(&mut self, kind: &str, id: String, label: &str, data: Value, origin: Origin<'_>) -> Option<String>` | Adds an entity of `kind` with `id`, `label` and `data`, unless an item has its ID; its ID when it's added. |
 | `finish` | `pub fn finish(self) -> (Vec<Value>, Vec<Value>)` | The entities and relationships, in the order they were added. |
@@ -2626,7 +2660,7 @@ the table it names isn't in the extraction: the constraint is still drawn, linke
 | `data` | `pub data: Map<String, Value>` | What its data holds besides its `table`, `type`, `columns`, `target` and `references`. |
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labelled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
+| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labeled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
 | `references` | `pub references: &'a [String]` |  |
 | `target` | `pub target: Option<&'a dyn Table>` |  |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same foreign key, with `data` added to what its data holds. |
@@ -3312,7 +3346,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `correspondence` | `pub correspondence: Option<BTreeMap<String, Vec<String>>>` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `entities` | `pub entities: Vec<Entity>` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. |
 | `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
-| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
+| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `presentation` | `pub presentation: Option<Vec<Presentation>>` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |

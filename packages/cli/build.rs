@@ -181,7 +181,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/ruby-extractors/rails/lib",
             "../extractors/sdk-ruby/rails/lib",
-            "The Rails built-ins' library (rails-schema's)",
+            "The Rails built-ins' library (rails-schema's and rails-routes')",
         ),
         // Interim, until the Elixir extractors publish to hex.pm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md):
         // their sources, which the machine's Elixir compiles in memory to run a program.
@@ -264,6 +264,12 @@ fn helpers(destination: &Path) -> String {
             "helpers/node/extractor.mjs",
             "../extractors/typescript-support/dist/extractor.mjs",
             "The TypeScript helper (npm run build --workspace @githubnext/projections-typescript-support)",
+        ),
+        (
+            "helpers/node/drizzle-schema.mjs",
+            "../extractors/drizzle-typescript/dist/helper/drizzle-schema.mjs",
+            // Interim, until @githubnext/projections-drizzle publishes to npm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+            "The drizzle-schema built-in's Node program (npm run build --workspace @githubnext/projections-drizzle)",
         ),
     ] {
         let source = Path::new(source);

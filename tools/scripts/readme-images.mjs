@@ -297,7 +297,7 @@ function ffmpeg(...args) {
 /**
  * An animated PNG of the comparison as the viewer plays it at 1× speed, looping back and forth: `--frames` records it
  * from the host's own playback timeline (the renderer's steps in each direction, its pace and the holds), each hold one
- * frame with its duration. APNG rather than GIF: it keeps full colour and alpha, so the card's rounded corners stay
+ * frame with its duration. APNG rather than GIF: it keeps full color and alpha, so the card's rounded corners stay
  * transparent on every GitHub theme (GIF can only matte them onto one theme's background).
  */
 async function animate(document, file, theme, item, scratch) {

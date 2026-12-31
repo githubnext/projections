@@ -1427,7 +1427,7 @@
               "type": "string"
             },
             "entity": {
-              "description": "Open the image on one item, by its ID, centred with what it connects to",
+              "description": "Open the image on one item, by its ID, centered with what it connects to",
               "type": "string"
             },
             "fit": {

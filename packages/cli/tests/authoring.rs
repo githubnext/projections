@@ -5236,7 +5236,7 @@ fn adopt_skips_the_rest_of_a_candidate_that_fails_the_same_way_three_times_runni
         .to_owned();
 
     for _ in 0..2 {
-        let adopted = fail_printing(cli(root, &["adopt", &id, "--dry-run"]));
+        let adopted = fail_printing(cli(root, &["adopt", &id, "--dry-run", "--trust"]));
         assert!(
             adopted.contains(&format!(
                 "{id} failed the same way on 3 consecutive revisions, so the sweep skipped its other "
@@ -5286,7 +5286,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{api}"
     );
 
-    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "--trust"]))).unwrap();
     let row = swept["projections"]
         .as_array()
         .unwrap()
@@ -5304,7 +5304,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
 
     // Adopting it tries it, as -p does; every extraction fails, so it isn't adopted, and adopt says whose extractions
     // those were (its own: the sweep made none) and what explore reported it needs.
-    let adopted = fail_printing(cli(root, &["adopt", id, "--dry-run"]));
+    let adopted = fail_printing(cli(root, &["adopt", id, "--dry-run", "--trust"]));
     assert!(
         !adopted.contains("swept again")
             && adopted.contains(&format!("{id} isn't adopted: every extraction of it adopt just made failed"))
@@ -5313,7 +5313,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{adopted}"
     );
     // Adopting again without bookmarks sweeps nothing: it says those extractions were when it was last swept.
-    let again = fail_printing(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0"]));
+    let again = fail_printing(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0", "--trust"]));
     assert!(
         again.contains(&format!("{id} isn't adopted: every extraction of it failed when it was last swept"))
             && again.contains("explore reported it needs"),
@@ -5321,7 +5321,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
     );
 
     // Its extraction fails without TypeScript, so the sweep reports it as one that failed.
-    let named = cli(root, &["explore", "--sweep", "--json", "-p", id]);
+    let named = cli(root, &["explore", "--sweep", "--json", "-p", id, "--trust"]);
     let named: Value = serde_json::from_slice(&named.stdout).unwrap();
     assert!(
         named["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
@@ -5516,7 +5516,7 @@ fn adopt_skips_a_candidate_with_an_unmet_need_and_adopts_the_others() {
 fn adopt_skips_a_candidate_whose_every_extraction_failed_and_exits_with_status_1() {
     let (repo, _, api) = repository_with_unadoptable_candidates();
     let root = repo.path();
-    let text = fail_printing(cli(root, &["adopt", "prisma-schema", &api, "--dry-run"]));
+    let text = fail_printing(cli(root, &["adopt", "prisma-schema", &api, "--dry-run", "--trust"]));
     assert!(
         text.contains("Would create .github/projections/prisma-schema/projection.json"),
         "{text}"
@@ -5539,7 +5539,7 @@ fn adopt_skips_a_candidate_whose_every_extraction_failed_and_exits_with_status_1
 fn adopts_json_reports_what_it_adopted_and_what_it_left_out() {
     let (repo, sql, api) = repository_with_unadoptable_candidates();
     let root = repo.path();
-    let output = cli(root, &["adopt", &sql, "prisma-schema", &api, "--json"]);
+    let output = cli(root, &["adopt", &sql, "prisma-schema", &api, "--json", "--trust"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     let adopted: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{stderr}"));

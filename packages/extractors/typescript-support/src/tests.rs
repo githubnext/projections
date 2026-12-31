@@ -174,6 +174,69 @@ fn a_git_the_checkout_holds_at_the_project_root_never_runs_without_trust() {
     assert!(!marker.exists(), "the checkout's git ran");
 }
 
+/// A built-in whose helper loads the checkout's installed packages is refused without trust before Node starts: here the
+/// checkout's `typescript` package writes a marker when it loads.
+#[test]
+fn a_built_in_that_loads_the_checkout_s_packages_never_starts_node_without_trust() {
+    let helper = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
+    let node = machine_node().is_some();
+    if !helper.is_file() || !node {
+        projections_extractor_sdk::testing::skip_without(
+            "node",
+            &format!("the helper isn't built ({}) or Node.js isn't on PATH", helper.display()),
+        );
+        return;
+    }
+    for id in LOADS_INSTALLED_PACKAGES {
+        let scratch = tempfile::tempdir().unwrap();
+        let checkout = scratch.path().canonicalize().unwrap();
+        let marker = checkout.join("loaded");
+        for (file, text) in [
+            (
+                "package.json",
+                r#"{"name": "app", "devDependencies": {"typescript": "5.4.0"}}"#.to_owned(),
+            ),
+            (
+                "tsconfig.json",
+                r#"{"compilerOptions": {"strict": true}, "files": ["index.ts"]}"#.to_owned(),
+            ),
+            ("index.ts", "export const answer = 42\n".to_owned()),
+            ("src/main.ts", "export const main = 1\n".to_owned()),
+            (
+                "node_modules/typescript/package.json",
+                r#"{"name": "typescript", "version": "5.4.0", "main": "index.js"}"#.to_owned(),
+            ),
+            (
+                "node_modules/typescript/index.js",
+                format!(
+                    "require('node:fs').writeFileSync({}, '')\n",
+                    serde_json::to_string(&marker).unwrap()
+                ),
+            ),
+        ] {
+            std::fs::create_dir_all(checkout.join(file).parent().unwrap()).unwrap();
+            std::fs::write(checkout.join(file), text).unwrap();
+        }
+        for args in [&["init", "-q"][..], &["add", "--all"]] {
+            let output = std::process::Command::new("git")
+                .args(args)
+                .current_dir(&checkout)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        }
+        let definition = json!({"id": "fixture", "extractor": id, "inputs": {"tsconfig": "tsconfig.json"}});
+        let mut request = projections_extractor_sdk::testing::request(&checkout, definition, false);
+        request["repository"]["mode"] = json!("in-place");
+        let cx = Context::new(id, request)
+            .unwrap()
+            .with_environment(projections_extractor_sdk::testing::tool_environment());
+        let error = node_helper(&cx).unwrap_err();
+        assert!(format!("{error:#}").contains("--trust"), "{id}: {error:#}");
+        assert!(!marker.exists(), "{id} loaded the checkout's typescript package");
+    }
+}
+
 #[test]
 fn the_heap_grows_with_the_machine_up_to_a_bound() {
     assert_eq!(super::heap_mib(None), None);
@@ -454,4 +517,28 @@ fn with_no_git_found_the_helper_refuses_to_list_a_checkout_rather_than_run_one_b
         "{said}"
     );
     assert!(!marker.exists(), "the checkout's git ran");
+}
+
+#[test]
+fn a_built_in_s_program_without_node_names_the_releases_it_runs_on() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    let empty = root.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let definition = json!({"id": "database", "extractor": "drizzle-schema", "inputs": {}});
+    let request = projections_extractor_sdk::testing::request(&root, definition, false);
+    let mut environment = projections_extractor_sdk::testing::tool_environment();
+    environment.insert("PATH".to_owned(), empty.to_string_lossy().into_owned());
+    let cx = Context::new("drizzle-schema", request).unwrap().with_environment(environment);
+    // Any file stands in for the program: Node isn't found before it would run.
+    let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let requires = "Node.js 20.19 or newer (22.12 or newer on Node.js 22)";
+    let error = format!(
+        "{:#}",
+        node_program(&cx, "helpers/node/stand-in.mjs", program, "build it", requires).unwrap_err()
+    );
+    assert!(
+        error.contains("Node.js isn't on PATH: install Node.js 20.19 or newer (22.12 or newer on Node.js 22)"),
+        "{error}"
+    );
 }

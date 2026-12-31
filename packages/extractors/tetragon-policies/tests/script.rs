@@ -370,3 +370,47 @@ fn the_readme_s_script_runs() {
     let (extraction, _) = scripted(block);
     extraction.unwrap();
 }
+
+#[test]
+fn a_probe_removed_before_its_policy_takes_its_selectors_with_it() {
+    // The built-in's: the policy's probes, and each probe's selectors.
+    let (built_in, _) = run_on(true, |cx| extract(cx, defaults));
+    let built_in = built_in.unwrap();
+    let edges = |kind: &str, from: &str| -> Vec<String> {
+        items(&built_in, "relationships", kind)
+            .into_iter()
+            .filter(|r| r["from"] == from)
+            .map(|r| r["to"].as_str().unwrap().to_owned())
+            .collect()
+    };
+    let probe = edges("declares", PROTECT_CREDENTIALS).into_iter().next().expect("a probe");
+    let selectors = edges("filters", &probe);
+    assert!(!selectors.is_empty(), "{probe} filters by no selector");
+    // One stage removes the probe, a later one the policy.
+    let source = format!(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/probe", probe))
+    return pipeline.after("acme/probe", stage("acme/policy", policy))
+
+def probe(context):
+    context.remove("{probe}")
+
+def policy(context):
+    context.remove("{PROTECT_CREDENTIALS}")
+"#
+    );
+    let (extraction, _) = scripted(&source);
+    let extraction = extraction.unwrap();
+    let ids: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["id"].as_str())
+        .collect();
+    for selector in &selectors {
+        assert!(!ids.contains(&selector.as_str()), "{selector} outlived its probe");
+    }
+}

@@ -31,6 +31,10 @@ public final class GoldenTest {
     private static final Map<String, String> JAVA_SUMMARY =
             Map.of("shop-outside", "The stage `jpa-schema/files` failed with java.lang.IllegalArgumentException");
 
+    /** The words of the summary {@link #JAVA_SUMMARY} gives, the SDKs' messages that say it. */
+    private static final String JAVA_WORDS = "[{\"id\":\"sdk.composition-stage-failed-with-type\",\"args\":"
+            + "{\"stage\":\"`jpa-schema/files`\",\"type\":\"java.lang.IllegalArgumentException\"}}]";
+
     @Test
     void everyCaseWritesWhatTheRustBuiltInWrote() {
         String refused = Fixtures.readsRefused();
@@ -79,6 +83,7 @@ public final class GoldenTest {
         if (summary != null) {
             assertEqual("The extractor failed", golden.object("failure").string("summary"));
             golden.object("failure").put("summary", JsonString.of(summary));
+            golden.object("failure").put("words", Json.parse(JAVA_WORDS));
         }
         for (String items : List.of("entities", "relationships")) {
             JsonArray listed = golden.array(items);

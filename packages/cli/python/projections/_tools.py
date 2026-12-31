@@ -12,6 +12,15 @@ import threading
 from collections import namedtuple
 
 from ._contract import DEFAULT_STDOUT, MAX_STDERR, MAX_STDOUT
+from ._words import (
+    TOOL_EXITED,
+    TOOL_NOT_STARTED,
+    TOOL_OUTPUT_TOO_LARGE,
+    TOOL_STDOUT_NOT_UTF8,
+    TOOL_STOPPED,
+    _message,
+    _stopped_args,
+)
 
 # What precedes the kept end of a longer output.
 _OMITTED = "[earlier output omitted]\n"
@@ -25,6 +34,8 @@ _BATCH_SYNTAX = frozenset('"%&|<>^!\r\n')
 # A kibibyte and a mebibyte, for sizes said to people.
 _KIBIBYTE = 1024
 _MEBIBYTE = 1024 * 1024
+# The setting of a run that bounds its stdout below the extraction's limit, as this SDK names it.
+_SETTING = "max_stdout"
 
 ToolOutput = namedtuple("ToolOutput", ["stdout", "stderr"])
 ToolOutput.__doc__ = """What a tool wrote, when it ran to a usable result: its `stdout`, as UTF-8, and the end of its
@@ -138,13 +149,20 @@ _STANDARD_SIGNALS = {
 }
 
 
-def _stopped_by(number):
-    """What stopped a process, said after `was stopped by`: the signal `number`'s name when the platform knows it
-    (`SIGKILL`), else its POSIX-standard name, else `signal` and its number."""
+def _signal_name(number):
+    """The signal `number`'s name when the platform knows it (`SIGKILL`), else its POSIX-standard name; `None` when it
+    has neither."""
     try:
         return signal.Signals(number).name
     except ValueError:
-        return _STANDARD_SIGNALS.get(number, f"signal {number}")
+        return _STANDARD_SIGNALS.get(number)
+
+
+def _stopped_by(number):
+    """What stopped a process, said after `was stopped by`: the signal `number`'s name (`_signal_name`), else `signal`
+    and its number."""
+    name = _signal_name(number)
+    return f"signal {number}" if name is None else name
 
 
 def _size(count):
@@ -179,6 +197,8 @@ class ToolNotStartedError(ToolError):
 
     def __init__(self, tool, purpose=None):
         super().__init__(f"Could not start {tool}", tool, f"Could not start {tool}", purpose)
+        # What a failure's summary says of it, as the SDKs' message.
+        self._worded = _message(TOOL_NOT_STARTED, tool=tool)
 
 
 class ToolFailedError(ToolError):
@@ -188,10 +208,13 @@ class ToolFailedError(ToolError):
     def __init__(self, tool, returncode, stdout, stderr, purpose=None):
         if returncode < 0:
             words = f"{tool} was stopped by {_stopped_by(-returncode)}"
+            worded = _message(TOOL_STOPPED, tool=tool, **_stopped_args(_signal_name(-returncode), -returncode))
         else:
             words = f"{tool} exited with exit code {returncode}"
+            worded = _message(TOOL_EXITED, tool=tool, code=returncode)
         said = _said(stdout, stderr)
         super().__init__(f"{words}: {said}" if said else words, tool, words, purpose)
+        self._worded = worded
         self.returncode = returncode
         self.stdout = stdout
         self.stderr = stderr
@@ -229,6 +252,18 @@ def _over_words(tool, limit, written, extraction_limit):
     )
 
 
+def _over_message(tool, limit, written, extraction_limit):
+    """What `_over_words` says, as the SDKs' message: which limit `tool` wrote past (`over`), and which setting raises
+    it."""
+    args = {"tool": tool, "setting": _SETTING, "most": MAX_STDOUT}
+    if written is None:
+        return _message(TOOL_OUTPUT_TOO_LARGE, **args, over="most")
+    if extraction_limit is None:
+        return _message(TOOL_OUTPUT_TOO_LARGE, **args, over="extraction", written=written, limit=limit)
+    over = "command" if written <= extraction_limit else "command-and-extraction"
+    return _message(TOOL_OUTPUT_TOO_LARGE, **args, over=over, written=written, limit=limit, extraction=extraction_limit)
+
+
 class ToolOutputTooLargeError(ToolError):
     """A tool that wrote more to stdout than the extraction may read, or than its run allowed (`max_stdout`): its message
     says which setting (the run's `max_stdout` or the definition's `execution.maxOutputBytes`) raises the `limit`, or
@@ -238,6 +273,7 @@ class ToolOutputTooLargeError(ToolError):
     def __init__(self, tool, limit, written, purpose=None, extraction_limit=None):
         words = _over_words(tool, limit, written, extraction_limit)
         super().__init__(words, tool, words, purpose)
+        self._worded = _over_message(tool, limit, written, extraction_limit)
         self.limit = limit
         self.written = written
         self.extraction_limit = extraction_limit
@@ -356,4 +392,6 @@ def _run_tool(tool, arguments, cwd, stdin, environment, limit, purpose, extracti
     try:
         return ToolOutput(output.decode("utf-8"), stderr)
     except UnicodeDecodeError as error:
-        raise ToolError("Extractor tool stdout is not UTF-8", tool, "Extractor tool stdout is not UTF-8", purpose) from error
+        unreadable = ToolError("Extractor tool stdout is not UTF-8", tool, "Extractor tool stdout is not UTF-8", purpose)
+        unreadable._worded = _message(TOOL_STDOUT_NOT_UTF8)
+        raise unreadable from error

@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import projections  # noqa: E402
 from projections import Request, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError  # noqa: E402
 from projections import _report  # noqa: E402
+from projections._contract import MAX_STDOUT  # noqa: E402
 from projections._tools import _check_batch_arguments, _tail  # noqa: E402
 
 
@@ -40,6 +41,16 @@ def summary(error, summaries="sdk"):
     _report._SUMMARIES[0] = summaries
     try:
         return _report._failure_summary(error)
+    finally:
+        _report._SUMMARIES[0] = chosen
+
+
+def words(error, summaries="sdk"):
+    """`error`'s failure summary's words, the SDKs' messages, as `summaries` share it."""
+    chosen = _report._SUMMARIES[0]
+    _report._SUMMARIES[0] = summaries
+    try:
+        return _report._failure_said(error)[1]
     finally:
         _report._SUMMARIES[0] = chosen
 
@@ -182,6 +193,54 @@ class ToolTest(unittest.TestCase):
         self.assertEqual(shared, f"Fetching the packages failed: Cannot fetch the packages: {ended}")
         for blank in (None, "", " \n\t "):
             self.assertEqual(summary(failing(blank)), ended)
+
+    def test_a_failed_tools_words_are_its_purpose_then_how_it_ended_as_the_sdks_messages(self):
+        error = self.failed(request_for(self.root), *python("import sys; sys.exit(3)"), purpose=" Fetching\n the packages ")
+        self.assertEqual(
+            words(caused("Cannot fetch s3cr3t", error)),
+            [
+                {"id": "sdk.purpose-failed", "args": {"purpose": "Fetching the packages"}},
+                {"id": "sdk.tool-exited", "args": {"tool": sys.executable, "code": 3}},
+            ],
+        )
+        # Messages the extractor chose to share are its own words.
+        self.assertIsNone(words(caused("Cannot fetch", error), "messages"))
+        missing = os.path.join(self.root, "no-such-tool")
+        unstarted = self.failed(request_for(self.root), missing)
+        self.assertEqual(words(unstarted), [{"id": "sdk.tool-not-started", "args": {"tool": missing}}])
+        over = self.failed(
+            request_for(self.root, {"maxOutputBytes": 2000}), *python("print('x' * 1499)"), max_stdout=1000
+        )
+        self.assertEqual(
+            words(over),
+            [
+                {
+                    "id": "sdk.tool-output-too-large",
+                    "args": {
+                        "tool": sys.executable,
+                        "setting": "max_stdout",
+                        "most": MAX_STDOUT,
+                        "over": "command",
+                        "written": 1500,
+                        "limit": 1000,
+                        "extraction": 2000,
+                    },
+                }
+            ],
+        )
+        # A `ToolError` the SDK's runner didn't raise says its author's words, which have no message of ours.
+        self.assertIsNone(words(projections.ToolError("It broke", "make", "make broke")))
+
+    @unittest.skipIf(os.name == "nt", "a POSIX signal")
+    def test_a_tool_a_signal_stopped_says_which_as_the_sdks_message(self):
+        error = self.failed(request_for(self.root), *python("import os, signal; os.kill(os.getpid(), signal.SIGKILL)"))
+        self.assertEqual(
+            words(error), [{"id": "sdk.tool-stopped", "args": {"tool": sys.executable, "by": "name", "signal": "SIGKILL"}}]
+        )
+        self.assertEqual(
+            words(ToolFailedError("make", -200, "", "")),
+            [{"id": "sdk.tool-stopped", "args": {"tool": "make", "by": "number", "signal": 200}}],
+        )
 
     def test_a_tool_gets_the_base_environment_the_granted_variables_and_its_own_alone(self):
         os.environ["PROJECTIONS_TEST_GRANTED"] = "granted"

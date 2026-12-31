@@ -100,6 +100,7 @@ const FILES: &[crate::cache::Entry] = &[
     ),
     ("bundled/projections/_tokens.py", include_bytes!("../python/projections/_tokens.py")),
     ("bundled/projections/_tools.py", include_bytes!("../python/projections/_tools.py")),
+    ("bundled/projections/_words.py", include_bytes!("../python/projections/_words.py")),
     ("bundled/projections/schema.py", include_bytes!("../python/projections/schema.py")),
     (
         "bundled/projections/_token_weights.py",

@@ -79,9 +79,11 @@ pub fn search_path(programs: &[&str], path: Option<&str>, repositories: &[PathBu
 /// them, so `elixir.bat` and `erl.exe` run the files found.
 pub const WINDOWS_EXTENSIONS: [&str; 4] = [".COM", ".EXE", ".BAT", ".CMD"];
 
-/// The names `program` is found by: on Windows, with each of [`WINDOWS_EXTENSIONS`], in order; elsewhere, its own.
+/// The names `program` is found by: on Windows, a bare name with each of [`WINDOWS_EXTENSIONS`], in order, as `cmd.exe`
+/// finds one (`reg`), and a name with an extension as it is (`erl.exe`, which `elixir.bat` runs by that name); elsewhere,
+/// its own.
 fn names(program: &str, windows: bool) -> Vec<String> {
-    if windows {
+    if windows && programs::is_bare(program) {
         WINDOWS_EXTENSIONS
             .iter()
             .map(|extension| format!("{program}{}", extension.to_lowercase()))
@@ -118,12 +120,13 @@ fn runnable(file: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    use super::super::ERL;
     use super::*;
     use std::fs;
 
     /// A script named for `program` in `directory` that may run.
     fn script(directory: &Path, program: &str) -> PathBuf {
-        let file = directory.join(if cfg!(windows) {
+        let file = directory.join(if cfg!(windows) && programs::is_bare(program) {
             format!("{program}.bat")
         } else {
             program.to_owned()
@@ -228,6 +231,8 @@ mod tests {
     fn on_windows_a_program_is_found_with_each_extension_in_the_order_windows_tries_them() {
         assert_eq!(names("erl", true), ["erl.com", "erl.exe", "erl.bat", "erl.cmd"]);
         assert_eq!(names("erl", false), ["erl"]);
+        // A name with an extension is looked up as it is, as `cmd.exe` runs `erl.exe` for `elixir.bat`.
+        assert_eq!(names("erl.exe", true), ["erl.exe"]);
         // The order the program's own lookup tries is the one its launcher and programs were found by.
         let found: Vec<String> = programs::WINDOWS_EXTENSIONS
             .iter()
@@ -289,7 +294,7 @@ mod tests {
         git(&main, &["worktree".as_ref(), "add".as_ref(), "-q".as_ref(), linked.as_os_str()]);
         for directory in [main.join("bin"), linked.join("bin"), tools.clone()] {
             fs::create_dir_all(&directory).unwrap();
-            script(&directory, "erl");
+            script(&directory, ERL);
         }
         script(&main.join("bin"), "elixir");
         script(&linked.join("bin"), "elixir");
@@ -304,7 +309,7 @@ mod tests {
         let path = std::env::join_paths([linked.join("bin"), tools.clone()]).unwrap();
         let examined = [main.canonicalize().unwrap()];
         assert_eq!(resolve("elixir", path.to_str(), &examined).unwrap(), machine);
-        let searched = search_path(&["erl"], path.to_str(), &examined).unwrap();
+        let searched = search_path(&[ERL], path.to_str(), &examined).unwrap();
         assert_eq!(searched, tools.to_string_lossy());
     }
 
@@ -315,7 +320,23 @@ mod tests {
         let path = std::env::join_paths([main.join("bin"), tools.clone()]).unwrap();
         let examined = [linked.canonicalize().unwrap()];
         assert_eq!(resolve("elixir", path.to_str(), &examined).unwrap(), machine);
-        let searched = search_path(&["erl"], path.to_str(), &examined).unwrap();
+        let searched = search_path(&[ERL], path.to_str(), &examined).unwrap();
+        assert_eq!(searched, tools.to_string_lossy());
+    }
+
+    // `elixir.bat` runs `erl.exe` by that name: an `erl.com` before it in the same directory, which `PATHEXT` would find
+    // first for `erl`, is neither what is approved nor what the check takes for what runs.
+    #[cfg(windows)]
+    #[test]
+    fn on_windows_erl_is_checked_as_the_erl_exe_elixir_runs() {
+        let scratch = tempfile::tempdir().unwrap();
+        let tools = projections_extractor_sdk::canonical(scratch.path()).unwrap().join("tools");
+        fs::create_dir_all(&tools).unwrap();
+        fs::write(tools.join("erl.com"), "").unwrap();
+        fs::write(tools.join("erl.exe"), "").unwrap();
+        let path = std::env::join_paths([tools.clone()]).unwrap();
+        assert_eq!(resolve(ERL, path.to_str(), &[]).unwrap(), tools.join("erl.exe"));
+        let searched = search_path(&[ERL], path.to_str(), &[]).unwrap();
         assert_eq!(searched, tools.to_string_lossy());
     }
 }

@@ -48,12 +48,14 @@ and checked against its schema and `validate`.
 ### Requirements
 
 - Elixir 1.16 or newer on Erlang/OTP 25 or newer, `elixir` on `PATH`, in an
-  absolute directory outside the examined repository. It, and each program it
-  runs by name, is found as the runner finds a program it starts without
-  `--trust` ([program search](../../../docs/runner/program-search.md)): one in a
-  relative `PATH` directory, or that the repository or another checkout of it
-  (its main checkout, a linked worktree) holds or links to, is passed over,
-  since the repository controls what it runs. Nothing is installed.
+  absolute directory outside the examined repository. `elixir`, and the programs
+  the program's `PATH` holds (`erl`, `git`, `dirname`, `basename` and
+  `readlink`; on Windows `erl.exe`, `git`, `reg` and `findstr`), are found as
+  the runner finds a program it starts without `--trust`
+  ([program search](../../../docs/runner/program-search.md)): one in a relative
+  `PATH` directory, or that the repository or another checkout of it (its main
+  checkout, a linked worktree) holds or links to, is passed over. Nothing is
+  installed.
 - Nothing else. A distribution of Projections ships the SDK's sources, the
   programs and the libraries' sources (`helpers/elixir-extractors`); a source
   checkout runs them from `packages/extractors/sdk-elixir`.

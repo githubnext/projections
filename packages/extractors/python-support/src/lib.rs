@@ -250,7 +250,7 @@ pub fn machine_path(cx: &Context) -> Result<(String, String)> {
     let kept = std::env::join_paths(kept)
         .map(|kept| kept.to_string_lossy().into_owned())
         .unwrap_or_default();
-    Ok(("PATH".to_owned(), kept))
+    Ok(("PATH".to_owned(), programs::or_no_search_path(kept)))
 }
 
 /// `environment` with [`machine_path`] its only search path: every spelling of `PATH` it holds (`Path` on Windows)

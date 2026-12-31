@@ -689,6 +689,21 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_github_actions_jobs::SCRIPT_MODULE,
         collect: projections_extractor_github_actions_jobs::collect_script,
     },
+    Scripted {
+        id: projections_extractor_bundler_dependencies::ID,
+        module: projections_extractor_bundler_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_bundler_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_composer_dependencies::ID,
+        module: projections_extractor_composer_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_composer_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_mix_dependencies::ID,
+        module: projections_extractor_mix_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_mix_dependencies::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

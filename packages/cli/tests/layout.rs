@@ -120,6 +120,9 @@ fn a_flat_file_left_beside_its_projection_s_folder_makes_the_projection_invalid(
     write(root, ".github/projections/map/projection.json", &definition("map"));
     write(root, ".github/projections/map.json", &definition("map"));
     write(root, ".github/projections/other/projection.json", &definition("other"));
+    // A folder in the other definition directory stands in the way too.
+    write(root, ".projections/second/projection.json", &definition("second"));
+    write(root, ".github/projections/second.json", &definition("second"));
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let (list, _) = listed(root);
@@ -132,6 +135,11 @@ fn a_flat_file_left_beside_its_projection_s_folder_makes_the_projection_invalid(
         message.ends_with(
             "and .github/projections/map/projection.json already defines its projection: delete .github/projections/map.json, or move what it holds into that folder"
         ),
+        "{message}"
+    );
+    let message = list["invalid"][1]["diagnostics"][0]["message"].as_str().unwrap();
+    assert!(
+        message.contains("and .projections/second/projection.json already defines its projection: delete"),
         "{message}"
     );
     let output = cli(root, &["show", "-p", "map", "--json"]);

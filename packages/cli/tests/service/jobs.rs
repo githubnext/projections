@@ -101,7 +101,7 @@ async fn an_extraction_carries_its_verification_and_a_rules_failure_is_a_notice(
         result["verificationDiagnostics"][0]["message"]
             .as_str()
             .unwrap()
-            .contains("example.rules.yaml"),
+            .contains("example/rules.yaml"),
         "{result}"
     );
     fixture.close().await;

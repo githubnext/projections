@@ -697,7 +697,7 @@ test('a projection is three parts: override the renderer and the comparator for 
   await parts.getByRole('button', {name: 'Save to definition…'}).click()
   const saveDialog = page.getByRole('dialog', {name: 'Save to definition'})
   // Once the runner previews the edit, the diff is its exact edit of the file: the fixture's one-line JSON, rewritten pretty.
-  await expect(saveDialog.getByRole('button', {name: /^Save to .*architecture\.json$/u})).toBeEnabled()
+  await expect(saveDialog.getByRole('button', {name: /^Save to .*architecture\/projection\.json$/u})).toBeEnabled()
   await expect(saveDialog.locator('[data-kind="removed"]').filter({hasText: '"renderer":"architecture"'})).toHaveCount(1)
   await expect(saveDialog.locator('[data-kind="added"]').filter({hasText: '"renderer": "graph"'})).toHaveCount(1)
   await expect(saveDialog.getByRole('button', {name: 'Copy definition JSON'})).toBeVisible()

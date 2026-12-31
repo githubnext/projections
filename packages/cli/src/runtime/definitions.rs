@@ -327,17 +327,24 @@ pub(super) fn definition_paths() -> Vec<String> {
 }
 
 /// The ID of `path`, a definition file in the flat layout directly in definition directory `directory`, and why it is
-/// invalid: the flat layout is no longer read. It says how to move the file into its projection's folder, or, when
-/// that folder already defines the projection, to delete it.
+/// invalid: the flat layout is no longer read. It says how to move the file into its projection's folder, or, when a
+/// folder in either definition directory already defines the projection, to delete it.
 fn flat_file(revision: &Revision, directory: &str, path: &str, parsed: Option<&Value>) -> (String, anyhow::Error) {
     let stem = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".json");
     let id = parsed
         .and_then(|value| value["id"].as_str())
         .filter(|id| !id.is_empty())
         .unwrap_or(stem);
-    let destination = layout::folder_definition(directory, id);
-    let folder_exists = revision.files.binary_search(&destination).is_ok();
-    (id.to_owned(), anyhow!(layout::flat_error(path, &destination, folder_exists)))
+    // A folder that defines it in either definition directory stands in the way of `projections migrate`.
+    let existing = definition_directories()
+        .iter()
+        .map(|candidate| layout::folder_definition(candidate, id))
+        .find(|folder| revision.files.binary_search(folder).is_ok());
+    let error = match existing {
+        Some(folder) => layout::flat_error(path, &folder, true),
+        None => layout::flat_error(path, &layout::folder_definition(directory, id), false),
+    };
+    (id.to_owned(), anyhow!(error))
 }
 
 /// An invalid definition file: `{id, path, diagnostics}`, each diagnostic with

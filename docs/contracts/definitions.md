@@ -221,8 +221,10 @@ side by side in the definition directory: `<id>.json`, `<id>.rules.yaml`,
 `<id>/<id>.comparator.yaml`) with its tests. Projections no longer reads it.
 Each `.json` file directly in a definition directory, other than
 `environment.json`, is an invalid definition, which `list` and `check` report,
-that says to run `projections migrate`. One left beside the folder that defines
-its projection makes that projection invalid too, until it's deleted.
+that says to run `projections migrate`. One left beside a folder, in either
+definition directory, that defines its projection makes that projection invalid
+too, until it's deleted. `init` and `adopt` refuse to write a projection's
+folder while a flat file still defines it.
 
 `projections migrate` moves every flat projection in the project into its
 folder, renaming its files as it goes:

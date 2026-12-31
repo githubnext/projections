@@ -56,6 +56,13 @@ fn adopting_previews_writes_and_never_replaces() {
     let again = adopt(root.path(), &candidates, &ids, &[], None, false).unwrap_err();
     assert!(format!("{again:#}").contains("already exists"), "{again:#}");
     let unknown = adopt(root.path(), &candidates, &["nope".to_owned()], &[], None, true).unwrap_err();
+    // A flat definition of the same projection is never written beside: it has to move into its folder first.
+    let flat = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(flat.path().join(".github/projections")).unwrap();
+    std::fs::write(flat.path().join(".github/projections/files.json"), "{}").unwrap();
+    let error = adopt(flat.path(), &candidates, &ids, &[], None, true).unwrap_err();
+    assert!(format!("{error:#}").contains("run `projections migrate`"), "{error:#}");
+    assert!(!flat.path().join(".github/projections/files/projection.json").exists());
     assert!(format!("{unknown:#}").contains("it proposes files"), "{unknown:#}");
     assert!(!format!("{unknown:#}").contains("did you mean"), "{unknown:#}");
     // A near miss says what it most likely meant.

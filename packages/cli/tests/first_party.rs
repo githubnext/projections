@@ -421,9 +421,9 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
             command["extractor"]["linkFree"] = json!(extractors::link_free(id, inputs));
         }
         for definition in [builtin, command] {
-            fs::write(
+            crate::support::write(
                 root.join(".projections")
-                    .join(format!("{}.json", definition["id"].as_str().unwrap())),
+                    .join(format!("{}/projection.json", definition["id"].as_str().unwrap())),
                 serde_json::to_vec_pretty(&definition).unwrap(),
             )
             .unwrap();

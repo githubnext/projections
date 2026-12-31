@@ -855,6 +855,31 @@ fn init_lays_a_projection_out_in_its_own_folder() {
 }
 
 #[test]
+fn init_refuses_a_projection_still_in_the_flat_layout() {
+    let repository = tempfile::tempdir().unwrap();
+    // Found by the ID it declares, in either definition directory.
+    let flat = repository.path().join(".projections/dependencies.json");
+    fs::create_dir_all(flat.parent().unwrap()).unwrap();
+    fs::write(
+        &flat,
+        r#"{"id": "deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+    )
+    .unwrap();
+    let error = definition_file(repository.path(), ".github/projections", "deps")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(".projections/dependencies.json is in the flat projection layout"),
+        "{error}"
+    );
+    assert!(error.contains("run `projections migrate`"), "{error}");
+    assert_eq!(
+        definition_file(repository.path(), ".github/projections", "dependencies").unwrap(),
+        ".github/projections/dependencies/projection.json"
+    );
+}
+
+#[test]
 fn a_projection_defined_in_both_definition_directories_is_refused() {
     // The environment file is never a definition.
     let other = tempfile::tempdir().unwrap();

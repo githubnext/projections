@@ -199,6 +199,32 @@ pub fn is_listed_comparator(path: &str) -> bool {
         .any(|known| directory == *known || directory.ends_with(&format!("/{known}")))
 }
 
+/// The first file in the flat layout, in either of the project's definition directories in the working tree at `root`,
+/// that defines projection `id` (by the ID it declares, else by its name), repository-relative, with where
+/// `projections migrate` moves it: `init` and `adopt` never write a projection's folder beside one.
+pub fn flat_file_on_disk(root: &Path, id: &str) -> Option<(String, String)> {
+    for directory in crate::project::directories() {
+        for (path, layout) in definition_files_on_disk(root, &directory) {
+            if layout != Layout::Flat {
+                continue;
+            }
+            let stem = path.file_stem().map(|stem| stem.to_string_lossy().into_owned()).unwrap_or_default();
+            let declared = crate::runtime::read_regular(&path, 1024 * 1024)
+                .ok()
+                .and_then(|bytes| serde_json::from_slice::<serde_json::Value>(&bytes).ok())
+                .and_then(|value| value["id"].as_str().filter(|declared| !declared.is_empty()).map(str::to_owned))
+                .unwrap_or(stem);
+            if declared != id {
+                continue;
+            }
+            if let Ok(relative) = path.strip_prefix(root) {
+                return Some((relative.to_string_lossy().replace('\\', "/"), folder_definition(&directory, id)));
+            }
+        }
+    }
+    None
+}
+
 /// Why a definition file at `path` in the flat layout is invalid, and how to move it to `destination`, its
 /// projection's folder's definition: with `projections migrate` or, when that folder already defines the projection,
 /// by hand.

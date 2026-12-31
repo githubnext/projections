@@ -718,7 +718,14 @@ test("a merge of main into the release branch can't bring back a fragment its ve
   git('commit', '--quiet', '-am', 'Edit 7 after the cut')
   git('switch', '--quiet', 'release/0.3.2')
   // The conflict (edited on main, deleted on the release branch) resolved by keeping main's edit.
-  spawnSync('git', ['merge', '--quiet', main], {cwd: root})
+  // It stops on the conflict, so it runs without the helper, which throws on a nonzero exit.
+  spawnSync(
+    'git',
+    ['-c', 'user.name=Tools', '-c', 'user.email=tools@example.com', '-c', 'commit.gpgsign=false', 'merge', '--quiet', main],
+    {
+      cwd: root,
+    },
+  )
   git('add', 'changelog.d/7.md')
   git('commit', '--quiet', '--no-edit')
   git('switch', '--quiet', main)

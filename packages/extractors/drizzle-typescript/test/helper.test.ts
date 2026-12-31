@@ -74,3 +74,20 @@ test(
     assert.match(String(report.failure.summary), /requires Node\.js 20\.19 or newer \(22\.12 or newer on Node\.js 22\)/u)
   },
 )
+
+test('the bundled program starts with the notices of what it bundles, as the CLI ships them', {skip: !existsSync(program)}, async () => {
+  const header = (await readFile(program, 'utf8')).split('*/')[0] ?? ''
+  const vendored: unknown = JSON.parse(await readFile(join(import.meta.dirname, '../../../../notices/notices.json'), 'utf8'))
+  assert.ok(isObject(vendored) && Array.isArray(vendored.vendored))
+  const listed = vendored.vendored
+    .filter(isObject)
+    .filter(entry => String(entry.path).startsWith('packages/extractors/drizzle-typescript/'))
+  assert.ok(listed.length > 2)
+  for (const entry of listed) assert.ok(header.includes(`\n${String(entry.name)} ${String(entry.version)} (`), String(entry.name))
+  // Apache-2.0 §4(b): drizzle-kit's notice says how this file changed it.
+  assert.match(
+    header,
+    /includes drizzle-kit 1\.0\.0-rc\.6 in this file, bundled by esbuild .* It is not minified, and nothing else is changed\./u,
+  )
+  assert.match(header, /Apache License\s+Version 2\.0/u)
+})

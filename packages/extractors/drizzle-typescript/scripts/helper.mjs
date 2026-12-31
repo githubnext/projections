@@ -4,7 +4,7 @@
 // what it imports bundled in; at run time it imports only Node.js built-ins. The license of each third-party package it
 // bundles is written at its top.
 import {build} from 'esbuild'
-import {existsSync, readdirSync, readFileSync} from 'node:fs'
+import {readFileSync} from 'node:fs'
 import {mkdir, readFile, rm, writeFile} from 'node:fs/promises'
 import {createRequire} from 'node:module'
 import path from 'node:path'
@@ -61,7 +61,7 @@ if (external.length) {
   throw new Error(`The drizzle-schema helper may import only Node.js built-ins, not ${external.map(item => item.path).join(', ')}`)
 }
 
-/** The package directory an input file is in, and its name, for each third-party package the bundle holds. */
+/** The name and version of each third-party package the bundle holds, from the manifests beside its input files. */
 function packagesOf(inputs) {
   const found = new Map()
   for (const input of inputs) {
@@ -70,33 +70,69 @@ function packagesOf(inputs) {
     if (at < 0) continue
     const rest = file.slice(at + '/node_modules/'.length).split(path.sep)
     const name = rest[0]?.startsWith('@') ? `${rest[0]}/${rest[1]}` : rest[0]
-    const directory = path.join(file.slice(0, at), 'node_modules', name)
-    const manifest = JSON.parse(readFileSync(path.join(directory, 'package.json'), 'utf8'))
+    const manifest = JSON.parse(readFileSync(path.join(file.slice(0, at), 'node_modules', name, 'package.json'), 'utf8'))
     // A workspace package linked into node_modules is first-party (the SDK).
-    if (!manifest.name?.startsWith('@githubnext/')) {
-      found.set(`${manifest.name}@${manifest.version}`, {name: manifest.name, directory, manifest})
+    if (!manifest.name?.startsWith('@githubnext/')) found.set(`${manifest.name}@${manifest.version}`, manifest)
+  }
+  return [...found.values()].toSorted((a, b) => a.name.localeCompare(b.name))
+}
+
+// Each bundled package is a vendored component in notices/notices.json, whose license files the CLI's
+// THIRD_PARTY_NOTICES include (tools/scripts/crate-notices.mjs); the header below reads the same files, so the two
+// can't differ, and a package at a version its entry doesn't name fails the build.
+const repository = path.join(root, '../../..')
+const vendored = JSON.parse(readFileSync(path.join(repository, 'notices/notices.json'), 'utf8')).vendored
+
+/**
+ * The packages drizzle-kit's own published files embed, in the parts of them that reach the bundle: each region its
+ * build marks with the package it came from (`//#region ../node_modules/.pnpm/glob@8.1.0/…`). drizzle-kit publishes them
+ * without their licenses, so their notices are given here too.
+ */
+function embeddedIn(files) {
+  const found = new Map()
+  for (const file of files) {
+    for (const [, id] of readFileSync(file, 'utf8').matchAll(/^\/\/#region \S*node_modules\/\.pnpm\/([^/\s]+)\//gmu)) {
+      const at = id.lastIndexOf('@')
+      const name = id.slice(0, at).replace('+', '/')
+      found.set(`${name}@${id.slice(at + 1)}`, {name, version: id.slice(at + 1)})
     }
   }
-  return [...found.entries()].toSorted(([a], [b]) => a.localeCompare(b))
+  return [...found.values()].toSorted((a, b) => a.name.localeCompare(b.name))
 }
 
-/** The license file of a bundled package: its own, or, for one that ships none, the upstream file in notices/. */
-function licenseOf(name, directory) {
-  const own = readdirSync(directory).find(file => /^licen[cs]e/iu.test(file))
-  if (own) return path.join(directory, own)
-  const upstream = path.join(root, 'notices', name, 'LICENSE')
-  if (existsSync(upstream)) return upstream
-  throw new Error(`${name} has no license file to bundle with the drizzle-schema helper: add its upstream one to notices/${name}/`)
+/** What a package's notice says beyond its license files, where they don't tell the whole story. */
+const caveats = {
+  'drizzle-kit':
+    "Its npm package declares the MIT license and includes no license file, and its repository's LICENSE " +
+    '(https://github.com/drizzle-team/drizzle-orm at v1.0.0-rc.6) is Apache-2.0, so that text is given below. ' +
+    'The question is open upstream: https://github.com/drizzle-team/drizzle-orm/issues/6434.',
 }
 
-const notices = []
-for (const [id, {name, directory, manifest}] of packagesOf(Object.keys(result.metafile.inputs))) {
-  notices.push(`${id} (${manifest.license}):\n\n${readFileSync(licenseOf(name, directory), 'utf8').trim()}`)
+/** A bundled package's notice: its license, what bundling did to it, and its license files. */
+function noticeOf({name, version}, embedded = false) {
+  const entry = vendored.find(component => component.name === name)
+  if (entry?.version !== version) {
+    throw new Error(
+      `The drizzle-schema helper bundles ${name}@${version}: list it at that version in notices/notices.json's vendored, with its license files in drizzle-typescript/notices/${name}/`,
+    )
+  }
+  const files = entry.files.map(file => readFileSync(path.join(repository, entry.path, file), 'utf8').trim())
+  // Apache-2.0 §4(b), for drizzle-kit, whose repository's license is Apache-2.0: the bundle is a modified form.
+  const included = embedded
+    ? `drizzle-kit's published files include ${name} ${version}, which this file includes as part of drizzle-kit (above).`
+    : `Projections includes ${name} ${version} in this file, bundled by esbuild for the drizzle-schema built-in: ` +
+      "esbuild joined its modules into one, renaming identifiers where they would collide and leaving out code drizzle-schema doesn't reach. " +
+      'It is not minified, and nothing else is changed.'
+  return [`${name} ${version} (${entry.license}).`, included, ...(caveats[name] ? [caveats[name]] : []), ...files].join('\n\n')
 }
+
+const bundled = Object.entries(output.inputs).filter(([, input]) => input.bytesInOutput > 0)
+const kit = bundled.map(([file]) => file).filter(file => file.includes(`${path.sep}drizzle-kit${path.sep}`))
 const header = [
   'Projections drizzle-schema helper. Copyright GitHub, Inc. MIT License.',
   'Requires Node.js 20.19 or newer (22.12 or newer on Node.js 22). It bundles these packages, under their licenses:',
-  ...notices,
+  ...packagesOf(bundled.map(([file]) => file)).map(manifest => noticeOf(manifest)),
+  ...embeddedIn(kit).map(component => noticeOf(component, true)),
 ]
   .join('\n\n')
   .replaceAll('*/', '* /')

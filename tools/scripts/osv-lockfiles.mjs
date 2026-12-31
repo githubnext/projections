@@ -4,16 +4,41 @@
 // under fixtures/ and testdata/ are test data and aren't read. A pull request's check compares two revisions file by
 // file: what each lockfile adds, or moves to another version.
 
+/** Where Node finds `name` from the package at lockfile path `from`: its own node_modules, then each parent's. */
+function resolveFrom(packages, from, name) {
+  for (let base = from; ; base = base.slice(0, Math.max(base.lastIndexOf('/node_modules/'), 0))) {
+    const candidate = base ? `${base}/node_modules/${name}` : `node_modules/${name}`
+    if (packages[candidate]) return candidate
+    if (!base) return undefined
+  }
+}
+
+/** Whether a lockfile entry is a published package, not the root, a workspace or a link to one. */
+const isRegistryPackage = (key, entry) => key.includes('node_modules/') && !entry.link && Boolean(entry.version)
+
+/** A lockfile entry's package name: its own, or the last node_modules segment of its path. */
+const entryName = (key, entry) => entry.name ?? key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length)
+
 /**
- * Registry packages in an npm v2/v3 lockfile, each at its install path (`at`); workspace links and the root aren't
+ * Registry packages in an npm v2/v3 lockfile. Each is listed as locked (`at: 'locked'`) and once for each package that
+ * depends on it (`at`: that package's name, or a workspace's path), so a dependency moved to a version
+ * locked elsewhere is a change while one npm merely hoists or nests elsewhere isn't. Workspace links and the root aren't
  * published packages.
  */
 export function npmPackages(lock) {
+  const packages = lock.packages ?? {}
   const found = []
-  for (const [key, entry] of Object.entries(lock.packages ?? {})) {
-    if (!key.includes('node_modules/') || entry.link || !entry.version) continue
-    const name = entry.name ?? key.slice(key.lastIndexOf('node_modules/') + 'node_modules/'.length)
-    found.push({ecosystem: 'npm', name, version: entry.version, at: key})
+  for (const [key, entry] of Object.entries(packages)) {
+    // By name alone: a dependant's own upgrade doesn't make the versions it keeps new.
+    const consumer = isRegistryPackage(key, entry) ? entryName(key, entry) : key
+    if (isRegistryPackage(key, entry)) found.push({ecosystem: 'npm', name: entryName(key, entry), version: entry.version, at: 'locked'})
+    const wanted = {...entry.dependencies, ...entry.devDependencies, ...entry.optionalDependencies, ...entry.peerDependencies}
+    for (const name of Object.keys(wanted)) {
+      const target = resolveFrom(packages, key, name)
+      if (target !== undefined && isRegistryPackage(target, packages[target])) {
+        found.push({ecosystem: 'npm', name: entryName(target, packages[target]), version: packages[target].version, at: consumer})
+      }
+    }
   }
   return found
 }
@@ -177,7 +202,7 @@ export function distinctPackages(entries) {
 /**
  * The packages `after` locks that the same place in `before` didn't: each dependency a lockfile adds, and each it moves
  * to another version, even one locked elsewhere already. A place is a lockfile and, where one file locks a package more
- * than once, where in it (`at`: npm's install path, NuGet's target framework). A renamed or new lockfile adds all of its
+ * than once, where in it (`at`: the npm package that depends on it, NuGet's target framework). A renamed or new lockfile adds all of its
  * packages.
  */
 export function changedPackages(before, after) {

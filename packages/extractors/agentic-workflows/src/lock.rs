@@ -70,6 +70,14 @@ pub fn literal(value: Value) -> Value {
     projections_extractor_sdk::numbers::parse(&value.to_string()).unwrap_or(value)
 }
 
+/// `text` (a YAML key, say) as literal text, in the marked form a stage reads.
+pub fn literal_text(text: &str) -> String {
+    match literal(json!(text)) {
+        Value::String(marked) => marked,
+        _ => text.to_owned(),
+    }
+}
+
 /// A finding with the facts it states beside its `kind` and English `message`: `{kind, ...facts, message}`. A fact named
 /// `kind` or `message` is left out. For the kinds this crate writes, the agentic-workflows renderer words the warning from
 /// its facts and identifies it by its `kind` and subject (`file`, `field`), its other facts (a release, a reason) being

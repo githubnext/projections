@@ -2,7 +2,10 @@
 //! probe it runs first), which then runs other programs by name, such as the SDK's `git` reading a commit from Git
 //! objects, or a version manager's shim its own tools: only the absolute directories outside the examined repository
 //! ([`super::kept_directories`]), those holding the programs it names, found as [`super::search`] finds them, first.
-//! Nothing the repository holds, and no relative directory, is ever searched.
+//! Nothing the repository holds, and no relative directory, is ever searched. A kept directory is searched whole: an
+//! entry point the user installed there from the repository (a link `npm link` or they made, an editable install, a
+//! program built from it) is their machine's setup, run by name like any other program, and `projections doctor` lists
+//! the links ([`super::links_into`]).
 
 use super::{executable, kept_directories, repository_directories, search};
 use crate::{Context, Diagnostic, fail};

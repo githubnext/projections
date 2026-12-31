@@ -50,7 +50,7 @@ fn a_config_value_is_read_as_git_reads_it() {
         (r#"  "../spaced  " # comment"#, "../spaced  "),
         (r#"../tab\there"#, "../tab\there"),
     ] {
-        assert_eq!(config_value(raw.as_bytes()), read.as_bytes(), "{raw}");
+        assert_eq!(config_value(raw.as_bytes()).0, read.as_bytes(), "{raw}");
     }
 }
 
@@ -109,4 +109,39 @@ fn a_git_directorys_own_config_and_worktrees_count_when_its_common_directory_is_
     let found = checkouts(&own);
     assert!(found.contains(&named), "{found:?}");
     assert!(found.contains(&base.join("linked")), "{found:?}");
+}
+
+#[test]
+fn a_value_continued_after_a_backslash_is_read_to_its_end() {
+    // As Git reads it: `/cont/inued`, the line break dropped, with Windows' line breaks too.
+    for config in [
+        "[core]\n\tworktree = ../cont\\\ninued\n",
+        "[core]\r\n\tworktree = ../cont\\\r\ninued\r\n",
+    ] {
+        assert_eq!(
+            core_worktrees(config.as_bytes()),
+            [std::path::PathBuf::from("../continued")],
+            "{config:?}"
+        );
+    }
+    // A backslash in a comment continues nothing: the next line is an entry of its own.
+    let config = "[core]\n\tbare = false # a comment \\\n\tworktree = ../child\n";
+    assert_eq!(core_worktrees(config.as_bytes()), [std::path::PathBuf::from("../child")]);
+}
+
+#[test]
+fn an_entry_on_its_sections_header_line_is_read() {
+    let config = "[core] worktree = ../same-line\n[remote \"origin\"] worktree = ../not-core\n";
+    assert_eq!(core_worktrees(config.as_bytes()), [std::path::PathBuf::from("../same-line")]);
+}
+
+#[test]
+fn a_core_worktree_in_config_worktree_is_a_checkout() {
+    // Where `git config --worktree` writes it under `extensions.worktreeConfig`.
+    let scratch = tempfile::tempdir().unwrap();
+    let git = scratch.path().join("repository.git");
+    fs::create_dir_all(&git).unwrap();
+    fs::write(git.join("config"), "[extensions]\n\tworktreeConfig = true\n").unwrap();
+    fs::write(git.join("config.worktree"), "[core]\n\tworktree = ../checkout\n").unwrap();
+    assert!(checkouts(&git).contains(&git.join("..").join("checkout")));
 }

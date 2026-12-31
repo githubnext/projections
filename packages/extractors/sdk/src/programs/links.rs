@@ -1,0 +1,46 @@
+//! The links into the repository on a search path: what `projections doctor` warns of. A program started without trust
+//! searches only directories outside the repository ([`super::kept_directories`]), but one of those may hold a link the
+//! user made into it (`npm link`'s, or one made by hand), and a program run by that name runs the repository's code. That
+//! is the user's own setup, as an editable install (`pip install -e`) or a program built from the repository and
+//! installed (`cargo install --path`) is, so a run doesn't look for one: doctor lists them, once, when asked.
+
+use super::{kept_directories, roots};
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
+
+/// Each link in a directory of the search path `path` that a program started without trust may search
+/// ([`super::kept_directories`]) whose target is inside one of `excluded` or a checkout of their repositories, with the
+/// target: as it resolves, or, for one that doesn't, as the link names it. A link to a directory isn't one, as it runs
+/// nothing; nor is one that names nothing to read, such as a Windows app execution alias, nor a file that isn't a link,
+/// which no search path lookup can tell from any other installed program.
+pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf)> {
+    let Some(roots) = roots(excluded) else {
+        return Vec::new();
+    };
+    let mut found = Vec::new();
+    for directory in kept_directories(path, excluded, windows) {
+        let Ok(entries) = std::fs::read_dir(&directory) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if !entry.file_type().is_ok_and(|kind| kind.is_symlink()) {
+                continue;
+            }
+            let link = entry.path();
+            let target = link
+                .canonicalize()
+                .ok()
+                .or_else(|| std::fs::read_link(&link).ok().map(|named| directory.join(named)));
+            if let Some(target) = target.filter(|target| !target.is_dir() && roots.hold(target, windows)) {
+                found.push((link, target));
+            }
+        }
+    }
+    found.sort();
+    found.dedup();
+    found
+}
+
+#[cfg(test)]
+#[path = "links_tests.rs"]
+mod tests;

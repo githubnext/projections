@@ -219,7 +219,7 @@ fn the_git_found_is_given_by_its_path_over_any_the_definition_grants() {
 
 #[cfg(unix)]
 #[test]
-fn a_checkout_whose_git_directory_is_elsewhere_is_excluded_from_where_the_run_is() {
+fn a_checkout_whose_git_directory_is_elsewhere_is_excluded_wherever_the_run_is() {
     let scratch = tempfile::tempdir().unwrap();
     let base = scratch.path().canonicalize().unwrap();
     let (checkout, metadata, machine) = (base.join("checkout"), base.join("metadata"), base.join("machine"));
@@ -257,7 +257,7 @@ fn a_checkout_whose_git_directory_is_elsewhere_is_excluded_from_where_the_run_is
         "capabilities": {"trusted": false, "network": false}
     });
     let cx = crate::Context::new("echo", request).unwrap();
-    let planted = program(&checkout.join("bin"), GIT);
+    program(&checkout.join("bin"), GIT);
     let git = program(&machine, GIT);
     let environment = spelled("PATH", &[checkout.join("bin"), machine.clone()]);
     // Run from inside the checkout, it is excluded, though the request doesn't name it.
@@ -266,9 +266,14 @@ fn a_checkout_whose_git_directory_is_elsewhere_is_excluded_from_where_the_run_is
     let confined = child_path(&environment, &[GIT], &excluded, false).unwrap();
     assert_eq!(confined.found(GIT), Some(git.as_path()));
     assert_eq!(confined.value, joined(&[&machine]));
-    // Run from elsewhere, nothing names it: the checkout's `bin` is a directory like any other.
+    // Run from elsewhere, nothing under the Git directory names it, but its own `.git` file leads there.
     let directories = repository_directories_from(&cx, Some(&machine));
+    assert!(
+        !directories.iter().any(|directory| directory.starts_with(&checkout)),
+        "{directories:?}"
+    );
     let excluded: Vec<&Path> = directories.iter().map(PathBuf::as_path).collect();
     let confined = child_path(&environment, &[GIT], &excluded, false).unwrap();
-    assert_eq!(confined.found(GIT), Some(planted.as_path()));
+    assert_eq!(confined.found(GIT), Some(git.as_path()));
+    assert_eq!(confined.value, joined(&[&machine]));
 }

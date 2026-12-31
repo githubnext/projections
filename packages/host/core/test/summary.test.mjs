@@ -504,3 +504,41 @@ test("a comparison pair offers the definition's catalogs its after side records,
   assert.deepEqual(offered([saved('a', {es: {'/title': 'Antes'}}), saved('b', flows)]), flows)
   assert.equal(offered([saved('a', flows), saved('b')]), undefined)
 })
+
+test("a change count's accessible name is one host message: its count, noun and change together", async () => {
+  const {summaryDeltaCount, summaryDeltaLabel, resolveHostMessages} = await import('../dist/index.js')
+  const tables = {noun: {singular: 'table', plural: 'tables'}, kinds: [{kind: 'table'}], added: 3, removed: 1, modified: 1234}
+  assert.equal(summaryDeltaLabel(tables, 'added'), '3 tables added')
+  assert.equal(summaryDeltaLabel(tables, 'removed'), '1 table removed')
+  assert.equal(summaryDeltaLabel(tables, 'modified'), '1,234 tables modified')
+  // A kind nothing names is written as written, spoken without isolates.
+  assert.equal(summaryDeltaLabel({kinds: [{kind: 'service'}], added: 0, removed: 3, modified: 0}, 'removed'), 'service (3) removed')
+  assert.equal(summaryDeltaCount('added', 2), '2 added')
+  // A catalog words the whole name, agreeing with the noun's form for the count.
+  const polish = resolveHostMessages(undefined, {
+    locale: 'pl',
+    catalogs: {
+      pl: {
+        'summary.delta':
+          '.input {$count :integer}\n.input {$delta :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $delta\nadded {{dodano {$count} {$things}}}\n* {{zmieniono {$count} {$things}}}',
+        'summary.delta-count':
+          '.input {$count :integer}\n.input {$delta :string}\n.match $delta\nadded {{dodano {$count}}}\n* {{{$count}}}',
+      },
+    },
+  })
+  const workflows = {
+    noun: {
+      singular: 'przepływ',
+      plural: 'przepływy',
+      forms: {one: 'przepływ', few: 'przepływy', many: 'przepływów', other: 'przepływu'},
+      locale: 'pl',
+    },
+    kinds: [{kind: 'workflow'}],
+    added: 5,
+    removed: 0,
+    modified: 2,
+  }
+  assert.equal(summaryDeltaLabel(workflows, 'added', polish), 'dodano 5 przepływów')
+  assert.equal(summaryDeltaLabel(workflows, 'modified', polish), 'zmieniono 2 przepływy')
+  assert.equal(summaryDeltaCount('added', 2, polish), 'dodano 2')
+})

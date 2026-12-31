@@ -101,7 +101,7 @@ export function SvgHttpMethodChange({
   if (pane) return <SvgHttpMethod method={pane === 'before' ? was : method} x={x} baseline={baseline} textScale={textScale} />
   const arrow = x + svgMethodWidth(was, textScale) + m.gap
   // The arrow's shaft on the pills' middle, its one-unit stroke on a half unit, as `ChangeArrow` stands it.
-  const shaft = pillTop(baseline, textScale) + Math.round(m.height / 2 - changeArrowGlyph.centre) + changeArrowGlyph.centre
+  const shaft = pillTop(baseline, textScale) + Math.round(m.height / 2 - changeArrowGlyph.center) + changeArrowGlyph.center
   const paths = changeArrowPaths(arrow, shaft)
   return (
     <g className="pk-svg-http-verb-change" {...changedValue}>

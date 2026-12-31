@@ -2,7 +2,7 @@ import type {Meta, StoryObj} from '@storybook/react-vite'
 import {comparisonModes, ProjectionStage, useProjection, type ComparisonMode} from '@githubnext/projections-host'
 import type {PreparedFixture} from '../../src/fixtures.js'
 import {preparedLoader, scenarioArgTypes, type Loaded, type ScenarioArgs} from '../../src/stories.js'
-import {themeOf} from '../../src/theme.js'
+import {colorModeOf} from '../../src/color-mode.js'
 
 /**
  * The headless host core alone (`@githubnext/projections-host`): `useProjection` and `ProjectionStage` with no UI
@@ -17,7 +17,7 @@ const meta = {
   render: (args, {globals, loaded}) => (
     <CustomHost
       prepared={(loaded as Required<Loaded>).prepared}
-      colorMode={themeOf(globals)}
+      colorMode={colorModeOf(globals)}
       {...(args.initialMode ? {mode: args.initialMode} : {})}
     />
   ),

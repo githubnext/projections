@@ -5,12 +5,18 @@ import {changeArrowHeadReach, changeArrowStroke, changeArrowWidth} from './const
 
 /**
  * The glyph's box and where its shaft runs: `width` across, `height` down (the arrowhead's, ink included), the shaft
- * centred in it at `centre`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
+ * centered in it at `center`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
  * edge, so the room after the box is the room after the ink.
  */
 export const changeArrowGlyph = {
   width: changeArrowWidth,
   height: 2 * changeArrowHeadReach + 2 * changeArrowStroke,
+  center: changeArrowHeadReach + changeArrowStroke,
+  /**
+   * `center` under its earlier, UK spelling.
+   *
+   * @deprecated Use `center` (deprecations: renderer-uk-names).
+   */
   centre: changeArrowHeadReach + changeArrowStroke,
   stroke: changeArrowStroke,
 } as const

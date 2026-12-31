@@ -39,7 +39,7 @@ inputs:
   apng:
     description: >-
       Also record each projection the pull request changes as it plays, from before to after and back, as a looping
-      animated PNG, light and dark (<id>.<theme>.animated.png), drawn as the images are, into the comparison: the
+      animated PNG, light and dark (<id>.<colorMode>.animated.png), drawn as the images are, into the comparison: the
       publish command commits them and the comment shows them in place of the still images. Off by default: recording
       takes time, and the changed projections share 15 minutes of it equally, each also getting what those before it
       left; each is typically tens to hundreds of KB, a very wide diagram's several MB. 'true' records them; it needs
@@ -48,7 +48,7 @@ inputs:
   pr-artifacts:
     description: >-
       Also write each projection the pull request changes as a page for the pull request's Artifacts tab, in GitHub's
-      look and with its images and change list first, into the comparison (pr-artifacts/<id>.html) for the artifact
+      theme and with its images and change list first, into the comparison (pr-artifacts/<id>.html) for the artifact
       command to publish. 'true' writes them. Needs a CLI that has --pr-artifact.
     default: 'false'
   pr-artifact-art:

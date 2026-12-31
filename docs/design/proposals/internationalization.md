@@ -444,13 +444,13 @@ English catalog; the conformance cases check that each SDK's structured failure
 summary formats to its English.
 
 **Landed for the SDKs.** The extractor SDKs' catalog is
-`packages/extractors/sdk/messages/en.json` (`sdk.*`). The Rust and Node SDKs
-give a summary in their own words `words` beside it (a tool's ending, a stage,
-the shared words, led by the purpose as `sdk.purpose-failed`), the Rust SDK
-formatting its English from the catalog, and the CLI carries them into
-`projections.error`'s report. The conformance runner checks a case's
-`expected.words` where it has one; the cases gain them once every SDK emits
-them.
+`packages/extractors/sdk/messages/en.json` (`sdk.*`). Every SDK gives a summary
+in its own words `words` beside it (a tool's ending, a stage, the shared words,
+led by the purpose as `sdk.purpose-failed`), with the same IDs and arguments for
+the same failure; the Rust SDK formats its English from the catalog, and the CLI
+carries them into `projections.error`'s report. The conformance runner checks a
+case's `expected.words` where it has one; the cases gain them next, now that
+every SDK emits them.
 
 **Landed for an extraction's limitations.** The CLI's catalog is
 `packages/cli/messages/en.json` (`cli.*`), and a saved extraction's

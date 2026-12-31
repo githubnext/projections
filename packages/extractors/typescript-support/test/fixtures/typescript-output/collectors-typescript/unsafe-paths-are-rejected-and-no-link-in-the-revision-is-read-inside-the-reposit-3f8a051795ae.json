@@ -1,5 +1,5 @@
 {
-  "test": "unsafe paths and symlinks leaving the repository are rejected; symlinks inside it are followed",
+  "test": "unsafe paths are rejected, and no link in the revision is read, inside the repository or out of it",
   "runs": [
     {
       "status": 1,
@@ -71,10 +71,10 @@
       "stdout": {
         "protocolVersion": 0,
         "failure": {
-          "summary": "Extractor input may not traverse symlinks that leave the repository: escape.ts"
+          "summary": "Extractor input may not traverse symlinks: escape.ts"
         }
       },
-      "stderr": "Extractor input may not traverse symlinks that leave the repository: escape.ts\n"
+      "stderr": "Cannot read TypeScript input `escape.ts`: Extractor input may not traverse symlinks: escape.ts\nThe revision reader refuses TypeScript input `escape.ts`\nExtractor input may not traverse symlinks: escape.ts\n"
     }
   ]
 }

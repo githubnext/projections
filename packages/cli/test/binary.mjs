@@ -402,7 +402,7 @@ try {
     proved.ruby = true
   }
 
-  // TypeScript: the embedded helper bundle run with the repository's own Node and compiler.
+  // TypeScript: the embedded helper bundle run with the repository's own Node and compiler, which is repository code.
   const nodeDirectory = path.dirname(process.execPath)
   const typescript = path.join(source, 'node_modules/typescript')
   if (!existsSync(typescript)) skip('typescript', 'node_modules/typescript is missing; run npm ci')
@@ -416,7 +416,7 @@ try {
       JSON.stringify({id: 'api', renderer: 'api', extractor: 'typescript-public-api', inputs: {entrypoints: ['index.ts']}}),
     )
     commit('TypeScript')
-    const api = json(['show', '-p', 'api', '--json'], {extra: [nodeDirectory]})
+    const api = json(['show', '-p', 'api', '--trust', '--json'], {extra: [nodeDirectory]})
     assert.ok(api.extraction.entities.some(entity => entity.id.includes('binaryExport')))
     proved.typescript = true
   }

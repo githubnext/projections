@@ -432,7 +432,7 @@ fn a_relative_directory_on_path_is_never_searched_even_outside_the_repository() 
         child.found(programs::GIT).map(Path::to_path_buf)
     };
     assert_eq!(git_on(&relative), None);
-    assert_eq!(probe_path(Some(&relative), &repositories), "");
+    assert_eq!(probe_path(Some(&relative), &repositories), programs::NO_SEARCH_PATH);
     let absolute = tools.to_string_lossy().into_owned();
     assert_eq!(git_on(&absolute), Some(tools.join(programs::GIT)));
     assert_eq!(probe_path(Some(&absolute), &repositories), absolute);

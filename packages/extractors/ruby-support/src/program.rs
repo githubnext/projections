@@ -196,10 +196,12 @@ fn kept(path: Option<&str>, repositories: &[PathBuf]) -> Vec<PathBuf> {
 /// ([`programs::confine`]), so a version manager's `ruby` (a script that runs `rbenv` or `asdf` by name) finds nothing
 /// the repository holds.
 pub fn probe_path(path: Option<&str>, repositories: &[PathBuf]) -> String {
-    std::env::join_paths(kept(path, repositories))
+    let kept = std::env::join_paths(kept(path, repositories))
         .ok()
         .and_then(|path| path.into_string().ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // With nothing kept, a search path that searches nothing, never an empty one, which Unix reads as where it runs.
+    projections_extractor_sdk::programs::or_no_search_path(kept)
 }
 
 /// `program`'s `main.rb` and the directories it requires from, first on its load path: the SDK's, then each library's.

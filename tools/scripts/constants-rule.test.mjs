@@ -43,7 +43,7 @@ tester.run('constants/no-bare-numbers', constantsPlugin.rules['no-bare-numbers']
   ],
 })
 
-test('a constants file is recognised by its path inside the checkout', () => {
+test('a constants file is recognized by its path inside the checkout', () => {
   const checkout = '/tmp/constants/projections'
   assert.equal(isConstantsFile(`${checkout}/src/view.ts`, checkout), false)
   assert.equal(isConstantsFile(`${checkout}/src/constants.ts`, checkout), true)

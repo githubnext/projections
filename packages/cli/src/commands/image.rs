@@ -219,7 +219,7 @@ pub struct Png {
     /// Open the image on a comparison's changes or on everything [default: the start of the view, a diff included]
     #[arg(long, value_enum, value_name = "WHAT", requires = "image")]
     pub focus: Option<FocusOn>,
-    /// Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope
+    /// Open the image on one item, by its ID, centered with what it connects to (an unchanged item the Changes scope
     /// leaves out opens on every item, as `--focus all`)
     #[arg(long, value_name = "ID", requires = "image")]
     pub entity: Option<String>,

@@ -13,9 +13,9 @@ License 1.1. Both are fetched at a pinned commit and checked against a pinned SH
 - given a one-instruction control value program (`prep`), so FreeType runs them through its TrueType interpreter,
   which leaves advances as designed, rather than its autohinter, which with full hinting and no subpixel positioning
   (headless Chromium on Linux) widens text by up to a tenth and gives each glyph of the monospace face its own width;
-- renamed, because the licence's Reserved Font Names ("Mona"; "Monaspace" and its subfamilies) may not be used
+- renamed, because the license's Reserved Font Names ("Mona"; "Monaspace" and its subfamilies) may not be used
   by modified versions;
-- written as WOFF2, with the upstream licence texts beside them.
+- written as WOFF2, with the upstream license texts beside them.
 
 vendor/fonts/README.md, kept by hand, says the same for the fonts' users: keep it in step with FONTS below.
 
@@ -175,7 +175,7 @@ def rename(ttfont, family):
             axis.axisNameID = names.addMultilingualName({'en': {'wght': 'Weight'}.get(axis.axisTag, axis.axisTag)}, ttfont, minNameID=256, mac=False)
     for record in names.names:
         text = record.toUnicode()
-        # The copyright (0), trademark (7), manufacturer, designer, URLs and licence (8-14) name the upstream, as
+        # The copyright (0), trademark (7), manufacturer, designer, URLs and license (8-14) name the upstream, as
         # attribution must; every other name may not.
         if record.nameID not in (0, 7, 8, 9, 10, 11, 12, 13, 14):
             for reserved in RESERVED:

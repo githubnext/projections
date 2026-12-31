@@ -156,6 +156,8 @@ exclude = [
   # arguments those tests format each message with, in a test-only format.
   "packages/comparators/rules/messages/en.json",
   "packages/comparators/rules/tests/fixtures/messages.json",
+  "packages/extractors/sdk/messages/en.json",
+  "packages/extractors/sdk/tests/fixtures/messages.json",
 ]
 
 [schemas]

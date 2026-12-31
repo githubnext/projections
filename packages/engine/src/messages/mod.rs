@@ -5,7 +5,8 @@
 //!
 //! The subset of MessageFormat 2 formatted here is what producers' catalogs use: text with its escapes (`\\`, `\{`,
 //! `\|`, `\}`); `{$name}` and `{$name :string}` for a string; `{$count :integer}` for a whole number, with English's
-//! thousands separators; `{$items :kit:list}` for a list of strings (its options in [`list`]); `{#code}…{/code}`
+//! thousands separators unless `useGrouping=never`; `{$size :kit:bytes}` for a byte count (options of both in
+//! [`number`]); `{$items :kit:list}` for a list of strings (its options in [`list`]); `{#code}…{/code}`
 //! markup, said as a prose code span; and `.input {$name :string}` declarations with a `.match` on them, whose
 //! variants have literal keys and `*`. Anything else is refused when the catalog is read, and a missing argument when
 //! a message is formatted. A catalog's JSON is read, and a message written as JSON, at the Engine's boundary
@@ -14,6 +15,7 @@
 mod cursor;
 mod format;
 mod list;
+mod number;
 mod pattern;
 mod syntax;
 #[cfg(test)]

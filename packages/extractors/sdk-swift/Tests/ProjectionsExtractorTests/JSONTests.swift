@@ -51,6 +51,18 @@ import Testing
     @Test func comparesNumbersByValue() {
         #expect(JSONValue.parse(text: "1") == JSONValue.parse(text: "1.0"))
         #expect(JSONValue.parse(text: "[1e2]") == [100])
+        #expect(JSONNumber(text: "-0.0") == 0)
+        // Exactly, never rounded to a Double: past its range, below it, or with more digits than it has.
+        let unequal = [
+            ("1e400", "2e400"), ("1e-400", "0"), ("0.1", "0.10000000000000000001"),
+            ("18446744073709551615", "18446744073709551616"),
+        ]
+        for (left, right) in unequal {
+            #expect(JSONNumber(text: left) != JSONNumber(text: right), "\(left) \(right)")
+            #expect(Set([JSONNumber(text: left), JSONNumber(text: right)]).count == 2)
+        }
+        #expect(JSONNumber(exactNumber: "1e+400") != JSONNumber(exactNumber: "2e+400"))
+        #expect(JSONNumber(exactNumber: "1e+400") == JSONNumber(text: "10e399"))
     }
 
     @Test func refusesNestingPastItsDepth() {

@@ -498,7 +498,8 @@ struct JSONNumber
 ```
 
 A JSON number, kept as the text it was written with, so a number read is written again exactly, however many digits
-it has. Numbers compare by value: `1`, `1.0` and `1e0` are equal.
+it has. Numbers compare by their exact value, never rounded to a `Double`: `1`, `1.0` and `1e0` are equal, and
+`1e400` and `2e400`, or `0.1` and `0.10000000000000000001`, are not.
 
 It also knows whether it is an integer or a double, as the extraction's writer needs to write one past JavaScript's
 safe-integer range as an exact number (`exactNumberText`): one made from an `Int` or any other integer type, or

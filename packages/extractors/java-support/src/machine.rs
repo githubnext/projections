@@ -70,18 +70,23 @@ fn isolated(cx: &Context, repository: &Repository) -> (BTreeMap<String, String>,
     // Windows spells it `Path`, as it was received: one `PATH`, which the program's lookups read.
     let name = environment.keys().find(|name| name.eq_ignore_ascii_case("PATH")).cloned();
     let path = name.and_then(|name| environment.remove(&name));
-    if let Some(kept) = path.as_deref().and_then(|path| outside(path, repository)) {
-        environment.insert("PATH".into(), kept);
+    if let Some(path) = path.as_deref() {
+        environment.insert("PATH".into(), outside(path, repository));
     }
     (environment, path)
 }
 
-/// `path` with only its absolute directories outside `repository`, and none whose `git` links into it.
-fn outside(path: &str, repository: &Repository) -> Option<String> {
+/// `path` with only its absolute directories outside `repository`, and none whose `git` links into it; with none left,
+/// or one `PATH` can't hold, a search path that searches nothing
+/// ([`projections_extractor_sdk::programs::NO_SEARCH_PATH`]), never an empty one, which Unix reads as where it runs.
+fn outside(path: &str, repository: &Repository) -> String {
     let kept: Vec<PathBuf> = std::env::split_paths(path)
         .filter(|directory| directory.is_absolute() && !inside(directory, repository) && !runs_into(directory, repository))
         .collect();
-    std::env::join_paths(kept).ok().map(|kept| kept.to_string_lossy().into_owned())
+    let kept = std::env::join_paths(kept)
+        .map(|kept| kept.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    projections_extractor_sdk::programs::or_no_search_path(kept)
 }
 
 /// Whether `directory` holds a `git` that is the repository's: one linking into it, which the Java SDK would start to
@@ -153,7 +158,7 @@ pub fn machine_java(path: Option<&str>, directories: &[PathBuf]) -> Result<PathB
 
 /// The `PATH` [`run_machine_program`] gives its `java`, from `path`, for a checkout at `directories`: so whatever asks
 /// that `java` its version runs it as the built-in does, with nothing the repository holds on its `PATH`.
-pub fn machine_path(path: &str, directories: &[PathBuf]) -> Option<String> {
+pub fn machine_path(path: &str, directories: &[PathBuf]) -> String {
     outside(path, &Repository::of(directories.to_vec(), None))
 }
 

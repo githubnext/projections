@@ -81,12 +81,26 @@ enum Failures {
     /// message: one could repeat what a tool was given or wrote, or a secret. With ``Summaries/messages``, the messages
     /// instead, a tool still said in the SDK's words. Either way, a failed tool's purpose, the author's words, leads it.
     static func summary(of error: any Error, _ summaries: Summaries) -> String {
-        let (summary, tool) = unpurposed(error, summaries)
-        guard let purpose = tool?.purpose else { return summary }
-        return bounded("\(purpose) failed: \(summary)")
+        summarized(error, summaries).summary
     }
 
-    private static func unpurposed(_ error: any Error, _ summaries: Summaries) -> (String, ToolError?) {
+    /// `error`'s summary (``summary(of:_:)``) and, when it is in the SDK's words alone, those words as the SDKs'
+    /// catalog's messages (``FailureWords``): none with ``Summaries/messages``.
+    static func summarized(_ error: any Error, _ summaries: Summaries) -> (summary: String, words: [FailureWord]?) {
+        let (text, tool, parts) = unpurposed(error, summaries)
+        guard let purpose = tool?.purpose else {
+            return (bounded(text), parts.flatMap { FailureWords.of($0, text: text) })
+        }
+        let words = parts.flatMap {
+            FailureWords.of([FailureWords.purpose(purpose)] + $0, text: "\(purpose) failed: \(text)")
+        }
+        return (bounded("\(purpose) failed: \(bounded(text))"), words)
+    }
+
+    /// A summary before a failed tool's purpose leads it and before its bound: its text, the tool, and its words, nil
+    /// with ``Summaries/messages``, a part nil where no message of the catalog says it.
+    private static func unpurposed(_ error: any Error, _ summaries: Summaries) -> (String, ToolError?, [FailureWord?]?)
+    {
         let messages = summaries == .messages
         let links = chain(error)
         // A failed tool's whole message, which ends with what it wrote: no other message may share it.
@@ -97,13 +111,13 @@ enum Failures {
         var typeName: String?
         for (index, link) in links.enumerated() {
             if let tool = link as? ToolError {
-                let words = (messages ? said : stages) + [tool.summary]
-                return (bounded(words.joined(separator: ": ")), tool)
+                let words = (messages ? said : stages.map(stageFailed)) + [tool.summary]
+                let parts = stages.map { FailureWords.stage($0) } + [FailureWords.tool(tool)]
+                return (words.joined(separator: ": "), tool, messages ? nil : parts)
             } else if let stage = link as? StageError {
-                let words = "The stage `\(stage.stage)` failed"
-                if !stages.contains(words) {
-                    stages.append(words)
-                    said.append(words)
+                if !stages.contains(stage.stage) {
+                    stages.append(stage.stage)
+                    said.append(stageFailed(stage.stage))
                 }
             } else {
                 typeName = typeName ?? self.typeName(of: link)
@@ -117,11 +131,21 @@ enum Failures {
         }
         if messages {
             let shared = said.joined(separator: ": ")
-            return (shared.isEmpty ? Messages.extractorFailed : bounded(shared), nil)
+            return (shared.isEmpty ? Messages.extractorFailed : shared, nil, nil)
         }
-        let failed = stages.popLast() ?? Messages.extractorFailed
-        stages.append(typeName.map { "\(failed) with \($0)" } ?? failed)
-        return (bounded(stages.joined(separator: ": ")), nil)
+        let last = stages.popLast()
+        let failed = last.map(stageFailed) ?? Messages.extractorFailed
+        let words = stages.map(stageFailed) + [typeName.map { "\(failed) with \($0)" } ?? failed]
+        let parts =
+            stages.map { FailureWords.stage($0) } + [
+                last.map { FailureWords.stage($0, type: typeName) } ?? FailureWords.extractor(type: typeName)
+            ]
+        return (words.joined(separator: ": "), nil, parts)
+    }
+
+    /// What a failure's summary says of the stage `name` that failed.
+    private static func stageFailed(_ name: String) -> String {
+        "The stage `\(name)` failed"
     }
 
     /// The type `error` is (`MyExtractor.SchemaError`), as a summary may say it: a name, never text.

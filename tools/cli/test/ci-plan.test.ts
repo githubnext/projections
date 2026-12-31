@@ -177,7 +177,7 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
 test("the workflow cancels only a pull request's older run, and ci-ok needs every job", () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   const [triggers = '', body = ''] = workflow.split(/^jobs:$/mu)
-  // A pull request's newer commit cancels its older run; nothing else is cancelled.
+  // A pull request's newer commit cancels its older run; nothing else is canceled.
   assert.match(triggers, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/u)
   assert.match(triggers, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}/u)
   const jobs = [...body.matchAll(/^ {2}([\w-]+):$/gmu)].map(match => match[1] ?? '')

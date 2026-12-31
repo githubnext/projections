@@ -210,7 +210,7 @@ export const generators: Generator[] = [
   },
   {
     name: 'host-vscode-notices',
-    description: 'packages/host/vscode-ui/THIRD_PARTY_NOTICES.md, the licences of what the VS Code UI bundles',
+    description: 'packages/host/vscode-ui/THIRD_PARTY_NOTICES.md, the licenses of what the VS Code UI bundles',
     outputs: ['packages/host/vscode-ui/THIRD_PARTY_NOTICES.md'],
     inputs: [
       'packages/host/vscode-ui/package.json',

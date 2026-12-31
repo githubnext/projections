@@ -126,6 +126,8 @@ test("a theme seed's colors become the numbers they resolve to, its font familie
   // A seed mode needs its background, and its families must be font lists, as ?theme='s.
   assert.equal(embeddingThemeSeed('light', {light: {text: '#000'}}), undefined)
   assert.equal(embeddingThemeSeed('light', {light: {background: '#fff', sans: 'url(x)'}}), undefined)
+  // A mode given as `undefined` is left out.
+  assert.equal(embeddingThemeSeed('dark', {light: undefined, dark: {background: '#000'}})?.seed.dark?.background, 'rgb(0 0 0)')
   // A key a seed mode doesn't take, or a mode that isn't one, refuses the seed rather than being dropped.
   assert.equal(embeddingThemeSeed('dark', {dark: {background: '#000', surface: 'invalid'}}), undefined)
   assert.equal(embeddingThemeSeed('dark', {dark: {background: '#000'}, sepia: {background: '#f4ecd8'}}), undefined)

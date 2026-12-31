@@ -7,6 +7,7 @@ import {parseColor, type Rgba} from '../color.js'
 import {srgb} from '../app-theme.js'
 import {parseThemeSeed, type ThemeSeed} from '../theme-seed.js'
 import {cssWideKeywords, themeColorFunctions, themeColorKeys, themeColorRefusals} from './constants.js'
+import {isRecord} from './fields.js'
 import type {EmbeddingSeed} from './protocol.js'
 
 /** The theme an embedding page asks for (decision 0122): its color mode and, when it sent one, its theme seed. */
@@ -74,11 +75,18 @@ export function embeddingThemeSeed(
   seed: EmbeddingSeed,
   resolve: (value: string) => Rgba | undefined = themeColor,
 ): EmbeddingTheme | undefined {
-  const resolved: Record<string, Record<string, unknown>> = {}
-  for (const [mode, given] of Object.entries(seed)) {
+  const resolved: Record<string, unknown> = {}
+  // As the caller may have built it: a mode given as `undefined` is left out, and anything else that isn't an object
+  // is passed on for `parseThemeSeed` to refuse.
+  for (const [mode, given] of Object.entries(seed) as [string, unknown][]) {
+    if (given === undefined) continue
+    if (!isRecord(given)) {
+      resolved[mode] = given
+      continue
+    }
     const values: Record<string, unknown> = {}
     // Every key is kept, so `parseThemeSeed` refuses one a seed mode doesn't take rather than it being dropped here.
-    for (const [key, value] of Object.entries(given as Record<string, unknown>)) {
+    for (const [key, value] of Object.entries(given)) {
       if (value === undefined) continue
       if (!isColorKey(key) || typeof value !== 'string') {
         values[key] = value

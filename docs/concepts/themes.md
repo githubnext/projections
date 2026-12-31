@@ -102,23 +102,30 @@ One color mode of a theme seed: an object with these keys, and no others.
 | `sans`       | the sans-serif font families, as a CSS font family list |        |
 | `mono`       | the monospace font families, likewise                   |        |
 
-Each color is one CSS color. Font families are names the reader already has:
-Projections loads no fonts. In TypeScript, a seed mode is host core's
-`ThemeSeedMode` and a seed its `ThemeSeed`.
+`--theme` and `?theme=` take each color as `#rgb`, `#rrggbb`, `#rrggbbaa`,
+`rgb()` or `rgba()`. The embedding bridge's `seed` also takes any other
+[CSS Color 4](https://www.w3.org/TR/css-color-4/) color, such as `oklch()` or a
+named color, which the artifact resolves to sRGB first. Font families are names
+the reader already has: Projections loads no fonts. In TypeScript, a seed mode
+is host core's `ThemeSeedMode` and a seed its `ThemeSeed`.
 
 ## Host theme
 
-A theme the app showing Projections supplies while it runs, as its own
-variables, which Projections maps to theme tokens:
+A theme the app showing Projections supplies, which Projections maps to theme
+tokens. It arrives one of two ways:
 
-- VS Code's color theme, in the extension's webviews.
-- The GitHub Copilot app's canvas theme, in its canvas.
-- A framing page's theme, sent over the
+- **Live**: the app sends it while the page runs. VS Code's color theme, in the
+  extension's webviews, and a framing page's theme, sent over the
   [embedding bridge](../contracts/embedding-bridge.md#theme) as a color mode and
-  a theme seed.
+  a theme seed, are live. A live host theme wins over the link's `?theme=` and
+  the theme written into the page, since the app knows what surrounds it.
+- **Detected**: the page reads it from the document around it. The GitHub
+  Copilot app's canvas theme, its variables on the canvas, is detected. A
+  detected host theme comes after the link's `?theme=` and the theme written
+  into the page, so `?theme=projector` keeps Projections' own theme in the
+  canvas.
 
-A live host theme wins over the link's and the page's own, since the app knows
-what surrounds the page.
+Where none of these decides a color mode, the page draws it in `projector`.
 
 ## Theme tokens
 

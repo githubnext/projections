@@ -40,9 +40,23 @@ own included, but starts only one outside the repository: an interpreter in an
 activated `.venv` counts as found, unverified. A batch file runs through Rust's
 spawning, which escapes each argument for `cmd.exe`, with
 `NoDefaultCurrentDirectoryInExePath` set and relative directories (and without
-trust, the repository's) left off its `PATH`. An explicit path like
-`.venv/bin/python` runs as written, and commands inside a container
-(`--isolation container`) always run as written.
+trust, the repository's) left off its `PATH`. Under `--trust`, an explicit path
+like `.venv/bin/python` runs as written. Without `--trust`, an explicit path
+runs only when the file it names, from the directory the command runs in, is
+outside the same directories: the examined repository with its Git directory and
+every checkout of it, the revision's workspace, the command's directory, the
+checkout each of those is in, and the directory Projections itself runs in with
+its checkout, when that is in a checkout. The file is the one the system opens:
+the path's directory resolved as the system resolves it, links before `..`, so
+`link/../tool` is the `tool` beside where `link` leads, with its own name kept.
+That file must be outside them with its links resolved, and so must the path as
+it is written, its `.` and `..` steps taken from its text, without regard to
+case on Windows. It then runs by that file's absolute path. A path inside them
+is refused, however it reaches there (relative, absolute, through `..` or
+through a link), with a failure that says it is inside the repository, and
+`doctor` reports it as missing for the same reason. The runner's own executable,
+which runs the built-in extractors, is the exception. Commands inside a
+container (`--isolation container`) always run as written.
 
 The repository is kept out by its directories, not by what other directories
 hold. A directory on `PATH` outside it may still hold an entry point you
@@ -60,7 +74,14 @@ Windows only as `git.exe`.
 
 So does a tool a Rust SDK extractor runs by a bare name (`cx.tool("node")`): it
 is found on the `PATH` it runs with, never in a relative directory, and without
-`--trust` never in the examined repository, the directory it runs in or the
-checkout either is in, and on Windows only as an `.exe`. A tool whose
-environment has no `PATH` at all is found on the runner's own `PATH`, by the
-same rules; an empty `PATH` finds nothing.
+`--trust` never in the examined repository, the directory it runs in, the
+extractor's own directory (in a checkout or not, such as a copy of the
+repository's files when its program comes from another revision) or the checkout
+each is in, and on Windows only as an `.exe`. A tool whose environment has no
+`PATH` at all is found on the runner's own `PATH`, by the same rules; an empty
+`PATH` finds nothing. A tool it names by a path (`cx.tool("bin/tool")`) runs as
+written under `--trust`, and without it only outside those same directories, by
+the absolute path it names from where the tool runs, as the runner's own
+commands do. On Windows a batch file named that way runs as one found on `PATH`
+does, with `NoDefaultCurrentDirectoryInExePath` set and a `PATH` without
+relative directories or those it is kept out of.

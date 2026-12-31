@@ -258,9 +258,9 @@ const lockedKey = entry => `${entry.file} ${entry.at ?? ''} ${packageKey(entry)}
 /**
  * The packages `after` locks that `before` didn't, in the same place: each dependency a lockfile adds, and each it moves
  * to another version, even one locked elsewhere already. A place is a lockfile, a NuGet target framework (`at`), and
- * for npm and Cargo, the package that depends on it and the name it asks for. A dependant that was locked before changes
- * when more of its copies get a version than before; one at a new version (an upgrade) when more copies of any version
- * of it do, so the versions an upgraded package keeps aren't new, and neither is a package npm only hoists or nests
+ * for npm and Cargo, the package that depends on it and the name it asks for. A dependency changes when more copies of
+ * its dependant, of any version, get that version than before, and, for a dependant version that was locked before,
+ * more copies of that version do. So the versions an upgraded package keeps aren't new, nor is a package npm only hoists or nests
  * elsewhere. A renamed or new lockfile adds all of its packages.
  */
 export function changedPackages(before, after) {
@@ -273,7 +273,7 @@ export function changedPackages(before, after) {
   counts.after = tally(afterEdges.flatMap(({keys}) => [keys.edge, keys.anyVersion]))
   const grew = key => (counts.after.get(key) ?? 0) > (counts.before.get(key) ?? 0)
   const moved = new Set(
-    afterEdges.filter(({keys}) => (dependants.has(keys.dependant) ? grew(keys.edge) : grew(keys.anyVersion))).map(({entry}) => entry),
+    afterEdges.filter(({keys}) => grew(keys.anyVersion) && (!dependants.has(keys.dependant) || grew(keys.edge))).map(({entry}) => entry),
   )
   return distinctPackages(after.filter(entry => (isEdge(entry) ? moved.has(entry) : !locked.has(lockedKey(entry)))))
 }

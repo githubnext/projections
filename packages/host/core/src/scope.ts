@@ -58,7 +58,7 @@ export function scopeHiddenShort(hidden: readonly ScopeHidden[], messages: HostM
  * Why the scope switch has nothing to switch: every item is a change or gives one context.
  *
  * @deprecated Say `scopeChoice`'s `noteTitle`, the `scope.nothing-hidden-title` message with the number of changes, in
- *   the host's words.
+ *   the host's words (deprecations: host-nothing-hidden-title).
  */
 export const nothingHiddenTitle = 'Nothing hidden: every item is a change or gives one context'
 

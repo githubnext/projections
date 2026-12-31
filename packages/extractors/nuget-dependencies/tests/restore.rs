@@ -362,6 +362,43 @@ fn assets_files_sharing_a_project_resolve_its_references_from_the_file_the_impor
 }
 
 #[test]
+fn a_reference_several_projects_end_alike_with_is_told_apart_by_the_paths_the_assets_record() {
+    // Two assets files, written on different machines for different Domains, both end as `src/Domain/Domain.csproj`
+    // does: by repository path, Web's reference matches both, but the path Web's assets record names only one.
+    let fixture = Fixture::new("ambiguous-path");
+    let assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    for (assets_path, name, recorded) in [
+        ("src/Web/obj/project.assets.json", "Web", "/srv/ci/checkout/src/Web/Web.csproj"),
+        (
+            "src/Domain/obj/project.assets.json",
+            "Domain",
+            "/srv/ci/checkout/src/Domain/Domain.csproj",
+        ),
+        (
+            "src/Domain/obj/Other/project.assets.json",
+            "Domain",
+            "/other/src/Domain/Domain.csproj",
+        ),
+    ] {
+        let mut assets = assets.clone();
+        assets["project"]["restore"]["projectName"] = json!(name);
+        assets["project"]["restore"]["projectPath"] = json!(recorded);
+        fixture.put(assets_path, &assets.to_string());
+    }
+    fixture.put("src/Web/Web.csproj", "<Project />");
+    fixture.put("src/Domain/Domain.csproj", "<Project />");
+    let inputs = json!({"assetsPaths": [
+        "src/Web/obj/project.assets.json",
+        "src/Domain/obj/project.assets.json",
+        "src/Domain/obj/Other/project.assets.json",
+    ]});
+    let extraction = collect(&testing::context(&fixture.0, definition(inputs))).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/Web.csproj", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
+#[test]
 fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let fixture = Fixture::new("restore");
     fixture.put("src/App/App.csproj", "<Project />");

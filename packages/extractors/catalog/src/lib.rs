@@ -546,7 +546,7 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
                 .and_then(paths)
                 .filter(|paths| !paths.iter().any(|path| path.contains(['*', '?'])))
         }),
-        "nuget-dependencies" => paths(&inputs["assetsPaths"]).or_else(|| beside(paths(&inputs["projects"])?)),
+        "nuget-dependencies" => paths(&inputs["assetsPaths"]),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
         "openapi-spec" => paths(&inputs["document"]),
         "drizzle-schema" => inputs.get("out").and_then(paths),
@@ -554,27 +554,26 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     }
 }
 
-/// The projection (`.`) and the directory of each of `projects` outside it, or `None` when every one is inside it, where
-/// the projection's own scope already reaches. A project is outside it when its path, with `.` and each `name/..`
-/// folded away (`sub/../../Shared/Shared.csproj` is `../Shared/Shared.csproj`), still starts with `..`.
-fn beside(projects: Vec<String>) -> Option<Vec<String>> {
-    let outside: Vec<String> = projects
-        .iter()
-        .map(|project| folded(project))
-        .filter(|project| project.starts_with("../"))
-        .map(|project| {
-            project
-                .rsplit_once('/')
-                .map_or(project.clone(), |(directory, _)| directory.to_owned())
-        })
-        .collect();
-    (!outside.is_empty()).then(|| std::iter::once(".".to_owned()).chain(outside).collect())
+/// Whether the built-in extractor `id`'s `inputs` name a file outside the projection it examines, so by default it
+/// reads the whole revision rather than the projection's directory: a NuGet restore of a project with a path that, with
+/// `.` and each `name/..` folded away (`sub/../../Shared/Shared.csproj` is `../Shared/Shared.csproj`), still starts with
+/// `..`. Restoring it can read shared build files anywhere above it, such as a `Directory.Packages.props`.
+pub fn reads_beyond_project(id: &str, inputs: &Value) -> bool {
+    id == "nuget-dependencies"
+        && inputs["assetsPaths"].is_null()
+        && inputs["projects"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|project| folded(project) == ".." || folded(project).starts_with("../"))
 }
 
-/// `path` with `.` and each `name/..` folded away, keeping the `..` that leave where it starts.
+/// `path` with `.` and each `name/..` folded away, keeping the `..` that leave where it starts. Its parts are split at
+/// the platform's separators, as the SDK resolves a project path: a `\\` is one on Windows only.
 fn folded(path: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
-    for part in path.split(['/', '\\']) {
+    for part in path.split(std::path::is_separator) {
         match part {
             "" | "." => {}
             ".." if parts.last().is_some_and(|last| *last != "..") => {

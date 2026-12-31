@@ -1,0 +1,526 @@
+# Reading majors: when two extractions can't be compared
+
+Status: proposed. Nothing here is implemented. Its decision record is drafted
+(below) and waits for approval.
+
+A pull request's base is often extracted by an older extractor than its head
+([0003](../../../.decisions/0003-ci-job-projects-own-commit.md)). Usually that
+is fine: a later release adds facts, which [fact editions](fact-editions.md)
+settle, or fixes a bug, which a comparison's attribution names. But sometimes an
+extractor changes how it reads code so broadly that an old extraction and a new
+one can't be meaningfully compared. Comparing them anyway produces a diff full
+of changes that aren't in the code, and misses changes that are.
+
+This proposal lets an extractor say so. Each extraction records its extractor's
+**reading major**, a plain integer. When the two sides of a comparison come from
+different reading majors, the Engine doesn't compare them. It reports that they
+are incommensurate and which side to extract again. A host that can extract both
+sides with one extractor does that instead; one that can't says so plainly,
+instead of showing a diff.
+
+## Settled decisions this touches
+
+- [0071](../../../.decisions/0071-fact-editions.md), _a fact missing on one side
+  is never ambiguous_. Fact editions cover additive facts within a reading. This
+  proposal adds the coarser layer above them and changes nothing in 0071: a fact
+  addition never bumps a reading major, and editions are never compared across
+  two readings, because two readings are never compared. 0071 rejected "the
+  producer's version with a minimum extractor version per fact" because versions
+  don't reach command extractors; the reading major isn't a version lookup but a
+  number every extractor writes into its own output, the SDKs included, so it
+  reaches them.
+- [0003](../../../.decisions/0003-ci-job-projects-own-commit.md), _a CI job
+  projects only the commit it checked out_. The Action never re-extracts the
+  base, so in CI an incommensurate pair stays incommensurate until the base
+  branch's own CI extracts with the new reading. The Action shows that state; it
+  never checks out or extracts the base to fix it.
+- [0001](../../../.decisions/0001-extraction-on-owners-compute.md), _extraction
+  runs only on the owner's compute_. The Inspector and hosted views can't
+  re-extract, so they show the state too.
+- [0004](../../../.decisions/0004-one-engine.md), _one Engine_. The rule lives
+  in the Engine's existing pairing (`packages/engine/src/pairing.rs`), which
+  already refuses to compare extractions of different definitions, and reaches
+  JavaScript hosts through `engine.pair`. The producer layer extends the
+  Engine's existing attribution (`packages/engine/src/attribution.rs`). Nothing
+  here adds a parallel mechanism.
+- [0012](../../../.decisions/0012-additive-schemas.md) and
+  [0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md).
+  Every schema change is an optional field. The extraction envelope, the
+  extraction document and the comparison document are closed objects, so readers
+  ship a release before any writer. A reading major is not a schema version: it
+  changes what an extractor reads, never what a schema's fields mean.
+- [0018](../../../.decisions/0018-integrations-as-extractors.md) and
+  [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md).
+  Extractors are versioned separately, in their own ecosystems, and some aren't
+  ours. 0048 says a comparison across a bundled extractor's minor and patch
+  updates "shows a diff attributed to the version change"; that stays true. A
+  reading major bump is the case where attribution isn't enough, and it is a
+  breaking change, recorded in the changelog like any other. If 0048's pins
+  (`kubernetes@2`) land, a pinned previous version writes its own reading major.
+- [0009](../../../.decisions/0009-public-sdks-for-first-party.md),
+  [0021](../../../.decisions/0021-built-ins-from-public-parts.md) and
+  [0019](../../../.decisions/0019-extractors-are-stage-pipelines.md). Built-ins
+  declare their reading major the way any SDK extractor does, through the SDK's
+  public surface, and a team's pipeline that composes a built-in's stages
+  inherits it.
+- [0070](../../../.decisions/0070-extractor-result-file.md), _an extractor
+  publishes one document_. The reading major and the producer travel in that
+  document; the runner doesn't rewrite it.
+- [0043](../../../.decisions/0043-public-api-fidelity.md), _a public API change
+  is never silently invisible_. An incommensurate pair isn't silent: it says
+  that nothing was compared and why, rather than a confident wrong diff
+  ([0017](../../../.decisions/0017-correctness-over-zero-setup.md)).
+- [0066](../../../.decisions/0066-pull-request-comment-order.md), _the pull
+  request comment shows the best comparison by one order_. An incommensurate
+  projection is a new status, like `redefined`, and adds no key to the order:
+  both artifacts were read, so the comparison is complete.
+- [0099](../../../.decisions/0099-catalogs-are-typed-data.md), _worded at the
+  edge from typed catalogs_. The comparison document holds typed data; hosts,
+  the kit and the Action word it from catalogs. The CLI's own output stays
+  English.
+
+## The case that motivates it
+
+[#1822](https://github.com/githubnext/projections/pull/1822) makes
+`typescript-public-api` read a package from its emitted declarations first when
+it uses `stripInternal`, rather than from its source. Its author compared the
+new reader with v0.14.0 baselines
+([comment](https://github.com/githubnext/projections/pull/1822#issuecomment-8230762778)).
+Of 188 synthetic inputs, 9 that didn't change compared as breaking across the
+two producers, 3 of them with stable IDs. In 33 paired changes checked against
+callers, a v0.14.0 baseline missed 7 real losses of a static member; extracting
+both sides with the new reader caught all seven.
+
+So neither direction of the old-to-new comparison can be trusted, and no
+attribution notice fixes that: "these changes may come from the extractor"
+doesn't help a reviewer who was shown false breaks and not shown real ones. We
+[replied](https://github.com/githubnext/projections/pull/1822#issuecomment-8242039464)
+that we see this as a new major version of the extractor's reading, and
+committed to the follow-up this proposal designs: an extraction records its
+reading's major version, and comparing two different majors reports that the
+base must be re-extracted.
+
+## What exists today
+
+- **Extraction documents** (`extraction-document/v0.json`) record, in
+  `provenance.extractor`, the extractor's `id`, its identity `version` and,
+  since Projections recorded it, the `release` that ran a built-in. The identity
+  version is a per-built-in integer (`IDENTITY_VERSIONS` in
+  `packages/extractors/catalog/src/lib.rs`) that changes when an extractor
+  writes IDs differently; a command extractor's is `unversioned`, and it has no
+  `release`.
+- **Pairing** (`packages/engine/src/pairing.rs`) decides whether two extractions
+  can be compared: same projection, same definition, same declared sources. The
+  CLI's `pairing_mismatch` turns a refusal into an error, `projections compare`
+  exits 1, and the host's `computeComparison` throws `ComparisonError`
+  (`definition-mismatch`). No comparison document is written.
+- **Attribution** (`packages/engine/src/attribution.rs`,
+  `packages/host/core/src/attribution.ts`) compares the sides' configuration
+  files, identity version and release, and leads the view with a notice such as
+  "A different Projections release extracted each side (0.14.0 → 0.15.0)". It
+  never refuses.
+- **The Action** detects a definition mismatch by matching the CLI's error text
+  (`redefined` in `pull-request/lib.mjs`), shows the head alone, and labels the
+  projection "definition changed".
+- **Renderers** receive the extractions, the comparison, its review and the
+  presentation environment (`packages/renderers/sdk/src/protocol/messages.ts`),
+  but no provenance.
+- **Fact editions** (0071) are decided but not implemented.
+
+## Proposal
+
+Each extraction records three things about what read it. Only the first two are
+a contract.
+
+| Layer         | What it is                                   | Compared                            | When the sides differ                                 |
+| ------------- | -------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
+| Reading major | A plain integer per extractor                | For equality only                   | Not compared: incommensurate, with the side to redo   |
+| Fact editions | 0071's editions and `unrecorded`, per schema | Fact by fact, within a reading      | Unknown facts are `unrecorded` or recovered           |
+| Producer      | The extractor's name and version             | Never as a contract; only to report | Compared as usual, with a notice naming both versions |
+
+This isn't semver for extractors. A reading major is a deliberate, recorded
+statement that old and new readings can't be compared. Everything below it is
+either an addition, which editions handle, or a fix, which the producer layer
+names so a reader knows a fix may explain a difference.
+
+### 1. The reading major
+
+An extraction's envelope (`extraction/v0.json`) gets an optional `reading`, a
+positive integer:
+
+```json
+{
+  "protocolVersion": 0,
+  "schema": "api/v0",
+  "reading": 2,
+  "entities": [],
+  "relationships": []
+}
+```
+
+**Absent means 1.** Every extraction written before this proposal, by any
+extractor, reads as reading 1, and writers leave `reading` out while it is 1. So
+no existing extraction or digest changes, and only an extractor that has
+deliberately bumped writes the field. `reading` is part of the extraction and so
+of its digest: two readings of the same code are different extractions.
+
+**Where it's declared.**
+
+- **SDK extractors.** The extractor declares it once, where it builds its
+  result: `reading` is an extraction field, so `result({reading: 2, …})` in
+  TypeScript, and each SDK's equivalent. An extractor library that exports a
+  default pipeline exports its reading beside it (for example `READING` in
+  `@githubnext/projections-sdk/extractors/typescript-public-api`), and its
+  default composition writes it, so a team that composes the library's stages
+  inherits it without knowing it exists.
+- **Built-ins.** The same way, through the same public part: a built-in's
+  library declares its reading, its default composition writes it, and a comment
+  beside the constant names the pull request that last raised it, as
+  `IDENTITY_VERSIONS` does today. A Rust built-in writes it where it builds its
+  extraction.
+- **Command extractors without an SDK.** They write `reading` in their output,
+  or leave it out and stay at 1.
+- **A team's own pipeline.** Code in the repository that the definition declares
+  as sources is already covered: changing it changes the definition digest, and
+  pairing refuses the pair as `components`. So a team doesn't bump a reading for
+  its own stages; the reading major is for extractor code that lives outside the
+  repository, in the CLI or in a package from a registry.
+
+**When to bump.** An extractor bumps its reading major when, for a broad class
+of inputs, comparing an old extraction with a new one would show changes that
+aren't in the code or miss changes that are, so that a diff across the bump
+misleads more than it informs. A new fact never bumps it (0071). A bug fix that
+changes output for a narrow class of inputs doesn't either; the producer layer
+names it. A bump is a breaking change: the pull request has a changelog fragment
+that says what changed in the reading and that comparisons across it need both
+sides extracted with the new extractor.
+
+### 2. One rule, in pairing
+
+`pairing` gets one more outcome, checked after the projection, definition and
+declared sources agree, since only then are both sides the same extractor:
+
+```rust
+/// The sides were read by different reading majors of their extractor.
+Reading { before: u64, after: u64 },
+```
+
+Each side's reading is its `extraction.reading`, or 1 when absent. Readings are
+compared only for equality: 1 against 2 and 3 against 2 are equally
+incommensurate, and nothing is ordered beyond naming which side to extract
+again. An absent reading against a present one is 1 against that value, so an
+old extraction is never placed by its release, as 0071's alternative E also
+rejected for editions.
+
+Change detection, the comparators and integrity never see an incommensurate
+pair. Attribution still runs on it, so a host can say who read each side.
+
+### 3. The incommensurate comparison
+
+Today a refused pair produces no comparison document. An incommensurate pair is
+a result worth saving and showing, so the comparison document
+(`comparison-document/v0.json`) gets an optional `incommensurate`, and its
+`comparison` and `comparator` are required only when it's absent:
+
+```json
+{
+  "format": "projections.comparison",
+  "version": 0,
+  "before": {"…": "the base's extraction document"},
+  "after": {"…": "the head's extraction document"},
+  "incommensurate": {
+    "part": "reading",
+    "extractor": "typescript-public-api",
+    "before": 1,
+    "after": 2,
+    "reextract": "before"
+  },
+  "attribution": {
+    "status": "differs",
+    "differences": [{"part": "release", "before": "0.14.0", "after": "0.15.0"}],
+    "unrecorded": []
+  }
+}
+```
+
+- `part` is `reading`, the one reason this proposal adds. The shape leaves room
+  for others (see the open questions).
+- `extractor` is `provenance.extractor.id`, the same on both sides.
+- `before` and `after` are the two readings.
+- `reextract` names the side to extract again with the other side's extractor:
+  the side with the lower reading, which is the base in a pull request that
+  upgrades its extractor.
+
+The document still holds both extraction documents, so a host can show either
+side on its own.
+
+**The remedy, as viewers read it** (`hostMessages`, English shown):
+
+> Not compared. The base and head were read by different versions of how
+> `typescript-public-api` reads code (reading 1 and reading 2), and a diff
+> between them would show changes that aren't in the code. Showing the head
+> alone. To compare them, extract the base again with the head's extractor.
+
+When the producers are known, the message names them: "read by
+`typescript-public-api` in Projections 0.14.0 (reading 1) and 0.15.0 (reading
+2)".
+
+**The CLI.** `projections compare` prints, for that projection:
+
+```text
+typescript-public-api-surface: not compared. The base was read with reading 1 of
+typescript-public-api (Projections 0.14.0) and the head with reading 2
+(Projections 0.15.0), which can't be compared. Extract the base again with the
+head's extractor; `projections compare <base>..<head>` does when this machine
+can extract both.
+```
+
+It exits with a new status, **3, "not compared"**, distinct from 0 (compared)
+and 1 (failed), so a script never mistakes it for an empty diff or a crash.
+`--json` and `--output` still write the document. With `--all`, the status is 1
+when any projection failed, else 3 when any wasn't compared, else 0.
+`projections show --from` presents a saved incommensurate document the way the
+Inspector does.
+
+### 4. Hosts that can extract both sides
+
+A host re-extracts only where it already runs extractors, and only with the
+extractor it already runs.
+
+- **`projections compare <base>..<head>` with a built-in.** The CLI is the
+  extractor, and it applies one definition to both revisions, so both sides get
+  this CLI's reading by construction. A pair can differ only when the CLI reuses
+  a stored extraction. The persistent cache is keyed by the CLI's version, so it
+  never mixes readings. A CI artifact (`--remote`, `--artifact`) can: the CLI
+  reuses one only when its reading equals the one this CLI's built-in writes,
+  and otherwise extracts that side itself, with a note that it did.
+- **`projections compare` with a command extractor.** Its reading is known only
+  after it runs. When a reused side's reading differs from a side this machine
+  extracted, the CLI drops the reused one and extracts it, as above. When both
+  sides were extracted here and still differ, each revision ran its own
+  installed version of the extractor (a pull request that upgrades the package,
+  say). The CLI then reports the pair as incommensurate rather than run one
+  revision's installed packages on the other's files.
+- **`serve`, `view`, VS Code and the Copilot canvas** get comparisons from the
+  CLI, so they re-extract when it does and show its incommensurate result when
+  it doesn't.
+- **History sweeps** follow the same rule for each pair they reuse.
+
+Hosts that can't extract show the result:
+
+- **The Action** reads `incommensurate` from the document, not from the CLI's
+  text. The projection gets the status `incommensurate`, labelled "not compared:
+  the extractor's reading changed" in the comment's table, and is drawn from the
+  head alone, as `redefined` projections are, with the remedy as its lead. The
+  remedy in a pull request adds when it will resolve: "It compares once the base
+  branch's CI extracts with the new extractor, or locally with
+  `projections compare <base>..<head>`."
+- **The Inspector** and other browser hosts get the result from `engine.pair`
+  (or a saved document) and show a "Not compared" state, not an error: the
+  remedy, who read each side, and a choice of which side to view on its own.
+  `computeComparison` returns it as a result rather than throwing
+  `ComparisonError`.
+
+### 5. The producer
+
+An extraction's envelope also gets an optional `producer`, what the extractor
+says it is:
+
+```json
+"producer": {"name": "@acme/projections-drizzle", "version": "0.15.0"}
+```
+
+The SDKs write it from what the extractor declares, which it can read from its
+own package manifest. Built-ins don't write it: their name is
+`provenance.extractor.id` and their version `provenance.extractor.release`,
+which the runner already records. `producer` is informational: no rule reads it,
+and it never decides whether or how two extractions compare.
+
+Attribution's `Producer` gains the name and version, from `producer` or, for a
+built-in, from provenance. Its existing `release` difference stays for
+built-ins, and a new `producer` difference covers extractions that record
+`producer`:
+
+```json
+{"part": "producer", "name": "@acme/projections-drizzle", "before": "0.14.0", "after": "0.15.0"}
+```
+
+The lead notice then reads "The base was read by `@acme/projections-drizzle`
+0.14.0 and the head by 0.15.0: these changes may come from the extractor rather
+than from the code", so a reader knows a bug fix may explain a difference.
+`attribution.differences` holds at most one entry per part, so its `maxItems`
+grows from 3 to 4.
+
+### 6. Provenance in the renderer protocol
+
+The host already leads the view with the attribution notice, so most renderers
+need nothing. A renderer that labels a side itself, such as the `api` renderer's
+"not recorded in the base" from 0071, can name who read it. The comparison
+`InitPayload` gets an optional `producers`:
+
+```ts
+producers?: {before: RendererProducer; after: RendererProducer}
+
+interface RendererProducer {
+  /** `provenance.extractor.id`. */
+  extractor: string
+  /** The producer's name and version, when the extraction records them. */
+  name?: string
+  version?: string
+  /** The extraction's reading major. */
+  reading: number
+}
+```
+
+The kit adds `producerDifference(payload)`, which returns a structured message
+from `kitMessages` ("base read by `drizzle-schema` 0.14.0, head by 0.15.0") when
+the sides differ and nothing when they don't, so no renderer words it itself. In
+the two-pane modes, where the host labels each pane, the host adds the same
+words under each pane's label. A renderer never sees an incommensurate pair:
+hosts draw one side alone, as an extraction.
+
+## Migration
+
+- **Every existing extraction is reading 1.** Nothing is rewritten, no digest
+  changes, and no comparison between two existing extractions changes.
+- **Readers first.** Release N's Engine, CLI, Action, hosts and schemas accept
+  `reading`, `producer` and `incommensurate`. Nothing writes them yet. An older
+  CLI that meets a newer extraction rejects it as it rejects any unknown field,
+  so users upgrade before they meet one.
+- **Writers next.** Release N+1's SDKs write `producer`, and `reading` when an
+  extractor declares one other than 1.
+- **First use.** `typescript-public-api`'s declaration-first reader (#1822)
+  lands with reading 2, in a release at or after N+1, with a changelog fragment
+  under breaking changes. From then on, a pull request that upgrades Projections
+  shows its `typescript-public-api` projections as not compared until the base
+  branch's CI extracts with the new release, and open pull requests not yet
+  rebuilt on the new release show the same until they are. That one-time cost is
+  the point: those comparisons would have been wrong.
+
+## Alternatives
+
+**A. Package semver as the contract (major incommensurate, minor additions,
+patch fixes).** An extractor's package version describes its library API, not
+its reading: a breaking SDK change can leave output identical, and a patch can
+change output. Third-party and command extractors version themselves however
+they like, and in-repository extractors have no version at all.
+
+**B. Always compare, with an attribution notice.** That's today's behavior for a
+release difference. For a reading change it puts a confident diff with false
+breaks and missed losses in front of a reviewer, under a notice that can't say
+which changes to discount.
+
+**C. A minimum producer version per extractor.** The rule would need each
+ecosystem's version ordering and would place every unversioned extraction by
+guesswork; 0071 rejected the same for facts.
+
+**D. Re-extract the base in CI.** It breaks 0003: the job didn't build or set up
+the base, so its extraction could be wrong or fail for unrelated reasons.
+
+**E. Fold the reading into the identity version.** Identity versions already
+exist, but only for built-ins (command extractors are `unversioned`), they live
+in provenance rather than in the extractor's own output, and an ID change is
+bridgeable: `previousIds` and correspondence can match items across it, and the
+comparison names it. A reading change isn't bridgeable.
+
+**F. A reading per run rather than per extractor**, so declaration-first could
+stamp 2 only for packages with `stripInternal`. It's finer, but a reading would
+then depend on the input, and two runs of one release could disagree. One
+integer per extractor costs one re-extraction and stays easy to reason about.
+
+**Chosen:** a reading major per extractor, compared for equality in pairing,
+with 0071's editions beneath it and the producer recorded for attribution only.
+
+## Contract and schema shape
+
+- `extraction/v0.json`: optional `reading` (integer, minimum 1; absent means 1;
+  part of the digest) and `producer` (`{name, version}`, both non-empty strings;
+  part of the digest, like everything in the extraction).
+- `comparison-document/v0.json`: optional `incommensurate`
+  (`{part: "reading", extractor, before, after, reextract}`), with `comparison`
+  and `comparator` required only when it's absent; attribution's `difference`
+  gains a `producer` part, and `differences.maxItems` becomes 4.
+- The Engine: `Pairing::Reading`, through `engine.pair` as
+  `{"pairing": "reading", "before": 1, "after": 2}`; attribution's `producer`
+  difference.
+- The CLI: exit status 3 for "not compared", documented in the reference.
+- The renderer protocol: optional `producers` on the comparison payload; the
+  kit's `producerDifference`.
+- The SDKs: `reading` and `producer` as extraction fields, with a conformance
+  case; each extractor library that bumps exports its reading.
+
+## Open questions
+
+1. **The field name.** `reading` beside 0071's `editions` and `unrecorded`, or
+   `readingMajor`. _Recommendation:_ `reading`. The envelope's names are short,
+   and "major" is implied by its being one integer compared for equality.
+2. **Should a definition mismatch use the same document?** Today the Action
+   finds `redefined` projections by matching the CLI's error text. The
+   `incommensurate` shape could carry `part: "definition"` too.
+   _Recommendation:_ yes, but separately, after this lands; this proposal adds
+   only `reading`.
+3. **The CLI's exit status.** A new status 3, or 0 with the document, or 1.
+   _Recommendation:_ 3, so scripts can't mistake "not compared" for "no changes"
+   or a crash, with the document still written.
+4. **Locally, should the CLI run the head's installed command extractor on the
+   base's files** to resolve a pair in which a pull request upgrades a package
+   extractor? It can for an extractor with `access: files`, but not for one that
+   reads what the base's own prepare steps built. _Recommendation:_ not now;
+   report the pair, and revisit if package extractors start bumping readings.
+5. **Where `producer` lives.** In the extraction (it's the extractor's own
+   statement, and the runner doesn't rewrite output, 0070), which puts it in the
+   digest, or lifted by the runner into `provenance.extractor`, which keeps the
+   digest to what was read. _Recommendation:_ the extraction. A different
+   producer making a different digest is honest, and the cache is already keyed
+   by producer.
+6. **Guarding the bump.** A repository check could fail when a built-in's
+   reading changes without a changelog fragment. _Recommendation:_ yes, as part
+   of `tools changelog`, since a silent bump turns every comparison across it
+   into "not compared" for users who weren't told why.
+
+## Draft decision record
+
+Not yet in `.decisions/`; it lands once approved.
+
+> **Two readings of an extractor are never compared**
+>
+> **Decision.** Each extraction records its extractor's reading major
+> (`reading`), a positive integer the extractor declares, absent meaning 1. The
+> Engine compares readings only for equality: when a comparison's two sides come
+> from different readings of the same extractor, it doesn't compare them but
+> reports them incommensurate, naming both readings and the side to extract
+> again with the other's extractor. A host that can extract both sides with one
+> extractor does so; one that can't, such as CI comparing stored artifacts or a
+> browser host, shows that result instead of a diff. Within a reading, additive
+> facts are fact editions ([0071](../../../.decisions/0071-fact-editions.md)).
+> The producer's name and version are recorded and named when the sides differ,
+> never compared as a contract.
+>
+> **Why.** Some extractor changes read code so differently that a diff across
+> them shows changes that aren't in the code and misses changes that are:
+> declaration-first `typescript-public-api` (#1822) compared 9 unchanged inputs
+> as breaking against a v0.14.0 base and missed 7 of 33 real losses. An
+> attribution notice can't say which changes to discount, and CI can't
+> re-extract the base
+> ([0003](../../../.decisions/0003-ci-job-projects-own-commit.md)).
+>
+> **Implications.**
+>
+> - Bumping a reading is deliberate and breaking, recorded in the changelog. A
+>   new fact never bumps it, and neither does a narrow bug fix.
+> - Every extraction written before readings is reading 1; writers leave
+>   `reading` out at 1.
+> - The rule lives in the Engine's pairing, and producer differences in its
+>   attribution: no parallel mechanism.
+> - Code a definition declares as sources is already covered by its digest; the
+>   reading covers extractor code outside the repository.
+>
+> **Rejected alternatives.**
+>
+> - Package semver as the contract: a package version describes a library's API,
+>   not its reading, and third-party and command extractors version arbitrarily.
+> - Comparing with a notice: it shows a confident wrong diff.
+> - Re-extracting the base in CI: it breaks
+>   [0003](../../../.decisions/0003-ci-job-projects-own-commit.md).
+> - Folding the reading into the identity version: only built-ins have one, and
+>   an ID change is bridgeable where a reading change isn't.

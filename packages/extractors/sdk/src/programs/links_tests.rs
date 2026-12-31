@@ -28,11 +28,15 @@ fn a_link_into_the_checkout_in_a_kept_directory_is_listed_and_an_ordinary_file_i
     fs::create_dir_all(&outside).unwrap();
     std::os::unix::fs::symlink(main.join("bin"), outside.join("alias")).unwrap();
     std::os::unix::fs::symlink(outside.join("alias").join("missing"), machine.join("aliased")).unwrap();
+    // A dangling link to another dangling link, outside the repository, that points into it.
+    std::os::unix::fs::symlink(main.join("bin").join("gone"), base.join("hop")).unwrap();
+    std::os::unix::fs::symlink(base.join("hop"), machine.join("chained")).unwrap();
     let path = std::env::join_paths([&machine, &main.join("bin")]).unwrap();
     assert_eq!(
         links_into(&path, &[&main], false),
         [
             (machine.join("aliased"), main.join("bin").join("missing")),
+            (machine.join("chained"), main.join("bin").join("gone")),
             (machine.join("dangling"), two.join("gone")),
             (machine.join("linked"), tool)
         ]

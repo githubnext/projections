@@ -52,15 +52,45 @@ impl Roots {
     }
 }
 
+/// How many dangling links [`resolved_where_it_exists`] follows before it gives up, as Linux's own path lookup does
+/// (`MAXSYMLINKS`): a cycle of links places nothing.
+const LINK_HOPS: usize = 40;
+
 /// `path` with the links (and `..`) of the part of it that exists resolved, and the rest, which doesn't, as named: a
 /// worktree's own Git directory that was pruned is still under the common directory it was in, and a dangling link's
-/// target is where it would be. `None` when nothing of it resolves, or the part that doesn't exist steps up (`..`) or
-/// names the current directory (`.`), which only the file system could place.
+/// target is where it would be. A dangling link on the way is followed to where it points, up to [`LINK_HOPS`] of them.
+/// `None` when nothing of it resolves, the links go round, or the part that doesn't exist steps up (`..`) or names the
+/// current directory (`.`), which only the file system could place.
 pub(super) fn resolved_where_it_exists(path: &Path) -> Option<PathBuf> {
+    let mut path = path.to_path_buf();
+    for _ in 0..=LINK_HOPS {
+        match placed(&path)? {
+            Placed::Resolved(resolved) => return Some(resolved),
+            Placed::Through(followed) => path = followed,
+        }
+    }
+    None
+}
+
+/// Where [`placed`] puts a path.
+enum Placed {
+    /// With what exists of it resolved and the rest as named.
+    Resolved(PathBuf),
+    /// Through a dangling link on the way: where it points, with the rest of the path after it.
+    Through(PathBuf),
+}
+
+/// The nearest part of `path` that resolves, with the rest joined as named ([`Placed::Resolved`]), or the first dangling
+/// link found on the way up, followed ([`Placed::Through`]). `None` when the rest steps up (`..`) or names `.`.
+fn placed(path: &Path) -> Option<Placed> {
     let mut missing = Vec::new();
     for ancestor in path.ancestors() {
+        let rest = |start: PathBuf| missing.iter().rev().fold(start, |path: PathBuf, name| path.join(name));
         if let Ok(resolved) = ancestor.canonicalize() {
-            return Some(missing.iter().rev().fold(resolved, |resolved, name| resolved.join(name)));
+            return Some(Placed::Resolved(rest(resolved)));
+        }
+        if let (Ok(target), Some(parent)) = (std::fs::read_link(ancestor), ancestor.parent()) {
+            return Some(Placed::Through(rest(parent.join(target))));
         }
         match ancestor.components().next_back() {
             Some(std::path::Component::Normal(name)) => missing.push(name),

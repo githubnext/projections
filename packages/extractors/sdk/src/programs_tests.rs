@@ -453,3 +453,41 @@ fn a_path_is_resolved_only_as_far_as_it_exists_and_never_up_from_what_doesnt() {
     assert_eq!(resolved(&existing.join("missing").join("..").join("outside")), None);
     assert_eq!(resolved(&existing.join("missing").join("..")), None);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_worktree_whose_git_file_names_a_link_to_its_pruned_record_is_still_kept_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, _, two) = linked_worktrees(&base);
+    // Its `.git` file names a link outside the repository to its Git directory, which is gone: the link dangles.
+    let alias = base.join("alias");
+    std::os::unix::fs::symlink(main.join(".git").join("worktrees").join("two"), &alias).unwrap();
+    fs::write(two.join(".git"), format!("gitdir: {}\n", alias.display())).unwrap();
+    fs::remove_dir_all(main.join(".git").join("worktrees")).unwrap();
+    file(&two.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&two.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
+}
+
+#[cfg(unix)]
+#[test]
+fn dangling_links_are_followed_but_never_round_a_cycle() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let existing = base.join("existing");
+    fs::create_dir_all(&existing).unwrap();
+    let resolved = |path: &Path| super::roots::resolved_where_it_exists(path);
+    // A dangling link to a dangling link: followed to where the last points, the rest of the path after it.
+    std::os::unix::fs::symlink(existing.join("missing"), base.join("second")).unwrap();
+    std::os::unix::fs::symlink(base.join("second"), base.join("first")).unwrap();
+    assert_eq!(
+        resolved(&base.join("first").join("inside")),
+        Some(existing.join("missing").join("inside"))
+    );
+    // Links that point at each other place nothing.
+    std::os::unix::fs::symlink(base.join("there"), base.join("here")).unwrap();
+    std::os::unix::fs::symlink(base.join("here"), base.join("there")).unwrap();
+    assert_eq!(resolved(&base.join("here").join("inside")), None);
+}

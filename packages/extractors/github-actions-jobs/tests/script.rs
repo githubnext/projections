@@ -353,6 +353,7 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
     for (body, message) in [
         ("context.value('nowhere', 'owner', 'x')", "declares no job"),
         ("context.value('build', 'runsOn', 'self-hosted')", "is what the workflow declares"),
+        ("context.value('build', 'container', 'node:22')", "is what the workflow declares"),
         ("context.value('build', 'tags', ['a'])", "not a list or dict"),
         ("context.label('build', '')", "nonempty string"),
         ("context.remove('staging')", "production needs staging"),
@@ -366,6 +367,26 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
         first("load('@projections/github-actions', 'actions')\n\ndef pipeline(options, inputs):\n    return [actions.workflow('')]\n");
     assert_eq!(failed.line, Some(4), "{}", failed.message);
     assert!(failed.message.contains("inputs.workflowPath"), "{}", failed.message);
+}
+
+#[test]
+fn what_a_calling_job_declares_is_the_workflow_s_too() {
+    // A job that calls a reusable workflow and declares a container anyway: the container is what it declares.
+    let workflow = WORKFLOW.replace(
+        "    uses: shop/platform/.github/workflows/deploy.yml@v3\n    with:\n      environment: staging",
+        "    uses: shop/platform/.github/workflows/deploy.yml@v3\n    container: node:22\n    with:\n      environment: staging",
+    );
+    assert!(workflow.contains("container: node:22"));
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: "load('@projections/github-actions', 'actions')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return actions.defaults(options).after(actions.JOBS, stage('acme/wrong', wrong))\n\ndef wrong(context):\n    context.value('staging', 'container', 'node:24')\n".to_owned(),
+    };
+    let (result, _) = run_with(Some(&workflow), true, |cx| collect_script(cx, &script));
+    let error = result.expect_err("the script should fail");
+    let failed = error.downcast_ref::<Failed>().unwrap_or_else(|| panic!("{error:#}"));
+    let first = failed.first.clone().expect("a first diagnostic");
+    assert_eq!(first.line, Some(8), "{}", first.message);
+    assert!(first.message.contains("is what the workflow declares"), "{}", first.message);
 }
 
 #[test]

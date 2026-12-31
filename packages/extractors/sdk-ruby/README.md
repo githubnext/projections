@@ -49,7 +49,11 @@ way, a tool run with a `purpose:`, what the extractor was doing in your words,
 leads the summary with it
 (`Listing the routes failed: bin/rails exited with exit code 1`). A command
 `Kernel#system` ran with `exception: true` is said by how it ended
-(`A command exited with exit code 1`), never by its command line.
+(`A command exited with exit code 1`), never by its command line. A summary in
+the SDK's words is also in the failure report as `words`, messages of the SDKs'
+catalog (`packages/extractors/sdk/messages/en.json`), so a viewer can say it in
+their language; one from `Projections.fail`, or with `summaries: :messages`, has
+none.
 
 ## Installing
 

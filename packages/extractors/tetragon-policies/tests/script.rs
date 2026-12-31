@@ -225,6 +225,20 @@ def rewrite(context):
     );
     assert_eq!(failed.line, Some(13), "{}", failed.message);
     assert!(failed.message.contains("is a value"), "{}", failed.message);
+    // Nor a relationship's that a later stage draws, such as the workloads' coverage.
+    let failed = first(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/scratch", scratch))
+
+def scratch(context):
+    context.add({"id": "covers:a:b", "kind": "note", "label": "scratch"})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"covers:a:b\" is an ID"), "{}", failed.message);
     // A script never takes an ID a later stage gives what it draws, such as the agent's, even before that stage runs.
     let failed = first(
         r#"load("@projections/tetragon", "tetragon")

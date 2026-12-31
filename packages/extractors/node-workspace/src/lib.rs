@@ -20,6 +20,8 @@ mod options;
 mod patterns;
 mod pipeline;
 mod registries;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod source;
 mod workspace;
 

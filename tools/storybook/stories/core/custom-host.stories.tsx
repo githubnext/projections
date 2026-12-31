@@ -21,7 +21,7 @@ import {
 } from '@githubnext/projections-host'
 import type {PreparedFixture} from '../../src/fixtures.js'
 import {preparedLoader, scenarioArgTypes, type Loaded, type ScenarioArgs} from '../../src/stories.js'
-import {themeOf} from '../../src/theme.js'
+import {colorModeOf} from '../../src/color-mode.js'
 
 /**
  * A custom host UI on the headless core alone (`@githubnext/projections-host`), with plain elements for its own
@@ -38,7 +38,7 @@ const meta = {
   render: (args, {globals, loaded}) => (
     <CustomHost
       prepared={(loaded as Required<Loaded>).prepared}
-      colorMode={themeOf(globals)}
+      colorMode={colorModeOf(globals)}
       {...(args.initialMode ? {mode: args.initialMode} : {})}
     />
   ),

@@ -404,15 +404,15 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
     for (id, _) in PACKAGES {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
     }
-    assert_eq!(packages("dotnet-public-api", &json!({})), Packages::Of(&[Ecosystem::DotNet]));
-    assert_eq!(packages("github-actions-jobs", &json!({})), Packages::Of(&[]));
-    assert_eq!(packages("no-such-extractor", &json!({})), Packages::Any);
+    assert_eq!(packages("dotnet-public-api", &json!({}), None), Packages::Of(&[Ecosystem::DotNet]));
+    assert_eq!(packages("github-actions-jobs", &json!({}), None), Packages::Of(&[]));
+    assert_eq!(packages("no-such-extractor", &json!({}), None), Packages::Any);
     // prisma-schema reads the project's Prisma, but a snapshot in Rust, with no packages.
     let snapshot = json!({"snapshot": "schema.json"});
-    assert_eq!(packages("prisma-schema", &json!({})), Packages::Of(&[Ecosystem::JavaScript]));
-    assert_eq!(packages("prisma-schema", &snapshot), Packages::Of(&[]));
-    assert!(reads_node_packages("prisma-schema", &json!({"schema": "schema.prisma"})));
-    assert!(!reads_node_packages("prisma-schema", &snapshot));
+    assert_eq!(packages("prisma-schema", &json!({}), None), Packages::Of(&[Ecosystem::JavaScript]));
+    assert_eq!(packages("prisma-schema", &snapshot, None), Packages::Of(&[]));
+    assert!(reads_node_packages("prisma-schema", &json!({"schema": "schema.prisma"}), None));
+    assert!(!reads_node_packages("prisma-schema", &snapshot, None));
 }
 
 #[test]
@@ -489,13 +489,13 @@ fn a_built_in_that_loads_the_repository_s_installed_packages_requires_trust() {
     loading.sort_unstable();
     assert_eq!(loading, ["effect-di", "nestjs-di", "typescript-public-api"]);
     for id in loading {
-        assert!(reads_node_packages(id, &json!({})), "{id}");
+        assert!(reads_node_packages(id, &json!({}), None), "{id}");
         assert!(requires_trust(&json!({"extractor": id, "inputs": {}})), "{id}");
         assert_eq!((find(id).unwrap().descriptor)().trust, Trust::WhenExecutingTools, "{id}");
     }
     // prisma-schema reads the project's installed Prisma, but only its schema engine, WebAssembly in V8's sandbox, never
     // the repository's JavaScript: it reads installed packages without trust.
-    assert!(reads_node_packages("prisma-schema", &json!({})));
+    assert!(reads_node_packages("prisma-schema", &json!({}), None));
     assert!(!requires_trust(&json!({"extractor": "prisma-schema", "inputs": {}})));
 }
 
@@ -509,7 +509,9 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(!programs(&scripted).is_empty());
     assert_eq!(network(&scripted), network(&named));
     assert!(network(&scripted).is_some());
-    assert_eq!(relevance(&scripted), relevance(&named));
+    // Its script may read other files, and is one itself, so the built-in's hints don't say what's relevant.
+    assert!(!relevance(&named).is_empty());
+    assert!(relevance(&scripted).is_empty());
     // A script is repository code, even over inputs the built-in reads without trust.
     let files = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": {"paths": ["deploy/*.yaml"]}});
     assert!(requires_trust(&files));
@@ -525,6 +527,32 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(unsupported_lockfile(&json!({"extractor": "workspace-dependencies"}), &read).is_some());
     let scripted = json!({"extractor": {"builtin": "workspace-dependencies", "script": "deps.star"}});
     assert_eq!(unsupported_lockfile(&scripted, &read), None);
+    // A scripted import runs no tool, though its script needs trust; a scripted restore runs dotnet.
+    let nuget = |inputs: Value| json!({"extractor": {"builtin": "nuget-dependencies", "script": "deps.star"}, "inputs": inputs});
+    assert!(!builtin_requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(builtin_requires_trust(&nuget(json!({}))));
+    // An import runs no tool, but reads the revision on disk, where Git-ignored files and build outputs are.
+    let import = json!({"assetsPaths": ["obj/project.assets.json"]});
+    assert!(runs_no_tool("nuget-dependencies", &import));
+    assert!(!reads_files_only("nuget-dependencies", &import));
+    assert!(!runs_no_tool("nuget-dependencies", &json!({})));
+    // A restore of a project outside the projection reads the whole revision, however its path is spelled; one inside
+    // reads the projection, and an import its assets files.
+    let beyond = |projects: Value| reads_beyond_project("nuget-dependencies", &json!({"projects": projects}));
+    assert!(beyond(json!(["App/App.csproj", "../Shared/Shared.csproj"])));
+    assert!(beyond(json!(["sub/../../Shared/Shared.csproj"])));
+    assert!(!beyond(json!(["App/App.csproj", "./sub/../App/App.csproj"])));
+    assert!(!reads_beyond_project(
+        "nuget-dependencies",
+        &json!({"projects": ["../Shared/Shared.csproj"], "assetsPaths": ["obj/project.assets.json"]})
+    ));
+    // Its default hints cover only files inside the projection, so such a restore has none.
+    let restore = |projects: Value| json!({"id": "nuget", "extractor": "nuget-dependencies", "inputs": {"projects": projects}});
+    assert!(relevance(&restore(json!(["../Shared/Shared.csproj"]))).is_empty());
+    assert!(!relevance(&restore(json!(["App/App.csproj"]))).is_empty());
+    // Only Windows separates a path's parts at `\`, as the SDK resolves it: elsewhere `sub\part` is one name.
+    assert_eq!(beyond(json!(["sub\\part/../../Domain/Domain.csproj"])), cfg!(unix));
 }
 
 #[test]

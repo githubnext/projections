@@ -53,7 +53,7 @@ const LIBMAN_LOCAL_PROVIDER: &str = "filesystem";
 /// provider: the build restores those libraries, and offline LibMan has only those its cache holds.
 fn libman(root: &Path, project: &Path, definition: &Value) -> Option<String> {
     let extractor = crate::extractors::builtin(definition)?;
-    if !DOTNET_BUILDS.contains(&extractor) || !crate::extractors::requires_trust(definition) {
+    if !DOTNET_BUILDS.contains(&extractor) || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     let file = definition["inputs"]["project"].as_str()?;

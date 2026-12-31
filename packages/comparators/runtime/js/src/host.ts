@@ -1,4 +1,4 @@
-import {cancelled, ComparatorRuntimeError, errors, isErrorCode, isObject, limits, ownBytes, PAGE_BYTES} from './abi.js'
+import {canceled, ComparatorRuntimeError, errors, isErrorCode, isObject, limits, ownBytes, PAGE_BYTES} from './abi.js'
 import {encodeInput} from './input.js'
 import {inspectModule} from './module-check/inspect.js'
 import type {ExecuteRequest} from './execute.js'
@@ -93,13 +93,13 @@ export function runInWorker(
 ): Promise<unknown> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
-      reject(cancelled(signal))
+      reject(canceled(signal))
       return
     }
     let settled = false
     let worker: WorkerHandle | undefined
     const abort = () => {
-      if (signal) finish(cancelled(signal))
+      if (signal) finish(canceled(signal))
     }
     const timer = setTimeout(
       () => finish(new ComparatorRuntimeError('deadline', `comparator exceeded its ${deadlineMs} ms deadline`)),

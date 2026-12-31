@@ -27,7 +27,7 @@ const noun = kind => nouns[kind]
 
 test('tables removed together are drawn as one header-only card, their foreign keys once from it', () => {
   const whole = createDatabaseDiff(model, {available: 1300}).frame
-  const {frame} = createDatabaseDiff(foldMassChanges(model, {noun, byNeighbours: false}).model, {available: 1300})
+  const {frame} = createDatabaseDiff(foldMassChanges(model, {noun, byNeighbors: false}).model, {available: 1300})
   const tables = frame.tables.map(table => table.change.id)
   // Two enums leave too: fewer than a dozen, so each keeps its own card.
   assert.deepEqual(tables.toSorted(), ['enum:CommissionStatus', 'enum:PayoutStatus', fold, 'table:/User', 'table:/Workspace'].toSorted())

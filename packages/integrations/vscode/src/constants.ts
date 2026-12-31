@@ -267,3 +267,6 @@ export const restoreWaitMs = 5000
 
 /** A structural rules problem's range end: past any line's end, which VS Code clamps to the line, so it underlines the rest of it. */
 export const problemLineEnd = 10_000
+
+/** The `serve --stdio` protocol this extension asks for in `initialize`: 2, whose statuses spell `canceled`. */
+export const askedProtocol = 2

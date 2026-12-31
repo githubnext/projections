@@ -951,11 +951,11 @@ in each; the slots themselves are painted with the host's tokens.
 ### `changeArrowGlyph`
 
 ```ts
-changeArrowGlyph: { centre: number; height: number; stroke: 1; width: 12 }
+changeArrowGlyph: { center: number; centre: number; height: number; stroke: 1; width: 12 }
 ```
 
 The glyph's box and where its shaft runs: `width` across, `height` down (the arrowhead's, ink included), the shaft
-centred in it at `centre`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
+centered in it at `center`, and the stroke's width. The arrowhead's tip, with its round join, reaches the box's right
 edge, so the room after the box is the room after the ink.
 
 ### `changeArrowPaths`
@@ -1310,8 +1310,8 @@ nothing: its unchanged neighbours are not what changed.
 
 A neighbour another drawn card needs (shared: another unconnected card's neighbour too, or linked to a card the scope
 draws) is drawn on its own, as it says how the changes relate. The rest, a card's neighbours nothing else needs, are
-grouped by direction and relationship kind (`group`): `neighbourGroupMinimum` or more of them are drawn as one card,
-a `NeighbourGroup` (`3 unchanged packages`), which opens in place; fewer are drawn on their own. A neighbour linked to
+grouped by direction and relationship kind (`group`): `neighborGroupMinimum` or more of them are drawn as one card,
+a `NeighborGroup` (`3 unchanged packages`), which opens in place; fewer are drawn on their own. A neighbour linked to
 its card more than one way (two directions or kinds) is drawn on its own too, so it is drawn or counted once, never
 both. Without `group` (a canvas that draws no group cards), every neighbour is drawn on its own.
 
@@ -1328,7 +1328,7 @@ What the connection rule adds to a scope (`connectingContext`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `groups` | `groups: Map<string, NeighbourGroup>` | Groups of neighbours drawn as one card each, by the group's ID; empty without `group`. |
+| `groups` | `groups: Map<string, NeighborGroup>` | Groups of neighbours drawn as one card each, by the group's ID; empty without `group`. |
 | `ids` | `ids: Array<string>` | Rows drawn on their own, entities and relationships, none of which the scope shows. |
 
 ### `ContentBox`
@@ -1370,7 +1370,7 @@ The least a content-sized stage that pans and zooms is capped at, CSS px, howeve
 ### `contentStart`
 
 ```ts
-contentStart(boxes: ReadonlyArray<ContentBox>, bounds: ContentBox, inset?: number | { top?: number; x: number; y: number }, margin?: number, align?: "centre" | "left" | "top-left", clear?: number): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
+contentStart(boxes: ReadonlyArray<ContentBox>, bounds: ContentBox, inset?: number | { top?: number; x: number; y: number }, margin?: number, align?: "center" | "centre" | "left" | "top-left", clear?: number): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
 ```
 
 The reading start of content whose bounds are `bounds` (content units), drawn after `inset` CSS px of padding (or
@@ -1387,10 +1387,11 @@ given) that hold no other (cards, not the groups around them): where it would cu
 view (by the viewport's width), else at least that box's left side; where there is none, the start is the
 drawing's own left side.
 
-`align: 'centre'` puts the top row's horizontal middle at the viewport's instead, for a layout that reads from its
+`align: 'center'` puts the top row's horizontal middle at the viewport's instead, for a layout that reads from its
 top row outward (a graph laid out top to bottom), so the row is cut evenly on both sides even when it sits to one
 side of the content (cards placed beside it, or another moment of a transition, widen the bounds). A row too wide
-for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left.
+for the viewport opens from its leftmost box instead, as `'left'` does, never cut at the left. `'centre'`, its
+earlier spelling, opens the same way until 0.17.0 (deprecations: renderer-uk-names).
 
 `align: 'top-left'` opens on the drawing's top left instead: the leftmost box's left side and the top of the topmost
 box the view reaches across (by its width when given), each `margin` clear, for a layout that reads from its left
@@ -2393,7 +2394,7 @@ What `placeEdgeLabels` places: a label and the route of the relationship that ca
 ### `edgeLabels`
 
 ```ts
-edgeLabels(edges: ReadonlyArray<LabelledEdge>, context: EdgeLabelContext): { labels: Array<EdgeLabel>; merged: ReadonlySet<string> }
+edgeLabels(edges: ReadonlyArray<LabeledEdge>, context: EdgeLabelContext): { labels: Array<EdgeLabel>; merged: ReadonlySet<string> }
 ```
 
 The labels a drawing's relationships carry (`kindsAmbiguous`), and the relationships drawn by another's route: the
@@ -2877,7 +2878,7 @@ the view opens at its start: a diff, or the host's Changes scope, never moves it
 ### `focusStart`
 
 ```ts
-focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { top?: number; x: number; y: number }, margin: number, align: "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
+focusStart(focus: FocusCards, bounds: ContentBox, inset: number | { top?: number; x: number; y: number }, margin: number, align: "center" | "centre" | "left" | "top-left", orientation: "horizontal" | "vertical"): (view: { height?: number; scale: number; width?: number }) => { left: number; top: number }
 ```
 
 The opening on part of the content, `focus.cards` (what a host's focus names: an item, or a comparison's changes): `contentStart`'s on
@@ -2931,7 +2932,7 @@ foldMassChanges<X extends Extraction>(model: ComparisonModel<X>, options?: MassF
 
 Folds every run of `minimum` or more sibling items removed together, or added together, into one card: items of
 one kind with the same status in the same container (or at the top level, outside any, sharing their neighbours
-unless not `byNeighbours`) when the container itself stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
+unless not `byNeighbors`) when the container itself stays. The card takes their kind and status, so it is drawn in the removed (or added) style, and counts them with the
 definition's noun (`48 tables removed`). It stands for the items, the parts they contain and the relationships among
 them; a relationship from one of them to an item that stays is drawn once from the card, for each item, kind and
 direction. Steps place the card and its links in the first step that changes what they stand for. A fold in `open`
@@ -3036,13 +3037,21 @@ the direction it travels (from its first end to its second) and the line meets t
 its corners; undefined otherwise (a target beside or behind it), or for no runs. Ports are the renderer's to choose:
 route once, then again with this as `ports.end` where there is one.
 
+### `gapCenter`
+
+```ts
+gapCenter(gap: BoundaryGap): number
+```
+
+The gap's centre line, across: halfway between its sides.
+
 ### `gapCentre`
 
 ```ts
 gapCentre(gap: BoundaryGap): number
 ```
 
-The gap's centre line, across: halfway between its sides.
+`gapCenter` under its earlier, UK spelling.
 
 ### `gapLanes`
 
@@ -3708,14 +3717,22 @@ isMassFold(id: string): boolean
 
 Whether an item is a card or link `foldMassChanges` adds.
 
+### `isNeighborGroup`
+
+```ts
+isNeighborGroup(id: string): boolean
+```
+
+Whether `id` is a neighbour group's card (`NeighborGroup.id`) or its link (the card's ID and `:link`), whatever the
+scope: a canvas still draws a group card as one while it fades out of a view that no longer has it.
+
 ### `isNeighbourGroup`
 
 ```ts
 isNeighbourGroup(id: string): boolean
 ```
 
-Whether `id` is a neighbour group's card (`NeighbourGroup.id`) or its link (the card's ID and `:link`), whatever the
-scope: a canvas still draws a group card as one while it fades out of a view that no longer has it.
+`isNeighborGroup` under its earlier, UK spelling.
 
 ### `isOpaqueHash`
 
@@ -4058,10 +4075,10 @@ type LabelCut = "end" | "start"
 
 Which end of a label gives way when it doesn't fit: its `end` (a name, read from its start) or its `start` (a path).
 
-### `LabelledEdge`
+### `LabeledEdge`
 
 ```ts
-interface LabelledEdge
+interface LabeledEdge
 ```
 
 What `edgeLabels` reads from a drawn relationship.
@@ -4074,6 +4091,14 @@ What `edgeLabels` reads from a drawn relationship.
 | `key` | `key: string` | Its drawn key (a rewired relationship draws two). |
 | `kind` | `kind: string` | Its kind as drawn (its After revision's, else its Before's). |
 | `toId` | `toId: string` | The card it ends at, as an entity row. |
+
+### `LabelledEdge`
+
+```ts
+type LabelledEdge = LabeledEdge
+```
+
+`LabeledEdge` under its earlier, UK spelling.
 
 ### `labelLinesSpan`
 
@@ -4591,7 +4616,8 @@ How `foldMassChanges` folds.
 
 | Member | Signature | Description |
 |---|---|---|
-| `byNeighbours` | `byNeighbours?: boolean` | Whether items outside any container fold together only when they share their neighbours (the default), so a dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database schema's tables do: they fold by status and kind alone. |
+| `byNeighbors` | `byNeighbors?: boolean` | Whether items outside any container fold together only when they share their neighbours (the default), so a dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database schema's tables do: they fold by status and kind alone. |
+| `byNeighbours` | `byNeighbours?: boolean` | `byNeighbors` under its earlier, UK spelling. |
 | `locale` | `locale?: string` | BCP 47 locale for the count, before the kit's words could be replaced. |
 | `messages` | `messages?: Readonly<Record<"absent.explanation" \| "absent.explanation-adds" \| "absent.explanation-removes" \| "absent.missing" \| "absent.more" \| "absent.not-added-yet" \| "absent.not-in-revision" \| "absent.noun-not-added-yet" \| "absent.noun-not-in-revision" \| "absent.noun-removed" \| "absent.removed" \| "count.kind" \| "count.noun" \| "empty.no-visible-entities" \| "failure.comparison" \| "failure.not-connected" \| "failure.presentation" \| "failure.presentation-fallback" \| "field.added" \| "field.members" \| "field.modified" \| "field.removed" \| "fold.changed" \| "fold.changed-kind" \| "fold.hide" \| "fold.hide-changed" \| "fold.hide-changed-kind" \| "fold.hide-kinds" \| "fold.hide-unchanged" \| "fold.hide-unchanged-kind" \| "fold.show" \| "fold.unchanged" \| "fold.unchanged-kind" \| "fold.unchanged-kinds" \| "generated.after" \| "generated.after-wording" \| "generated.before" \| "generated.before-wording" \| "generated.label" \| "generated.none" \| "generated.same-wording" \| "generated.title" \| "generated.word-diff" \| "graph.card" \| "graph.clauses" \| "graph.empty" \| "graph.empty-at-point" \| "graph.empty-at-point-explanation" \| "graph.empty-explanation" \| "graph.inspect-shared" \| "graph.label" \| "graph.labels-without-room" \| "graph.laying-out" \| "graph.new-endpoints" \| "graph.old-endpoints" \| "graph.one-arrow-relationships" \| "graph.relationship" \| "graph.scrollable" \| "graph.shared-dependencies" \| "graph.status-count" \| "graph.tray-change" \| "graph.was" \| "inline-diff.replaced-by" \| "legend.entity-kinds" \| "matrix.present" \| "matrix.vacant" \| "no-changes.explanation" \| "no-changes.noun" \| "no-changes.title" \| "relationships.list" \| "route.method-changed" \| "status.added" \| "status.joined" \| "status.modified" \| "status.removed" \| "status.renamed" \| "status.renamed-and-added" \| "status.renamed-and-modified" \| "status.renamed-and-removed" \| "status.unchanged" \| "status.varied-beyond-tolerance" \| "table.change-heading" \| "value.added" \| "value.now" \| "value.removed" \| "value.was" \| "value.was-now", string>>` | The kit's words a card's label says (`massFoldLabel`), as the renderer words them; their English by default. |
 | `minimum` | `minimum?: number` | The fewest siblings that fold (`massFoldMinimum` by default). |
@@ -4804,10 +4830,10 @@ namedDataField(change: FieldChange): { dataField?: string }
 The `data` field a change shows (`FieldLine.dataField`), where its key, named like one of the entity's own fields,
 doesn't say: `{dataField: 'label'}` for a `data.label`, nothing for any other.
 
-### `NeighbourGroup`
+### `NeighborGroup`
 
 ```ts
-interface NeighbourGroup
+interface NeighborGroup
 ```
 
 Unchanged neighbours of one card, by direction and relationship kind, drawn as one card that counts them (`3 unchanged
@@ -4818,10 +4844,35 @@ other drawn card needs (`connectingContext`).
 |---|---|---|
 | `anchor` | `anchor: string` | The card whose neighbours it groups. |
 | `direction` | `direction: "in" \| "out"` | `out` for what the anchor links to, `in` for what links to it. |
-| `id` | `id: string` | Its card's row ID: `neighbourGroupPrefix` and the anchor, direction and kind as a JSON array. |
+| `id` | `id: string` | Its card's row ID: `neighborGroupPrefix` and the anchor, direction and kind as a JSON array. |
 | `kind` | `kind: string` | Their relationships' kind, which the group card's link takes. |
 | `links` | `links: ReadonlyArray<string>` | The relationships between the anchor and them, by row ID. |
 | `members` | `members: ReadonlyArray<string>` | The neighbours' entity row IDs, in the model's order. |
+
+### `neighborGroupMinimum`
+
+```ts
+neighborGroupMinimum: 2
+```
+
+The fewest of a card's unchanged neighbours, by direction and relationship kind, that `connectingContext` draws as one
+group card (`NeighborGroup`): a group of one takes as much room as its neighbour, and says less.
+
+### `neighborGroupPrefix`
+
+```ts
+neighborGroupPrefix: "pk-fold:neighbours:"
+```
+
+The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it.
+
+### `NeighbourGroup`
+
+```ts
+type NeighbourGroup = NeighborGroup
+```
+
+`NeighborGroup` under its earlier, UK spelling.
 
 ### `neighbourGroupMinimum`
 
@@ -4829,8 +4880,7 @@ other drawn card needs (`connectingContext`).
 neighbourGroupMinimum: 2
 ```
 
-The fewest of a card's unchanged neighbours, by direction and relationship kind, that `connectingContext` draws as one
-group card (`NeighbourGroup`): a group of one takes as much room as its neighbour, and says less.
+`neighborGroupMinimum` under its earlier, UK spelling.
 
 ### `neighbourGroupPrefix`
 
@@ -4838,7 +4888,7 @@ group card (`NeighbourGroup`): a group of one takes as much room as its neighbou
 neighbourGroupPrefix: "pk-fold:neighbours:"
 ```
 
-The ID prefix of a neighbour group's card: a fold (`isFold`), so `ScopeView.expand` opens it.
+`neighborGroupPrefix` under its earlier, UK spelling.
 
 ### `nextSort`
 
@@ -4945,6 +4995,14 @@ numericValue(change: EntityChange<Entity>, key: string, progress: number): numbe
 ```
 
 A numeric `data` field interpolated between versions; a missing side counts as 0.
+
+### `openingCentered`
+
+```ts
+openingCentered(opening: StageZoomOptions["opening"]): boolean
+```
+
+Whether an opening view keeps clear of a stage cover itself (`StageZoomOptions.opening`), under either spelling.
 
 ### `openingFloorPx`
 
@@ -5312,7 +5370,8 @@ A label placed on its route as a pill.
 |---|---|---|
 | `anchor` | `anchor: Point` | The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. |
 | `box` | `box: LabelBox` | Its pill's box. |
-| `centre` | `centre: Point` | Where its text is centered: on its route, or beside it for a pill hung from its first letter. |
+| `center` | `center?: Point` | Where its text is centered: on its route, or beside it for a pill hung from its first letter. Every label `placeEdgeLabels` places has it; it is optional only so a label made with `centre` alone stays valid until 0.17.0, which makes it required. |
+| `centre` | `centre: Point` | `center` under its earlier, UK spelling. |
 | `crowded` | `crowded?: true` | Whether it is drawn hung where it has no room, as a transition that hangs it at both ends does in the frames between (`EdgeLabelObstacles.hung`), rather than jumping to another place mid-reflow. |
 | `hang` | `hang: number` | How far it hangs off its route (`hangShift`): 0 centered on it, 1 hung from its first letter, and between while a move carries it from one to the other. |
 | `label` | `label: EdgeLabel` | The label placed. |
@@ -5320,7 +5379,7 @@ A label placed on its route as a pill.
 ### `placeEdgeLabels`
 
 ```ts
-placeEdgeLabels(requests: ReadonlyArray<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel> }
+placeEdgeLabels(requests: ReadonlyArray<EdgeLabelRequest>, obstacles: EdgeLabelObstacles): { hidden: Array<EdgeLabel>; placed: Array<PlacedEdgeLabel & { center: Point }> }
 ```
 
 Places each label on its route as a pill that may cover its own line, never another's or a card. First, as before,
@@ -5774,7 +5833,8 @@ One glyph of a rolled version (see `versionRollFrame`).
 
 | Member | Signature | Description |
 |---|---|---|
-| `centre` | `centre: number` | How far the glyph's centre is from the version's right end, in character advances. |
+| `center` | `center?: number` | How far the glyph's center is from the version's right end, in character advances. Every glyph `versionRollFrame` draws has it; it is optional only so a glyph made with `centre` alone stays valid until 0.17.0, which makes it required. |
+| `centre` | `centre: number` | `center` under its earlier, UK spelling. |
 | `key` | `key: string` | Stable across frames: the column, and which side's character it is when the column changes. |
 | `opacity` | `opacity: number` | How opaque the glyph is: 1 holding still, fading out as it leaves and in as it arrives. |
 | `rise` | `rise: number` | How far the glyph is from its baseline, in card units: negative above it, positive below. |
@@ -6137,7 +6197,7 @@ backward travel enters first. Use a `DirectionLatch` to choose `direction`.
 ### `scopedModel`
 
 ```ts
-scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighbourGroup>, noun?: (kind: string) => SummaryNoun | undefined): ScopedModel<X>
+scopedModel<X extends Extraction>(model: ComparisonModel<X>, shown: ReadonlySet<string>, parts?: ScopedParts, open?: ReadonlySet<string>, groups?: ReadonlyMap<string, NeighborGroup>, noun?: (kind: string) => SummaryNoun | undefined): ScopedModel<X>
 ```
 
 A model of only what a scope shows, for a canvas to lay out: the shown entities and their `parts` (left out, whole or
@@ -6188,7 +6248,7 @@ to show more of it.
 | `collapse` | `collapse: (ids: Iterable<string>) => void` | Folds these open folds again, or stops showing items `expand` added. |
 | `context` | `context: ReadonlySet<string>` | The unchanged rows shown to read them: their relationships' endpoints and the items that contain them. |
 | `expand` | `expand: (ids: Iterable<string>) => void` | Shows these items too, or opens these folds (`isFold`), until the host's scope changes. A canvas lays them out with the rest; an open fold stays, as the way to fold its parts again. |
-| `groups` | `groups: ReadonlyMap<string, NeighbourGroup>` | Neighbours a subset canvas draws as one card each (`connectingContext`, `MountOptions.scope` `groups`), by the group card's ID: its members for its aliases, and the way `expand` opens it. |
+| `groups` | `groups: ReadonlyMap<string, NeighborGroup>` | Neighbours a subset canvas draws as one card each (`connectingContext`, `MountOptions.scope` `groups`), by the group card's ID: its members for its aliases, and the way `expand` opens it. |
 | `shown` | `shown: ReadonlySet<string>` | Both: every row the scope shows. |
 
 ### `scrolledPadding`
@@ -6629,7 +6689,7 @@ Where `useStageZoom` opens the view; by default fitted, or at the text floor whe
 |---|---|---|
 | `floor` | `floor?: number` | The scale at which the smallest text reaches `openingFloorPx` (see `useOpeningFloor`): content whose fit is smaller opens at it instead and scrolls. Measure it over everything the stage frames (both endpoints of a transition), so it never changes while scrubbing. |
 | `hold` | `hold?: HeldScale` | A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its content's size, and with it the fit, keeps its zoom. `below` keeps a scale below the new fit too (see `heldZoom`). |
-| `opening` | `opening?: { centred?: boolean; start: ScrollStart; zoom: number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centred`: the start already keeps clear of a stage cover (centring a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
+| `opening` | `opening?: { centered?: boolean; centred?: boolean; start: ScrollStart; zoom: number }` | An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans. `centered`: the start already keeps clear of a stage cover (centering a focus in the room the cover leaves, say), so it isn't moved clear of one as a reading start is. |
 | `start` | `start?: ScrollStart` | Where content that overflows the opening view starts (default the top left; see `ScrollStart`). |
 
 ### `StatusFit`
@@ -7703,7 +7763,7 @@ digits rising out as they fade and its new ones rising in from below, while the 
 ### `versionRollFrame`
 
 ```ts
-versionRollFrame(columns: ReadonlyArray<VersionColumn>, progress: number): Array<RolledGlyph>
+versionRollFrame(columns: ReadonlyArray<VersionColumn>, progress: number): Array<RolledGlyph & { center: number }>
 ```
 
 The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
@@ -8707,7 +8767,7 @@ same clock as their cards, stable framing across the whole transition, and
 host-driven change emphasis. A dozen or more sibling cards removed (or added)
 together fold into one card that counts them and opens in place
 (`foldMassChanges`), as do the Changes scope's neighbour groups
-(`useNeighbourGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
+(`useNeighborGroups`), and in the Changes scope, identical changes (`useIdenticalGroups`). Its presentation
 callbacks are held by what they return (`useSettledCallbacks`), so a renderer may pass new functions on every render:
 only a callback that returns something else lays the graph out again.
 
@@ -9259,7 +9319,7 @@ How `mountRenderer` connects a renderer component to its host. `W` is the render
 | `name` | `name: string` | Bundle name, used for `data-renderer` on the root element. |
 | `nouns` | `nouns?: SummaryNouns` | The renderer's words for extraction kinds in the host's summary bar (`SummaryNouns`), for every document; see `nounsOf` for words that depend on the document, and `declareNouns` for words the picture declares. |
 | `nounsOf` | `nounsOf?: SummaryNounsOf` | The renderer's words for the summary bar computed from the document (`SummaryNounsOf`), refining `nouns` once the document is read: each kind takes its words here where these give any, else from `nouns` (`refinedNouns`). The shell computes them from the whole model whether the renderer's picture or `NoChanges` is drawn, so the summary's words don't depend on either; `declareNouns` still replaces them from the picture. |
-| `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighbourGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
+| `scope` | `scope?: { context?: (all: ComparisonModel, changes: ReadonlySet<string>, renderer: string) => Iterable<string>; groups?: boolean; layout: "subset"; parts?: ScopedParts } \| { layout: "fold" }` | How the Changes scope reaches the renderer. `fold` (the default): `model` holds every item and the renderer folds what `scope` leaves out, as a list does. `subset`: `model` holds only what the scope shows (`scopedModel`), with the shown entities' `parts` left out, kept whole or folded, so a canvas lays out only that; `scope.all` holds every item. The kit adds, as context, each changed entity's owner when nothing else shown relates to it (the one entity every relationship into it comes from, whatever relationships leave it: a changed event's publisher; and whatever its kind: a changed flag's command) and the containers of everything shown (`placingContext`), so no change floats without the item it belongs to, and keeps the connection rule (`connectingContext`): a card it draws keeps a line whenever All draws one, through its unchanged neighbours, one step out (an endpoint whose style changed keeps `IRepository → CatalogItem`). With `groups`, a canvas that draws group cards (the graph canvas) gets the neighbours nothing else needs as one card per card, direction and relationship kind (`NeighborGroup`: `3 unchanged packages`), which `scope.expand` opens; without it, every neighbour is drawn. A subset renderer that needs more to place a change than its relationships' endpoints, owners and containers (a package's path from the workspace, a selector's probe and hook) returns those items' row IDs from `context`, given every item, the changes in scope and its renderer name; they show as context. The kit tells the host what it adds (`RendererClient.scope`), so the host doesn't count it among what the Changes scope hides. Passing it declares the `changesScope` capability; a renderer that folds `RendererProps.scope` without it (`useFolds`, `DataTable`) declares `capabilities: {changesScope: true}`. Without either, the host opens comparisons on All and offers no Changes scope. |
 | `sentenceSplitter` | `sentenceSplitter?: SentenceSplitter` | Splits every passage the renderer draws into sentences (`PassageDiff`, and `useSentenceSplitter` for passages of your own) in place of the SDK's own rules, such as `nlcstSplitter(ParseEnglish)` from `parse-english`. A `SentenceSplitterProvider`, or a component's own `sentenceSplitter`, still wins where given. |
 | `steps` | `steps?: "manual" \| "schedule"` | `schedule` (default) reports the end of each scheduled step to the host; `manual` leaves it to the component through `reportSteps`. |
 | `stepSlots` | `stepSlots?: StepSlotsOf` | How many step slots of playback each comparison step takes (`StepSlotsOf`, `PresentedStep.slots`): 0 for a step that changes nothing the renderer draws, such as one whose rows it folds into another step's change, which then takes no time (no window, hold or step end), or more than 1 for a step whose motion needs longer. The shell applies it before scheduling, so the step ends and slots it reports, the emphasis and `RendererProps.schedule` all follow it. Omit it for one slot per step. |
@@ -10187,7 +10247,7 @@ legend never changes while scrubbing.
 ### `useMassFolds`
 
 ```ts
-useMassFolds<P extends Pick<RendererProps, "comparing" | "emphasis" | "focusRequest" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, { byNeighbours }?: Pick<MassFoldOptions, "byNeighbours">): MassFolding<P>
+useMassFolds<P extends Pick<RendererProps, "comparing" | "emphasis" | "focusRequest" | "model" | "onSelect" | "schedule" | "scope" | "selectedId">>(props: P, document?: unknown, { byNeighbors: given, byNeighbours }?: Pick<MassFoldOptions, "byNeighbors" | "byNeighbours">): MassFolding<P>
 ```
 
 Folds a renderer's mass changes (`foldMassChanges`) as the graph canvas and card grid do, for a renderer that lays out
@@ -10195,8 +10255,8 @@ its own model: draw `props` and give each fold's card (an entity row whose ID `i
 style, `data-entity-aliases` from `aliases` and `data-fold`, and activate it with `onSelect` (or `toggle`). The cards
 are labeled with the definition's plural noun for their kind, as the summary bar counts it. What the person opened
 stays open while the same `document` is shown (by default the Changes scope's `all`, else `model`), the Changes
-scope's views of it included. `options.byNeighbours: false` folds top-level items that share one namespace, such as a
-database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbours`). A single revision folds nothing.
+scope's views of it included. `options.byNeighbors: false` folds top-level items that share one namespace, such as a
+database schema's tables, by status and kind alone (`MassFoldOptions.byNeighbors`). A single revision folds nothing.
 
 ### `useMedium`
 

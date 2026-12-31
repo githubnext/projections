@@ -1,0 +1,36 @@
+use super::*;
+
+#[test]
+fn extractors_run_for_their_definitions_timeout_else_their_own_default() {
+    let spring = json!({"id":"beans","extractor":"spring-di"});
+    assert_eq!(timeout_ms(&spring), 180_000);
+    let mut shorter = spring.clone();
+    shorter["execution"] = json!({"timeoutMs": 45_000});
+    assert_eq!(timeout_ms(&shorter), 45_000);
+    // Each built-in declares its own: a toolchain gets minutes, an extractor that reads files keeps 30 s.
+    assert_eq!(timeout_ms(&json!({"id":"api","extractor":"dotnet-public-api"})), 300_000);
+    assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"cargo-dependencies"})), 180_000);
+    assert_eq!(timeout_ms(&json!({"id":"jobs","extractor":"github-actions-jobs"})), 30_000);
+    assert_eq!(timeout_ms(&json!({"id":"custom","extractor":{"command":["node","x.js"]}})), 30_000);
+    // A definition may give a cold toolchain longer than any default, up to an hour.
+    let go = json!({"id":"go","extractor":"go-public-api","execution":{"timeoutMs": MAX_TIMEOUT_MS}});
+    assert_eq!(timeout_ms(&go), 3_600_000);
+    // Sized for a cold cache on a 2-vCPU runner, a first run's.
+    assert_eq!(timeout_ms(&json!({"id":"go","extractor":"go-public-api"})), 600_000);
+    assert_eq!(timeout_ms(&json!({"id":"deps","extractor":"nuget-dependencies"})), 420_000);
+    assert_eq!(timeout_text(30_000), "30 s");
+    assert_eq!(timeout_text(180_000), "3 min");
+    assert_eq!(timeout_text(150_000), "2 min 30 s");
+}
+
+#[test]
+fn a_scripted_built_in_is_scoped_only_by_its_definition_s_declared_scope() {
+    let inputs = json!({"workflowPath": ".github/workflows/ci.yml"});
+    let named = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
+    assert_eq!(effective_scope(&named), Some(vec![".github/workflows/ci.yml".to_owned()]));
+    // Its script's stages may read files the inputs don't name.
+    let mut scripted = json!({"id": "jobs", "extractor": {"builtin": "github-actions-jobs", "script": "jobs.star"}, "inputs": inputs});
+    assert_eq!(effective_scope(&scripted), None);
+    scripted["execution"] = json!({"scope": [".github/workflows"]});
+    assert_eq!(effective_scope(&scripted), Some(vec![".github/workflows".to_owned()]));
+}

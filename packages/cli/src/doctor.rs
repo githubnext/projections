@@ -68,7 +68,7 @@ fn projection(
         toolchains::pinned_toolchain(&project),
         toolchains::granted(definition, variable),
     ));
-    items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(dotnet::need(root, &project, files, definition).map(|message| item("fail", ".NET SDK", message)));
     // aspire-app-model starts no program on a checkout without C#, so it needs nothing installed there, and nothing is asked.
     let reads_nothing = dotnet::reads_no_csharp(definition, files);
     if !reads_nothing {
@@ -284,11 +284,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                     Vec::new()
                 }
             };
-            toolchains = definitions.iter().any(|definition| {
-                definition["extractor"]
-                    .as_str()
-                    .is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"]))
-            });
+            toolchains = needs_toolchains(&definitions);
             valid.clone_from(&definitions);
             let steps = runner
                 .working_environment()
@@ -330,6 +326,14 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         report["environment"] = environment;
     }
     report
+}
+
+/// Whether any of `definitions` runs a toolchain rather than only reading files: a custom extractor does, and a
+/// built-in (given a script or not) does unless its inputs have it run no tool.
+pub(crate) fn needs_toolchains(definitions: &[Value]) -> bool {
+    definitions
+        .iter()
+        .any(|definition| extractors::builtin(definition).is_none_or(|id| !extractors::runs_no_tool(id, &definition["inputs"])))
 }
 
 /// The environment's items: what is declared, what is prepared in the working

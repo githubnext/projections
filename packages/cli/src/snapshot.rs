@@ -429,7 +429,7 @@ struct Capture {
 fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     let end = Instant::now() + duration;
     while Instant::now() < end {
-        ensure!(!cancel.load(Ordering::SeqCst), "Cancelled");
+        ensure!(!cancel.load(Ordering::SeqCst), "Canceled");
         thread::sleep(Duration::from_millis(20).min(end - Instant::now()));
     }
     Ok(())

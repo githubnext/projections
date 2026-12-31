@@ -104,14 +104,14 @@ fn cancellation_terminates_the_whole_process_tree() {
     });
     let error = runner.run_argv(&tree(root.path()), root.path(), None, 60_000, &env).unwrap_err();
     canceller.join().unwrap();
-    assert!(error.to_string().contains("cancelled"), "{error:#}");
+    assert!(error.to_string().contains("canceled"), "{error:#}");
     assert!(!leaked(root.path()));
     assert!(
         runner
             .run_argv(&cmd("exit"), root.path(), None, 1000, &env)
             .unwrap_err()
             .to_string()
-            .contains("cancelled")
+            .contains("canceled")
     );
 }
 

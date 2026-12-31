@@ -180,11 +180,14 @@ impl<'c> Database<'c> {
 
     /// The graph stage: the lockfile's graph ([`lockfile_graph`]), or the gemspec's ([`gemspec_graph`]).
     pub fn draw(&mut self) -> Result<()> {
-        let graph = match (&self.subject, &self.lockfile, &self.gemspec) {
+        let mut graph = match (&self.subject, &self.lockfile, &self.gemspec) {
             (Some(Subject::Lockfile(path)), Some(lockfile), _) => lockfile_graph(lockfile, path),
             (Some(Subject::Gemspec(path)), _, Some(gemspec)) => gemspec_graph(gemspec, path),
             _ => return Ok(()),
         };
+        // What the lockfile says is drawn as it says it, never as a number: its data in the form the writer reads.
+        projections_extractor_sdk::numbers::mark_data(&mut graph.entities);
+        projections_extractor_sdk::numbers::mark_data(&mut graph.relationships);
         self.entities.extend(graph.entities);
         self.relationships.extend(graph.relationships);
         self.metadata.extend(graph.metadata);

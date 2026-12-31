@@ -45,7 +45,7 @@ export async function extractProject(
   const files = readSchemaFiles(request, options)
   const marked = prisma8Schemas(files)
   if (marked.length) {
-    const contract = locateContract(request.files, marked)
+    const contract = locateContract(request.files, marked, request.exists)
     const built = await extractWith({...request, trusted: request.trusted ?? false}, {contract}, builds.contract ?? defaults)
     return withMissing(built, options, selected.missing)
   }

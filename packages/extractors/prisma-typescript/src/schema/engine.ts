@@ -36,6 +36,15 @@ function within(outer: string, inner: string): boolean {
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
 }
 
+/** `directory`'s real path when it exists, else its absolute one: so the walk compares like with like. */
+function realDirectory(directory: string): string {
+  try {
+    return realpathSync(directory)
+  } catch {
+    return path.resolve(directory)
+  }
+}
+
 /** `file`'s real path, which must stay within `boundary`'s: an installation linked from elsewhere is refused. */
 function inside(boundary: string, file: string, what: string): string {
   const real = realpathSync(file)
@@ -55,8 +64,9 @@ function inside(boundary: string, file: string, what: string): string {
  * checkout is refused.
  */
 export function locatePrisma(from: string, boundary: string = from): {directory: string; version: string} {
-  const top = path.resolve(boundary)
-  for (let directory = path.resolve(from); within(top, directory); directory = path.dirname(directory)) {
+  // Real paths on both sides: a checkout reached through a link (`/var` and `/private/var` on macOS) is still itself.
+  const top = realDirectory(boundary)
+  for (let directory = realDirectory(from); within(top, directory); directory = path.dirname(directory)) {
     const manifest = path.join(directory, 'node_modules', 'prisma', 'package.json')
     if (existsSync(manifest)) {
       const real = inside(top, manifest, 'prisma package')

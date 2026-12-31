@@ -30,3 +30,27 @@ export function revisionText(root: string, relative: string, maxBytes: number, r
   }
   return readFileSync(file, 'utf8')
 }
+
+/** Whether a path, relative to the project, is the revision's: the SDK request's `exists`, which accepts `../`. */
+export type RevisionHas = (relative: string) => boolean
+
+/**
+ * `relative` with its `.` segments and each `folder/..` pair resolved, as the SDK resolves a path in the project: a
+ * leading `..` that remains leaves the project.
+ */
+export function resolvedPath(relative: string): string {
+  const segments: string[] = []
+  for (const segment of relative.replaceAll('\\', '/').split('/')) {
+    if (segment === '' || segment === '.') continue
+    else if (segment === '..' && segments.length > 0 && segments.at(-1) !== '..') segments.pop()
+    else segments.push(segment)
+  }
+  return segments.join('/')
+}
+
+/** Whether `relative` is absolute, which no input may be. */
+export const isAbsolutePath = (relative: string): boolean =>
+  relative.startsWith('/') || relative.startsWith('\\') || /^[A-Za-z]:/u.test(relative)
+
+/** Whether a resolved path leaves the project, which only the SDK's request may read. */
+export const leavesProject = (resolved: string): boolean => resolved === '..' || resolved.startsWith('../')

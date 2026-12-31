@@ -107,6 +107,19 @@ fn the_template_s_proposal_needs_the_project_s_own_prisma_too() {
 }
 
 #[test]
+fn a_nested_project_s_schema_finds_prisma_hoisted_to_the_repository_root() {
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path().join("apps/api");
+    std::fs::create_dir_all(project.join("prisma")).unwrap();
+    assert!(uninstalled_prisma(root.path(), &project, "prisma").is_some());
+    std::fs::create_dir_all(root.path().join("node_modules/prisma")).unwrap();
+    std::fs::write(root.path().join("node_modules/prisma/package.json"), r#"{"version":"6.19.3"}"#).unwrap();
+    assert!(uninstalled_prisma(root.path(), &project, "prisma").is_none());
+    // Never above the repository: the same project, bounded at itself, finds none.
+    assert!(uninstalled_prisma(&project, &project, "prisma").is_some());
+}
+
+#[test]
 fn a_prisma_5_to_7_schema_needs_the_project_s_own_prisma_installed() {
     let found = propose(&[("prisma/schema.prisma", DATASOURCE)]);
     let needs = found[0]["needs"].as_array().unwrap();

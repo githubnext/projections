@@ -1,6 +1,5 @@
-import path from 'node:path'
 import {collectFiles, inOwnWords} from './files.js'
-import {exportedExtraction} from './values.js'
+import {exportedExtraction, writtenExtraction} from './values.js'
 import type {Warned} from './report.js'
 import type {Extraction, ExtractorRequest} from './types.js'
 import type {ExtractorContext} from './shared.js'
@@ -31,12 +30,17 @@ async function prismaSchema(context: HelperContext): Promise<Warned<Extraction>>
   if (repository.mode === 'git-objects' || typeof repository.root !== 'string') {
     throw new Error('prisma-schema reads the project from a directory, which a commit read from Git objects has none of')
   }
-  const project = context.request.repository.project
-  const checkout = context.toolchain && (project ? path.join(context.toolchain.checkout, project) : context.toolchain.checkout)
+  // The checkout the helper is given is already the project's (`Context::checkout`); the repository's, which Prisma is
+  // never resolved above, is the request's own.
+  const checkout = context.toolchain?.checkout
+  const repositoryCheckout = context.request.repository.checkout
+  const checkoutRoot = typeof repositoryCheckout === 'string' && repositoryCheckout ? repositoryCheckout : checkout
   const {collectPrismaRequest} = await import('../../prisma-schema/src/prisma.js')
   try {
     // The runner's own request, so the SDK lists the project's files within its scope and the revision's allowlist.
-    return exportedExtraction(await collectPrismaRequest(context.request, checkout, context.toolchain?.checkout))
+    const extraction = await collectPrismaRequest(context.request, checkout, checkoutRoot)
+    // Written as the SDK writes it: data that looks like an exact number is escaped, as the bridge reads it back.
+    return exportedExtraction(writtenExtraction(extraction))
   } catch (error) {
     throw inOwnWords(error)
   }

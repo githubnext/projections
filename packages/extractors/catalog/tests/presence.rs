@@ -52,6 +52,75 @@ fn review_selected_prisma_schema_can_read_adjacent_and_fallback_contracts() {
     );
 }
 
+/// `prisma-schema` through the Node helper, as the runner gives it a nested project: the project's checkout is the
+/// helper's, and the repository's is where a hoisted Prisma is found.
+fn nested_prisma(files: &[(&str, &str)], inputs: Value) -> Value {
+    use projections_extractor_sdk::{Context, repository_files, testing};
+    let root = tempfile::tempdir().unwrap();
+    let installed = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../node_modules/prisma");
+    for file in ["package.json", "build/prisma_schema_build_bg.wasm"] {
+        let to = root.path().join("node_modules/prisma").join(file);
+        fs::create_dir_all(to.parent().unwrap()).unwrap();
+        fs::copy(installed.join(file), &to).unwrap();
+    }
+    for (path, text) in files {
+        let path = root.path().join(path);
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+        fs::write(path, text).unwrap();
+    }
+    let listed: Vec<String> = repository_files(root.path())
+        .unwrap()
+        .into_iter()
+        .filter(|file| !file.starts_with("node_modules/"))
+        .collect();
+    let listing = tempfile::NamedTempFile::new().unwrap();
+    fs::write(listing.path(), json!(listed).to_string()).unwrap();
+    let definition = json!({"id": "database", "extractor": "prisma-schema", "inputs": inputs});
+    let mut request = testing::request(root.path(), definition, false);
+    request["repository"]["project"] = json!("apps/api");
+    request["repository"]["files"] = json!({"file": listing.path()});
+    let cx = Context::new("prisma-schema", request).unwrap().with_files(listed);
+    collect("prisma-schema", &cx).map_err(|error| format!("{error:#}")).unwrap()
+}
+
+#[test]
+fn a_nested_project_reads_a_hoisted_prisma_and_its_data_as_written() {
+    // A Prisma 5–7 schema in apps/api, with Prisma installed at the repository's root.
+    let schema = nested_prisma(
+        &[("apps/api/schema.prisma", "model User {\n  id Int @id\n}\n")],
+        json!({"schema": "schema.prisma"}),
+    );
+    let tables: Vec<&str> = schema["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["kind"] == "table")
+        .map(|entity| entity["label"].as_str().unwrap())
+        .collect();
+    assert_eq!(tables, ["User"], "{schema}");
+    // A Prisma 8 JSON default that looks like an exact number stays the object it is.
+    let contract = json!({"formatVersion": 1, "targetFamily": "sql", "target": "postgres",
+    "storage": {"namespaces": {"public": {"entries": {"table": {"settings": {"columns": {
+        "id": {"codecId": "pg/int4@1", "dataType": "pg/int4", "nullable": false},
+        "limits": {"codecId": "pg/jsonb@1", "dataType": "pg/jsonb", "nullable": false,
+            "default": {"kind": "literal", "value": {"exactNumber": "12"}}}
+    }}}}}}}});
+    let written = nested_prisma(
+        &[
+            ("apps/api/prisma/schema.prisma", "// use prisma-8\n"),
+            ("apps/api/prisma/schema.json", &contract.to_string()),
+        ],
+        json!({"schema": "prisma/schema.prisma"}),
+    );
+    let limits = written["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|entity| entity["kind"] == "column" && entity["label"] == "limits")
+        .unwrap_or_else(|| panic!("{written}"));
+    assert_eq!(limits["data"]["default"], json!({"exactNumber": "12"}), "{limits}");
+}
+
 /// Inputs naming what an empty revision lacks, and the presence expected there.
 fn cases() -> Vec<(&'static str, Value, &'static str)> {
     vec![

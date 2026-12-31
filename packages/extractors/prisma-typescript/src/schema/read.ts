@@ -5,7 +5,15 @@ import type {Diagnostic, Request} from '@githubnext/projections-sdk/extractor'
 import {MAX_CONTRACT_BYTES} from '../constants.ts'
 import {PrismaFailure} from '../failure.ts'
 import {prisma8Schemas} from '../locate.ts'
-import {revisionReader, revisionText, type ReadRevision} from '../revision.ts'
+import {
+  isAbsolutePath,
+  leavesProject,
+  resolvedPath,
+  revisionReader,
+  revisionText,
+  type ReadRevision,
+  type RevisionHas,
+} from '../revision.ts'
 import {parseDatamodel, type Datamodel} from './dmmf.ts'
 import {loadEngine, type SchemaEngine, type SchemaFiles} from './engine.ts'
 import type {SchemaOptions} from './options.ts'
@@ -28,7 +36,7 @@ export interface SchemaRequest {
    * Whether a path, relative to the project, is the revision's (the SDK request's `exists`): with it, a schema file named
    * above the project (`../shared/schema.prisma`), within the repository and the scope, is read through `read`.
    */
-  readonly exists?: ((relative: string) => boolean) | undefined
+  readonly exists?: RevisionHas | undefined
 }
 
 /** What stages share: the data model the project's Prisma resolved, its provider, its files and their spans. */
@@ -71,15 +79,6 @@ function inside(relative: string): string {
   return segments.join('/')
 }
 
-/** `relative` without `.` segments or a trailing `/`, `..` kept: whether it leaves the project is the SDK's to judge. */
-function normalized(relative: string): string {
-  return relative
-    .replaceAll('\\', '/')
-    .split('/')
-    .filter(segment => segment !== '' && segment !== '.')
-    .join('/')
-}
-
 /**
  * The revision's schema files, as prisma-schema selects them: each named file, each named folder's `.prisma` files
  * (nested ones included), or, with neither input, every `.prisma` file. A named path the revision lacks is left out,
@@ -91,14 +90,14 @@ export function schemaFiles(request: SchemaRequest, options: SchemaOptions): {fi
   const files: string[] = []
   const missing: string[] = []
   for (const entry of named) {
-    const above = normalized(entry)
-    if (request.exists !== undefined && (above === '..' || above.startsWith('../'))) {
+    const above = isAbsolutePath(entry) ? entry : resolvedPath(entry)
+    if (request.exists !== undefined && leavesProject(above)) {
       // A file above the project, as the built-in's SDK reads one: the request says whether it is the revision's.
       if (request.exists(above)) files.push(above)
       else missing.push(entry)
       continue
     }
-    const relative = inside(entry)
+    const relative = inside(above)
     const prefix = relative === '' ? '' : `${relative}/`
     const folder = request.files.filter(file => file.startsWith(prefix) && file.endsWith('.prisma')).toSorted()
     if (request.files.includes(relative)) files.push(relative)

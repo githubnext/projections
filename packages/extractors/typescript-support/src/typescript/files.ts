@@ -1,4 +1,5 @@
 import path from 'node:path'
+import type {Stats} from 'node:fs'
 import {lstat, readdir, readFile} from 'node:fs/promises'
 import {repositoryRoot, type ExtractorContext, type RevisionReader} from '../shared.js'
 import {withoutBom} from '../json/parse.js'
@@ -119,10 +120,24 @@ export class SourceFiles {
   }
 
   /** The text of `relative`, one of the revision's own files, through its reader. */
-  private readRevision(relative: string): string {
+  /**
+   * The text of `relative`, one of the revision's own files, through its reader, which reads at most 32 MiB. A larger
+   * file is an error, as an installed package's is, never a file that reads as absent.
+   */
+  private async readRevision(relative: string): Promise<string> {
     try {
       return this.reader.readText(relative)
     } catch (error) {
+      // Only to say why: the reader already found the path in the revision, with no link on its way.
+      let stat: Stats | undefined
+      try {
+        stat = await lstat(path.join(this.root, ...relative.split('/')))
+      } catch (statError) {
+        if (!absent(statError)) throw statError
+      }
+      if (stat?.isFile() === true && stat.size > MAX_INPUT_FILE_BYTES) {
+        throw new Error(`Input must be a regular file under 32 MiB: ${code(relative)}`, {cause: error})
+      }
       throw new RefusedInput(relative, error)
     }
   }
@@ -192,7 +207,7 @@ export class SourceFiles {
         return false
       }
       // The compiler's own `sys.readFile` drops a byte order mark too, so manifests and sources read as `tsc` reads them.
-      text ??= withoutBom(this.readRevision(location.revision))
+      text ??= withoutBom(await this.readRevision(location.revision))
     } else {
       const stat = await lstat(location.installed)
       if (!stat.isFile()) {

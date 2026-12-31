@@ -13,6 +13,8 @@ import {scratch, writeFiles, type Files} from './typescript-public-api/package.t
 
 // The repository's root, where the workspace installs `typescript`, as a project's checkout would.
 const checkout = path.resolve(import.meta.dirname, '../../..')
+/** Enough characters to take a file past 32 MiB, the most the reader and the analysis read. */
+const OVER_LIMIT = 32 * 1024 * 1024
 const REVISION = {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false} as const
 const DEFINITION = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {entrypoints: {'.': 'src/index.ts'}}}
 const PACKAGE: Files = {
@@ -193,3 +195,11 @@ test(
     await assert.rejects(labels(context), /TS2307/u)
   },
 )
+
+test('a revision file over 32 MiB fails, as an installed one does, rather than reading as absent', async t => {
+  const files = {...PACKAGE, 'src/index.ts': "export {made} from './big.js'\n", 'src/big.ts': 'export const made = 1\n'}
+  const {root, context} = revision(t, {files})
+  // One byte past the limit both the reader and the analysis hold a file to.
+  writeFileSync(path.join(root, 'src/big.ts'), `export const made = 1\n//${'x'.repeat(OVER_LIMIT)}\n`)
+  await assert.rejects(labels(context), /Input must be a regular file under 32 MiB: \x60src\/big\.ts\x60/u)
+})

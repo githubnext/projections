@@ -311,11 +311,8 @@ naming a file and line with a message (`src/a.ts:3: …`,
 one names a file. Every SDK reports any other error **in its own words**
 ([0034](../../.decisions/0034-failure-summaries-are-the-sdks-words.md)): the
 stage, a failed tool's ending, else the error's type, never a message, led by
-the `purpose` you gave its tool runner.
-
-An SDK's own summary also has `words` (decision 0119): the same, for a viewer's
-language, as messages of `packages/extractors/sdk/messages/en.json`. `fail`'s
-has none.
+the `purpose` you gave its tool runner. It also has `words` (0119), as messages
+of `packages/extractors/sdk/messages/en.json`; a summary from `fail` has none.
 
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,

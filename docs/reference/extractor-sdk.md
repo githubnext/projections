@@ -1153,6 +1153,21 @@ The nearest directory at or above `path` whose `.git` Git would take for a check
 When there is none, the highest one holding any `.git` at all, since excluding too much is safe and too little isn't;
 `path` itself only when no directory above it holds a `.git`.
 
+### `programs::excluded_from`
+
+```rust
+pub fn excluded_from(places: &[&Path], here: Option<&Path>) -> Vec<PathBuf>
+```
+
+The directories a program started without trust is never found in, nor named by a path in, for a tool that runs
+among `places` (the examined repository's directories, the revision's workspace and the directory it runs in) by a
+process running in `here`: each of them, `here`, and the checkout each is in (`super::enclosing_checkout`). An
+extractor's runner passes its own directory whether or not it is in a checkout, since it runs in the revision's
+project directory, or a copy of it with no `.git` when its program comes from another revision. The CLI's runner, run
+from wherever its command is, passes its own directory only when it is in a checkout (`in_checkout`): a directory in
+no checkout (the user's home, where the command was run from with `-C`) holds no repository, and excluding it would
+pass over the machine's programs in it.
+
 ### `programs::has_directory`
 
 ```rust
@@ -1161,6 +1176,14 @@ pub fn has_directory(program: &str) -> bool
 
 Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
 `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
+
+### `programs::in_checkout`
+
+```rust
+pub fn in_checkout(here: &Path) -> bool
+```
+
+Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe.
 
 ### `programs::is_bare`
 
@@ -1191,6 +1214,20 @@ pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<
 The directories of the search path `path` a program started without trust may search: the absolute ones outside every
 one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of
 `excluded` can't be resolved.
+
+### `programs::named_path`
+
+```rust
+pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused>
+```
+
+The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`):
+the absolute path it names from `from`, the directory the process runs in, its `.` and `..` steps taken from its text
+(`lexical`), when that is `admissible` outside `excluded` (the examined repository, the directory the process runs
+in, and the checkouts each is in), as named and with its links resolved, on Windows without regard to case. One inside
+them names a program the repository chose, so it never starts without trust, however it is reached (a relative path,
+`..`, an absolute path or a link); nor does one that isn't a file this process may start as it is named. Starting the
+file returned starts what was checked.
 
 ### `programs::or_no_search_path`
 
@@ -2215,7 +2252,8 @@ directory or one the caller excludes (the repository, the revision's workspace, 
 absolute path, and on Windows with a pinned extension order. The runner finds the programs it starts without trust
 with it, and an extractor finds the Git it reads the revision with (`crate::Context`), so both keep the same rules.
 A bridge that starts a program written in another language gives it a search path of only the directories of the
-programs that program runs by name, each found by the same rules (`confine`).
+programs that program runs by name, each found by the same rules (`confine`). A program named by a path starts
+without trust only outside the same directories, by the absolute path checked (`named_path`).
 
 | Member | Signature | Description |
 |---|---|---|
@@ -2226,18 +2264,22 @@ programs that program runs by name, each found by the same rules (`confine`).
 | `ChildPath` | `pub struct ChildPath { .. }` | The search path a child program runs with: the variable's name and value, and the file each program it runs by name was found as. |
 | `confine` | `pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, programs: &[&str]) -> Result<ChildPath>` | Gives `environment`, which a bridge starts its program (or that program's version probe) with, the search path that program runs `programs` and anything else by name from (`child_path`), outside the examined repository (`repository_directories`), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names `GIT`, fails unless Git was found, as the program's SDK would fail without it. |
 | `enclosing_checkout` | `pub fn enclosing_checkout(path: &Path) -> PathBuf` | Where the checkout a directory is in begins, as Git finds it, before Git is asked: what a first Git lookup keeps out of. The nearest directory at or above `path` whose `.git` Git would take for a checkout's, as Git finds the checkout. When there is none, the highest one holding any `.git` at all, since excluding too much is safe and too little isn't; `path` itself only when no directory above it holds a `.git`. |
+| `excluded_from` | `pub fn excluded_from(places: &[&Path], here: Option<&Path>) -> Vec<PathBuf>` | The directories a program started without trust is never found in, nor named by a path in, for a tool that runs among `places` (the examined repository's directories, the revision's workspace and the directory it runs in) by a process running in `here`: each of them, `here`, and the checkout each is in (`super::enclosing_checkout`). An extractor's runner passes its own directory whether or not it is in a checkout, since it runs in the revision's project directory, or a copy of it with no `.git` when its program comes from another revision. The CLI's runner, run from wherever its command is, passes its own directory only when it is in a checkout (`in_checkout`): a directory in no checkout (the user's home, where the command was run from with `-C`) holds no repository, and excluding it would pass over the machine's programs in it. |
 | `GIT` | `pub const GIT: &str = "git"` | Git, which each language's SDK runs by name to read a commit from Git objects (`repository.mode` `git-objects`). |
 | `GIT_NEEDED` | `pub const GIT_NEEDED: &str = "Could not start git, which reading the revision needs: there is no git on PATH outside the repository"` | What a run reading a commit from Git objects fails with when no `git` is found on `PATH` outside the repository. |
 | `GIT_VARIABLE` | `pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"` | The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as Windows' does) ever chooses it. `NO_GIT` when the program runs Git by name and none was found: each SDK then fails whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`. |
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
+| `in_checkout` | `pub fn in_checkout(here: &Path) -> bool` | Whether a `.git` of any kind is at or above `here`: whether it is in a checkout, as excluding too much is safe. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. |
+| `named_path` | `pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused>` | The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`): the absolute path it names from `from`, the directory the process runs in, its `.` and `..` steps taken from its text (`lexical`), when that is `admissible` outside `excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and with its links resolved, on Windows without regard to case. One inside them names a program the repository chose, so it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one that isn't a file this process may start as it is named. Starting the file returned starts what was checked. |
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
 | `NO_SEARCH_PATH` | `pub const NO_SEARCH_PATH: &str = _` | The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the working directory out. |
 | `or_no_search_path` | `pub fn or_no_search_path(joined: String) -> String` | `joined`, a search path for a child, or `NO_SEARCH_PATH` when it names no directory. |
 | `path_of` | `pub fn path_of(environment: &BTreeMap<String, String>, windows: bool) -> Option<OsString>` | The search path `environment` gives a child process: on `windows`, whose variable names ignore case, the last of its spellings (`PATH`, `Path`) in the map's order, which is the one the child sees, since a later one replaces an earlier; elsewhere `PATH` alone, as `Path` is another variable there. |
+| `Refused` | `pub enum Refused` | Why a process without trust doesn't start a program named by a path (`named_path`). |
 | `repository_directories` | `pub fn repository_directories(cx: &Context) -> Vec<PathBuf>` | The directories holding the examined repository, canonical: its root and the working checkout, where there are any on disk, and, for a commit read from Git objects, its Git directory and every checkout of it; and the checkout this process runs in (`repository_directories_from`). A program a built-in starts without trust, or one that program runs by name (`super::confine`), is never found inside them. |
 | `repository_directories_from` | `pub fn repository_directories_from(cx: &Context, here: Option<&Path>) -> Vec<PathBuf>` | `repository_directories`, for a process running in `here`: with the checkout `here` is in, as Git finds it (`super::enclosing_checkout`), as the SDK finds its own Git. A commit read from Git objects may not name it, such as one whose Git directory is elsewhere (`git init --separate-git-dir`); the runner starts an extractor in the repository's checkout, wherever the command was run from (`-C`), so `here` is in it. Only when a `.git` is at or above `here`: a directory in no checkout (the user's home, say) holds no repository, and excluding it would pass over the machine's programs in it. |
 | `runs_as_written` | `pub fn runs_as_written(program: &str, windows: bool) -> bool` | Whether `program` runs as written rather than being found on a search path: a path with a directory (`has_directory`), or on `windows` one with a drive or a stream (`C:tool`, `tool.exe::$DATA`), which Windows reads as a path. The runner, the SDK's tool runner and `projections doctor` all ask this, so they agree on which names they look for. |
@@ -3027,6 +3069,20 @@ name was found as.
 | `found` | `pub fn found(&self, program: &str) -> Option<&Path>` | The file `program` was found as, outside the repository: `None` when it wasn't, and then nothing of its name is on this search path. |
 | `name` | `pub name: String` | The variable's name: `PATH`, or on Windows the spelling the environment gave it (`Path`). |
 | `value` | `pub value: String` | The directories holding the programs found, in the order the given search path lists them, then the search path's other absolute directories outside the repository, in its order. |
+
+### `programs::Refused`
+
+```rust
+pub enum Refused
+```
+
+Why a process without trust doesn't start a program named by a path (`named_path`).
+
+| Member | Signature | Description |
+|---|---|---|
+| `Inside` | `Inside(String)` | It is inside one of the excluded directories: a program the examined repository chose. |
+| `reason` | `pub fn reason(&self) -> &str` | Why, in a sentence that names the program as it was given and ends without a full stop. |
+| `Unrunnable` | `Unrunnable(String)` | It isn't a file this process may start as it is named. |
 
 ### `schema::api::Access`
 

@@ -741,6 +741,11 @@ fn cargo_path_packages_sharing_a_name_are_identified_by_their_directory() {
 /// inputs name files, folders or globs; tool modes run no tool for it.
 #[test]
 fn every_built_in_extracts_a_missing_declared_input_as_empty_and_names_it() {
+    // jpa-schema looks for its program before it finds its sources missing, so publish it, whichever tests ran first.
+    assert!(
+        crate::support::java_programs(),
+        "jpa-schema's program can't be built with the JDK on PATH"
+    );
     let fixture = Fixture::new();
     fixture.put("README.md", "No projects yet\n");
     let snapshot = json!({"snapshot":"exports/state.json"});

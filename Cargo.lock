@@ -2380,6 +2380,7 @@ dependencies = [
  "projections-extractor-terraform-modules",
  "projections-extractor-tetragon-policies",
  "projections-extractor-typescript-public-api",
+ "projections-extractor-typescript-support",
  "projections-extractor-workspace-dependencies",
  "projections-extractor-xcode-modules",
  "serde_json",

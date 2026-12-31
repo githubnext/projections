@@ -79,9 +79,11 @@ export function dueAllowances(text, version) {
 /** The output of a git command run in the repository. */
 const git = (args, maxBuffer = maxFileListBytes) => execFileSync('git', args, {cwd: root, encoding: 'utf8', maxBuffer})
 
-/** The working tree's tracked files, and a reader of them. */
+/** The working tree's tracked files, and a reader that gives undefined for a file it doesn't track, such as a deleted lockfile. */
 function workingTree() {
-  return {paths: git(['ls-files', '-z']).split('\0').filter(Boolean), read: path => readFileSync(`${root}${path}`, 'utf8')}
+  const paths = git(['ls-files', '-z']).split('\0').filter(Boolean)
+  const tracked = new Set(paths)
+  return {paths, read: path => (tracked.has(path) ? readFileSync(`${root}${path}`, 'utf8') : undefined)}
 }
 
 /** A revision's files, and a reader that gives undefined for a file the revision lacks. */

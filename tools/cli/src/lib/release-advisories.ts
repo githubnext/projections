@@ -4,7 +4,7 @@
 // nothing in it fails the release. tools/scripts/osv-scan.mjs makes it.
 import {execFileSync, spawnSync} from 'node:child_process'
 import {join} from 'node:path'
-import {advisoryListingBytes} from '../constants.ts'
+import {advisoryListingBytes, advisoryListingTimeoutMs} from '../constants.ts'
 import {arrayOf, errorMessage, isBoolean, isString, optional, parseJson, shape} from './guards.ts'
 
 /** An advisory in a dependency the release adds or changes. */
@@ -62,7 +62,7 @@ export const listReleaseAdvisories: AdvisoryLister = (root, version) => {
     const output = execFileSync(
       process.execPath,
       [join(root, 'tools/scripts/osv-scan.mjs'), '--base', since, '--warn', '--json', '--revisit', version],
-      {cwd: root, encoding: 'utf8', maxBuffer: advisoryListingBytes, stdio: ['ignore', 'pipe', 'pipe']},
+      {cwd: root, encoding: 'utf8', maxBuffer: advisoryListingBytes, timeout: advisoryListingTimeoutMs, stdio: ['ignore', 'pipe', 'pipe']},
     )
     const {findings, due, error} = parseJson(output, scanOutput, 'the OSV scan')
     const listing = {since, findings, due: due.map(allowance => ({...allowance, reason: allowance.reason.join(' ')}))}

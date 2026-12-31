@@ -44,6 +44,8 @@ export const decimalRadix = 10
 export const gitOutputBytes = 64 * 1024 * 1024
 /** The most output, in bytes, the OSV scan may print as JSON for `tools version`'s advisory listing. */
 export const advisoryListingBytes = 16 * 1024 * 1024
+/** How long `tools version` waits for the OSV scan, in milliseconds, before listing it as failed: two minutes. */
+export const advisoryListingTimeoutMs = 2 * 60 * 1000
 /** The most output, in bytes, `git archive` of the CI planner and its rules may write for `ci replay` (256 MiB). */
 export const plannerArchiveBytes = 1 << 28
 /**

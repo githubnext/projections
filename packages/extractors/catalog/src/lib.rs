@@ -6,6 +6,7 @@ use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
 pub use named::{builtin, builtin_requires_trust, scripted_definition};
+pub use projections_extractor_nuget_dependencies::project_files as nuget_project_files;
 pub use projections_extractor_sdk::{Program, Trust};
 pub use projections_extractor_starlark::Script;
 

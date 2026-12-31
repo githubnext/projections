@@ -50,7 +50,7 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
     }
     // Whatever it builds or restores, even none named: `nuget-dependencies` without `inputs.projects` restores every
     // project it finds. A composition read from `inputs.assembly` runs only the prebuilt helper, and no NuGet.
-    built(id, &definition["inputs"])?;
+    built(id, &definition["inputs"], &[])?;
     let dotnet = executable(root, &definition["inputs"])?.ok()?;
     // Doctor never runs a batch file ([`crate::runtime::runs_as_batch`]), so it can't check one.
     if crate::runtime::runs_as_batch(&dotnet.to_string_lossy()) {
@@ -258,7 +258,7 @@ mod tests {
             "inputs": {"assetsPaths": ["obj/project.assets.json"]},
         });
         assert_eq!(need(scratch.path(), &import), None);
-        assert_eq!(super::super::need(scratch.path(), scratch.path(), &import), None);
+        assert_eq!(super::super::need(scratch.path(), scratch.path(), &[], &import), None);
     }
 
     #[test]

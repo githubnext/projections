@@ -16,10 +16,11 @@ pub fn scripted_definition(definition: &Value) -> bool {
     definition["extractor"]["script"].is_string()
 }
 
-/// Whether the built-in `definition` runs (named, or composed by its script) runs a tool with its inputs, such as a
-/// NuGet restore: what `projections doctor` checks the toolchain for. A script runs a tool only as the definition's
-/// inputs say, so this is the built-in's own answer, whatever the script's need for trust.
-pub fn runs_tools(definition: &Value) -> bool {
+/// Whether the built-in `definition` runs (named, or composed by its script) requires trust with its inputs: for
+/// `nuget-dependencies` and the other .NET built-ins, that it runs `dotnet` (a NuGet restore), which `projections doctor`
+/// checks the toolchain for. It isn't whether any built-in runs a tool: `jpa-schema` runs Java without trust. It is the
+/// built-in's own answer, leaving out the trust a script requires of its own.
+pub fn builtin_requires_trust(definition: &Value) -> bool {
     builtin(definition)
         .and_then(crate::find)
         .is_some_and(|extractor| (extractor.requires_trust)(&definition["inputs"]))

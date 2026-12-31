@@ -290,6 +290,7 @@ test("credit that can't be resolved stops the release bump before it changes any
     mkdirSync(join(root, 'changelog.d'))
     writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
     writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\n---\n\n- **Fix** (#2).\n')
+    writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
     const cargo = read(root, 'Cargo.toml')
     assert.throws(
       () =>
@@ -453,7 +454,8 @@ function releaseHistory(): {root: string; cut: string} {
   const root = repository()
   writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
   mkdirSync(join(root, 'changelog.d'))
-  writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\ncredit: none\n---\n\n- **Fix**.\n')
+  writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\n---\n\n- **Fix** (#2).\n')
+  writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
   gitIn(root, 'init', '--quiet', '--initial-branch=main')
   gitIn(root, 'add', '-A')
   gitIn(root, 'commit', '--quiet', '-m', 'cut')
@@ -464,6 +466,10 @@ function releaseHistory(): {root: string; cut: string} {
   gitIn(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
   return {root, cut}
 }
+
+/** Every pull request merged, by someone outside the team. */
+const merged = (numbers: readonly number[]) =>
+  new Map(numbers.map(number => [number, {number, merged: true, author: {login: 'someone', bot: false}, coAuthors: []}]))
 
 const fullRun = (id: number, conclusion = 'success'): CommitRun => ({
   id,
@@ -482,7 +488,7 @@ test('--at prepares the release on a new branch at a known good commit, folding 
     const report = versionReport(root, {
       set: '0.2.0',
       at: cut,
-      lookup: () => new Map(),
+      lookup: merged,
       runs: commit => {
         asked.push(commit)
         return [fullRun(7)]
@@ -508,13 +514,28 @@ test('--at refuses a commit with a failed run, or none that passed, and changes 
     const head = gitIn(root, 'rev-parse', 'HEAD')
     for (const runs of [[fullRun(7), fullRun(8, 'failure')], []]) {
       assert.throws(
-        () => versionReport(root, {set: '0.2.0', at: cut, lookup: () => new Map(), runs: () => runs}),
+        () => versionReport(root, {set: '0.2.0', at: cut, lookup: merged, runs: () => runs}),
         (error: unknown) => error instanceof UsageError && error.message.includes("isn't known good"),
       )
     }
     assert.equal(gitIn(root, 'rev-parse', 'HEAD'), head)
     assert.equal(gitIn(root, 'branch', '--list', 'release/*'), '')
     assert.match(read(root, 'Cargo.toml'), /version = "0\.1\.0"/u)
+    // A stop after the branch is made, such as credit that can't be resolved, puts the checkout back.
+    assert.throws(
+      () =>
+        versionReport(root, {
+          set: '0.2.0',
+          at: cut,
+          lookup: () => {
+            throw new CreditError(["#2 isn't a pull request in owner/repo"])
+          },
+          runs: () => [fullRun(7)],
+        }),
+      (error: unknown) => error instanceof UsageError && error.message.includes("isn't a pull request"),
+    )
+    assert.equal(gitIn(root, 'branch', '--show-current'), 'main')
+    assert.equal(gitIn(root, 'branch', '--list', 'release/*'), '')
     assert.throws(
       () => versionReport(root, {set: '0.2.0', at: cut, offline: true}),
       (error: unknown) => error instanceof UsageError && error.message.includes('--offline'),

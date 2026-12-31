@@ -45,6 +45,8 @@ export interface PreparedAt {
   commit: string
   branch: string
   runs: number[]
+  /** The branch, or detached commit, it switched from. */
+  from?: string
 }
 
 /** The commit's CI runs, read with `gh`, or a usage error saying why they couldn't be. */
@@ -94,10 +96,21 @@ function prepareAt(root: string, at: string, version: string, options: VersionOp
       'Pick a commit with a green full run and no failed run, such as origin/last-known-good after git fetch, or run the Projections workflow on it (gh workflow run ci.yml --ref <branch>): nothing was changed',
     )
   }
+  const from = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? git(root, ['rev-parse', 'HEAD'])
   if (git(root, ['switch', '--quiet', '--create', branch, commit]) === undefined) {
     throw new UsageError(`Couldn't create ${branch} at ${short}`, 'Check git status, then prepare again')
   }
-  return {commit, branch, runs: verdict.passed}
+  return {commit, branch, runs: verdict.passed, ...(from === undefined ? {} : {from})}
+}
+
+/** A commit ID, which `--at` started from when HEAD was detached rather than on a branch. */
+const detachedFrom = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
+
+/** Undoes `prepareAt` when the bump stops before changing anything: back to where it started, without the branch. */
+function unprepareAt(root: string, at: PreparedAt): void {
+  if (at.from === undefined) return
+  const back = detachedFrom.test(at.from) ? ['switch', '--quiet', '--detach', at.from] : ['switch', '--quiet', at.from]
+  if (git(root, back) !== undefined) git(root, ['branch', '--quiet', '-D', at.branch])
 }
 
 /** The fragments `set` folds, credited, or a usage error naming every problem before anything changes. */
@@ -177,14 +190,21 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   // --at switches to the release branch first, so everything after reads the commit the release is prepared at.
   const at = options.at === undefined || options.set === undefined ? undefined : prepareAt(root, options.at, options.set, options)
   // Everything that can stop the bump, credit lookups included, runs before it changes anything.
-  const pending = options.set === undefined ? [] : pendingRemovals(root, options.set)
-  if (pending.length) {
-    throw new UsageError(
-      `${options.set} is a major release, but ${pending.length} schema field(s) still await removal:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
-      "Ship each schema's next major without them and empty the ledger (decision 0093), then bump again: nothing was changed",
-    )
+  let fragments: Fragment[]
+  try {
+    const pending = options.set === undefined ? [] : pendingRemovals(root, options.set)
+    if (pending.length) {
+      throw new UsageError(
+        `${options.set} is a major release, but ${pending.length} schema field(s) still await removal:\n${pending.map(problem => `${problem.file}${problem.line === undefined ? '' : `:${problem.line}`}: ${problem.message}`).join('\n')}`,
+        "Ship each schema's next major without them and empty the ledger (decision 0093), then bump again: nothing was changed",
+      )
+    }
+    fragments = options.set === undefined ? [] : creditedFragments(root, options)
+  } catch (error) {
+    // Nothing has changed yet, so a stop here leaves the checkout as --at found it.
+    if (at !== undefined) unprepareAt(root, at)
+    throw error
   }
-  const fragments = options.set === undefined ? [] : creditedFragments(root, options)
   const bumped = options.set === undefined ? undefined : setReleaseVersion(root, options.set)
   const notes = options.set === undefined ? [] : foldFragments(root, options.set, fragments)
   const changed = bumped === undefined ? undefined : [...bumped, ...notes]
@@ -213,7 +233,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
       workspaces: workspaces.filter(workspace => workspace.released).length,
     },
     ...(changed === undefined ? {} : {changed}),
-    ...(at === undefined ? {} : {at}),
+    ...(at === undefined ? {} : {at: {commit: at.commit, branch: at.branch, runs: at.runs}}),
     ...(options.set === undefined ? {} : {notes: Math.max(notes.length - 1, 0)}),
     problems,
     next,

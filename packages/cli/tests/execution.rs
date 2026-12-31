@@ -3140,8 +3140,9 @@ fn build_outputs_are_read_in_place_though_git_ignores_them() {
 fn provenance_records_each_limitation_as_an_entry_in_the_clis_words() {
     let (repository, _) = with_build_outputs();
     let warned = r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[],"warnings":[{"message":"skipped a.sql"}]}"#;
+    fs::create_dir_all(repository.path().join(".projections/warned")).unwrap();
     fs::write(
-        repository.path().join(".projections/warned.json"),
+        repository.path().join(".projections/warned/projection.json"),
         serde_json::to_vec(&json!({"id":"warned","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c",format!("printf '%s' '{warned}'")]},
             "execution":{"buildOutputs":["ignored/*.txt"]}}))

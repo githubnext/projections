@@ -24,6 +24,11 @@ export interface SchemaRequest {
   readonly checkoutRoot?: string | undefined
   /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
   readonly read?: ReadRevision | undefined
+  /**
+   * Whether a path, relative to the project, is the revision's (the SDK request's `exists`): with it, a schema file named
+   * above the project (`../shared/schema.prisma`), within the repository and the scope, is read through `read`.
+   */
+  readonly exists?: ((relative: string) => boolean) | undefined
 }
 
 /** What stages share: the data model the project's Prisma resolved, its provider, its files and their spans. */
@@ -48,6 +53,7 @@ export function schemaRequest(request: Request): SchemaRequest {
     checkout: request.checkout,
     checkoutRoot: typeof request.repository.checkout === 'string' && request.repository.checkout ? request.repository.checkout : undefined,
     read: revisionReader(request),
+    exists: relative => request.exists(relative),
   }
 }
 
@@ -65,6 +71,15 @@ function inside(relative: string): string {
   return segments.join('/')
 }
 
+/** `relative` without `.` segments or a trailing `/`, `..` kept: whether it leaves the project is the SDK's to judge. */
+function normalized(relative: string): string {
+  return relative
+    .replaceAll('\\', '/')
+    .split('/')
+    .filter(segment => segment !== '' && segment !== '.')
+    .join('/')
+}
+
 /**
  * The revision's schema files, as prisma-schema selects them: each named file, each named folder's `.prisma` files
  * (nested ones included), or, with neither input, every `.prisma` file. A named path the revision lacks is left out,
@@ -76,6 +91,13 @@ export function schemaFiles(request: SchemaRequest, options: SchemaOptions): {fi
   const files: string[] = []
   const missing: string[] = []
   for (const entry of named) {
+    const above = normalized(entry)
+    if (request.exists !== undefined && (above === '..' || above.startsWith('../'))) {
+      // A file above the project, as the built-in's SDK reads one: the request says whether it is the revision's.
+      if (request.exists(above)) files.push(above)
+      else missing.push(entry)
+      continue
+    }
     const relative = inside(entry)
     const prefix = relative === '' ? '' : `${relative}/`
     const folder = request.files.filter(file => file.startsWith(prefix) && file.endsWith('.prisma')).toSorted()

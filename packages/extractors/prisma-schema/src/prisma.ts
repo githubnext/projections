@@ -26,6 +26,8 @@ export interface PrismaRun {
   readonly checkoutRoot?: string | undefined
   /** Reads a file of the revision, as the SDK request reads it (`revisionReader`). */
   readonly read?: ReadRevision | undefined
+  /** Whether a path, relative to the project, is the revision's, as the SDK request says. */
+  readonly exists?: ((relative: string) => boolean) | undefined
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -84,5 +86,6 @@ export async function collectPrismaRequest(
     checkoutRoot,
     trusted: read.trusted,
     read: revisionReader(read),
+    exists: relative => read.exists(relative),
   })
 }

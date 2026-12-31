@@ -10,6 +10,7 @@ import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 import {fixtureRequest, type FixtureOptions} from '@githubnext/projections-sdk/extractor/testing'
 import {
+  annotate,
   columnId,
   documentationTags,
   extractProject,
@@ -188,6 +189,44 @@ const pii: SchemaStage = {
     }
   },
 }
+
+test('annotate keeps a __proto__ data key as data, not as the prototype', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-schema-'))
+  try {
+    await writeFile(path.join(root, 'schema.prisma'), 'model User {\n  id Int @id\n}\n')
+    const proto: SchemaStage = {
+      name: 'team/proto',
+      run(context) {
+        const [model] = context.analysis.datamodel.models
+        if (model) annotate(context, tableId(context.analysis, model), '__proto__', {owner: 'payments'})
+      },
+    }
+    const built = await extractSchema({root, files: ['schema.prisma'], inputs: {}, checkout, checkoutRoot: checkout}, options =>
+      schemaDefaults(options).after(PRISMA.TABLES, proto),
+    )
+    const table = built.entities.find(entity => entity.kind === 'table')
+    assert.ok(table?.data && Object.hasOwn(table.data, '__proto__'))
+    assert.deepEqual(Object.getOwnPropertyDescriptor(table.data, '__proto__')?.value, {owner: 'payments'})
+    assert.equal(Object.getPrototypeOf(table.data), Object.prototype)
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test('a named schema the revision lacks is a missing input beside the ones read', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-schema-'))
+  try {
+    await writeFile(path.join(root, 'first.prisma'), 'model First {\n  id Int @id\n}\n')
+    const request = {root, files: ['first.prisma'], inputs: {}, checkout, checkoutRoot: checkout}
+    const options = {schemas: ['first.prisma', 'removed.prisma']}
+    for (const built of [await extractProject(request, options), await extractSchema({...request, inputs: options})]) {
+      assert.deepEqual(built.missingInputs, ['removed.prisma'])
+      assert.equal(built.entities.filter(entity => entity.kind === 'table').length, 1)
+    }
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
 
 test("a team's stage reads documentation comments and keeps every item of the default build", async () => {
   const root = fileURLToPath(new URL('fixtures/documented', import.meta.url))

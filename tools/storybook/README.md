@@ -86,7 +86,7 @@ Another UI on the host's headless core can build its Storybook on these
 scenarios, helpers and assets. The package's `exports` are that surface, and
 nothing else is supported: `./stories` (arguments, loaders and consumer
 content), `./controller` (`WithProjection`), `./fixtures`, `./runtime`,
-`./theme`, `./env` (the `scenarios` virtual module's types), `./frame.css`,
+`./color-mode`, `./env` (the `scenarios` virtual module's types), `./frame.css`,
 `./fill.css`, `./page-styles`, and the Node scripts `./scripts/assets`
 (`prepareStatic`), `./scripts/scenarios` (`scenariosPlugin`) and
 `./scripts/serve` (`startStorybookServer`). Changing one of them changes that

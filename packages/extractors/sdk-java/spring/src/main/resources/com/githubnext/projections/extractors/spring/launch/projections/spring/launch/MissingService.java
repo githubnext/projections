@@ -1,4 +1,4 @@
-package projections.spring;
+package projections.spring.launch;
 
 import java.net.ConnectException;
 import java.net.NoRouteToHostException;
@@ -11,10 +11,10 @@ import java.util.Set;
 
 /**
  * Whether an application context failed to start because a service it connects to while starting is not running.
- * spring-di starts no services, so such an application fails at once with what it needs, instead of with Spring's
+ * The launch starts no services, so such an application fails at once with what it needs, instead of with Spring's
  * own failure alone.
  */
-final class MissingService {
+public final class MissingService {
     private MissingService() {}
 
     /** What client libraries throw, by simple class name, when their server can't be reached. */
@@ -29,8 +29,11 @@ final class MissingService {
     /** Hibernate's failure when it could not connect to the database to choose a dialect. */
     private static final String DIALECT = "Unable to determine Dialect without JDBC metadata";
 
-    /** The failure for {@code application}'s context failing with {@code error}, or null when no service is missing. */
-    static String limitation(String application, Throwable error) {
+    /**
+     * The failure of {@code extractor}, by its name, for {@code application}'s context failing with {@code error}, or
+     * null when no service is missing.
+     */
+    public static String limitation(String extractor, String application, Throwable error) {
         Throwable root = null;
         boolean unreachable = false;
         boolean dialect = false;
@@ -48,8 +51,8 @@ final class MissingService {
             : "Activate a profile that uses an embedded database or other in-process alternatives (inputs.profiles), "
                 + "or set inputs.properties to reach a running service";
         return application + "'s application context can't start without a service it connects to while starting ("
-            + detail + "). spring-di starts the application without its services: no Docker Compose, migrations or SQL scripts. "
-            + remedy + ".";
+            + detail + "). " + extractor
+            + " starts the application without its services: no Docker Compose, migrations or SQL scripts. " + remedy + ".";
     }
 
     private static boolean unreachable(Throwable cause) {

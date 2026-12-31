@@ -40,7 +40,8 @@ closes the application.
 
 Starting the application runs the repository's code, so the run must be trusted.
 An application without a Spring MVC handler mapping, such as a reactive one,
-fails, saying so.
+fails, saying so. One that needs a service that isn't running, such as its
+database, fails with the inputs to set.
 
 ## What it draws
 

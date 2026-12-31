@@ -7,6 +7,7 @@ import javax.sql.DataSource;
 import org.springframework.beans.factory.BeanFactoryUtils;
 import org.springframework.beans.factory.config.BeanDefinition;
 import projections.spring.launch.Launch;
+import projections.spring.launch.MissingService;
 import projections.spring.launch.Start;
 
 /**
@@ -37,7 +38,7 @@ public final class Extractor {
         } catch (Launch.ContextFailure failed) {
             Class<?> application = failed.application();
             Throwable cause = failed.getCause();
-            String missing = MissingService.limitation(application.getName(), cause);
+            String missing = MissingService.limitation("spring-di", application.getName(), cause);
             if (missing == null) {
                 missing = MissingSchema.limitation(application.getName(), cause, database((RecordingBeanFactory) failed.factory(), application, options));
             }

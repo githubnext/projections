@@ -255,9 +255,12 @@ public final class Check {
         expect("an application that never closes", located("mains.Mains$Endless: " + PAGE),
                 probe("web", "mains", "com.example.mains.Mains$Endless").mains());
 
-        expect("the helper writes the routes", true, java("web",
+        expect("the helper writes the routes", true, java("web", 0,
                 "projections.spring.routes.Extractor", "--main-class", "com.example.mains.Mains$Bootstrapped")
                 .output.toString().contains("\"path\":\"/page\""));
+        expect("an application that needs a service: what to set", true, java("web", 1,
+                "projections.spring.routes.Extractor", "--main-class", "com.example.mains.Mains$Offline")
+                .log.contains("spring-routes starts the application without its services"));
 
         expect("a WebFlux application", List.of(NO_HANDLER_MAPPING),
                 probe("webflux", "routes", "com.example.reactive.App").output);
@@ -334,11 +337,11 @@ public final class Check {
 
     /** Runs {@code Probe} with {@code arguments} on a {@code kind} of application. */
     private Run probe(String kind, String... arguments) throws Exception {
-        return java(kind, "Probe", arguments);
+        return java(kind, 0, "Probe", arguments);
     }
 
-    /** Runs {@code main} on a {@code kind} of application, in a JVM that must end by itself. */
-    private Run java(String kind, String main, String... arguments) throws Exception {
+    /** Runs {@code main} on a {@code kind} of application, in a JVM that must end by itself, with {@code status}. */
+    private Run java(String kind, int status, String main, String... arguments) throws Exception {
         Path directory = Files.createTempDirectory(module(work, kind, version), arguments[0]);
         Path output = directory.resolve("output");
         Path log = directory.resolve("log");
@@ -350,7 +353,7 @@ public final class Check {
         Process process = new ProcessBuilder(command)
                 .redirectOutput(output.toFile()).redirectError(log.toFile()).start();
         if (!process.waitFor(2, TimeUnit.MINUTES)) process.destroyForcibly().waitFor();
-        expect(String.join(" ", arguments) + " ends by itself, with 0", 0, process.exitValue());
+        expect(String.join(" ", arguments) + " ends by itself, with " + status, status, process.exitValue());
         return new Run(Files.readString(output).replace("com.example.", "").lines().toList(), Files.readString(log));
     }
 

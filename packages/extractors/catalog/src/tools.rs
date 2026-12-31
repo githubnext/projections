@@ -187,6 +187,11 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         reaches_nothing,
     ),
     (
+        projections_extractor_drizzle_schema::ID,
+        projections_extractor_drizzle_schema::programs,
+        reaches_nothing,
+    ),
+    (
         projections_extractor_spring_di::ID,
         projections_extractor_spring_di::programs,
         projections_extractor_spring_di::network,

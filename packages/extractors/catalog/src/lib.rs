@@ -471,6 +471,7 @@ const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
         &["windows"],
         projections_extractor_prisma_schema::reads_with_node,
     ),
+    (projections_extractor_drizzle_schema::ID, &["windows"], always),
     (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"], always),
     (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
     ("php-public-api", &["macos", "windows"], always),

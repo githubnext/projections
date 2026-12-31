@@ -102,8 +102,6 @@ example with tests.
   - `environment(names)`: the base tool environment plus the named variables
     this process received, which are exactly the ones the definition grants
     through `execution.environment`;
-  - `run(cwd, argv, stdin, environment)`: runs a tool as a child process, which
-    stays in the runner's supervision, and records its stderr as a diagnostic;
   - `helper(installed, source)`: your executable's own helper files, from the
     directory you configure with `with_helpers` or their source location.
   - `compare(request)`: two extractions' comparison by the default comparator or

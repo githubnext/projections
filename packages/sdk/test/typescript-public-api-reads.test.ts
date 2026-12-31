@@ -154,3 +154,26 @@ test('every link of a chain under node_modules is checked: none leaves the repos
   symlinkSync(path.join(root, 'packages/shapes/hidden'), path.join(root, 'packages/shapes/types'), 'junction')
   await assert.rejects(labels(context), /TS2307/u)
 })
+
+test(
+  'a link under node_modules is followed as the file system follows it, a `..` in its target after the links before it',
+  {skip: process.platform === 'win32' && 'a relative link needs privilege'},
+  async t => {
+    const files = {...PACKAGE, 'src/index.ts': "import {make} from 'pkg'\nexport const shape = make()\n"}
+    const {root, context} = revision(t, {files})
+    const manifest = JSON.stringify({name: 'pkg', type: 'module', types: './index.d.ts'})
+    writeFiles(root, {
+      'node_modules/store/deep/index.d.ts': 'export {}\n',
+      'node_modules/store/safe/package.json': manifest,
+      'node_modules/store/safe/index.d.ts': 'export declare function make(): {store: true}\n',
+      'node_modules/safe/package.json': manifest,
+      'node_modules/safe/index.d.ts': 'export declare function make(): {substituted: true}\n',
+    })
+    // `pkg` is `bridge/../safe`, and `bridge` is `store/deep`: the file system reads `store/safe`.
+    symlinkSync('store/deep', path.join(root, 'node_modules/bridge'), 'dir')
+    symlinkSync('bridge/../safe', path.join(root, 'node_modules/pkg'), 'dir')
+    const extraction = await build(await analyze(context), defaults())
+    const shape = extraction.entities.find(entity => entity.label === 'shape')
+    assert.equal(shape?.data?.signature, 'shape: { store: true }')
+  },
+)

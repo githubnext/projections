@@ -13,48 +13,63 @@ import {absent} from './model.js'
  */
 export type Resolved = {readonly installed: string; readonly offset: string} | {readonly revision: string} | {readonly refused: string}
 
-/** `file`'s path from one of `bases` (the same directory, spelled each way), `/`-separated; none outside all of them. */
-function offsetIn(bases: readonly string[], file: string): string | undefined {
+/** The names of `file`, split on either separator, as written: `.`, `..` and empty names kept for the walk to handle. */
+const namesOf = (file: string): string[] => file.split(/[\\/]/u)
+
+/** A Windows link target's long-path prefix, which names the same path. */
+const LONG_PATH = '\\\\?\\'
+
+/**
+ * The names an absolute link target has below one of `bases` (the same directory, spelled each way), as written, `..`
+ * included; none when it isn't written below any of them.
+ */
+function belowBase(bases: readonly string[], target: string): string[] | undefined {
+  const names = namesOf(target.startsWith(LONG_PATH) ? target.slice(LONG_PATH.length) : target).filter(name => name !== '')
   for (const base of bases) {
-    const relative = path.relative(base, file)
-    if (relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))) {
-      return relative.split(path.sep).filter(Boolean).join('/')
-    }
+    const prefix = namesOf(path.resolve(base)).filter(name => name !== '')
+    if (prefix.length <= names.length && prefix.every((name, index) => name === names[index])) return names.slice(prefix.length)
   }
   return undefined
 }
 
+/** The error for a link that leaves `base`. */
+const leaves = (relative: string): Error => new Error(`Extractor input may not traverse symlinks that leave the repository: ${relative}`)
+
 /**
- * Resolves `relative`, a path under `base` through a `node_modules` folder, one name at a time: a link is followed only
- * where it sits inside a `node_modules` folder (or is one), by its target as written, and only while that stays under
- * `base` (whose other spellings `spellings` gives); the target is walked the same way, so every link of a chain is. The moment a link leads out of every `node_modules` folder, the rest
- * of the path is handed on as it is, never resolved further, so the revision's reader reads it and refuses a link on
- * it. A link that leaves `base` is an error.
+ * Resolves `relative`, a path under `base` through a `node_modules` folder, one name at a time, as the file system
+ * would, from folders already resolved: a link is followed only where it sits inside a `node_modules` folder (or is
+ * one), by its target as written (a `..` in it is taken after the links before it), and only while that stays under
+ * `base` (whose other spellings `spellings` gives). Every link of a chain is checked so. Once the path is outside every
+ * `node_modules` folder, a link on it is never followed (`refused`), and the path it ends at is one of the revision's
+ * own files (`revision`), for the revision's reader to read. A link that leaves `base` is an error.
  */
 export async function resolveInstalled(base: string, relative: string, spellings: readonly string[] = []): Promise<Resolved> {
-  const pending = relative.split('/').filter(part => part !== '' && part !== '.')
+  const pending = namesOf(relative)
+  // The folders resolved so far, from `base`: none of them a link.
   let done: string[] = []
   for (let hops = 0; pending.length > 0;) {
     const part = pending.shift() ?? ''
+    if (part === '' || part === '.') continue
     if (part === '..') {
-      if (done.length === 0) throw new Error(`Extractor input may not traverse symlinks that leave the repository: ${relative}`)
+      if (done.length === 0) throw leaves(relative)
       done.pop()
       continue
     }
     done.push(part)
-    const here = path.join(base, ...done)
-    if (!(await lstat(here)).isSymbolicLink()) continue
+    if (!(await lstat(path.join(base, ...done))).isSymbolicLink()) continue
     if (!done.includes('node_modules')) return {refused: done.join('/')}
     if (++hops > MAX_INSTALLED_LINKS) throw new Error(`Too many links on the way to installed package file ${relative}`)
-    const target = offsetIn([base, ...spellings], path.resolve(path.dirname(here), await readlink(here)))
-    if (target === undefined) throw new Error(`Extractor input may not traverse symlinks that leave the repository: ${relative}`)
-    const parts = target.split('/').filter(Boolean)
-    if (!parts.includes('node_modules')) return {revision: [...parts, ...pending].join('/')}
-    // Walked again from `base`, name by name, so each link on the target is checked as this one was.
-    pending.unshift(...parts)
-    done = []
+    const target = await readlink(path.join(base, ...done))
+    done.pop()
+    if (path.isAbsolute(target) || target.startsWith(LONG_PATH)) {
+      const below = belowBase([base, ...spellings], target)
+      if (below === undefined) throw leaves(relative)
+      done = []
+      pending.unshift(...below)
+    } else pending.unshift(...namesOf(target))
   }
-  return {installed: path.join(base, ...done), offset: done.join('/')}
+  if (done.includes('node_modules')) return {installed: path.join(base, ...done), offset: done.join('/')}
+  else return {revision: done.join('/')}
 }
 
 /** Whether `file` is inside the directory `root`. */

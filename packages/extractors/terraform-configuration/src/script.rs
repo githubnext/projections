@@ -53,6 +53,7 @@ const RULES: GraphRules = GraphRules {
     // A module, a declaration's address in the root module, which has no namespace of its own, and one in another
     // directory, prefixed with it (`app:aws_instance.web`, or `modules/db:…`, whose `/` makes it no namespace).
     drawn_ids: &["module:", UNNAMESPACED, DIRECTORY_ADDRESSES],
+    owns: &[],
 };
 
 /// The values of an entity the graph stage writes from what the files declare.

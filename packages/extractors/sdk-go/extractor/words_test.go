@@ -98,6 +98,10 @@ func TestWordsThatArentTheSDKsAreNone(t *testing.T) {
 	if got := wordsJSON(t, errors.New("the file is empty"), SummariesMessages); got != "null" {
 		t.Fatalf("words %s", got)
 	}
+	// An error whose message panics falls back to the shared words, which shared messages still don't carry.
+	if got := wordsJSON(t, panicking{}, SummariesMessages); got != "null" {
+		t.Fatalf("words %s", got)
+	}
 	failed, words := summarized(errors.New("x"), SummariesSDK)
 	if report := string(failureReport(failed, words, nil)); !strings.Contains(report, `"words":[{"id":"sdk.extractor-failed","args":{}}]`) {
 		t.Fatalf("report %s", report)

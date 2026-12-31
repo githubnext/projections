@@ -97,7 +97,7 @@ pub fn history_note(changes: &[Change]) -> Option<String> {
         format!(
             "None of these {commits} commits ends with the pull request that merged it (`(#N)`), so this branch looks \
              rebase-merged (or takes direct pushes). \
-             Each change is one commit rather than one pull request, labelled by its commit: a pull request of several commits \
+             Each change is one commit rather than one pull request, labeled by its commit: a pull request of several commits \
              is swept commit by commit"
         )
     })

@@ -86,8 +86,12 @@ request that merges like any other, never automatically.
 ## Releasing
 
 A release is cut from a known good commit:
-`npm run tools -- version <version> --at <commit>` refuses a commit without a
-green full run of its own, or with any failed run, by the same rule, then
-prepares the release on a `release/<version>` branch there. Use the last known
-good commit, after checking that no full run of it has failed since it moved.
+`npm run tools -- version <version> --at <commit>` reads the commit's runs of
+the Projections workflow with `gh` and refuses it unless it's known good by the
+rule above. Then it creates the `release/<version>` branch there and bumps on
+it, so the release folds exactly the fragments the commit holds. It needs a
+clean working tree, can't run with `--offline`, and when the bump stops before
+changing anything, it puts the checkout back. Use the last known good commit,
+after checking that no run of it has failed since it moved; until the branch
+exists, fetch `main` and pass the commit ID of one found by hand, as above.
 [Releasing](releasing.md#cutting-a-release) has the steps.

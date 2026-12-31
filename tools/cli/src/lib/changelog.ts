@@ -24,7 +24,7 @@ export const sections = [
   {key: 'intro', title: undefined, versioned: false, description: 'Paragraphs under the version heading, before any section'},
   {key: 'security', title: 'Security', versioned: true, description: 'Security fixes, and what to do about them'},
   {
-    key: 'behaviour-changes',
+    key: 'behavior-changes',
     title: 'Behavior changes',
     versioned: true,
     description: 'Anything that might make a passing check, command or workflow fail or act differently, and what to adjust',
@@ -47,8 +47,11 @@ export const sections = [
 
 export type SectionKey = (typeof sections)[number]['key']
 
-const sectionKeys = new Set<string>(sections.map(section => section.key))
-const isSectionKey = (key: string): key is SectionKey => sectionKeys.has(key)
+/** Keys a section had before, which fragments may still name: each reads as the section it became. */
+const earlierKeys: readonly (readonly [string, SectionKey])[] = [['behaviour-changes', 'behavior-changes']]
+
+/** The section a fragment's `section:` value names: its key, or one it had before. */
+const sectionKeys = new Map<string, SectionKey>([...sections.map(section => [section.key, section.key] as const), ...earlierKeys])
 
 /** A fragment's file name: its pull request's number, or a lowercase slug before the pull request exists. */
 const namePattern = /^[a-z\d]+(?:-[a-z\d]+)*\.md$/u
@@ -70,7 +73,7 @@ export interface Fragment {
  * a section under its earlier heading rather than starting a second one; earlier releases' headings, and so their
  * anchors, stay as they were published.
  */
-export const earlierTitles: readonly {key: SectionKey; title: string}[] = [{key: 'behaviour-changes', title: 'Behaviour changes'}]
+export const earlierTitles: readonly {key: SectionKey; title: string}[] = [{key: 'behavior-changes', title: 'Behaviour changes'}]
 
 /** The heading a section gets in `version`'s notes (`### Behavior changes in 0.3.1`); none for the intro. */
 export function sectionHeading(key: SectionKey, version: string | undefined): string | undefined {
@@ -135,8 +138,8 @@ export function parseFragment(file: string, text: string): {fragment?: Fragment;
       else credit = value
     } else if (key !== 'section') {
       problem(`Front matter takes only "section" and "credit", not "${key}"`, index + 2)
-    } else if (isSectionKey(value)) {
-      section = value
+    } else if (sectionKeys.has(value)) {
+      section = sectionKeys.get(value)
     } else {
       problem(`"${value}" is not a section; use one of ${sections.map(candidate => candidate.key).join(', ')}`, index + 2)
     }

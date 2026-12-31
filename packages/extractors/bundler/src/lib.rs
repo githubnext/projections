@@ -38,6 +38,8 @@ mod gemspec;
 mod lockfile;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use gemspec::{Declared, Gemspec, beside as gemspec_beside, graph as gemspec_graph, parse as parse_gemspec};
 pub use lockfile::{Lockfile, Requirement, Source, SourceKind, Spec, parse as parse_lockfile};

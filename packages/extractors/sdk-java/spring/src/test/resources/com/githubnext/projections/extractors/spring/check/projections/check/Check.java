@@ -63,7 +63,7 @@ public final class Check {
 
         @Override
         public boolean isRunning() {
-            return false;
+            return true;
         }
     }
 }

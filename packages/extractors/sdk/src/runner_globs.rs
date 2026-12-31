@@ -18,7 +18,9 @@ pub const MAX_ALTERNATES_DEPTH: usize = 124;
 
 /// The deepest a glob's regular expression may nest: regex-syntax's limit, which globset's regex compiler keeps. A class,
 /// a repetition or a sequence inside alternatives nests a level more, so a glob within [`MAX_ALTERNATES_DEPTH`] can still
-/// nest past this one (`{a{a{…},b},b}` does at 84 groups).
+/// nest past this one (`{a{a{…},b},b}` does at 84 groups). Every extractor SDK's port of the runner's scope globs counts
+/// the depth globset's expression would nest as it parses a glob and holds the same limit, and the `scope-globs`
+/// conformance cases check it.
 const MAX_EXPRESSION_NESTING: u32 = 250;
 
 /// `glob` as the runner builds it, or why it can't: it doesn't parse, its alternatives nest deeper than

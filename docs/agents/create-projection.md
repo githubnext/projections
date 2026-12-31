@@ -6,7 +6,7 @@ This file guides you, a coding agent, to build a Projections projection for this
 
 ## Your task
 
-1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.14.0/docs/agents/install.md.
+1. Check the CLI before you run `projections` yourself (a command, the viewer or an MCP server; the VS Code extension's tools use the CLI it bundles): `projections --version`, and use that installed `projections`; never build Projections from source to set up or view projections (only when you're working on Projections itself does its `AGENTS.md` say when a source build is needed). If it is missing, install it by following https://github.com/githubnext/projections/blob/v0.15.0/docs/agents/install.md.
 2. Scaffold: `projections init <id>`, with a short ID for what the person wants to see (for example `service-map`). It writes the definition, a starter extractor in this project’s toolchain and the projections skill, which holds the guide below, in the skills directory the repository already uses (else `.agents/skills/`), and prints where. Tell the person where it went; if the repository keeps its skills somewhere else, pass `--skills-dir DIR`, and if they don’t want the skill, `--no-skill`. If you are Claude Code, or the person uses it, add `--claude` so Claude Code finds the skill too. Then run the repository’s own formatter and linter on the files it wrote, and install the renderer through the package registry the repository configures (“Make the files the repository’s own” below).
 3. Build the extractor and its renderer using the guide below, aiming for a picture a long-time maintainer recognizes as their codebase (see “Aim for recognition”). For a system characteristic of this codebase, write a custom renderer on the renderer kit (`projections init <id> --renderer custom`); built-ins suit standard systems such as Actions workflows, database schemas or package dependencies. Keep in `data` only facts about each item itself: a count or list of things elsewhere (“files importing this module”) or a line number makes an item modified on changes that didn’t touch it.
 4. Verify: `projections check -p <id> --trust` (or the `check` tool) passes. Fix everything it reports; don’t weaken the projection to make it pass.
@@ -205,7 +205,7 @@ separate inspector to start.
   prints. It follows T3 Code's light or dark appearance by itself; don't ask
   the person which T3 Code theme they use.
 - **In your own app's browser pane** (a custom harness showing the page beside
-  you), when the page's default whites and greys don't match the app around it,
+  you), when the page's default whites and grays don't match the app around it,
   give it the app's colors: `projections view show --theme SEED` (inline JSON
   or a JSON file) puts a theme seed in the link it prints, as `?theme=`; over
   MCP, add `?theme=` with the seed's percent-encoded JSON to the URL yourself.
@@ -600,7 +600,7 @@ installs that commit's own, as CI would:
 
 `run` is an argv; `key` lists the lockfiles whose change makes it run again.
 Without it, other commits borrow the working tree's dependencies and are
-labelled approximate when the lockfiles differ, except that an extractor Node or
+labeled approximate when the lockfiles differ, except that an extractor Node or
 Bun runs (`node extract.mjs`), like the TypeScript built-ins, gets a commit's
 own packages when its JavaScript lockfile differs: with `--trust` and
 `--remote` (the install may download from the registry), the runner installs

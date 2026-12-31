@@ -19,8 +19,10 @@ use starlark::values::list::{AllocList, UnpackList};
 use starlark::values::none::{NoneOr, NoneType};
 use starlark::values::{NoSerialize, StarlarkPagablePanic, StarlarkValue, Value, starlark_value};
 use starlark::{starlark_module, starlark_simple_value};
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::{self, Display};
+use std::rc::Rc;
 
 /// What a binding's graph context says and keeps: the words its failures use, and the values its drawing stage owns.
 pub struct GraphRules {
@@ -32,6 +34,58 @@ pub struct GraphRules {
     pub drawn_from: &'static str,
     /// The names in an entity's `data` that stage writes from what it reads, which a script doesn't set.
     pub drawn_values: &'static [&'static str],
+    /// The IDs that stage gives what it draws, in any revision: a prefix ending in `:` names a namespace
+    /// (`package:`), [`UNNAMESPACED`](crate::UNNAMESPACED) every ID without one (a Terraform address), anything else one ID (`project-root`).
+    /// What a script adds takes none of them as its ID or a previous ID, so a comparison never matches it to an entity
+    /// the built-in drew in another revision.
+    pub drawn_ids: &'static [&'static str],
+    /// The kinds of relationship besides `contains` whose target is its source's own, and so goes with it when a script
+    /// removes it, at once (a policy's `declares` its probes).
+    pub owns: &'static [&'static str],
+}
+
+/// The values the drawing stage wrote on each entity (the names in its `data`), recorded when the first script stage
+/// after it runs, so no script stage changes them: they're what the built-in read. A binding shares one across its
+/// run's stages, and gives each stage's [`GraphHost`] a reference to it.
+#[derive(Clone, Default)]
+pub struct DrawnValues(Rc<RefCell<Option<Recorded>>>);
+
+/// The names in each entity's `data`, by the entity's ID.
+type Recorded = BTreeMap<String, BTreeSet<String>>;
+
+impl DrawnValues {
+    /// Records the names in each of `entities`' `data`, unless an earlier stage recorded them.
+    pub fn record(&self, entities: &[Json]) {
+        let mut recorded = self.0.borrow_mut();
+        if recorded.is_none() {
+            let names = |entity: &Json| -> BTreeSet<String> {
+                entity["data"]
+                    .as_object()
+                    .map(|data| data.keys().cloned().collect())
+                    .unwrap_or_default()
+            };
+            *recorded = Some(
+                entities
+                    .iter()
+                    .filter_map(|entity| Some((entity["id"].as_str()?.to_owned(), names(entity))))
+                    .collect(),
+            );
+        }
+    }
+
+    /// Whether the drawing stage drew the entity `id`, even if a script stage has removed it since.
+    fn drew(&self, id: &str) -> bool {
+        self.0.borrow().as_ref().is_some_and(|recorded| recorded.contains_key(id))
+    }
+
+    /// Whether the drawing stage wrote the value `name` on the entity `id`.
+    fn holds(&self, id: &str, name: &str) -> bool {
+        self.0
+            .borrow()
+            .as_ref()
+            .and_then(|recorded| recorded.get(id))
+            .is_some_and(|names| names.contains(name))
+    }
 }
 
 /// What a script's stage reads and changes through a graph context: the entities and relationships drawn, whether
@@ -47,6 +101,9 @@ pub struct GraphHost<'a> {
     /// Whether the drawing stage ([`GraphRules::drawn_by`]) ran before this one.
     pub drawn: bool,
     pub rules: &'a GraphRules,
+    /// The values the drawing stage wrote, which `value` doesn't change besides [`GraphRules::drawn_values`]; `None`
+    /// to keep only those.
+    pub recorded: Option<&'a DrawnValues>,
 }
 
 /// The context a script's stage function receives over a [`GraphHost`].
@@ -88,6 +145,12 @@ fn known<'e>(entities: &'e [Json], id: &str, noun: &str) -> anyhow::Result<&'e J
         .iter()
         .find(|entity| entity["id"] == id)
         .ok_or_else(|| anyhow!("No {noun} is named {id:?}"))
+}
+
+/// Whether `id` is the drawing stage's: in one of its [`GraphRules::drawn_ids`], in any revision, or one it drew in this
+/// one, even if a script stage has removed it since.
+fn claimed(host: &GraphHost, id: &str) -> bool {
+    crate::ids::reserved(host.rules.drawn_ids, id) || host.recorded.is_some_and(|recorded| recorded.drew(id))
 }
 
 /// Whether an item, an entity or a relationship, already has the ID `id`: they share one namespace.
@@ -148,7 +211,8 @@ fn context_methods(builder: &mut MethodsBuilder) {
         Ok(heap.alloc(AllocList(relationships)))
     }
 
-    /// Removes the entity `id`, what it contains (through `contains` relationships, at any depth), and every
+    /// Removes the entity `id`, what it contains or owns (through `contains` relationships and those of a kind
+    /// [`GraphRules::owns`] names, at any depth), and every
     /// relationship to or from them.
     fn remove<'v>(
         #[starlark(this)] _this: Value<'v>,
@@ -162,7 +226,12 @@ fn context_methods(builder: &mut MethodsBuilder) {
             let contained: Vec<String> = host
                 .relationships
                 .iter()
-                .filter(|r| r["kind"] == "contains" && r["from"].as_str().is_some_and(|from| removed.contains(from)))
+                .filter(|r| {
+                    r["kind"]
+                        .as_str()
+                        .is_some_and(|kind| kind == "contains" || host.rules.owns.contains(&kind))
+                })
+                .filter(|r| r["from"].as_str().is_some_and(|from| removed.contains(from)))
                 .filter_map(|r| r["to"].as_str().map(str::to_owned))
                 .filter(|to| !removed.contains(to))
                 .collect();
@@ -204,6 +273,13 @@ fn context_methods(builder: &mut MethodsBuilder) {
             );
         }
         known(host.entities, id, rules.noun)?;
+        if host.recorded.is_some_and(|recorded| recorded.holds(id, name)) {
+            bail!(
+                "{id}'s {name:?} is a value {} drew from {}: name the script's own, such as \"owner\"",
+                rules.drawn_by,
+                rules.drawn_from
+            );
+        }
         let entity = host
             .entities
             .iter_mut()
@@ -257,6 +333,24 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(previous) = fields
+            .get("previousIds")
+            .and_then(Json::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Json::as_str)
+            // An item the extraction has now, a relationship say, is no previous ID either: the Engine rejects one.
+            .find(|previous| claimed(host, previous) || taken(host, previous))
+        {
+            bail!(
+                "{previous:?} is an ID {} gives what it draws, or an item's now, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
+                host.rules.drawn_by
+            );
+        } else if claimed(host, &id) {
+            bail!(
+                "{id:?} is an ID {} gives what it draws, in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
+                host.rules.drawn_by
+            );
         }
         let mut all = match fields.remove("evidence") {
             Some(Json::Array(items)) => items,

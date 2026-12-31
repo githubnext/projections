@@ -36,7 +36,7 @@ function commitRuns(root: string, commit: string, options: AtOptions): CommitRun
   } catch (error) {
     throw new UsageError(
       `Couldn't read ${commit.slice(0, shortCommitLength)}'s CI runs: ${error instanceof Error ? error.message : String(error)}`,
-      'Install gh and sign in with gh auth login, then prepare again: nothing was changed',
+      'A server error from GitHub (HTTP 5xx) passes: prepare again. Otherwise check that gh is installed and signed in (gh auth status). Nothing was changed',
     )
   }
 }

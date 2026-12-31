@@ -404,8 +404,9 @@ but missing tools or broken native tests fail explicitly when enabled.
   GORM belongs-to, has-one, has-many and many-to-many, foreign keys inferred
   from `<table>_id` names, and an unresolved model.
 - `drizzle-schema` compares the models from drizzle-kit 0.31 and 1.0 RC after
-  each of three PostgreSQL migrations and two each for MySQL and SQLite.
-  Separate tests cover migration discovery, missing snapshots, PostgreSQL merges
+  each of three PostgreSQL migrations and two each for MySQL and SQLite, in its
+  library's TypeScript tests. Separate tests cover migration discovery, missing
+  snapshots, PostgreSQL merges and unmerged migrations, long constraint names,
   and a rename that affects a primary key, an index and a foreign key.
 - `openapi-spec`: Golden extractions of an OpenAPI 3.0 YAML document at two
   revisions and a Swagger 2.0 JSON document: operations by `operationId` (or
@@ -476,6 +477,10 @@ Boot 3.5.16 (Maven). CI installs the exact same versions:
 ```sh
 PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-cli --test native_tools native_spring
 ```
+
+It also runs the checks of `spring-routes`' reader
+(`packages/extractors/sdk-java/spring-routes/tests/Check.java`), which need only
+a JDK and Maven, on Spring Boot 3.1.12, 3.4.5, 3.5.16, 4.1.2 and 4.2.1.
 
 The `nestjs-di` suite runs automatically with every `npm test` against the
 workspace's lockfile-pinned NestJS 11 installed in a separate checkout.

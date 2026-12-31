@@ -279,9 +279,7 @@ pub async fn call_with_views(
     let (input, note) = match views {
         Some(views) if VIEW_DEFAULTED.contains(&name) => {
             let (shown, unsaid) = views.defaults(input["viewer"].as_str()).await;
-            // A screenshot in the viewer's color mode, which an earlier version's viewer doesn't say, fails rather
-            // than drawing light.
-            if let Some(why) = unsaid.filter(|_| name == "screenshot" && input.get("colorMode").is_none()) {
+            if let Some(why) = unsaid.filter(|_| crate::view::surface::inherits_color_mode(name, &input, shown.as_ref())) {
                 return Ok(Outcome::failure(why.to_owned()));
             }
             match with_view_defaults(name, input, shown.as_ref()) {

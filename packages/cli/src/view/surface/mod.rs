@@ -158,9 +158,12 @@ impl Views {
             },
             Ok(Some(Target::Remote(record))) => {
                 let path = format!("control/defaults?viewer={name}");
-                let value = match client::request(record.endpoint(), "GET", &path, None, Duration::from_secs(10)).await {
-                    Ok(response) => response.json().unwrap_or_default(),
-                    Err(_) => Value::Null,
+                let value = match client::request(record.endpoint(), "GET", &path, None, Duration::from_secs(10))
+                    .await
+                    .map(|response| response.json())
+                {
+                    Ok(Ok(value)) => value,
+                    _ => Value::Null,
                 };
                 (parse_defaults(&value), earlier_defaults(&value).then_some(EARLIER_DEFAULTS))
             }
@@ -193,6 +196,15 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
 /// (decision 0122), so this version can't tell which color mode its page shows.
 pub fn earlier_defaults(defaults: &Value) -> bool {
     defaults.get("colorMode").is_none() && defaults.get("theme").is_some()
+}
+
+/// Whether the tool `tool`'s `input` takes the color mode of the projection the view `shown` shows: a screenshot that
+/// names no color mode, of that projection, named or by default. A screenshot of another projection draws in light,
+/// whatever the view shows.
+pub fn inherits_color_mode(tool: &str, input: &Value, shown: Option<&ViewDefaults>) -> bool {
+    tool == "screenshot"
+        && input.get("colorMode").is_none()
+        && shown.is_some_and(|view| input["projection"].as_str().is_none_or(|projection| projection == view.projection))
 }
 
 /// Why a screenshot that names no color mode fails for a viewer an earlier version started ([`earlier_defaults`]).

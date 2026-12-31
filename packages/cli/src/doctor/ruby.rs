@@ -10,7 +10,7 @@ use std::process::Command;
 
 /// The built-ins whose program the Ruby bridge runs. Interim, while the CLI bundles them
 /// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
-const BRIDGED: [&str; 1] = ["rails-schema"];
+const BRIDGED: [&str; 2] = ["rails-schema", "rails-routes"];
 
 /// Whether the Ruby check, rather than the check of the programs a built-in runs, finds `extractor`'s `program`: a
 /// bridged built-in's Ruby, found outside the checkout and checked for its version ([`need`]). Any other extractor's
@@ -98,6 +98,20 @@ mod tests {
         let held = old.path().to_string_lossy().into_owned();
         let inside = super::unmet(old.path(), old.path(), &definition, Some(&held)).unwrap();
         assert!(inside.contains("only inside the repository"), "{inside}");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn rails_routes_needs_the_same_ruby() {
+        let checkout = tempfile::tempdir().unwrap();
+        let definition = json!({"id": "routes", "extractor": "rails-routes", "renderer": "api", "inputs": {}});
+        let old = ruby("3.2");
+        let path = old.path().to_string_lossy().into_owned();
+        let need = super::unmet(checkout.path(), checkout.path(), &definition, Some(&path)).unwrap();
+        assert!(
+            need.starts_with("rails-routes runs its program with the machine's Ruby 3.3 or newer"),
+            "{need}"
+        );
     }
 
     // A version manager's `ruby` runs its tool by name: asked its version, it finds the tool outside the checkout,

@@ -13,9 +13,12 @@ installed by users. Its Rust crate, `projections-extractor-typescript-support`
 (`src/lib.rs`), runs the helper for those extractors with the
 [extractor SDK](../sdk/README.md): it passes the extractor request on stdin and
 the working checkout, where the project's own `typescript` is installed, as an
-argument. `nestjs-routes` reads the revision's files alone, through the SDK's
-request, so it runs without a checkout (a commit read from Git objects, or under
-container isolation) and needs none of the project's packages.
+argument. Loading a package installed in the repository runs repository code, so
+the helper refuses to start for `typescript-public-api`, `effect-di` and
+`nestjs-di` without `--trust`. `nestjs-routes` reads the revision's files alone,
+through the SDK's request, so it runs without a checkout (a commit read from Git
+objects, or under container isolation), needs none of the project's packages and
+runs without `--trust`.
 
 ## Manifest rules for callers that don't run the helper
 

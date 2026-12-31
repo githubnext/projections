@@ -1,47 +1,49 @@
 //! Which Elixir runs a built-in's program: the machine's, never one the examined repository controls, such as a script
-//! named `elixir` it puts on `PATH`. The launcher is resolved to the file it runs, through `PATH` and symlinks, before it
-//! runs, and one inside the repository is passed over ([`resolve`]).
+//! named `elixir` it puts on `PATH`. The launcher, and each program it runs by name, is found as the runner finds a
+//! program it starts without trust ([`programs::search`]), so one in the repository, another place it holds code (its
+//! other worktrees, its main checkout, its common Git directory) or a relative directory of `PATH` is passed over
+//! ([`resolve`]).
 
 use anyhow::{Result, bail};
+use projections_extractor_sdk::programs;
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
-/// The first file named `program` on `path` outside `repositories` (canonical directories). One inside, or linking into
-/// one, is passed over.
+/// The first file named `program` on `path` outside `repositories` (canonical directories), found as the runner finds a
+/// program it starts without trust ([`programs::search`]): on Windows with each of [`programs::WINDOWS_EXTENSIONS`],
+/// so `elixir.bat` is found for `elixir`; never in a relative directory of `path`, which names a different directory
+/// from each place a program runs; nor in, or linking into, one of `repositories` or another place their repository
+/// holds code (its other worktrees, its main checkout, its common Git directory). The file is an absolute path, so it is
+/// the one that runs from any directory.
 pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> Result<PathBuf> {
-    resolve_from(program, path, repositories, &std::env::current_dir()?)
-}
-
-/// [`resolve`], with `path`'s relative directories found from `base`: the file is checked and returned as an absolute
-/// path, so it is the one that runs from any directory.
-fn resolve_from(program: &str, path: Option<&str>, repositories: &[PathBuf], base: &Path) -> Result<PathBuf> {
-    let found = on_path(program, path, base);
-    match found.iter().find(|file| !inside(file, repositories)) {
-        Some(file) => Ok(file.clone()),
-        None if found.is_empty() => bail!("{program} isn't on PATH"),
-        None => bail!(
+    let excluded: Vec<&Path> = repositories.iter().map(PathBuf::as_path).collect();
+    let path = OsStr::new(path.unwrap_or_default());
+    if let Some(file) = programs::search(program, path, cfg!(windows), Some(&excluded)) {
+        return Ok(file);
+    }
+    // Why not: one of its name in an absolute directory of `path` is inside, else there is none.
+    let absolute = std::env::join_paths(std::env::split_paths(path).filter(|directory| directory.is_absolute()))?;
+    match programs::search(program, &absolute, cfg!(windows), None) {
+        Some(file) => bail!(
             "{program} is on PATH only inside the repository ({}), which controls what it runs",
-            found[0].display()
+            file.display()
         ),
+        None => bail!("{program} isn't on PATH"),
     }
 }
 
-/// The search path the machine's Elixir runs with: the directories, in `path`'s order, of the first file named each of
-/// `programs` outside `repositories` ([`resolve`]), so each program the launcher scripts and the program run by name is
-/// one checked here and no other directory of `path` is searched. A program found only inside has no directory on it.
-/// Fails when, from those directories, another file of a program's name would run first: one linking into a repository
-/// beside another program's.
+/// The search path the machine's Elixir runs with: the absolute directories, in `path`'s order, of the first file named
+/// each of `programs` outside `repositories` ([`resolve`]), so each program the launcher scripts and the program run by
+/// name is one checked here and no other directory of `path` is searched. A program found only inside has no directory
+/// on it. Fails when, from those directories, another file of a program's name would run first: one linking into a
+/// repository beside another program's.
 pub fn search_path(programs: &[&str], path: Option<&str>, repositories: &[PathBuf]) -> Result<String> {
-    search_path_from(programs, path, repositories, &std::env::current_dir()?)
-}
-
-/// [`search_path`], with `path`'s relative directories found from `base`.
-fn search_path_from(programs: &[&str], path: Option<&str>, repositories: &[PathBuf], base: &Path) -> Result<String> {
     let resolved: Vec<(&str, PathBuf)> = programs
         .iter()
-        .filter_map(|program| resolve_from(program, path, repositories, base).ok().map(|file| (*program, file)))
+        .filter_map(|program| resolve(program, path, repositories).ok().map(|file| (*program, file)))
         .collect();
     let mut directories: Vec<PathBuf> = Vec::new();
-    for directory in std::env::split_paths(path.unwrap_or_default()).map(|directory| base.join(directory)) {
+    for directory in std::env::split_paths(path.unwrap_or_default()).filter(|directory| directory.is_absolute()) {
         let holds = resolved.iter().any(|(_, file)| file.parent() == Some(directory.as_path()));
         if holds && !directories.contains(&directory) {
             directories.push(directory);
@@ -52,7 +54,7 @@ fn search_path_from(programs: &[&str], path: Option<&str>, repositories: &[PathB
         .map_err(|_| anyhow::anyhow!("a directory on PATH isn't UTF-8"))?;
     // Every program, found or not: one the repository holds beside another's mustn't run in its place.
     for program in programs {
-        let first = on_path(program, Some(&joined), base).into_iter().next();
+        let first = on_path(program, &joined).into_iter().next();
         let checked = resolved.iter().find(|(name, _)| name == program).map(|(_, file)| file);
         match (first, checked) {
             (None, None) => {}
@@ -72,23 +74,9 @@ fn search_path_from(programs: &[&str], path: Option<&str>, repositories: &[PathB
     Ok(joined)
 }
 
-/// Whether `file`, as it is named, as its directory resolves through links or as it resolves itself, is inside one of
-/// `repositories`.
-fn inside(file: &Path, repositories: &[PathBuf]) -> bool {
-    let canonical = file.canonicalize().unwrap_or_else(|_| file.to_path_buf());
-    let directory = file
-        .parent()
-        .and_then(|parent| parent.canonicalize().ok())
-        .zip(file.file_name())
-        .map(|(parent, name)| parent.join(name));
-    [Some(file.to_path_buf()), directory, Some(canonical)]
-        .iter()
-        .flatten()
-        .any(|file| repositories.iter().any(|repository| file.starts_with(repository)))
-}
-
 /// The extensions a program's name takes on Windows, in the order Windows tries them (`PATHEXT`, which the program runs
-/// with, pinned to them): `elixir.bat` and `erl.exe` are found as `elixir.bat` and `erl.exe` run them.
+/// with, pinned to them): [`programs::WINDOWS_EXTENSIONS`], which [`resolve`] finds a program with, as `PATHEXT` spells
+/// them, so `elixir.bat` and `erl.exe` run the files found.
 pub const WINDOWS_EXTENSIONS: [&str; 4] = [".COM", ".EXE", ".BAT", ".CMD"];
 
 /// The names `program` is found by: on Windows, with each of [`WINDOWS_EXTENSIONS`], in order; elsewhere, its own.
@@ -103,15 +91,11 @@ fn names(program: &str, windows: bool) -> Vec<String> {
     }
 }
 
-/// Every file of `program`'s [`names`] in the directories of `path`, in order (each directory's in the names' order), a
-/// relative directory found from `base`.
-fn on_path(program: &str, path: Option<&str>, base: &Path) -> Vec<PathBuf> {
+/// Every file of `program`'s [`names`] in the directories of `path`, in order (each directory's in the names' order), as
+/// the child's own lookup finds one.
+fn on_path(program: &str, path: &str) -> Vec<PathBuf> {
     let names = names(program, cfg!(windows));
-    let Some(path) = path else {
-        return Vec::new();
-    };
     std::env::split_paths(path)
-        .map(|directory| base.join(directory))
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .filter(|candidate| candidate.is_file() && runnable(candidate))
         .collect()
@@ -195,10 +179,10 @@ mod tests {
         script(&other, "make");
         let repositories = [repository.clone()];
         let path = std::env::join_paths([repository.join("bin"), other, git.clone(), erlang.clone()]).unwrap();
-        let searched = search_path_from(&["erl", "git", "absent"], path.to_str(), &repositories, &base).unwrap();
+        let searched = search_path(&["erl", "git", "absent"], path.to_str(), &repositories).unwrap();
         assert_eq!(searched, std::env::join_paths([git, erlang]).unwrap().into_string().unwrap());
         // Without a PATH, nothing is searched.
-        assert_eq!(search_path_from(&["erl"], None, &repositories, &base).unwrap(), "");
+        assert_eq!(search_path(&["erl"], None, &repositories).unwrap(), "");
     }
 
     #[cfg(unix)]
@@ -217,7 +201,7 @@ mod tests {
         std::os::unix::fs::symlink(repository.join("bin/erl"), shared.join("erl")).unwrap();
         script(&erlang, "erl");
         let path = std::env::join_paths([shared, erlang]).unwrap();
-        let error = search_path_from(&["erl", "git"], path.to_str(), &[repository], &base).unwrap_err();
+        let error = search_path(&["erl", "git"], path.to_str(), &[repository]).unwrap_err();
         assert!(format!("{error:#}").contains("would run in place of"), "{error:#}");
     }
 
@@ -236,7 +220,7 @@ mod tests {
         script(&repository.join("bin"), "erl");
         std::os::unix::fs::symlink(repository.join("bin/erl"), shared.join("erl")).unwrap();
         let path = std::env::join_paths([shared]).unwrap();
-        let error = search_path_from(&["erl", "git"], path.to_str(), &[repository], &base).unwrap_err();
+        let error = search_path(&["erl", "git"], path.to_str(), &[repository]).unwrap_err();
         assert!(format!("{error:#}").contains("on PATH only inside the repository"), "{error:#}");
     }
 
@@ -244,19 +228,94 @@ mod tests {
     fn on_windows_a_program_is_found_with_each_extension_in_the_order_windows_tries_them() {
         assert_eq!(names("erl", true), ["erl.com", "erl.exe", "erl.bat", "erl.cmd"]);
         assert_eq!(names("erl", false), ["erl"]);
+        // The order the program's own lookup tries is the one its launcher and programs were found by.
+        let found: Vec<String> = programs::WINDOWS_EXTENSIONS
+            .iter()
+            .map(|extension| format!("erl.{extension}"))
+            .collect();
+        assert_eq!(names("erl", true), found);
     }
 
+    // A relative directory of PATH is never searched, though it names a directory outside the repository: it names a
+    // different directory from each place a program runs.
+    #[cfg(unix)]
     #[test]
-    fn a_relative_path_entry_is_checked_and_run_as_the_absolute_file_it_names() {
+    fn a_relative_path_entry_is_passed_over_even_when_it_names_a_directory_outside_the_repository() {
         let scratch = tempfile::tempdir().unwrap();
-        let caller = scratch.path().canonicalize().unwrap();
-        let repository = caller.join("repository");
-        fs::create_dir_all(repository.join("bin")).unwrap();
-        fs::create_dir_all(caller.join("tools")).unwrap();
-        script(&repository.join("bin"), "elixir");
-        let machine = script(&caller.join("tools"), "elixir");
-        let repositories = [repository.clone()];
-        assert!(resolve_from("elixir", Some("repository/bin"), &repositories, &caller).is_err());
-        assert_eq!(resolve_from("elixir", Some("tools"), &repositories, &caller).unwrap(), machine);
+        let base = scratch.path().canonicalize().unwrap();
+        let (repository, tools) = (base.join("repository"), base.join("tools"));
+        fs::create_dir_all(&repository).unwrap();
+        fs::create_dir_all(&tools).unwrap();
+        let machine = script(&tools, "elixir");
+        let here = std::env::current_dir().unwrap().canonicalize().unwrap();
+        let mut relative = PathBuf::new();
+        for _ in here.components().skip(1) {
+            relative.push("..");
+        }
+        let relative = relative.join(tools.strip_prefix("/").unwrap());
+        assert!(relative.is_relative() && relative.join("elixir").is_file());
+        let repositories = [repository];
+        let error = resolve("elixir", relative.to_str(), &repositories).unwrap_err();
+        assert_eq!(format!("{error:#}"), "elixir isn't on PATH");
+        assert_eq!(search_path(&["elixir"], relative.to_str(), &repositories).unwrap(), "");
+        assert_eq!(resolve("elixir", tools.to_str(), &repositories).unwrap(), machine);
+    }
+
+    /// Runs `git` in `directory` with no system or global configuration.
+    fn git(directory: &Path, arguments: &[&OsStr]) {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"])
+            .args(arguments)
+            .current_dir(directory)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", if cfg!(windows) { "NUL" } else { "/dev/null" })
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+    }
+
+    /// A repository's main checkout and a linked worktree of it (`git worktree add`), each holding an `elixir` and an
+    /// `erl` in its `bin`, and the machine's in `tools`: the scratch directory, the main checkout, the linked worktree,
+    /// `tools` and the machine's `elixir`, each without Windows' `\\?\` prefix, which Git refuses.
+    fn worktrees() -> (tempfile::TempDir, PathBuf, PathBuf, PathBuf, PathBuf) {
+        let scratch = tempfile::tempdir().unwrap();
+        let base = projections_extractor_sdk::canonical(scratch.path()).unwrap();
+        let (main, linked, tools) = (base.join("main"), base.join("linked"), base.join("tools"));
+        fs::create_dir_all(&main).unwrap();
+        fs::write(main.join("notes.txt"), "notes\n").unwrap();
+        git(&main, &["init".as_ref(), "-q".as_ref()]);
+        git(&main, &["add".as_ref(), "-A".as_ref()]);
+        git(&main, &["commit".as_ref(), "-qm".as_ref(), "one".as_ref()]);
+        git(&main, &["worktree".as_ref(), "add".as_ref(), "-q".as_ref(), linked.as_os_str()]);
+        for directory in [main.join("bin"), linked.join("bin"), tools.clone()] {
+            fs::create_dir_all(&directory).unwrap();
+            script(&directory, "erl");
+        }
+        script(&main.join("bin"), "elixir");
+        script(&linked.join("bin"), "elixir");
+        let machine = script(&tools, "elixir");
+        (scratch, main, linked, tools, machine)
+    }
+
+    // A sibling linked worktree is the repository's as much as the checkout examined, though it isn't under it.
+    #[test]
+    fn an_elixir_in_a_sibling_linked_worktree_is_passed_over() {
+        let (_scratch, main, linked, tools, machine) = worktrees();
+        let path = std::env::join_paths([linked.join("bin"), tools.clone()]).unwrap();
+        let examined = [main.canonicalize().unwrap()];
+        assert_eq!(resolve("elixir", path.to_str(), &examined).unwrap(), machine);
+        let searched = search_path(&["erl"], path.to_str(), &examined).unwrap();
+        assert_eq!(searched, tools.to_string_lossy());
+    }
+
+    // The main checkout is the repository's as much as the linked worktree examined, though it isn't under it.
+    #[test]
+    fn an_elixir_in_the_main_checkout_is_passed_over_from_a_linked_worktree() {
+        let (_scratch, main, linked, tools, machine) = worktrees();
+        let path = std::env::join_paths([main.join("bin"), tools.clone()]).unwrap();
+        let examined = [linked.canonicalize().unwrap()];
+        assert_eq!(resolve("elixir", path.to_str(), &examined).unwrap(), machine);
+        let searched = search_path(&["erl"], path.to_str(), &examined).unwrap();
+        assert_eq!(searched, tools.to_string_lossy());
     }
 }

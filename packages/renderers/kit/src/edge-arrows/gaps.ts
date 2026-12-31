@@ -24,10 +24,17 @@ export interface BoundaryGap {
 }
 
 /** The gap's centre line, across: halfway between its sides. */
-export const gapCentre = (gap: BoundaryGap): number => (gap.low + gap.high) / 2
+export const gapCenter = (gap: BoundaryGap): number => (gap.low + gap.high) / 2
+
+/**
+ * `gapCenter` under its earlier, UK spelling.
+ *
+ * @deprecated Use `gapCenter` (deprecations: renderer-uk-names).
+ */
+export const gapCentre = gapCenter
 
 /** Where a gap's runs lie across: its centre line, moved by its lane in `lanes`. */
-export const gapLine = (gap: BoundaryGap, lanes: ReadonlyMap<string, number>): number => gapCentre(gap) + (lanes.get(gap.id) ?? 0)
+export const gapLine = (gap: BoundaryGap, lanes: ReadonlyMap<string, number>): number => gapCenter(gap) + (lanes.get(gap.id) ?? 0)
 
 /**
  * Every gap between two boundaries (see `BoundaryGap`) with room for a route outside both gutters: facing sides more

@@ -48,7 +48,10 @@ output instead: you are then responsible for none of them holding a tool's
 output or a secret, and a tool's error still says only the SDK's words. Either
 way, a tool run with a `ToolCommand.purpose`, what the extractor was doing in
 your words, leads the summary with it
-(`Reading the package failed: swift exited with exit code 1`).
+(`Reading the package failed: swift exited with exit code 1`). A summary in the
+SDK's words is also in the failure report as `words`, messages of the SDKs'
+catalog (`packages/extractors/sdk/messages/en.json`), so a viewer can say it in
+their language; one from `Extractor.fail`, or with `.messages`, has none.
 
 ## Swift versions and platforms
 

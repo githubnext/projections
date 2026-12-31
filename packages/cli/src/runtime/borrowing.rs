@@ -12,7 +12,7 @@
 //! 3. [`within_reach`]: a lockfile pins the directory it is in and those below it, so it concerns an extraction reading
 //!    a scope only when it is at, above or inside a path of that scope.
 
-use crate::extractors::{Ecosystem, Packages};
+use crate::extractors::{Ecosystem, Packages, RevisionFiles};
 use serde_json::Value;
 
 /// The lockfiles a revision's installed packages are pinned by, each with its ecosystem.
@@ -41,10 +41,10 @@ pub(super) struct Reads {
 }
 
 impl Reads {
-    /// What an extraction with `definition` may read.
-    pub(super) fn of(definition: &Value) -> Self {
+    /// What an extraction with `definition` of `revision` may read (of any revision, without it).
+    pub(super) fn of(definition: &Value, revision: Option<&dyn RevisionFiles>) -> Self {
         let packages = match &definition["extractor"] {
-            Value::String(id) => crate::extractors::packages(id, &definition["inputs"]),
+            Value::String(id) => crate::extractors::packages(id, &definition["inputs"], revision),
             _ => Packages::Any,
         };
         Self {
@@ -95,9 +95,12 @@ mod tests {
 
     #[test]
     fn a_lockfile_concerns_an_extraction_only_when_it_may_pin_what_it_reads() {
-        let dotnet = Reads::of(&json!({"extractor": "dotnet-public-api", "inputs": {"project": "src/App/App.csproj"}}));
-        let shell = Reads::of(&json!({"extractor": {"command": ["sh", "-c", "exit 1"]}}));
-        let node = Reads::of(&json!({"extractor": {"command": ["node", "extract.mjs"]}}));
+        let dotnet = Reads::of(
+            &json!({"extractor": "dotnet-public-api", "inputs": {"project": "src/App/App.csproj"}}),
+            None,
+        );
+        let shell = Reads::of(&json!({"extractor": {"command": ["sh", "-c", "exit 1"]}}), None);
+        let node = Reads::of(&json!({"extractor": {"command": ["node", "extract.mjs"]}}), None);
         // 1. A custom renderer's lockfile is Projections' own, whatever reads it.
         for reads in [&dotnet, &shell, &node] {
             assert!(!reads.concerns(".github/projections/surface/renderer/package-lock.json"));
@@ -110,11 +113,39 @@ mod tests {
         assert!(shell.concerns("package-lock.json") && shell.concerns("Cargo.lock"));
         assert!(node.concerns("package-lock.json") && node.concerns("poetry.lock"));
         // 3. Only one at, above or inside what it reads.
-        let scoped = Reads::of(&json!({"extractor": {"command": ["node", "extract.mjs"]}, "execution": {"scope": ["packages/server"]}}));
+        let scoped = Reads::of(
+            &json!({"extractor": {"command": ["node", "extract.mjs"]}, "execution": {"scope": ["packages/server"]}}),
+            None,
+        );
         assert!(scoped.concerns("package-lock.json"));
         assert!(scoped.concerns("packages/server/package-lock.json"));
         assert!(scoped.concerns("packages/server/tools/package-lock.json"));
         assert!(!scoped.concerns("packages/front/package-lock.json"));
         assert!(!scoped.concerns("packages/server-old/package-lock.json"));
+    }
+
+    /// A revision of `files` under the project.
+    struct Files(Vec<(&'static str, &'static str)>);
+
+    impl crate::extractors::RevisionFiles for Files {
+        fn files(&self) -> Vec<String> {
+            self.0.iter().map(|(path, _)| (*path).to_owned()).collect()
+        }
+
+        fn read(&self, paths: &[String]) -> Vec<Option<String>> {
+            let text = |path: &String| self.0.iter().find(|(file, _)| file == path).map(|(_, text)| (*text).to_owned());
+            paths.iter().map(text).collect()
+        }
+    }
+
+    #[test]
+    fn a_javascript_lockfile_concerns_prisma_schema_only_where_its_installed_prisma_reads_a_schema() {
+        let definition = json!({"extractor": "prisma-schema"});
+        let prisma_8 = Files(vec![("schema.prisma", "// use prisma-8\n"), ("contract.json", "{}")]);
+        assert!(!Reads::of(&definition, Some(&prisma_8)).concerns("package-lock.json"));
+        let prisma_6 = Files(vec![("schema.prisma", "model User {\n  id Int @id\n}\n")]);
+        assert!(Reads::of(&definition, Some(&prisma_6)).concerns("package-lock.json"));
+        // Any revision's schemas may be earlier ones.
+        assert!(Reads::of(&definition, None).concerns("package-lock.json"));
     }
 }

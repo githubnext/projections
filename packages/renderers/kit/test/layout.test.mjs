@@ -990,19 +990,21 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
     {x: 520, y: 30, width: 100, height: 40},
     {x: 0, y: 300, width: 100, height: 40},
   ]
-  const centred = contentStart(boxes, bounds, 16, 12, 'centre')
+  const centred = contentStart(boxes, bounds, 16, 12, 'center')
   assert.deepEqual(centred({scale: 0.5, width: 300}), {left: 510 * 0.5 + 16 - 150, top: (30 - 12) * 0.5 + 16})
+  // `'centre'`, the earlier spelling, still opens the same way.
+  assert.deepEqual(contentStart(boxes, bounds, 16, 12, 'centre')({scale: 0.5, width: 300}), centred({scale: 0.5, width: 300}))
   // A top row wider than the view opens from its leftmost box, 12 units clear, never centred with that box cut.
   const wide = [
     {x: 100, y: 30, width: 200, height: 40},
     {x: 340, y: 30, width: 200, height: 40},
     {x: 580, y: 30, width: 200, height: 40},
   ]
-  const narrow = contentStart(wide, bounds, 16, 12, 'centre')({scale: 1, width: 400, height: 300})
+  const narrow = contentStart(wide, bounds, 16, 12, 'center')({scale: 1, width: 400, height: 300})
   assert.deepEqual(narrow, {left: (100 - 12) * 1 + 16, top: (30 - 12) * 1 + 16})
   // Nor does a lower box the view reaches straddle its left edge: the start moves left until that box is whole.
   const lower = [...wide, {x: 60, y: 200, width: 200, height: 40}]
-  assert.equal(contentStart(lower, bounds, 16, 12, 'centre')({scale: 1, width: 400, height: 300}).left, 60 - 12 + 16)
+  assert.equal(contentStart(lower, bounds, 16, 12, 'center')({scale: 1, width: 400, height: 300}).left, 60 - 12 + 16)
   assert.equal(contentStart(lower, bounds, 16)({scale: 1, width: 400, height: 300}).left, 60 - 12 + 16)
   // One below the view's reach leaves the start where the top row puts it.
   assert.equal(contentStart(lower, bounds, 16)({scale: 1, width: 400, height: 150}).left, 100 - 12 + 16)
@@ -1012,7 +1014,7 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
     {x: 150, y: 200, width: 200, height: 40},
     {x: 380, y: 200, width: 200, height: 40},
   ]
-  assert.equal(contentStart(between, bounds, 16, 12, 'centre')({scale: 1, width: 300, height: 300}).left, 350 + 12 + 16)
+  assert.equal(contentStart(between, bounds, 16, 12, 'center')({scale: 1, width: 300, height: 300}).left, 350 + 12 + 16)
   // Edges are chosen where the scroll range lets the view be: a start past its end would be clamped onto a card.
   const ending = [
     {x: 450, y: 30, width: 100, height: 40},
@@ -1020,14 +1022,14 @@ test('a stage opens fitted unless that draws text below the floor, then at the f
     {x: 270, y: 200, width: 100, height: 40},
   ]
   const narrowBounds = {x: 0, y: 0, width: 600, height: 400}
-  assert.equal(contentStart(ending, narrowBounds, 0, 12, 'centre')({scale: 1, width: 300, height: 300}).left, 270 - 12)
+  assert.equal(contentStart(ending, narrowBounds, 0, 12, 'center')({scale: 1, width: 300, height: 300}).left, 270 - 12)
   // The range is the bounds and the inset on each side: an edge past a card at the range's end would cut it.
   const atEnd = [
     {x: 450, y: 30, width: 100, height: 40},
     {x: 140, y: 200, width: 100, height: 40},
     {x: 270, y: 200, width: 55, height: 40},
   ]
-  assert.equal(contentStart(atEnd, narrowBounds, 16, 12, 'centre')({scale: 1, width: 300, height: 300}).left, 270 - 12 + 16)
+  assert.equal(contentStart(atEnd, narrowBounds, 16, 12, 'center')({scale: 1, width: 300, height: 300}).left, 270 - 12 + 16)
   // Where every edge that keeps that box whole cuts one, the nearest that keeps its left side in view.
   const partly = [
     {x: 400, y: 30, width: 200, height: 40},

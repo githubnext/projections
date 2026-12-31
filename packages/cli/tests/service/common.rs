@@ -121,8 +121,8 @@ impl Fixture {
             },
         );
         fs::write(repo.join(name), script).unwrap();
-        fs::write(
-            repo.join(".projections/example.json"),
+        crate::support::write(
+            repo.join(".projections/example/projection.json"),
             serde_json::to_vec(&json!({
                 "id": "example", "renderer": "graph",
                 "extractor": {"command": command},

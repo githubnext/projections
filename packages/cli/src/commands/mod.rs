@@ -19,13 +19,14 @@ mod tokens;
 mod view;
 mod view_page;
 mod view_process;
+mod view_result;
 
 pub use authoring::{Check, Extractor, Init, Language, Validate, check, extractor, init, validate};
 pub use canvas::{Canvas, canvas};
 pub use enforce::{Enforce, enforce};
 pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
-pub use image::{ColorMode, FocusOn, ImageMode, Png, Side, ThemeArgument};
+pub use image::{ColorMode, FocusOn, ImageMode, Png, Side};
 pub use list::{List, list};
 pub use migrate::{Migrate, migrate};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};
@@ -105,7 +106,7 @@ pub struct Sources {
     /// A workflow file (path or file name) whose runs are the Projections workflow for --remote; repeatable [default: the configuration's ciWorkflows, else the workflows using githubnext/projections on the default branch]
     #[arg(long, value_name = "FILE")]
     pub ci_workflow: Vec<String>,
-    /// Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labelled imported unless --remote verifies its attestation; repeatable
+    /// Reuse extractions from a downloaded CI artifact directory (holding projections.artifact.json), labeled imported unless --remote verifies its attestation; repeatable
     #[arg(long, value_name = "DIR")]
     pub artifact: Vec<PathBuf>,
     /// Extract a commit that is this checkout's HEAD in place even when untracked files (such as CI's build output) are present; tracked files must be unmodified

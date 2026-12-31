@@ -1,5 +1,6 @@
 package com.githubnext.projections.extractor;
 
+import com.githubnext.projections.extractor.json.JsonArray;
 import com.githubnext.projections.extractor.schema.Extraction;
 import com.githubnext.projections.extractor.schema.ResultFile;
 import java.io.ByteArrayOutputStream;
@@ -120,14 +121,17 @@ public final class Extractor {
         } catch (Throwable error) {
             // A stage's failure arrives wrapped in its stage's; the report is the failure's, stderr says which stage.
             ExtractorFailedException failure = failure(error);
+            JsonArray words = null;
             if (failure == null) {
-                failure = fail(FailureSummary.of(error, summaries));
+                FailureSummary.Worded worded = FailureSummary.worded(error, summaries);
+                failure = fail(worded.summary());
+                words = worded.words();
             }
             // The report first, from the SDK's words alone: what logging the exception runs (its toString, its
             // message) is its own code, which mustn't keep the report from being written.
             try {
                 ByteArrayOutputStream report = new ByteArrayOutputStream();
-                Output.writeJson(Output.report(failure, request == null ? List.of() : request.warnings()), report);
+                Output.writeJson(Output.report(failure, request == null ? List.of() : request.warnings(), words), report);
                 Publishing.publish(Publishing.target(request), report.toByteArray(), stdout);
             } catch (RuntimeException unwritable) {
                 // A stream whose reader has gone can't take the report; stderr still says why.

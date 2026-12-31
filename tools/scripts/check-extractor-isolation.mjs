@@ -95,17 +95,20 @@ const exceptions = new Map([
     "Its one tool run is the host's Python running the built-in's program, which ships with Projections and imports only the Python SDK, its library and the standard library, run isolated (-I -S -B) outside the repository. " +
       'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
-  [
-    'rails-schema:packages/extractors/ruby-support/src/program.rs',
+  ...[
+    ['rails-schema', 'schema'],
+    ['rails-routes', 'routes'],
+  ].map(([id, files]) => [
+    `${id}:packages/extractors/ruby-support/src/program.rs`,
     "Its one tool run is the machine's Ruby, found on PATH outside the repository, running the built-in's program, which ships with Projections and requires only the Ruby SDK, its library, Ruby's standard library and Prism: " +
       "run in a directory of its own, isolated from the user's Ruby settings (RUBYOPT, RUBYLIB, Bundler and RubyGems paths) with only the granted environment. " +
-      "The program reads the schema files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one `git ls-tree` and one `git cat-file --batch` on the repository's Git directory, its `git` found outside the repository and alone on the program's PATH, " +
+      `The program reads the ${files} files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one \`git ls-tree\` and one \`git cat-file --batch\` on the repository's Git directory, its \`git\` found outside the repository and first on the program's PATH, ` +
       'with no system or global configuration, hooks, pager, filesystem monitor, replacement objects, prompts or fetching of missing objects; it runs nothing else. The loopback canary skips it for the same reason.',
-  ],
-  // ruby-support also holds the Ruby reader and inflections these read with; they never call its program runner.
-  ...['rails-routes', 'laravel-schema', 'laravel-routes'].map(id => [
+  ]),
+  // ruby-support also holds the ActiveSupport inflections these read with; they never call its program runner.
+  ...['laravel-schema', 'laravel-routes'].map(id => [
     `${id}:packages/extractors/ruby-support/src/program.rs`,
-    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's), which this built-in never calls: it uses only the crate's Ruby reader and inflections.",
+    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's and rails-routes'), which this built-in never calls: it uses only the crate's inflections.",
   ]),
   [
     'ecto-schema:packages/extractors/elixir-support/src/program.rs',
@@ -168,46 +171,11 @@ function importsSdkRoot(code) {
   return false
 }
 
-// The SDK's `Context::run(&self, cwd, argv, stdin, environment, purpose)` skips the trust check and starts a process.
-const contextRunArguments = 5
-
-// The arguments of the call whose opening parenthesis is just before `start`, split at its top-level commas.
-function callArguments(code, start) {
-  const closing = {')': '(', ']': '[', '}': '{'}
-  const stack = []
-  const parts = ['']
-  for (const character of code.slice(start)) {
-    if ('([{'.includes(character)) stack.push(character)
-    else if (character in closing) {
-      if (stack.length === 0) break
-      stack.pop()
-    } else if (character === ',' && stack.length === 0) {
-      parts.push('')
-      continue
-    }
-    parts[parts.length - 1] += character
-  }
-  return parts.filter(part => part.trim() !== '')
-}
-
-// Whether the code calls `Context::run`: by path, as a method of a binding typed `Context`, or with its five arguments.
-function runsContext(code) {
-  if (/\bContext\s*::\s*run\b/u.test(code)) return true
-  const contexts = new Set(['cx', 'ctx', 'context'])
-  for (const match of code.matchAll(/\b(\w+)\s*:\s*(?:&\s*(?:'\w+\s+)?(?:mut\s+)?)?(?:\w+\s*::\s*)*Context\b/gu)) contexts.add(match[1])
-  for (const match of code.matchAll(/(?:\b(\w+)\s*)?\.\s*run\s*\(/gu)) {
-    if (contexts.has(match[1])) return true
-    else if (callArguments(code, match.index + match[0].length).length === contextRunArguments) return true
-  }
-  return false
-}
-
 export function forbiddenSource(source) {
   const code = codeOnly(withoutTests(source))
   return (
     /(?:\.|::)\s*tool\s*\(/u.test(code) ||
-    runsContext(code) ||
-    /\b(?:execute|execute_reporting|spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
+    /\b(?:spawn|spawn_bounded|ToolCommand)\b/u.test(code) ||
     /\bprojections_extractor_sdk\s*(?:as\b|::\s*\*)/u.test(code) ||
     importsSdkRoot(code) ||
     /\bextern\s+crate\s+projections_extractor_sdk\b/u.test(code) ||

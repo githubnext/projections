@@ -132,8 +132,8 @@ async fn comparators_revisions_renderers_and_definition_selection() {
         "<!doctype html><script src=\"./assets/app.js\"></script>",
     )
     .unwrap();
-    fs::write(
-        repo.join(".projections/custom.json"),
+    crate::support::write(
+        repo.join(".projections/custom/projection.json"),
         serde_json::to_vec(&json!({"id": "custom", "extractor": "repository-map",
             "renderer": {"bundle": "ui/dist", "sources": ["ui/dist"]},
             "comparator": "tools/order.comparator.yaml"}))

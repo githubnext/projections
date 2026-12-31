@@ -11,7 +11,7 @@ export interface LabelRun {
 }
 
 /** What `labelRuns` reads of an item: its kind and label, how it declares the label's format, and its endpoints. */
-export interface LabelledItem {
+export interface LabeledItem {
   /** The item's kind, whose label format a declared vocabulary may give. */
   kind: string
   /** The label; absent or empty, it has no runs. */
@@ -26,10 +26,17 @@ export interface LabelledItem {
   to?: string | undefined
 }
 
+/**
+ * `LabeledItem` under its earlier, UK spelling.
+ *
+ * @deprecated Use `LabeledItem` (deprecations: renderer-uk-names).
+ */
+export type LabelledItem = LabeledItem
+
 /** What `labelRuns` reads of the extraction an item comes from: the vocabularies it declares. */
 export type LabelSource = Pick<Extraction, 'vocabularies'>
 
-/** Runs with no empty text, and neighbours in one format joined into one run. */
+/** Runs with no empty text, and neighbors in one format joined into one run. */
 export function normalizedRuns(runs: readonly LabelRun[]): LabelRun[] {
   const result: LabelRun[] = []
   for (const run of runs) {
@@ -45,17 +52,17 @@ export function normalizedRuns(runs: readonly LabelRun[]): LabelRun[] {
  * The format an item's whole label has when it declares no parts: its own `labelFormat`, else the format the
  * vocabularies its extraction declares give its kind (`kindLabelFormat`), else code (`undeclaredLabelFormat`).
  */
-export function wholeLabelFormat(item: LabelledItem, source?: LabelSource): LabelFormat {
+export function wholeLabelFormat(item: LabeledItem, source?: LabelSource): LabelFormat {
   const collection = item.from !== undefined && item.to !== undefined ? 'relationships' : 'entities'
   return item.labelFormat ?? kindLabelFormat(source?.vocabularies, collection, item.kind) ?? undeclaredLabelFormat
 }
 
 /**
- * An item's label as runs of code and text, in order, normalised (`normalizedRuns`): its `labelParts` when it declares
+ * An item's label as runs of code and text, in order, normalized (`normalizedRuns`): its `labelParts` when it declares
  * them, else the whole label in `wholeLabelFormat`. An empty or absent label has no runs. The runs always join to the
  * label: parts that don't (the engine rejects them) give way to the whole label.
  */
-export function labelRuns(item: LabelledItem, source?: LabelSource): LabelRun[] {
+export function labelRuns(item: LabeledItem, source?: LabelSource): LabelRun[] {
   const label = item.label ?? ''
   const parts = item.labelParts
   if (parts !== undefined && parts.length > 0 && parts.map(part => part.text).join('') === label) return normalizedRuns(parts)

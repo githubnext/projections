@@ -53,7 +53,7 @@ them as `--projections-<name>` after `applyEnvironment`.
 - `icon-<name>`: the icon vocabulary (`iconNames`), each an SVG data URL a
   renderer draws as a mask in `currentColor`; Lucide by default, and a host
   may map them to its own design system's icons (see `icons.ts`). The badge
-  icons are the SDK's own glyphs, one stroke, centred on their disc, in
+  icons are the SDK's own glyphs, one stroke, centered on their disc, in
   every host.
 - Optional layout tokens (`optionalThemeTokenNames`), which have no default: a renderer reads one with its own
   value as the fallback, `var(--projections-stage-inset, 12px)`, so hosts that don't send it see no change.
@@ -70,7 +70,7 @@ them as `--projections-<name>` after `applyEnvironment`.
   as `8 6 180 18, 412 6 140 18`. A host that sends it sends `stage-inset-top` too, the bottom of the lowest
   rectangle in the frame's top half plus a gap, and `stage-inset-bottom` for those in its bottom half, for content
   that scrolls (it pads by them, and scrolls under the cover). A fitted canvas can do better (the renderer kit
-  does): it keeps clear of the rectangles only where its fitted drawing would reach them, so a flat graph centred
+  does): it keeps clear of the rectangles only where its fitted drawing would reach them, so a flat graph centered
   well between the covers takes no extra room, and still pans under them.
   `stage-max-height` (`px`, or `vh` of the host's window) caps a content-sized stage that pans and zooms: a host
   that lays frames in its scrolling page sends it, and such a stage then pans by dragging, leaving the wheel to the page.

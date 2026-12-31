@@ -7,14 +7,65 @@ const apiVersion = '2022-11-28'
 const maxRedirects = 3
 /** The items a list reads per page: GitHub's most. */
 export const pageSize = 100
+/** The most characters of a failed request's answer an error quotes: GitHub's message and errors, never a whole page. */
+export const maxErrorAnswer = 500
+/** The most bytes of a failed request's answer read: maxErrorAnswer characters of UTF-8 at their longest. */
+const maxErrorAnswerBytes = 4 * maxErrorAnswer
+/** The longest a failed request's answer is read for: one that stalls never holds up the error. */
+export const maxErrorAnswerMs = 2000
 
-/** An error carrying the HTTP status GitHub answered with. */
+/** An error carrying the HTTP status GitHub answered with, and its answer (`answer`, shortened), which says why. */
 export class GitHubError extends Error {
-  /** @param {string} message @param {number} status */
-  constructor(message, status) {
-    super(message)
+  /** @param {string} message @param {number} status @param {string} [answer] */
+  constructor(message, status, answer = '') {
+    super(answer ? `${message}: ${answer}` : message)
     this.status = status
+    this.answer = answer
   }
+}
+
+/**
+ * A failed response's body on one line, at most maxErrorAnswer characters of it, read no further than
+ * maxErrorAnswerBytes and for no longer than maxErrorAnswerMs (the rest is cancelled, however long or slow it is);
+ * empty when it can't be read. It ends with `…` when it is cut short.
+ */
+async function answerOf(response) {
+  // A response without a body reads as an empty one.
+  const reader = (response.body ?? new Blob().stream()).getReader()
+  const chunks = []
+  let size = 0
+  let ended = false
+  let late = false
+  const stop = async () => {
+    try {
+      await reader.cancel()
+    } catch {
+      // A stream that can't be cancelled has nothing more to read.
+    }
+  }
+  const timer = setTimeout(() => {
+    late = true
+    stop()
+  }, maxErrorAnswerMs)
+  try {
+    while (size < maxErrorAnswerBytes) {
+      const {done, value} = await reader.read()
+      if (done) {
+        ended = !late
+        break
+      }
+      chunks.push(value)
+      size += value.length
+    }
+  } catch {
+    // An answer that can't be read says no more than its status.
+  } finally {
+    clearTimeout(timer)
+    stop()
+  }
+  const text = Buffer.concat(chunks).subarray(0, maxErrorAnswerBytes).toString('utf8').replaceAll(/\s+/gu, ' ').trim()
+  const cut = text !== '' && (!ended || text.length > maxErrorAnswer)
+  return cut ? `${text.slice(0, maxErrorAnswer)}…` : text
 }
 
 /**
@@ -38,7 +89,9 @@ export function gitHub({api = 'https://api.github.com', repository, token, versi
   /** The JSON GitHub answers `route` with; undefined for 204 No Content. */
   async function request(route, init = {}) {
     const response = await fetch(url(route), {...init, headers})
-    if (!response.ok) throw new GitHubError(`GitHub returned ${response.status} for ${describe(init, route)}`, response.status)
+    if (!response.ok) {
+      throw new GitHubError(`GitHub returned ${response.status} for ${describe(init, route)}`, response.status, await answerOf(response))
+    }
     return response.status === 204 ? undefined : response.json()
   }
 
@@ -71,7 +124,8 @@ export function gitHub({api = 'https://api.github.com', repository, token, versi
         continue
       }
       if (!response.ok) {
-        throw new GitHubError(`GitHub returned ${response.status} for a download from ${new URL(url(route)).pathname}`, response.status)
+        const where = new URL(url(route)).pathname
+        throw new GitHubError(`GitHub returned ${response.status} for a download from ${where}`, response.status, await answerOf(response))
       }
       if (Number(response.headers.get('content-length') ?? 0) > limit) throw new Error(`The download from ${route} exceeds ${limit} bytes`)
       const chunks = []

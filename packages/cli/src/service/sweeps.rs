@@ -30,7 +30,7 @@ pub(super) enum SweepStatus {
     Completed,
     Failed(String),
     /// Stopped, keeping what it found; the error, if it also failed.
-    Cancelled(Option<String>),
+    Canceled(Option<String>),
 }
 
 impl SweepStatus {
@@ -44,14 +44,14 @@ impl SweepStatus {
             Self::Running => "running",
             Self::Completed => "completed",
             Self::Failed(_) => "failed",
-            Self::Cancelled(_) => "cancelled",
+            Self::Canceled(_) => "canceled",
         }
     }
 
     fn error(&self) -> Option<&str> {
         match self {
-            Self::Failed(error) | Self::Cancelled(Some(error)) => Some(error),
-            Self::Running | Self::Completed | Self::Cancelled(None) => None,
+            Self::Failed(error) | Self::Canceled(Some(error)) => Some(error),
+            Self::Running | Self::Completed | Self::Canceled(None) => None,
         }
     }
 }
@@ -262,7 +262,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
         update(&|sweep| {
             let error = result.as_ref().err().map(|error| format!("{error:#}"));
             sweep.status = match (error, cancelled) {
-                (error, true) => SweepStatus::Cancelled(error),
+                (error, true) => SweepStatus::Canceled(error),
                 (None, false) => SweepStatus::Completed,
                 (Some(error), false) => SweepStatus::Failed(error),
             };
@@ -278,12 +278,8 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
             .filter(|value| !value.is_empty() && value.len() <= 200)
             .ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, format!("{name} is required")))
     };
-    // The color mode to draw in (`light`, the default, or `dark`): `color-mode`, or `theme`, its former name.
-    let asked = match query_value(query, "color-mode")? {
-        Some(mode) => Some(mode),
-        None => query_value(query, "theme")?,
-    };
-    let color_mode = match asked.as_deref() {
+    // The color mode to draw in: `light`, the default, or `dark`.
+    let color_mode = match query_value(query, "color-mode")?.as_deref() {
         None | Some("light") => crate::snapshot::ColorMode::Light,
         Some("dark") => crate::snapshot::ColorMode::Dark,
         Some(_) => {

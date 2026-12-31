@@ -60,8 +60,11 @@ export function ensureExecutable(path: string) {
   }
 }
 
-/** The `initialize` protocols this extension speaks. */
-export const supportedProtocols = [1]
+/**
+ * The `initialize` protocols this extension speaks: 2, which it asks for, and 1, a CLI's before 0.16, whose statuses
+ * spell `cancelled` (deprecations: stdio-protocol-1).
+ */
+export const supportedProtocols = [1, 2]
 
 /**
  * Whether a CLI version works with this extension version: the same major version, and for `0.x` the same minor

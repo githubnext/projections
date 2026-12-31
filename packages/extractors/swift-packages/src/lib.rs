@@ -32,6 +32,8 @@ mod graph;
 mod options;
 mod packages;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{
     AUTHORITATIVE, DEPENDS_ON, EXTERNAL_PACKAGE, EXTRACTOR, INCLUDES, MANIFEST, PREFIX, PRODUCT, RESOLVED, SCHEMA, STAGE_GRAPH,

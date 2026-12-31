@@ -102,8 +102,6 @@ example with tests.
   - `environment(names)`: the base tool environment plus the named variables
     this process received, which are exactly the ones the definition grants
     through `execution.environment`;
-  - `run(cwd, argv, stdin, environment)`: runs a tool as a child process, which
-    stays in the runner's supervision, and records its stderr as a diagnostic;
   - `helper(installed, source)`: your executable's own helper files, from the
     directory you configure with `with_helpers` or their source location.
   - `compare(request)`: two extractions' comparison by the default comparator or
@@ -123,13 +121,12 @@ example with tests.
   `run_reporting` leaves out the generic installation advice and `run_json`
   parses its stdout. A failure's summary leads with the `purpose`, which you
   keep free of tool output and secrets; use `fail()` to share a reason of your
-  own. The positional `execute`, `execute_reporting` and `Context::run` are
-  deprecated and run through it. A program named without a directory is found on
-  the `PATH` it runs with, as the runner finds the programs it starts, and
-  starts by its absolute path: never in a relative directory, and in a run
-  without `--trust` never in the examined repository, the directory it runs in
-  or the checkout either is in, and on Windows only as an `.exe`. Under
-  `--trust` on Windows, a batch file (`npm.cmd`) runs as the runner starts one.
+  own. A program named without a directory is found on the `PATH` it runs with,
+  as the runner finds the programs it starts, and starts by its absolute path:
+  never in a relative directory, and in a run without `--trust` never in the
+  examined repository, the directory it runs in or the checkout either is in,
+  and on Windows only as an `.exe`. Under `--trust` on Windows, a batch file
+  (`npm.cmd`) runs as the runner starts one.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers;
@@ -194,7 +191,12 @@ example with tests.
   repository (`programs::repository_directories`), with those of the programs
   that program runs by name, such as its SDK's `git`, first, and fails when
   another file of such a name would run first; `programs::child_path` is the
-  same rule for an environment and the directories you exclude.
+  same rule for an environment and the directories you exclude. When no
+  directory is left, the search path is `programs::NO_SEARCH_PATH` (`/dev/null`
+  on Unix, empty on Windows), never an empty one, which Unix reads as the
+  working directory; `programs::or_no_search_path` gives it for a search path
+  you build. `programs::runs_as_written` says whether a name runs as a path
+  rather than being found on `PATH`.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, `testing::git_objects` a request
   that reads a commit from Git objects, `testing::skip_without` skips a test

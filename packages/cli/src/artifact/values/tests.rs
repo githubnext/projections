@@ -153,6 +153,12 @@ fn a_new_extraction_records_its_built_ins_field_phrases_where_the_definition_dec
     for kind in ["dependencies", "devDependencies", "peerDependencies", "optionalDependencies"] {
         assert_eq!(npm[kind], json!({"fields": requires}), "{kind}");
     }
+    // A definition that gives the built-in a script reads with the same words.
+    let scripted =
+        json!({"id": "x", "extractor": {"builtin": "workspace-dependencies", "script": "extract.star"}, "renderer": "dependencies"});
+    let scripted = crate::artifact::recorded_definition(&scripted)["presentation"].clone();
+    assert_eq!(scripted["kinds"], npm, "{scripted}");
+    assert!(scripted.get("noun").is_some(), "{scripted}");
     assert_eq!(
         recorded("go-dependencies", Value::Null),
         json!({"depends-on": {"fields": requires}})
@@ -276,9 +282,10 @@ fn a_definition_names_a_script_with_the_built_in_it_composes() {
     assert!(
         error
             .to_string()
-            .contains("these do: openapi-spec, kubernetes-resources, sql-schema, graphql-schema, terraform-modules, github-actions-jobs"),
+            .contains("these do: openapi-spec, kubernetes-resources, sql-schema"),
         "{error}"
     );
+    assert!(error.to_string().contains("bundler-dependencies"), "{error}");
     assert!(scripted(json!({"builtin": "openapi-spec"})).is_err());
     assert!(scripted(json!({"builtin": "openapi-spec", "script": "/etc/x.star"})).is_err());
     assert!(scripted(json!({"builtin": "openapi-spec", "script": "x.star", "command": ["node"]})).is_err());

@@ -1,8 +1,8 @@
 import {test as base, expect, type Frame, type Locator, type Page} from '@playwright/test'
 import {settled as settledReadings} from './settled.js'
-import type {Theme} from './smoke.spec.js'
+import type {ColorMode} from './smoke.spec.js'
 
-const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
+const test = base.extend<{colorMode: ColorMode}>({colorMode: ['light', {option: true}]})
 
 /**
  * Scalable renderers open fitted, with every entity within the stage, in animated mode and in both panes of side by
@@ -155,14 +155,14 @@ for (const story of stories) {
     for (const mode of modes) {
       test(`${story.name} at ${size.width}px, ${mode.toLowerCase()}: opens fitted or at the text floor, Fit and the least zoom show everything`, async ({
         page,
-        theme,
+        colorMode,
       }, testInfo) => {
-        test.skip(testInfo.project.name === 'chromium-dark', 'framing does not depend on the theme')
+        test.skip(testInfo.project.name === 'chromium-dark', 'framing does not depend on the color mode')
         test.setTimeout(90_000)
         await page.setViewportSize(size)
         await page.goto(
           new URL(
-            `iframe.html?id=${story.id}&viewMode=story&globals=theme:${theme}&args=initialMode:${mode === 'Animated' ? 'animated' : 'side-by-side'};changesOnly:!false`,
+            `iframe.html?id=${story.id}&viewMode=story&globals=colorMode:${colorMode}&args=initialMode:${mode === 'Animated' ? 'animated' : 'side-by-side'};changesOnly:!false`,
             process.env.PROJECTIONS_STORYBOOK_URL,
           ).href,
         )

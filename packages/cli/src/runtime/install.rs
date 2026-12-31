@@ -7,10 +7,13 @@
 //! it runs again only when its lockfile changes. A lockfile that matches the
 //! working tree's borrows the working tree's installation instead.
 
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::Value;
+
+use crate::extractors::RevisionFiles;
 
 use super::{Runner, revision::Revision};
 use crate::environment::{Environment, Step};
@@ -147,17 +150,81 @@ impl Install {
 }
 
 /// Whether `definition`'s extractor reads the project's installed Node
-/// packages: a built-in that uses the project's TypeScript, or a custom
-/// command that Node or Bun runs.
-pub(crate) fn reads_node_packages(definition: &Value) -> bool {
+/// packages: a built-in that uses the project's TypeScript (or, on `revision`,
+/// its Prisma), or a custom command that Node or Bun runs. Without `revision`,
+/// as for any revision.
+pub(crate) fn reads_node_packages(definition: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
     match &definition["extractor"] {
-        Value::String(id) => crate::extractors::reads_node_packages(id),
+        Value::String(id) => crate::extractors::reads_node_packages(id, &definition["inputs"], revision),
         extractor => extractor["command"][0].as_str().is_some_and(|program| {
             Path::new(program)
                 .file_stem()
                 .and_then(|name| name.to_str())
                 .is_some_and(|name| NODE_PROGRAMS.contains(&name))
         }),
+    }
+}
+
+/// A revision's files under the project, within the scope of the definition that reads them, read through the runner
+/// for a policy that depends on what the revision holds. It reads each file once.
+pub(super) struct ProjectFiles<'a> {
+    runner: &'a Runner,
+    revision: &'a Revision,
+    /// The definition's scope, repository-relative, its globs expanded on the revision; `None` when it may read the
+    /// whole revision.
+    scope: Option<Vec<String>>,
+    read: RefCell<BTreeMap<String, Option<String>>>,
+}
+
+impl<'a> ProjectFiles<'a> {
+    pub(super) fn new(runner: &'a Runner, revision: &'a Revision, definition: &Value) -> Self {
+        Self {
+            runner,
+            revision,
+            scope: revision.scope(definition),
+            read: RefCell::default(),
+        }
+    }
+
+    /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
+    fn in_scope(&self, file: &str) -> bool {
+        self.scope.as_ref().is_none_or(|scope| {
+            scope
+                .iter()
+                .any(|path| file == path || file.strip_prefix(path.as_str()).is_some_and(|rest| rest.starts_with('/')))
+        })
+    }
+}
+
+impl RevisionFiles for ProjectFiles<'_> {
+    fn files(&self) -> Vec<String> {
+        let prefix = crate::project::prefix();
+        let inside = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
+        self.revision
+            .files
+            .iter()
+            .filter(|file| self.in_scope(file))
+            .filter_map(|file| file.strip_prefix(&inside).map(str::to_owned))
+            .collect()
+    }
+
+    fn read(&self, paths: &[String]) -> Vec<Option<String>> {
+        let unread: Vec<String> = paths
+            .iter()
+            .filter(|path| !self.read.borrow().contains_key(*path))
+            .cloned()
+            .collect();
+        if !unread.is_empty() {
+            let located: Vec<String> = unread.iter().map(|path| crate::project::path(path)).collect();
+            let texts: Vec<Option<String>> = match self.runner.read_files(self.revision, &located, 16 * 1024 * 1024) {
+                Ok(texts) => texts.into_iter().map(|bytes| String::from_utf8(bytes).ok()).collect(),
+                // One batch: when any of them can't be read, none is, and the policy assumes the most.
+                Err(_) => vec![None; unread.len()],
+            };
+            self.read.borrow_mut().extend(unread.into_iter().zip(texts));
+        }
+        let read = self.read.borrow();
+        paths.iter().map(|path| read.get(path).cloned().flatten()).collect()
     }
 }
 
@@ -298,11 +365,12 @@ impl Runner {
     /// differ from the working tree's: none unless its extractor reads them
     /// and a lockfile governing it is among those that differ.
     pub(super) fn node_install(&self, examined: &Revision, definition: &Value, differing: &[String]) -> Option<Install> {
-        if !reads_node_packages(definition) {
+        let files = ProjectFiles::new(self, examined, definition);
+        if !reads_node_packages(definition, Some(&files)) {
             return None;
         }
         // Only those that concern it ([`super::borrowing`]): a renderer's beside what it reads is Projections' own.
-        let reads = super::borrowing::Reads::of(definition);
+        let reads = super::borrowing::Reads::of(definition, Some(&files));
         let mut lockfiles = governing(examined, definition);
         lockfiles.retain(|lockfile| reads.concerns(lockfile));
         let changed: Vec<String> = lockfiles.iter().filter(|path| differing.contains(path)).cloned().collect();

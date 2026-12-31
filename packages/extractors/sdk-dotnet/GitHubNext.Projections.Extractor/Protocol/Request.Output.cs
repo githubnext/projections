@@ -83,7 +83,7 @@ public sealed partial class Request
 
     /// <summary>
     /// The failure report for <paramref name="failure"/>, with the warnings reported so far:
-    /// <c>{"protocolVersion": 0, "failure": {"summary", "first"}, "warnings"}</c>.
+    /// <c>{"protocolVersion": 0, "failure": {"summary", "first", "words"}, "warnings"}</c>.
     /// </summary>
     public JsonObject FailureReport(ExtractorFailedException failure) => Report(failure, _warnings);
 
@@ -95,6 +95,18 @@ public sealed partial class Request
         if (failure.First is { } first)
         {
             reported["first"] = JsonSerializer.SerializeToNode(first, Words.Unescaped);
+        }
+
+        if (failure.FailureMessages.Count > 0)
+        {
+            // Its summary as the SDKs' messages (.decisions/0119-producer-words-are-a-catalog-beside-it.md).
+            var words = new JsonArray();
+            foreach (var said in failure.FailureMessages)
+            {
+                words.Add((JsonNode)said.Json());
+            }
+
+            reported["words"] = words;
         }
 
         var report = new JsonObject

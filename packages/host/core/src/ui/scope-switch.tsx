@@ -14,7 +14,7 @@ export function ScopeSwitch({projection: p}: {projection: ProjectionController})
   const words = useHostMessages()
   if (!p.comparing) return null
   // Every item is a change or gives one context: Changes and All show the same, so there is nothing to switch.
-  const {nothingHidden, noteTitle, options} = scopeChoice(p)
+  const {nothingHidden, noteTitle, options} = scopeChoice(p, words)
   // Both forms share one cell, the other one invisible, so the slot keeps its width when the form changes.
   const form = (shown: boolean) => cn('pj:col-start-1 pj:row-start-1', !shown && 'pj:invisible')
   return (

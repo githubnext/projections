@@ -574,15 +574,17 @@ it goes.
   5–7 schemas, read by the schema engine of the project's own installed Prisma.
   It gives the IDs the bundled `prisma-schema` gives, so a project's history
   carries over, and a Prisma 8 project's tables, columns and keys keep the IDs
-  its Prisma 7 schema gave them. `prisma-schema` and its Rust library are
-  deprecated, and removed once the package ships and covers the built-in's
-  `snapshot` input, explore's proposals and its IDs for a contract's late-bound
-  `unbound` namespace
-  ([#2057](https://github.com/githubnext/projections/issues/2057)): two readers
-  kept in step would drift, and a Prisma team writes its stages in TypeScript.
+  its Prisma 7 schema gave them. The bundled `prisma-schema` runs the package in
+  the Node helper, until it publishes to npm
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)),
+  and its Rust library is removed: two readers kept in step would drift, and a
+  Prisma team writes its stages in TypeScript.
 - **Drizzle** landed bundled
-  ([#1280](https://github.com/githubnext/projections/pull/1280)) and moves out
-  to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)).
+  ([#1280](https://github.com/githubnext/projections/pull/1280)) and moved out
+  to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)):
+  `drizzle-schema` is `@githubnext/projections-drizzle`'s snapshot reader,
+  bundled until the package publishes
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
   It reads drizzle-kit's migration snapshots, which are versioned but
   undocumented, and whose format changed three times in drizzle-kit's 1.0
   pre-releases. That's the churn an extractor's own version absorbs: each change
@@ -604,31 +606,31 @@ TypeScript (`@githubnext/projections-sdk`, for `typescript-public-api`,
 `go-public-api`). And every built-in ships inside the CLI, at the CLI's version:
 a change to how one ecosystem is read is a release of all of Projections.
 
-| Built-in                                                               | Library today                                           | Language today                                     | Under this proposal            |
-| ---------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
-| `dotnet-di`                                                            | `dotnet-services`                                       | Rust, over a C# helper that loads the application  | a C# extractor, on NuGet       |
-| `efcore-schema` (#1185, open)                                          | `efcore`                                                | Rust, over the same C# helper; held                | a C# extractor, on NuGet       |
-| `dotnet-public-api` (pending)                                          | none: the C# helper builds it all                       | C#, private                                        | a C# extractor, on NuGet       |
-| `aspire-app-model`                                                     | `aspire`                                                | Rust, reading the AppHost's C# source              | a C# extractor, on NuGet       |
-| `spring-di`                                                            | `spring-beans`                                          | Rust, over a Java helper that starts the context   | a Java extractor, on Maven     |
-| `jpa-schema`                                                           | `jpa`                                                   | Rust, reading Java and Kotlin source               | a Java extractor, on Maven     |
-| `python-public-api`                                                    | `python-api`                                            | Rust, over a Python helper that reads `ast`        | a Python extractor, on PyPI    |
-| `django-schema`                                                        | `django-models`                                         | Rust, over a Python helper that imports the models | a Python extractor, on PyPI    |
-| `django-migrations`                                                    | `django`                                                | Rust, reading migrations                           | a Python extractor, on PyPI    |
-| `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                 | Ruby extractors, on RubyGems   |
-| `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                               | Elixir extractors, on Hex      |
-| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files           | a TypeScript extractor, on npm |
-| `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                  | PHP extractors, on Composer    |
-| `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                  | a Swift extractor, on SwiftPM  |
-| `drizzle-schema`                                                       | `drizzle`                                               | Rust, reading drizzle-kit's migration snapshots    | a TypeScript extractor, on npm |
-| `prisma-schema`                                                        | `prisma`                                                | Rust, reading the schema                           | a TypeScript extractor, on npm |
-| `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                            | a Go extractor, a Go module    |
-| `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                      | TypeScript extractors, on npm  |
-| `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                           | Go extractors, Go modules      |
-| `rust-public-api`                                                      | `rust-api`                                              | Rust, reading rustdoc JSON                         | bundled, in Rust               |
-| configuration built-ins, `graphql-schema`, `sql-schema`                | see [configuration](#built-ins-that-read-configuration) | Rust                                               | bundled, in Rust               |
-| the `*-dependencies` built-ins                                         | one per ecosystem (`bundler`, `nuget`, …)               | Rust, reading manifests and lockfiles              | bundled, in Rust               |
-| `code-statistics`, `repository-map` and the other repository built-ins | `code-counts`, `repository-layout`, …                   | Rust                                               | bundled, in Rust               |
+| Built-in                                                               | Library today                                           | Language today                                       | Under this proposal            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- | ------------------------------ |
+| `dotnet-di`                                                            | `dotnet-services`                                       | Rust, over a C# helper that loads the application    | a C# extractor, on NuGet       |
+| `efcore-schema` (#1185, open)                                          | `efcore`                                                | Rust, over the same C# helper; held                  | a C# extractor, on NuGet       |
+| `dotnet-public-api` (pending)                                          | none: the C# helper builds it all                       | C#, private                                          | a C# extractor, on NuGet       |
+| `aspire-app-model`                                                     | `aspire`                                                | Rust, reading the AppHost's C# source                | a C# extractor, on NuGet       |
+| `spring-di`                                                            | `spring-beans`                                          | Rust, over a Java helper that starts the context     | a Java extractor, on Maven     |
+| `jpa-schema`                                                           | `jpa`                                                   | Rust, reading Java and Kotlin source                 | a Java extractor, on Maven     |
+| `python-public-api`                                                    | `python-api`                                            | Rust, over a Python helper that reads `ast`          | a Python extractor, on PyPI    |
+| `django-schema`                                                        | `django-models`                                         | Rust, over a Python helper that imports the models   | a Python extractor, on PyPI    |
+| `django-migrations`                                                    | `django`                                                | Rust, reading migrations                             | a Python extractor, on PyPI    |
+| `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                   | Ruby extractors, on RubyGems   |
+| `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                                 | Elixir extractors, on Hex      |
+| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files             | a TypeScript extractor, on npm |
+| `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                    | PHP extractors, on Composer    |
+| `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                    | a Swift extractor, on SwiftPM  |
+| `drizzle-schema`                                                       | `@githubnext/projections-drizzle`                       | TypeScript, reading drizzle-kit's snapshots as files | a TypeScript extractor, on npm |
+| `prisma-schema`                                                        | `@githubnext/projections-prisma`                        | TypeScript, with the project's own Prisma            | a TypeScript extractor, on npm |
+| `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                              | a Go extractor, a Go module    |
+| `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                        | TypeScript extractors, on npm  |
+| `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                             | Go extractors, Go modules      |
+| `rust-public-api`                                                      | `rust-api`                                              | Rust, reading rustdoc JSON                           | bundled, in Rust               |
+| configuration built-ins, `graphql-schema`, `sql-schema`                | see [configuration](#built-ins-that-read-configuration) | Rust                                                 | bundled, in Rust               |
+| the `*-dependencies` built-ins                                         | one per ecosystem (`bundler`, `nuget`, …)               | Rust, reading manifests and lockfiles                | bundled, in Rust               |
+| `code-statistics`, `repository-map` and the other repository built-ins | `code-counts`, `repository-layout`, …                   | Rust                                                 | bundled, in Rust               |
 
 The dependency built-ins read lockfiles without their ecosystem's runtime, so
 they stay bundled
@@ -1010,11 +1012,10 @@ use the same ones. It's operational work to schedule, registry by registry:
 
 A built-in moves out once its extractor can be installed from its registry;
 until then it stays bundled, running through the protocol in process with its
-own version, so no team loses an integration it can't install. Prisma is the
-exception: `prisma-schema` is removed once `@githubnext/projections-prisma`
-ships as a release tarball
-([#2048](https://github.com/githubnext/projections/pull/2048)) and covers the
-built-in's remaining inputs, before npm
+own version, so no team loses an integration it can't install. Prisma's
+`prisma-schema` already runs `@githubnext/projections-prisma`, which ships as a
+release tarball ([#2048](https://github.com/githubnext/projections/pull/2048)),
+and its Rust library is gone
 ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). npm
 comes first, since Prisma is the prototype, and NuGet next, for phase 1. Until
 then every SDK ships through release assets and Git tags, npm included, and each
@@ -1345,9 +1346,9 @@ extractors in Rust: their formats belong to no programming language, so there's
 no ecosystem language to write them in, and no ecosystem package manager to
 install them with. Their options say what they read, and a team's own
 conventions are a Starlark script that composes the bundled extractor's stages
-([0117](../../../.decisions/0117-conventions-are-code.md)), or a local Rust
-extractor. `aspire-app-model` is the exception: AppHosts are C#, so it moves out
-to a C# extractor
+([0120](../../../.decisions/0120-every-built-in-can-be-customized.md)), or a
+local Rust extractor. `aspire-app-model` is the exception: AppHosts are C#, so
+it moves out to a C# extractor
 ([0018](../../../.decisions/0018-integrations-as-extractors.md)) and stays
 bundled until then.
 
@@ -1818,14 +1819,14 @@ It comes after phase 1, beside Java:
 - `go-orm-schema` becomes a Go extractor, reading Go source with Go's own
   packages, as `go-request-flows` does, where today a Rust lexer reads it. It
   removes its Rust library in the same release, with a migration note.
-- `prisma-schema` is replaced by `@githubnext/projections-prisma`, a TypeScript
-  extractor with [the example](#an-extractor-is-a-pipeline-of-named-stages)'s
-  stages, which reads Prisma 8 contracts and Prisma 5–7 schemas with the
-  built-in's IDs. The built-in and its Rust library are deprecated, and removed
-  once the package ships and covers the built-in's `snapshot` input, explore's
-  proposals and its IDs for a contract's late-bound `unbound` namespace
-  ([#2057](https://github.com/githubnext/projections/issues/2057),
-  [0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
+- `prisma-schema` runs `@githubnext/projections-prisma`, a TypeScript extractor
+  with [the example](#an-extractor-is-a-pipeline-of-named-stages)'s stages,
+  which reads Prisma 8 contracts and Prisma 5–7 schemas with the built-in's IDs,
+  in the Node helper; its Rust library is removed
+  ([0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)). The
+  built-in name is removed once the package publishes to npm
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md),
+  [#2057](https://github.com/githubnext/projections/issues/2057)).
 - Drizzle ([#1280](https://github.com/githubnext/projections/pull/1280)) landed
   bundled, and moves out to TypeScript the same way, in a release of its own
   ([#1842](https://github.com/githubnext/projections/pull/1842)).

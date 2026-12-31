@@ -163,7 +163,8 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
   const macos = [
     {name: 'macos-latest, Rust 1/2', os: 'macos-latest', part: 'rust', partition: 'slice:1/2'},
     {name: 'macos-latest, Rust 2/2', os: 'macos-latest', part: 'rust', partition: 'slice:2/2'},
-    {name: 'macos-latest, Node', os: 'macos-latest', part: 'checks node'},
+    {name: 'macos-latest, checks', os: 'macos-latest', part: 'checks'},
+    {name: 'macos-latest, Node', os: 'macos-latest', part: 'node'},
   ]
   assert.deepEqual(include(['README.md']), [])
   assert.deepEqual(include(['packages/renderers/database/src/styles.css']), linux)
@@ -177,7 +178,7 @@ test("public-product's output is the workflow's matrix.include: each chosen entr
 test("the workflow cancels only a pull request's older run, and ci-ok needs every job", () => {
   const workflow = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8')
   const [triggers = '', body = ''] = workflow.split(/^jobs:$/mu)
-  // A pull request's newer commit cancels its older run; nothing else is cancelled.
+  // A pull request's newer commit cancels its older run; nothing else is canceled.
   assert.match(triggers, /cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}/u)
   assert.match(triggers, /group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.sha \}\}/u)
   const jobs = [...body.matchAll(/^ {2}([\w-]+):$/gmu)].map(match => match[1] ?? '')

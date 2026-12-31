@@ -16,12 +16,16 @@ and no `--trust`.
 Anything else is code in the team's own language: a stage of its own in a custom
 extractor, on top of the built-in's library, which needs `--trust`. Conventions
 take no expression language: what options can't say is a stage in the team's own
-language, or, for a format with no language of its own, a Starlark script
-(experimental, and run only with `--trust`)
-([decision 0117](../../.decisions/0117-conventions-are-code.md)). How the
-framework itself is configured, such as GORM's table prefix, is an option rather
-than a convention: when `go-orm-schema` moves, its package takes it as an option
-of its own. See
+language, or, for a built-in with no programming language of its own to be
+customized in that [offers Starlark scripts](../guides/starlark-scripts.md)
+(`openapi-spec`, for one), a Starlark script (experimental, and run only with
+`--trust`).
+[Decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md) has
+every such built-in, including those that read the repository itself or a tool's
+output, offer scripts in time; until one does, a definition that gives it a
+script fails to load. How the framework itself is configured, such as GORM's
+table prefix, is an option rather than a convention: when `go-orm-schema` moves,
+its package takes it as an option of its own. See
 [built-ins from public parts](../design/built-ins-from-public-parts.md).
 
 Conventions are sugar over code: each convention builds a named stage that the

@@ -1,8 +1,8 @@
 import {test as base, expect, type Frame, type Page} from '@playwright/test'
 import {settled} from './settled.js'
-import type {Theme} from './smoke.spec.js'
+import type {ColorMode} from './smoke.spec.js'
 
-const test = base.extend<{theme: Theme}>({theme: ['light', {option: true}]})
+const test = base.extend<{colorMode: ColorMode}>({colorMode: ['light', {option: true}]})
 
 /** One painted frame of the schema while it moves: whether it is moving, and every link's start and opacity. */
 interface Sample {
@@ -105,11 +105,11 @@ function expectAttached(samples: Sample[], label: string) {
   }
 }
 
-async function open(page: Page, theme: Theme) {
+async function open(page: Page, colorMode: ColorMode) {
   await page.setViewportSize({width: 1440, height: 900})
   await page.goto(
     new URL(
-      `iframe.html?id=default-ui-renderers--database&viewMode=story&globals=theme:${theme}&args=initialMode:diff`,
+      `iframe.html?id=default-ui-renderers--database&viewMode=story&globals=colorMode:${colorMode}&args=initialMode:diff`,
       process.env.PROJECTIONS_STORYBOOK_URL,
     ).href,
   )
@@ -117,9 +117,9 @@ async function open(page: Page, theme: Theme) {
   return schema(page)
 }
 
-test('opening and closing a fold and switching to All move the schema with every link attached', async ({page, theme}, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium-light', 'motion does not depend on the theme or browser')
-  const frame = await open(page, theme)
+test('opening and closing a fold and switching to All move the schema with every link attached', async ({page, colorMode}, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-light', 'motion does not depend on the color mode or browser')
+  const frame = await open(page, colorMode)
   // Slow frames, as on a loaded CI runner: a move must still glide rather than jump past them.
   await (await page.context().newCDPSession(page)).send('Emulation.setCPUThrottlingRate', {rate: 4})
   const fold = frame.locator('.database-fold-button').first()
@@ -139,10 +139,10 @@ test('opening and closing a fold and switching to All move the schema with every
   await expect(frame.locator('.database-fold-button')).toHaveCount(0)
 })
 
-test('under reduced motion the schema jumps to its new layout', async ({page, theme}, testInfo) => {
-  test.skip(testInfo.project.name !== 'chromium-light', 'motion does not depend on the theme or browser')
+test('under reduced motion the schema jumps to its new layout', async ({page, colorMode}, testInfo) => {
+  test.skip(testInfo.project.name !== 'chromium-light', 'motion does not depend on the color mode or browser')
   await page.emulateMedia({reducedMotion: 'reduce'})
-  const frame = await open(page, theme)
+  const frame = await open(page, colorMode)
   const samples = await sampleMove(frame, () => frame.locator('.database-fold-button').first().click())
   expect(samples.some(sample => sample.moving)).toBe(false)
   expect(samples.at(-1)!.links.every(link => link.opacity > 0.99 && link.attached)).toBe(true)
@@ -150,7 +150,7 @@ test('under reduced motion the schema jumps to its new layout', async ({page, th
 
 /**
  * A horizontal line an element paints: a border, an inset shadow's top or bottom edge, an inset outline's, or the strip
- * an outer shadow without blur shows above or below the element (a change run's edges, drawn over its neighbours' lines).
+ * an outer shadow without blur shows above or below the element (a change run's edges, drawn over its neighbors' lines).
  */
 interface Line {
   y: number
@@ -249,7 +249,7 @@ test('the measure finds a change edge drawn beside the line it should cover', as
 })
 
 for (const story of ['api', 'database', 'text-diff', 'text-diff-one-column', 'code-statistics', 'runtime-policy']) {
-  test(`${story}: every boundary between rows is one line, in Diff and Animated, Changes and All`, async ({page, theme}, testInfo) => {
+  test(`${story}: every boundary between rows is one line, in Diff and Animated, Changes and All`, async ({page, colorMode}, testInfo) => {
     // Lines are laid out alike in every engine; the light and dark projects cover both themes. Four presentations a test.
     test.skip(
       !testInfo.project.name.startsWith('chromium-light') && !testInfo.project.name.startsWith('chromium-dark'),
@@ -261,7 +261,7 @@ for (const story of ['api', 'database', 'text-diff', 'text-diff-one-column', 'co
       for (const changesOnly of [true, false]) {
         await page.goto(
           new URL(
-            `iframe.html?id=default-ui-renderers--${story}&viewMode=story&globals=theme:${theme}&args=initialMode:${mode};changesOnly:!${changesOnly}`,
+            `iframe.html?id=default-ui-renderers--${story}&viewMode=story&globals=colorMode:${colorMode}&args=initialMode:${mode};changesOnly:!${changesOnly}`,
             process.env.PROJECTIONS_STORYBOOK_URL,
           ).href,
         )
@@ -308,7 +308,7 @@ for (const [story, noun] of [
 ] as const) {
   test(`${story}: a summary figure recedes what it leaves out once and moves nothing, in Changes and in All`, async ({
     page,
-    theme,
+    colorMode,
   }, testInfo) => {
     test.skip(
       !testInfo.project.name.startsWith('chromium-light') && !testInfo.project.name.startsWith('chromium-dark'),
@@ -318,7 +318,7 @@ for (const [story, noun] of [
     await page.emulateMedia({reducedMotion: 'reduce'})
     await page.goto(
       new URL(
-        `iframe.html?id=default-ui-renderers--${story}&viewMode=story&globals=theme:${theme}&args=initialMode:diff`,
+        `iframe.html?id=default-ui-renderers--${story}&viewMode=story&globals=colorMode:${colorMode}&args=initialMode:diff`,
         process.env.PROJECTIONS_STORYBOOK_URL,
       ).href,
     )

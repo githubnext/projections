@@ -5,14 +5,19 @@ use projections_extractor_sdk::{Context, Descriptor};
 use serde_json::{Value, json};
 
 pub use inputs::{Problems, check_inputs};
-pub use named::{builtin, scripted_definition};
+pub use named::{builtin, builtin_requires_trust, scripted_definition};
+pub use projections_extractor_nuget_dependencies::project_files as nuget_project_files;
 pub use projections_extractor_sdk::{Program, Trust};
 pub use projections_extractor_starlark::Script;
+/// The Swift built-ins' build directories in the per-user cache, which `projections cache prune` trims.
+pub use projections_extractor_swift_runtime::{Pruned as SwiftBuildsPruned, prune as prune_swift_builds};
 
 mod inputs;
 mod named;
 mod phrases;
+mod scripted;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
+pub use scripted::{collect_script, script_module, scripted};
 
 /// Each built-in extractor's candidacy rules, by extractor (see the module).
 pub mod candidacy;
@@ -325,10 +330,14 @@ pub fn default_definitions() -> Vec<Value> {
 }
 
 /// The default relevance hints of the built-in extractor a definition names, for its inputs: globs, relative to its
-/// project, naming the files whose changes may change what it shows. Empty for a custom extractor, and for a built-in
-/// any file may change. Soft: they never limit what an extractor reads.
+/// project, naming the files whose changes may change what it shows. Empty for a custom extractor, for a built-in
+/// any file may change, for a scripted definition, whose script may read other files and is one itself, and for one
+/// whose inputs name a file outside its project ([`reads_beyond_project`]), which may read shared files anywhere. Soft:
+/// they never limit what an extractor reads.
 pub fn relevance(definition: &Value) -> Vec<String> {
     builtin(definition)
+        .filter(|_| !scripted_definition(definition))
+        .filter(|id| !reads_beyond_project(id, &definition["inputs"]))
         .and_then(find)
         .map_or_else(Vec::new, |extractor| hints(extractor, &definition["inputs"]))
 }
@@ -378,11 +387,47 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
-/// Whether the built-in extractor `id` reads the project's installed Node
-/// packages (its own TypeScript compiler and the types it resolves), so a
-/// revision whose JavaScript lockfile differs needs its own install.
-pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
+/// Whether the built-in extractor `id`, given `inputs`, runs no tool, so it borrows nothing installed: it reads files
+/// alone ([`reads_files_only`]), or it is one of [`CHECKOUT_ONLY_WITH_TRUST`] and these inputs need no trust. Those
+/// still read the revision on disk, where a Git-ignored file or a declared build output is, so the runner prepares a
+/// workspace for them as for any checkout.
+pub fn runs_no_tool(id: &str, inputs: &Value) -> bool {
+    reads_files_only(id, inputs)
+        || CHECKOUT_ONLY_WITH_TRUST.contains(&id) && find(id).is_some_and(|extractor| !(extractor.requires_trust)(inputs))
+}
+
+/// Built-ins that run a tool only with inputs that need trust (NuGet's `dotnet restore`): with inputs that need none
+/// (its `assetsPaths`), they read the revision's files on disk and run nothing.
+const CHECKOUT_ONLY_WITH_TRUST: &[&str] = &["nuget-dependencies"];
+
+/// The revision a run reads, for a policy that depends on what it holds.
+pub trait RevisionFiles {
+    /// Its files under the project, relative to it.
+    fn files(&self) -> Vec<String>;
+    /// The text of each of `paths`, relative to the project, in order; `None` for one that can't be read.
+    fn read(&self, paths: &[String]) -> Vec<Option<String>>;
+}
+
+/// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node packages, so a revision whose
+/// JavaScript lockfile differs needs its own install: the built-ins whose Node helper loads the checkout's installed
+/// packages (`LOADS_INSTALLED_PACKAGES`), which it refuses without `--trust`, and `prisma-schema`, which reads a Prisma
+/// 5–7 schema with the schema engine of the project's installed `prisma`. `prisma-schema` isn't among the former: it
+/// loads only that engine, WebAssembly in V8's sandbox with no imports beyond building errors, never the repository's
+/// JavaScript, so it needs no `--trust`. It reads a snapshot in Rust, and Prisma 8 schemas from their committed
+/// contract, with no packages; `revision` says which schemas it reads, and without it any may need them.
+pub fn reads_node_packages(id: &str, inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
+    projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.contains(&id)
+        || (id == projections_extractor_prisma_schema::ID && loads_installed_prisma(inputs, revision))
+}
+
+/// Whether `prisma-schema`, with `inputs`, may load the project's installed Prisma on `revision` (on any, without it).
+fn loads_installed_prisma(inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
+    match revision {
+        Some(revision) => {
+            projections_extractor_prisma_schema::loads_installed_prisma(inputs, &revision.files(), &|paths| revision.read(paths))
+        }
+        None => projections_extractor_prisma_schema::reads_with_node(inputs),
+    }
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -425,6 +470,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    // The project's own Prisma, which reads a Prisma 5–7 schema.
+    ("prisma-schema", Packages::Of(&[Ecosystem::JavaScript])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
     // An indexer for any language, which may read that language's installed packages.
     ("scip-file-references", Packages::Any),
@@ -436,9 +483,13 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
 ];
 
-/// Whose installed packages a run of the built-in extractor `id` may read: [`PACKAGES`]'s entry, none for one that
-/// reads only files, and any for an ID no built-in has.
-pub fn packages(id: &str) -> Packages {
+/// Whose installed packages a run of the built-in extractor `id` with `inputs` on `revision` may read: [`PACKAGES`]'s
+/// entry, none for one that reads only files (`prisma-schema` with a snapshot, or on a revision whose schemas are all
+/// Prisma 8, among them), and any for an ID no built-in has.
+pub fn packages(id: &str, inputs: &Value, revision: Option<&dyn RevisionFiles>) -> Packages {
+    if id == projections_extractor_prisma_schema::ID && !loads_installed_prisma(inputs, revision) {
+        return Packages::Of(&[]);
+    }
     match PACKAGES.iter().find(|(listed, _)| *listed == id) {
         Some((_, packages)) => *packages,
         None if find(id).is_some() => Packages::Of(&[]),
@@ -446,46 +497,18 @@ pub fn packages(id: &str) -> Packages {
     }
 }
 
-/// The built-ins whose runtime can't read the revision's files on disk without following a link on these operating
-/// systems (`linux`, `macos`, `windows`, as `extractor.linkFree` names them): on those, wherever the revision is on disk,
-/// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
-/// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
-/// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`). One in TypeScript reads
-/// one on Windows, where Node can't open a file relative to its folder, so a junction swapped in during a read couldn't
-/// otherwise be ruled out. A built-in in Elixir reads one on every operating system, since Erlang can't open a file
-/// without following a link at some component of its path (`packages/extractors/sdk-elixir/README.md`). One in Java
-/// reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
-/// machine's Java may be 17 to 21. Each entry also says, given the definition's inputs, whether its runtime reads the
-/// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
-const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
-    ("nestjs-routes", &["windows"], always),
-    (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"], always),
-    (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
-    ("php-public-api", &["macos", "windows"], always),
-    ("laravel-schema", &["macos", "windows"], always),
-    ("laravel-routes", &["macos", "windows"], always),
-    (
-        projections_extractor_jpa_schema::ID,
-        &["macos", "windows"],
-        projections_extractor_jpa_schema::runs_program,
-    ),
-];
+/// The built-ins that build their program with a runtime on the machine, and the variables that say where that
+/// runtime's own parts are, which the runner passes to them from its own environment without a grant: Swift's Windows
+/// installer sets `SDKROOT`, without which the machine's Swift can't find its SDK.
+const MACHINE_VARIABLES: &[(&str, &[&str])] = &[("swift-public-api", &[projections_extractor_swift_runtime::SDK_ROOT])];
 
-/// For a built-in whose runtime reads the revision whatever its inputs.
-fn always(_inputs: &Value) -> bool {
-    true
-}
-
-/// Whether a built-in's runtime reads the revision's files, given its inputs.
-type ReadsWithRuntime = fn(&Value) -> bool;
-
-/// The operating systems on which the built-in extractor `id`, with `inputs`, reads the revision's files from a copy
-/// with no links in it ([`LINK_FREE`]'s entry, when its runtime reads them with these inputs); none for any other.
-pub fn link_free(id: &str, inputs: &Value) -> &'static [&'static str] {
-    LINK_FREE
+/// The variables of the machine's runtime the built-in extractor `id` receives from the runner's environment
+/// ([`MACHINE_VARIABLES`]' entry); none for any other.
+pub fn machine_variables(id: &str) -> &'static [&'static str] {
+    MACHINE_VARIABLES
         .iter()
-        .find(|(listed, _, reads)| *listed == id && reads(inputs))
-        .map_or(&[], |(_, systems, _)| systems)
+        .find(|(listed, _)| *listed == id)
+        .map_or(&[], |(_, names)| names)
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
@@ -500,8 +523,10 @@ pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk
 }
 
 /// The scope a built-in extractor's inputs imply: the files it reads when its
-/// inputs name them (a workflow, schema files or folders, restored assets), or
-/// `None` when it reads the whole revision.
+/// inputs name them (a workflow, schema files or folders, restored assets), the
+/// projection with the directories of the projects outside it that a NuGet
+/// restore names (`../Shared/Shared.csproj`), or `None` when it reads the whole
+/// revision.
 pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     let paths = |value: &Value| -> Option<Vec<String>> {
         let paths: Vec<String> = match value {
@@ -532,6 +557,37 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
         "drizzle-schema" => inputs.get("out").and_then(paths),
         _ => None,
     }
+}
+
+/// Whether the built-in extractor `id`'s `inputs` name a file outside the projection it examines, so by default it
+/// reads the whole revision rather than the projection's directory: a NuGet restore of a project with a path that, with
+/// `.` and each `name/..` folded away (`sub/../../Shared/Shared.csproj` is `../Shared/Shared.csproj`), still starts with
+/// `..`. Restoring it can read shared build files anywhere above it, such as a `Directory.Packages.props`.
+pub fn reads_beyond_project(id: &str, inputs: &Value) -> bool {
+    id == "nuget-dependencies"
+        && inputs["assetsPaths"].is_null()
+        && inputs["projects"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .any(|project| folded(project) == ".." || folded(project).starts_with("../"))
+}
+
+/// `path` with `.` and each `name/..` folded away, keeping the `..` that leave where it starts. Its parts are split at
+/// the platform's separators, as the SDK resolves a project path: a `\\` is one on Windows only.
+fn folded(path: &str) -> String {
+    let mut parts: Vec<&str> = Vec::new();
+    for part in path.split(std::path::is_separator) {
+        match part {
+            "" | "." => {}
+            ".." if parts.last().is_some_and(|last| *last != "..") => {
+                parts.pop();
+            }
+            part => parts.push(part),
+        }
+    }
+    parts.join("/")
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no
@@ -648,67 +704,6 @@ pub fn collect(id: &str, cx: &Context) -> Result<Value> {
     (extractor.collect)(cx).with_context(|| format!("Extractor {id}"))
 }
 
-/// A built-in extractor that offers Starlark scripts (experimental, decision 0100): the module a script loads, and how
-/// it runs one.
-struct Scripted {
-    id: &'static str,
-    module: &'static str,
-    collect: fn(&Context, &Script) -> Result<Value>,
-}
-
-/// The built-in extractors that offer scripts.
-const SCRIPTED: &[Scripted] = &[
-    Scripted {
-        id: projections_extractor_openapi_spec::ID,
-        module: projections_extractor_openapi_spec::SCRIPT_MODULE,
-        collect: projections_extractor_openapi_spec::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_kubernetes_resources::ID,
-        module: projections_extractor_kubernetes_resources::SCRIPT_MODULE,
-        collect: projections_extractor_kubernetes_resources::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_sql_schema::ID,
-        module: projections_extractor_sql_schema::SCRIPT_MODULE,
-        collect: projections_extractor_sql_schema::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_graphql_schema::ID,
-        module: projections_extractor_graphql_schema::SCRIPT_MODULE,
-        collect: projections_extractor_graphql_schema::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_terraform_modules::ID,
-        module: projections_extractor_terraform_modules::SCRIPT_MODULE,
-        collect: projections_extractor_terraform_modules::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_github_actions_jobs::ID,
-        module: projections_extractor_github_actions_jobs::SCRIPT_MODULE,
-        collect: projections_extractor_github_actions_jobs::collect_script,
-    },
-];
-
-/// The IDs of the built-in extractors that offer scripts.
-pub fn scripted() -> impl Iterator<Item = &'static str> {
-    SCRIPTED.iter().map(|scripted| scripted.id)
-}
-
-/// The module a script for the built-in extractor `id` loads, when it offers scripts.
-pub fn script_module(id: &str) -> Option<&'static str> {
-    SCRIPTED.iter().find(|scripted| scripted.id == id).map(|scripted| scripted.module)
-}
-
-/// Runs the built-in extractor `id` with the pipeline `script` composes for it.
-pub fn collect_script(id: &str, cx: &Context, script: &Script) -> Result<Value> {
-    let scripted = SCRIPTED
-        .iter()
-        .find(|scripted| scripted.id == id)
-        .with_context(|| format!("The built-in extractor {id} doesn't offer scripts"))?;
-    (scripted.collect)(cx, script).with_context(|| format!("Extractor {id}"))
-}
-
 /// Whether `id` names a built-in extractor.
 pub fn exists(id: &str) -> bool {
     find(id).is_some()
@@ -719,7 +714,11 @@ pub fn renderer(id: &str) -> Option<&'static str> {
     find(id).map(|extractor| (extractor.descriptor)().renderer)
 }
 
+mod link_free;
 mod tools;
+#[cfg(test)]
+use link_free::LINK_FREE;
+pub use link_free::link_free;
 #[cfg(test)]
 use tools::TOOLS;
 pub use tools::{network, programs};

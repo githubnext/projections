@@ -92,7 +92,7 @@ fn the_copy_holds_the_listed_regular_files_and_nothing_else() {
 fn a_cancelled_run_stops_copying() {
     let root = tempfile::tempdir().unwrap();
     fs::write(root.path().join("a.txt"), "a").unwrap();
-    let cancelled = || anyhow::bail!("Cancelled");
+    let cancelled = || anyhow::bail!("Canceled");
     assert!(copy(root.path(), paths(&["a.txt"]), false, &cancelled).is_err());
 }
 

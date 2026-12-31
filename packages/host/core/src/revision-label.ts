@@ -68,7 +68,7 @@ export function readRevisionLabel(label: string): RevisionLabelParts & {subject?
  *
  * @deprecated Give a choice its parts as data instead (`ExtractionChoice.revision`, a `RevisionFacts`) and the views
  * `beforeRevision` and `afterRevision`: pane chips and the pair picker read the facts, and `revisionLabelText` words
- * them in the viewer's language. Kept for labels that come without facts.
+ * them in the viewer's language. Kept for labels that come without facts (deprecations: host-revision-label-parsing).
  */
 export function parseRevisionLabel(label: string): RevisionLabelParts & {subject?: string | undefined} {
   return readRevisionLabel(label)
@@ -78,7 +78,7 @@ export function parseRevisionLabel(label: string): RevisionLabelParts & {subject
  * A revision label's name alone (`main`), for compact pickers and chips.
  *
  * @deprecated Read the name from the choice's facts (`ExtractionChoice.revision`, `revisionName`) instead: the pair
- * picker and pane chips do. Kept for labels that come without facts.
+ * picker and pane chips do. Kept for labels that come without facts (deprecations: host-revision-label-parsing).
  */
 export const revisionLabelName = (label: string): string => readRevisionLabel(label).name
 

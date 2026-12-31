@@ -139,3 +139,15 @@ deprecations:
     locations:
       - packages/extractors/prisma-schema
       - .built-ins/extractors/prisma-schema.yaml
+
+  - id: host-revision-label-parsing
+    kind: api
+    what: The host's `parseRevisionLabel` and `revisionLabelName`, and VS Code UI's `shortRevisionLabel`, which read a revision label's parts back from its text.
+    replacement: "A choice's parts as data, `ExtractionChoice.revision` (a `RevisionFacts`), and the views' `beforeRevision` and `afterRevision`; `revisionName` for a revision's name."
+    deprecated: 0.16.0
+    remove: 0.17.0
+    issue: 1903
+    locations:
+      - {path: packages/host/core/src/revision-label.ts, contains: 'export function parseRevisionLabel('}
+      - {path: packages/host/core/src/revision-label.ts, contains: 'export const revisionLabelName'}
+      - {path: packages/host/vscode-ui/src/pickers.tsx, contains: 'export const shortRevisionLabel'}

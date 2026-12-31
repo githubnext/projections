@@ -15,7 +15,7 @@ export type PairForm = 'full' | 'short' | 'merged'
  * A revision label's name alone (`revisionLabelName`), for compact pickers.
  *
  * @deprecated Read the name from the choice's facts (`ExtractionChoice.revision`, `revisionName`) instead, as the pair
- * picker does. Kept for labels that come without facts.
+ * picker does. Kept for labels that come without facts (deprecations: host-revision-label-parsing).
  */
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated reading, kept under its own name
 export const shortRevisionLabel = revisionLabelName

@@ -597,21 +597,24 @@ the renderer:
   its still and change list, as it does when scripts don't run. The renderer
   checks gain a constrained profile (no Worker, no WebAssembly, `srcdoc`) so
   `check` says so before CI does.
-- **16 MiB.** The runtimes and build are gzipped and base64'd as the page's
-  other parts are. The [size spike](#size-spike-pull-request-artifact-pages)
-  below put real custom bundles into real pages: with one, a page is 8.0 to 9.8
-  MB, about half the limit, because it carries every built-in renderer too. The
-  encoded page's size is what decides: if a page would exceed the limit with the
-  renderer, compare writes it with the built-in renderer, rather than skipping
-  the projection, and the page says so in its info banner, since the reader is
-  looking at a degraded result. The banner names the renderer and gives its size
-  against the limit, and says what to do, for example: "The custom renderer
-  Service map (5.2 MiB) would make this page 17.1 MiB, over GitHub's 16 MiB
-  limit for an artifact. Keep the renderer's build under 4 MiB, or view this
-  comparison locally with projections compare --trust. Showing the built-in
-  Graph renderer instead." The comment's images say the same in one line.
-  Nothing else about the renderer goes in the banner: a page drawn with the
-  custom renderer as expected shows only its usual label.
+- **16 MiB.** (GitHub lowered its limit to 1 MiB on December 30, 2026; the CLI's
+  fallback below still measures against 16 MiB, and the artifact command leaves
+  out any page over 1 MiB.) The runtimes and build are gzipped and base64'd as
+  the page's other parts are. The
+  [size spike](#size-spike-pull-request-artifact-pages) below put real custom
+  bundles into real pages: with one, a page is 8.0 to 9.8 MB, about half the
+  limit, because it carries every built-in renderer too. The encoded page's size
+  is what decides: if a page would exceed the limit with the renderer, compare
+  writes it with the built-in renderer, rather than skipping the projection, and
+  the page says so in its info banner, since the reader is looking at a degraded
+  result. The banner names the renderer and gives its size against the limit,
+  and says what to do, for example: "The custom renderer Service map (5.2 MiB)
+  would make this page 17.1 MiB, over GitHub's 16 MiB limit for an artifact.
+  Keep the renderer's build under 4 MiB, or view this comparison locally with
+  projections compare --trust. Showing the built-in Graph renderer instead." The
+  comment's images say the same in one line. Nothing else about the renderer
+  goes in the banner: a page drawn with the custom renderer as expected shows
+  only its usual label.
 - **Embedded as `srcdoc`.** The `--html` page loads a custom renderer from a
   `blob:` URL (`mountExport`, `packages/host/inspector/src/export/page.ts`),
   which GitHub's preview blocks, so on a `--pr-artifact` page the custom
@@ -693,7 +696,7 @@ measured when compare writes it.
 | A renderer's build (its module and CSS, raw) | 4 MiB                                 | 5 times the largest real custom bundle and 1.5 times the largest built-in renderer                                                                                |
 | Each shared runtime (raw)                    | 2 MiB                                 | A whole SDK-only renderer is 0.27 MB and a React kit renderer 0.84 MB, runtime included. It's Projections' own code, so the limit guards against a broken release |
 | A self-contained document (raw)              | 8 MiB                                 | Room for a bundle with its own framework and assets; at the sampled ratios about 4 MB packed, though only the page check is authoritative                         |
-| A pull request artifact page                 | GitHub's 16 MiB, unchanged            | Compare measures the encoded page with the custom renderer; over the limit, it draws with the built-in renderer and says so in the banner                         |
+| A pull request artifact page                 | 16 MiB; GitHub's is now 1 MiB         | Compare measures the encoded page with the custom renderer; over the limit, it draws with the built-in renderer and says so in the banner                         |
 | An artifact (`writer` profile)               | The existing `files` and `totalBytes` | Each distinct build, runtime and self-contained document counts once                                                                                              |
 
 These are the package's constants, with a comment each, when they're built.

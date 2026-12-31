@@ -2299,6 +2299,7 @@ name = "projections-extractor-cargo-dependencies"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-cargo-packages",
  "projections-extractor-sdk",
  "serde_json",
@@ -2309,9 +2310,12 @@ dependencies = [
 name = "projections-extractor-cargo-packages"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2384,6 +2388,7 @@ dependencies = [
  "projections-extractor-terraform-modules",
  "projections-extractor-tetragon-policies",
  "projections-extractor-typescript-public-api",
+ "projections-extractor-typescript-support",
  "projections-extractor-workspace-dependencies",
  "projections-extractor-xcode-modules",
  "serde_json",
@@ -2626,6 +2631,7 @@ name = "projections-extractor-go-dependencies"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-go-modules",
  "projections-extractor-sdk",
  "serde_json",
@@ -2636,9 +2642,12 @@ dependencies = [
 name = "projections-extractor-go-modules"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -3029,18 +3038,23 @@ version = "0.15.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-engine",
  "projections-extractor-python-packages",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
 name = "projections-extractor-python-packages"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde_json",
+ "starlark",
  "tempfile",
  "toml",
 ]
@@ -3071,20 +3085,8 @@ version = "0.15.0"
 dependencies = [
  "anyhow",
  "projections-engine",
- "projections-extractor-rails-routing",
- "projections-extractor-sdk",
- "serde_json",
- "tempfile",
-]
-
-[[package]]
-name = "projections-extractor-rails-routing"
-version = "0.15.0"
-dependencies = [
- "anyhow",
  "projections-extractor-ruby-support",
  "projections-extractor-sdk",
- "regex",
  "serde_json",
  "tempfile",
 ]

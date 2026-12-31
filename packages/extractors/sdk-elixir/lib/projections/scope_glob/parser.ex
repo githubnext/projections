@@ -1,7 +1,10 @@
 defmodule Projections.ScopeGlob.Parser do
   @moduledoc false
   # A scope glob's tokens, as globset parses it: `{:literal, character}`, `:any`, `:zero_or_more`, `{:class, negated,
-  # ranges}`, `{:alternates, branches}` and the three recursive kinds; `:unparsed` for a glob globset doesn't compile.
+  # ranges}`, `{:alternates, branches, written}` (what the runner's matcher writes for them, as Nesting notes it) and the
+  # three recursive kinds; `:unparsed` for a glob globset doesn't compile.
+
+  alias Projections.ScopeGlob.Nesting
 
   # The deepest that alternatives which write something may nest: the runner's matcher writes each as two nested levels
   # of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
@@ -31,7 +34,9 @@ defmodule Projections.ScopeGlob.Parser do
 
   defp parse_loop({nil, state}) do
     if length(state.branches) > 1, do: throw(:unparsed)
-    state.branches |> hd() |> Enum.reverse()
+    tokens = state.branches |> hd() |> Enum.reverse()
+    if Nesting.too_deep?(tokens), do: throw(:unparsed)
+    tokens
   end
 
   defp parse_loop({character, state}) do
@@ -66,7 +71,8 @@ defmodule Projections.ScopeGlob.Parser do
               count = length(state.branches) - start
               {branches, rest} = Enum.split(state.branches, count)
               branches = branches |> Enum.reverse() |> Enum.map(&Enum.reverse/1)
-              push(%{state | branches: rest, alternates: alternates}, {:alternates, branches})
+              token = {:alternates, branches, Nesting.alternates(branches)}
+              push(%{state | branches: rest, alternates: alternates}, token)
           end
 
         "," when state.alternates != [] ->

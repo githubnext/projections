@@ -270,9 +270,29 @@ fn nested_alternatives(name: &'static str, open: &str, depth: usize) -> Entry {
     }
 }
 
+/// `innermost` inside `depth` groups that each open with `open` and close with `close`, within
+/// [`projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH`], whose regular expression nests as deep as globset's
+/// regex parser takes or past it: a sequence, class or star inside alternatives nests a level more than the group does,
+/// and a character past ASCII is a sequence of its bytes. Past the limit the matcher doesn't compile the glob, so it
+/// names only the path it is.
+fn nested_expression(name: &'static str, (open, innermost, close): (&str, &str, &str), depth: usize, anchors: &[&'static str]) -> Entry {
+    let glob: &'static str = format!("{}{innermost}{}", open.repeat(depth), close.repeat(depth)).leak();
+    Entry {
+        name,
+        project: "",
+        declared: vec![glob].leak(),
+        scope: None,
+        anchors: [&[glob], anchors].concat().leak(),
+    }
+}
+
 /// The fixture as [`CORPUS`] and the matcher give it, one case a line.
 fn fixture() -> String {
     let deepest = projections_extractor_sdk::runner_globs::MAX_ALTERNATES_DEPTH;
+    // `{a{a…x,b}…,b}`: each group's first branch is a sequence, three levels a group, so 83 compile and 84 don't.
+    let sequences = ("{a", "x", ",b}");
+    // `{a,{a,…[!a]*}}`: the innermost branch is a class then a star, so 123 groups compile and 124 don't.
+    let class_and_star = ("{a,", "[!a]*", "}");
     let generated = [
         deeply_nested(),
         nested_alternatives("alternatives-nested-as-deep-as-they-compile", "{a,", deepest),
@@ -282,6 +302,43 @@ fn fixture() -> String {
             "groups-with-an-empty-branch-nested-too-deep-name-only-themselves",
             "{,",
             deepest + 1,
+        ),
+        nested_expression(
+            "sequences-in-groups-nested-as-deep-as-they-compile",
+            sequences,
+            83,
+            &["b", "ab", "c"],
+        ),
+        nested_expression(
+            "sequences-in-groups-nested-too-deep-name-only-themselves",
+            sequences,
+            84,
+            &["b", "ab", "c"],
+        ),
+        nested_expression(
+            "a-class-and-a-star-in-groups-nested-as-deep-as-they-compile",
+            class_and_star,
+            123,
+            &["a", "b", "a/b"],
+        ),
+        nested_expression(
+            "a-class-and-a-star-in-groups-nested-too-deep-name-only-themselves",
+            class_and_star,
+            124,
+            &["a", "b", "a/b"],
+        ),
+        // A class of one byte nests a level; one of a character past ASCII is a class of its bytes, which nests two.
+        nested_expression(
+            "a-class-of-a-byte-in-groups-nested-as-deep-as-they-compile",
+            ("{a,", "[b]", "}"),
+            deepest,
+            &["a", "b", "c"],
+        ),
+        nested_expression(
+            "a-class-of-a-wide-character-in-groups-nested-too-deep-names-only-itself",
+            ("{a,", "[é]", "}"),
+            deepest,
+            &["a", "é", "c"],
         ),
     ];
     let lines: Vec<String> = CORPUS

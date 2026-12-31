@@ -1,5 +1,6 @@
 import {Type} from 'typebox'
 import {define} from './support.js'
+import {type StructuredMessage, wordsSchema} from './words.js'
 
 /** A structural rules test file (`.github/projections/<id>/rules.test.yaml`, format `projections.rule-tests`). */
 export interface RuleTests {
@@ -78,6 +79,7 @@ export interface VerificationViolation {
   value?: unknown
   members?: string[]
   message: string
+  words?: StructuredMessage[]
   evidence: {entities: string[]; relationships: string[]}
   location?: {path: string; line?: number}
   exception?: string
@@ -319,6 +321,7 @@ export const VerificationSchema = define(
           value: {},
           members: {type: 'array', items: text},
           message: text,
+          words: wordsSchema,
           evidence: {
             type: 'object',
             additionalProperties: false,

@@ -65,3 +65,37 @@ test("a rule's outcome agrees with its enforcement: exceptions that fail it are 
   assert.equal(ruleOutcome({...clean, staleExceptions: ['/rules/0/exceptions/0', '/rules/0/exceptions/1']}), '2 stale exceptions')
   assert.equal(ruleOutcome(fixtures.inconclusive.results[3]), 'inconclusive')
 })
+
+test("a generated violation's words are its catalog's message and arguments; a rule's own message has none", () => {
+  const results = fixtures.exceptions.results
+  const byRule = rule => results.find(result => result.rule === rule).violations
+  const [first] = byRule('ui-never-uses-db')
+  assert.deepEqual(first.words, [
+    {
+      id: 'rules.relation-forbidden',
+      args: {
+        source: 'ui-admin',
+        target: 'db',
+        kind: 'depends',
+        kinds: ['depends'],
+        rule: 'ui-never-uses-db',
+        description: 'The UI reaches the database only through the API.',
+      },
+    },
+  ])
+  assert.ok(byRule('owned').every(violation => violation.words === undefined))
+  const document = structuredClone(fixtures.exceptions)
+  const violation = document.results[0].violations[0]
+  for (const words of [
+    [],
+    [{id: 'relation-forbidden', args: {}}],
+    [{id: 'rules.Relation', args: {}}],
+    [{id: 'rules.cycle', args: {members: [['a']]}}],
+    [{id: 'rules.cycle', args: {members: {a: 1}}}],
+    [{id: 'rules.cycle'}],
+    Array.from({length: 5}, () => ({id: 'rules.cycle', args: {}})),
+  ]) {
+    violation.words = words
+    assert.equal(validate(document), false, JSON.stringify(words))
+  }
+})

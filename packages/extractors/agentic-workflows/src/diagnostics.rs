@@ -73,10 +73,10 @@ pub fn diagnostics(front: &Map<String, Value>, imported: &[Import], deprecated: 
             ));
         }
         for (field, value) in unknown {
-            result
-                .fields
-                .push(via.map_or_else(|| field.clone(), |via| format!("{via}: {field}")));
-            let mut entry = json!({"field": field, "value": value});
+            // The key is literal; prefixed with the import's already-marked path, the whole name is marked by it.
+            let name = via.map_or_else(|| literal(&field), |via| format!("{via}: {field}"));
+            result.fields.push(name);
+            let mut entry = json!({"field": literal(&field), "value": value});
             if let Some(via) = via {
                 entry["via"] = json!(via);
             }
@@ -99,6 +99,14 @@ pub fn diagnostics(front: &Map<String, Value>, imported: &[Import], deprecated: 
         }
     }
     result
+}
+
+/// A YAML key as literal text, in the marked form a stage reads.
+fn literal(field: &str) -> String {
+    match crate::lock::literal(json!(field)) {
+        Value::String(marked) => marked,
+        _ => field.to_owned(),
+    }
 }
 
 fn text(value: &Value) -> &str {

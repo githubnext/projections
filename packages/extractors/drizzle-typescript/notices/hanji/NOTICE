@@ -1,0 +1,5 @@
+hanji 0.0.8 declares the ISC license in its package.json ("license": "ISC").
+Neither its npm package nor its repository (https://github.com/drizzle-team/hanji,
+at 16bde52, the 0.0.8 commit) has a license file, so no license text or
+copyright line is reproduced here. drizzle-kit 1.0.0-rc.6's published files
+include its code.

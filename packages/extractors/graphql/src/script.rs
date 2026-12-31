@@ -346,6 +346,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if taken(host.api, &id) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(drawn) = projections_extractor_starlark::claimed(&fields, built_in_id) {
+            bail!(
+                "{drawn:?} is an ID {} gives what it draws, in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
+                "graphql-schema"
+            );
         }
         let mut all = match fields.remove("evidence") {
             Some(Json::Array(items)) => items,
@@ -419,4 +424,10 @@ fn context_methods(builder: &mut MethodsBuilder) {
 fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
     let runtime = host(eval)?.runtime;
     Ok(runtime.evidence(eval))
+}
+
+/// Whether `id` is one `graphql-schema` gives what it draws, in any revision: the schema's, a type's (and its members',
+/// `type:User.id`) and a directive's.
+fn built_in_id(id: &str) -> bool {
+    id == crate::declarations::SCHEMA_ID || id.starts_with("type:") || id.starts_with("directive:")
 }

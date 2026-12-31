@@ -43,6 +43,12 @@ public final class OptionsTest {
     }
 
     @Test
+    void whichRoutesToKeepAndTheLaunchAreNeeded() {
+        assertThrows(NullPointerException.class, () -> new SpringRoutesOptions(null, null, LaunchOptions.defaults()));
+        assertThrows(NullPointerException.class, () -> new SpringRoutesOptions(null, Include.ALL, null));
+    }
+
+    @Test
     void anInvalidInputFailsSayingWhichAndHow() {
         String include = "inputs.include isn't a selection of routes: set it to application or all."
                 + " First: inputs.include must be application or all";

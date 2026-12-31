@@ -41,7 +41,11 @@ closes the application.
 Starting the application runs the repository's code, so the run must be trusted.
 An application without a Spring MVC handler mapping, such as a reactive one,
 fails, saying so. One that needs a service that isn't running, such as its
-database, fails with the inputs to set.
+database, fails with the inputs to set. The launch also keeps Hibernate from
+creating tables, so an application that reads one from its in-memory database
+while it starts fails too, until `inputs.properties` sets
+`spring.jpa.properties.jakarta.persistence.schema-generation.database.action` to
+`create`.
 
 ## What it draws
 
@@ -76,7 +80,9 @@ empty or null when the mapping has none.
 
 The evidence is the source file and the first line of the handler that has code,
 as the class file gives them. A file is named only when exactly one of the
-revision's can be the one that declares the class.
+revision's can be the one that declares the class. Only the files of the
+definition's own project are looked at, so an `inputs.project` outside it, such
+as `../app`, gives routes without a place.
 
 `metadata.limitations` says what isn't read: what no controller's method handles
 (functional routes, view controllers, static resources and other servlets),
@@ -120,6 +126,7 @@ draw, and the `extraction()` drawn so far.
 Each stage has a factory on `SpringRoutes` that makes it: `select(include)`,
 `routes()` and `metadata(include)`. `SpringRoutes.defaults(options)` is the
 built-in, built from them; no stage reads the inputs while it runs.
+`SpringRoutes.defaults()` is the built-in for a definition without inputs.
 
 The SDK's `Pipeline` has `before`, `after`, `replace` and `without`; naming a
 stage the composition lacks, or two stages with one name, fails as it's

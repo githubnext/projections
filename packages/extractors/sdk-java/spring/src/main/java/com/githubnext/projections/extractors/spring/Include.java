@@ -1,10 +1,10 @@
 package com.githubnext.projections.extractors.spring;
 
-/** Which beans the extraction keeps ({@code inputs.include}). */
+/** Which beans or routes the extraction keeps ({@code inputs.include}). */
 public enum Include {
-    /** Beans defined in the application's packages, plus the beans they inject. */
+    /** Those defined in the application's packages, and for {@code spring-di} the beans they inject. */
     APPLICATION("application"),
-    /** Every bean, including Spring's infrastructure. */
+    /** Every one, including Spring's infrastructure. */
     ALL("all");
 
     private final String value;

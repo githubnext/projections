@@ -3,8 +3,12 @@ package com.githubnext.projections.extractors.springroutes;
 import static com.githubnext.projections.extractor.TestRunner.assertEqual;
 import static com.githubnext.projections.extractor.TestRunner.assertTrue;
 
+import com.githubnext.projections.extractor.Stage;
 import com.githubnext.projections.extractor.TestRunner.Test;
 import com.githubnext.projections.extractor.json.Json;
+import com.githubnext.projections.extractor.json.JsonArray;
+import com.githubnext.projections.extractor.json.JsonObject;
+import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.schema.Entity;
 import com.githubnext.projections.extractor.schema.Extraction;
 import com.githubnext.projections.extractors.spring.Include;
@@ -112,5 +116,17 @@ public final class SpringRoutesTest {
         Extraction all = drawn(Include.ALL);
         assertEqual("all", all.metadata().string("include"));
         assertTrue(!all.metadata().array("limitations").toString().contains("inputs.include"), "nothing is left out");
+    }
+
+    @Test
+    void theMetadataKeepsWhatAnEarlierStagePutThere() {
+        String limitation = "The gateway's own routes aren't read.";
+        Stage<RouteTable> gateway = new Stage<>("gateway", table -> table.extraction().metadata(new JsonObject()
+                .with("gateway", "shop").with("limitations", JsonArray.ofStrings(List.of(limitation)))));
+        JsonObject metadata = SpringRoutes.compose(List.of(), SpringRoutes.defaults()
+                .after(SpringRoutes.STAGE_ROUTES, gateway)).metadata();
+        assertEqual("shop", metadata.string("gateway"));
+        assertEqual("application", metadata.string("include"));
+        assertTrue(metadata.array("limitations").contains(JsonString.of(limitation)), metadata.toString());
     }
 }

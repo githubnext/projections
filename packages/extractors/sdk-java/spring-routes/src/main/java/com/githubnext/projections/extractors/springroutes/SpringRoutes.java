@@ -84,7 +84,7 @@ public final class SpringRoutes {
     }
 
     /**
-     * The stage {@link #STAGE_METADATA}.
+     * The stage {@link #STAGE_METADATA}. What an earlier stage put in the metadata stays, its limitations after these.
      *
      * @param include which routes were kept ({@link SpringRoutesOptions#include})
      * @return the stage
@@ -95,8 +95,12 @@ public final class SpringRoutes {
             if (include == Include.APPLICATION) {
                 limitations.add(JsonString.of(APPLICATION));
             }
-            table.extraction().metadata(
-                    new JsonObject().with("include", include.value()).with("limitations", limitations));
+            Extraction extraction = table.extraction();
+            JsonObject metadata = extraction.metadata() == null ? new JsonObject() : extraction.metadata();
+            if (metadata.get("limitations") instanceof JsonArray earlier) {
+                earlier.forEach(limitations::add);
+            }
+            extraction.metadata(metadata.with("include", include.value()).with("limitations", limitations));
         });
     }
 
@@ -108,6 +112,15 @@ public final class SpringRoutes {
      */
     public static Pipeline<RouteTable> defaults(SpringRoutesOptions options) {
         return new Pipeline<>(List.of(select(options.include()), routes(), metadata(options.include())));
+    }
+
+    /**
+     * The built-in for a definition without inputs ({@link SpringRoutesOptions#defaults()}).
+     *
+     * @return the composition
+     */
+    public static Pipeline<RouteTable> defaults() {
+        return defaults(SpringRoutesOptions.defaults());
     }
 
     /**

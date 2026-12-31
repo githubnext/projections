@@ -9,6 +9,7 @@ import com.githubnext.projections.extractor.json.JsonString;
 import com.githubnext.projections.extractor.json.JsonValue;
 import com.githubnext.projections.extractors.spring.Include;
 import com.githubnext.projections.extractors.spring.LaunchOptions;
+import java.util.Objects;
 
 /**
  * The definition's inputs. Only this class reads them.
@@ -24,6 +25,18 @@ public record SpringRoutesOptions(String snapshot, Include include, LaunchOption
     private static final String SNAPSHOT =
             "inputs.snapshot isn't a file: set it to the path of a saved extraction, relative to the project";
     private static final String INCLUDE = "inputs.include isn't a selection of routes: set it to application or all";
+
+    /**
+     * The options as given.
+     *
+     * @param snapshot {@code inputs.snapshot}, or null
+     * @param include {@code inputs.include}
+     * @param launch the launch's inputs
+     */
+    public SpringRoutesOptions {
+        Objects.requireNonNull(include, "include");
+        Objects.requireNonNull(launch, "launch");
+    }
 
     /**
      * The options of a definition without inputs.

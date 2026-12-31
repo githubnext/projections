@@ -224,10 +224,11 @@ checkout, because materialized revisions omit ignored files such as
 toolchain on `PATH` does. For `typescript-public-api` this includes the types of
 installed dependencies, while workspace packages linked there are read from the
 examined revision; `nestjs-di` loads the application's packages from there too.
-The project's own dependencies (its NuGet packages, Go modules) remain the
-project's. .NET restores follow the repository's NuGet configuration and
-otherwise reuse your NuGet global packages folder; grant a prepared cache
-through `execution.environment` to extract offline.
+Loading a package installed in the repository runs repository code, so these
+three need `--trust`. The project's own dependencies (its NuGet packages, Go
+modules) remain the project's. .NET restores follow the repository's NuGet
+configuration and otherwise reuse your NuGet global packages folder; grant a
+prepared cache through `execution.environment` to extract offline.
 
 Extractors are **not** network or filesystem sandboxed. Built-in and custom
 extractors, the ecosystem tools they run and the repository code those tools

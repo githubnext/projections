@@ -20,6 +20,7 @@ pub use child_path::{
 };
 pub use links::links_into;
 pub use repository::{repository_directories, repository_directories_from};
+pub use roots::Held;
 use roots::{Roots, roots};
 pub use worktrees::checkouts;
 

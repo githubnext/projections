@@ -1200,13 +1200,14 @@ by that name runs it (`projections doctor` lists them: `links_into`).
 ### `programs::links_into`
 
 ```rust
-pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf)>
+pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf, Held)>
 ```
 
 Each link in a directory of the search path `path` that a program started without trust may search
-(`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, with the
-target: as it resolves (for one that doesn't, as far as the path it names resolves, its links and `..`, the rest as
-named), or else as the link names it. A link to a directory isn't one, as it runs nothing; nor is one that names
+(`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, or can't
+be shown to be outside them, with the target and which (`Held`): as it resolves (for one that doesn't, as far as
+the path it names resolves, its links and `..`, the rest as named), or else as the link names it, one shown to be
+inside first. A link to a directory isn't one, as it runs nothing; nor is one that names
 nothing to read, such as a Windows app execution alias, nor a file that isn't a link, which no search path lookup
 can tell from any other installed program.
 
@@ -2254,10 +2255,11 @@ programs that program runs by name, each found by the same rules (`confine`).
 | `GIT_NEEDED` | `pub const GIT_NEEDED: &str = "Could not start git, which reading the revision needs: there is no git on PATH outside the repository"` | What a run reading a commit from Git objects fails with when no `git` is found on `PATH` outside the repository. |
 | `GIT_VARIABLE` | `pub const GIT_VARIABLE: &str = "PROJECTIONS_GIT"` | The variable a bridge gives its program the absolute path of the Git found outside the repository in, which each language's SDK starts Git by when it is set, so no lookup by name (one that searches the working directory first, as Windows' does) ever chooses it. `NO_GIT` when the program runs Git by name and none was found: each SDK then fails whatever needs Git, never running one by name. Unset, an SDK run another way finds `git` on `PATH`. |
 | `has_directory` | `pub fn has_directory(program: &str) -> bool` | Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`. |
+| `Held` | `pub enum Held` | Why a path is the repository's, as `super::links_into` reports it. |
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run by that name runs it (`projections doctor` lists them: `links_into`). |
-| `links_into` | `pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf)>` | Each link in a directory of the search path `path` that a program started without trust may search (`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, with the target: as it resolves (for one that doesn't, as far as the path it names resolves, its links and `..`, the rest as named), or else as the link names it. A link to a directory isn't one, as it runs nothing; nor is one that names nothing to read, such as a Windows app execution alias, nor a file that isn't a link, which no search path lookup can tell from any other installed program. |
+| `links_into` | `pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf, Held)>` | Each link in a directory of the search path `path` that a program started without trust may search (`super::kept_directories`) whose target is inside one of `excluded` or a checkout of their repositories, or can't be shown to be outside them, with the target and which (`Held`): as it resolves (for one that doesn't, as far as the path it names resolves, its links and `..`, the rest as named), or else as the link names it, one shown to be inside first. A link to a directory isn't one, as it runs nothing; nor is one that names nothing to read, such as a Windows app execution alias, nor a file that isn't a link, which no search path lookup can tell from any other installed program. |
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
 | `NO_SEARCH_PATH` | `pub const NO_SEARCH_PATH: &str = _` | The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the working directory out. |
@@ -3059,6 +3061,19 @@ name was found as.
 | `found` | `pub fn found(&self, program: &str) -> Option<&Path>` | The file `program` was found as, outside the repository: `None` when it wasn't, and then nothing of its name is on this search path. |
 | `name` | `pub name: String` | The variable's name: `PATH`, or on Windows the spelling the environment gave it (`Path`). |
 | `value` | `pub value: String` | The directories holding the programs found, in the order the given search path lists them, then the search path's other absolute directories outside the repository, in its order. |
+
+### `programs::Held`
+
+```rust
+pub enum Held
+```
+
+Why a path is the repository's, as `super::links_into` reports it.
+
+| Member | Signature | Description |
+|---|---|---|
+| `Inside` | `Inside` | It is in the repository, or a checkout of it: one excluded, one its Git directory records, or one whose `.git` leads into its Git directory. |
+| `Unplaced` | `Unplaced` | It can't be shown to be outside: a `.git` above it names a Git directory that can't be placed (links that go round, a `..` after what doesn't exist), so it is kept out as though it were the repository's. |
 
 ### `schema::api::Access`
 

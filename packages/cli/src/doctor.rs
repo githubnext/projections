@@ -220,7 +220,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         ));
     }
     items.extend(paths::items(runner));
-    items.extend(path_links::item_for(&root));
+    items.extend(path_links::items(&root));
     if let Some(ignored) = crate::onboard::bookmarks::ignored(runner, &root) {
         items.push(item("warn", "Bookmarks", ignored));
     }

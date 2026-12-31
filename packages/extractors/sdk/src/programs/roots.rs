@@ -9,50 +9,79 @@ pub(super) struct Roots {
     /// Each excluded directory and its repository's other places, as named and with their links resolved.
     places: Vec<PathBuf>,
     /// The common Git directory of each excluded one's repository, as named and with its links resolved: a checkout whose
-    /// `.git` leads into one is that repository's, whether or not its Git directory records it ([`Roots::checkout_holds`]).
+    /// `.git` leads into one is that repository's, whether or not its Git directory records it ([`Roots::checkout_held`]).
     commons: Vec<PathBuf>,
 }
 
+/// Why a path is the repository's, as [`super::links_into`] reports it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Held {
+    /// It is in the repository, or a checkout of it: one excluded, one its Git directory records, or one whose `.git`
+    /// leads into its Git directory.
+    Inside,
+    /// It can't be shown to be outside: a `.git` above it names a Git directory that can't be placed (links that go
+    /// round, a `..` after what doesn't exist), so it is kept out as though it were the repository's.
+    Unplaced,
+}
+
 impl Roots {
-    /// Whether `path` is in one of the places, or in a checkout of an excluded one's repository ([`Roots::checkout_holds`]),
-    /// on `windows` without regard to case.
+    /// Whether `path` is in one of the places, or in a checkout of an excluded one's repository, or can't be shown not to
+    /// be ([`Roots::held`]), on `windows` without regard to case: what a program found without trust is kept out of.
     pub(super) fn hold(&self, path: &Path, windows: bool) -> bool {
-        self.places.iter().any(|root| within(path, root, windows)) || self.checkout_holds(path, windows)
+        self.held(path, windows).is_some()
+    }
+
+    /// Why `path` is held ([`Roots::hold`]), if it is: [`Held::Inside`] when it is in one of the places or a checkout of
+    /// an excluded one's repository, else [`Held::Unplaced`] when a `.git` above it can't be placed.
+    pub(super) fn held(&self, path: &Path, windows: bool) -> Option<Held> {
+        if self.places.iter().any(|root| within(path, root, windows)) {
+            return Some(Held::Inside);
+        }
+        self.checkout_held(path, windows)
     }
 
     /// Whether a directory at or above `path` has a `.git` (a directory, a file naming one, or a link to either,
     /// dangling too) that leads into one of [`Roots::commons`]: its Git directory, as named or as its links lead, is in
-    /// one (the common directory itself, or a worktree's own under its `worktrees`, recorded there or not), or can't be
-    /// placed, or names one as its common directory. Every such directory is asked, not only the nearest, so a checkout
-    /// of another repository inside a missed one doesn't hide it. This finds a checkout of the repository that nothing
-    /// under its Git directory names, such as a main checkout whose `.git` links to metadata elsewhere, examined from a
-    /// linked worktree, or one only Git's own reading of its config names.
-    fn checkout_holds(&self, path: &Path, windows: bool) -> bool {
+    /// one (the common directory itself, or a worktree's own under its `worktrees`, recorded there or not), or names one
+    /// as its common directory ([`Held::Inside`]); or, failing that, one whose Git directory can't be placed
+    /// ([`Held::Unplaced`]). Every such directory is asked, not only the nearest, so a checkout of another repository
+    /// inside a missed one doesn't hide it. This finds a checkout of the repository that nothing under its Git directory
+    /// names, such as a main checkout whose `.git` links to metadata elsewhere, examined from a linked worktree, or one
+    /// only Git's own reading of its config names.
+    fn checkout_held(&self, path: &Path, windows: bool) -> Option<Held> {
         if self.commons.is_empty() {
-            return false;
+            return None;
         }
         let leads_in = |git: &Path| self.commons.iter().any(|common| within(git, common, windows));
-        path.ancestors().any(|directory| {
-            let dot_git = directory.join(".git");
-            let git = match std::fs::metadata(&dot_git) {
-                Ok(metadata) if metadata.is_dir() => dot_git,
-                Ok(metadata) if metadata.is_file() => match gitfile_target(&dot_git) {
-                    Some(target) => target,
-                    None => return false,
-                },
-                // A link to a Git directory that is gone, such as a pruned worktree's: where it points.
-                Err(_) => match std::fs::read_link(&dot_git) {
-                    Ok(target) => directory.join(target),
-                    Err(_) => return false,
-                },
-                _ => return false,
+        let mut unplaced = false;
+        for directory in path.ancestors() {
+            let Some(git) = git_directory_named(directory) else {
+                continue;
             };
             // As named and as followed both, and one that can't be placed (links that go round, a `..` after what
             // doesn't exist) is held: excluding too much is safe, and too little isn't.
-            leads_in(&git)
-                || resolved_where_it_exists(&git).is_none_or(|git| leads_in(&git))
+            let followed = resolved_where_it_exists(&git);
+            if leads_in(&git)
+                || followed.as_deref().is_some_and(leads_in)
                 || common_directory(&git).canonicalize().is_ok_and(|common| leads_in(&common))
-        })
+            {
+                return Some(Held::Inside);
+            }
+            unplaced |= followed.is_none();
+        }
+        unplaced.then_some(Held::Unplaced)
+    }
+}
+
+/// The Git directory the `.git` in `directory` names, if it has one: itself when it is a directory, the one a `gitdir:`
+/// file names, or where a dangling link points (a pruned worktree's Git directory, say).
+fn git_directory_named(directory: &Path) -> Option<PathBuf> {
+    let dot_git = directory.join(".git");
+    match std::fs::metadata(&dot_git) {
+        Ok(metadata) if metadata.is_dir() => Some(dot_git),
+        Ok(metadata) if metadata.is_file() => gitfile_target(&dot_git),
+        Err(_) => std::fs::read_link(&dot_git).ok().map(|target| directory.join(target)),
+        _ => None,
     }
 }
 

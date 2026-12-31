@@ -305,6 +305,9 @@ fn fixture() -> String {
     // sequence with `b` and `x`, so 122 groups compile; inside one more group, `{b/**/x}`, they don't.
     let recursive_separator = ("{a,", "b/**/x", "}");
     let recursive_separator_in_a_group = ("{a,", "{b/**/x}", "}");
+    // `{a,{a,…{b/**,{}}}}`: the empty branch writes nothing, so the innermost group holds no alternation and 123 groups
+    // around it compile, at the limit; charging it an alternation level would put them past it.
+    let beside_an_empty_branch = ("{a,", "{b/**,{}}", "}");
     let generated = [
         deeply_nested(),
         nested_alternatives("alternatives-nested-as-deep-as-they-compile", "{a,", deepest),
@@ -399,6 +402,12 @@ fn fixture() -> String {
             recursive_separator_in_a_group,
             122,
             &["a", "b/x", "b/c/x", "c"],
+        ),
+        nested_expression(
+            "a-group-with-an-empty-branch-in-groups-nested-as-deep-as-it-compiles",
+            beside_an_empty_branch,
+            123,
+            &["a", "b/c", "c"],
         ),
     ];
     let lines: Vec<String> = CORPUS

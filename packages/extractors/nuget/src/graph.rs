@@ -50,15 +50,24 @@ impl Dependencies<'_> {
         let labels = labels(&names.iter().map(String::as_str).collect::<Vec<_>>(), &paths);
         // A project reference names the project file relative to the referencing project's directory, which may be outside
         // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository. A restored project's,
-        // and an imported one's that the import found, is its own; one whose import fell back to its assets file's path is
-        // the one its assets record, among the repository's files in scope (a sibling's).
+        // and an imported one's that the import found, is its project file's; one whose import fell back to its assets
+        // file's path is the one its assets record, among the repository's files in scope (a sibling's).
         let files: BTreeSet<&str> = self.cx.repository_files()?.iter().map(String::as_str).collect();
-        // An import found its project when it identifies it by that file rather than by its assets file: one it found for
-        // several assets files is no project's in particular.
-        let found = |project: &crate::Project| self.restored || project.path != project.source;
+        // An import found its project when it resolved its project file rather than falling back to its assets file. Several
+        // assets files resolved to one file are that project's (each then identified by its assets file, but at the
+        // project's place) when they record the same project; recording different ones, they only end alike.
+        let found = |project: &crate::Project| {
+            self.restored
+                || project.file != project.source
+                    && self
+                        .projects
+                        .iter()
+                        .filter(|other| other.file == project.file)
+                        .all(|other| recorded(other) == recorded(project))
+        };
         let location = |project: &crate::Project| {
             if found(project) {
-                self.cx.repository_path(&project.path).ok()
+                self.cx.repository_path(&project.file).ok()
             } else {
                 recorded(project).and_then(|recorded| located(&recorded, &files))
             }

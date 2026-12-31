@@ -393,7 +393,10 @@ def owners(context):
 A factory reads only its own stage's inputs. So a script that moves
 `swift-package-dependencies` to another root replaces both stages that read it,
 `swift.packages(root = ...)` and `swift.pins(root = ...)`; otherwise the pins
-still come from the definition's root.
+still come from the definition's root. Only a static read or an import
+(`manifest = "static"`, or `manifest_json_path`) can move in the script: a stage
+that runs `swift package dump-package` runs only as the definition's inputs say,
+so to run Swift in another root, set `inputs.root` in the definition instead.
 
 Each built-in's `tests/script.rs` checks that a script's convention gives
 exactly the extraction the same stage in Rust does.

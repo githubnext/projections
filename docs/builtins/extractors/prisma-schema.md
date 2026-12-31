@@ -181,7 +181,8 @@ built-in is composable: it is `@githubnext/projections-prisma`'s default build,
 whose readers keep each model's, field's and enum value's comments, so a small
 TypeScript extractor, run as a custom extractor, can read them and mark the
 tables and columns they describe. It doesn't fork the built-in and keeps every
-table, column and key it draws, under the same IDs. See
+table, column and key it draws, under the same IDs. Run as a custom extractor,
+the package needs Node.js 22.12 or newer, as the SDK does. See
 [Extending](../../../packages/extractors/prisma-schema/README.md#extending).
 
 ## What a comparison shows

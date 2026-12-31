@@ -1,0 +1,188 @@
+{
+  "description": "Sample arguments for each message of the extractor SDKs' catalog (messages/en.json), with the English the SDKs write for them. The Rust SDK's unit tests format each case with the Engine's formatter, and the renderer SDK's tests with `messageformat`, so the two can't drift.",
+  "cases": [
+    {
+      "id": "sdk.command-exited",
+      "args": {
+        "code": "3"
+      },
+      "english": "A command exited with exit code 3"
+    },
+    {
+      "id": "sdk.command-failed",
+      "args": {},
+      "english": "A command failed"
+    },
+    {
+      "id": "sdk.command-stopped",
+      "args": {
+        "by": "name",
+        "signal": "SIGKILL"
+      },
+      "english": "A command was stopped by SIGKILL"
+    },
+    {
+      "id": "sdk.command-stopped",
+      "args": {
+        "by": "unnamed"
+      },
+      "english": "A command was stopped by a signal"
+    },
+    {
+      "id": "sdk.extractor-failed",
+      "args": {},
+      "english": "The extractor failed"
+    },
+    {
+      "id": "sdk.extractor-failed-with-type",
+      "args": {
+        "type": "TypeError"
+      },
+      "english": "The extractor failed with TypeError"
+    },
+    {
+      "id": "sdk.purpose-failed",
+      "args": {
+        "purpose": "Reading the packages"
+      },
+      "english": "Reading the packages failed"
+    },
+    {
+      "id": "sdk.stage-failed",
+      "args": {
+        "stage": "\"tables\""
+      },
+      "english": "Stage \"tables\" failed"
+    },
+    {
+      "id": "sdk.stage-failed-with-type",
+      "args": {
+        "stage": "\"tables\"",
+        "type": "RangeError"
+      },
+      "english": "Stage \"tables\" failed with RangeError"
+    },
+    {
+      "id": "sdk.tool-ended",
+      "args": {
+        "tool": "npm",
+        "status": "exit status: 1"
+      },
+      "english": "npm exited with exit status: 1"
+    },
+    {
+      "id": "sdk.tool-exited",
+      "args": {
+        "tool": "npm",
+        "code": "1"
+      },
+      "english": "npm exited with exit code 1"
+    },
+    {
+      "id": "sdk.tool-exited",
+      "args": {
+        "tool": "dotnet.exe",
+        "code": "3221226505"
+      },
+      "english": "dotnet.exe exited with exit code 3221226505"
+    },
+    {
+      "id": "sdk.tool-not-started",
+      "args": {
+        "tool": "/nonexistent/tool"
+      },
+      "english": "Could not start /nonexistent/tool"
+    },
+    {
+      "id": "sdk.tool-output-too-large",
+      "args": {
+        "tool": "/bin/sh",
+        "setting": "max_stdout",
+        "over": "command",
+        "written": "3000",
+        "writtenSize": "2 KiB",
+        "limit": "1024",
+        "limitSize": "1 KiB",
+        "extraction": "67108864",
+        "extractionSize": "64 MiB",
+        "most": "134217728",
+        "mostSize": "128 MiB"
+      },
+      "english": "/bin/sh wrote 3000 bytes (2 KiB) to stdout, more than the command's limit of 1024 bytes (1 KiB), which its max_stdout sets: set max_stdout to at least 3000 (it may be up to the extraction's limit of 67108864 bytes, 64 MiB)"
+    },
+    {
+      "id": "sdk.tool-output-too-large",
+      "args": {
+        "tool": "node",
+        "setting": "maxStdout",
+        "over": "command-and-extraction",
+        "written": "1572864",
+        "writtenSize": "1.5 MiB",
+        "limit": "1024",
+        "limitSize": "1 KiB",
+        "extraction": "1048576",
+        "extractionSize": "1 MiB",
+        "most": "134217728",
+        "mostSize": "128 MiB"
+      },
+      "english": "node wrote 1572864 bytes (1.5 MiB) to stdout, more than the command's limit of 1024 bytes (1 KiB), which its maxStdout sets: set maxStdout and execution.maxOutputBytes to at least 1572864 (execution.maxOutputBytes may be up to 134217728, 128 MiB)"
+    },
+    {
+      "id": "sdk.tool-output-too-large",
+      "args": {
+        "tool": "/bin/sh",
+        "setting": "max_stdout",
+        "over": "extraction",
+        "written": "3000",
+        "writtenSize": "2 KiB",
+        "limit": "1024",
+        "limitSize": "1 KiB",
+        "most": "134217728",
+        "mostSize": "128 MiB"
+      },
+      "english": "/bin/sh wrote 3000 bytes (2 KiB) to stdout, more than the extraction's limit of 1024 bytes (1 KiB), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least 3000 (it may be up to 134217728, 128 MiB)"
+    },
+    {
+      "id": "sdk.tool-output-too-large",
+      "args": {
+        "tool": "/bin/sh",
+        "setting": "max_stdout",
+        "over": "most",
+        "most": "134217728",
+        "mostSize": "128 MiB"
+      },
+      "english": "/bin/sh wrote more than 134217728 bytes (128 MiB) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several"
+    },
+    {
+      "id": "sdk.tool-stdout-not-utf8",
+      "args": {},
+      "english": "Extractor tool stdout is not UTF-8"
+    },
+    {
+      "id": "sdk.tool-stopped",
+      "args": {
+        "tool": "/bin/sh",
+        "by": "name",
+        "signal": "SIGKILL"
+      },
+      "english": "/bin/sh was stopped by SIGKILL"
+    },
+    {
+      "id": "sdk.tool-stopped",
+      "args": {
+        "tool": "/bin/sh",
+        "by": "number",
+        "signal": "200"
+      },
+      "english": "/bin/sh was stopped by signal 200"
+    },
+    {
+      "id": "sdk.tool-stopped",
+      "args": {
+        "tool": "node",
+        "by": "unnamed"
+      },
+      "english": "node was stopped by a signal"
+    }
+  ]
+}

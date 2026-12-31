@@ -6,6 +6,7 @@
 import {constants} from 'node:os'
 import {KIBIBYTE, MEBIBYTE} from './constants.ts'
 import {MAX_STDOUT} from './constants/contract.generated.ts'
+import {type FailureMessage, recordSaid, sdkMessage, stoppedArgs} from './words.ts'
 
 /** The registry's key on `globalThis`. */
 const REGISTRY = Symbol.for('githubnext.projections.extractor.toolFailures')
@@ -76,13 +77,22 @@ export class ToolError extends Error {
   /** What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. */
   readonly purpose: string | undefined
 
-  /** The tool `tool`, which couldn't run, saying so in `message`; a summary says `words` of it. */
-  constructor(message: string, tool: string, words: string, options: {purpose?: string | undefined; cause?: unknown} = {}) {
+  /**
+   * The tool `tool`, which couldn't run, saying so in `message`; a summary says `words` of it, which `options.said` is
+   * as a message of the SDKs' catalog.
+   */
+  constructor(
+    message: string,
+    tool: string,
+    words: string,
+    options: {purpose?: string | undefined; cause?: unknown; said?: FailureMessage | undefined} = {},
+  ) {
     super(message, options.cause === undefined ? undefined : {cause: options.cause})
     this.name = new.target.name
     this.tool = tool
     this.purpose = oneLine(options.purpose)
     raised.set(this, {words, purpose: this.purpose})
+    if (options.said !== undefined) recordSaid(this, options.said)
   }
 }
 
@@ -90,7 +100,7 @@ export class ToolError extends Error {
 export class ToolNotStartedError extends ToolError {
   /** The tool `tool`, which didn't start because of `options.cause`. */
   constructor(tool: string, options: {purpose?: string | undefined; cause?: unknown} = {}) {
-    super(`Could not start ${tool}`, tool, `Could not start ${tool}`, options)
+    super(`Could not start ${tool}`, tool, `Could not start ${tool}`, {...options, said: sdkMessage('sdk.tool-not-started', {tool})})
   }
 }
 
@@ -108,16 +118,25 @@ export interface ToolEnding {
   readonly said: string
 }
 
+/** `signal`'s name when Node knows it (`SIGKILL`). */
+export const signalName = (signal: unknown): string | undefined =>
+  typeof signal === 'string' && Object.hasOwn(constants.signals, signal) ? signal : undefined
+
 /**
  * What stopped a process, said after `was stopped by`: `signal`'s name when Node knows it (`SIGKILL`), else `a signal`,
  * as for one Node can't name (SIGEMT on macOS, a real-time signal on Linux), which it gives as `''`, with no number.
  */
-export const stoppedBy = (signal: unknown): string =>
-  typeof signal === 'string' && Object.hasOwn(constants.signals, signal) ? signal : 'a signal'
+export const stoppedBy = (signal: unknown): string => signalName(signal) ?? 'a signal'
 
 /** How `ending` ended, in the SDK's words, after `tool`. */
 const endedWords = (tool: string, ending: ToolEnding): string =>
   ending.exitCode === null ? `${tool} was stopped by ${stoppedBy(ending.signal)}` : `${tool} exited with exit code ${ending.exitCode}`
+
+/** How `ending` ended, as the SDKs' message ({@link endedWords}). */
+const endedMessage = (tool: string, ending: ToolEnding): FailureMessage =>
+  ending.exitCode === null
+    ? sdkMessage('sdk.tool-stopped', {tool, ...stoppedArgs(signalName(ending.signal))})
+    : sdkMessage('sdk.tool-exited', {tool, code: String(ending.exitCode)})
 
 /** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
 export class ToolFailedError extends ToolError {
@@ -135,7 +154,7 @@ export class ToolFailedError extends ToolError {
   /** The tool `tool`, which ended as `ending` says. */
   constructor(tool: string, ending: ToolEnding, options: {purpose?: string | undefined} = {}) {
     const words = endedWords(tool, ending)
-    super(ending.said ? `${words}: ${ending.said}` : words, tool, words, options)
+    super(ending.said ? `${words}: ${ending.said}` : words, tool, words, {...options, said: endedMessage(tool, ending)})
     this.exitCode = ending.exitCode
     this.signal = ending.signal
     this.stdout = ending.stdout
@@ -163,6 +182,20 @@ function overWords(tool: string, limit: number, written: number | undefined, ext
   return `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the extraction's limit of ${limit} bytes (${sizeText(limit)}), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least ${written} (it may be up to ${MAX_STDOUT}, ${max})`
 }
 
+/** The setting of a run that bounds its stdout below the extraction's limit, as this SDK names it. */
+const SETTING = 'maxStdout'
+
+/** What {@link overWords} says, as the SDKs' message: which limit `tool` wrote past (`over`), and which setting raises it. */
+function overMessage(tool: string, limit: number, written: number | undefined, extractionLimit: number | undefined): FailureMessage {
+  const args = {tool, setting: SETTING, most: String(MAX_STDOUT), mostSize: sizeText(MAX_STDOUT)}
+  if (written === undefined) return sdkMessage('sdk.tool-output-too-large', {...args, over: 'most'})
+  const sizes = {written: String(written), writtenSize: sizeText(written), limit: String(limit), limitSize: sizeText(limit)}
+  if (extractionLimit === undefined) return sdkMessage('sdk.tool-output-too-large', {...args, ...sizes, over: 'extraction'})
+  const extraction = {extraction: String(extractionLimit), extractionSize: sizeText(extractionLimit)}
+  const over = written <= extractionLimit ? 'command' : 'command-and-extraction'
+  return sdkMessage('sdk.tool-output-too-large', {...args, ...sizes, ...extraction, over})
+}
+
 /**
  * A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
  * or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
@@ -184,7 +217,7 @@ export class ToolOutputTooLargeError extends ToolError {
     options: {purpose?: string | undefined; extractionLimit?: number | undefined} = {},
   ) {
     const words = overWords(tool, limit, written, options.extractionLimit)
-    super(words, tool, words, options)
+    super(words, tool, words, {...options, said: overMessage(tool, limit, written, options.extractionLimit)})
     this.limit = limit
     this.written = written
     this.extractionLimit = options.extractionLimit

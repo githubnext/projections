@@ -239,6 +239,7 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
     anyhow::Error::new(OutOfMemory).context(Failed {
         summary: OUT_OF_MEMORY.to_owned(),
         first: None,
+        words: Vec::new(),
     })
 }
 

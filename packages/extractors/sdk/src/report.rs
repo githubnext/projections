@@ -7,10 +7,14 @@
 //! them off before it reads the extraction. Everything here reads leniently: a report the runner can't read is ignored,
 //! never a reason to fail harder.
 
+use projections_engine::messages::Message;
 use serde_json::{Map, Value, json};
 use std::sync::Mutex;
 
+mod structured;
 mod tool_text;
+
+pub use structured::StructuredMessage;
 
 /// A message about the examined revision, located where the extractor knows where: the file (relative to the
 /// project, `/`-separated), and line and column (from 1) in it, and the tool's code for it (`TS2353`, `CS0246`).
@@ -108,10 +112,16 @@ impl std::fmt::Display for Diagnostic {
 
 /// An extractor's failure, as it reports it: a summary of what went wrong and the first error it found, located when
 /// it knows where. Return it with [`fail`]; [`crate::serve`] writes it as the failure report.
+///
+/// A summary in the SDK's own words also has them as `words`, messages of the SDKs' catalog shown in order
+/// (`[sdk.purpose-failed, sdk.tool-exited]`), whose English, joined with `: `, is the summary; a summary in anyone
+/// else's words (an author's [`fail`], [`Summaries::Messages`]) has none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failed {
     pub summary: String,
     pub first: Option<Diagnostic>,
+    /// The summary as the SDKs' messages, in order, when it is in the SDK's own words; empty for any other summary.
+    pub words: Vec<StructuredMessage>,
 }
 
 impl Failed {
@@ -121,15 +131,20 @@ impl Failed {
         if let Some(first) = &self.first {
             value["first"] = first.json();
         }
+        if !self.words.is_empty() {
+            value["words"] = structured::words_json(&self.words);
+        }
         value
     }
 
-    /// One read from a failure report's `failure`: `None` unless it has a nonempty `summary`.
+    /// One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. Words it can't read
+    /// wholly are left out, the summary saying the failure as it would without them.
     pub fn from_json(value: &Value) -> Option<Self> {
         let summary = value["summary"].as_str().map(str::trim).filter(|text| !text.is_empty())?;
         Some(Self {
             summary: bounded(summary),
             first: Diagnostic::from_json(&value["first"]),
+            words: structured::words_in(&value["words"]),
         })
     }
 }
@@ -215,6 +230,7 @@ impl Failed {
                 summary.trim()
             }),
             first: None,
+            words: Vec::new(),
         }
     }
 }
@@ -245,6 +261,7 @@ impl Failed {
         };
         if let Some(purpose) = error.downcast_ref::<Purposed>() {
             failed.summary = bounded(&format!("{purpose}: {}", failed.summary));
+            failed.words = structured::led_by(&purpose.message(), failed.words);
         }
         failed
     }
@@ -255,10 +272,14 @@ impl Failed {
         if let Some(failed) = failed_in(error) {
             return failed;
         }
-        let said = error.chain().find_map(crate::process::tool_said);
+        let (summary, words) = error.chain().find_map(crate::process::tool_said).unwrap_or_else(|| {
+            let failed = Message::new(crate::words::EXTRACTOR_FAILED);
+            (crate::words::english(&failed), vec![StructuredMessage::from(&failed)])
+        });
         Self {
-            summary: bounded(said.as_deref().unwrap_or(crate::contract::messages::EXTRACTOR_FAILED)),
+            summary: bounded(&summary),
             first: None,
+            words,
         }
     }
 }
@@ -285,6 +306,7 @@ pub fn fail(summary: impl Into<String>, first: Option<Diagnostic>) -> anyhow::Er
     Failed {
         summary: summary.into(),
         first,
+        words: Vec::new(),
     }
     .into()
 }
@@ -372,9 +394,16 @@ pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> any
 #[derive(Debug)]
 struct Purposed(String);
 
+impl Purposed {
+    /// What it says, as the SDKs' message.
+    fn message(&self) -> Message {
+        Message::new(crate::words::PURPOSE_FAILED).arg("purpose", self.0.as_str())
+    }
+}
+
 impl std::fmt::Display for Purposed {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{} failed", self.0)
+        formatter.write_str(&crate::words::english(&self.message()))
     }
 }
 
@@ -491,6 +520,7 @@ mod tests {
         let failed = Failed {
             summary: "TypeScript reported 12 errors in the sources it reads".into(),
             first: Some(first),
+            words: Vec::new(),
         };
         assert_eq!(
             failed.to_string(),
@@ -506,6 +536,7 @@ mod tests {
         let failed = Failed {
             summary: "The build of App.csproj failed with 2 errors".into(),
             first: Some(Diagnostic::new("pj-canary-message").at("src/App.cs", Some(12)).code("CS0103")),
+            words: Vec::new(),
         };
         assert_eq!(
             failed.envelope(),
@@ -514,6 +545,7 @@ mod tests {
         let unlocated = Failed {
             summary: "It failed.".into(),
             first: Some(Diagnostic::new("pj-canary-message")),
+            words: Vec::new(),
         };
         assert_eq!(unlocated.envelope(), "It failed.");
     }
@@ -524,6 +556,7 @@ mod tests {
             message: "dotnet exited with exit code 1".into(),
             stdout: b"pj-canary-stdout".to_vec(),
             stderr: b"Unhandled exception: pj-canary-stderr".to_vec(),
+            words: Vec::new(),
         };
         let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
         assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
@@ -539,6 +572,7 @@ mod tests {
         let added = anyhow::anyhow!("pj-canary-inner").context(Failed {
             summary: "It failed".into(),
             first: None,
+            words: Vec::new(),
         });
         assert_eq!(Failed::of(&added).to_string(), "It failed");
     }

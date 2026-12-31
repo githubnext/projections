@@ -9,6 +9,7 @@ import {shared, type Summaries} from './shared.ts'
 import {stageWords} from './stage-failure.ts'
 import {causeOf, messageOf, ownWords, toolMessageIn, withoutTool} from './own-words.ts'
 import {toolWords} from './tool-error.ts'
+import {EXTRACTOR_FAILED, type FailureMessage, type FailureWords, PURPOSE_FAILED, saidOf, sdkMessage, withType, wordsOf} from './words.ts'
 
 /**
  * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
@@ -70,6 +71,16 @@ export function setSummaries(chosen: Summaries): void {
   shared.summaries = chosen
 }
 
+/** A failure's summary, and its words as the SDKs' messages when it is all in them. */
+export interface FailureSaid {
+  readonly summary: string
+  readonly words?: FailureWords | undefined
+}
+
+/** `purpose`, which leads a summary, as the SDKs' message: none without one. */
+const purposeSaid = (purpose: string | undefined): readonly FailureMessage[] =>
+  purpose === undefined ? [] : [sdkMessage(PURPOSE_FAILED, {purpose})]
+
 /**
  * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
  * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
@@ -77,9 +88,18 @@ export function setSummaries(chosen: Summaries): void {
  * summary points to. Report a reason you want shared with `fail`.
  */
 export function failureSummary(error: unknown, chosen: Summaries = shared.summaries): string {
+  return failureSaid(error, chosen).summary
+}
+
+/**
+ * A failure's summary ({@link failureSummary}) and, in the SDK's own words, those words as messages of the SDKs'
+ * catalog, shown in order (decision 0119): none with messages shared, which are the extractor's own.
+ */
+export function failureSaid(error: unknown, chosen: Summaries = shared.summaries): FailureSaid {
   // What a failed tool wrote, in its whole message, which no other message may share.
   const whole = chosen === 'messages' ? toolMessageIn(error) : ''
   const stages: string[] = []
+  const staged: (FailureMessage | undefined)[] = []
   const said: string[] = []
   let type: string | undefined
   let at: unknown = error
@@ -89,16 +109,30 @@ export function failureSummary(error: unknown, chosen: Summaries = shared.summar
     const tool = toolFailure(at)
     // A failed child process says only how it ended; with messages shared, after the words around it. The purpose its
     // run was given leads either way.
-    if (tool !== undefined) return led(toolWords(at)?.purpose, [...(chosen === 'messages' ? said : stages), tool].join(': '))
+    if (tool !== undefined) {
+      const purpose = toolWords(at)?.purpose
+      if (chosen === 'messages') return {summary: led(purpose, [...said, tool.words].join(': '))}
+      return {
+        summary: led(purpose, [...stages, tool.words].join(': ')),
+        words: wordsOf([...purposeSaid(purpose), ...staged, tool.said]),
+      }
+    }
     const stage = stageWords(at)
     const cause = causeOf(at)
     if (stage === undefined) type ??= typeOf(at)
-    else if (!stages.includes(stage)) stages.push(stage)
+    else if (!stages.includes(stage)) {
+      stages.push(stage)
+      staged.push(saidOf(at))
+    }
     const words = stage ?? withoutTool(ownWords(messageOf(at).trim(), visited.has(cause) ? undefined : cause), whole)
     if (words && !said.includes(words)) said.push(words)
     at = cause
   }
-  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
+  if (chosen === 'messages') return {summary: said.length ? bounded(said.join(': ')) : say('extractorFailed')}
   const failed = stages.pop() ?? say('extractorFailed')
-  return bounded([...stages, type === undefined ? failed : `${failed} with ${type}`].join(': '))
+  const last = stages.length < staged.length ? staged.pop() : sdkMessage(EXTRACTOR_FAILED)
+  return {
+    summary: bounded([...stages, type === undefined ? failed : `${failed} with ${type}`].join(': ')),
+    words: wordsOf([...staged, withType(last, type)]),
+  }
 }

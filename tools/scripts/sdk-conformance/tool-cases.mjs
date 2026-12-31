@@ -31,10 +31,23 @@ export function failuresVerdict(testCase, answer, matched) {
   // The whole error: each message a raised error has.
   const unlogged = (testCase.raise ?? []).filter(message => message && !stderr.includes(message))
   if (unlogged.length > 0) return `expected stderr to hold the whole error, ${unlogged.join(', ')} among it, got ${JSON.stringify(stderr)}`
-  const logged = {...answer, value}
+  // The summary's words as the SDKs' messages (decision 0119), checked where a case expects them.
+  const {words, value: worded} = withoutWords(value)
+  if (testCase.expected.words !== undefined && !isDeepStrictEqual(words, testCase.expected.words)) {
+    return `expected the summary's words to be ${JSON.stringify(testCase.expected.words)}, got ${JSON.stringify(words)}`
+  }
+  const logged = {...answer, value: worded}
   return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes
     ? keptSecrets(testCase, logged)
     : matched(logged)
+}
+
+/** `value`'s report without its failure's `words`, and those words: the rest of the case judges the report without them. */
+function withoutWords(value) {
+  const failure = value?.report?.failure
+  if (typeof failure !== 'object' || failure === null || !('words' in failure)) return {words: undefined, value}
+  const {words, ...rest} = failure
+  return {words, value: {...value, report: {...value.report, failure: rest}}}
 }
 
 export function keptSecrets(testCase, answer) {

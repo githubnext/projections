@@ -313,6 +313,10 @@ one names a file. Every SDK reports any other error **in its own words**
 stage, a failed tool's ending, else the error's type, never a message, led by
 the `purpose` you gave its tool runner.
 
+An SDK's own summary also has `words` (decision 0119): the same, for a viewer's
+language, as messages of `packages/extractors/sdk/messages/en.json`. `fail`'s
+has none.
+
 A warning is something about the revision that doesn't fail the extraction, such
 as errors in files outside what it reads. It is a diagnostic like `first`,
 written beside the extraction as one of its `warnings` (at most 20). The runner

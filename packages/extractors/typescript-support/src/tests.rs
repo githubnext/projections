@@ -235,6 +235,7 @@ fn a_helper_out_of_heap_says_it_ran_out_of_memory() {
             message: "node was stopped by SIGABRT".into(),
             stdout: Vec::new(),
             stderr: stderr.as_bytes().to_vec(),
+            words: Vec::new(),
         })
     };
     let trace = "<--- Last few GCs --->\n[1:0x1]    25000 ms: Mark-Compact 4000.1 (4100.0) -> 3990.2 (4101.0) MB\n\nFATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\n";

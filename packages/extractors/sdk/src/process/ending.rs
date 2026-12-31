@@ -1,27 +1,46 @@
 //! How a tool the runner ran ended, in the words every SDK uses for it.
 
-/// How `tool`, which ended as `status` says, ended, in the words every SDK uses: `npm exited with exit code 1`, else
-/// `npm was stopped by SIGKILL` ([`stopped_by`]).
-pub(crate) fn ended(tool: &str, status: std::process::ExitStatus) -> String {
+use crate::words::{TOOL_ENDED, TOOL_EXITED, TOOL_STOPPED, english};
+use projections_engine::messages::Message;
+
+/// How `tool`, which ended as `status` says, ended, as the SDKs' message: `npm exited with exit code 1`, else
+/// `npm was stopped by SIGKILL` ([`stopped`]).
+pub(crate) fn ending(tool: &str, status: std::process::ExitStatus) -> Message {
     if let Some(code) = status.code() {
-        return format!("{tool} exited with exit code {code}");
+        // Said as written, as a platform's large codes are: a count's separators would make it another number.
+        return Message::new(TOOL_EXITED).arg("tool", tool).arg("code", code.to_string());
     }
     #[cfg(unix)]
     if let Some(signal) = std::os::unix::process::ExitStatusExt::signal(&status) {
-        return format!("{tool} was stopped by {}", stopped_by(signal));
+        return stopped(tool, signal);
     }
-    format!("{tool} exited with {status}")
+    Message::new(TOOL_ENDED).arg("tool", tool).arg("status", status.to_string())
 }
 
-/// What stopped a process, said after `was stopped by`: the signal `number`'s name when the platform knows it
-/// (`SIGKILL`), else `signal` and its number.
+/// How `tool` ended ([`ending`]), in English and as the SDKs' messages, for its [`super::Failure`].
+pub(crate) fn said(tool: &str, status: std::process::ExitStatus) -> (String, Vec<crate::StructuredMessage>) {
+    let ending = ending(tool, status);
+    (english(&ending), vec![(&ending).into()])
+}
+
+/// `tool`, stopped by the signal `number`: by its name when the platform knows it (`SIGKILL`), else by its number.
 #[cfg(unix)]
-pub(crate) fn stopped_by(number: i32) -> String {
+pub(crate) fn stopped(tool: &str, number: i32) -> Message {
+    let message = Message::new(TOOL_STOPPED).arg("tool", tool);
+    match signal_name(number) {
+        Some(name) => message.arg("by", "name").arg("signal", name),
+        None => message.arg("by", "number").arg("signal", number.to_string()),
+    }
+}
+
+/// The signal `number`'s name, when the platform knows it (`SIGKILL`).
+#[cfg(unix)]
+fn signal_name(number: i32) -> Option<&'static str> {
     SIGNALS
         .iter()
         .chain(PLATFORM_SIGNALS)
         .find(|(signal, _)| *signal == number)
-        .map_or_else(|| format!("signal {number}"), |(_, name)| (*name).to_owned())
+        .map(|(_, name)| *name)
 }
 
 /// The signals Darwin and the BSDs name beyond the other Unixes', as Python names them there.
@@ -115,7 +134,7 @@ mod tests {
         assert_eq!(ended("exit 3"), "/bin/sh exited with exit code 3");
         assert_eq!(ended("kill -KILL $$"), "/bin/sh was stopped by SIGKILL");
         assert_eq!(ended("kill -USR1 $$"), "/bin/sh was stopped by SIGUSR1");
-        assert_eq!(super::stopped_by(200), "signal 200");
+        assert_eq!(super::english(&super::stopped("/bin/sh", 200)), "/bin/sh was stopped by signal 200");
         #[cfg(any(
             target_os = "macos",
             target_os = "ios",
@@ -124,8 +143,11 @@ mod tests {
             target_os = "netbsd",
             target_os = "dragonfly"
         ))]
-        assert_eq!([libc::SIGEMT, libc::SIGINFO].map(super::stopped_by), ["SIGEMT", "SIGINFO"]);
+        assert_eq!(
+            [libc::SIGEMT, libc::SIGINFO].map(super::signal_name),
+            [Some("SIGEMT"), Some("SIGINFO")]
+        );
         #[cfg(any(target_os = "linux", target_os = "android"))]
-        assert_eq!(super::stopped_by(libc::SIGPWR), "SIGPWR");
+        assert_eq!(super::signal_name(libc::SIGPWR), Some("SIGPWR"));
     }
 }

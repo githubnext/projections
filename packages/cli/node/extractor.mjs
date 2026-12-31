@@ -925,6 +925,94 @@ function errorMessage(error) {
     return ''
   }
 }
+// src/extractor/words.ts
+/** An extractor that ended with an error the SDK has no other words for. */
+const EXTRACTOR_FAILED = 'sdk.extractor-failed'
+/** What the extractor was doing when a tool its runner ran failed, in its author's words (`purpose`). */
+const PURPOSE_FAILED = 'sdk.purpose-failed'
+/** The message `id` with `args`. */
+const sdkMessage = (id, args = {}) => ({
+  id,
+  args,
+})
+/** How a signal stopped a process, as `sdk.tool-stopped` and `sdk.command-stopped` take it: by its name, else unnamed. */
+const stoppedArgs = named =>
+  named === void 0
+    ? {by: 'unnamed'}
+    : {
+        by: 'name',
+        signal: named,
+      }
+/** Each message whose summary also says the error's type, by the message without it. */
+const WITH_TYPE = {
+  [EXTRACTOR_FAILED]: 'sdk.extractor-failed-with-type',
+  'sdk.stage-failed': 'sdk.stage-failed-with-type',
+}
+/** `said`, which ends a summary, also saying the error's `type` (`TypeError`) when there is one. */
+function withType(said, type) {
+  if (said === void 0 || type === void 0) return said
+  const typed = WITH_TYPE[said.id]
+  if (typed === void 0) return void 0
+  return sdkMessage(typed, {
+    ...said.args,
+    type,
+  })
+}
+/**
+ * `parts` as a failure's words: none when there are more than {@link MAX_WORDS}, or a part has none, as a summary partly
+ * in other words has none.
+ */
+function wordsOf(parts) {
+  const known = parts.filter(part => part !== void 0)
+  return known.length === parts.length && known.length > 0 && known.length <= 4 ? known : void 0
+}
+/** The registry's key on `globalThis`. */
+const REGISTRY$2 = Symbol.for('githubnext.projections.extractor.failureMessages')
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry$2 = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+/** The process's registry: another copy of this module's, or a new one. */
+function registry$2() {
+  const found = Reflect.get(globalThis, REGISTRY$2)
+  if (isRegistry$2(found)) return found
+  const raised = /* @__PURE__ */ new WeakMap()
+  const made = Object.freeze({
+    get: failure => raised.get(failure),
+    set: (failure, said) => void raised.set(failure, said),
+  })
+  Object.defineProperty(globalThis, REGISTRY$2, {
+    value: made,
+    enumerable: false,
+    writable: false,
+    configurable: false,
+  })
+  return made
+}
+const raised$2 = registry$2()
+/** Records that the SDK raised `failure` saying `said`. */
+function recordSaid(failure, said) {
+  raised$2.set(failure, said)
+}
+/** Whether `value` is a message, as any copy of this module records one. */
+const isMessage = value =>
+  typeof value === 'object' &&
+  value !== null &&
+  'id' in value &&
+  typeof value.id === 'string' &&
+  'args' in value &&
+  typeof value.args === 'object' &&
+  value.args !== null &&
+  Object.values(value.args).every(arg => typeof arg === 'string')
+/** What the SDK raised `value` saying, as a message: undefined for any other value. */
+function saidOf(value) {
+  const said = typeof value === 'object' && value !== null ? raised$2.get(value) : void 0
+  return isMessage(said) ? said : void 0
+}
 // src/extractor/tool-error.ts
 /** The registry's key on `globalThis`. */
 const REGISTRY$1 = Symbol.for('githubnext.projections.extractor.toolFailures')
@@ -980,7 +1068,10 @@ var ToolError = class extends Error {
   tool
   /** What the extractor was doing when it failed, as the run's `purpose` said it, on one line; undefined without one. */
   purpose
-  /** The tool `tool`, which couldn't run, saying so in `message`; a summary says `words` of it. */
+  /**
+   * The tool `tool`, which couldn't run, saying so in `message`; a summary says `words` of it, which `options.said` is
+   * as a message of the SDKs' catalog.
+   */
   constructor(message, tool, words, options = {}) {
     super(message, options.cause === void 0 ? void 0 : {cause: options.cause})
     this.name = new.target.name
@@ -990,23 +1081,40 @@ var ToolError = class extends Error {
       words,
       purpose: this.purpose,
     })
+    if (options.said !== void 0) recordSaid(this, options.said)
   }
 }
 /** A tool that didn't start: it doesn't exist, isn't executable, or its working directory is missing. */
 var ToolNotStartedError = class extends ToolError {
   /** The tool `tool`, which didn't start because of `options.cause`. */
   constructor(tool, options = {}) {
-    super(`Could not start ${tool}`, tool, `Could not start ${tool}`, options)
+    super(`Could not start ${tool}`, tool, `Could not start ${tool}`, {
+      ...options,
+      said: sdkMessage('sdk.tool-not-started', {tool}),
+    })
   }
 }
+/** `signal`'s name when Node knows it (`SIGKILL`). */
+const signalName = signal => (typeof signal === 'string' && Object.hasOwn(constants$1.signals, signal) ? signal : void 0)
 /**
  * What stopped a process, said after `was stopped by`: `signal`'s name when Node knows it (`SIGKILL`), else `a signal`,
  * as for one Node can't name (SIGEMT on macOS, a real-time signal on Linux), which it gives as `''`, with no number.
  */
-const stoppedBy = signal => (typeof signal === 'string' && Object.hasOwn(constants$1.signals, signal) ? signal : 'a signal')
+const stoppedBy = signal => signalName(signal) ?? 'a signal'
 /** How `ending` ended, in the SDK's words, after `tool`. */
 const endedWords = (tool, ending) =>
   ending.exitCode === null ? `${tool} was stopped by ${stoppedBy(ending.signal)}` : `${tool} exited with exit code ${ending.exitCode}`
+/** How `ending` ended, as the SDKs' message ({@link endedWords}). */
+const endedMessage = (tool, ending) =>
+  ending.exitCode === null
+    ? sdkMessage('sdk.tool-stopped', {
+        tool,
+        ...stoppedArgs(signalName(ending.signal)),
+      })
+    : sdkMessage('sdk.tool-exited', {
+        tool,
+        code: String(ending.exitCode),
+      })
 /** A tool that ran and failed (exited with a status other than 0, or a signal stopped it); its message ends with what it said. */
 var ToolFailedError = class extends ToolError {
   /** Its exit code, or null when a signal stopped it. */
@@ -1022,7 +1130,10 @@ var ToolFailedError = class extends ToolError {
   /** The tool `tool`, which ended as `ending` says. */
   constructor(tool, ending, options = {}) {
     const words = endedWords(tool, ending)
-    super(ending.said ? `${words}: ${ending.said}` : words, tool, words, options)
+    super(ending.said ? `${words}: ${ending.said}` : words, tool, words, {
+      ...options,
+      said: endedMessage(tool, ending),
+    })
     this.exitCode = ending.exitCode
     this.signal = ending.signal
     this.stdout = ending.stdout
@@ -1046,6 +1157,45 @@ function overWords(tool, limit, written, extractionLimit) {
     return `${tool} wrote more than ${MAX_STDOUT} bytes (${max}) to stdout, the most execution.maxOutputBytes may allow: narrow what the projection extracts (its inputs or execution.scope) or split it into several`
   return `${tool} wrote ${written} bytes (${sizeText(written)}) to stdout, more than the extraction's limit of ${limit} bytes (${sizeText(limit)}), which execution.maxOutputBytes sets: set execution.maxOutputBytes to at least ${written} (it may be up to ${MAX_STDOUT}, ${max})`
 }
+/** The setting of a run that bounds its stdout below the extraction's limit, as this SDK names it. */
+const SETTING = 'maxStdout'
+/** What {@link overWords} says, as the SDKs' message: which limit `tool` wrote past (`over`), and which setting raises it. */
+function overMessage(tool, limit, written, extractionLimit) {
+  const args = {
+    tool,
+    setting: SETTING,
+    most: String(MAX_STDOUT),
+    mostSize: sizeText(MAX_STDOUT),
+  }
+  if (written === void 0)
+    return sdkMessage('sdk.tool-output-too-large', {
+      ...args,
+      over: 'most',
+    })
+  const sizes = {
+    written: String(written),
+    writtenSize: sizeText(written),
+    limit: String(limit),
+    limitSize: sizeText(limit),
+  }
+  if (extractionLimit === void 0)
+    return sdkMessage('sdk.tool-output-too-large', {
+      ...args,
+      ...sizes,
+      over: 'extraction',
+    })
+  const extraction = {
+    extraction: String(extractionLimit),
+    extractionSize: sizeText(extractionLimit),
+  }
+  const over = written <= extractionLimit ? 'command' : 'command-and-extraction'
+  return sdkMessage('sdk.tool-output-too-large', {
+    ...args,
+    ...sizes,
+    ...extraction,
+    over,
+  })
+}
 /**
  * A tool that wrote more to stdout than the extraction may read, or than its run allowed (`maxStdout`): not a missing
  * or broken tool, so its message says which setting (the run's `maxStdout` or the definition's
@@ -1061,7 +1211,10 @@ var ToolOutputTooLargeError = class extends ToolError {
   /** The tool `tool`, which wrote `written` bytes (undefined: more than `MAX_STDOUT`) past `limit`. */
   constructor(tool, limit, written, options = {}) {
     const words = overWords(tool, limit, written, options.extractionLimit)
-    super(words, tool, words, options)
+    super(words, tool, words, {
+      ...options,
+      said: overMessage(tool, limit, written, options.extractionLimit),
+    })
     this.limit = limit
     this.written = written
     this.extractionLimit = options.extractionLimit
@@ -1104,7 +1257,11 @@ function errorLike(value) {
  */
 function toolFailure(thrown) {
   const ran = toolWords(thrown)?.words
-  if (ran !== void 0) return ran
+  if (ran !== void 0)
+    return {
+      words: ran,
+      said: saidOf(thrown),
+    }
   if (errorLike(thrown) !== true || !isError(thrown)) return void 0
   const [output, pid, status, cmd, spawnargs, code, signal] = ['output', 'pid', 'status', 'cmd', 'spawnargs', 'code', 'signal'].map(key =>
     property(thrown, key),
@@ -1112,9 +1269,20 @@ function toolFailure(thrown) {
   const [outputs, argv] = [output, spawnargs].map(list)
   if (!(outputs === true && pid !== void 0 && status !== void 0) && typeof cmd !== 'string' && argv !== true) return void 0
   const ended = typeof status === 'number' ? status : code
-  if (typeof ended === 'number' && Number.isSafeInteger(ended)) return `${A_COMMAND} exited with exit code ${ended}`
-  if (typeof signal === 'string') return `${A_COMMAND} was stopped by ${stoppedBy(signal)}`
-  return `${A_COMMAND} failed`
+  if (typeof ended === 'number' && Number.isSafeInteger(ended))
+    return {
+      words: `${A_COMMAND} exited with exit code ${ended}`,
+      said: sdkMessage('sdk.command-exited', {code: String(ended)}),
+    }
+  if (typeof signal === 'string')
+    return {
+      words: `${A_COMMAND} was stopped by ${stoppedBy(signal)}`,
+      said: sdkMessage('sdk.command-stopped', stoppedArgs(signalName(signal))),
+    }
+  return {
+    words: `${A_COMMAND} failed`,
+    said: sdkMessage('sdk.command-failed'),
+  }
 }
 // src/extractor/shared.ts
 /** Where every copy of the SDK finds the process's shared state. */
@@ -1174,9 +1342,11 @@ function registry() {
 const raised = registry()
 /** The error a pipeline raises when the stage `name` fails with `cause`. */
 function stageFailure(name, cause) {
-  const words = `Stage ${JSON.stringify(name)} failed`
+  const stage = JSON.stringify(name)
+  const words = `Stage ${stage} failed`
   const failure = new Error(words, {cause})
   raised.set(failure, words)
+  recordSaid(failure, sdkMessage('sdk.stage-failed', {stage}))
   return failure
 }
 /**
@@ -1295,15 +1465,16 @@ function setSummaries(chosen) {
   if (!['sdk', 'messages'].includes(chosen)) throw new TypeError(`Summaries are 'sdk' or 'messages', not ${JSON.stringify(chosen)}`)
   shared.summaries = chosen
 }
+/** `purpose`, which leads a summary, as the SDKs' message: none without one. */
+const purposeSaid = purpose => (purpose === void 0 ? [] : [sdkMessage(PURPOSE_FAILED, {purpose})])
 /**
- * A failure's summary, in the SDK's words alone: which stages failed (`stageWords`), outermost first, then how a failed
- * child process ended (`toolFailure`), else the error's type. Never a message: one could repeat what a tool was given or
- * wrote, or a secret, and the summary is shared beyond the run's log, which keeps the whole error and which the runner's
- * summary points to. Report a reason you want shared with `fail`.
+ * A failure's summary ({@link failureSummary}) and, in the SDK's own words, those words as messages of the SDKs'
+ * catalog, shown in order (decision 0119): none with messages shared, which are the extractor's own.
  */
-function failureSummary(error, chosen = shared.summaries) {
+function failureSaid(error, chosen = shared.summaries) {
   const whole = chosen === 'messages' ? toolMessageIn(error) : ''
   const stages = []
+  const staged = []
   const said = []
   let type
   let at = error
@@ -1311,18 +1482,32 @@ function failureSummary(error, chosen = shared.summaries) {
   for (let depth = 0; at !== void 0 && at !== null && depth < 16 && !visited.has(at); depth++) {
     visited.add(at)
     const tool = toolFailure(at)
-    if (tool !== void 0) return led(toolWords(at)?.purpose, [...(chosen === 'messages' ? said : stages), tool].join(': '))
+    if (tool !== void 0) {
+      const purpose = toolWords(at)?.purpose
+      if (chosen === 'messages') return {summary: led(purpose, [...said, tool.words].join(': '))}
+      return {
+        summary: led(purpose, [...stages, tool.words].join(': ')),
+        words: wordsOf([...purposeSaid(purpose), ...staged, tool.said]),
+      }
+    }
     const stage = stageWords(at)
     const cause = causeOf(at)
     if (stage === void 0) type ??= typeOf(at)
-    else if (!stages.includes(stage)) stages.push(stage)
+    else if (!stages.includes(stage)) {
+      stages.push(stage)
+      staged.push(saidOf(at))
+    }
     const words = stage ?? withoutTool(ownWords(messageOf(at).trim(), visited.has(cause) ? void 0 : cause), whole)
     if (words && !said.includes(words)) said.push(words)
     at = cause
   }
-  if (chosen === 'messages') return said.length ? bounded(said.join(': ')) : say('extractorFailed')
+  if (chosen === 'messages') return {summary: said.length ? bounded(said.join(': ')) : say('extractorFailed')}
   const failed = stages.pop() ?? say('extractorFailed')
-  return bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': '))
+  const last = stages.length < staged.length ? staged.pop() : sdkMessage(EXTRACTOR_FAILED)
+  return {
+    summary: bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': ')),
+    words: wordsOf([...staged, withType(last, type)]),
+  }
 }
 // src/extractor/publish.ts
 /** Where the runner asked for the document: its request's `result`, when it is one the SDK can publish to. */
@@ -1535,12 +1720,15 @@ function exitNow() {
 }
 /** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
 function reportUncaught(error) {
-  const summary = failureSummary(error)
+  const {summary, words} = failureSaid(error)
   if (shared.stdout === void 0) {
     publishReport(
       reportJson({
         protocolVersion: 0,
-        failure: {summary},
+        failure: {
+          summary,
+          ...(words ? {words} : {}),
+        },
         ...(reported.length ? {warnings: reported} : {}),
       }),
     )
@@ -3903,6 +4091,7 @@ function decoded(tool, stdout, purpose) {
     throw new ToolError('Extractor tool stdout is not UTF-8', tool, 'Extractor tool stdout is not UTF-8', {
       purpose,
       cause: error,
+      said: sdkMessage('sdk.tool-stdout-not-utf8'),
     })
   }
 }

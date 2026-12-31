@@ -198,6 +198,7 @@ fn an_old_or_absent_java_is_the_requirement() {
                 message: "java exited with status 1".to_owned(),
                 stdout: Vec::new(),
                 stderr: stderr.as_bytes().to_vec(),
+                words: Vec::new(),
             }
             .into())
         });

@@ -7,7 +7,7 @@ import {after, test} from 'node:test'
 import type {Definition} from '@githubnext/projections-schemas'
 import {Request, ToolFailedError, ToolNotStartedError, ToolOutputTooLargeError} from '../src/extractor.ts'
 import {MAX_STDERR, MAX_STDOUT} from '../src/extractor/constants/contract.generated.ts'
-import {failureSummary} from '../src/extractor/report.ts'
+import {failureSaid, failureSummary} from '../src/extractor/report.ts'
 import {tail} from '../src/extractor/tool-runner.ts'
 
 const root = mkdtempSync(join(tmpdir(), 'projections-tool-runner-'))
@@ -101,6 +101,53 @@ test('the purpose leads either summary, on one line, once; a blank one is none',
   assert.equal(failureSummary(purposed, 'sdk'), `Fetching the packages failed: ${ended}`)
   assert.equal(failureSummary(purposed, 'messages'), `Fetching the packages failed: Cannot fetch the packages: ${ended}`)
   for (const blank of [undefined, '', ' \n\t ']) assert.equal(failureSummary(failing(blank), 'sdk'), ended)
+})
+
+test("a failed tool's summary is the SDKs' messages too, the same IDs and arguments every SDK emits, led by its purpose", () => {
+  const exited = thrown(() => requestFor().run(...node('process.exit(3)'), {purpose: 'Building the app'}))
+  assert.deepEqual(failureSaid(exited, 'sdk'), {
+    summary: `Building the app failed: ${process.execPath} exited with exit code 3`,
+    words: [
+      {id: 'sdk.purpose-failed', args: {purpose: 'Building the app'}},
+      {id: 'sdk.tool-exited', args: {tool: process.execPath, code: '3'}},
+    ],
+  })
+  // Messages shared are the extractor's own words: none.
+  assert.equal(failureSaid(exited, 'messages').words, undefined)
+  const missing = join(root, 'no-such-tool')
+  assert.deepEqual(
+    failureSaid(
+      thrown(() => requestFor().run(missing, [])),
+      'sdk',
+    ).words,
+    [{id: 'sdk.tool-not-started', args: {tool: missing}}],
+  )
+  const over = thrown(() => requestFor({maxOutputBytes: 1000}).run(...node("process.stdout.write('x'.repeat(11))"), {maxStdout: 10}))
+  assert.deepEqual(failureSaid(over, 'sdk').words, [
+    {
+      id: 'sdk.tool-output-too-large',
+      args: {
+        tool: process.execPath,
+        setting: 'maxStdout',
+        over: 'command',
+        written: '11',
+        writtenSize: '11 bytes',
+        limit: '10',
+        limitSize: '10 bytes',
+        extraction: '1000',
+        extractionSize: '1000 bytes',
+        most: String(MAX_STDOUT),
+        mostSize: '128 MiB',
+      },
+    },
+  ])
+})
+
+test("a tool a signal stopped is the SDKs' message of a signal by its name", {skip: process.platform === 'win32'}, () => {
+  const stopped = thrown(() => requestFor().run(...node("process.kill(process.pid, 'SIGKILL')")))
+  assert.deepEqual(failureSaid(stopped, 'sdk').words, [
+    {id: 'sdk.tool-stopped', args: {tool: process.execPath, by: 'name', signal: 'SIGKILL'}},
+  ])
 })
 
 test('a tool gets the base environment, the granted variables and its own alone', () => {

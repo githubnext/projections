@@ -28,6 +28,8 @@ export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 export const A_COMMAND = 'A command'
 
+/** The most messages a failure's words have, as the schemas allow one `words` list (`maxWordsMessages`). */
+export const MAX_WORDS = 4
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**

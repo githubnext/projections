@@ -664,7 +664,7 @@ that isn't UTF-8. A failure's summary says only which tool and how, led by its {
 |---|---|---|
 | `captureStackTrace` | `static captureStackTrace(targetObject: object, constructorOpt?: Function): void` |  |
 | `cause` | `cause?: unknown` |  |
-| `constructor` | `new (message: string, tool: string, words: string, options?: { cause?: unknown; purpose?: string \| undefined }): ToolError` |  |
+| `constructor` | `new (message: string, tool: string, words: string, options?: { cause?: unknown; purpose?: string \| undefined; said?: undefined \| { readonly args: Readonly<Record<string, string>>; readonly id: string } }): ToolError` |  |
 | `message` | `message: string` |  |
 | `name` | `name: string` |  |
 | `prepareStackTrace` | `static prepareStackTrace(err: Error, stackTraces: Array<CallSite>): any` |  |

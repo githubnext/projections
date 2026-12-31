@@ -1,0 +1,106 @@
+// A failure's summary as messages of the extractor SDKs' English catalog (decision 0119): each an ID of
+// packages/extractors/sdk/messages/en.json and its arguments, which every SDK emits alike for the same failure, beside
+// the summary's English, which this SDK writes as it always has: it formats no catalog
+// (.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md). The messages are kept in one registry for the
+// process, under a registered symbol, as a stage's or a tool's failure's words are (stage-failure.ts, tool-error.ts): a
+// copy of this module knows them too.
+import {MAX_WORDS} from './constants.ts'
+
+/** One message of a failure's words: its ID in the SDKs' catalog (`sdk.tool-exited`) and its arguments, each text. */
+export interface FailureMessage {
+  readonly id: string
+  readonly args: Readonly<Record<string, string>>
+}
+
+/** The messages a failure's summary says, shown in order: `failure` beside the summary in a failure report. */
+export type FailureWords = readonly FailureMessage[]
+
+/** An extractor that ended with an error the SDK has no other words for. */
+export const EXTRACTOR_FAILED = 'sdk.extractor-failed'
+/** What the extractor was doing when a tool its runner ran failed, in its author's words (`purpose`). */
+export const PURPOSE_FAILED = 'sdk.purpose-failed'
+
+/** The message `id` with `args`. */
+export const sdkMessage = (id: string, args: Readonly<Record<string, string>> = {}): FailureMessage => ({id, args})
+
+/** How a signal stopped a process, as `sdk.tool-stopped` and `sdk.command-stopped` take it: by its name, else unnamed. */
+export const stoppedArgs = (named: string | undefined): Readonly<Record<string, string>> =>
+  named === undefined ? {by: 'unnamed'} : {by: 'name', signal: named}
+
+/** Each message whose summary also says the error's type, by the message without it. */
+const WITH_TYPE: Readonly<Record<string, string>> = {
+  [EXTRACTOR_FAILED]: 'sdk.extractor-failed-with-type',
+  'sdk.stage-failed': 'sdk.stage-failed-with-type',
+}
+
+/** `said`, which ends a summary, also saying the error's `type` (`TypeError`) when there is one. */
+export function withType(said: FailureMessage | undefined, type: string | undefined): FailureMessage | undefined {
+  if (said === undefined || type === undefined) return said
+  const typed = WITH_TYPE[said.id]
+  if (typed === undefined) return undefined
+  return sdkMessage(typed, {...said.args, type})
+}
+
+/**
+ * `parts` as a failure's words: none when there are more than {@link MAX_WORDS}, or a part has none, as a summary partly
+ * in other words has none.
+ */
+export function wordsOf(parts: readonly (FailureMessage | undefined)[]): FailureWords | undefined {
+  const known = parts.filter(part => part !== undefined)
+  return known.length === parts.length && known.length > 0 && known.length <= MAX_WORDS ? known : undefined
+}
+
+/** The registry's key on `globalThis`. */
+const REGISTRY = Symbol.for('githubnext.projections.extractor.failureMessages')
+
+/** The errors the SDK raised, each with its words as a message. */
+interface Registry {
+  readonly get: (failure: object) => unknown
+  readonly set: (failure: object, said: FailureMessage) => void
+}
+
+/** Whether `value` is a registry, as another copy of this module made it. */
+const isRegistry = (value: unknown): value is Registry =>
+  typeof value === 'object' &&
+  value !== null &&
+  'get' in value &&
+  typeof value.get === 'function' &&
+  'set' in value &&
+  typeof value.set === 'function'
+
+/** The process's registry: another copy of this module's, or a new one. */
+function registry(): Registry {
+  const found: unknown = Reflect.get(globalThis, REGISTRY)
+  if (isRegistry(found)) return found
+  const raised = new WeakMap<object, FailureMessage>()
+  const made: Registry = Object.freeze({
+    get: (failure: object) => raised.get(failure),
+    set: (failure: object, said: FailureMessage) => void raised.set(failure, said),
+  })
+  Object.defineProperty(globalThis, REGISTRY, {value: made, enumerable: false, writable: false, configurable: false})
+  return made
+}
+
+const raised = registry()
+
+/** Records that the SDK raised `failure` saying `said`. */
+export function recordSaid(failure: object, said: FailureMessage): void {
+  raised.set(failure, said)
+}
+
+/** Whether `value` is a message, as any copy of this module records one. */
+const isMessage = (value: unknown): value is FailureMessage =>
+  typeof value === 'object' &&
+  value !== null &&
+  'id' in value &&
+  typeof value.id === 'string' &&
+  'args' in value &&
+  typeof value.args === 'object' &&
+  value.args !== null &&
+  Object.values(value.args).every(arg => typeof arg === 'string')
+
+/** What the SDK raised `value` saying, as a message: undefined for any other value. */
+export function saidOf(value: unknown): FailureMessage | undefined {
+  const said: unknown = typeof value === 'object' && value !== null ? raised.get(value) : undefined
+  return isMessage(said) ? said : undefined
+}

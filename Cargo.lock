@@ -2872,10 +2872,13 @@ dependencies = [
 name = "projections-extractor-node-workspace"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "regex",
  "serde_json",
+ "starlark",
  "tempfile",
  "toml",
 ]
@@ -2884,11 +2887,14 @@ dependencies = [
 name = "projections-extractor-nuget"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-dotnet-support",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "serde",
  "serde_json",
+ "starlark",
  "tempfile",
 ]
 
@@ -2897,6 +2903,7 @@ name = "projections-extractor-nuget-dependencies"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-dotnet-support",
  "projections-extractor-nuget",
  "projections-extractor-sdk",
@@ -3266,6 +3273,7 @@ name = "projections-extractor-swift-package-dependencies"
 version = "0.15.0"
 dependencies = [
  "anyhow",
+ "projections-engine",
  "projections-extractor-sdk",
  "projections-extractor-swift-packages",
  "projections-extractor-swift-support",
@@ -3277,10 +3285,13 @@ dependencies = [
 name = "projections-extractor-swift-packages"
 version = "0.15.0"
 dependencies = [
+ "allocative",
  "anyhow",
  "projections-extractor-sdk",
+ "projections-extractor-starlark",
  "projections-extractor-swift-support",
  "serde_json",
+ "starlark",
 ]
 
 [[package]]
@@ -3418,9 +3429,11 @@ version = "0.15.0"
 dependencies = [
  "anyhow",
  "projections-comparator-default",
+ "projections-engine",
  "projections-extractor-node-workspace",
  "projections-extractor-sdk",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

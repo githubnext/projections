@@ -106,6 +106,52 @@ The [`nuget` README](../nuget/README.md) describes the core (importing and
 restoring assets, and their typed facts), the stages, the built-in's IDs, and
 the example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the projects and their
+packages, sets values of its own, removes a package with every relationship to
+it, and reports warnings. What the assets files say stays as they say it. The
+definition names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/nuget", "nuget")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return nuget.defaults(options).after(nuget.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("Acme."):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "nuget-dependencies", "script": ".github/projections/dependencies/extract.star" },
+  "inputs": { "assetsPaths": ["deps/project.assets.json"] },
+  "renderer": "dependencies"
+}
+```
+
+`deps/project.assets.json` is an assets file the repository commits, so it runs
+without the .NET SDK; without `assetsPaths`, each revision is restored with
+`dotnet`.
+
+Adding a script to an import can change its items' IDs. Without a script, an
+import reads only its assets files, so it identifies each project by its assets
+file's path. With one, it reads the projection, so where the repository tracks a
+project's `.csproj` it identifies the project by that file instead. A comparison
+across adding the script, or between revisions only one of which tracks that
+file, shows those projects and their packages as removed and added. An
+`execution.scope` of just the assets files keeps the IDs an import without a
+script gives.
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/output.rs` pins the extraction (or failure) the built-in writes for each

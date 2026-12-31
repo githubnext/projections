@@ -159,6 +159,28 @@ fn a_read_only_built_in_reads_a_commit_from_git_objects() {
 }
 
 #[test]
+fn an_import_of_assets_reads_the_revision_on_disk_where_git_ignored_ones_are() {
+    // An import runs no tool, but the assets it reads are often Git-ignored build output: on the clean head it reads the
+    // checkout, which has the file, and names it as ignored rather than as missing from Git objects.
+    let repository = Repository::new("");
+    fs::create_dir_all(repository.path().join("ignored")).unwrap();
+    fs::write(repository.path().join("ignored/project.assets.json"), "{}").unwrap();
+    fs::create_dir_all(repository.path().join(".projections/nuget")).unwrap();
+    fs::write(
+        repository.path().join(".projections/nuget/projection.json"),
+        serde_json::to_vec(
+            &json!({"id": "nuget", "extractor": "nuget-dependencies", "renderer": "dependencies",
+            "inputs": {"assetsPaths": ["ignored/project.assets.json"]}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let error = repository.runner().show("nuget", &head, None).unwrap_err();
+    assert!(format!("{error:#}").contains("ignored by Git"), "{error:#}");
+}
+
+#[test]
 fn a_toolchain_on_the_clean_head_runs_in_place_and_on_another_commit_in_a_copy() {
     let repository = Repository::new("");
     let first = git(repository.path(), &["rev-parse", "HEAD"]);

@@ -6,7 +6,7 @@ use crate::constants::{
     DEPENDS_ON, DIRECT_DEPENDENCY, LIBRARY_PREFIX, PACKAGE, PROJECT, PROJECT_PREFIX, PROJECT_REFERENCE, REFERENCES_PROJECT, RESOLVED,
     TARGET_FRAMEWORK, TARGET_PREFIX, TARGETS,
 };
-use crate::paths::{joined, labels};
+use crate::paths::{joined, labels, located};
 use anyhow::Result;
 use projections_extractor_sdk::key;
 use serde_json::json;
@@ -48,11 +48,45 @@ impl Dependencies<'_> {
         }
         let paths: Vec<&str> = self.projects.iter().map(|project| project.path.as_str()).collect();
         let labels = labels(&names.iter().map(String::as_str).collect::<Vec<_>>(), &paths);
-        // A project reference names the project file relative to the referencing project's directory.
-        let by_path: BTreeMap<&str, String> = paths.iter().map(|path| (*path, project_id(path))).collect();
-        let mut by_name: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        // A project reference names the project file relative to the referencing project's directory, which may be outside
+        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository. A restored project's,
+        // and an imported one's that the import found, is its project file's; one whose import fell back to its assets
+        // file's path is the one its assets record, among the repository's files in scope (a sibling's).
+        let files: BTreeSet<&str> = self.cx.repository_files()?.iter().map(String::as_str).collect();
+        // An import found its project when it resolved its project file rather than falling back to its assets file. Several
+        // assets files resolved to one file are that project's (each then identified by its assets file, but at the
+        // project's place) when they record the same project; recording different ones, they only end alike.
+        let found = |project: &crate::Project| {
+            self.restored
+                || project.file != project.source
+                    && self
+                        .projects
+                        .iter()
+                        .filter(|other| other.file == project.file)
+                        .all(|other| recorded(other) == recorded(project))
+        };
+        let location = |project: &crate::Project| {
+            if found(project) {
+                self.cx.repository_path(&project.file).ok()
+            } else {
+                recorded(project).and_then(|recorded| located(&recorded, &files))
+            }
+        };
+        // When the project files aren't in scope (an import scoped to its assets files), the paths the assets record,
+        // as each machine wrote them, are matched with each other instead.
+        let mut by_path: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        let mut by_recorded: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for project in &self.projects {
+            if let Some(path) = location(project) {
+                by_path.entry(path).or_default().push(project_id(&project.path));
+            }
+            if let Some(path) = recorded(project) {
+                by_recorded.entry(path).or_default().push(project_id(&project.path));
+            }
+        }
+        let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (name, path) in names.iter().zip(&paths) {
-            by_name.entry(name.to_lowercase()).or_default().push(path);
+            by_name.entry(name.to_lowercase()).or_default().push(project_id(path));
         }
         let (mut entities, mut relationships) = (vec![], vec![]);
         for ((project, name), label) in self.projects.iter().zip(&names).zip(&labels) {
@@ -79,15 +113,46 @@ impl Dependencies<'_> {
                     project_references.insert(library.name.to_lowercase());
                     // The project it references, by its path; else by its name, when only one project has it.
                     // `path` can name a project.json beside the project file `msbuildProject` names.
-                    let referenced = library
-                        .reference
-                        .as_deref()
-                        .and_then(|relative| joined(&project.file, relative))
-                        .and_then(|referenced| by_path.get(referenced.as_str()).cloned())
-                        .or_else(|| match by_name.get(&library.name.to_lowercase()).map(Vec::as_slice) {
-                            Some([only]) => Some(by_path[only].clone()),
+                    // Restored here, a project is where it was restored, so a unique match by repository path stands.
+                    // An import's place may only be inferred from how its recorded path ends, so a unique match by the
+                    // paths the assets record comes first. Either way, when several projects are at the path (assets
+                    // recording different projects that end alike), the other may still tell them apart.
+                    let by_reference = library.reference.as_deref().and_then(|relative| {
+                        let at =
+                            |base: Option<String>, among: &BTreeMap<String, Vec<String>>| among.get(&joined(&base?, relative)?).cloned();
+                        let unique = |ids: Option<Vec<String>>| ids.filter(|ids| ids.len() == 1);
+                        let (by_location, by_recorded) = (at(location(project), &by_path), at(recorded(project), &by_recorded));
+                        let (first, then) = if self.restored {
+                            (by_location, by_recorded)
+                        } else {
+                            (by_recorded, by_location)
+                        };
+                        // When the first finds several, the other only narrows them: a project it finds that isn't
+                        // among them can't be the one the reference names.
+                        let narrowed = match (&first, then.clone()) {
+                            (Some(candidates), Some(ids)) => Some(ids.into_iter().filter(|id| candidates.contains(id)).collect()),
+                            (_, then) => then,
+                        };
+                        let remaining = narrowed.clone().filter(|ids| first.is_some() && !ids.is_empty());
+                        unique(first.clone()).or_else(|| unique(narrowed)).or(remaining).or(first).or(then)
+                    });
+                    let named = by_name.get(&library.name.to_lowercase());
+                    let referenced = match by_reference.as_deref() {
+                        Some([only]) => Some(only.clone()),
+                        // Several projects at the path: the one with its name, if only one has it among them.
+                        Some(several) => match several
+                            .iter()
+                            .filter(|id| named.is_some_and(|named| named.contains(id)))
+                            .collect::<Vec<_>>()[..]
+                        {
+                            [only] => Some(only.clone()),
                             _ => None,
-                        });
+                        },
+                        None => match named.map(Vec::as_slice) {
+                            Some([only]) => Some(only.clone()),
+                            _ => None,
+                        },
+                    };
                     if let Some(referenced) = referenced {
                         relationships.push(projections_extractor_sdk::relationship(REFERENCES_PROJECT, &id, &referenced));
                     }
@@ -124,4 +189,12 @@ impl Dependencies<'_> {
 /// An entity as the built-in draws it: what the restore resolved.
 pub(crate) fn entity(id: &str, kind: &str, label: &str, data: serde_json::Value) -> serde_json::Value {
     json!({"id": id, "kind": kind, "label": label, "data": data, "confidence": crate::constants::AUTHORITATIVE})
+}
+
+/// The project file `project`'s assets record (`projectPath`, else `projectUniqueName`), as the machine that restored it
+/// wrote it, with `/` between its parts (NuGet wrote it, so `\` separates wherever it ran).
+fn recorded(project: &crate::Project) -> Option<String> {
+    let restore = &project.assets["project"]["restore"];
+    let recorded = restore["projectPath"].as_str().or_else(|| restore["projectUniqueName"].as_str())?;
+    Some(projections_extractor_sdk::exported_path(recorded))
 }

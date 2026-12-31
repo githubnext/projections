@@ -842,3 +842,18 @@ fn a_probe_checks_a_windows_path_written_without_a_drive_or_with_a_scheme() {
     assert!(receives(checkout.path(), &format!("path:{outside}"), None));
     assert!(receives(checkout.path(), &format!("file:///{}", outside.replace('\\', "/")), None));
 }
+
+/// A value is checked both as one path and as a list: a checkout whose path holds the list separator isn't passed over
+/// as a directory outside it and a relative rest.
+#[cfg(unix)]
+#[test]
+fn a_probe_checks_a_value_as_one_path_and_as_a_list() {
+    let top = tempfile::tempdir().unwrap();
+    let checkout = top.path().join("project:dev");
+    std::fs::create_dir_all(checkout.join(".venv")).unwrap();
+    std::fs::create_dir_all(top.path().join("project")).unwrap();
+    let venv = checkout.join(".venv").to_string_lossy().into_owned();
+    assert!(!receives(&checkout, &venv, None));
+    // A list of selectors, relative either way, is kept.
+    assert!(receives(&checkout, "3.12:3.11", None));
+}

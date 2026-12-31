@@ -109,17 +109,20 @@ fn denied(name: &str) -> bool {
     PROBE_DENIED.contains(&name) || PROBE_DENIED_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
 }
 
-/// Whether every path in `value`, a path or a list of them split with this platform's separator, is outside the checkout
-/// at `root` (where the command runs, in it), its repository's Git directory and every checkout of it, as named and with
-/// links resolved, without regard to case on Windows ([`projections_extractor_sdk::programs::beyond`]). Each is read as
-/// a tool might ([`element`]). One that can't be resolved isn't outside, so a value that only looks like a path (a
-/// proxy's URL) is dropped too. A relative one is kept: it resolves in the probe's fresh directory.
+/// Whether every path in `value` is outside the checkout at `root` (where the command runs, in it), its repository's Git
+/// directory and every checkout of it, as named and with links resolved, without regard to case on Windows
+/// ([`projections_extractor_sdk::programs::beyond`]). Whether a tool reads `value` as one path or as a list split with
+/// this platform's separator isn't known, and a path may hold the separator (a checkout at `/tmp/project:dev`), so both
+/// readings must pass. Each path is read as a tool might ([`element`]). One that can't be resolved isn't outside, so a
+/// value that only looks like a path (a proxy's URL), or a list of absolute paths that isn't also one path outside, is
+/// dropped too. A relative one is kept: it resolves in the probe's fresh directory.
 fn outside(value: &str, root: &Path, home: Option<&str>, windows: bool) -> bool {
-    std::env::split_paths(value).all(|path| match element(&path.to_string_lossy(), home, windows) {
+    let checked = |text: &str| match element(text, home, windows) {
         Element::Relative => true,
         Element::Path(path) => projections_extractor_sdk::programs::beyond(&path, &[root]),
         Element::Unresolvable => false,
-    })
+    };
+    checked(value) && std::env::split_paths(value).all(|path| checked(&path.to_string_lossy()))
 }
 
 /// What one element of a value names, for [`outside`].

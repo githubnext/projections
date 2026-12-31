@@ -1,7 +1,7 @@
 // Gap centring among routes drawn together: lanes spread evenly about a gap's centre line for runs that share it.
 import {trackSpacing} from '../routes/tracks.js'
 import {boundaryGutter, minimumLaneSpacing} from './constants.js'
-import {gapCentre, type BoundaryGap, type GapRun, type GapRunEnd} from './gaps.js'
+import {gapCenter, type BoundaryGap, type GapRun, type GapRunEnd} from './gaps.js'
 
 /**
  * How many times two runs' legs cross, with `low` in the lane nearer the gap's low side: a leg leaving a run toward
@@ -103,7 +103,7 @@ export function gapLanes(
       }
       const offsets = laneOffsets(
         order.length,
-        fixed.flatMap(member => member.runs.map(run => run.at - gapCentre(gap))),
+        fixed.flatMap(member => member.runs.map(run => run.at - gapCenter(gap))),
         room,
         spacing,
       )

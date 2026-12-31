@@ -25,7 +25,7 @@ These apply to every command.
 | [`projections init`](#projections-init) | Scaffold a projection, or add a part to one, and the agent skill. |
 | [`projections check`](#projections-check) | Verify projections end to end: extraction, comparison and renderer checks. |
 | [`projections enforce`](#projections-enforce) | Enforce projections' structural rules on one revision: rules files beside their definitions. |
-| [`projections migrate`](#projections-migrate) | Move projections in the deprecated flat layout into their own folders. |
+| [`projections migrate`](#projections-migrate) | Move projections in the flat layout, no longer read, into their own folders. |
 | [`projections doctor`](#projections-doctor) | Show what this checkout needs to run its projections, running nothing. |
 | [`projections prepare`](#projections-prepare) | Run the environment's prepare steps: in the working tree, or in the workspace for a commit. |
 | [`projections workspace`](#projections-workspace) | List or remove the workspaces Projections keeps for this repository. |
@@ -189,7 +189,7 @@ projections enforce [OPTIONS] [REVISION]
 
 ## `projections migrate`
 
-Move projections in the deprecated flat layout into their own folders.
+Move projections in the flat layout, no longer read, into their own folders.
 
 ```sh
 projections migrate [OPTIONS]

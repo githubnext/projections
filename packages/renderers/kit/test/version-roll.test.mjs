@@ -8,7 +8,7 @@ const shown = columns => columns.map(column => `${column.before ?? '_'}/${column
 const reads = glyphs =>
   glyphs
     .filter(glyph => glyph.opacity === 1)
-    .toSorted((a, b) => b.centre - a.centre)
+    .toSorted((a, b) => b.center - a.center)
     .map(glyph => glyph.text)
     .join('')
 const steps = Array.from({length: 101}, (_, index) => index / 100)
@@ -71,13 +71,13 @@ test('a frame reads the old version at 0 and the new one at 1, each glyph where 
   const start = versionRollFrame(columns, 0)
   assert.equal(reads(start), '2.108.0')
   assert.deepEqual(
-    start.map(glyph => [glyph.centre, glyph.rise]),
+    start.map(glyph => [glyph.center, glyph.rise]),
     [6.5, 5.5, 4.5, 3.5, 2.5, 1.5, 0.5].map(centre => [centre, 0]),
   )
   const end = versionRollFrame(columns, 1)
   assert.equal(reads(end), '2.99.0')
   assert.deepEqual(
-    end.map(glyph => [glyph.centre, glyph.rise]),
+    end.map(glyph => [glyph.center, glyph.rise]),
     [5.5, 4.5, 3.5, 2.5, 1.5, 0.5].map(centre => [centre, 0]),
   )
 })
@@ -87,7 +87,7 @@ test('unchanged parts hold still and changed digits travel up, the same frames s
   const frames = steps.map(progress => new Map(versionRollFrame(columns, progress).map(glyph => [glyph.key, glyph])))
   for (const frame of frames) {
     for (const key of ['0', '1', '2', '3', '5']) {
-      assert.deepEqual(frame.get(key) && [frame.get(key).centre, frame.get(key).rise, frame.get(key).opacity], [
+      assert.deepEqual(frame.get(key) && [frame.get(key).center, frame.get(key).rise, frame.get(key).opacity], [
         6 - Number(key) + 0.5,
         0,
         1,
@@ -120,10 +120,11 @@ test('a part that gains a digit opens room smoothly; the parts to its right hold
   for (const progress of steps) {
     const glyphs = new Map(versionRollFrame(columns, progress).map(glyph => [glyph.key, glyph]))
     // The patch and its dot, right of the minor, never move.
-    assert.equal(glyphs.get('5').centre, 0.5)
-    assert.equal(glyphs.get('4').centre, 1.5)
+    assert.equal(glyphs.get('5').center, 0.5)
+    assert.equal(glyphs.get('5').centre, 0.5, 'the deprecated `centre` says the same')
+    assert.equal(glyphs.get('4').center, 1.5)
     // The major moves left by one advance, from 4.5 to 5.5, never more than a small share of one between steps.
-    const major = glyphs.get('0').centre
+    const major = glyphs.get('0').center
     assert.ok(major >= 4.5 && major <= 5.5)
     if (last !== undefined) {
       assert.ok(major >= last, 'only left')
@@ -142,9 +143,9 @@ test('room opens and closes with the roll, so parts that gain and lose a digit t
   assert.deepEqual([room.start, room.end], [windows[0].start, windows.at(-1).end], 'the slide runs with the roll')
   for (const progress of steps) {
     const glyphs = versionRollFrame(columns, progress)
-    assert.equal(glyphs.find(glyph => glyph.key === '0').centre, 5.5, `at ${progress}`)
+    assert.equal(glyphs.find(glyph => glyph.key === '0').center, 5.5, `at ${progress}`)
     // Never wider than the wider version: its leftmost glyph's centre stays half an advance inside six characters.
-    assert.ok(Math.max(...glyphs.map(glyph => glyph.centre)) <= 5.5 + 1e-9)
+    assert.ok(Math.max(...glyphs.map(glyph => glyph.center)) <= 5.5 + 1e-9)
   }
 })
 
@@ -157,7 +158,7 @@ test('a glyph never reaches past the wider version, even where a leading digit i
     const columns = versionColumns(before, after)
     for (const progress of steps) {
       for (const glyph of versionRollFrame(columns, progress)) {
-        assert.ok(glyph.centre >= 0.5 && glyph.centre <= widest - 0.5, `${before} → ${after} at ${progress}: ${glyph.centre}`)
+        assert.ok(glyph.center >= 0.5 && glyph.center <= widest - 0.5, `${before} → ${after} at ${progress}: ${glyph.center}`)
       }
     }
   }
@@ -204,7 +205,7 @@ test('the two runs are laid out as the plain text is, moving a character sideway
         const centre = end - (pen + 1 / 2) - shift
         const expected = frame.find(item => item.key === String(index) || item.key === `${index}-before` || item.key === `${index}-after`)
         // A column the frame draws nothing in yet (a part not started rolling into new room) has no centre to match.
-        if (expected) assert.ok(Math.abs(centre - expected.centre) < 1e-3, `${was} → ${now} at ${progress}, column ${index}`)
+        if (expected) assert.ok(Math.abs(centre - expected.center) < 1e-3, `${was} → ${now} at ${progress}, column ${index}`)
         pen += 1
       })
     }

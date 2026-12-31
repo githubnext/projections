@@ -29,13 +29,13 @@ const browsers = {desktop: await chromium.launch(), mobile: await webkit.launch(
 const viewports = {desktop: {viewport: {width: 1440, height: 1000}}, mobile: devices['iPhone 13']}
 try {
   for (const [device, options] of Object.entries(viewports)) {
-    for (const theme of ['light', 'dark']) {
+    for (const colorMode of ['light', 'dark']) {
       for (const [scene, id] of Object.entries(stories)) {
-        const name = `${device}-${theme}-${scene}`
+        const name = `${device}-${colorMode}-${scene}`
         if (only && !name.includes(only)) continue
-        const context = await browsers[device].newContext({...options, colorScheme: theme})
+        const context = await browsers[device].newContext({...options, colorScheme: colorMode})
         const page = await context.newPage()
-        await page.goto(`${server.url}iframe.html?id=${id}&viewMode=story&globals=theme:${theme}`)
+        await page.goto(`${server.url}iframe.html?id=${id}&viewMode=story&globals=colorMode:${colorMode}`)
         await page.locator('body.sb-show-main').waitFor()
         await page.waitForFunction(
           () => !document.querySelector('.ph[data-renderer-status="loading"], .ph-explorer[data-outcome="computing"]'),

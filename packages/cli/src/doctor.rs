@@ -18,6 +18,7 @@ pub(crate) mod java;
 pub(crate) mod lockfiles;
 mod lookup;
 mod needs;
+mod path_links;
 mod paths;
 mod prepare;
 pub(crate) mod programs;
@@ -245,6 +246,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         ));
     }
     items.extend(paths::items(runner));
+    items.extend(path_links::items(&root));
     if let Some(ignored) = crate::onboard::bookmarks::ignored(runner, &root) {
         items.push(item("warn", "Bookmarks", ignored));
     }

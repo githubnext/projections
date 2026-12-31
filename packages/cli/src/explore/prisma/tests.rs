@@ -67,6 +67,23 @@ fn a_prisma_8_schema_is_proposed_and_needs_the_contract_it_is_read_from_committe
         let found = propose(&[("contract.prisma", SCHEMA), (contract, "{}")]);
         assert!(found[0].get("needs").is_none(), "{contract}: {found:?}");
     }
+    // Schemas read as one, each beside its own contract: one must be named, as the extractor requires.
+    let found = propose(&[
+        ("a/one.prisma", SCHEMA),
+        ("a/one.json", "{}"),
+        ("a/two.prisma", SCHEMA),
+        ("a/two.json", "{}"),
+    ]);
+    let needs = found
+        .iter()
+        .flat_map(|item| item["needs"].as_array().cloned().unwrap_or_default())
+        .collect::<Vec<_>>();
+    assert!(
+        needs
+            .iter()
+            .any(|need| need["message"].as_str().unwrap().contains("each have their own contract")),
+        "{found:?}"
+    );
     // Only the last extension gives way to `.json`, beside other projects' contracts.
     let found = propose(&[
         ("db/report.prisma.prisma", SCHEMA),

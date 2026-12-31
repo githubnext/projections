@@ -174,7 +174,8 @@ fn uninstalled_prisma(project: &Path, folder: &str) -> Option<Value> {
 /// The contract a Prisma 8 schema needs committed: prisma-schema reads it from the `contract.json` Prisma emits, beside
 /// the schema by default (`prisma/schema.prisma`'s is `prisma/schema.json`, or the folder's `contract.json`), else the
 /// revision's only one outside migrations and installed packages, as `@githubnext/projections-prisma`'s
-/// `locateContract` finds it. `None` when `files` has one.
+/// `locateContract` finds it. `None` when `files` has exactly the one it reads; schemas beside different contracts
+/// need one of them named.
 fn uncommitted_contract(files: &[String], schemas: &[String]) -> Option<Value> {
     let beside = |schema: &String| {
         let folder = directory(schema);
@@ -190,7 +191,18 @@ fn uncommitted_contract(files: &[String], schemas: &[String]) -> Option<Value> {
         };
         [at(&format!("{stem}.json")), at("contract.json")]
     };
-    let found = schemas.iter().flat_map(beside).any(|path| files.contains(&path));
+    // Each schema's first contract beside it, as `locateContract` takes it.
+    let found: std::collections::BTreeSet<String> = schemas
+        .iter()
+        .filter_map(|schema| beside(schema).into_iter().find(|path| files.contains(path)))
+        .collect();
+    if found.len() > 1 {
+        return Some(json!({"kind": "configuration", "message": format!(
+            "these Prisma 8 schemas each have their own contract ({}), so they can't be read as one: name the one to read with inputs.schema",
+            found.into_iter().collect::<Vec<_>>().join(", ")
+        )}));
+    }
+    let found = !found.is_empty();
     let candidates = files
         .iter()
         .filter(|file| {

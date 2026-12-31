@@ -66,13 +66,12 @@ CI runs less than everything except where everything is needed:
   the `ci:full` label, and a change to CI itself, a toolchain or a root
   manifest.
 - **A push to `main`** runs a Linux smoke set: the checks and the Node and Rust
-  suites, the workflow lockfile, and the CLI's and the minimal example's browser
-  suites in Chromium (the advisory scan left it with
-  [0123](0123-dependency-advisories-block-only-their-change.md)), for every file
-  changed since the branch's commit before the push, however many commits it
-  holds. A push that changes the root `Cargo.toml`, the release's version bump,
-  runs everything instead, as does one with no earlier commit to compare (a new
-  branch, a force-push).
+  suites, the advisory scan, the workflow lockfile, and the CLI's and the
+  minimal example's browser suites in Chromium, for every file changed since the
+  branch's commit before the push, however many commits it holds. A push that
+  changes the root `Cargo.toml`, the release's version bump, runs everything
+  instead, as does one with no earlier commit to compare (a new branch, a
+  force-push).
 - `ci-ok` stays the one required check: it passes when every planned job passed
   or was left out. A draft's `ci-ok` fails if the pull request was marked ready
   while it ran, so a draft's result never stands for a ready pull request.

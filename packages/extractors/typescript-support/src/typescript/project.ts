@@ -181,5 +181,8 @@ export async function projectFor(requested: ExtractorContext, {api = false}: {ap
     errors,
     sources: programSources(files, programs),
     libraries: native(libraries.directory),
+    read: hosts.loaded,
+    realpath: hosts.realpath,
+    readDirectory: (...args) => hosts.configHost.readDirectory(...args),
   }
 }

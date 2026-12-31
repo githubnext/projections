@@ -59,6 +59,9 @@ function extractExports(source: string, typeOnly: boolean) {
     errors: [],
     sources: [{source: sourceFile, checker}],
     libraries: '',
+    read: file => (file === ENTRY_FILE ? source : undefined),
+    realpath: file => file,
+    readDirectory: () => [],
   }
   return new Map(
     exports.map(symbol => {

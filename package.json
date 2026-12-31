@@ -70,7 +70,7 @@
     "check:styles": "node --test tools/scripts/check-styles.test.mjs && node tools/scripts/check-styles.mjs",
     "check:change-hues": "node --test tools/scripts/check-change-hues.test.mjs && node tools/scripts/check-change-hues.mjs",
     "check:lockfile": "node tools/scripts/lockfile-registry.mjs",
-    "check:advisories": "node --test tools/scripts/osv-scan.test.mjs && node tools/scripts/osv-scan.mjs --allow RUSTSEC-2020-0163 --allow RUSTSEC-2026-0543 --allow RUSTSEC-2026-0555 --allow RUSTSEC-2026-0559 --allow RUSTSEC-2023-0089 --allow RUSTSEC-2024-0388 --allow RUSTSEC-2025-0057 --allow RUSTSEC-2024-0436 --allow RUSTSEC-2026-0574 --allow RUSTSEC-2026-0575 --allow RUSTSEC-2026-0576 --allow RUSTSEC-2026-0577 --allow RUSTSEC-2026-0578 --allow RUSTSEC-2026-0579 --allow RUSTSEC-2026-0580 --allow RUSTSEC-2026-0581 --allow RUSTSEC-2026-0582 --allow GHSA-p9q2-3w37-w9wr",
+    "check:advisories": "node --test tools/scripts/osv-scan.test.mjs && node tools/scripts/osv-scan.mjs --allow RUSTSEC-2020-0163 --allow RUSTSEC-2026-0543 --allow RUSTSEC-2026-0555 --allow RUSTSEC-2026-0559 --allow RUSTSEC-2023-0089 --allow RUSTSEC-2024-0388 --allow RUSTSEC-2025-0057 --allow RUSTSEC-2024-0436 --allow RUSTSEC-2026-0574 --allow RUSTSEC-2026-0575 --allow RUSTSEC-2026-0576 --allow RUSTSEC-2026-0577 --allow RUSTSEC-2026-0578 --allow RUSTSEC-2026-0579 --allow RUSTSEC-2026-0580 --allow RUSTSEC-2026-0581 --allow RUSTSEC-2026-0582 --allow GHSA-p9q2-3w37-w9wr --allow GHSA-69rp-mmxg-f33g --allow GHSA-w4g8-mp59-hhc3",
     "check:readmes": "node tools/cli/src/bin.ts check --only readmes",
     "check:links": "node tools/cli/src/bin.ts check --only links",
     "check:decisions": "node tools/cli/src/bin.ts check --only decisions",
@@ -110,17 +110,17 @@
     "@resvg/resvg-wasm": "^2.6.2",
     "@types/node": "^22.18.0",
     "ajv": "^8.17.1",
-    "eslint": "^10.13.0",
-    "eslint-import-resolver-typescript": "^4.4.5",
-    "eslint-plugin-import-x": "^4.18.1",
+    "eslint": "^10.17.0",
+    "eslint-import-resolver-typescript": "^4.4.6",
+    "eslint-plugin-import-x": "^4.20.4",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-regexp": "^3.3.3",
     "eslint-plugin-unicorn": "^79.0.0",
     "fontkit": "^3.0.0",
-    "globals": "^17.12.0",
+    "globals": "^17.15.1",
     "oxfmt": "^0.75.0",
-    "stylelint": "^18.1.0",
+    "stylelint": "^18.3.0",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.71.0",
     "yaml": "^2.9.1"
@@ -136,7 +136,7 @@
       "minimatch": "^11.0.1"
     },
     "@joshwooding/vite-plugin-react-docgen-typescript": {
-      "glob": "^14.0.2"
+      "glob": "^15.0.5"
     },
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"

@@ -33,7 +33,9 @@ export interface ScheduledStep extends PresentedStep {
   /**
    * Length of the still part at the start of the step's window (lowest
    * progress) in which what it removes is emphasized and read before it fades.
-   * 0 or absent for a step that removes nothing, and traveling backward.
+   * 0 or absent for a step that removes nothing, and for explicit reverse steps
+   * played backward (`travel: -1`), which read in their `tail` instead. A
+   * `mirror` schedule played backward is the forward one, its leads included.
    */
   lead?: number
   /**

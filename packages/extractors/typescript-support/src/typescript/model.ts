@@ -24,6 +24,22 @@ export interface Project {
   sources: {source: ts.SourceFile; checker: ts.TypeChecker}[]
   /** The compiler's declaration library directory. */
   libraries: string
+  /**
+   * The text of `file` (an absolute path) as the analysis read it, from memory: a revision file, an installed
+   * package's file or one of the compiler's libraries; none for a file it didn't read. It never reads the disk.
+   */
+  read: (file: string) => string | undefined
+  /**
+   * Where the analysis found `file` (an absolute path) when it read it through a link inside the repository (a
+   * workspace package under `node_modules`), from the links it recorded; otherwise `file` itself. It never reads the
+   * disk.
+   */
+  realpath: (file: string) => string
+  /**
+   * The files the analysis read under a directory that a tsconfig's `include`, `exclude` and extensions select, as it
+   * read the project's tsconfig files (a `ParseConfigHost`'s `readDirectory`). It never reads the disk.
+   */
+  readDirectory: ts.ParseConfigHost['readDirectory']
 }
 export const sourceExtension = /\.[cm]?[jt]sx?$/u
 /** Convert a native filesystem path to POSIX separators. */

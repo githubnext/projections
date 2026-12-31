@@ -6,11 +6,6 @@ import {artifactIdSeparator, artifactNoun, maxArtifactName, maxArtifactSuffix, p
 /** The REST API version the pull request artifact endpoints need. */
 export const artifactsApiVersion = '2026-03-10'
 /**
- * The prefix of the names this command gave artifacts before they were named after their projections' titles,
- * `<prefix>.<id>`: it removes its own as their projections' new artifacts replace them.
- */
-export const artifactNamePrefix = /^[A-Za-z0-9][\w .-]{0,99}$/u
-/**
  * An artifact name GitHub accepts: letters, numbers, combining marks, spaces, `.`, `-` and `_`, starting with a letter
  * or number and ending with a letter, number or combining mark. Its length is checked on its own (maxArtifactName).
  */
@@ -22,8 +17,6 @@ const unstartable = /^[^\p{L}\p{N}]+/u
 const unendable = /[^\p{L}\p{N}\p{M}]+$/u
 /** A title that already ends with the noun, as a word of its own in any case: `Code Projection`. */
 const endsWithNoun = new RegExp(`(?:^|[ ._-])${artifactNoun}$`, 'iu')
-/** The noun as every name this command gives has it, a word that ends the name or comes before a space. */
-const givenNoun = new RegExp(`(?:^|[ ._-])${artifactNoun}(?: |$)`, 'iu')
 /** Separators in a title, which only ever come before an ID in a name. */
 const separators = / (?:- )+/gu
 
@@ -84,11 +77,10 @@ function fitted(label, room) {
  *   projection`. When another projection could have the same name, ignoring case (two share a title, or one was
  *   renamed from it), it adds its ID; when even that name could be another's, it isn't published.
  * - An artifact is ours only when `creator` published it and its name is exactly one this command gives a projection
- *   the index lists: from its head's title or its base's (`baseTitle`), with its ID or without, or the name it had
- *   before, `<prefix>.<id>`. Every other artifact, a person's, another workflow's, another configuration's or one for a
+ *   the index lists: from its head's title or its base's (`baseTitle`), with its ID or without. Every other artifact, a person's, another workflow's, another configuration's or one for a
  *   projection the index doesn't list, is never touched.
  * - Ours is removed when every projection whose name it could be was compared and is unchanged (`prune`), or when
- *   it's an old name of those that still change (a renamed title, or the name they had before) and each of them is
+ *   it's an old name of those that still change (a renamed title) and each of them is
  *   published under its new name (`retire`, which the caller removes only once every projection in its `after` is
  *   published). Any other projection keeps its
  *   artifact: one that still affects the pull request but has no page this time (its page failed, or it wasn't
@@ -96,13 +88,13 @@ function fitted(label, room) {
  *   is never taken for one that found nothing. A name any projection is published under is never removed.
  * @param {any} index The compare command's index (checkIndex).
  * @param {{name: string, number: number, creator?: {login?: string}}[]} existing The pull request's artifacts.
- * @param {{prefix: string, suffix?: string, creator: string}} options
+ * @param {{suffix?: string, creator: string}} options
  */
-export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
+export function artifactPlan(index, existing, {suffix = '', creator}) {
   const fold = name => name.toLowerCase()
   const named = (title, id, disambiguate) => titledArtifactName(title, id, {suffix, disambiguate})
   // Each name this command could have given a listed projection, with the projections it stands for: from its title
-  // (its ID when it has none), from its base's when that differs, and the name it had before.
+  // (its ID when it has none), and from its base's when that differs.
   const claims = new Map()
   const claimed = new Map()
   const claim = (name, id) => {
@@ -116,9 +108,6 @@ export function artifactPlan(index, existing, {prefix, suffix = '', creator}) {
       claim(named(title, projection.id, false), projection.id)
       claim(named(title, projection.id, true), projection.id)
     }
-    // An old name that reads as a new one could be another configuration's.
-    const old = `${prefix}.${projection.id}`
-    if (!givenNoun.test(old)) claim(old, projection.id)
   }
   // A name any other projection could have, ignoring case, is never published over: its artifact may be that one's.
   const free = (name, id) => Boolean(name) && [...(claimed.get(fold(name)) ?? [])].every(other => other === id)

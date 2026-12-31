@@ -4,9 +4,7 @@ Status: **decided** ([decided](#decided),
 [settled questions](#settled-questions)), and recorded in
 [0121](../../../.decisions/0121-check-validates-test-runs-tests.md). Nothing
 here is implemented. It precedes, and settles the first two open questions of,
-the
-[extractor testing proposal](https://github.com/githubnext/projections/blob/agorischek-extractor-testing-proposal/docs/design/proposals/extractor-testing.md)
-on its branch.
+the [extractor testing proposal](extractor-testing.md) on its branch.
 
 When the CLI got `projections check`, it verified a definition, an extraction
 and a renderer. Since then the set has grown: comparator tests, structural rules
@@ -406,12 +404,12 @@ Group by what's verified, under nouns the CLI partly has
 
 `extractor.test.yaml` runs with `projections test extractors`, and with plain
 `projections test --trust`, beside comparator and rule tests. This settles the
-[extractor testing proposal](https://github.com/githubnext/projections/blob/agorischek-extractor-testing-proposal/docs/design/proposals/extractor-testing.md)'s
-first two open questions, which asked whether to add `--tests` to `check` and
-whether plain `check` should run extractor tests: neither, since extractor tests
-run under `test`. The draft's `--case`, `--keep` and `--update` (for extractor
-snapshots) become flags of `test`. That proposal is to be revised to match; this
-note records the settlement until then.
+[extractor testing proposal](extractor-testing.md)'s first two open questions,
+which asked whether to add `--tests` to `check` and whether plain `check` should
+run extractor tests: neither, since extractor tests run under `test`. The
+draft's `--case`, `--keep` and `--update` (for extractor snapshots) become flags
+of `test`. That proposal is to be revised to match; this note records the
+settlement until then.
 
 ### The GitHub Action
 

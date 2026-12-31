@@ -5,8 +5,7 @@ Status: **decided**: the owner settled every question
 [feasibility check](#feasibility-check-preparation) confirmed the
 `extractor.test.yaml` format, with runner changes it needs. Nothing here is
 implemented. The commands it uses follow
-[0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)
-(in [#2084](https://github.com/githubnext/projections/pull/2084)):
+[0121](../../../.decisions/0121-check-validates-test-runs-tests.md) :
 `projections check` validates and runs nothing, and `projections test` runs
 every test file and everything that runs code. While this is reviewed, the
 per-SDK work to make each extension harness pass the shared `well-formed` family
@@ -97,7 +96,7 @@ paused issues close.
   Moving validation to the Engine, through the CLI, is the direction 0004 sets.
 - [0016](../../../.decisions/0016-like-a-test-runner.md) Projections runs code,
   like a test runner. `projections test` runs comparator and rule tests
-  ([0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md));
+  ([0121](../../../.decisions/0121-check-validates-test-runs-tests.md));
   extractor tests join them.
 - [0017](../../../.decisions/0017-correctness-over-zero-setup.md) Correctness
   over zero setup. An extractor test that checks what the Engine accepts is
@@ -279,9 +278,9 @@ renderer scenarios:
 
 `--from FILE` checks a saved or hand-made extraction, and `projections validate`
 validates one. Under
-[0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)
-all of this except the definition and the supplied extraction moves to
-`projections test`. What the CLI lacks for extractor tests is in
+[0121](../../../.decisions/0121-check-validates-test-runs-tests.md) all of this
+except the definition and the supplied extraction moves to `projections test`.
+What the CLI lacks for extractor tests is in
 [what the CLI provides](#what-the-cli-provides-for-extractor-tests).
 
 ### Built-ins already moved
@@ -958,9 +957,9 @@ from the gem). Nothing to deprecate there.
    family out of the SDK suite (its cases stay as an Engine test). Ruby's and
    Swift's testing helpers are removed before 0.15.0.
 2. Extractor tests in `projections test extractors` (after the `test` command of
-   [0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)):
-   the schema, `--case`, `--keep` and `--update`, fixtures left out of the
-   digest, with the contract and guide pages. Before it, the runner changes the
+   [0121](../../../.decisions/0121-check-validates-test-runs-tests.md)): the
+   schema, `--case`, `--keep` and `--update`, fixtures left out of the digest,
+   with the contract and guide pages. Before it, the runner changes the
    [feasibility check](#feasibility-check-preparation) found: skips decided
    before preparing, typed codes for a failed prepare step and an offline
    refusal, a Node case's own install, and certificate variables for declared
@@ -1030,11 +1029,9 @@ confirmed step 2's format.
 The owner settled every question this proposal raised.
 
 - **A flag or a command?** Settled by
-  [0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)
-  and the
-  [CLI verification proposal](https://github.com/githubnext/projections/blob/agorischek-cli-verification/docs/design/proposals/cli-verification.md):
-  extractor tests run with `projections test extractors`. There's no `--tests`
-  flag on `check`.
+  [0121](../../../.decisions/0121-check-validates-test-runs-tests.md) and the
+  [CLI verification proposal](cli-verification.md): extractor tests run with
+  `projections test extractors`. There's no `--tests` flag on `check`.
 - **Should plain `projections check` run extractor tests?** No. `check`
   validates and runs nothing; plain `projections test --trust` runs extractor
   tests beside comparator and rule tests.

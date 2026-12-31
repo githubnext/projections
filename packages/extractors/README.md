@@ -31,6 +31,7 @@ first.
 | `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s and `rails-routes`'), and ActiveSupport's inflections, which the Laravel built-ins' support uses ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | Interim: the bridge that runs the Elixir built-ins' programs ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
+| `swift-runtime/` | Interim: builds and runs the Swift built-ins' programs with the machine's Swift, until they publish from their mirror ([Swift runtime](swift-runtime/README.md)) |
 
 Built-in extractors are deterministic: the same revision produces the same
 extraction, in a stable order, from declared or resolved structure rather than
@@ -123,6 +124,8 @@ verifies it on every use (see
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/ruby-sdk` | `sdk-ruby/lib`, the Ruby SDK's library, which the Ruby built-ins' programs require |
 | `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s and `rails-routes`', which use only Ruby's standard library and Prism), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
+| `helpers/swift-sdk` | `sdk-swift`'s manifest and the targets it declares, the Swift extractor SDK that custom Swift extractors and the Swift built-ins' package build with ([0091](../../.decisions/0091-sdks-bundled-until-their-registry-publishes.md)) |
+| `helpers/swift-extractors` | `swift-api`'s manifest and the targets it declares, the Swift built-ins' library and programs, which the machine's Swift builds, until they publish from their mirror ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/elixir-extractors` | `sdk-elixir`'s sources the Elixir built-ins' programs run with, which the machine's Elixir compiles in memory: the SDK's (`lib`), the programs (`cmd`) and the libraries' (`elixir/lib`, the reader of Elixir source, and `ecto/lib` and `phoenix/lib`, the built-ins'), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/php-extractors` | `sdk-php`'s `autoload.php` and `src`, the PHP SDK, its programs (`cmd`) and its libraries' (`php-api`, `php-public-api`'s, and `laravel`, `laravel-schema`'s and `laravel-routes`', each with its `autoload.php`), which use only PHP's built-in extensions, until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/java-programs` | The Java built-ins' programs, first-party code only, built by `sdk-java/scripts/publish.mjs`: `projections-spring-di.jar` (the Java SDK, `projections-spring`, whose resources hold the helper's source, and the entry), run with the project's own JDK, and `projections-jpa-schema.jar` (the Java SDK, `jpa` and the entry), run with the machine's Java |
@@ -157,7 +160,7 @@ The table below says what each needs in this release.
 | `typescript-public-api` | Node.js 20+ and the repository's own installed `typescript` 5.x/6.x (or `@typescript/typescript6` beside TypeScript 7) ([TypeScript support](typescript-support/README.md)) |
 | `effect-di` | Node.js 20+, the repository's own installed `typescript` 5.x/6.x and Effect 3 declarations ([Effect](effect-di/README.md)) |
 | `nestjs-di` | Node.js 20+, the repository's own installed `typescript` 5.x/6.x and `@nestjs/core` 9.3+ ([NestJS](nestjs-di/README.md)) |
-| `swift-public-api` | The package's Swift toolchain 5.9+, which builds it, when not importing symbol graphs ([Swift public API](swift-public-api/README.md)) |
+| `swift-public-api` | Swift 6.4+ on `PATH`, outside the repository, which builds and runs its program (not at a revision without the package or the graphs it reads), and, to dump the graphs, the package's Swift toolchain 5.9+. Before this release, importing graphs needed nothing ([Swift public API](swift-public-api/README.md), [0092][0092]) |
 | `go-public-api` | Go 1.24+ ([Go public API](go-public-api/README.md), [Go support](go-support/README.md)) |
 | `go-request-flows` | Go 1.24+; it type-checks the module and never runs it ([Go request flows](go-request-flows/README.md), [Go support](go-support/README.md)) |
 | `rust-public-api` | The project's Cargo with a nightly toolchain for rustdoc JSON format 61 ([Rust public API](rust-public-api/README.md)) |

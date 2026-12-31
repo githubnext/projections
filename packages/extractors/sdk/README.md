@@ -102,8 +102,6 @@ example with tests.
   - `environment(names)`: the base tool environment plus the named variables
     this process received, which are exactly the ones the definition grants
     through `execution.environment`;
-  - `run(cwd, argv, stdin, environment)`: runs a tool as a child process, which
-    stays in the runner's supervision, and records its stderr as a diagnostic;
   - `helper(installed, source)`: your executable's own helper files, from the
     directory you configure with `with_helpers` or their source location.
   - `compare(request)`: two extractions' comparison by the default comparator or
@@ -123,13 +121,12 @@ example with tests.
   `run_reporting` leaves out the generic installation advice and `run_json`
   parses its stdout. A failure's summary leads with the `purpose`, which you
   keep free of tool output and secrets; use `fail()` to share a reason of your
-  own. The positional `execute`, `execute_reporting` and `Context::run` are
-  deprecated and run through it. A program named without a directory is found on
-  the `PATH` it runs with, as the runner finds the programs it starts, and
-  starts by its absolute path: never in a relative directory, and in a run
-  without `--trust` never in the examined repository, the directory it runs in
-  or the checkout either is in, and on Windows only as an `.exe`. Under
-  `--trust` on Windows, a batch file (`npm.cmd`) runs as the runner starts one.
+  own. A program named without a directory is found on the `PATH` it runs with,
+  as the runner finds the programs it starts, and starts by its absolute path:
+  never in a relative directory, and in a run without `--trust` never in the
+  examined repository, the directory it runs in or the checkout either is in,
+  and on Windows only as an `.exe`. Under `--trust` on Windows, a batch file
+  (`npm.cmd`) runs as the runner starts one.
 - `path`, `read_source`, `read_json` and `read_file`: repository-contained paths
   that never traverse symlinks, and bounded reads. JSON is parsed by the
   Engine's strict parser, which rejects duplicate keys and unsafe numbers;

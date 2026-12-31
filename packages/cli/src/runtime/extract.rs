@@ -316,6 +316,12 @@ impl Runner {
         // `node`, `@githubnext/projections-sdk/extractor`; built-ins run their own
         // helpers, beside code that may have a `projections` of its own.
         let custom = !definition["extractor"].is_string();
+        // A built-in that builds its program with the machine's runtime gets where that runtime's parts are, as this
+        // process has it; its bridge checks the value before the build uses it.
+        if self.isolation.is_none() {
+            let id = extractors::builtin(definition).unwrap_or_default();
+            Self::add_machine_variables(id, &mut environment);
+        }
         // A built-in composed by a script runs as the built-in does, in its own process under its memory ceiling.
         let builtin = extractors::builtin(definition).is_some();
         let python = custom.then(|| self.python_module()).flatten();

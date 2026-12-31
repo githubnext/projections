@@ -16,7 +16,7 @@ const page = id => ({path: `pr-artifacts/${id}.html`, sha256: 'ab'.repeat(32)})
 const comparison = projections =>
   checkIndex({
     format: 'projections.pull-request-comparison',
-    version: 0,
+    version: 1,
     repository,
     number: 4,
     base: {revision: sha('b'), ref: 'main', run: 1},

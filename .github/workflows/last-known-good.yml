@@ -10,14 +10,17 @@ on:
     workflows: [Projections]
     types: [completed]
     branches: [main]
-concurrency:
-  group: last-known-good
-  cancel-in-progress: false
 permissions: {}
 jobs:
   advance:
     # Nightly full runs only, for now; manual and push runs still count against a commit when they fail.
     if: github.event.workflow_run.event == 'schedule'
+    # One move at a time, in order; queue: max keeps every pending nightly's rather than only the newest. On the job, so
+    # the push and manual completions it skips never wait in the group.
+    concurrency:
+      group: last-known-good
+      cancel-in-progress: false
+      queue: max
     timeout-minutes: 10
     runs-on: ubuntu-24.04
     permissions:

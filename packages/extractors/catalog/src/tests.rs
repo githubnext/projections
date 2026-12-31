@@ -499,6 +499,12 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert!(!builtin_requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
     assert!(requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
     assert!(builtin_requires_trust(&nuget(json!({}))));
+    // An import reads the revision's files alone, which the runner and doctor both read from the same answer.
+    assert!(reads_files_only(
+        "nuget-dependencies",
+        &json!({"assetsPaths": ["obj/project.assets.json"]})
+    ));
+    assert!(!reads_files_only("nuget-dependencies", &json!({})));
 }
 
 #[test]

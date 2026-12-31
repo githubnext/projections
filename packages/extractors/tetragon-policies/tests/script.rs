@@ -414,3 +414,43 @@ def policy(context):
         assert!(!ids.contains(&selector.as_str()), "{selector} outlived its probe");
     }
 }
+
+#[test]
+fn a_removed_policy_takes_its_probes_selectors_and_what_they_contain_at_once() {
+    let (built_in, _) = run_on(true, |cx| extract(cx, defaults));
+    let built_in = built_in.unwrap();
+    let probe = items(&built_in, "relationships", "declares")
+        .into_iter()
+        .find(|r| r["from"] == PROTECT_CREDENTIALS)
+        .map(|r| r["to"].as_str().unwrap().to_owned())
+        .expect("a probe");
+    // In one stage: a note the probe contains, then the policy removed, then what's left read.
+    let source = format!(
+        r#"load("@projections/tetragon", "tetragon")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return tetragon.defaults(options).after(tetragon.POLICIES, stage("acme/prune", prune))
+
+def prune(context):
+    context.add({{"id": "team:note", "kind": "note", "label": "note"}})
+    context.relate("contains", "{probe}", "team:note")
+    context.remove("{PROTECT_CREDENTIALS}")
+    left = [e["id"] for e in context.entities()]
+    for id in ["{probe}", "team:note"]:
+        if id in left:
+            fail(id + " outlived its policy")
+    if [e for e in context.entities(kind = "selector") if e["id"].startswith("selector:tetragon:TracingPolicy:protect-credentials/")]:
+        fail("a selector outlived its policy")
+"#
+    );
+    let (extraction, _) = scripted(&source);
+    let extraction = extraction.unwrap();
+    let ids: Vec<&str> = extraction["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|e| e["id"].as_str())
+        .collect();
+    assert!(!ids.contains(&"team:note"), "{ids:?}");
+}

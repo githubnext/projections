@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
     // Addresses, which have no namespace of their own: a script's own IDs have one, so none is an address another
     // revision plans (one this plan destroys, say).
     drawn_ids: &[UNNAMESPACED],
+    owns: &[],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

@@ -60,6 +60,7 @@ const RULES: GraphRules = GraphRules {
         "unreferenced",
     ],
     drawn_ids: &["project:", "package:", "project-root"],
+    owns: &[],
 };
 
 /// The extraction `script` composes, of the projects the definition selects at the revision `cx` examines: as

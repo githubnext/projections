@@ -34,6 +34,18 @@ const versionAt = (root: string, commit: string): string | undefined => cargoVer
  * hide it. Empty when the merged side folded nothing; undefined for a commit with one parent, or when Git can't tell,
  * so the gate stays strict.
  */
+/**
+ * Whether the checkout is a merge whose second parent's side it can't read back to where the sides met: a shallow
+ * clone, such as CI's two-commit checkouts. Only the `release-fragments` job deepens its own to read it.
+ */
+export function mergedSideOutOfReach(root: string): boolean {
+  if (git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2']) === undefined) return false
+  if (git(root, ['rev-parse', '--is-shallow-repository']) !== 'true') return false
+  const oldest = git(root, ['rev-list', '--first-parent', 'HEAD^2', '^HEAD^1'])?.split('\n').findLast(Boolean)
+  const met = git(root, ['merge-base', 'HEAD^1', 'HEAD^2']) !== undefined
+  return !met || (oldest !== undefined && git(root, ['rev-parse', '--verify', '--quiet', `${oldest}^1`]) === undefined)
+}
+
 export function foldedOnMergedSide(root: string): Set<string> | undefined {
   const merged = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2'])
   const side = merged === undefined ? undefined : git(root, ['rev-list', '--first-parent', merged, '^HEAD^1'])

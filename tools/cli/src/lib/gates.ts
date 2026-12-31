@@ -14,7 +14,7 @@ import {versionProblems} from './release-check.ts'
 import {deprecationProblems} from './deprecations.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
 import {cargoVersion} from './release.ts'
-import {foldedOnMergedSide, releaseSince, type VersionChange} from './release-fragments.ts'
+import {foldedOnMergedSide, mergedSideOutOfReach, releaseSince, type VersionChange} from './release-fragments.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
@@ -92,6 +92,9 @@ function releaseFragmentsPlan(context: GateContext): Plan {
   // next release, and only one at a path it folded is left over. Otherwise every fragment still here is, and so is
   // every one under a bump not committed yet, which the merge at HEAD says nothing about.
   const committed = cargoVersion(git(context.root, ['show', 'HEAD:./Cargo.toml']) ?? '') === release.to
+  if (committed && mergedSideOutOfReach(context.root)) {
+    return {skip: "a merge whose release side this shallow checkout doesn't hold: the release-fragments job reads it"}
+  }
   const folded = committed ? foldedOnMergedSide(context.root) : undefined
   const mergingBack = folded !== undefined && folded.size > 0
   const leftOver = (file: string) => !mergingBack || folded.has(file)

@@ -77,11 +77,8 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     }
-    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
-    // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
-    // without it.
     let mut argv = vec![helper.to_string_lossy().into_owned(), id];
-    argv.extend(cx.checkout().ok().map(|checkout| checkout.to_string_lossy().into_owned()));
+    argv.extend(checkout.map(|checkout| checkout.to_string_lossy().into_owned()));
     if let Some(only) = only {
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }

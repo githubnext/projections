@@ -9,6 +9,7 @@
 // and a notification offers to trust it. The state of each build (building, built or failed) is the Renderer row's
 // (`buildRow`). The logic is in renderer-build-model.ts and packages/cli/src/renderer_builds/.
 import * as vscode from 'vscode'
+import type {Disposable} from './disposable.js'
 import type {Lease} from './backends.js'
 import type {Definition} from './projections/definitions.js'
 import type {Runner} from './runner.js'
@@ -73,7 +74,7 @@ export class RendererBuilds implements vscode.Disposable {
   private readonly changed = new vscode.EventEmitter<void>()
   /** A build's state changed (the Definition view's Renderer row). */
   readonly onDidChange = this.changed.event
-  private readonly disposables: vscode.Disposable[] = []
+  private readonly disposables: Disposable[] = []
 
   private readonly host: RendererBuildHost
   private readonly output: vscode.LogOutputChannel

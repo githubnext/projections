@@ -2,7 +2,7 @@
 // controlled settings, the modes and controls a renderer declares.
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {createProjection, scopeHiddenShort, scopeHiddenText} from '../dist/index.js'
+import {createProjection, resolveHostMessages, scopeChoice, scopeHiddenShort, scopeHiddenText} from '../dist/index.js'
 
 const noop = () => undefined
 
@@ -186,6 +186,49 @@ test('the short words never say "hidden" twice: a noun that says it itself is co
   assert.equal(scopeHiddenShort([{noun: noun('hiddenness check', 'hiddenness checks'), count: 2}]), '2 unchanged hiddenness checks hidden')
 })
 
+test("what the scope hides is the host's words, each kind's count agreeing with its noun, in a list of the viewer's language", () => {
+  const noun = (singular, plural) => ({singular, plural})
+  const three = [
+    {noun: noun('table', 'tables'), count: 45},
+    {noun: noun('column', 'columns'), count: 1380},
+    {kind: 'index', count: 12},
+  ]
+  assert.equal(scopeHiddenText(three), 'Hiding 45 unchanged tables, 1,380 columns and index (12)')
+  const polish = resolveHostMessages(undefined, {
+    locale: 'pl',
+    catalogs: {
+      pl: {
+        'scope.hiding': 'Ukryto {$things :kit:list}',
+        'scope.hidden-count':
+          '.input {$count :integer}\n.input {$position :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $count\nfew {{{$count} niezmienione {$things}}}\n* {{{$count} niezmienionych {$things}}}',
+        'scope.hidden-short-items': '.input {$count :integer}\n{{ukryto: {$count}}}',
+        'scope.nothing-hidden-title': 'Nic nie ukryto ({$count :integer})',
+      },
+    },
+  })
+  const tabela = {singular: 'tabela', plural: 'tabele', forms: {one: 'tabela', few: 'tabele', many: 'tabel', other: 'tabeli'}, locale: 'pl'}
+  const kolumna = {
+    singular: 'kolumna',
+    plural: 'kolumny',
+    forms: {one: 'kolumna', few: 'kolumny', many: 'kolumn', other: 'kolumny'},
+    locale: 'pl',
+  }
+  const hidden = [
+    {noun: tabela, count: 3},
+    {noun: kolumna, count: 5},
+  ]
+  assert.equal(scopeHiddenText(hidden, polish), 'Ukryto 3 niezmienione tabele i 5 niezmienionych kolumn')
+  assert.equal(scopeHiddenShort(hidden, polish), 'ukryto: 8')
+  assert.equal(
+    scopeChoice({scope: 'changes', scopeCounts: {changes: 1200, all: 1200, noise: 0, hidden: 0}}).noteTitle,
+    'Nothing hidden: every item is a change or gives one context (1,200)',
+  )
+  assert.equal(
+    scopeChoice({scope: 'changes', scopeCounts: {changes: 4, all: 4, noise: 0, hidden: 0}}, polish).noteTitle,
+    'Nic nie ukryto (4)',
+  )
+})
+
 test('a chosen mode the ready renderer lacks becomes one it offers, and is reported', () => {
   const modes = []
   const {snapshot} = started({initialMode: 'diff', onModeChange: mode => modes.push(mode)})
@@ -332,4 +375,35 @@ test("catalogs a host edits in place still change the frame's words when it upda
   definitionCatalogs.en['/title'] = 'Pipelines'
   store.update(options({definitionCatalogs}))
   assert.equal(snapshot().stage.environment.messages.definition.en['/title'], 'Pipelines')
+})
+
+test("the Changes scope's notices say the definition's nouns in the viewer's language, and English beside English", () => {
+  const language = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+  Object.defineProperty(globalThis, 'navigator', {value: {language: 'pl'}, configurable: true})
+  try {
+    const services = {forms: {one: 'usługa', few: 'usługi', many: 'usług', other: 'usługi'}}
+    const {snapshot} = started({definitionCatalogs: {pl: {'/presentation/kinds/service/noun': services}}})
+    const noun = {singular: 'service', plural: 'services', definition: '/presentation/kinds/service/noun'}
+    report(
+      snapshot,
+      ready({capabilities: capabilities({filter: true, changesScope: true}), summary: [{type: 'count', kind: 'service', count: 2, noun}]}),
+    )
+    const hidden = snapshot().scopeHidden
+    assert.equal(hidden[0].count, 1)
+    // A notice worded in English says the English noun; one worded in Polish, the definition's Polish one.
+    assert.equal(scopeHiddenText(hidden), 'Hiding 1 unchanged service')
+    const polish = resolveHostMessages(undefined, {
+      locale: 'pl',
+      catalogs: {
+        pl: {
+          'scope.hidden-count':
+            '.input {$count :integer}\n.input {$position :string}\n.local $things = {$noun :kit:noun count=$count}\n.match $position\nfirst {{{$count} niezmieniona {$things}}}\n* {{{$count} {$things}}}',
+        },
+      },
+    })
+    assert.equal(scopeHiddenText(hidden, polish), 'Hiding 1 niezmieniona usługa')
+  } finally {
+    if (language) Object.defineProperty(globalThis, 'navigator', language)
+    else delete globalThis.navigator
+  }
 })

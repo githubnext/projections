@@ -71,13 +71,14 @@ enforces is what would let them run without `--trust`
 Otherwise the CLI treats a scripted definition as its built-in:
 `projections doctor` checks the programs the built-in runs with the definition's
 inputs, and the network it reaches with them is declared and gated (`--offline`,
-`--remote`) as the built-in's is. One difference: the files the built-in's
-inputs name don't limit what a script's stages read, so the built-in's inferred
-scope doesn't apply: the definition's own `execution.scope` scopes it, else, in
-a nested project, the project's directory, as for any definition; sweeps don't
-take the built-in's relevance hints for it (give it `relevance` of its own); and
-`projections doctor` doesn't check the version of a lockfile the inputs name,
-since the script may read another.
+`--remote`) as the built-in's is, and it reads what the built-in reads: the
+scope its inputs imply, so a script that changes nothing can't rename an item
+([0127](../../.decisions/0127-a-scripted-built-in-reads-what-the-built-in-reads.md)).
+A script whose stages read other files lists them in `execution.scope`, which
+replaces that scope. Two differences: sweeps don't take the built-in's relevance
+hints for it (give it `relevance` of its own), and `projections doctor` doesn't
+check the version of a lockfile the inputs name, since the script may read
+another.
 
 ## What a script has
 

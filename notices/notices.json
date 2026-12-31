@@ -182,11 +182,11 @@
     },
     {
       "directory": "clipboard-win",
-      "crates": {"clipboard-win": ["5.5.0"]},
+      "crates": {"clipboard-win": ["5.5.1"]},
       "repository": "https://github.com/DoumanAsh/clipboard-win",
-      "tag": "a71229f8eab05000491982a0e6b4b3e66b3e0c6c",
+      "tag": "f5c82a7986ab40b61fc11969cdc10a243e73c175",
       "files": {"LICENSE": "LICENSE"},
-      "note": "A Windows dependency of `rustyline`, `starlark`'s REPL line editor. The repository has no tags; this is the commit 5.5.0 was published from."
+      "note": "A Windows dependency of `rustyline`, `starlark`'s REPL line editor. The repository has no tags; this is the commit 5.5.1 was published from."
     },
     {
       "directory": "convert_case",

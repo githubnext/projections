@@ -405,7 +405,10 @@ GitHubNext::Projections.run { |request| {"entities" => [], "relationships" => []
     script(&tools.join("rubyshim-tool"), &format!("exec '{}' \"$@\"", real.display()));
     let path = std::env::join_paths([&planted, &shims, &tools]).unwrap().into_string().unwrap();
     let cx = installed.context(vec!["notes.txt".to_owned()], echo(), &[("PATH", &path)]);
-    assert_eq!(found_ruby(&cx, &installed.root).unwrap(), shims.join("ruby"));
+    // Asked in a directory of its own, as the bridge asks it, which holds none of the programs it runs.
+    let away = installed.root.join("away");
+    fs::create_dir_all(&away).unwrap();
+    assert_eq!(found_ruby(&cx, &away).unwrap(), shims.join("ruby"));
     run(&cx, &ECHO).unwrap();
     assert!(!marker.exists(), "the checkout's tool ran");
 }

@@ -53,6 +53,7 @@ links:
   - "https://github.com/githubnext/projections/issues/1562"
   - "https://github.com/githubnext/projections/issues/1563"
   - "docs/design/proposals/extractor-sdks.md#bundled-extractors-for-language-neutral-formats"
+  - .decisions/0126-scheduled-removals-in-deprecations-yaml.md
 ---
 
 # Bundled extractors, each with its own version; before 1.0 deprecation is optional, and every shipped deprecation has a removal issue

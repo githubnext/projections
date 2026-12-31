@@ -37,11 +37,11 @@
       "items": {
         "type": "object",
         "additionalProperties": false,
-        "required": ["id", "notices"],
+        "required": ["id"],
         "properties": {
           "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
           "notices": {
-            "description": "How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.",
+            "description": "How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1, and a projection has at least one of the two.",
             "type": "array",
             "items": {"type": "string"},
             "deprecated": true
@@ -53,7 +53,8 @@
               "$ref": "https://schemas.projections.githubnext.com/comparison-document/v0.json#/$defs/noticeEntry"
             }
           }
-        }
+        },
+        "anyOf": [{"required": ["notices"]}, {"required": ["noticeEntries"]}]
       }
     },
     "comparisons": {"$ref": "https://schemas.projections.githubnext.com/cli/batch/v0.json"}

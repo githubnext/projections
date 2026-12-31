@@ -228,20 +228,25 @@ export const CliPullRequestSchema = define(
       execution: Type.Literal('untrusted'),
       definition: Type.Literal('base'),
       changedProjections: Type.Array(
-        Closed({
-          id: Identifier,
-          notices: Type.Array(Type.String(), {
-            deprecated: true,
-            description:
-              'How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.',
-          }),
-          noticeEntries: Type.Optional(
-            Type.Array(NoticeEntrySchema, {
-              description:
-                "The same notices, each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language.",
-            }),
-          ),
-        }),
+        Closed(
+          {
+            id: Identifier,
+            notices: Type.Optional(
+              Type.Array(Type.String(), {
+                deprecated: true,
+                description:
+                  'How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1, and a projection has at least one of the two.',
+              }),
+            ),
+            noticeEntries: Type.Optional(
+              Type.Array(NoticeEntrySchema, {
+                description:
+                  "The same notices, each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language.",
+              }),
+            ),
+          },
+          {anyOf: [{required: ['notices']}, {required: ['noticeEntries']}]},
+        ),
       ),
       comparisons: CliBatchSchema,
     },

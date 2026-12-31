@@ -1089,12 +1089,12 @@ JDK with Maven, and Node installed there.
 
 ### Results
 
-| Built-in                | Prepare steps                                                                     | Only in the copy                                                   | Matches in place                  | Preparation, cold / warm | Whole extraction, cold / warm   | `--offline`                                      | Without `--trust`                                                            | A failing step                                                         |
-| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------- | ------------------------ | ------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `prisma-schema`         | None, even when the definition names one (`access: files`; read from Git objects) | Yes: no copy at all                                                | Yes, in all eight runs            | —                        | 0.4 to 0.5 s                    | Same result                                      | Same result                                                                  | Ignored                                                                |
-| `typescript-public-api` | `npm ci --ignore-scripts`                                                         | Yes; outside it only the npm cache and the CLI's own caches        | Yes                               | 0.6 s / 0.4 to 0.5 s     | 6.7 s / 5.4 s (4.8 s in place)  | Warm cache: same result. Cold: the step fails    | Runs unprepared and fails as `EXTRACTOR_FAILED`, not naming the skipped step | `ERROR`, naming the step and its log                                   |
-| `efcore-schema`         | `dotnet restore --locked-mode`                                                    | Yes; outside it the NuGet cache (92 MB) and .NET's telemetry files | Yes, and also with no step at all | 2.0 s / 1.2 s            | 9.5 s / 6.3 s (5.2 s in place)  | Refused, after preparing: it has no offline mode | `TRUST_REQUIRED`                                                             | `ERROR`, naming the step                                               |
-| `spring-di`             | `mvn dependency:resolve process-classes`                                          | Yes; outside it `~/.m2` (39 MB)                                    | Yes, and also with no step at all | 20.2 s / 2.7 to 3.0 s    | 26.8 s / 9.1 s (6.0 s in place) | Refused, after preparing: it has no offline mode | `TRUST_REQUIRED`                                                             | `ERROR`, but its quoted log tail is Maven's boilerplate, not the cause |
+| Built-in                | Prepare steps                                                                     | Only in the copy                                                   | Matches in place                  | Preparation, cold / warm | Whole extraction, cold / warm   | `--offline`                                      | Without `--trust`                                                                                                                                       | A failing step                                                         |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------- | ------------------------ | ------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `prisma-schema`         | None, even when the definition names one (`access: files`; read from Git objects) | Yes: no copy at all                                                | Yes, in all eight runs            | —                        | 0.4 to 0.5 s                    | Same result                                      | Same result                                                                                                                                             | Ignored                                                                |
+| `typescript-public-api` | `npm ci --ignore-scripts`                                                         | Yes; outside it only the npm cache and the CLI's own caches        | Yes                               | 0.6 s / 0.4 to 0.5 s     | 6.7 s / 5.4 s (4.8 s in place)  | Warm cache: same result. Cold: the step fails    | `TRUST_REQUIRED` (since [#2123](https://github.com/githubnext/projections/pull/2123); when checked, it ran unprepared and failed as `EXTRACTOR_FAILED`) | `ERROR`, naming the step and its log                                   |
+| `efcore-schema`         | `dotnet restore --locked-mode`                                                    | Yes; outside it the NuGet cache (92 MB) and .NET's telemetry files | Yes, and also with no step at all | 2.0 s / 1.2 s            | 9.5 s / 6.3 s (5.2 s in place)  | Refused, after preparing: it has no offline mode | `TRUST_REQUIRED`                                                                                                                                        | `ERROR`, naming the step                                               |
+| `spring-di`             | `mvn dependency:resolve process-classes`                                          | Yes; outside it `~/.m2` (39 MB)                                    | Yes, and also with no step at all | 20.2 s / 2.7 to 3.0 s    | 26.8 s / 9.1 s (6.0 s in place) | Refused, after preparing: it has no offline mode | `TRUST_REQUIRED`                                                                                                                                        | `ERROR`, but its quoted log tail is Maven's boilerplate, not the cause |
 
 Timings are wall clock on two cores with a fast network.
 
@@ -1126,12 +1126,14 @@ Five findings change the proposal, and four of them need runner work before step
    `test extractors` decides each case's skip (offline, trust) from the
    definition before running any step, and the runner gains the same order.
 3. **Skips and failures have typed codes.** A failed prepare step and an offline
-   refusal are both an untyped `ERROR` today, and `typescript-public-api`
-   without trust runs unprepared and fails as `EXTRACTOR_FAILED` without naming
-   the step it skipped. The runner gains codes for a failed prepare step and an
-   offline refusal, a case that needs preparation is skipped up front without
-   trust, and a failed step's report quotes the lines that say why, not only its
-   last lines.
+   refusal are both an untyped `ERROR` today. Without trust, every built-in the
+   check covered that runs code now stops with `TRUST_REQUIRED`:
+   `typescript-public-api` ran unprepared and failed as `EXTRACTOR_FAILED` when
+   it was checked, and requires `--trust` since
+   [#2123](https://github.com/githubnext/projections/pull/2123). The runner
+   gains codes for a failed prepare step and an offline refusal, a case that
+   needs preparation is skipped up front without trust, and a failed step's
+   report quotes the lines that say why, not only its last lines.
 4. **A Node case installs its fixture's packages.** With
    `execution.prepare: []`, the runner's own install of a commit's Node packages
    didn't fire, because the fixture's lockfile matched the checkout's, so the

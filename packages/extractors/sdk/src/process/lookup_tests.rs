@@ -381,3 +381,19 @@ fn on_windows_without_trust_a_name_with_a_drive_or_a_stream_never_runs() {
     );
     assert!(untrusted.find_on("C:node", Path::new("."), &BTreeMap::new(), false).is_err());
 }
+
+#[cfg(windows)]
+#[test]
+fn on_windows_without_trust_a_path_with_a_drive_but_no_root_is_refused() {
+    let named = r"C:dir\tool.exe";
+    let error = lookup(false, &[])
+        .find_on(named, Path::new("."), &BTreeMap::new(), true)
+        .err()
+        .unwrap();
+    assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
+    assert!(error.to_string().contains("names a drive without its root"), "{error}");
+    assert!(error.to_string().contains("name it by its full path"), "{error}");
+    // Under trust, it is as written.
+    let found = lookup(true, &[]).find_on(named, Path::new("."), &BTreeMap::new(), true).unwrap();
+    assert_eq!(found.program, Path::new(named));
+}

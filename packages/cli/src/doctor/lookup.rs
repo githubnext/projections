@@ -97,13 +97,15 @@ pub(super) fn executable(path: &Path) -> bool {
 /// name is as the SDK's tool runner decides ([`projections_extractor_sdk::programs::runs_as_written`]). A path is only the
 /// absolute one it names outside them ([`projections_extractor_sdk::programs::named_path`]), and a name is found by its
 /// absolute path; on Windows a bare one with its pinned extension order ([`crate::runtime::spawned`]). When it isn't
-/// found, why a path inside them is refused.
+/// found, why a path inside them, or on Windows one with a drive but no root, is refused.
 fn search(root: &Path, checkout: &Path, program: &str, accept: fn(&Path) -> bool) -> Result<PathBuf, Option<String>> {
-    use projections_extractor_sdk::programs::{Refused, named_path, runs_as_written};
+    use projections_extractor_sdk::programs::{Refused, drive_relative, named_path, runs_as_written};
     if runs_as_written(program, cfg!(windows)) {
         return match named_path(program, root, &[checkout, root]) {
             Ok(path) if accept(&path) => Ok(path),
             Err(Refused::Inside(reason)) => Err(Some(reason)),
+            // A drive without its root is refused for what it names, not for a missing file: say so.
+            Err(Refused::Unrunnable(reason)) if drive_relative(program, cfg!(windows)) => Err(Some(reason)),
             _ => Err(None),
         };
     }

@@ -109,9 +109,7 @@ impl Lookup {
             let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
             let found = programs::named_path(program, cwd, &excluded).map_err(|refused| match refused {
                 programs::Refused::Inside(reason) => missing(format!("{reason}: name one outside them, or pass --trust")),
-                programs::Refused::Unrunnable(reason) => {
-                    missing(format!("{reason}: name a program this process may start, outside the repository"))
-                }
+                programs::Refused::Unrunnable(reason) => missing(reason),
             })?;
             let environment = batch_environment(&found, &path, &excluded, windows);
             return Ok(Found {

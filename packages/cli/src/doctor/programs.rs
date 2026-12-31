@@ -219,6 +219,21 @@ mod tests {
         assert!(named(&installed.to_string_lossy()).is_empty());
     }
 
+    #[cfg(windows)]
+    #[test]
+    fn without_trust_a_program_named_from_a_drive_without_its_root_is_missing_saying_why() {
+        let project = tempfile::tempdir().unwrap();
+        let python = r"C:dir\python.exe";
+        let definition = json!({"extractor": "python-public-api", "inputs": {"python": python}});
+        let found = super::missing(project.path(), project.path(), &definition, |_: &str| None);
+        assert!(
+            found
+                .iter()
+                .any(|found| found.starts_with(&format!("{python} names a drive without its root"))),
+            "{found:?}"
+        );
+    }
+
     /// Lets `path` run.
     fn executable(path: &std::path::Path) {
         #[cfg(unix)]

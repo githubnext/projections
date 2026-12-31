@@ -150,7 +150,7 @@ fn named(program: &str, from: &Path, excluded: &[&Path]) -> std::io::Result<Stri
     let found = named_path(program, from, excluded).map_err(|refused| {
         let message = match refused {
             Refused::Inside(reason) => format!("{reason}: name one outside them, or pass --trust"),
-            Refused::Unrunnable(reason) => format!("{reason}: name a program this process may start, outside the repository"),
+            Refused::Unrunnable(reason) => reason,
         };
         std::io::Error::new(std::io::ErrorKind::NotFound, message)
     })?;

@@ -1141,6 +1141,16 @@ program runs `programs` and anything else by name from (`child_path`), outside t
 (`repository_directories`), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names `GIT`, fails unless Git
 was found, as the program's SDK would fail without it.
 
+### `programs::drive_relative`
+
+```rust
+pub fn drive_relative(program: &str, windows: bool) -> bool
+```
+
+Whether `program` names, on `windows`, a path from a drive's current directory: a drive with no root after it
+(`C:tool`, `C:dir\tool`), which Windows reads from the current directory this process keeps for that drive. A drive
+with its root (`C:\tool`), a UNC or verbatim path, and any path elsewhere, isn't.
+
 ### `programs::enclosing_checkout`
 
 ```rust
@@ -1226,8 +1236,9 @@ the absolute path it names from `from`, the directory the process runs in, its `
 (`lexical`), when that is `admissible` outside `excluded` (the examined repository, the directory the process runs
 in, and the checkouts each is in), as named and with its links resolved, on Windows without regard to case. One inside
 them names a program the repository chose, so it never starts without trust, however it is reached (a relative path,
-`..`, an absolute path or a link); nor does one that isn't a file this process may start as it is named. Starting the
-file returned starts what was checked.
+`..`, an absolute path or a link); nor does one that isn't a file this process may start as it is named, or, on
+Windows, one with a drive but no root (`drive_relative`), which names a file from this process's directory on that
+drive, not from `from`. Starting the file returned starts what was checked.
 
 ### `programs::or_no_search_path`
 
@@ -2263,6 +2274,7 @@ without trust only outside the same directories, by the absolute path checked (`
 | `child_path` | `pub fn child_path(environment: &BTreeMap<String, String>, programs: &[&str], excluded: &[&Path], windows: bool) -> Result<ChildPath>` | What a child given `environment` searches for programs it runs by name: the absolute directories of its search path (`super::path_of`) outside `excluded` (`kept_directories`), those holding `programs` first, each found there as `search` finds it (on `windows` only as an `.exe`), all in the search path's order. A program not found has no directory of its own first. Fails when, from those directories, another file of a program's name would run first, as the child's lookup finds one: on `windows` its name with `.com` or `.exe`, a link or a directory too, since Node tries `.com` before `.exe`; elsewhere an executable one, such as a link into the repository beside another program. |
 | `ChildPath` | `pub struct ChildPath { .. }` | The search path a child program runs with: the variable's name and value, and the file each program it runs by name was found as. |
 | `confine` | `pub fn confine(cx: &Context, environment: &mut BTreeMap<String, String>, programs: &[&str]) -> Result<ChildPath>` | Gives `environment`, which a bridge starts its program (or that program's version probe) with, the search path that program runs `programs` and anything else by name from (`child_path`), outside the examined repository (`repository_directories`), as its only `PATH`; and the file each was found as. When the revision is read from Git objects and `programs` names `GIT`, fails unless Git was found, as the program's SDK would fail without it. |
+| `drive_relative` | `pub fn drive_relative(program: &str, windows: bool) -> bool` | Whether `program` names, on `windows`, a path from a drive's current directory: a drive with no root after it (`C:tool`, `C:dir\tool`), which Windows reads from the current directory this process keeps for that drive. A drive with its root (`C:\tool`), a UNC or verbatim path, and any path elsewhere, isn't. |
 | `enclosing_checkout` | `pub fn enclosing_checkout(path: &Path) -> PathBuf` | Where the checkout a directory is in begins, as Git finds it, before Git is asked: what a first Git lookup keeps out of. The nearest directory at or above `path` whose `.git` Git would take for a checkout's, as Git finds the checkout. When there is none, the highest one holding any `.git` at all, since excluding too much is safe and too little isn't; `path` itself only when no directory above it holds a `.git`. |
 | `excluded_from` | `pub fn excluded_from(places: &[&Path], here: Option<&Path>) -> Vec<PathBuf>` | The directories a program started without trust is never found in, nor named by a path in, for a tool that runs among `places` (the examined repository's directories, the revision's workspace and the directory it runs in) by a process running in `here`: each of them, `here`, and the checkout each is in (`super::enclosing_checkout`). An extractor's runner passes its own directory whether or not it is in a checkout, since it runs in the revision's project directory, or a copy of it with no `.git` when its program comes from another revision. The CLI's runner, run from wherever its command is, passes its own directory only when it is in a checkout (`in_checkout`): a directory in no checkout (the user's home, where the command was run from with `-C`) holds no repository, and excluding it would pass over the machine's programs in it. |
 | `GIT` | `pub const GIT: &str = "git"` | Git, which each language's SDK runs by name to read a commit from Git objects (`repository.mode` `git-objects`). |
@@ -2273,7 +2285,7 @@ without trust only outside the same directories, by the absolute path checked (`
 | `is_bare` | `pub fn is_bare(program: &str) -> bool` | Whether `program` is a bare name: one file name, with neither a directory, a drive (`C:tool`, drive-relative on Windows) nor an extension (`elixir`, `npm`), which a search path finds, on Windows with one of `WINDOWS_EXTENSIONS`. As Rust's own lookup reads it, any dot gives a name its extension, so `.cmd` has one. |
 | `is_batch` | `pub fn is_batch(program: &str) -> bool` | Whether `program` is a batch file as Rust's spawning reads its name: ending in `.bat` or `.cmd`, in any case, a file named only that (`.cmd`) too, with the trailing dots and spaces Windows drops from a file name (`tool.cmd.`) dropped first. |
 | `kept_directories` | `pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf>` | The directories of the search path `path` a program started without trust may search: the absolute ones outside every one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of `excluded` can't be resolved. |
-| `named_path` | `pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused>` | The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`): the absolute path it names from `from`, the directory the process runs in, its `.` and `..` steps taken from its text (`lexical`), when that is `admissible` outside `excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and with its links resolved, on Windows without regard to case. One inside them names a program the repository chose, so it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one that isn't a file this process may start as it is named. Starting the file returned starts what was checked. |
+| `named_path` | `pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused>` | The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`): the absolute path it names from `from`, the directory the process runs in, its `.` and `..` steps taken from its text (`lexical`), when that is `admissible` outside `excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and with its links resolved, on Windows without regard to case. One inside them names a program the repository chose, so it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one that isn't a file this process may start as it is named, or, on Windows, one with a drive but no root (`drive_relative`), which names a file from this process's directory on that drive, not from `from`. Starting the file returned starts what was checked. |
 | `NO_CURRENT_DIRECTORY` | `pub const NO_CURRENT_DIRECTORY: &str = "NoDefaultCurrentDirectoryInExePath"` | The variable whose presence stops Windows' own lookup of a bare name (`CreateProcessW`, and libuv's from 1.48) searching the working directory first: set for whatever else a bridge's program runs by name. |
 | `NO_GIT` | `pub const NO_GIT: &str = "-"` | `GIT_VARIABLE`'s value when no Git was found outside the repository: a value no path is, and never empty, which Windows may drop from an environment. |
 | `NO_SEARCH_PATH` | `pub const NO_SEARCH_PATH: &str = _` | The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the working directory out. |
@@ -3081,8 +3093,8 @@ Why a process without trust doesn't start a program named by a path (`named_path
 | Member | Signature | Description |
 |---|---|---|
 | `Inside` | `Inside(String)` | It is inside one of the excluded directories: a program the examined repository chose. |
-| `reason` | `pub fn reason(&self) -> &str` | Why, in a sentence that names the program as it was given and ends without a full stop. |
-| `Unrunnable` | `Unrunnable(String)` | It isn't a file this process may start as it is named. |
+| `reason` | `pub fn reason(&self) -> &str` | Why, in a sentence that names the program as it was given and ends without a full stop: an `Refused::Unrunnable` one with what to name instead. |
+| `Unrunnable` | `Unrunnable(String)` | It isn't a file this process may start as it is named, or names one from a place other than where it runs (a drive without its root on Windows); the reason says what to name instead. |
 
 ### `schema::api::Access`
 

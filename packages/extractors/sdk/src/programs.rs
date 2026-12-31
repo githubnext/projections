@@ -18,7 +18,7 @@ pub use child_path::{
     ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, NO_SEARCH_PATH, UNSAFE_PATH, child_path, confine,
     or_no_search_path,
 };
-pub use named::{Refused, named_path};
+pub use named::{Refused, drive_relative, named_path};
 pub use repository::{excluded_from, in_checkout, repository_directories, repository_directories_from};
 pub use worktrees::checkouts;
 

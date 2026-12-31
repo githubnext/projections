@@ -135,9 +135,17 @@ public static class Extractor
             return (summary, WordsOf(words));
         }
 
-        var purposed = Bounded(WellFormed(string.Create(CultureInfo.InvariantCulture, $"{purpose} failed: {summary}")));
-        return (purposed, words is null ? null : WordsOf([FailureMessage.Of(FailureMessage.PurposeFailed, ("purpose", purpose)), .. words]));
+        var led = string.Create(CultureInfo.InvariantCulture, $"{purpose} failed: {summary}");
+        var purposed = Fitting(led, words is null ? null : [FailureMessage.Of(FailureMessage.PurposeFailed, ("purpose", purpose)), .. words]);
+        return (Bounded(WellFormed(led)), WordsOf(purposed));
     }
+
+    /// <summary>
+    /// The words of a summary whose whole text is <paramref name="text"/>: none when <see cref="Bounded"/> cuts it, as
+    /// they'd no longer say it.
+    /// </summary>
+    private static IReadOnlyList<FailureMessage?>? Fitting(string text, IReadOnlyList<FailureMessage?>? words) =>
+        text.EnumerateRunes().Count() > Limits.MaxSummaryChars ? null : words;
 
     /// <summary>The failure to report for <paramref name="error"/>: its summary in the SDK's words, with them as messages.</summary>
     private static ExtractorFailedException Worded(Exception error, Summaries summaries)
@@ -181,8 +189,8 @@ public static class Extractor
             {
                 case ToolException tool:
                     // With messages shared, a tool's error follows the words around it, its own never.
-                    var told = Bounded(WellFormed(string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)])));
-                    return (told, tool, summaries == Summaries.Messages ? null : Ending(staged, ToolMessage(tool)));
+                    var told = string.Join(": ", [.. summaries == Summaries.Messages ? said : stages, ToolSummary(tool)]);
+                    return (Bounded(WellFormed(told)), tool, summaries == Summaries.Messages ? null : Fitting(told, Ending(staged, ToolMessage(tool))));
                 case AggregateException aggregate when summaries == Summaries.Messages && ToolIn(aggregate) is (var held, var whole) && (held is not null || !whole):
                     // Its message holds each of its exceptions', a tool's output among them: the tool is said instead, and
                     // none of it past the search's bound, where a tool may be.
@@ -241,7 +249,8 @@ public static class Extractor
         }
 
         stages.Add(type is null ? failed : string.Create(CultureInfo.InvariantCulture, $"{failed} with {type}"));
-        return (Bounded(WellFormed(string.Join(": ", stages))), null, Ending(staged, last.WithType(type)));
+        var summary = string.Join(": ", stages);
+        return (Bounded(WellFormed(summary)), null, Fitting(summary, Ending(staged, last.WithType(type))));
     }
 
     /// <summary>The messages of the stages that failed, outermost first, then <paramref name="last"/>.</summary>

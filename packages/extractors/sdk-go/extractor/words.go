@@ -8,6 +8,7 @@ package extractor
 import (
 	"os"
 	"os/exec"
+	"unicode/utf8"
 )
 
 // The IDs of the catalog's messages this SDK emits.
@@ -77,14 +78,23 @@ func wordsOf(parts ...message) []message {
 	return words
 }
 
-// ledWords is [led]'s summary as the SDKs' messages: words, how program ended, led by the purpose of program, a tool
-// [Request.Run] ran, when it has one.
-func ledWords(program error, words message) []message {
-	ran, ok := program.(*ToolError)
-	if !ok || oneLine(ran.Purpose) == "" {
+// ledWords is [led]'s summary as the SDKs' messages: words, how program ended (summary), led by the purpose of
+// program, a tool [Request.Run] ran, when it has one; none when [led] cuts the summary, as they'd no longer say it.
+func ledWords(program error, summary string, words message) []message {
+	text, purpose := purposed(program, summary)
+	if purpose == "" {
 		return wordsOf(words)
 	}
-	return wordsOf(said(wordsPurposeFailed, map[string]any{"purpose": oneLine(ran.Purpose)}), words)
+	return fitting(text, wordsOf(said(wordsPurposeFailed, map[string]any{"purpose": purpose}), words))
+}
+
+// fitting is words, the words of a summary whose whole text is text: none when [bounded] cuts it, as they'd no longer
+// say it.
+func fitting(text string, words []message) []message {
+	if utf8.RuneCountInString(text) > maxSummaryChars {
+		return nil
+	}
+	return words
 }
 
 // endedWords is what [ended] says of program, as the SDKs' message.

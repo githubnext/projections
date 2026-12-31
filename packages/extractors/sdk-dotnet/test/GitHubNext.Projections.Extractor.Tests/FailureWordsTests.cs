@@ -70,6 +70,22 @@ public class FailureWordsTests
     }
 
     [Fact]
+    public void ASummaryCutToItsBoundHasNoWordsWhichWouldSayMore()
+    {
+        Exception Purposed(string purpose)
+        {
+            var failed = Failed("dotnet", 1);
+            failed.Purpose = purpose;
+            return failed;
+        }
+
+        Assert.Equal(2, WordsOf(Purposed("Building"))?.Count);
+        var cut = Purposed(string.Concat(Enumerable.Repeat("Building ", 120)));
+        Assert.EndsWith("…", Extractor.Summary(cut), StringComparison.Ordinal);
+        Assert.Null(WordsOf(cut));
+    }
+
+    [Fact]
     public void AToolThatDidNotStartIsSaidByName()
     {
         var missing = Path.Join(Path.GetTempPath(), "projections-no-such-tool");

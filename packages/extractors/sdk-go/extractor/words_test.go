@@ -117,3 +117,22 @@ func TestAFailuresWordsAreBoundedAsItsSummaryIs(t *testing.T) {
 		t.Fatal("more than maxWords messages are none")
 	}
 }
+
+func TestASummaryCutToItsBoundHasNoWordsWhichWouldSayMore(t *testing.T) {
+	needsShell(t)
+	purposed := func(purpose string) error {
+		command := shell("exit 3")
+		command.Purpose = purpose
+		return toolErr(t, requestFor(t, nil, true), command)
+	}
+	if _, words := summarized(purposed("Building"), SummariesSDK); len(words) != 2 {
+		t.Fatalf("words %v", words)
+	}
+	failed, words := summarized(purposed(strings.Repeat("Building ", 120)), SummariesSDK)
+	if !strings.HasSuffix(failed.Summary, "…") {
+		t.Fatalf("summary %q", failed.Summary)
+	}
+	if words != nil {
+		t.Fatalf("words %v", words)
+	}
+}

@@ -186,7 +186,8 @@ def _failure_said(error):
             purpose = _tool_purpose(at)
             if _SUMMARIES[0] != "messages":
                 purposed = [_message(PURPOSE_FAILED, purpose=purpose)] if purpose else []
-                return _led(purpose, ": ".join([*stages, said])), _words_of([*purposed, *staged, tool[1]])
+                text = _led_text(purpose, ": ".join([*stages, said]))
+                return _bounded(text), _fitting(text, _words_of([*purposed, *staged, tool[1]]))
             # With messages shared, a failed subprocess follows the words around it, its own message never: nor does a
             # message holding the whole message of a tool the SDK's runner ran, which ends with what the tool wrote.
             whole = _message_of(at) if issubclass(type(at), ToolError) else ""
@@ -214,8 +215,8 @@ def _failure_said(error):
         return (_bounded(": ".join(own)) if own else _say("extractor_failed")), None
     failed = stages.pop() if stages else _say("extractor_failed")
     last = staged.pop() if staged else _message(EXTRACTOR_FAILED)
-    summary = _bounded(": ".join([*stages, f"{failed} with {kind}" if kind else failed]))
-    return summary, _words_of([*staged, _with_type(last, kind)])
+    summary = ": ".join([*stages, f"{failed} with {kind}" if kind else failed])
+    return _bounded(summary), _fitting(summary, _words_of([*staged, _with_type(last, kind)]))
 
 
 def _words_of(parts):
@@ -233,7 +234,17 @@ def _bounded_arg(arg):
 
 def _led(purpose, summary):
     """`summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded."""
-    return _bounded(f"{purpose} failed: {summary}" if purpose else summary)
+    return _bounded(_led_text(purpose, summary))
+
+
+def _led_text(purpose, summary):
+    """`summary` led by `purpose`, when there is one; unbounded."""
+    return f"{purpose} failed: {summary}" if purpose else summary
+
+
+def _fitting(text, words):
+    """The words of a summary whose whole text is `text`: `None` when `_bounded` cuts it, as they'd no longer say it."""
+    return None if len(text) > _MAX_SUMMARY_CHARS else words
 
 
 def _bounded(text):

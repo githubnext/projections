@@ -194,6 +194,15 @@ class ToolTest(unittest.TestCase):
         for blank in (None, "", " \n\t "):
             self.assertEqual(summary(failing(blank)), ended)
 
+    def test_a_summary_cut_to_its_bound_has_no_words_which_would_say_more(self):
+        def failing(purpose):
+            return self.failed(request_for(self.root), *python("import sys; sys.exit(3)"), purpose=purpose)
+
+        self.assertEqual(len(words(failing("Building"))), 2)
+        cut = failing("Building " * 120)
+        self.assertTrue(summary(cut).endswith("…"), summary(cut))
+        self.assertIsNone(words(cut))
+
     def test_a_failed_tools_words_are_its_purpose_then_how_it_ended_as_the_sdks_messages(self):
         error = self.failed(request_for(self.root), *python("import sys; sys.exit(3)"), purpose=" Fetching\n the packages ")
         self.assertEqual(

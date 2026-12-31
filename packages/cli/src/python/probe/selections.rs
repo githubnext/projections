@@ -81,16 +81,23 @@ fn selection(name: &str, value: &dyn Fn(&str) -> Option<String>, windows: bool) 
         "PYENV_VERSION" => installations(
             selected.split(':'),
             root("PYENV_ROOT", under_home(".pyenv")).map(|root| root.join("versions")),
+            Matching::Prefix,
         ),
         "ASDF_PYTHON_VERSION" => installations(
             selected.split_whitespace(),
             root("ASDF_DATA_DIR", under_home(".asdf")).map(python_installs),
+            Matching::Exact,
         ),
         "MISE_PYTHON_VERSION" => installations(
             selected.split_whitespace(),
             root("MISE_DATA_DIR", data("mise")).map(python_installs),
+            Matching::Prefix,
         ),
-        "RTX_PYTHON_VERSION" => installations(selected.split_whitespace(), root("RTX_DATA_DIR", data("rtx")).map(python_installs)),
+        "RTX_PYTHON_VERSION" => installations(
+            selected.split_whitespace(),
+            root("RTX_DATA_DIR", data("rtx")).map(python_installs),
+            Matching::Prefix,
+        ),
         "CONDA_DEFAULT_ENV" => conda(&selected, value("CONDA_PREFIX")),
         _ if other_version(name) => Selection::Unplaced,
         _ => Selection::None,
@@ -108,14 +115,26 @@ fn other_version(name: &str) -> bool {
     ["ASDF_", "MISE_", "RTX_"].iter().any(|prefix| name.starts_with(prefix)) && name.ends_with("_VERSION")
 }
 
-/// The installations `versions` pick in `directory`: the system's (`system`) is none, and `path:` names one by its
-/// absolute path.
-fn installations<'a>(versions: impl Iterator<Item = &'a str>, directory: Option<PathBuf>) -> Selection {
+/// How a version manager matches a version to the installations it has.
+#[derive(Clone, Copy)]
+enum Matching {
+    /// Only the installation named as the version is (asdf).
+    Exact,
+    /// So is, when there's none by that name, one whose name starts with it and then `.` or `-` (pyenv and mise take
+    /// `3.12` for the latest `3.12.6`).
+    Prefix,
+}
+
+/// The installations `versions` pick in `directory`, as `matching` matches them: the system's (`system`) is none, and
+/// `path:` names one by its absolute path. A version matched by prefix picks every installation that may be the one
+/// chosen, so each must be placed; one that matches none can't be.
+fn installations<'a>(versions: impl Iterator<Item = &'a str>, directory: Option<PathBuf>, matching: Matching) -> Selection {
     let Some(directory) = directory.filter(|directory| directory.is_absolute()) else {
         return Selection::Unplaced;
     };
     let mut picked = Vec::new();
     for version in versions.filter(|version| !version.is_empty() && *version != "system") {
+        let exact = directory.join(version);
         if let Some(path) = version.strip_prefix("path:") {
             if !Path::new(path).is_absolute() {
                 return Selection::Unplaced;
@@ -123,11 +142,33 @@ fn installations<'a>(versions: impl Iterator<Item = &'a str>, directory: Option<
             picked.push(PathBuf::from(path));
         } else if version.contains(':') {
             return Selection::Unplaced;
+        } else if matches!(matching, Matching::Prefix) && std::fs::symlink_metadata(&exact).is_err() {
+            let candidates = prefixed(&directory, version);
+            if candidates.is_empty() {
+                return Selection::Unplaced;
+            }
+            picked.extend(candidates);
         } else {
-            picked.push(directory.join(version));
+            picked.push(exact);
         }
     }
     Selection::Installations(picked)
+}
+
+/// The installations in `directory` whose names start with `version` and then `.` or `-`; none when it can't be listed.
+fn prefixed(directory: &Path, version: &str) -> Vec<PathBuf> {
+    let Ok(entries) = std::fs::read_dir(directory) else {
+        return Vec::new();
+    };
+    entries
+        .filter_map(Result::ok)
+        .filter(|entry| {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            name.strip_prefix(version)
+                .is_some_and(|rest| rest.starts_with('.') || rest.starts_with('-'))
+        })
+        .map(|entry| entry.path())
+        .collect()
 }
 
 /// The conda environment `selected` names, with `prefix`, the active one's directory: `base` and the active one by name

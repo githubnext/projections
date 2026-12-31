@@ -968,3 +968,29 @@ fn a_probe_drops_a_selector_whose_installations_program_links_into_the_checkout(
     assert!(!receives("3.13"));
     assert!(receives("3.11"));
 }
+
+/// pyenv takes a version for the latest installation it prefixes (`3.12` for `3.12.6`): every one it may take must be
+/// placed outside the checkout, and there must be one.
+#[cfg(unix)]
+#[test]
+fn a_probe_places_every_installation_a_version_prefix_may_pick() {
+    let (checkout, pyenv) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let venv = checkout.path().join(".venv");
+    std::fs::create_dir_all(&venv).unwrap();
+    let versions = pyenv.path().join("versions");
+    std::fs::create_dir_all(versions.join("3.12.6").join("bin")).unwrap();
+    let receives = |version: &str| {
+        let granted = BTreeMap::from([
+            ("PYENV_ROOT".to_owned(), pyenv.path().to_string_lossy().into_owned()),
+            ("PYENV_VERSION".to_owned(), version.to_owned()),
+        ]);
+        super::probe::environment(&granted, checkout.path(), false).contains_key("PYENV_VERSION")
+    };
+    assert!(receives("3.12"));
+    // A prefix that names nothing installed can't be placed.
+    assert!(!receives("3.13"));
+    std::os::unix::fs::symlink(&venv, versions.join("3.12.7")).unwrap();
+    assert!(!receives("3.12"));
+    // Not a prefix at a version's boundary: `3.1` doesn't pick `3.12.6`.
+    assert!(!receives("3.1"));
+}

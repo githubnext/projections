@@ -34,7 +34,7 @@ export function measureRenderedFrame(root = document) {
     progress: Number(pk?.dataset.progress),
     chart: root.querySelector('.statistics-bars') ? 'bars' : 'share',
     // The share chart's centre states the ring's total; the bars state none (the host's summary bar has the total).
-    total: view?.querySelector('.stat-centre-value')?.textContent ?? '',
+    total: view?.querySelector('.stat-center-value')?.textContent ?? '',
     slots,
     arcs,
     emphasis: root.querySelectorAll('.stat-gain, .stat-loss, .stat-arc-change, .badge, .stat-delta-label, .pk-status-text').length,

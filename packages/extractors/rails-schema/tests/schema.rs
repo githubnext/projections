@@ -291,6 +291,7 @@ fn rejects_files_that_are_not_schemas() {
         Failed {
             summary: "A schema file has no ActiveRecord::Schema.define block: name the schema files to read with inputs.schemas".into(),
             first: Some(Diagnostic::new("it isn't a Rails schema file").at("db/schema.rb", None)),
+            words: Vec::new(),
         }
     );
     assert_eq!(
@@ -298,6 +299,7 @@ fn rejects_files_that_are_not_schemas() {
         Failed {
             summary: "A schema file adds a foreign key to a table it doesn't create: fix the schema, or dump it again".into(),
             first: Some(Diagnostic::new("adds a foreign key to a, which the schema doesn't create").at("db/schema.rb", Some(2))),
+            words: Vec::new(),
         }
     );
     assert_eq!(
@@ -305,6 +307,7 @@ fn rejects_files_that_are_not_schemas() {
         Failed {
             summary: "A schema file doesn't parse as Ruby: fix it, or dump the schema again".into(),
             first: Some(Diagnostic::new("this block is never closed").at("db/schema.rb", Some(1))),
+            words: Vec::new(),
         }
     );
 }

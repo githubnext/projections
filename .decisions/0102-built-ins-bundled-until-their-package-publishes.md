@@ -43,6 +43,7 @@ keywords:
   - npm
   - Node
 paths:
+  - "packages/extractors/prisma-schema/**"
   - "packages/extractors/dotnet-support/**"
   - "packages/extractors/python-support/**"
   - "packages/extractors/java-support/**"
@@ -175,6 +176,11 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     repository, which runs one bundled program of the built-in's entry, its
     library, the SDK and the parts of Drizzle Kit it reads histories with;
     `helpers/node/drizzle-schema.mjs`.
+  - **TypeScript**: `prisma-schema`; `@githubnext/projections-prisma` (its
+    `./schema/library`); npm; Node.js 20 or newer on `PATH` outside the
+    repository, without `--trust`, which runs the schema engine of the `prisma`
+    installed in the repository checkout, in V8's WebAssembly sandbox, for a
+    Prisma 5–7 schema; `helpers/node/extractor.mjs`.
 - A pull request that moves an ecosystem's built-in edits that ecosystem's
   entry, or adds one.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s

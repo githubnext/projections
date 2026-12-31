@@ -142,6 +142,8 @@ cases:
       '.github': packages/extractors/github-agentic-workflows/tests/fixtures/docs-bot/before/.github
       'skills': packages/extractors/github-agentic-workflows/tests/fixtures/docs-bot/before/skills
   - extractor: prisma-schema
+    toolchains: ['node']
+    packages: ['prisma']
     inputs: {'schema': 'prisma/schema.prisma'}
     after:
       'prisma/schema.prisma': packages/extractors/prisma-schema/tests/fixtures/schema.prisma

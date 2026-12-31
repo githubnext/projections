@@ -181,6 +181,7 @@ The table below says what each needs in this release.
 | `composer-dependencies` | Nothing: it reads every `composer.json` and the `composer.lock` beside it, with no PHP, Composer or network ([Composer](composer-dependencies/README.md)) |
 | `ecto-schema` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH` outside the repository, unless the revision has no Elixir sources or migrations. It reads them as text, never compiling or running the application, so it needs no `--trust`, Mix or database ([Ecto schema](ecto-schema/README.md)). It used to need nothing ([0092][0092]) |
 | `phoenix-routes` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH` outside the repository, unless the revision has no router to discover. It reads the router as text, never compiling the application, so it needs no `--trust`, Mix or dependencies ([Phoenix routes](phoenix-routes/README.md)). It used to need nothing ([0092][0092]) |
+| `prisma-schema` | Node.js 20+ and, for a Prisma 5, 6 or 7 schema, the repository's own installed `prisma`. A Prisma 8 schema is read from its committed `contract.json`, and a snapshot needs nothing. No `--trust` ([Prisma schema](prisma-schema/README.md), [0116](../../.decisions/0116-prisma-read-by-the-prisma-package.md)). It used to need nothing |
 | `nestjs-routes` | Node.js 20+: it reads the controllers' TypeScript source as files, with no TypeScript compiler, `node_modules` or `--trust` ([NestJS routes](nestjs-routes/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
 | `drizzle-schema` | Node.js 20.19+ or 22.12+, as Drizzle Kit requires, on `PATH` outside the repository, unless there's no Drizzle config or migrations: it reads the committed snapshots as files, with Drizzle Kit's history reading bundled in, and needs no `node_modules`, database or `--trust` ([Drizzle schema](drizzle-schema/README.md)). Before this release it needed nothing ([0092][0092]) |
@@ -193,12 +194,6 @@ The table below says what each needs in this release.
 
 [0092]: ../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md
 
-`prisma-schema`, deprecated, parses Prisma schemas itself instead of using the
-project's `prisma` installation: Prisma has no stable public API for its schema
-([Prisma](prisma-schema/README.md)). Its replacement,
-[`@githubnext/projections-prisma`](prisma-typescript/README.md), reads Prisma
-5–7 schemas with the project's own Prisma
-([0116](../../.decisions/0116-prisma-read-by-the-prisma-package.md)).
 `jpa-schema` reads the JPA annotations of Java and Kotlin entity classes itself,
 with its own Java program and no build ([JPA schema](jpa-schema/README.md)).
 `rails-schema` and `rails-routes` read `db/schema.rb` (or `db/structure.sql`)

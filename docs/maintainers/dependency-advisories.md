@@ -41,6 +41,8 @@ change, and the scheduled scan finds any advisory it brings in by the next day.
   resolves isn't reported.
 - A dependant moving to a version another copy already had can report its
   unchanged dependencies too.
+- Poetry's markers aren't read, so swapping them between two locked versions
+  isn't reported.
 
 An advisory in a dependency the pull request leaves alone never fails it, even
 when it edits the same manifest or lockfile.

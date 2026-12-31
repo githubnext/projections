@@ -39,7 +39,7 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
         &files,
         &definition,
         &extractors::catalog(),
-        &[candidate],
+        std::slice::from_ref(&candidate),
         &json!({}),
         &[],
     );
@@ -53,6 +53,26 @@ fn a_lockfile_newer_than_its_extractor_reads_fails_once_before_it_runs() {
     assert_eq!((&found[0]["status"], &found[0]["title"]), (&json!("fail"), &json!("Lockfile")));
     assert!(message.starts_with("Cannot read bun.lock: lockfileVersion 4 is newer"), "{message}");
     assert_eq!(report["ok"], false);
+    // A script that adopts the definition reads what it composes, not the proposal: the proposal's need is gone.
+    let scripted = json!({"id": "workspace-dependencies", "extractor": {"builtin": "workspace-dependencies", "script": "extract.star"}});
+    let report = projection(
+        &Runner::new(root.path().into(), false),
+        root.path(),
+        &files,
+        &scripted,
+        &extractors::catalog(),
+        &[candidate],
+        &json!({}),
+        &[],
+    );
+    assert!(
+        !report["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|item| item["message"] == message.as_str()),
+        "{report}"
+    );
 }
 
 #[test]
@@ -81,6 +101,25 @@ fn aspire_app_model_needs_nothing_installed_on_a_checkout_without_csharp() {
             .any(|item| item["title"] == ".NET runtime" || item["message"].as_str().is_some_and(|message| message.contains("dotnet"))),
         "{report}"
     );
+}
+
+#[test]
+fn a_built_in_given_a_script_that_reads_files_only_needs_no_toolchain() {
+    let scripted = json!({"id": "deps", "extractor": {"builtin": "workspace-dependencies", "script": "extract.star"}});
+    assert!(!super::needs_toolchains(&[scripted]));
+    assert!(!super::needs_toolchains(&[
+        json!({"id": "deps", "extractor": "workspace-dependencies"})
+    ]));
+    assert!(super::needs_toolchains(&[
+        json!({"id": "x", "extractor": {"command": ["node", "x.mjs"]}})
+    ]));
+    // NuGet imports committed assets files without `dotnet`, and restores with it, scripted or not.
+    let nuget =
+        |inputs: Value| json!({"id": "deps", "extractor": {"builtin": "nuget-dependencies", "script": "extract.star"}, "inputs": inputs});
+    assert!(!super::needs_toolchains(&[nuget(
+        json!({"assetsPaths": ["obj/project.assets.json"]})
+    )]));
+    assert!(super::needs_toolchains(&[nuget(json!({}))]));
 }
 
 /// A custom extractor's bare Python launcher is asked with the variables its definition grants, their values doctor's

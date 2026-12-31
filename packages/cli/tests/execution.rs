@@ -159,6 +159,28 @@ fn a_read_only_built_in_reads_a_commit_from_git_objects() {
 }
 
 #[test]
+fn an_import_of_assets_reads_the_revision_on_disk_where_git_ignored_ones_are() {
+    // An import runs no tool, but the assets it reads are often Git-ignored build output: on the clean head it reads the
+    // checkout, which has the file, and names it as ignored rather than as missing from Git objects.
+    let repository = Repository::new("");
+    fs::create_dir_all(repository.path().join("ignored")).unwrap();
+    fs::write(repository.path().join("ignored/project.assets.json"), "{}").unwrap();
+    fs::create_dir_all(repository.path().join(".projections/nuget")).unwrap();
+    fs::write(
+        repository.path().join(".projections/nuget/projection.json"),
+        serde_json::to_vec(
+            &json!({"id": "nuget", "extractor": "nuget-dependencies", "renderer": "dependencies",
+            "inputs": {"assetsPaths": ["ignored/project.assets.json"]}}),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    let head = commit(repository.path());
+    let error = repository.runner().show("nuget", &head, None).unwrap_err();
+    assert!(format!("{error:#}").contains("ignored by Git"), "{error:#}");
+}
+
+#[test]
 fn a_toolchain_on_the_clean_head_runs_in_place_and_on_another_commit_in_a_copy() {
     let repository = Repository::new("");
     let first = git(repository.path(), &["rev-parse", "HEAD"]);
@@ -988,6 +1010,54 @@ fn a_commit_no_run_projected_says_ci_skipped_it_without_suggesting_ci_again() {
     assert!(message.contains("reuse its CI extraction (--remote)"), "{message}");
 }
 
+fn cli_with_user_config(args: &[&str], contents: &str) -> std::process::Output {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(directory.path().join("config.json"), contents).unwrap();
+    crate::support::projections()
+        .args(args)
+        .env("PROJECTIONS_CONFIG_DIR", directory.path())
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn help_commands_do_not_validate_user_config() {
+    for args in [&["help", "show"][..], &["help", "authoring"][..]] {
+        let output = cli_with_user_config(args, r#"{"ci":true}"#);
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    }
+}
+
+#[test]
+fn reference_command_does_not_parse_user_config() {
+    let output = cli_with_user_config(&["__reference"], "{");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    serde_json::from_slice::<Value>(&output.stdout).expect("reference output is JSON");
+}
+
+#[test]
+fn removed_ci_flag_names_remote_in_binary_error() {
+    let output = crate::support::projections()
+        .args(["show", "-p", "probe", "--ci"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("`--ci` was removed; use `--remote` instead"), "{stderr}");
+}
+
+#[test]
+fn positional_ci_does_not_override_unknown_argument_error() {
+    let output = crate::support::projections()
+        .args(["tokens", "--bogus", "--", "--ci"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("unexpected argument '--bogus' found"), "{stderr}");
+    assert!(!stderr.contains("`--ci` was removed"), "{stderr}");
+}
+
 #[test]
 fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
     let (repository, first, _, _published) = published();
@@ -1014,16 +1084,20 @@ fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
     let refused = "Not looking up CI's extraction of";
     let stderr = run(&["--remote", "--offline"], json!({}));
     assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
-    assert!(!stderr.contains("--ci is deprecated"), "{stderr}");
-    // `--ci` still turns remote use on, and says it is deprecated.
-    let stderr = run(&["--ci", "--offline"], json!({}));
-    assert!(stderr.contains("--ci is deprecated") && stderr.contains("use --remote"), "{stderr}");
-    assert!(stderr.contains(refused), "{stderr}");
-    // So do the configuration's `remote` and its deprecated `ci`, and its `"network": "off"` is `--offline`.
+    // The configuration's `remote` and its `"network": "off"` are the configuration forms of `--remote` and `--offline`.
     let stderr = run(&[], json!({"remote": true, "network": "off"}));
     assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
-    let stderr = run(&[], json!({"ci": true, "network": "off"}));
-    assert!(stderr.contains("configuration's \"ci\" is deprecated"), "{stderr}");
+    let stderr = run(&[], json!({"ci": true}));
+    assert!(
+        stderr.contains("configuration setting \"ci\" was removed") && stderr.contains("\"remote\""),
+        "{stderr}"
+    );
+    let repository_settings = json!({"repositories": {(repository.path().to_string_lossy().to_string()): {"ci": true}}});
+    let stderr = run(&[], repository_settings);
+    assert!(
+        stderr.contains("configuration setting \"ci\" was removed") && stderr.contains("\"remote\""),
+        "{stderr}"
+    );
     assert!(!bin.path().join("calls.log").exists());
 }
 

@@ -73,13 +73,20 @@ fn unmet(
         .directory
         .as_deref()
         .map_or_else(|| project.to_owned(), |directory| project.join(directory));
+    // Why a run without trust refuses a path the extractor would start, the first one it refuses.
+    let mut refused = None;
     let found = std::iter::once(name).chain(&program.alternatives).any(|candidate| {
         if trusted {
             super::lookup::find_trusted(&directory, candidate).is_some_and(|found| super::lookup::executable(&found))
         } else {
-            super::lookup::find_executable(&directory, root, candidate).is_some()
+            super::lookup::find_executable(&directory, root, candidate)
+                .map_err(|reason| refused = refused.take().or(reason))
+                .is_ok()
         }
     });
+    if !found && let Some(reason) = refused {
+        return Some(format!("{reason}, and {extractor} runs it: {fix}"));
+    }
     (!found).then(|| {
         let place = if projections_extractor_sdk::programs::runs_as_written(name, cfg!(windows)) {
             let shown = directory
@@ -137,8 +144,8 @@ mod tests {
         std::fs::create_dir_all(project.path().join("app")).unwrap();
         let indexer =
             |root: &str| json!({"extractor": "scip-file-references", "inputs": {"root": root, "indexer": ["./indexer", "index"]}});
-        std::fs::write(project.path().join("app/indexer"), "").unwrap();
-        executable(&project.path().join("app/indexer"));
+        std::fs::write(project.path().join("app").join("indexer"), "").unwrap();
+        executable(&project.path().join("app").join("indexer"));
         assert!(super::missing(project.path(), project.path(), &indexer("app"), none).is_empty());
         let found = super::missing(project.path(), project.path(), &indexer("."), none);
         assert!(found[0].starts_with("./indexer isn't an executable in the project"), "{found:?}");
@@ -182,6 +189,91 @@ mod tests {
         std::fs::write(&javac, "").unwrap();
         executable(&javac);
         assert!(super::missing(project.path(), project.path(), &spring, variable).is_empty());
+    }
+
+    #[test]
+    fn without_trust_a_program_named_by_a_path_inside_the_repository_is_missing_saying_why() {
+        let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let none = |_: &str| None;
+        let venv = project.path().join(".venv").join("bin");
+        std::fs::create_dir_all(&venv).unwrap();
+        let planted = venv.join("python");
+        let installed = machine.path().join("python");
+        for file in [&planted, &installed] {
+            std::fs::write(file, "").unwrap();
+            executable(file);
+        }
+        // python-public-api runs inputs.python without trust: one in the repository, however it's named, isn't run.
+        let named = |python: &str| {
+            let definition = json!({"extractor": "python-public-api", "inputs": {"python": python}});
+            super::missing(project.path(), project.path(), &definition, none)
+                .into_iter()
+                .filter(|found| found.starts_with(python))
+                .collect::<Vec<_>>()
+        };
+        for python in [planted.to_string_lossy().into_owned(), "./.venv/bin/python".to_owned()] {
+            let found = named(&python);
+            assert_eq!(found.len(), 1, "{python}: {found:?}");
+            assert!(
+                found[0].starts_with(&format!(
+                    "{python} is inside the examined repository or the directory it runs in, where a program never runs from without --trust, and python-public-api runs it: "
+                )),
+                "{found:?}"
+            );
+        }
+        // One outside it is found.
+        assert!(named(&installed.to_string_lossy()).is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn without_trust_doctor_looks_for_the_file_the_system_opens_for_a_path_through_a_link() {
+        let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let tools = machine.path().canonicalize().unwrap();
+        // `link` leads to `versions/bin`: `link/../python` is `versions/python`, and no `python` is beside `link`.
+        std::fs::create_dir_all(tools.join("versions").join("bin")).unwrap();
+        let python = tools.join("versions").join("python");
+        std::fs::write(&python, "").unwrap();
+        executable(&python);
+        std::os::unix::fs::symlink(tools.join("versions").join("bin"), tools.join("link")).unwrap();
+        let missing = |named: &str| {
+            let definition = json!({"extractor": "python-public-api", "inputs": {"python": named}});
+            super::missing(project.path(), project.path(), &definition, |_: &str| None)
+                .into_iter()
+                .filter(|found| found.starts_with(named))
+                .collect::<Vec<_>>()
+        };
+        let through = tools.join("link").join("..").join("python").to_string_lossy().into_owned();
+        assert!(missing(&through).is_empty(), "{:?}", missing(&through));
+        // One that opens a file in the project is missing, saying so.
+        let inside = project.path().canonicalize().unwrap();
+        std::fs::create_dir_all(inside.join("bin").join("sub")).unwrap();
+        std::fs::write(inside.join("bin").join("python"), "").unwrap();
+        executable(&inside.join("bin").join("python"));
+        std::os::unix::fs::symlink(inside.join("bin").join("sub"), tools.join("into")).unwrap();
+        std::fs::write(tools.join("python"), "").unwrap();
+        executable(&tools.join("python"));
+        let into = tools.join("into").join("..").join("python").to_string_lossy().into_owned();
+        let found = missing(&into);
+        assert!(
+            found.len() == 1 && found[0].contains("is inside the examined repository"),
+            "{found:?}"
+        );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn without_trust_a_program_named_from_a_drive_without_its_root_is_missing_saying_why() {
+        let project = tempfile::tempdir().unwrap();
+        let python = r"C:dir\python.exe";
+        let definition = json!({"extractor": "python-public-api", "inputs": {"python": python}});
+        let found = super::missing(project.path(), project.path(), &definition, |_: &str| None);
+        assert!(
+            found
+                .iter()
+                .any(|found| found.starts_with(&format!("{python} names a drive without its root"))),
+            "{found:?}"
+        );
     }
 
     /// Lets `path` run.

@@ -75,6 +75,21 @@ const SCRIPTED: &[Scripted] = &[
         module: projections_extractor_cargo_dependencies::SCRIPT_MODULE,
         collect: projections_extractor_cargo_dependencies::collect_script,
     },
+    Scripted {
+        id: projections_extractor_workspace_dependencies::ID,
+        module: projections_extractor_workspace_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_workspace_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_swift_package_dependencies::ID,
+        module: projections_extractor_swift_package_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_swift_package_dependencies::collect_script,
+    },
+    Scripted {
+        id: projections_extractor_nuget_dependencies::ID,
+        module: projections_extractor_nuget_dependencies::SCRIPT_MODULE,
+        collect: projections_extractor_nuget_dependencies::collect_script,
+    },
 ];
 
 /// The IDs of the built-in extractors that offer scripts.

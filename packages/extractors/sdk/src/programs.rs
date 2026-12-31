@@ -3,13 +3,15 @@
 //! absolute path, and on Windows with a pinned extension order. The runner finds the programs it starts without trust
 //! with it, and an extractor finds the Git it reads the revision with ([`crate::Context`]), so both keep the same rules.
 //! A bridge that starts a program written in another language gives it a search path of only the directories of the
-//! programs that program runs by name, each found by the same rules ([`confine`]).
+//! programs that program runs by name, each found by the same rules ([`confine`]). A program named by a path starts
+//! without trust only outside the same directories, by the absolute path checked ([`named_path`]).
 
 use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
 
 mod child_path;
 mod links;
+mod named;
 mod repository;
 mod roots;
 mod worktrees;
@@ -19,7 +21,8 @@ pub use child_path::{
     or_no_search_path,
 };
 pub use links::links_into;
-pub use repository::{repository_directories, repository_directories_from};
+pub use named::{Refused, drive_relative, named_path};
+pub use repository::{excluded_from, in_checkout, repository_directories, repository_directories_from};
 pub use roots::Held;
 use roots::{Roots, roots};
 pub use worktrees::checkouts;

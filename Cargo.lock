@@ -2527,24 +2527,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "projections-extractor-drizzle"
-version = "0.15.0"
-dependencies = [
- "anyhow",
- "projections-extractor-sdk",
- "serde",
- "serde_json",
- "sqlparser",
- "tempfile",
-]
-
-[[package]]
 name = "projections-extractor-drizzle-schema"
 version = "0.15.0"
 dependencies = [
  "anyhow",
- "projections-extractor-drizzle",
  "projections-extractor-sdk",
+ "projections-extractor-typescript-support",
  "serde_json",
  "tempfile",
 ]

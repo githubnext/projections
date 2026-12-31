@@ -1,5 +1,5 @@
 {
-  "id": "d9f41f04-f7ba-4097-9195-5692bb73cd8a",
+  "id": "39294dcb-7b24-4c7f-babf-b2c0852e70d6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "version": "7",
   "dialect": "postgresql",
@@ -25,6 +25,18 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "preferred_interlibrary_pickup_branch_identifier": {
+          "name": "preferred_interlibrary_pickup_branch_identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "card_number": {
+          "name": "card_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -43,16 +55,56 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "library_members_label_and_separator_lookup_for_the_review_dashboard": {
+          "name": "library_members_label_and_separator_lookup_for_the_review_dashboard",
+          "columns": [
+            {
+              "expression": "label",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "separator",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {},
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "library_members_preferred_interlibrary_pickup_branch_identifier_unique": {
+          "name": "library_members_preferred_interlibrary_pickup_branch_identifier_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "preferred_interlibrary_pickup_branch_identifier"
+          ]
+        },
+        "library_members_card_number_must_be_unique_across_every_branch_and_region": {
+          "name": "library_members_card_number_must_be_unique_across_every_branch_and_region",
+          "nullsNotDistinct": false,
+          "columns": [
+            "card_number"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {
         "members_label_check": {
           "name": "members_label_check",
           "value": "\"library_members\".\"separator\" <> '\\' AND \"library_members\".\"label\" <> 'see \"library_members\".\"label\"'"
+        },
+        "library_members_card_number_is_present_whenever_a_label_has_been_assigned": {
+          "name": "library_members_card_number_is_present_whenever_a_label_has_been_assigned",
+          "value": "\"library_members\".\"label\" IS NULL OR \"library_members\".\"card_number\" IS NOT NULL"
         }
       },
       "isRLSEnabled": false

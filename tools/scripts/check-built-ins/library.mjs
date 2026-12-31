@@ -13,12 +13,12 @@ export {goImportPath} from './go.mjs'
 export const libraryKind = (repo, library) => adapterOfLibrary(repo, library)?.kind
 
 /** (a): problems with one declared library, which must be public API. */
-export function libraryProblems(repo, library, sdkExports) {
+export function libraryProblems(repo, library, sdkExports, packageExports = {}) {
   const adapter = adapterOfLibrary(repo, library)
   if (!adapter) {
     return [
       `${library} is not a Go package, a Rust crate, a C# project, a Java project, a Python package, a Mix project, a PHP package, a Ruby module, a SwiftPM library target or an export of ${npmSdk}`,
     ]
   }
-  return adapter.libraryProblems(repo, library, {sdkExports})
+  return adapter.libraryProblems(repo, library, {sdkExports, packageExports})
 }

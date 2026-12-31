@@ -250,13 +250,14 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if extractor.id == "go-orm-schema" {
             continue;
         }
-        // nestjs-routes reads every source through its library, the TypeScript SDK's, which the Node helper shipped with
-        // Projections runs with the machine's Node.js, outside the repository: it reads the revision's files through the
-        // request and runs nothing else. That one tool run is its exception; its tests run it.
+        // nestjs-routes and drizzle-schema read every file through their libraries, on the TypeScript SDK, which a Node
+        // program shipped with Projections runs with the machine's Node.js, outside the repository: each reads the
+        // revision's files through the request and runs nothing else. That one tool run is each one's exception; their
+        // tests run it.
         // aspire-app-model reads every source through its program, the .NET SDK's, run with the machine's `dotnet`
         // outside the repository, with no trust and no network. That one tool run is its exception; its native test runs
         // it.
-        if extractor.id == "nestjs-routes" || extractor.id == "aspire-app-model" {
+        if matches!(extractor.id, "nestjs-routes" | "drizzle-schema" | "aspire-app-model") {
             continue;
         }
         // jpa-schema reads every source through its program, a prebuilt jar of the Java SDK and its library, which uses
@@ -423,6 +424,7 @@ fn every_link_free_built_in_names_operating_systems_once() {
     assert!(link_free("jpa-schema", &json!({"snapshot": "schema.json"})).is_empty());
     // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
     assert_eq!(link_free("nestjs-routes", &json!({})), ["windows"]);
+    assert_eq!(link_free("drizzle-schema", &json!({})), ["windows"]);
     // swift-public-api reads saved symbol graphs from the copy on Windows; a dump reads the compiler's output, with none.
     assert_eq!(link_free("swift-public-api", &json!({"symbolGraphPath": "graphs"})), ["windows"]);
     assert!(link_free("swift-public-api", &json!({})).is_empty());
@@ -466,6 +468,8 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     // A built-in that reads files with the machine's Node.js names it, so doctor and explore can say when it's missing.
     assert!(network(&definition("nestjs-routes", json!({}))).is_none());
     assert_eq!(programs(&definition("nestjs-routes", json!({})))[0].program, "node");
+    assert!(network(&definition("drizzle-schema", json!({}))).is_none());
+    assert_eq!(programs(&definition("drizzle-schema", json!({})))[0].program, "node");
     assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
 }
 

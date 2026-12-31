@@ -463,6 +463,7 @@ pub fn packages(id: &str) -> Packages {
 /// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
 const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
     ("nestjs-routes", &["windows"], always),
+    (projections_extractor_drizzle_schema::ID, &["windows"], always),
     (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"], always),
     (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
     ("php-public-api", &["macos", "windows"], always),

@@ -1,10 +1,10 @@
 # Proposal: an embedded transform language for built-in extractors
 
 Status: **decisions taken; `openapi-spec` offers scripts, experimentally.**
-Built-ins for formats with no language of their own offer Starlark scripts,
-`openapi-spec` first, experimental and only with `--trust`, once a built-in's
-library exports a factory for each stage
-([0117](../../../.decisions/0117-conventions-are-code.md));
+Built-ins with no programming language of their own to be customized in offer
+Starlark scripts, `openapi-spec` first, experimental and only with `--trust`,
+once a built-in's library exports a factory for each stage
+([0120](../../../.decisions/0120-every-built-in-can-be-customized.md));
 [customize a built-in with a Starlark script](../../guides/starlark-scripts.md)
 documents what's implemented, and
 [0053](../../../.decisions/0053-a-definition-names-its-script-and-built-in.md)

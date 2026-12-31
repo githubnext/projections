@@ -1,10 +1,10 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
-> `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`,
-> `terraform-modules` and `github-actions-jobs`. What a script can call may
-> change in any release; the changelog says when it does.
+> ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)),
+> offered by `openapi-spec`, `kubernetes-resources`, `sql-schema`,
+> `graphql-schema`, `terraform-modules` and `github-actions-jobs`. What a script
+> can call may change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
 OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform

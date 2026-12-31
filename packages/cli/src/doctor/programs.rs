@@ -81,7 +81,7 @@ fn unmet(
         }
     });
     (!found).then(|| {
-        let place = if name.contains(['/', '\\']) {
+        let place = if projections_extractor_sdk::programs::runs_as_written(name, cfg!(windows)) {
             let shown = directory
                 .strip_prefix(project)
                 .ok()

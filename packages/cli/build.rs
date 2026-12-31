@@ -283,6 +283,12 @@ fn helpers(destination: &Path) -> String {
             "../extractors/typescript-support/dist/extractor.mjs",
             "The TypeScript helper (npm run build --workspace @githubnext/projections-typescript-support)",
         ),
+        (
+            "helpers/node/drizzle-schema.mjs",
+            "../extractors/drizzle-typescript/dist/helper/drizzle-schema.mjs",
+            // Interim, until @githubnext/projections-drizzle publishes to npm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md).
+            "The drizzle-schema built-in's Node program (npm run build --workspace @githubnext/projections-drizzle)",
+        ),
     ] {
         let source = Path::new(source);
         println!("cargo:rerun-if-changed={}", source.display());

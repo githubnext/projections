@@ -212,6 +212,8 @@
               "packages/extractors/sdk-java/extractor/src/test/java/**/WindowsArgumentsTest.java",
               "packages/extractors/sdk-dotnet/GitHubNext.Projections.Extractor/Paths/NoFollow.cs",
               "packages/extractors/sdk-elixir/**",
+              "packages/sdk/src/extractors/typescript-public-api/**",
+              "packages/sdk/test/typescript-public-api-host.test.ts",
               "packages/cli/scripts/**",
               "**/action.yml",
               "packages/integrations/github-action/**",

@@ -42,6 +42,17 @@ const WINDOWS_LOOKUP: [&str; 2] = ["com", "exe"];
 pub const UNSAFE_PATH: &str =
     "A program the built-in's program runs by name isn't safe to run from PATH: remove what the error names from PATH";
 
+/// The search path a child is given when no directory is left to search: on Unix `/dev/null`, an absolute path that is
+/// never a directory, so each lookup by name fails and moves on, where an empty `PATH` would search the directory the
+/// child runs in; on Windows empty, which searches no directory once `NoDefaultCurrentDirectoryInExePath` keeps the
+/// working directory out.
+pub const NO_SEARCH_PATH: &str = if cfg!(windows) { "" } else { "/dev/null" };
+
+/// `joined`, a search path for a child, or [`NO_SEARCH_PATH`] when it names no directory.
+pub fn or_no_search_path(joined: String) -> String {
+    if joined.is_empty() { NO_SEARCH_PATH.to_owned() } else { joined }
+}
+
 /// The search path a child program runs with: the variable's name and value, and the file each program it runs by
 /// name was found as.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -139,6 +150,7 @@ pub fn child_path(environment: &BTreeMap<String, String>, programs: &[&str], exc
     let value = std::env::join_paths(&directories)?
         .into_string()
         .map_err(|_: OsString| anyhow::anyhow!("a directory on PATH isn't UTF-8"))?;
+    let value = or_no_search_path(value);
     Ok(ChildPath {
         name: path_name(environment, windows),
         value,

@@ -181,6 +181,11 @@ fn a_nuget_restore_s_pins_are_those_of_the_projects_it_restores() {
     std::fs::write(project.join("Lib/global.json"), r#"{"sdk": {"version": "9.0.100"}}"#).unwrap();
     let missing = restore(json!({}), &["Lib/Lib.csproj".to_owned(), "README.md".to_owned()]).unwrap();
     assert!(missing.starts_with("Lib/global.json pins .NET SDK 9.0.100"), "{missing}");
+    // One outside the definition's scope is never restored, so its pin isn't checked.
+    let scoped =
+        json!({"extractor": "nuget-dependencies", "inputs": {"dotnet": dotnet.display().to_string()}, "execution": {"scope": ["Other"]}});
+    let files = ["Lib/Lib.csproj".to_owned(), "Other/Other.csproj".to_owned()];
+    assert_eq!(super::need(checkout, &project, &files, &scoped), None);
 }
 
 #[cfg(unix)]

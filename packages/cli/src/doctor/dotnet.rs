@@ -290,7 +290,7 @@ pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &V
     };
     // Builds run from the project's directory, and NuGet is asked from each project file's; a NuGet restore runs from
     // each project file's alone. The SDK resolver starts from each.
-    let built = built(id, &definition["inputs"], files)?;
+    let built = built(id, &definition["inputs"], &in_scope(files, definition))?;
     let from_project = (id != "nuget-dependencies").then(|| project.to_owned());
     let directories: Vec<PathBuf> = from_project
         .into_iter()
@@ -309,6 +309,19 @@ pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &V
             let shown = pin.file.strip_prefix(project).unwrap_or(&pin.file).display().to_string();
             unmet(&pin, &shown, &dotnet.display().to_string(), || listed(&dotnet, root))
         })
+}
+
+/// The project's `files` (relative to it) in `definition`'s scope, as extracting reads them.
+fn in_scope(files: &[String], definition: &Value) -> Vec<String> {
+    let scope = crate::runtime::effective_scope(definition);
+    files
+        .iter()
+        .filter(|file| match &scope {
+            None => true,
+            Some(scope) => crate::project::resolve(file).is_ok_and(|path| crate::runtime::scope::within(scope, &path)),
+        })
+        .cloned()
+        .collect()
 }
 
 /// `path` with `.` and each `name/..` folded away, so the `global.json` above it is the one its directory resolves.

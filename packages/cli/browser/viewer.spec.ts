@@ -419,18 +419,35 @@ test("where a browser blocks renderer frames from loading the viewer's URLs, the
 })
 
 test("once the server at the viewer's address stops proving it holds the token, the page sends it nothing more", async ({page}) => {
-  await openCanvas(page)
   const token = new URL(url).pathname.split('/').find(part => part !== '') ?? ''
+  // The page asks for a proof before each request it sends with the token (its fetches, and its renderer frames'
+  // loads), and sends the request once the proof is good. A request the viewer itself proved before another process took
+  // the port may still go out after (a report, proven on a slow machine just before): `proven` counts those, and a
+  // request beyond them is one sent without the viewer's proof.
+  let takenOver = false
+  let proven = 0
+  const sent: string[] = []
+  page.on('request', outgoing => {
+    const requested = outgoing.url()
+    if (/\/proof\?/u.test(requested)) {
+      if (!takenOver) proven++
+      return
+    }
+    if (!requested.includes(token)) return
+    const guarded =
+      ['fetch', 'xhr'].includes(outgoing.resourceType()) ||
+      (outgoing.resourceType() === 'document' && outgoing.frame() !== page.mainFrame())
+    if (guarded && proven > 0) proven--
+    else if (takenOver) sent.push(requested)
+  })
+  await openCanvas(page)
   // Another process now answers at the port: it can't give the token's proof.
   let asked = 0
   await page.route(/\/proof\?/u, route => {
     asked++
     return route.fulfill({status: 200, contentType: 'text/plain', body: 'not a proof'})
   })
-  const sent: string[] = []
-  page.on('request', outgoing => {
-    if (outgoing.url().includes(token)) sent.push(outgoing.url())
-  })
+  takenOver = true
   // The agent shows another view: the page would fetch it, and load renderer frames, from the token's URLs.
   expect((await control('control/show', {projection: 'packages', choice: 'now'})).status).toBe(200)
   // The page keeps asking for the proof, and sends nothing with the token meanwhile.

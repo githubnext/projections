@@ -78,6 +78,10 @@ npm run tools -- version 0.2.0 --at origin/last-known-good
 npm ci && cargo check --workspace --locked   # confirm both lockfiles
 ```
 
+Until the `last-known-good` branch exists, fetch `main` alone and pass the
+commit ID of a known good commit, found as
+[the `last-known-good` branch](last-known-good.md) says.
+
 `--at <commit>` prepares the release at a commit on `main` (the cut), such as
 [the last known good commit](last-known-good.md): it reads the commit's runs of
 the Projections workflow with `gh`, refuses it unless a full run of it passed
@@ -276,10 +280,13 @@ pull requests keep merging into `main` the whole time: nothing pauses
    commit's own full run. Wait for its `ci-ok` to pass: a release is tagged only
    on a commit whose own full run passed
    ([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)),
-   and the release approval refuses to publish without one. To run it again,
-   `gh workflow run ci.yml --ref release/0.2.0`. If it fails, fix the cause on
-   `main` and cut again from a newer good commit, rather than adding commits to
-   the release branch: the tag goes on the version commit itself.
+   and the release approval refuses to publish without one. A cut from before
+   release branches ran CI on push has an older `ci.yml` that doesn't, so
+   `tools version --at` says to start the run by hand:
+   `gh workflow run ci.yml --ref release/0.2.0`, which also runs it again. If it
+   fails, fix the cause on `main` and cut again from a newer good commit, rather
+   than adding commits to the release branch: the tag goes on the version commit
+   itself.
 3. **Merge back.** Open a pull request from `release/0.2.0` into `main`, with
    the `no changelog` label, and have its notes approved. Merge it with **Create
    a merge commit**, not squash: only a release branch merging back uses a merge

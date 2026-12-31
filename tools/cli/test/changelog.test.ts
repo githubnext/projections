@@ -688,6 +688,10 @@ test('a release branch merged back keeps fragments merged after its cut, but not
   git('merge', '--quiet', '--no-ff', '--no-edit', 'release/0.3.2')
   const before = git('rev-parse', 'HEAD^1')
   assert.equal((await releaseGate(root, before))?.status, 'pass')
+  // The next release's bump, not committed yet on top of that merge, keeps the strict rule.
+  setVersion(root, '0.3.3')
+  assert.equal((await releaseGate(root, git('rev-parse', 'HEAD')))?.status, 'fail')
+  setVersion(root, '0.3.2')
   // A fragment the release folded that is back after the merge is left over; the one merged after the cut isn't.
   writeFileSync(join(root, 'changelog.d/7.md'), fragment('fixes', '- **Fix, reworded on main** (#7).'))
   const report = await checkReport(root, {only: ['release-fragments'], since: before})

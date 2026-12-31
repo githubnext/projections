@@ -20,9 +20,9 @@ impl Roots {
         self.places.iter().any(|root| within(path, root, windows)) || self.checkout_holds(path, windows)
     }
 
-    /// Whether a directory at or above `path` has a `.git` (a directory, a file naming one, or a link to either) that
-    /// leads into one of [`Roots::commons`]: its Git directory is in one (the common directory itself, or a worktree's
-    /// own under its `worktrees`, recorded there or not), or names one as its common directory. Every such directory is
+    /// Whether a directory at or above `path` has a `.git` (a directory, a file naming one, or a link to either, dangling
+    /// too) that leads into one of [`Roots::commons`]: its Git directory is in one (the common directory itself, or a
+    /// worktree's own under its `worktrees`, recorded there or not), or names one as its common directory. Every such directory is
     /// asked, not only the nearest, so a checkout of another repository inside a missed one doesn't hide it. This finds
     /// a checkout of the repository that nothing under its Git directory names, such as a main checkout whose `.git`
     /// links to metadata elsewhere, examined from a linked worktree, or one only Git's own reading of its config names.
@@ -39,6 +39,11 @@ impl Roots {
                     Some(target) => target,
                     None => return false,
                 },
+                // A link to a Git directory that is gone, such as a pruned worktree's: where it points.
+                Err(_) => match std::fs::read_link(&dot_git) {
+                    Ok(target) => directory.join(target),
+                    Err(_) => return false,
+                },
                 _ => return false,
             };
             resolved_where_it_exists(&git).is_some_and(|git| leads_in(&git))
@@ -47,10 +52,11 @@ impl Roots {
     }
 }
 
-/// `path` with the links of the part of it that exists resolved, and the rest, which doesn't, as named: a worktree's own
-/// Git directory that was pruned is still under the common directory it was in. `None` when nothing of it resolves, or
+/// `path` with the links (and `..`) of the part of it that exists resolved, and the rest, which doesn't, as named: a
+/// worktree's own Git directory that was pruned is still under the common directory it was in, and a dangling link's
+/// target is where it would be. `None` when nothing of it resolves, or
 /// the part that doesn't exist steps up (`..`).
-fn resolved_where_it_exists(path: &Path) -> Option<PathBuf> {
+pub(super) fn resolved_where_it_exists(path: &Path) -> Option<PathBuf> {
     let mut missing = Vec::new();
     for ancestor in path.ancestors() {
         if let Ok(resolved) = ancestor.canonicalize() {

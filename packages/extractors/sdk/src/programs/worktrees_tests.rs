@@ -166,3 +166,15 @@ fn a_values_spaces_are_trimmed_and_kept_as_git_2_56_does() {
         assert_eq!(config_value(raw.as_bytes()).0, read.as_bytes(), "{raw:?}");
     }
 }
+
+#[test]
+fn a_core_worktree_in_a_linked_worktrees_own_config_worktree_is_a_checkout() {
+    let scratch = tempfile::tempdir().unwrap();
+    let common = scratch.path().join("repository.git");
+    let own = common.join("worktrees").join("one");
+    fs::create_dir_all(&own).unwrap();
+    fs::write(own.join("config.worktree"), "[core]\n\tworktree = ../../../elsewhere\n").unwrap();
+    // Relative to the worktree's own Git directory, as Git reads it there.
+    let named = own.join("..").join("..").join("..").join("elsewhere");
+    assert!(checkouts(&common).contains(&named), "{:?}", checkouts(&common));
+}

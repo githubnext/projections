@@ -21,9 +21,20 @@ fn a_link_into_the_checkout_in_a_kept_directory_is_listed_and_an_ordinary_file_i
     // Out of the repository, or to a directory in it: not listed.
     std::os::unix::fs::symlink(machine.join("ordinary"), machine.join("elsewhere")).unwrap();
     std::os::unix::fs::symlink(main.join("bin"), machine.join("directory")).unwrap();
+    // A dangling target is resolved as far as it exists: one that only names the repository before a `..` isn't in it,
+    // and one through a link to a directory in it is.
+    std::os::unix::fs::symlink(main.join("..").join("elsewhere").join("missing"), machine.join("escaped")).unwrap();
+    let outside = base.join("outside");
+    fs::create_dir_all(&outside).unwrap();
+    std::os::unix::fs::symlink(main.join("bin"), outside.join("alias")).unwrap();
+    std::os::unix::fs::symlink(outside.join("alias").join("missing"), machine.join("aliased")).unwrap();
     let path = std::env::join_paths([&machine, &main.join("bin")]).unwrap();
     assert_eq!(
         links_into(&path, &[&main], false),
-        [(machine.join("dangling"), two.join("gone")), (machine.join("linked"), tool)]
+        [
+            (machine.join("aliased"), main.join("bin").join("missing")),
+            (machine.join("dangling"), two.join("gone")),
+            (machine.join("linked"), tool)
+        ]
     );
 }

@@ -418,3 +418,20 @@ fn a_fifo_in_a_git_directory_is_never_read() {
     assert_eq!(checkouts, [configured]);
     assert_eq!(found, Some(installed));
 }
+
+#[cfg(unix)]
+#[test]
+fn a_worktree_whose_git_links_to_its_pruned_record_is_still_kept_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, _, two) = linked_worktrees(&base);
+    // Its `.git` a link, not a file, to its Git directory under the main one's `worktrees`, which is gone: it dangles.
+    let own = main.join(".git").join("worktrees").join("two");
+    fs::remove_file(two.join(".git")).unwrap();
+    std::os::unix::fs::symlink(&own, two.join(".git")).unwrap();
+    fs::remove_dir_all(main.join(".git").join("worktrees")).unwrap();
+    file(&two.join("bin"), "git.exe");
+    let installed = file(&base.join("machine"), "git.exe");
+    let searched = path(&[&two.join("bin"), &base.join("machine")]);
+    assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
+}

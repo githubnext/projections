@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 /// superproject's `.git/modules`), each one the common directory's `core.worktree` names (a submodule's own), in its
 /// `config` or its `config.worktree` (which Git reads under `extensions.worktreeConfig`; read either way, since excluding
 /// more is safe), and the common directory's linked worktrees (each `worktrees/<name>/gitdir` names the `.git` file at
-/// the top of one). When `git`'s common directory is elsewhere, `git`'s own configs and `worktrees` are read too. The
+/// the top of one, and its own `config.worktree` may name another). When `git`'s common directory is elsewhere, `git`'s own configs and `worktrees` are read too. The
 /// files a config includes aren't read: a checkout only they name is found from its own `.git`, if it has one
 /// ([`super::kept_directories`]).
 pub fn checkouts(git: &Path) -> Vec<PathBuf> {
@@ -17,23 +17,31 @@ pub fn checkouts(git: &Path) -> Vec<PathBuf> {
     found.extend(holding(&common).filter(|holder| !found.contains(holder)));
     let directories: &[&Path] = if common == git { &[&common] } else { &[&common, git] };
     for directory in directories {
-        for name in ["config", "config.worktree"] {
-            if let Some(config) = super::regular_file(&directory.join(name)) {
-                found.extend(core_worktrees(&config).into_iter().map(|worktree| directory.join(worktree)));
-            }
-        }
+        found.extend(configured(directory));
         if let Ok(entries) = std::fs::read_dir(directory.join("worktrees")) {
-            found.extend(entries.flatten().filter_map(|entry| {
-                let named = super::regular_file(&entry.path().join("gitdir"))?;
-                entry
-                    .path()
-                    .join(super::path_from_bytes(named.trim_ascii_end()))
-                    .parent()
-                    .map(Path::to_path_buf)
-            }));
+            for entry in entries.flatten() {
+                let own = entry.path();
+                found.extend(configured(&own));
+                if let Some(named) = super::regular_file(&own.join("gitdir"))
+                    && let Some(checkout) = own.join(super::path_from_bytes(named.trim_ascii_end())).parent()
+                {
+                    found.push(checkout.to_path_buf());
+                }
+            }
         }
     }
     found
+}
+
+/// Each checkout the Git directory `directory`'s `config` and `config.worktree` name as `core.worktree`, relative to
+/// it unless absolute.
+fn configured(directory: &Path) -> Vec<PathBuf> {
+    ["config", "config.worktree"]
+        .iter()
+        .filter_map(|name| super::regular_file(&directory.join(name)))
+        .flat_map(|config| core_worktrees(&config))
+        .map(|worktree| directory.join(worktree))
+        .collect()
 }
 
 /// The checkout holding the `.git` that `git` is, or is under.

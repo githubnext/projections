@@ -123,9 +123,10 @@ full run of it passed and no run of it, full or not, failed in any attempt:
 - A job that failed, timed out or was cancelled in any attempt fails the commit,
   whatever passed later. A run still in progress can't make the commit good, but
   a job it already failed counts.
-- `ci-ok` and `ci-miss` only summarize, and `renderer-coverage` and `advisories`
-  only report, so they don't count either way. The plan's job, `changes`, must
-  succeed.
+- `ci-ok` and `ci-miss` only summarize, `renderer-coverage` only reports, and
+  `advisories` checks the whole lockfile against advisories published since, so
+  it says nothing about the commit's own code: they don't count either way. The
+  plan's job, `changes`, must succeed.
 - A run is full when it's a nightly or manual run, or a push whose `ci-plan`
   artifact ran everything.
 
@@ -233,13 +234,13 @@ them) before approving again.
   merge changes the root `Cargo.toml`.
 - **`tools version --at <commit>`**, a new option for the cut, so the maintainer
   doesn't have to branch from the right commit by hand. It reads every run of
-  the Projections workflow on the commit, and every attempt of each (through
-  `gh`), and refuses the commit unless a full run of it passed on its first
-  attempt and no run of it, full or smoke, failed in any attempt: the same rule
-  that moves `last-known-good`. Then it creates `release/<version>` at that
-  commit and makes the version commit there, as `tools version <version>` does
-  today. Without `--at`, `tools version` works on the current branch as it does
-  now.
+  the Projections workflow on the commit except pull requests', and every
+  attempt of each (through `gh`), and refuses the commit unless a full run of it
+  passed on its first attempt and no run of it, full or smoke, failed in any
+  attempt: the same rule that moves `last-known-good`. Then it creates
+  `release/<version>` at that commit and makes the version commit there, as
+  `tools version <version>` does today. Without `--at`, `tools version` works on
+  the current branch as it does now.
 - **`tools version --from <commit>`**, a new option for cutting again: it starts
   the section from that version commit's approved section, rather than from the
   fragments, and folds only the fragments at the new cut that it didn't fold. It
@@ -255,9 +256,9 @@ them) before approving again.
   cut held is in the tag's notes. It still only reads files.
 - **`.github/workflows/release-approval.yml`**: one new check, before
   publishing, that the tagged commit is a cut's version commit:
-  - no run of the tagged commit, full or smoke, failed in any attempt, and a
-    full run of it passed on its first attempt, so a commit a later run failed
-    on can't publish;
+  - no run of the tagged commit, full or smoke (pull requests' runs aside, which
+    test a merge commit), failed in any attempt, and a full run of it passed on
+    its first attempt, so a commit a later run failed on can't publish;
   - the tagged commit itself is on `main`'s history (`compare/main...<tag>` is
     `identical` or `behind`), so a version commit whose pull request hasn't
     merged can't publish;

@@ -12,7 +12,7 @@ import {display, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
-import {foldedOnMergedSide, releaseSince} from './release-fragments.ts'
+import {foldedOnMergedSide, releaseSince, type VersionChange} from './release-fragments.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
 import {join} from 'node:path'
@@ -69,6 +69,19 @@ function workspaceCommands(context: GateContext, script: string): Plan {
 }
 
 /** A release (the release version differs from the base's) leaves no fragment in changelog.d/; any other change passes. */
+/**
+ * What to do about a fragment left over: on a release branch merging back, one its version commit folded came back in a
+ * merge of main, so delete it there (folding again would pull in the fragments merged after the cut); otherwise it
+ * merged after the bump, so fold it.
+ */
+function leftOverMessage(release: VersionChange, mergingBack: boolean): string {
+  if (mergingBack) {
+    return `This merge brings back a fragment the release ${release.to}'s version commit folded, likely kept while resolving a merge of main into the release branch. Delete it there (git rm), keeping the fragments merged after the cut, and don't fold again: ${TOOLS} version ${release.to} would pull those into this release`
+  } else {
+    return `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`
+  }
+}
+
 function releaseFragmentsPlan(context: GateContext): Plan {
   if (!context.base) return {skip: 'no base commit to compare the release version with'}
   const release = releaseSince(context.root, context.base)
@@ -76,16 +89,13 @@ function releaseFragmentsPlan(context: GateContext): Plan {
   // A merge whose side folded fragments is a release branch coming back: fragments merged after its cut stay for the
   // next release, and only one at a path it folded is left over. Otherwise every fragment still here is.
   const folded = foldedOnMergedSide(context.root)
-  const leftOver = (file: string) => folded === undefined || folded.size === 0 || folded.has(file)
+  const mergingBack = folded !== undefined && folded.size > 0
+  const leftOver = (file: string) => !mergingBack || folded.has(file)
   return {
     internal: () =>
       fragmentFiles(context.root)
         .filter(leftOver)
-        .map(file => ({
-          file,
-          line: undefined,
-          message: `This change releases ${release.to} (from ${release.from}), but this fragment is still in ${fragmentDirectory}/: it merged after the release's bump, so its change would ship in ${release.to} without its note. Run ${TOOLS} version ${release.to} again on the release branch to fold it into CHANGELOG.md`,
-        })),
+        .map(file => ({file, line: undefined, message: leftOverMessage(release, mergingBack)})),
   }
 }
 

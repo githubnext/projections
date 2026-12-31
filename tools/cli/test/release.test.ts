@@ -502,7 +502,11 @@ test('--at prepares the release on a new branch at a known good commit, folding 
     // The fragment merged after the cut isn't on the branch, so it waits for the next release.
     assert.doesNotMatch(read(root, 'CHANGELOG.md'), /\*\*Later\*\*/u)
     assert.match(read(root, 'Cargo.toml'), /version = "0\.2\.0"/u)
-    assert.equal(report.next.at(-1), 'git push -u origin release/0.2.0')
+    // The fixture's cut has no ci.yml that runs on release branches, so its full run is started by hand.
+    assert.deepEqual(report.next.slice(-2), [
+      'git push -u origin release/0.2.0',
+      "gh workflow run ci.yml --ref release/0.2.0  # the cut's ci.yml doesn't run on release-branch pushes: start its full run",
+    ])
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

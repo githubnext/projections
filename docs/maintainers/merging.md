@@ -44,13 +44,16 @@ own full run already passed. In the merge, "ours" is the release branch and
   (`git checkout --theirs package-lock.json Cargo.lock`), then
   `npm install --package-lock-only` and `cargo update --workspace` to set the
   release version in them again, and `npm run tools -- version` to check.
-- **`CHANGELOG.md`**: keep the release's new section as approved, and anything
-  `main` changed elsewhere in the file.
+- **`CHANGELOG.md`**: keep the release's new section exactly as the version
+  commit has it, and anything `main` changed elsewhere in the file. The tag goes
+  on the version commit, so an edit made here wouldn't reach the release's
+  notes.
 - **Fragments**: keep every fragment `main` added after the cut: it's for the
   next release. A fragment the version commit folded that `main` edited after
   the cut shows as modified on one side and deleted on the other: delete it
-  (`git rm`), and carry the edit into the release's section by hand if it
-  matters, which the notes' approver then reviews.
+  (`git rm`). If its edit has to be in this release's notes, cut again from a
+  newer good commit instead: a new version commit, approved again, with its own
+  full run.
 
 Don't run `npm run tools -- version <version>` again on the merged branch: it
 would fold the fragments merged after the cut into this release.

@@ -391,6 +391,7 @@ export const UpgradeCasesSchema = Closed({
             Type.Literal('java'),
             Type.Literal('dotnet'),
             Type.Literal('dotnet-programs'),
+            Type.Literal('swift'),
           ]),
           {
             minItems: 1,

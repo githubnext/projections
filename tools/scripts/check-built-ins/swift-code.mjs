@@ -22,12 +22,13 @@ function commentEnd(source, at) {
 }
 
 /**
- * The delimiter of the string literal at `at`, if one starts there: `"`, `"""`, or either after `#`s (a raw string,
- * which ends with as many). Its `hashes` count.
+ * The delimiter of the string or extended regex literal at `at`, if one starts there: `"`, `"""`, or a hash-delimited string or regex,
+ * which ends with as many hashes. Its `hashes` count.
  */
 function literalAt(source, at) {
   let hashes = 0
   while (source[at + hashes] === '#') hashes++
+  if (hashes && source[at + hashes] === '/') return {open: `${'#'.repeat(hashes)}/`, close: `/${'#'.repeat(hashes)}`, hashes}
   if (source[at + hashes] !== '"') return undefined
   const quotes = source.startsWith('"""', at + hashes) ? '"""' : '"'
   return {open: '#'.repeat(hashes) + quotes, close: quotes + '#'.repeat(hashes), hashes}
@@ -45,7 +46,7 @@ function literalEnd(source, at, literal) {
       index += escape.length
       index = source[index] === '(' ? interpolationEnd(source, index) : index + 1
     } else if (source.startsWith(literal.close, index)) return index + literal.close.length
-    else if (!literal.close.startsWith('"""') && source[index] === '\n') return index + 1
+    else if (literal.close.startsWith('"') && !literal.close.startsWith('"""') && source[index] === '\n') return index + 1
     else index++
   }
   return source.length

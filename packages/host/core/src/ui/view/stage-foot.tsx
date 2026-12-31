@@ -8,6 +8,7 @@ import {Interactive, Medium} from '@githubnext/projections-renderer-sdk/react'
 import {Button} from '../components/button.js'
 import {SummaryBar} from '../summary-bar.js'
 import {useHostMessages} from '../messages.js'
+import {hostMessages, type HostMessages} from '../../messages.js'
 export {summaryFootHeight} from '../../constants.js'
 
 /**
@@ -17,8 +18,8 @@ export {summaryFootHeight} from '../../constants.js'
 const legendInFoot: CSSProperties = {borderBlockStart: 'none', background: 'transparent', lineHeight: '18px'}
 
 /** What the Changes scope leaves out, or nothing while another scope shows or Changes hides nothing. */
-export const scopeNoticeText = (p: ProjectionController) =>
-  p.comparing && p.scope === 'changes' ? scopeHiddenText(p.scopeHidden) : undefined
+export const scopeNoticeText = (p: ProjectionController, messages: HostMessages = hostMessages) =>
+  p.comparing && p.scope === 'changes' ? scopeHiddenText(p.scopeHidden, messages) : undefined
 
 /**
  * Without the summary bar, which says what the scope hides, the foot's last row says it instead: "Hiding 45 unchanged
@@ -76,9 +77,10 @@ function StageFootContent({
 }) {
   const room = useRef<HTMLDivElement>(null)
   const foot = useRef<HTMLDivElement>(null)
+  const words = useHostMessages()
   useWholePixels(foot, {width: true})
   // Mounted even while empty (hidden), so a legend that arrives later is measured and sent as a cover at once.
-  const scoped = scope && !summary ? scopeNoticeText(p) : undefined
+  const scoped = scope && !summary ? scopeNoticeText(p, words) : undefined
   const empty = !summary && !scoped && !(legend && p.legend?.items.length !== undefined && p.legend.items.length > 0)
   return (
     <div

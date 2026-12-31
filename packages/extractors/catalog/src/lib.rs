@@ -399,9 +399,10 @@ const CHECKOUT_ONLY_WITH_TRUST: &[&str] = &["nuget-dependencies"];
 
 /// Whether the built-in extractor `id` reads the project's installed Node
 /// packages (its own TypeScript compiler and the types it resolves), so a
-/// revision whose JavaScript lockfile differs needs its own install.
+/// revision whose JavaScript lockfile differs needs its own install. They're the built-ins whose Node helper loads the
+/// checkout's installed packages, which it refuses without `--trust`.
 pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
+    projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.contains(&id)
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.

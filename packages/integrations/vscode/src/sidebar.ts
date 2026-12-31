@@ -1,4 +1,5 @@
 import * as vscode from 'vscode'
+import type {Disposable} from './disposable.js'
 import type {Lease} from './backends.js'
 import {byTitle, candidateReason} from './projections/definitions.js'
 import {rendererIcon} from './projections/rows.js'
@@ -57,7 +58,7 @@ export class Sidebar implements vscode.Disposable {
   /** The projection tab in front, set by the extension as tabs become active. */
   active: ActiveTab | undefined
   private readonly diagnostics = new SidebarDiagnostics(() => this.models.values())
-  private readonly disposables: vscode.Disposable[] = []
+  private readonly disposables: Disposable[] = []
   readonly projectionsView: vscode.TreeView<Node>
   readonly suggestedView: vscode.TreeView<Node>
 

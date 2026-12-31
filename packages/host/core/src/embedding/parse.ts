@@ -63,6 +63,7 @@ const parsers: Readonly<Record<EmbedderMessage['type'], {keys: readonly string[]
       }
       if (given === undefined) return {type: 'theme', colorMode}
       const parsed = tokens(given)
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- reads the deprecated `tokens` a host may still send
       return parsed && {type: 'theme', colorMode, tokens: parsed}
     },
   },

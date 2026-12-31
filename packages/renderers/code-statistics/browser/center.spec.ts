@@ -86,7 +86,7 @@ for (const [name, subject] of Object.entries(subjects)) {
         const where = `${width}×${height}`
         const smallest = await smallestText(stage.frame)
         expect(smallest.size, `${where}: "${smallest.text}" is ${smallest.size.toFixed(1)}px`).toBeGreaterThanOrEqual(floor)
-        const outside = await stage.frame.locator('.stat-centre').evaluate((element, holes) => {
+        const outside = await stage.frame.locator('.stat-center').evaluate((element, holes) => {
           const donut = element.closest('.stat-rings, .stat-donut') ?? element
           const drawing = (donut.querySelector('svg') ?? donut).getBoundingClientRect()
           const radius = (drawing.width * (donut.classList.contains('stat-rings') ? holes.rings : holes.donut)) / 2
@@ -117,7 +117,7 @@ for (const [name, subject] of Object.entries(subjects)) {
         })
         expect(layout.overflow, `${where}: nothing scrolls sideways`).toBeLessThanOrEqual(1)
         // The total shows once while the hole can hold its compact form; below that the hole is empty.
-        await expect(stage.frame.locator('.stat-centre-value:visible'), `${where}: the total shows, once`).toHaveCount(layout.holds ? 1 : 0)
+        await expect(stage.frame.locator('.stat-center-value:visible'), `${where}: the total shows, once`).toHaveCount(layout.holds ? 1 : 0)
       }
     })
   }

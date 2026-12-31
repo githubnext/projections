@@ -5,14 +5,14 @@
 import {LONE_SURROGATE, MAX_WARNINGS} from './constants.ts'
 import {shown} from './log.ts'
 import {PROTOCOL_VERSION} from './constants/contract.generated.ts'
-import {failureSummary} from './failure.ts'
+import {failureSaid} from './failure.ts'
 import {shared} from './shared.ts'
 import {overBound, publish} from './publish.ts'
 import {writeAll} from './stdout.ts'
 import {described, isObject, quoted, say} from './messages.ts'
 
 export {MAX_WARNINGS} from './constants.ts'
-export {failureSummary, setSummaries} from './failure.ts'
+export {failureSaid, failureSummary, setSummaries} from './failure.ts'
 export type {Summaries} from './failure.ts'
 
 /**
@@ -175,9 +175,11 @@ function exitNow(): never {
 
 /** Reports an uncaught error: a failure report on stdout, unless it holds its one document, and the whole error on stderr. */
 function reportUncaught(error: unknown): void {
-  const summary = failureSummary(error)
+  const {summary, words} = failureSaid(error)
   if (shared.stdout === undefined) {
-    const written = {protocolVersion: PROTOCOL_VERSION, failure: {summary}, ...(reported.length ? {warnings: reported} : {})}
+    // Its words, when it is all in the SDK's own (decision 0119), beside its summary.
+    const failure = {summary, ...(words ? {words} : {})}
+    const written = {protocolVersion: PROTOCOL_VERSION, failure, ...(reported.length ? {warnings: reported} : {})}
     publishReport(reportJson(written))
     shared.stdout = 'failure'
   }

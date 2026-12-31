@@ -29,7 +29,7 @@ const repositoryUrl = 'https://github.com/githubnext/projections'
 export const packageName = 'projections-swift'
 
 /** The library products a team depends on. */
-export const products = ['ProjectionsExtractor', 'ProjectionsExtractorTesting']
+export const products = ['ProjectionsExtractor']
 
 /** The directories whose Swift files the archive holds: the package's targets. */
 const targetDirectories = ['Sources', 'Tests']

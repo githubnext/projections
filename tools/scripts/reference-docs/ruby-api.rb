@@ -1,14 +1,13 @@
 # frozen_string_literal: true
 
 # The Ruby extractor SDK's public API, for its reference page (ruby-sdk.mjs): every public constant of
-# `GitHubNext::Projections` and `GitHubNext::Projections::Testing` (the generated `Schema` and `Domains` aside), each
+# `GitHubNext::Projections` (the generated `Schema` and `Domains` aside), each
 # class's and module's public methods its own sources define, and a `Data`'s members, with the comments above each, as
 # JSON on stdout: `{entities, relationships, docs}` in the shape the page reads. Run with the SDK's `lib` on the load
 # path, from the repository's root.
 
 require "json"
 require "githubnext/projections"
-require "githubnext/projections/testing"
 
 ROOT = Dir.pwd
 SOURCES = File.join(ROOT, "packages/extractors/sdk-ruby/lib")
@@ -110,7 +109,7 @@ def walk(namespace, prefix)
 
     value = namespace.const_get(name, false)
     id = "#{prefix}::#{name}"
-    if value.is_a?(Module) && value != GitHubNext::Projections::Testing
+    if value.is_a?(Module)
       add(id, name.to_s, value.is_a?(Class) ? "class" : "module", location, declaration(*location), prefix)
       methods_of(value, id)
       members_of(value, id, location)
@@ -121,16 +120,9 @@ def walk(namespace, prefix)
 end
 
 projections = GitHubNext::Projections
-testing = projections::Testing
-# The two namespaces, which the page shows as its sections.
-[[projections, :run], [testing, :compose]].each do |namespace, method|
-  add(namespace.name, namespace.name, "module", located(namespace.method(method).source_location), "module #{namespace.name}")
-end
+# The namespace, which the page shows as its section.
+add(projections.name, projections.name, "module", located(projections.method(:run).source_location), "module #{projections.name}")
 walk(projections, "GitHubNext::Projections")
 methods_of(projections, "GitHubNext::Projections", "Projections")
-add("GitHubNext::Projections::Testing", "GitHubNext::Projections::Testing", "module",
-    located(projections.const_source_location(:Testing)), "module GitHubNext::Projections::Testing")
-walk(testing, "GitHubNext::Projections::Testing")
-methods_of(testing, "GitHubNext::Projections::Testing", "Testing")
 
 $stdout.write(JSON.generate({entities: @entities, relationships: @relationships, docs: @docs}))

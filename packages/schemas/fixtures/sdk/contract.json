@@ -804,10 +804,10 @@
         "go": ["pipeline.Preserve"],
         "dotnet": ["Preservation.Compose()"],
         "java": ["Preservation.compose()"],
-        "swift": ["Preservation.compose()"],
+        "swift": {"gap":"no harness, as the per-SDK harnesses are being retired"},
         "elixir": ["Preservation.compose()"],
         "php": ["Preservation::compose()"],
-        "ruby": ["Testing.compose"]
+        "ruby": {"gap":"no harness, as the per-SDK harnesses are being retired"}
       }
     },
     {
@@ -956,7 +956,12 @@
     {
       "name": "pipeline",
       "required": false,
-      "description": "Pipelines of named stages, their composition and what an extension preserves."
+      "description": "Pipelines of named stages and their composition."
+    },
+    {
+      "name": "extension-harness",
+      "required": false,
+      "description": "The extension test harness: what an extension preserves of a built-in's items, and the extractions it reads."
     },
     {"name":"redaction","required":false,"description":"#1179's shared Redaction utility."}
   ],
@@ -1010,13 +1015,13 @@
     },
     {
       "name": "preservation",
-      "tier": "pipeline",
+      "tier": "extension-harness",
       "cases": "sdk/preservation.json",
       "description": "A built-in's extraction and an extension's; the items the extension adds, or the shared message for one it lost or changed, another schema or another extraction when run again."
     },
     {
       "name": "well-formed",
-      "tier": "pipeline",
+      "tier": "extension-harness",
       "cases": "sdk/well-formed.json",
       "description": "An extraction the harness reads, checked against the structure every harness promises: closed fields, number and nesting bounds, missingInputs, and the shape of volatile and presentation declarations; that it is well formed, or the shared message for the first problem, as the Engine finds it first. Generated from the Engine's reading."
     }

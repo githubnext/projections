@@ -1,5 +1,5 @@
 // The Swift extractor SDK's reference, read by the swift-public-api extractor (Swift 6.4 or newer on PATH), the same way
-// it shows a team's Swift packages: the `ProjectionsExtractor` and `ProjectionsExtractorTesting` modules.
+// it shows a team's Swift packages: the `ProjectionsExtractor` module.
 import {spawnSync} from 'node:child_process'
 import {readFile} from 'node:fs/promises'
 import {join} from 'node:path'
@@ -9,7 +9,7 @@ import {code, extract, fail, outDir, root, to} from './shared.mjs'
 const packagePath = 'packages/extractors/sdk-swift'
 
 /** The modules the page shows, each with its section's heading. */
-const modules = {ProjectionsExtractor: 'Extractor', ProjectionsExtractorTesting: 'Testing'}
+const modules = {ProjectionsExtractor: 'Extractor'}
 
 /**
  * A Swift documentation comment as Markdown: the `///` lines directly above a declaration (and its attributes), their
@@ -71,8 +71,7 @@ export async function swiftApi() {
     [`${outDir}/swift-extractor-sdk.md`]: apiPage({
       title: 'Swift extractor SDK API',
       intro: `The public API of the Swift extractor SDK: the \`ProjectionsExtractor\` module (the request, the extraction, failures
-and warnings, tools, paths and reads, token estimates, generated values and the pipeline an extractor runs) and
-\`ProjectionsExtractorTesting\` (the check for stages added on top of an extractor's). Read with the
+and warnings, tools, paths and reads, token estimates, generated values and the pipeline an extractor runs). Read with the
 \`swift-public-api\` extractor, the same way it shows your packages' APIs; descriptions are the sources' documentation
 comments. Start with [the guide](${to(`${packagePath}/README.md`)}).\n\n> ${firstParagraph(intro)}`,
       sources: [`${packagePath}/Sources`, 'via swift-public-api'],

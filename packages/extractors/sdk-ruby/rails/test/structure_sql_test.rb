@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "githubnext/projections/testing"
 require "tmpdir"
 
 # db/structure.sql where the Ruby reader reads what sqlparser, and so the Rust reader before it, didn't.
@@ -16,7 +15,7 @@ class StructureSqlTest < Minitest::Test
       previous = $stderr
       $stderr = StringIO.new
       begin
-        Schema.extract(Projections::Testing.fixture_request(root, id: "schema"))["entities"].to_h { |entity| [entity["id"], entity["data"]] }
+        Schema.extract(Fixtures.request(root))["entities"].to_h { |entity| [entity["id"], entity["data"]] }
       ensure
         $stderr = previous
       end

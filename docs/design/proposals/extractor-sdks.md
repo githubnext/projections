@@ -581,8 +581,11 @@ it goes.
   ([#2057](https://github.com/githubnext/projections/issues/2057)): two readers
   kept in step would drift, and a Prisma team writes its stages in TypeScript.
 - **Drizzle** landed bundled
-  ([#1280](https://github.com/githubnext/projections/pull/1280)) and moves out
-  to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)).
+  ([#1280](https://github.com/githubnext/projections/pull/1280)) and moved out
+  to TypeScript ([#1842](https://github.com/githubnext/projections/pull/1842)):
+  `drizzle-schema` is `@githubnext/projections-drizzle`'s snapshot reader,
+  bundled until the package publishes
+  ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
   It reads drizzle-kit's migration snapshots, which are versioned but
   undocumented, and whose format changed three times in drizzle-kit's 1.0
   pre-releases. That's the churn an extractor's own version absorbs: each change
@@ -604,31 +607,31 @@ TypeScript (`@githubnext/projections-sdk`, for `typescript-public-api`,
 `go-public-api`). And every built-in ships inside the CLI, at the CLI's version:
 a change to how one ecosystem is read is a release of all of Projections.
 
-| Built-in                                                               | Library today                                           | Language today                                     | Under this proposal            |
-| ---------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- | ------------------------------ |
-| `dotnet-di`                                                            | `dotnet-services`                                       | Rust, over a C# helper that loads the application  | a C# extractor, on NuGet       |
-| `efcore-schema` (#1185, open)                                          | `efcore`                                                | Rust, over the same C# helper; held                | a C# extractor, on NuGet       |
-| `dotnet-public-api` (pending)                                          | none: the C# helper builds it all                       | C#, private                                        | a C# extractor, on NuGet       |
-| `aspire-app-model`                                                     | `aspire`                                                | Rust, reading the AppHost's C# source              | a C# extractor, on NuGet       |
-| `spring-di`                                                            | `spring-beans`                                          | Rust, over a Java helper that starts the context   | a Java extractor, on Maven     |
-| `jpa-schema`                                                           | `jpa`                                                   | Rust, reading Java and Kotlin source               | a Java extractor, on Maven     |
-| `python-public-api`                                                    | `python-api`                                            | Rust, over a Python helper that reads `ast`        | a Python extractor, on PyPI    |
-| `django-schema`                                                        | `django-models`                                         | Rust, over a Python helper that imports the models | a Python extractor, on PyPI    |
-| `django-migrations`                                                    | `django`                                                | Rust, reading migrations                           | a Python extractor, on PyPI    |
-| `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                 | Ruby extractors, on RubyGems   |
-| `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                               | Elixir extractors, on Hex      |
-| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files           | a TypeScript extractor, on npm |
-| `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                  | PHP extractors, on Composer    |
-| `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                  | a Swift extractor, on SwiftPM  |
-| `drizzle-schema`                                                       | `drizzle`                                               | Rust, reading drizzle-kit's migration snapshots    | a TypeScript extractor, on npm |
-| `prisma-schema`                                                        | `prisma`                                                | Rust, reading the schema                           | a TypeScript extractor, on npm |
-| `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                            | a Go extractor, a Go module    |
-| `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                      | TypeScript extractors, on npm  |
-| `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                           | Go extractors, Go modules      |
-| `rust-public-api`                                                      | `rust-api`                                              | Rust, reading rustdoc JSON                         | bundled, in Rust               |
-| configuration built-ins, `graphql-schema`, `sql-schema`                | see [configuration](#built-ins-that-read-configuration) | Rust                                               | bundled, in Rust               |
-| the `*-dependencies` built-ins                                         | one per ecosystem (`bundler`, `nuget`, …)               | Rust, reading manifests and lockfiles              | bundled, in Rust               |
-| `code-statistics`, `repository-map` and the other repository built-ins | `code-counts`, `repository-layout`, …                   | Rust                                               | bundled, in Rust               |
+| Built-in                                                               | Library today                                           | Language today                                       | Under this proposal            |
+| ---------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------- | ------------------------------ |
+| `dotnet-di`                                                            | `dotnet-services`                                       | Rust, over a C# helper that loads the application    | a C# extractor, on NuGet       |
+| `efcore-schema` (#1185, open)                                          | `efcore`                                                | Rust, over the same C# helper; held                  | a C# extractor, on NuGet       |
+| `dotnet-public-api` (pending)                                          | none: the C# helper builds it all                       | C#, private                                          | a C# extractor, on NuGet       |
+| `aspire-app-model`                                                     | `aspire`                                                | Rust, reading the AppHost's C# source                | a C# extractor, on NuGet       |
+| `spring-di`                                                            | `spring-beans`                                          | Rust, over a Java helper that starts the context     | a Java extractor, on Maven     |
+| `jpa-schema`                                                           | `jpa`                                                   | Rust, reading Java and Kotlin source                 | a Java extractor, on Maven     |
+| `python-public-api`                                                    | `python-api`                                            | Rust, over a Python helper that reads `ast`          | a Python extractor, on PyPI    |
+| `django-schema`                                                        | `django-models`                                         | Rust, over a Python helper that imports the models   | a Python extractor, on PyPI    |
+| `django-migrations`                                                    | `django`                                                | Rust, reading migrations                             | a Python extractor, on PyPI    |
+| `rails-routes`, `rails-schema`                                         | `rails-routing`, `active-record`                        | Rust, reading Ruby                                   | Ruby extractors, on RubyGems   |
+| `phoenix-routes`, `ecto-schema`                                        | `phoenix-routing`, `ecto`                               | Rust, reading Elixir                                 | Elixir extractors, on Hex      |
+| `nestjs-routes`                                                        | an export of `@githubnext/projections-sdk`              | TypeScript, reading controllers as files             | a TypeScript extractor, on npm |
+| `laravel-routes`, `laravel-schema`, `php-public-api`                   | `laravel-routing`, `laravel-database`, `php-api`        | Rust, reading PHP                                    | PHP extractors, on Composer    |
+| `swift-public-api`                                                     | `swift-api`                                             | Rust, reading Swift symbol graphs                    | a Swift extractor, on SwiftPM  |
+| `drizzle-schema`                                                       | `@githubnext/projections-drizzle`                       | TypeScript, reading drizzle-kit's snapshots as files | a TypeScript extractor, on npm |
+| `prisma-schema`                                                        | `prisma`                                                | Rust, reading the schema                             | a TypeScript extractor, on npm |
+| `go-orm-schema`                                                        | `go-orm`                                                | Rust, reading Go source                              | a Go extractor, a Go module    |
+| `typescript-public-api`, `effect-di`, `nestjs-di`                      | exports of `@githubnext/projections-sdk`                | TypeScript, over the compiler                        | TypeScript extractors, on npm  |
+| `go-request-flows`, `go-public-api`                                    | `requestflows`, `publicapi`                             | Go, through `go-support`                             | Go extractors, Go modules      |
+| `rust-public-api`                                                      | `rust-api`                                              | Rust, reading rustdoc JSON                           | bundled, in Rust               |
+| configuration built-ins, `graphql-schema`, `sql-schema`                | see [configuration](#built-ins-that-read-configuration) | Rust                                                 | bundled, in Rust               |
+| the `*-dependencies` built-ins                                         | one per ecosystem (`bundler`, `nuget`, …)               | Rust, reading manifests and lockfiles                | bundled, in Rust               |
+| `code-statistics`, `repository-map` and the other repository built-ins | `code-counts`, `repository-layout`, …                   | Rust                                                 | bundled, in Rust               |
 
 The dependency built-ins read lockfiles without their ecosystem's runtime, so
 they stay bundled
@@ -1345,9 +1348,9 @@ extractors in Rust: their formats belong to no programming language, so there's
 no ecosystem language to write them in, and no ecosystem package manager to
 install them with. Their options say what they read, and a team's own
 conventions are a Starlark script that composes the bundled extractor's stages
-([0117](../../../.decisions/0117-conventions-are-code.md)), or a local Rust
-extractor. `aspire-app-model` is the exception: AppHosts are C#, so it moves out
-to a C# extractor
+([0120](../../../.decisions/0120-every-built-in-can-be-customized.md)), or a
+local Rust extractor. `aspire-app-model` is the exception: AppHosts are C#, so
+it moves out to a C# extractor
 ([0018](../../../.decisions/0018-integrations-as-extractors.md)) and stays
 bundled until then.
 

@@ -297,6 +297,10 @@ fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
     assert_eq!(elixir.parent(), Some(machine.as_path()));
     let searched = launcher::search_path(&["erl"], Some(&path), &inside).unwrap();
     assert_eq!(searched, machine.to_string_lossy());
+    // With only the checkout's, nothing is kept: a search path that searches nothing, never an empty one.
+    let only_checkout = checkout.join("bin").to_string_lossy().into_owned();
+    let searched = launcher::search_path(&["absent"], Some(&only_checkout), &inside).unwrap();
+    assert_eq!(searched, projections_extractor_sdk::programs::NO_SEARCH_PATH);
     // Run from elsewhere, nothing names the checkout.
     let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
     let elixir = launcher::resolve(ELIXIR, Some(&path), &elsewhere).unwrap();

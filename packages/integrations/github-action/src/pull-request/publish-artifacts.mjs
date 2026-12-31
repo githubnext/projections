@@ -10,7 +10,7 @@ import path from 'node:path'
 import {GitHubError, gitHub} from '../github.mjs'
 import {sha256} from '../lib.mjs'
 import {comparedRun, runPullRequest} from '../run-pull-request.mjs'
-import {artifactPlan, artifactsApiVersion, artifactNamePrefix, validArtifactSuffix} from './artifacts.mjs'
+import {artifactPlan, artifactsApiVersion, validArtifactSuffix} from './artifacts.mjs'
 import {checkIndex} from './comment.mjs'
 import {comparisonIndex, maxPrArtifactBytes} from './lib.mjs'
 
@@ -19,7 +19,6 @@ const directory = environment.PROJECTIONS_COMPARISON
 if (!directory) throw new Error('PROJECTIONS_COMPARISON must be set')
 const repository = environment.GITHUB_REPOSITORY ?? ''
 const server = environment.GITHUB_SERVER_URL || 'https://github.com'
-const prefix = environment.PROJECTIONS_PREFIX || 'projections'
 const suffix = (environment.PROJECTIONS_SUFFIX ?? '').trim()
 const creator = environment.PROJECTIONS_CREATOR || 'github-actions[bot]'
 const warn = message => console.log(`::warning title=Projections artifacts::${message}`)
@@ -28,7 +27,6 @@ const output = (name, value) => {
 }
 output('artifacts', '[]')
 output('unpublished', '[]')
-if (!artifactNamePrefix.test(prefix)) throw new Error(`The prefix ${prefix} can't start an artifact name`)
 if (!validArtifactSuffix(suffix)) throw new Error(`The suffix ${suffix} can't end an artifact name`)
 if (!existsSync(path.join(directory, comparisonIndex))) {
   console.log(`There is no comparison to publish: ${directory} has no ${comparisonIndex}.`)
@@ -101,7 +99,7 @@ const published = []
 const unpublished = []
 try {
   const existing = await artifacts.list(`${route}?commit_oid=all`, {limit: 5})
-  const plan = artifactPlan(index, existing, {prefix, suffix, creator})
+  const plan = artifactPlan(index, existing, {suffix, creator})
   for (const skipped of plan.skipped) warn(skipped)
   for (const item of plan.publish) {
     const bytes = readFileSync(path.join(directory, item.path))

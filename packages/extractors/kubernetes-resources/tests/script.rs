@@ -247,6 +247,15 @@ fn what_a_script_gets_wrong_fails_at_its_line() {
             "already named",
         ),
         (clash.as_str(), "already named"),
+        // A resource this revision doesn't have, or a previous one, may be one another revision does.
+        (
+            "context.add({'id': 'apps/Deployment:shop/ghost', 'kind': 'resource', 'label': 'ghost'})",
+            "in this revision or another",
+        ),
+        (
+            "context.add({'id': 'team:ghost', 'kind': 'group', 'label': 'ghost', 'previousIds': ['Service:shop/ghost']})",
+            "in this revision or another",
+        ),
     ] {
         let failed = first(&script(body));
         assert_eq!(failed.line, Some(8), "{body}: {}", failed.message);

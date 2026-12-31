@@ -35,6 +35,11 @@ const ANCHORS: [&str; 3] = [
     "**/app/Providers/RouteServiceProvider.php",
 ];
 
+/// The files besides the route files that decide which applications the library finds when the inputs name none
+/// (`Applications::find`): the `artisan` or migration that marks a directory as one. Its `composer.json`, which must
+/// require `laravel/framework`, is a relevance hint whatever the inputs, as the library reads its autoload too.
+const DISCOVERY: [&str; 2] = ["artisan", "database/migrations/*.php"];
+
 /// What the library's extraction says it doesn't show (`LaravelRoutes::LIMITATIONS`), for a revision with no routes,
 /// which this writes without running it. A test checks they are the library's.
 const LIMITATIONS: [&str; 5] = [
@@ -71,20 +76,22 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
-/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+/// project ([`projections_extractor_sdk::relevance`]), the files that find each application among them when the inputs
+/// name none. Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
-    const FILES: [&str; 4] = [
+    const FILES: [&str; 5] = [
         "routes/**",
         "bootstrap/app.php",
         "app/Providers/RouteServiceProvider.php",
         "app/Http/Kernel.php",
+        "composer.json",
     ];
     match path(inputs, "application") {
         Some(application) => under(&application, &FILES),
         None => {
-            let anywhere: Vec<String> = FILES.iter().map(|file| format!("**/{file}")).collect();
+            let anywhere: Vec<String> = FILES.iter().chain(&DISCOVERY).map(|file| format!("**/{file}")).collect();
             under(".", &anywhere.iter().map(String::as_str).collect::<Vec<_>>())
         }
     }

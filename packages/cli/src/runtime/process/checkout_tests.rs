@@ -1,6 +1,6 @@
 //! Where the runner looks before it knows a checkout's root, and where a probe without trust runs.
 
-use super::{away_from, probe_path_on};
+use super::{Finding, away_from, probe_path_on, resolve_bare};
 #[cfg(unix)]
 use projections_extractor_sdk::programs::enclosing_checkout;
 use std::collections::BTreeMap;
@@ -148,4 +148,58 @@ fn a_program_in_a_sibling_worktree_of_the_examined_one_is_never_started() {
     let one = base.join("one");
     let found = super::located_on("tool", Some(&searched), super::Finding::Untrusted(&[&one]), true).unwrap();
     assert_eq!(found, installed.to_string_lossy());
+}
+
+#[test]
+fn a_probe_with_nothing_kept_searches_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = fs::canonicalize(scratch.path()).unwrap();
+    fs::create_dir_all(repository.join("bin")).unwrap();
+    let environment = BTreeMap::from([(
+        "PATH".to_owned(),
+        path(&[&repository.join("bin"), Path::new("relative")])
+            .to_string_lossy()
+            .into_owned(),
+    )]);
+    // Never an empty PATH, which a Unix child reads as the directory it runs in.
+    assert_eq!(
+        probe_path_on(&environment, &[&repository], false),
+        [("PATH".to_owned(), projections_extractor_sdk::programs::NO_SEARCH_PATH.to_owned())]
+    );
+}
+
+#[test]
+fn the_path_searched_and_kept_is_the_one_the_child_sees() {
+    let scratch = tempfile::tempdir().unwrap();
+    let (first, last) = (scratch.path().join("first"), scratch.path().join("last"));
+    fs::create_dir_all(&first).unwrap();
+    fs::create_dir_all(&last).unwrap();
+    let installed = fs::canonicalize(&last).unwrap().join("tool.exe");
+    fs::write(&installed, "").unwrap();
+    fs::write(fs::canonicalize(&first).unwrap().join("tool.exe"), "").unwrap();
+    let environment = BTreeMap::from([
+        ("PATH".to_owned(), path(&[&first]).to_string_lossy().into_owned()),
+        ("Path".to_owned(), path(&[&last]).to_string_lossy().into_owned()),
+    ]);
+    // On Windows the child sees the last spelling, which replaces an earlier one; both are searched and kept by it.
+    let argv = vec!["tool".to_owned()];
+    let found = resolve_bare(&argv, &environment, Finding::Trusted, true).unwrap();
+    assert_eq!(
+        fs::canonicalize(Path::new(&found[0]).parent().unwrap()).unwrap(),
+        fs::canonicalize(&last).unwrap()
+    );
+    assert_eq!(
+        probe_path_on(&environment, &[], true),
+        [("Path".to_owned(), last.to_string_lossy().into_owned())]
+    );
+    // Elsewhere `Path` is another variable: only `PATH` counts.
+    assert_eq!(
+        probe_path_on(&environment, &[], false),
+        [("PATH".to_owned(), first.to_string_lossy().into_owned())]
+    );
+    let only = BTreeMap::from([("Path".to_owned(), path(&[&last]).to_string_lossy().into_owned())]);
+    assert_eq!(
+        probe_path_on(&only, &[], false),
+        [("PATH".to_owned(), projections_extractor_sdk::programs::NO_SEARCH_PATH.to_owned())]
+    );
 }

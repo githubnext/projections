@@ -25,11 +25,6 @@ inputs:
       same pull requests, give each but one a suffix of its own: each only updates and removes the names it gives. Up
       to 50 letters, numbers, spaces, ., - and _, without " - " or the word projection.
     default: ''
-  prefix:
-    description: >-
-      Deprecated: the prefix of the names artifacts had before they were named after their projections,
-      <prefix>.<projection id>. The command removes its own old ones as their projections' new artifacts replace them.
-    default: projections
   creator:
     description: >-
       The account token publishes as, whose artifacts it may update and remove: github-actions[bot] for the workflow's
@@ -72,7 +67,6 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.token }}
         PROJECTIONS_COMPARISON: ${{ inputs.comparison || format('{0}/projections-artifact', runner.temp) }}
-        PROJECTIONS_PREFIX: ${{ inputs.prefix }}
         PROJECTIONS_SUFFIX: ${{ inputs.suffix }}
         PROJECTIONS_CREATOR: ${{ inputs.creator }}
       run: node "$GITHUB_ACTION_PATH/../packages/integrations/github-action/src/pull-request/publish-artifacts.mjs"

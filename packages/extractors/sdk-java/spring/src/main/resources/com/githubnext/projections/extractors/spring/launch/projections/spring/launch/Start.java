@@ -77,7 +77,9 @@ public final class Start {
 
     /**
      * The lifecycle processor the context uses in place of Spring's or the application's own, made for the context once
-     * it is loaded: one that starts nothing keeps Spring from starting web servers and message listeners.
+     * it is loaded: one that starts nothing keeps Spring from starting web servers and message listeners. It still has
+     * to say that it is running: from 4.0.10 and 4.1.3 on, only then does Spring Boot tell the launch that the
+     * application has started.
      */
     public Start lifecycleProcessor(Function<ConfigurableApplicationContext, ? extends LifecycleProcessor> processor) {
         return new Start(keepsWebType, holds, beanFactory, needs, Objects.requireNonNull(processor), onContextLoaded);

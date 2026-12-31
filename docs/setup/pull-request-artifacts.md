@@ -184,12 +184,6 @@ suffix can't contain `-` or the word "projection", which would let one
 workflow's names match another's. Each input is in the
 [GitHub Action reference](../reference/github-action.md#artifact).
 
-Artifacts used to be named `projections.<id>`. On a pull request that has them,
-each run removes the command's own old artifact for a projection once it
-publishes that projection under its new name, or once the projection stops
-changing. The deprecated `prefix` input names those old artifacts, for a
-workflow that gave it a prefix of its own.
-
 ## What's left out
 
 - **Renderers the base didn't vouch for.** A custom renderer is repository code,

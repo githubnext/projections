@@ -5,7 +5,7 @@
 // Every rules comparator's digest covers the interpreter's identity. That is
 // not the module's bytes: builds of one source on different hosts differ
 // (Cargo hashes the host into each crate's metadata, which changes symbol
-// order and code layout, not behaviour), and a refactor changes them too. It
+// order and code layout, not behavior), and a refactor changes them too. It
 // is the digest of the rules language's manifest, which this script embeds in
 // the module's `projections.interpreter` custom section.
 import {spawnSync} from 'node:child_process'

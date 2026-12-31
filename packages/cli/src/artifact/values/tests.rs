@@ -276,9 +276,10 @@ fn a_definition_names_a_script_with_the_built_in_it_composes() {
     assert!(
         error
             .to_string()
-            .contains("these do: openapi-spec, kubernetes-resources, sql-schema, graphql-schema, terraform-modules, github-actions-jobs"),
+            .contains("these do: openapi-spec, kubernetes-resources, sql-schema"),
         "{error}"
     );
+    assert!(error.to_string().contains("bundler-dependencies"), "{error}");
     assert!(scripted(json!({"builtin": "openapi-spec"})).is_err());
     assert!(scripted(json!({"builtin": "openapi-spec", "script": "/etc/x.star"})).is_err());
     assert!(scripted(json!({"builtin": "openapi-spec", "script": "x.star", "command": ["node"]})).is_err());

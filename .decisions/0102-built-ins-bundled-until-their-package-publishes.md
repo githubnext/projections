@@ -43,6 +43,7 @@ keywords:
   - npm
   - Node
 paths:
+  - "packages/extractors/prisma-schema/**"
   - "packages/extractors/dotnet-support/**"
   - "packages/extractors/python-support/**"
   - "packages/extractors/java-support/**"
@@ -76,6 +77,7 @@ paths:
   - "packages/extractors/elixir-support/**"
   - "packages/extractors/ruby-support/**"
   - "packages/extractors/rails-schema/**"
+  - "packages/extractors/rails-routes/**"
   - "packages/extractors/sdk-ruby/cmd/**"
   - "packages/extractors/sdk-ruby/rails/**"
   - "packages/extractors/drizzle-schema/**"
@@ -158,7 +160,7 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     `githubnext/projections-laravel` (`GitHubNext\Projections\Laravel`);
     Packagist; PHP 8.3 or newer, run without php.ini (`php -n`);
     `helpers/php-extractors`.
-  - **Ruby**: `rails-schema`; `githubnext-projections-rails`
+  - **Ruby**: `rails-schema` and `rails-routes`; `githubnext-projections-rails`
     (`GitHubNext::Projections::Rails`); RubyGems; Ruby 3.3 or newer;
     `helpers/ruby-sdk` and `helpers/ruby-extractors`.
   - **TypeScript**: `drizzle-schema`; `@githubnext/projections-drizzle`; npm;
@@ -166,6 +168,11 @@ every ecosystem keeps the bridges alike, so each can be deleted the same way.
     repository, which runs one bundled program of the built-in's entry, its
     library, the SDK and the parts of Drizzle Kit it reads histories with;
     `helpers/node/drizzle-schema.mjs`.
+  - **TypeScript**: `prisma-schema`; `@githubnext/projections-prisma` (its
+    `./schema/library`); npm; Node.js 20 or newer on `PATH` outside the
+    repository, without `--trust`, which runs the schema engine of the `prisma`
+    installed in the repository checkout, in V8's WebAssembly sandbox, for a
+    Prisma 5–7 schema; `helpers/node/extractor.mjs`.
 - A pull request that moves an ecosystem's built-in edits that ecosystem's
   entry, or adds one.
 - Each bridge stays thin and is marked interim in code (`dotnet-support`'s

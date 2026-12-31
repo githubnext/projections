@@ -22,6 +22,7 @@ export const repositorySchemas: RepositorySchema[] = [
     schema: tooling.StagesPendingSchema,
   },
   {name: 'silent-failures', title: 'Silent failure probes', files: '.silent-failures.yaml', schema: tooling.SilentFailuresSchema},
+  {name: 'deprecations', title: 'Scheduled removals', files: '.deprecations.yaml', schema: tooling.DeprecationsSchema},
   {name: 'upgrade-cases', title: 'Upgrade test cases', files: 'tools/scripts/upgrade/cases.yaml', schema: tooling.UpgradeCasesSchema},
   {
     name: 'upgrade-known',

@@ -30,7 +30,7 @@ pub(super) enum SweepStatus {
     Completed,
     Failed(String),
     /// Stopped, keeping what it found; the error, if it also failed.
-    Cancelled(Option<String>),
+    Canceled(Option<String>),
 }
 
 impl SweepStatus {
@@ -44,14 +44,14 @@ impl SweepStatus {
             Self::Running => "running",
             Self::Completed => "completed",
             Self::Failed(_) => "failed",
-            Self::Cancelled(_) => "cancelled",
+            Self::Canceled(_) => "canceled",
         }
     }
 
     fn error(&self) -> Option<&str> {
         match self {
-            Self::Failed(error) | Self::Cancelled(Some(error)) => Some(error),
-            Self::Running | Self::Completed | Self::Cancelled(None) => None,
+            Self::Failed(error) | Self::Canceled(Some(error)) => Some(error),
+            Self::Running | Self::Completed | Self::Canceled(None) => None,
         }
     }
 }
@@ -262,7 +262,7 @@ pub(super) fn start_sweep(state: &Arc<ServiceState>, body: &Value) -> Result<Val
         update(&|sweep| {
             let error = result.as_ref().err().map(|error| format!("{error:#}"));
             sweep.status = match (error, cancelled) {
-                (error, true) => SweepStatus::Cancelled(error),
+                (error, true) => SweepStatus::Canceled(error),
                 (None, false) => SweepStatus::Completed,
                 (Some(error), false) => SweepStatus::Failed(error),
             };

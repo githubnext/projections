@@ -11,6 +11,8 @@ export const pageSize = 100
 export const maxErrorAnswer = 500
 /** The most bytes of a failed request's answer read: maxErrorAnswer characters of UTF-8 at their longest. */
 const maxErrorAnswerBytes = 4 * maxErrorAnswer
+/** The longest a failed request's answer is read for: one that stalls never holds up the error. */
+export const maxErrorAnswerMs = 2000
 
 /** An error carrying the HTTP status GitHub answered with, and its answer (`answer`, shortened), which says why. */
 export class GitHubError extends Error {
@@ -24,22 +26,45 @@ export class GitHubError extends Error {
 
 /**
  * A failed response's body on one line, at most maxErrorAnswer characters of it, read no further than
- * maxErrorAnswerBytes (the rest is cancelled, however long it is); empty when it can't be read.
+ * maxErrorAnswerBytes and for no longer than maxErrorAnswerMs (the rest is cancelled, however long or slow it is);
+ * empty when it can't be read. It ends with `…` when it is cut short.
  */
 async function answerOf(response) {
+  // A response without a body reads as an empty one.
+  const reader = (response.body ?? new Blob().stream()).getReader()
   const chunks = []
   let size = 0
+  let ended = false
+  let late = false
+  const stop = async () => {
+    try {
+      await reader.cancel()
+    } catch {
+      // A stream that can't be cancelled has nothing more to read.
+    }
+  }
+  const timer = setTimeout(() => {
+    late = true
+    stop()
+  }, maxErrorAnswerMs)
   try {
-    for await (const chunk of response.body ?? []) {
-      chunks.push(chunk)
-      size += chunk.length
-      if (size > maxErrorAnswerBytes) break
+    while (size < maxErrorAnswerBytes) {
+      const {done, value} = await reader.read()
+      if (done) {
+        ended = !late
+        break
+      }
+      chunks.push(value)
+      size += value.length
     }
   } catch {
     // An answer that can't be read says no more than its status.
+  } finally {
+    clearTimeout(timer)
+    stop()
   }
   const text = Buffer.concat(chunks).subarray(0, maxErrorAnswerBytes).toString('utf8').replaceAll(/\s+/gu, ' ').trim()
-  const cut = size > maxErrorAnswerBytes || text.length > maxErrorAnswer
+  const cut = text !== '' && (!ended || text.length > maxErrorAnswer)
   return cut ? `${text.slice(0, maxErrorAnswer)}…` : text
 }
 

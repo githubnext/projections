@@ -10,7 +10,7 @@ import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
 import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
-import {GitHubError, gitHub, maxErrorAnswer} from '../src/github.mjs'
+import {GitHubError, gitHub, maxErrorAnswer, maxErrorAnswerMs} from '../src/github.mjs'
 import {unzip} from '../src/zip.mjs'
 import {shortened, shortenedMinSummary} from '../src/shortened.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
@@ -1816,9 +1816,14 @@ test('the images step adds images only to the comment its own comparison wrote, 
 })
 
 test("an error quotes the start of GitHub's answer, and reads no more of one that never ends", async () => {
-  // A failed answer that streams forever: the error comes without waiting for its end.
+  // Failed answers that never end: one that streams forever, and one that stalls after a few bytes. The error comes
+  // without waiting for either.
   const server = createServer((request, response) => {
     response.writeHead(422, {'content-type': 'application/json'})
+    if (request.url.endsWith('/stalls')) {
+      response.write('{"message": "Validation Failed"')
+      return
+    }
     response.write(`{"message": "Validation\n Failed", "errors": "${'x'.repeat(4 * maxErrorAnswer)}`)
     const more = setInterval(() => response.write('x'.repeat(1024)), 10)
     response.on('close', () => clearInterval(more))
@@ -1834,6 +1839,10 @@ test("an error quotes the start of GitHub's answer, and reads no more of one tha
     assert.match(error.answer, /^\{"message": "Validation Failed", "errors": "x+…$/u)
     assert.equal(error.answer.length, maxErrorAnswer + 1)
     assert.equal(error.message, `GitHub returned 422 for PUT /repos/${repository}/pulls/3/artifacts/Teams%20projection: ${error.answer}`)
+    const started = Date.now()
+    const stalled = await client.request('/stalls').catch(value => value)
+    assert.ok(Date.now() - started < 2 * maxErrorAnswerMs)
+    assert.equal(stalled.answer, '{"message": "Validation Failed"…')
   } finally {
     server.closeAllConnections()
     server.close()

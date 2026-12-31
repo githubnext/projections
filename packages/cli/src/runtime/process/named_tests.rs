@@ -103,3 +103,19 @@ fn without_trust_a_program_in_the_checkout_a_command_or_the_runner_runs_in_is_re
         assert!(error.contains(inside), "{error}");
     }
 }
+
+#[test]
+fn only_the_runners_own_executable_is_exempt_not_a_file_whose_name_reads_the_same_as_unicode() {
+    use std::os::unix::ffi::OsStrExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = scratch.path().canonicalize().unwrap().join("repository");
+    let planted = script(&repository.join("bin"), "tool-\u{FFFD}", "planted");
+    // The runner's executable, `tool-\xFF`, isn't UTF-8; made Unicode, its name reads as the planted file's.
+    let own = repository.join("bin").join(std::ffi::OsStr::from_bytes(b"tool-\xFF"));
+    assert_eq!(own.to_string_lossy(), planted.to_string_lossy());
+    let runner = crate::runtime::Runner::new(repository.clone(), false).with_executable(&own);
+    let argv = [planted.to_string_lossy().into_owned()];
+    let environment = BTreeMap::from([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]);
+    let error = format!("{:#}", runner.run_argv(&argv, &repository, None, 30_000, &environment).unwrap_err());
+    assert!(error.contains("is inside the examined repository"), "{error}");
+}

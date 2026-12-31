@@ -543,9 +543,11 @@ impl Runner {
     }
 
     /// Whether `program` is the executable this runner starts built-in extractors with ([`Runner::executable`]), named
-    /// as the runner names it.
+    /// exactly: compared as the paths they are, so a file whose name only reads the same once made Unicode (`tool-\xFF`
+    /// and `tool-�`) is another.
     fn runs_itself(&self, program: &str) -> bool {
-        self.executable().is_ok_and(|executable| executable.to_string_lossy() == program)
+        self.executable()
+            .is_ok_and(|executable| executable.as_os_str() == std::ffi::OsStr::new(program))
     }
 
     /// A runner for the Git checkout enclosing `path` (a working tree's top level,

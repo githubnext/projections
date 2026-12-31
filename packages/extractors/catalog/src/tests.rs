@@ -496,9 +496,9 @@ fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
     assert_eq!(unsupported_lockfile(&scripted, &read), None);
     // A scripted import runs no tool, though its script needs trust; a scripted restore runs dotnet.
     let nuget = |inputs: Value| json!({"extractor": {"builtin": "nuget-dependencies", "script": "deps.star"}, "inputs": inputs});
-    assert!(!runs_tools(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
+    assert!(!builtin_requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
     assert!(requires_trust(&nuget(json!({"assetsPaths": ["obj/project.assets.json"]}))));
-    assert!(runs_tools(&nuget(json!({}))));
+    assert!(builtin_requires_trust(&nuget(json!({}))));
 }
 
 #[test]

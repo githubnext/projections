@@ -58,6 +58,10 @@ to stderr, the run's log. To share why it failed, throw
 in to sharing your errors' messages with
 `Extractor::run($extract, Summaries::Messages)`
 ([decision 0034](../../../.decisions/0034-failure-summaries-are-the-sdks-words.md)).
+A summary in the SDK's words is also in the failure report as `words`, messages
+of the SDKs' catalog (`packages/extractors/sdk/messages/en.json`), so a viewer
+can say it in their language; one from `Extractor::fail`, or with
+`Summaries::Messages`, has none.
 
 ## What it has
 

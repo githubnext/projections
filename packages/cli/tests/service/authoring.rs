@@ -12,7 +12,7 @@ use crate::{
 #[tokio::test]
 async fn saving_parts_previews_then_writes_the_definition_with_trust() {
     let fixture = Fixture::new(true, false, false).await;
-    let file = fixture.root.join("repo/.projections/example.json");
+    let file = fixture.root.join("repo/.projections/example/projection.json");
     let original = fs::read_to_string(&file).unwrap();
     let preview = post(
         &fixture,
@@ -22,7 +22,7 @@ async fn saving_parts_previews_then_writes_the_definition_with_trust() {
     assert_eq!(preview.status, 200);
     let preview = preview.json();
     conforms("definitionSave", &preview);
-    assert_eq!(preview["path"], ".projections/example.json");
+    assert_eq!(preview["path"], ".projections/example/projection.json");
     assert_eq!(preview["written"], false);
     assert_eq!(preview["before"], original.as_str());
     assert!(preview["after"].as_str().unwrap().contains("\"renderer\": \"dag\""));
@@ -188,10 +188,10 @@ fn comparator_tests_repository(repo: &Path) {
         "format: projections.comparator-tests\nversion: 0\ncases:\n  - name: core leads\n    before: fixtures/before.json\n    after: fixtures/after.json\n    options: {priority: [package:@acme/core]}\n    expect: {order: [package:@acme/core, package:@acme/docs-site]}\n  - name: snapshot\n    before: fixtures/before.json\n    after: fixtures/after.json\n    snapshot: snapshots/order.json\n",
     )
     .unwrap();
-    let definition = repo.join(".projections/example.json");
+    let definition = repo.join(".projections/example/projection.json");
     let mut value: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     value["comparator"] = json!("tools/order.comparator.yaml");
-    fs::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
+    crate::support::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
 }
 
 #[tokio::test]
@@ -334,8 +334,8 @@ cases:
 ";
 
 fn rules_repository(repo: &Path) {
-    fs::write(repo.join(".projections/example.rules.yaml"), RULES).unwrap();
-    fs::write(repo.join(".projections/example.rules.test.yaml"), RULE_TESTS).unwrap();
+    crate::support::write(repo.join(".projections/example/rules.yaml"), RULES).unwrap();
+    crate::support::write(repo.join(".projections/example/rules.test.yaml"), RULE_TESTS).unwrap();
 }
 
 #[tokio::test]
@@ -343,18 +343,18 @@ async fn rule_tests_are_listed_and_run_without_trust_each_failure_at_its_expecta
     let fixture = Fixture::new(false, false, false).await;
     let repo = fixture.root.join("repo");
     rules_repository(&repo);
-    let tests = ".projections/example.rules.test.yaml";
+    let tests = ".projections/example/rules.test.yaml";
     let listed = fixture.get("/api/rule-tests").await;
     assert_eq!(listed.status, 200, "{}", listed.text());
     assert_eq!(
         listed.json(),
         json!({"files": [{
-            "path": tests, "rules": ".projections/example.rules.yaml", "projections": ["example"], "diagnostics": [],
+            "path": tests, "rules": ".projections/example/rules.yaml", "projections": ["example"], "diagnostics": [],
             "cases": [
                 {"id": "the fixture is reported", "name": "the fixture is reported", "index": 0, "location": {"path": tests, "line": 4, "column": 11}},
                 {"id": "another item conforms", "name": "another item conforms", "index": 1, "location": {"path": tests, "line": 9, "column": 11}},
             ],
-        }], "rules": [{"projection": "example", "path": ".projections/example.rules.yaml"}]})
+        }], "rules": [{"projection": "example", "path": ".projections/example/rules.yaml"}]})
     );
 
     let run = |body: Value| {
@@ -390,8 +390,8 @@ async fn rule_tests_are_listed_and_run_without_trust_each_failure_at_its_expecta
     assert_eq!(refused.status, 400, "{}", refused.text());
 
     // A rule no case shows firing is reported at its line in the rules file.
-    fs::write(
-        repo.join(".projections/example.rules.test.yaml"),
+    crate::support::write(
+        repo.join(".projections/example/rules.test.yaml"),
         RULE_TESTS
             .replace(
                 "relabelled: {outcome: violation, violations: [{entity: a}]}",
@@ -407,7 +407,7 @@ async fn rule_tests_are_listed_and_run_without_trust_each_failure_at_its_expecta
     assert_eq!(result["coverage"][0]["rule"], "relabelled");
     assert_eq!(
         result["coverage"][0]["location"],
-        json!({"path": ".projections/example.rules.yaml", "line": 4, "column": 9})
+        json!({"path": ".projections/example/rules.yaml", "line": 4, "column": 9})
     );
     // One case runs alone, and says nothing of coverage, which takes every case.
     let one = run(json!({"path": tests, "cases": ["another item conforms"]})).await;
@@ -416,14 +416,14 @@ async fn rule_tests_are_listed_and_run_without_trust_each_failure_at_its_expecta
     assert_eq!(one["cases"][0]["id"], "another item conforms");
 
     // A rules file that doesn't load is the run's diagnostics, at their place in it.
-    fs::write(
-        repo.join(".projections/example.rules.yaml"),
+    crate::support::write(
+        repo.join(".projections/example/rules.yaml"),
         "format: projections.rules\nversion: 0\nrules: nope\n",
     )
     .unwrap();
     let result = run(json!({})).await;
     assert_eq!(result["cases"], json!([]));
-    assert_eq!(result["diagnostics"][0]["location"]["path"], ".projections/example.rules.yaml");
+    assert_eq!(result["diagnostics"][0]["location"]["path"], ".projections/example/rules.yaml");
     assert_eq!(result["diagnostics"][0]["location"]["line"], 3, "{result:#}");
     fixture.close().await;
 }
@@ -460,9 +460,9 @@ async fn enforcing_locates_each_finding_and_keeps_required_and_advisory_apart() 
     let report = enforce(br#"{"projection": "example"}"#).await;
     assert_eq!(report["enforcement"], "fail");
     let projection = &report["projections"][0];
-    assert_eq!(projection["rules"], ".projections/example.rules.yaml");
+    assert_eq!(projection["rules"], ".projections/example/rules.yaml");
     assert_eq!(projection["verification"]["format"], "projections.verification");
-    let rules = ".projections/example.rules.yaml";
+    let rules = ".projections/example/rules.yaml";
     assert_eq!(
         projection["problems"],
         json!([

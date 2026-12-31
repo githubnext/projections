@@ -9,6 +9,8 @@ const maxRedirects = 3
 export const pageSize = 100
 /** The most characters of a failed request's answer an error quotes: GitHub's message and errors, never a whole page. */
 export const maxErrorAnswer = 500
+/** The most bytes of a failed request's answer read: maxErrorAnswer characters of UTF-8 at their longest. */
+const maxErrorAnswerBytes = 4 * maxErrorAnswer
 
 /** An error carrying the HTTP status GitHub answered with, and its answer (`answer`, shortened), which says why. */
 export class GitHubError extends Error {
@@ -20,14 +22,25 @@ export class GitHubError extends Error {
   }
 }
 
-/** A failed response's body on one line, at most maxErrorAnswer characters of it; empty when it can't be read. */
+/**
+ * A failed response's body on one line, at most maxErrorAnswer characters of it, read no further than
+ * maxErrorAnswerBytes (the rest is cancelled, however long it is); empty when it can't be read.
+ */
 async function answerOf(response) {
+  const chunks = []
+  let size = 0
   try {
-    const text = (await response.text()).replaceAll(/\s+/gu, ' ').trim()
-    return text.length > maxErrorAnswer ? `${text.slice(0, maxErrorAnswer)}…` : text
+    for await (const chunk of response.body ?? []) {
+      chunks.push(chunk)
+      size += chunk.length
+      if (size > maxErrorAnswerBytes) break
+    }
   } catch {
-    return ''
+    // An answer that can't be read says no more than its status.
   }
+  const text = Buffer.concat(chunks).subarray(0, maxErrorAnswerBytes).toString('utf8').replaceAll(/\s+/gu, ' ').trim()
+  const cut = size > maxErrorAnswerBytes || text.length > maxErrorAnswer
+  return cut ? `${text.slice(0, maxErrorAnswer)}…` : text
 }
 
 /**

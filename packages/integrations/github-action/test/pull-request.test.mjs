@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -9,7 +10,7 @@ import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
 import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
-import {maxErrorAnswer} from '../src/github.mjs'
+import {GitHubError, gitHub, maxErrorAnswer} from '../src/github.mjs'
 import {unzip} from '../src/zip.mjs'
 import {shortened, shortenedMinSummary} from '../src/shortened.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
@@ -1811,6 +1812,31 @@ test('the images step adds images only to the comment its own comparison wrote, 
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})
+  }
+})
+
+test("an error quotes the start of GitHub's answer, and reads no more of one that never ends", async () => {
+  // A failed answer that streams forever: the error comes without waiting for its end.
+  const server = createServer((request, response) => {
+    response.writeHead(422, {'content-type': 'application/json'})
+    response.write(`{"message": "Validation\n Failed", "errors": "${'x'.repeat(4 * maxErrorAnswer)}`)
+    const more = setInterval(() => response.write('x'.repeat(1024)), 10)
+    response.on('close', () => clearInterval(more))
+  })
+  await new Promise(resolve => {
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  try {
+    const client = gitHub({api: `http://127.0.0.1:${server.address().port}`, repository})
+    const error = await client.request('/pulls/3/artifacts/Teams%20projection', {method: 'PUT', body: '{}'}).catch(value => value)
+    assert.ok(error instanceof GitHubError)
+    assert.equal(error.status, 422)
+    assert.match(error.answer, /^\{"message": "Validation Failed", "errors": "x+…$/u)
+    assert.equal(error.answer.length, maxErrorAnswer + 1)
+    assert.equal(error.message, `GitHub returned 422 for PUT /repos/${repository}/pulls/3/artifacts/Teams%20projection: ${error.answer}`)
+  } finally {
+    server.closeAllConnections()
+    server.close()
   }
 })
 

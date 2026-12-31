@@ -157,9 +157,9 @@ pub(crate) fn entity(id: &str, kind: &str, label: &str, data: serde_json::Value)
 }
 
 /// The project file `project`'s assets record (`projectPath`, else `projectUniqueName`), as the machine that restored it
-/// wrote it, with `/` between its parts.
+/// wrote it, with `/` between its parts (NuGet wrote it, so `\` separates wherever it ran).
 fn recorded(project: &crate::Project) -> Option<String> {
     let restore = &project.assets["project"]["restore"];
     let recorded = restore["projectPath"].as_str().or_else(|| restore["projectUniqueName"].as_str())?;
-    Some(recorded.replace('\\', "/"))
+    Some(projections_extractor_sdk::exported_path(recorded))
 }

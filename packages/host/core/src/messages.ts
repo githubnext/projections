@@ -334,6 +334,64 @@ modified {{Show only the {$things :kit:noun} modified}}
 * removed {{Show only {$kind} removed}}
 * modified {{Show only {$kind} modified}}
 * * {{Show only {$kind} {$delta}}}`,
+  /** The accessible name of one of a figure's change counts (`delta`), in its noun's form for the count: `3 tables added`. */
+  'summary.delta': `.input {$count :integer}
+.input {$delta :string}
+.local $things = {$noun :kit:noun count=$count}
+.match $delta
+added {{{$count} {$things} added}}
+removed {{{$count} {$things} removed}}
+modified {{{$count} {$things} modified}}
+* {{{$count} {$things} {$delta}}}`,
+  /** `summary.delta` for a `kind` nothing names, written as written: `service (3) added`. */
+  'summary.kind-delta': `.input {$count :integer}
+.input {$delta :string}
+.match $delta
+added {{{$kind :kit:noun} ({$count}) added}}
+removed {{{$kind :kit:noun} ({$count}) removed}}
+modified {{{$kind :kit:noun} ({$count}) modified}}
+* {{{$kind :kit:noun} ({$count}) {$delta}}}`,
+  /** One of a figure's change counts (`delta`) in words, for assistive technology beside its drawn sign: `2 added`. */
+  'summary.delta-count': `.input {$count :integer}
+.input {$delta :string}
+.match $delta
+added {{{$count} added}}
+removed {{{$count} removed}}
+modified {{{$count} modified}}
+* {{{$count} {$delta}}}`,
+  /**
+   * What the Changes scope leaves out, every kind counted (`things`, each `scope.hidden-count` or `scope.hidden-kind`,
+   * in order): `Hiding 45 unchanged tables, 380 columns and 12 indexes`.
+   */
+  'scope.hiding': 'Hiding {$things :kit:list serial=false}',
+  /**
+   * `count` items of one kind the Changes scope hides, in its noun's form for the count, as `scope.hiding` lists it: the
+   * first (`position` `first`) says they're unchanged, `45 unchanged tables`, and English leaves it out of the rest
+   * (`next`), `380 columns`.
+   */
+  'scope.hidden-count': `.input {$count :integer}
+.input {$position :string}
+.local $things = {$noun :kit:noun count=$count}
+.match $position
+first {{{$count} unchanged {$things}}}
+* {{{$count} {$things}}}`,
+  /** `scope.hidden-count` for a `kind` nothing names, written as written: `unchanged service (3)`, then `index (2)`. */
+  'scope.hidden-kind': `.input {$count :integer}
+.input {$position :string}
+.match $position
+first {{unchanged {$kind :kit:noun} ({$count})}}
+* {{{$kind :kit:noun} ({$count})}}`,
+  /** The summary bar's short words for `count` hidden items of one kind, in its noun's form: `57 unchanged tables hidden`. */
+  'scope.hidden-short': '{$count :integer} unchanged {$noun :kit:noun count=$count} hidden',
+  /** `scope.hidden-short` for hidden items of several kinds, or a noun that says "hidden" itself: `60 unchanged items hidden`. */
+  'scope.hidden-short-items': `.input {$count :integer}
+.match $count
+one {{{$count} unchanged item hidden}}
+* {{{$count} unchanged items hidden}}`,
+  /** `scope.hidden-short` for a `kind` nothing names, written as written: `service (57) unchanged, hidden`. */
+  'scope.hidden-short-kind': '{$kind :kit:noun} ({$count :integer}) unchanged, hidden',
+  /** Why the scope switch has nothing to switch, as its tooltip, with how many changes it shows (`count`). */
+  'scope.nothing-hidden-title': 'Nothing hidden: every item is a change or gives one context ({$count :integer})',
 } as const
 
 /** A stable ID of one of the host's fixed words (`hostMessages`). */
@@ -387,6 +445,26 @@ export interface HostMessageArguments {
   'summary.show-only-delta': {things: string; delta: string}
   /** The kind as written (empty without one), and the change. */
   'summary.show-only-kind-delta': {kind: string; delta: string}
+  /** The change count, the figure's noun, whose form for the count `:kit:noun` says, and the change. */
+  'summary.delta': {count: number; noun: MessageNoun; delta: string}
+  /** The change count, the kind as written, and the change. */
+  'summary.kind-delta': {count: number; kind: string; delta: string}
+  /** The change count, and the change. */
+  'summary.delta-count': {count: number; delta: string}
+  /** Each hidden kind counted, worded (`scope.hidden-count`, `scope.hidden-kind`), in order. */
+  'scope.hiding': {things: readonly (string | MessageWord)[]}
+  /** How many items of the kind are hidden, its noun, and whether it is listed `first` or `next`. */
+  'scope.hidden-count': {count: number; noun: MessageNoun; position: string}
+  /** How many items of the kind are hidden, the kind as written, and whether it is listed `first` or `next`. */
+  'scope.hidden-kind': {count: number; kind: string; position: string}
+  /** How many items are hidden, and their noun. */
+  'scope.hidden-short': {count: number; noun: MessageNoun}
+  /** How many items are hidden. */
+  'scope.hidden-short-items': {count: number}
+  /** How many items are hidden, and their kind as written. */
+  'scope.hidden-short-kind': {count: number; kind: string}
+  /** How many changes the Changes scope shows. */
+  'scope.nothing-hidden-title': {count: number}
   /** How many notices the control dismisses. */
   'notices.dismiss-title': {count: number}
 }
@@ -510,11 +588,12 @@ export function formatHostMessageIn<Id extends HostMessageWithArguments>(
   id: Id,
   args: HostMessageArguments[Id],
   messages: HostMessages = hostMessages,
+  formatting: MessageFormatting = {},
 ): string {
   // The built-in English (no override or catalog gave it) is formatted in the caller's locale.
   const worded = hostMessageWordedIn(id, messages)
   const formattedIn = worded ?? locale ?? hostMessagesLocale
-  return formatMessage(messages[id], formattedIn, args)
+  return formatMessage(messages[id], formattedIn, args, formatting)
 }
 
 /**
@@ -533,6 +612,14 @@ export function hostMessageWordedIn(id: HostMessageId, messages: HostMessages = 
  */
 export function hostWord(text: string): MessageWord {
   return messageWord(text, hostMessagesLocale)
+}
+
+/**
+ * Text `messages` worded with `id`, as an argument of another of its messages (a list's item): words of the language
+ * `id` was said in, not isolated as data is (`messageWord`).
+ */
+export function hostMessageWord(text: string, id: HostMessageId, messages: HostMessages = hostMessages): MessageWord {
+  return messageWord(text, localeOf(messages, id))
 }
 
 /** The words of `source` before and after its one `value`; undefined unless it says the value exactly once. */

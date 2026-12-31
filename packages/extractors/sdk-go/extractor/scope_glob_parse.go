@@ -32,6 +32,8 @@ type globToken struct {
 	negated   bool
 	ranges    [][2]rune
 	branches  [][]globToken
+	// expression is what the runner's matcher writes for alternatives, noted as the parser closes them.
+	expression globWritten
 }
 
 // globParser parses a glob as globset does; ok turns false for one it doesn't compile, which then matches nothing.
@@ -163,7 +165,7 @@ func (p *globParser) parse() []globToken {
 			p.alternates = p.alternates[:len(p.alternates)-1]
 			branches := append([][]globToken(nil), p.branches[start:]...)
 			p.branches = p.branches[:start]
-			p.push(globToken{kind: globAlternates, branches: branches})
+			p.push(globToken{kind: globAlternates, branches: branches, expression: alternatesWritten(branches)})
 		case character == ',' && len(p.alternates) > 0:
 			p.branches = append(p.branches, nil)
 		case character == '\\':
@@ -177,7 +179,7 @@ func (p *globParser) parse() []globToken {
 			p.push(globToken{kind: globLiteral, character: character})
 		}
 	}
-	if !p.ok || len(p.branches) > 1 {
+	if !p.ok || len(p.branches) > 1 || nestsTooDeep(p.branches[0]) {
 		p.ok = false
 		return nil
 	}

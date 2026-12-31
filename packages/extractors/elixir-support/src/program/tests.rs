@@ -271,10 +271,10 @@ fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
     });
     let cx = Context::new("echo", request).unwrap();
     // `elixir` and `erl` in the checkout's `bin`, ahead of the machine's on PATH.
-    for program in [ELIXIR, "erl"] {
+    for program in [ELIXIR, ERL] {
         for directory in [checkout.join("bin"), machine.clone()] {
             fs::create_dir_all(&directory).unwrap();
-            let file = directory.join(if cfg!(windows) {
+            let file = directory.join(if cfg!(windows) && programs::is_bare(program) {
                 format!("{program}.bat")
             } else {
                 program.to_owned()
@@ -295,7 +295,7 @@ fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
     let inside = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&checkout));
     let elixir = launcher::resolve(ELIXIR, Some(&path), &inside).unwrap();
     assert_eq!(elixir.parent(), Some(machine.as_path()));
-    let searched = launcher::search_path(&["erl"], Some(&path), &inside).unwrap();
+    let searched = launcher::search_path(&[ERL], Some(&path), &inside).unwrap();
     assert_eq!(searched, machine.to_string_lossy());
     // With only the checkout's, nothing is kept: a search path that searches nothing, never an empty one.
     let only_checkout = checkout.join("bin").to_string_lossy().into_owned();

@@ -93,7 +93,9 @@ gh pr list --draft --label "blocked: registry publishing"
 ## After the flip
 
 Each flip pull request keeps the moved built-ins' names for one minor release,
-deprecated, and adds them to a removal ledger that `npm run tools -- version`
-checks: it refuses the next minor until the names and their bridge are deleted.
-Check that the flip you merge carries that ledger and its check, so the release
-after it needs the deletion first.
+deprecated, and adds an entry for them to
+[`.deprecations.yaml`](../../.deprecations.yaml), with `remove` set to the next
+minor: `npm run tools -- version` refuses that release until the names and their
+bridge are deleted, with their entry
+([scheduled removals](scheduled-removals.md)). Check that the flip you merge
+carries that entry, so the release after it needs the deletion first.

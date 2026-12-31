@@ -339,7 +339,9 @@ fn checkout(directory: &Path, root: Option<&Path>) -> (PathBuf, PathBuf) {
 }
 
 async fn run(directory: &Path, command: Commands) -> Result<()> {
-    projections_cli::workspaces::validate_config()?;
+    if !bypasses_config_validation(&command) {
+        projections_cli::workspaces::validate_config()?;
+    }
     match command {
         Commands::Init(args) => commands::init(directory, args),
         Commands::Check(args) => commands::check(directory, args).await,
@@ -397,4 +399,8 @@ async fn run(directory: &Path, command: Commands) -> Result<()> {
         }
         Commands::Extract { .. } => unreachable!("handled before the async runtime starts"),
     }
+}
+
+fn bypasses_config_validation(command: &Commands) -> bool {
+    matches!(command, Commands::Help { .. } | Commands::Reference)
 }

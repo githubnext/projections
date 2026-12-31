@@ -988,6 +988,31 @@ fn a_commit_no_run_projected_says_ci_skipped_it_without_suggesting_ci_again() {
     assert!(message.contains("reuse its CI extraction (--remote)"), "{message}");
 }
 
+fn cli_with_user_config(args: &[&str], contents: &str) -> std::process::Output {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(directory.path().join("config.json"), contents).unwrap();
+    crate::support::projections()
+        .args(args)
+        .env("PROJECTIONS_CONFIG_DIR", directory.path())
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn help_commands_do_not_validate_user_config() {
+    for args in [&["help", "show"][..], &["help", "authoring"][..]] {
+        let output = cli_with_user_config(args, r#"{"ci":true}"#);
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    }
+}
+
+#[test]
+fn reference_command_does_not_parse_user_config() {
+    let output = cli_with_user_config(&["__reference"], "{");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    serde_json::from_slice::<Value>(&output.stdout).expect("reference output is JSON");
+}
+
 #[test]
 fn removed_ci_flag_names_remote_in_binary_error() {
     let output = crate::support::projections()

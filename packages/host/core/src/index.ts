@@ -46,7 +46,8 @@ export type {
 export {paintState, paintedAtFrameSize} from './projection/paint.js'
 export type {PaintState, Painted} from './projection/paint.js'
 export {ProjectionStage} from './stage.js'
-export {nothingHiddenTitle, scopeHiddenShort, scopeHiddenText} from './scope.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The English title stays exported until it is removed.
+export {nothingHiddenNote, nothingHiddenTitle, scopeHiddenShort, scopeHiddenText} from './scope.js'
 export {arrangementHysteresis, paneArrangement, paneGeometry} from './stage/arrangement.js'
 export {PaneLabel} from './stage/labels.js'
 export {ProjectionLegend} from './stage/legend.js'
@@ -65,6 +66,8 @@ export {
   summaryToggle,
   summaryToggleTitle,
   summaryDeltaTitle,
+  summaryDeltaLabel,
+  summaryDeltaCount,
   figureText,
   useSummaryFit,
 } from './summary.js'

@@ -130,7 +130,7 @@ pub enum ViewCommand {
         /// Open the image on a comparison's changes or on everything [default: the renderer's choice]
         #[arg(long, value_enum, value_name = "WHAT")]
         focus: Option<FocusOn>,
-        /// Open the image on one item, by its ID, centred with what it connects to (an unchanged item the Changes scope
+        /// Open the image on one item, by its ID, centered with what it connects to (an unchanged item the Changes scope
         /// leaves out opens on every item, as `--focus all`)
         #[arg(long, value_name = "ID")]
         entity: Option<String>,

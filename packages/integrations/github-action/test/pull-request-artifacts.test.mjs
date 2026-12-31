@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {artifactPlan, prArtifactLinks, titledArtifactName, validArtifactSuffix} from '../src/pull-request/artifacts.mjs'
+import {
+  artifactPlan,
+  prArtifactLinks,
+  titledArtifactName,
+  unpublishedArtifacts,
+  unpublishedReasons,
+  validArtifactSuffix,
+} from '../src/pull-request/artifacts.mjs'
 import {checkIndex, comparisonComment} from '../src/pull-request/comment.mjs'
 
 const sha = character => character.repeat(40)
@@ -245,6 +252,38 @@ test('the comment links each published artifact, and only links into its own pul
   // Anything but the artifact command's output is the workflow's mistake, said so rather than taken for no artifacts.
   assert.throws(() => prArtifactLinks('not json', {server: 'https://github.com', repository, number: 4}), SyntaxError)
   assert.throws(() => prArtifactLinks('{}', {server: 'https://github.com', repository, number: 4}), TypeError)
+})
+
+test("the comment says which projections' artifacts weren't published this time, and why", () => {
+  const index = comparison([
+    {id: 'teams', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}, prArtifact: page('teams')},
+    {id: 'services', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}, prArtifact: page('services')},
+  ])
+  const unpublished = unpublishedArtifacts(
+    JSON.stringify([
+      {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
+      // Not the artifact command's: an ID no projection can have, and no reason.
+      {id: '../x', name: 'X projection', reason: 'GitHub answered 422'},
+      {id: 'teams', name: 'Teams projection'},
+    ]),
+  )
+  assert.deepEqual({...unpublished}, {services: 'GitHub answered 422'})
+  const runUrl = `https://github.com/${repository}/actions/runs/300`
+  const links = {teams: `https://github.com/${repository}/pull/4/artifacts/7`}
+  const body = comparisonComment(index, {prArtifacts: links, prArtifactsUnpublished: unpublished, runUrl})
+  assert.match(body, /\[Open in the Artifacts tab\]\(.*\/artifacts\/7\)/u)
+  const note = `This run couldn't publish it to the Artifacts tab: GitHub answered 422. See the warning in the [comparison run](${runUrl}).`
+  // Once, in the section of the projection it was for.
+  assert.equal(body.split(note).length, 2)
+  assert.ok(body.indexOf(note) > body.indexOf('#### <code>services</code>'))
+  // A reason is text, shortened and escaped: it can't add a link.
+  const long = unpublishedReasons({services: `[x](https://example.com) ${'y'.repeat(1000)}`})
+  assert.ok(long.services.length < 1000)
+  assert.doesNotMatch(comparisonComment(index, {prArtifactsUnpublished: long}), /\]\(https:\/\/example\.com\)/u)
+  // A recorded comment's reasons are checked as the output's are.
+  assert.deepEqual({...unpublishedReasons(['GitHub answered 422'])}, {})
+  assert.equal(unpublishedArtifacts(''), undefined)
+  assert.throws(() => unpublishedArtifacts('{}'), TypeError)
 })
 
 test('an index with a malformed pull request artifact is refused', () => {

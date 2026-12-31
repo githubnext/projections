@@ -904,7 +904,7 @@ pub fn label_parts(item: Value, parts: &[(LabelFormat, &str)]) -> Value
 
 Sets an item's label from runs of code and text (`labelParts`), and
 returns it: the label is the runs joined. Empty runs are dropped and
-neighbours in one format joined; a label of one format is declared whole
+neighbors in one format joined; a label of one format is declared whole
 (`labelFormat`) instead, and an empty one not at all.
 
 ### `link_beneath`
@@ -2619,7 +2619,7 @@ constraints of one kind on one table apart: a database name, or the columns (`st
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `kind` | `pub kind: &'a str` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labelled `label`. |
+| `new` | `pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self` | A constraint of `kind` on `columns`, told apart by `discriminator` and labeled `label`. |
 | `primary_key` | `pub fn primary_key(columns: &'a [String]) -> Self` | The primary key on `columns`, in order: `primary-key (<columns>)`, told apart by its columns. |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same constraint, with `data` added to what its data holds. |
 
@@ -2634,7 +2634,7 @@ added twice: the first one stays, and the call that would add it returns `None`.
 
 | Member | Signature | Description |
 |---|---|---|
-| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labelled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
+| `column` | `pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin<'_>) -> Option<String>` | Adds the column `name` of `table`, labeled with its name, its data `data` and its `table`, and the table's `contains` link to it; its ID when it's added. |
 | `constraint` | `pub fn constraint(&mut self, table: &dyn Table, constraint: Constraint<'_>, origin: Origin<'_>) -> Option<String>` | Adds `constraint` on `table`, the table's `contains` link to it and its `constrains` link to each of its columns the table has; its ID when it's added. |
 | `entity` | `pub fn entity(&mut self, kind: &str, id: String, label: &str, data: Value, origin: Origin<'_>) -> Option<String>` | Adds an entity of `kind` with `id`, `label` and `data`, unless an item has its ID; its ID when it's added. |
 | `finish` | `pub fn finish(self) -> (Vec<Value>, Vec<Value>)` | The entities and relationships, in the order they were added. |
@@ -2659,7 +2659,7 @@ the table it names isn't in the extraction: the constraint is still drawn, linke
 | `data` | `pub data: Map<String, Value>` | What its data holds besides its `table`, `type`, `columns`, `target` and `references`. |
 | `discriminator` | `pub discriminator: Vec<String>` |  |
 | `label` | `pub label: String` |  |
-| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labelled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
+| `new` | `pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self` | A foreign key from `columns` to `target`'s `references`, labeled `foreign-key (<columns>)` and told apart by its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the extraction lacks. |
 | `references` | `pub references: &'a [String]` |  |
 | `target` | `pub target: Option<&'a dyn Table>` |  |
 | `with_data` | `pub fn with_data(self, data: Map<String, Value>) -> Self` | The same foreign key, with `data` added to what its data holds. |
@@ -3345,7 +3345,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `correspondence` | `pub correspondence: Option<BTreeMap<String, Vec<String>>>` | The identity claims the projection's `correspondence` makes, by item ID, which the runner writes when it applies it: each key an item of the extraction, and each claim one of that item's `previousIds`. Comparators match these claims before the item's other `previousIds`, so a claim the projection configures wins over one the extractor wrote. Extractors don't write it. Not part of the digest, like `previousIds`. |
 | `entities` | `pub entities: Vec<Entity>` | The extraction's entities: as many as its definition's `execution.maxEntities` allows (50,000 by default), at most 250,000. |
 | `metadata` | `pub metadata: Option<Map<String, Value>>` | Data about the extraction as a whole. |
-| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
+| `missing_inputs` | `pub missing_inputs: Option<Vec<String>>` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `pub presence: Option<Presence>` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `presentation` | `pub presentation: Option<Vec<Presentation>>` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
 | `protocol_version` | `pub protocol_version: i64` | The extractor protocol's version. |

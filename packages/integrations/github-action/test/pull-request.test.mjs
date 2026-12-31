@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {spawn, spawnSync} from 'node:child_process'
 import {cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs'
+import {createServer} from 'node:http'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
@@ -9,6 +10,7 @@ import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
 import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
+import {GitHubError, gitHub, maxErrorAnswer, maxErrorAnswerMs} from '../src/github.mjs'
 import {unzip} from '../src/zip.mjs'
 import {shortened, shortenedMinSummary} from '../src/shortened.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
@@ -36,6 +38,7 @@ import {
   maxFailureText,
   maxNotices,
   maxNoticeText,
+  maxPrArtifactBytes,
 } from '../src/pull-request/lib.mjs'
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
@@ -1807,6 +1810,146 @@ test('the images step adds images only to the comment its own comparison wrote, 
     )
     assert.equal((await addImages(3, '300')).status, 0)
     assert.equal(bodyOf(3), undefined)
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
+test("an error quotes the start of GitHub's answer, and reads no more of one that never ends", async () => {
+  // Failed answers that never end: one that streams forever, and one that stalls after a few bytes. The error comes
+  // without waiting for either.
+  const server = createServer((request, response) => {
+    response.writeHead(422, {'content-type': 'application/json'})
+    if (request.url.endsWith('/stalls')) {
+      response.write('{"message": "Validation Failed"')
+      return
+    }
+    response.write(`{"message": "Validation\n Failed", "errors": "${'x'.repeat(4 * maxErrorAnswer)}`)
+    const more = setInterval(() => response.write('x'.repeat(1024)), 10)
+    response.on('close', () => clearInterval(more))
+  })
+  await new Promise(resolve => {
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  try {
+    const client = gitHub({api: `http://127.0.0.1:${server.address().port}`, repository})
+    const error = await client.request('/pulls/3/artifacts/Teams%20projection', {method: 'PUT', body: '{}'}).catch(value => value)
+    assert.ok(error instanceof GitHubError)
+    assert.equal(error.status, 422)
+    assert.match(error.answer, /^\{"message": "Validation Failed", "errors": "x+…$/u)
+    assert.equal(error.answer.length, maxErrorAnswer + 1)
+    assert.equal(error.message, `GitHub returned 422 for PUT /repos/${repository}/pulls/3/artifacts/Teams%20projection: ${error.answer}`)
+    const started = Date.now()
+    const stalled = await client.request('/stalls').catch(value => value)
+    assert.ok(Date.now() - started < 2 * maxErrorAnswerMs)
+    assert.equal(stalled.answer, '{"message": "Validation Failed"…')
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+test("the artifact command leaves out a page GitHub refuses, with GitHub's answer, and still publishes the rest", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-pr-artifacts-'))
+  try {
+    const stack = stackedPullRequests(api, directory)
+    // A push run of main completes, and the workflow run compares pull request #3, which was waiting on it.
+    const eventPath = path.join(directory, 'event.json')
+    const push = {id: 50, event: 'push', head_sha: stack.trunk, head_branch: 'main', head_repository: stack.own, workflow_id: 7}
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...push}}))
+    const comparisonDirectory = path.join(directory, 'comparison')
+    mkdirSync(path.join(comparisonDirectory, 'pr-artifacts'), {recursive: true})
+    const projection = (id, title, size = 0) => {
+      const bytes = Buffer.from(`<!doctype html><title>${title}</title>${' '.repeat(size)}`)
+      writeFileSync(path.join(comparisonDirectory, 'pr-artifacts', `${id}.html`), bytes)
+      const counts = {added: 1, removed: 0, modified: 0}
+      return {id, title, status: 'changed', notable: true, counts, prArtifact: {path: `pr-artifacts/${id}.html`, sha256: sha256(bytes)}}
+    }
+    const index = {
+      format: 'projections.pull-request-comparison',
+      version: 0,
+      repository,
+      number: 3,
+      head: {revision: stack.lowerMerge, head: stack.lower, run: stack.runs.lower.id},
+      base: {revision: stack.trunk, ref: 'main', run: 50},
+      projections: [
+        projection('services', 'Services'),
+        projection('teams', 'Teams'),
+        // Over GitHub's limit: left out before it is sent.
+        projection('large', 'Large', maxPrArtifactBytes),
+        {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
+      ],
+      notes: [],
+    }
+    writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
+    const publish = () =>
+      script('pull-request/publish-artifacts.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GH_TOKEN: 'write-token',
+        RUNNER_TEMP: directory,
+        PROJECTIONS_COMPARISON: comparisonDirectory,
+      })
+    // An artifact for a projection that stopped changing, which someone removes before the run does.
+    const stale = {number: 9, name: 'Stable projection', creator: {login: 'github-actions[bot]'}}
+    api.state.prArtifacts.set(3, [stale])
+    api.state.fail.set(/^DELETE \/pulls\/3\/artifacts\/9$/u, 404)
+    // GitHub answers 422 for one page, saying why at more length than a warning quotes.
+    const answer = {message: 'Validation Failed', errors: [{message: `Body is refused ${'x'.repeat(maxErrorAnswer)}`}]}
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\/Services%20projection$/u, {status: 422, body: answer})
+    const refused = await publish()
+    assert.equal(refused.status, 0, refused.stderr + refused.stdout)
+    const warning = refused.stdout.split('\n').find(line => line.includes("Services projection wasn't published"))
+    assert.match(
+      warning,
+      /^::warning title=Projections artifacts::Services projection wasn't published: GitHub returned 422 for PUT \/repos\/octo-org\/delivery\/pulls\/3\/artifacts\/Services%20projection: \{"message":"Validation Failed".*Body is refused x+…$/u,
+    )
+    assert.ok(warning.length < 2 * maxErrorAnswer)
+    assert.match(refused.stdout, /Published Teams projection as artifact 2 of pull request #3\./u)
+    assert.match(refused.stdout, /2 of 3 pages weren't published: Services projection, Large projection\./u)
+    assert.deepEqual(JSON.parse(refused.outputs.artifacts), [
+      {id: 'teams', name: 'Teams projection', number: 2, url: `https://github.com/${repository}/pull/3/artifacts/2`},
+    ])
+    assert.deepEqual(JSON.parse(refused.outputs.unpublished), [
+      {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
+      {
+        id: 'large',
+        name: 'Large projection',
+        reason: `its page is ${maxPrArtifactBytes + Buffer.byteLength('<!doctype html><title>Large</title>')} bytes, more than the ${maxPrArtifactBytes} GitHub takes`,
+      },
+    ])
+    assert.ok(!api.state.requests.some(request => request.path.endsWith('/Large%20projection')))
+    assert.deepEqual(
+      api.state.prArtifacts.get(3).map(artifact => artifact.name),
+      ['Stable projection', 'Teams projection'],
+    )
+    // Already gone is removed, not a token that can't write.
+    assert.match(refused.stdout, /Removed Stable projection \(artifact 9\): the pull request no longer changes stable\./u)
+    assert.doesNotMatch(refused.stdout, /pull-requests: write/u)
+
+    // A token that can't write artifacts stops the rest, and says what the job needs; what it published is still linked.
+    api.state.fail.clear()
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\/Teams%20projection$/u, 403)
+    const forbidden = await publish()
+    assert.equal(forbidden.status, 0, forbidden.stderr)
+    assert.match(forbidden.stdout, /The job needs pull-requests: write\./u)
+    assert.deepEqual(
+      JSON.parse(forbidden.outputs.artifacts).map(artifact => artifact.id),
+      ['services'],
+    )
+    assert.equal(forbidden.outputs.unpublished, '[]')
+    // A rejected token stops them too, rather than trying every page.
+    api.state.fail.clear()
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\//u, 401)
+    const puts = () => api.state.requests.filter(request => request.method === 'PUT').length
+    const before = puts()
+    const rejected = await publish()
+    assert.equal(rejected.status, 0, rejected.stderr)
+    assert.match(rejected.stdout, /GitHub returned 401 for PUT .*The job needs pull-requests: write\./u)
+    assert.equal(puts() - before, 1)
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})

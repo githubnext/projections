@@ -156,6 +156,7 @@ Every input is optional.
 | `artifact-url` |  | URL of the comparison artifact, for the comment to link (the compare command's artifact-url output). |
 | `html-artifact-url` |  | URL of the interactive viewers' artifact, for the comment to link (the compare command's html-artifact-url output, with html). Empty leaves the viewers out of the comment. |
 | `pr-artifacts` |  | The artifact command's artifacts output, for the comment to link each projection's pull request artifact in the Artifacts tab. Empty links none. |
+| `pr-artifacts-unpublished` |  | The artifact command's unpublished output, for the comment to say which projections' pull request artifacts couldn't be published this time, and why. Empty says nothing. |
 | `images-only` | `false` | Only add images to the comment: show the comment this run's comparison wrote again, with images. It never creates, deletes or replaces a comment, so a newer comparison's comment is left as it is. For the images step, pull-request-images.yml, after the comment job. |
 | `token` | `${{ github.token }}` | Token that comments; it needs pull-requests write, and actions read unless the compared pull request run triggered this one, to read that run. |
 
@@ -166,7 +167,7 @@ Every input is optional.
 
 ## artifact
 
-Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named after the projection's title (Code breakdown projection) and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else. See [Pull request artifacts](../setup/pull-request-artifacts.md).
+Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named after the projection's title (Code breakdown projection) and tied to the compared head, updated on each run, and removed once the pull request no longer changes that projection. Skips a run the pull request has moved on from. A page GitHub refuses is left out with a warning, and listed in the unpublished output, while the others still publish. Needs pull-requests: write, and nothing else. See [Pull request artifacts](../setup/pull-request-artifacts.md).
 
 ```yaml
 - uses: githubnext/projections/artifact@v0
@@ -191,3 +192,4 @@ Every input is optional.
 | Output | Description |
 |---|---|
 | `artifacts` | A JSON array of the artifacts published, [{id, name, number, url}], for the comment command's pr-artifacts input. |
+| `unpublished` | A JSON array of the pages it couldn't publish this time, [{id, name, reason}]: each GitHub refused, or too large for it, with a warning. The others still publish. For the comment command's pr-artifacts-unpublished input. |

@@ -149,7 +149,9 @@ jobs:
         # The entries the rules choose: public-product's matrix in .github/ci-rules.json. Each names its runner (os)
         # and the parts of the check it runs (.github/actions/check): on Linux the checks, the Node suites (and the
         # generated reference docs) and the Rust suites as three parallel jobs; on macOS, the Rust suites in two nextest
-        # slices (its three cores are busy throughout: 47 minutes of tests in one job) and the rest.
+        # slices (its three cores are busy throughout: 47 minutes of tests in one job), the checks and the Node suites
+        # (one job until it reached 90 minutes on a slow runner whose Rust cache had been evicted: 40 of them the
+        # checks, 46 the suites after the build).
         include: ${{ fromJson(needs.changes.outputs.public-product) }}
     runs-on: ${{ matrix.os }}
     steps:

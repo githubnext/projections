@@ -25,7 +25,7 @@
     "labels": ["ci:platforms"],
     "when": {"if": "platform-dependent"},
     "jobs": {
-      "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, Node"],
+      "public-product": ["macos-latest, Rust 1/2", "macos-latest, Rust 2/2", "macos-latest, checks", "macos-latest, Node"],
       "dotnet": ["windows-2025"],
       "windows": true,
       "windows-node": true,
@@ -257,7 +257,7 @@
       "when": {"not": "docsOnly"}
     },
     "public-product": {
-      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, three on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
+      "description": "The full check: static checks, types and lint, the Node and Rust suites, generated documentation and the self-projection. Each runner's parts run as parallel jobs (three on Linux, four on macOS, where the Rust suites, CPU-bound on its three cores, run in two nextest slices), so none is the run's long pole.",
       "matrix": [
         {
           "name": "ubuntu-latest, checks",
@@ -336,8 +336,8 @@
           "with": {"os": "macos-latest", "part": "rust", "partition": "slice:2/2"}
         },
         {
-          "name": "macos-latest, Node",
-          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the checks (those SDKs' tests among them), the Node suites and the installed CLI",
+          "name": "macos-latest, checks",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the static checks, the build, types and lint, those SDKs' checks among them",
           "when": {
             "any": [
               {"if": "os-specific"},
@@ -347,7 +347,21 @@
               {"contains": ["\\bGem\\.win_platform\\?"]}
             ]
           },
-          "with": {"os": "macos-latest", "part": "checks node"}
+          "with": {"os": "macos-latest", "part": "checks"}
+        },
+        {
+          "name": "macos-latest, Node",
+          "description": "Rust, the GitHub Action, the CLI's packaging scripts, the Java SDK's no-follow reads and processes and the Java libraries that read a revision, the Swift SDK's OS-dependent code, the PHP SDK, the Elixir SDK's reads and tool runner, or the Ruby SDK's OS-conditional code: the Node suites (those SDKs' tests among them), the installed CLI and the GitHub Action end to end",
+          "when": {
+            "any": [
+              {"if": "os-specific"},
+              {"if": "java-os-specific"},
+              {"if": "swift-os-specific"},
+              {"changes": ["packages/extractors/sdk-elixir/**", "packages/extractors/swift-api/**"]},
+              {"contains": ["\\bGem\\.win_platform\\?"]}
+            ]
+          },
+          "with": {"os": "macos-latest", "part": "node"}
         }
       ]
     },

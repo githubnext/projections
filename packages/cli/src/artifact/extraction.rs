@@ -109,7 +109,7 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
         normalized_provenance["configuration"] = validate_configuration(configuration)?;
     }
     if let Some(entries) = provenance.get("limitationEntries") {
-        normalized_provenance["limitationEntries"] = super::limitation_entries::limitation_entries(entries)?;
+        normalized_provenance["limitationEntries"] = super::entries::limitation_entries(entries)?;
     }
     if let Some(toolchain) = provenance.get("toolchain") {
         let mut normalized = Map::new();

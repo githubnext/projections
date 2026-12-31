@@ -4,19 +4,16 @@
 //! its English in `limitations`, and as `{message, words}` in `limitationEntries`, whose words hosts say in the
 //! viewer's language.
 
-use projections_engine::messages::{Catalog, Message};
-use projections_engine::{message_catalog, message_json};
+use crate::words::{english, naming};
+use projections_engine::message_json;
+use projections_engine::messages::Message;
 use serde_json::{Value, json};
-use std::sync::OnceLock;
 
 mod read;
 #[cfg(test)]
 mod tests;
 
 pub use read::supplied_output as supplied_output_of;
-
-/// The CLI's English catalog: MessageFormat 2 sources by message ID.
-pub(crate) const CATALOG: &str = include_str!("../../messages/en.json");
 
 /// How the extractor was isolated: in a container, or not at all (`isolation`).
 pub(crate) const ISOLATION: &str = "cli.isolation";
@@ -89,7 +86,7 @@ pub(crate) const TOO_LARGE_TO_COPY: &str = "cli.too-large-to-copy";
 
 /// Every ID a limitation has.
 #[cfg(test)]
-const IDS: [&str; 34] = [
+pub(crate) const IDS: [&str; 34] = [
     ISOLATION,
     TOOLCHAINS_NOT_PINNED,
     SUPPLIED_OUTPUT,
@@ -126,17 +123,6 @@ const IDS: [&str; 34] = [
     TOO_LARGE_TO_COPY,
 ];
 
-/// The catalog, read once. It is embedded, and its tests format every message, so it always reads.
-fn catalog() -> &'static Catalog {
-    static PARSED: OnceLock<Catalog> = OnceLock::new();
-    PARSED.get_or_init(|| message_catalog(CATALOG).expect("the CLI's catalog parses"))
-}
-
-/// `message`, one of the CLI's own, in English. Its tests format each with every argument it is given.
-fn english(message: &Message) -> String {
-    catalog().format(message).expect("the CLI's catalog formats its own messages")
-}
-
 /// One limitation of a saved extraction: its message in the CLI's catalog, and that message's English.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Limitation {
@@ -170,13 +156,6 @@ pub(crate) fn recorded(limitations: &[Limitation]) -> (Value, Value) {
         limitations.iter().map(Limitation::english).collect(),
         limitations.iter().map(Limitation::entry).collect(),
     )
-}
-
-/// `message` naming the first `at_most` of `items` as `name`, and how many more as `more`: a limitation names a few,
-/// then counts the rest.
-fn naming(message: Message, name: &str, items: &[String], at_most: usize) -> Message {
-    let named: Vec<String> = items.iter().take(at_most).cloned().collect();
-    message.arg(name, named).arg("more", items.len().saturating_sub(at_most))
 }
 
 /// What a run isolated its extractor with: a container, or nothing, as local execution isn't a sandbox.

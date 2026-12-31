@@ -40,7 +40,19 @@
         "required": ["id", "notices"],
         "properties": {
           "id": {"$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/identifier"},
-          "notices": {"type": "array", "items": {"type": "string"}}
+          "notices": {
+            "description": "How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.",
+            "type": "array",
+            "items": {"type": "string"},
+            "deprecated": true
+          },
+          "noticeEntries": {
+            "description": "The same notices, each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language.",
+            "type": "array",
+            "items": {
+              "$ref": "https://schemas.projections.githubnext.com/comparison-document/v0.json#/$defs/noticeEntry"
+            }
+          }
         }
       }
     },

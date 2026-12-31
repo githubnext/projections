@@ -34,6 +34,7 @@ import {
 import {CliScreenshotSchema, CliViewSchema} from './cli-viewer.js'
 import {DefinitionSchema, Identifier, RendererReference} from './definition.js'
 import {ComparisonDocumentSchema, ExtractionDocumentSchema, RevisionSchema} from './documents.js'
+import {NoticeEntrySchema} from './entries.js'
 import {annotated, Closed, define, Dictionary, MaxTimeoutMs} from './support.js'
 import {RendererManifestSchema} from './renderer.js'
 import {VerificationSchema} from './verification.js'
@@ -132,7 +133,19 @@ export const BatchResultSchema = define(
         ),
       ),
       comparison: Type.Optional(ComparisonDocumentSchema),
-      notices: Type.Optional(Type.Array(Type.String())),
+      notices: Type.Optional(
+        Type.Array(Type.String(), {
+          deprecated: true,
+          description:
+            'What qualifies it, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.',
+        }),
+      ),
+      noticeEntries: Type.Optional(
+        Type.Array(NoticeEntrySchema, {
+          description:
+            "What qualifies it, such as how its revisions define the projection differently or a side CI hasn't projected: each notice's English and, where the CLI wrote it, its words, which hosts word in the viewer's language.",
+        }),
+      ),
       review: Type.Optional(
         Closed(
           {reviewable: Count, content: Count, identity: Count, variation: Count},
@@ -214,7 +227,22 @@ export const CliPullRequestSchema = define(
       fork: Type.Boolean(),
       execution: Type.Literal('untrusted'),
       definition: Type.Literal('base'),
-      changedProjections: Type.Array(Closed({id: Identifier, notices: Type.Array(Type.String())})),
+      changedProjections: Type.Array(
+        Closed({
+          id: Identifier,
+          notices: Type.Array(Type.String(), {
+            deprecated: true,
+            description:
+              'How the pull request changes the projection, in English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.',
+          }),
+          noticeEntries: Type.Optional(
+            Type.Array(NoticeEntrySchema, {
+              description:
+                "The same notices, each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language.",
+            }),
+          ),
+        }),
+      ),
       comparisons: CliBatchSchema,
     },
     {description: "A pull request reviewed without running its code, with the base's definitions (`projections pr --json`)."},
@@ -296,7 +324,15 @@ export const CliValidationSchema = define(
       ),
       notices: Type.Optional(
         Type.Array(Type.String(), {
-          description: "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it.",
+          deprecated: true,
+          description:
+            "A comparison not reproduced: its notices, which say why when another CLI version's comparator made it. In English alone: the messages of `noticeEntries`, in the same order. Deprecated for `noticeEntries`; the CLI writes both until v1.",
+        }),
+      ),
+      noticeEntries: Type.Optional(
+        Type.Array(NoticeEntrySchema, {
+          description:
+            "A comparison not reproduced: its notices, each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language.",
         }),
       ),
     },

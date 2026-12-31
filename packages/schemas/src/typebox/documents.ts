@@ -30,7 +30,7 @@ import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, Repro
 import {artifactRenderers} from './artifact-renderers.js'
 import {ExtractionSchema} from './extraction.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
-import {LimitationEntrySchema} from './limitation-entry.js'
+import {LimitationEntrySchema, NoticeEntrySchema} from './entries.js'
 
 /** A nonempty string. */
 export const NonEmpty = Type.String({minLength: 1})
@@ -363,8 +363,16 @@ export const ComparisonDocumentSchema = define(
       attribution: Type.Optional(AttributionSchema),
       notices: Type.Optional(
         Type.Array(Notice, {
+          deprecated: true,
           description:
-            'Informational: how the compared revisions define the projection differently, for example a changed definition or a projection missing at one revision. When `attribution` differs, or one side is `unrecorded`, its notice leads. Not verified.',
+            'The notices of `noticeEntries`, in English alone and in the same order. Deprecated for `noticeEntries`, which v1 keeps in its place; writers write both until then.',
+          maxItems: maxNotices,
+        }),
+      ),
+      noticeEntries: Type.Optional(
+        Type.Array(NoticeEntrySchema, {
+          description:
+            'Informational: how the compared revisions define the projection differently (a changed definition, a projection missing at one revision), each its English and, where the CLI wrote it, its words. An `attribution` that differs, or an `unrecorded` side, leads. Not verified. Absent from comparisons saved before Projections recorded it.',
           maxItems: maxNotices,
         }),
       ),

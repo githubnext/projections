@@ -621,6 +621,26 @@ fn rules_comparators_run_in_the_embedded_interpreter_and_are_validated() {
     );
     assert_eq!(validate_comparison_with(&overridden, Some(&rules)).unwrap(), overridden);
     assert_eq!(validate_comparison(&overridden).unwrap(), overridden);
+    // Its notices are recorded twice while decision 0093 replaces the string list: as English and as entries, in the
+    // CLI's words where it worded them. The note on what produced the sides is worded from `attribution`, which hosts
+    // word themselves, so it is English alone.
+    let entries = overridden["noticeEntries"].as_array().unwrap();
+    assert_eq!(
+        entries[0],
+        json!({"message": overridden["notices"][0], "words": [{"id": "cli.comparator-file-applied", "args": {"file": "order.comparator.yaml"}}]})
+    );
+    assert_eq!(entries[1], json!({"message": overridden["notices"][1]}));
+    assert_eq!(entries.len(), overridden["notices"].as_array().unwrap().len());
+    // One saved before entries, or with entries alone, keeps the form it was saved in; entries that don't say its
+    // notices aren't valid.
+    for dropped in ["noticeEntries", "notices"] {
+        let mut saved = overridden.clone();
+        saved.as_object_mut().unwrap().remove(dropped);
+        assert_eq!(validate_comparison(&saved).unwrap(), saved, "without {dropped}");
+    }
+    let mut forged = overridden.clone();
+    forged["noticeEntries"][0]["message"] = json!("Forged");
+    error_contains(validate_comparison(&forged), "noticeEntries must say its notices");
     error_contains(
         validate_comparison_with(&overridden, Some(edited_rules(&rules).as_bytes())),
         "different comparator",
@@ -749,6 +769,8 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         older["comparator"]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
         // However many notices it already holds, and however long, the one saying why comes first and is printed.
         older["notices"] = json!((0..20).map(|index| format!("{index} {}", "n".repeat(1200))).collect::<Vec<_>>());
+        // As a CLI from before entries saved it.
+        older.as_object_mut().unwrap().remove("noticeEntries");
         let (saved, reproduced) = checked_comparison(&older, None).unwrap();
         assert!(!reproduced);
         let notice = "Another version of the api-compatibility comparator";

@@ -7,10 +7,10 @@ mod builtin_inputs;
 mod catalog;
 mod comparison;
 mod definition;
+mod entries;
 mod execution;
 mod extraction;
 mod io;
-mod limitation_entries;
 mod locale;
 mod missing;
 mod prepare_fields;
@@ -26,8 +26,9 @@ pub use catalog::{MAX_CATALOG_BYTES, MAX_CATALOGS, validate_catalog};
 pub use comparison::{
     ComparatorFailed, DEFAULT_COMPARATOR, MAX_NOTICE_CHARS, MAX_NOTICES, checked_comparison, comparator_rules, compare_extractions,
     compare_extractions_from, compare_extractions_with, custom_comparator, default_comparator, default_comparator_options,
-    default_comparison, load_comparator, notices, override_notice_of, pairing_mismatch, presence_summary, rules_interpreter,
-    run_custom_comparator, run_custom_comparator_with_coverage, set_notices, validate_comparison, validate_comparison_with,
+    default_comparison, load_comparator, notice_entries, notices, override_notice_of, pairing_mismatch, presence_summary,
+    rules_interpreter, run_custom_comparator, run_custom_comparator_with_coverage, set_notices, validate_comparison,
+    validate_comparison_with,
 };
 pub use definition::{COMPARATOR_DOCS, definition_sources, extraction_sources, scope, validate_definition};
 pub use execution::validate_execution;

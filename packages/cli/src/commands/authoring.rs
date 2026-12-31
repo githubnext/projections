@@ -477,9 +477,7 @@ pub fn validate(args: Validate) -> Result<()> {
             let mut result = json!({"valid": true, "format": "projections.comparison"});
             if !reproduced {
                 result["reproduced"] = json!(false);
-                if validated["notices"].as_array().is_some_and(|notices| !notices.is_empty()) {
-                    result["notices"] = validated["notices"].clone();
-                }
+                crate::notice::set_on(&mut result, &artifact::notice_entries(&validated));
             }
             result
         }
@@ -511,7 +509,7 @@ pub fn validate(args: Validate) -> Result<()> {
         if artifact::custom_comparator(&value["before"]["provenance"]["definition"]).is_some() {
             text.push_str(". Its custom comparator wasn't reproduced: pass --comparator FILE to check that it gives this comparison");
         } else {
-            for notice in result["notices"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+            for notice in crate::notice::english_of(&result) {
                 text.push_str(&format!(". {}", notice.trim_end_matches('.')));
             }
         }

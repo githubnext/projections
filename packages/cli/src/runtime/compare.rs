@@ -5,17 +5,17 @@ use serde_json::{Value, json};
 
 use super::{
     Runner,
-    diagnostics::code,
-    revision::{Revision, named_paths, unwritable_limitation},
+    revision::{MAX_NAMED_SKIPPED, Revision, unwritable_limitation},
 };
 use crate::artifact;
+use crate::notice::{self, Notice};
 
 pub(super) const WORKING_TREE: &str = "working-tree";
 
 /// Comparison notices naming the submodules and special entries neither
 /// extraction saw, and the paths this platform couldn't write, when there are
 /// any the definition's scope covers.
-fn skipped_notice<'a>(revisions: impl IntoIterator<Item = &'a Revision> + Clone, definition: &Value) -> Vec<String> {
+fn skipped_notice<'a>(revisions: impl IntoIterator<Item = &'a Revision> + Clone, definition: &Value) -> Vec<Notice> {
     let scope = super::effective_scope(definition);
     let gather = |each: &dyn Fn(&Revision) -> Vec<String>| {
         let mut paths: Vec<String> = revisions.clone().into_iter().flat_map(each).collect();
@@ -27,13 +27,10 @@ fn skipped_notice<'a>(revisions: impl IntoIterator<Item = &'a Revision> + Clone,
     let unwritable = gather(&|revision| revision.unwritable_within(scope.as_deref()));
     let mut notices = Vec::new();
     if !skipped.is_empty() {
-        notices.push(format!(
-            "Submodules and special entries are not materialized, as git archive omits them, so this comparison does not cover {}",
-            named_paths(&skipped)
-        ));
+        notices.push(notice::entries_not_compared(&skipped, MAX_NAMED_SKIPPED));
     }
     if !unwritable.is_empty() {
-        notices.push(unwritable_limitation(&unwritable).english().to_owned());
+        notices.push(Notice::from(&unwritable_limitation(&unwritable)));
     }
     notices
 }
@@ -73,7 +70,7 @@ impl Runner {
         let before = self.capture(before)?;
         let after = self.capture(after)?;
         if let Some(program) = self.fallback_definition(id, &[&before, &after])? {
-            let reason = format!("Neither revision defines projection {id}, so both were extracted with the working tree's definition.");
+            let reason = notice::undefined_at_both(id);
             return Ok((
                 self.compare_using_from(id, &before, &after, &program, WORKING_TREE, Some(reason))?,
                 true,
@@ -158,8 +155,8 @@ impl Runner {
         // That the sides are CI artifacts is routine provenance, which each side's `provenance.execution` records and
         // the text names (`render::comparison`): not a notice a viewer would draw as a band above the stage.
         if changed {
-            let mut notices = artifact::notices(&compared);
-            notices.push(format!("The head changes the comparator file for {id}."));
+            let mut notices = artifact::notice_entries(&compared);
+            notices.push(notice::comparator_file_changed(id));
             artifact::set_notices(&mut compared, &notices);
         }
         Ok(Some(Compared::new(compared)))
@@ -169,7 +166,7 @@ impl Runner {
     /// revision that doesn't define the projection is extracted with the
     /// working tree's definition, as `compare_by_default` does: a projection
     /// just defined still shows history. Also returns the notice saying so.
-    pub fn show_by_default(&self, id: &str, reference: &str, definition_reference: Option<&str>) -> Result<(Value, Option<String>)> {
+    pub fn show_by_default(&self, id: &str, reference: &str, definition_reference: Option<&str>) -> Result<(Value, Option<Notice>)> {
         if definition_reference.is_some() {
             return Ok((self.show(id, reference, definition_reference)?, None));
         }
@@ -177,7 +174,7 @@ impl Runner {
         let Some(program) = self.fallback_definition(id, &[&examined])? else {
             return Ok((self.show_from(&examined, &examined, id)?, None));
         };
-        let notice = format!("{reference} doesn't define projection {id}, so it was extracted with the working tree's definition.");
+        let notice = notice::undefined_at_revision(reference, id);
         Ok((self.show_from(&examined, &program, id)?, Some(notice)))
     }
 
@@ -217,26 +214,21 @@ impl Runner {
         after: &Revision,
         program: &Revision,
         definition_reference: &str,
-        reason: Option<String>,
+        reason: Option<Notice>,
     ) -> Result<Compared> {
         let definition = self
             .definition(program, id)
             .with_context(|| format!("Projection {id} is not defined at {definition_reference}"))?;
         self.require_trust(&definition, super::TrustRequired::Both)?;
         let rules = self.comparator_bytes(&definition, program)?;
-        let mut notices = vec![reason.unwrap_or_else(|| {
-            format!(
-                "Both revisions were extracted with the {} definition of {id}.",
-                definition_name(definition_reference)
-            )
-        })];
+        let mut notices = vec![reason.unwrap_or_else(|| notice::extracted_with_definition(definition_reference, id))];
         notices.extend(skipped_notice([before, after], &definition));
         let mut document = artifact::compare_extractions_with(
             &self.extract(before, &definition, program)?,
             &self.extract(after, &definition, program)?,
             rules.as_deref(),
         )?;
-        notices.extend(artifact::notices(&document));
+        notices.extend(artifact::notice_entries(&document));
         notices.extend(super::install_notices(&self.take_install_failures()));
         notices.extend(self.take_ci_notices());
         artifact::set_notices(&mut document, &notices);
@@ -273,7 +265,7 @@ impl Runner {
         })?;
         self.require_trust(&definition, super::TrustRequired::Both)?;
         let digest = self.definition_digest(&definition, program)?;
-        let mut notices: Vec<String> = self.definition_notice(id, &definition, &digest, other, sides).into_iter().collect();
+        let mut notices: Vec<Notice> = self.definition_notice(id, &definition, &digest, other, sides).into_iter().collect();
         notices.extend(skipped_notice([before, after], &definition));
         let rules = self.comparator_bytes(&definition, program)?;
         let mut document = artifact::compare_extractions_with(
@@ -281,7 +273,7 @@ impl Runner {
             &self.extract(after, &definition, program)?,
             rules.as_deref(),
         )?;
-        notices.extend(artifact::notices(&document));
+        notices.extend(artifact::notice_entries(&document));
         notices.extend(super::install_notices(&self.take_install_failures()));
         notices.extend(self.take_ci_notices());
         artifact::set_notices(&mut document, &notices);
@@ -318,35 +310,21 @@ impl Runner {
     }
 
     /// Explains how `other` defines the projection differently, if it does.
-    fn definition_notice(&self, id: &str, definition: &Value, digest: &str, other: &Revision, sides: Sides<'_>) -> Option<String> {
-        let Sides {
-            definition: side,
-            other: other_side,
-        } = sides;
-        let shown = code(id);
-        let advice = format!(
-            "This comparison uses the {side} revision's definition; compare with `--definition {other_side}` to use the {other_side} revision's version, which runs the {other_side} revision's projection code"
-        );
+    fn definition_notice(&self, id: &str, definition: &Value, digest: &str, other: &Revision, sides: Sides<'_>) -> Option<Notice> {
+        let side = sides.definition;
         let Ok(other_definition) = self.definition(other, id) else {
-            return Some(format!(
-                "The {other_side} revision does not define projection {shown}. This comparison uses the {side} revision's definition"
-            ));
+            return Some(notice::other_revision_undefined(side, id));
         };
         // Presentation defaults don't change what is extracted or compared.
         if projections_engine::extraction_definition(&other_definition) != projections_engine::extraction_definition(definition) {
-            return Some(format!(
-                "The {other_side} revision changes the definition of projection {shown}. {advice}"
-            ));
+            return Some(notice::other_revision_changes_definition(side, id));
         }
         match self.definition_digest(&other_definition, other) {
             Ok(other_digest) if other_digest == digest => None,
-            _ => Some(format!(
-                "The {other_side} revision changes the component code of projection {shown} (declared sources: {}). {advice}",
-                artifact::extraction_sources(definition)
-                    .iter()
-                    .map(|source| code(source))
-                    .collect::<Vec<_>>()
-                    .join(", ")
+            _ => Some(notice::other_revision_changes_code(
+                side,
+                id,
+                artifact::extraction_sources(definition),
             )),
         }
     }
@@ -356,6 +334,7 @@ impl Runner {
 /// projection differently.
 pub struct Compared {
     pub document: Value,
+    /// Its notices' English, in their order.
     pub notices: Vec<String>,
 }
 
@@ -366,8 +345,19 @@ impl Compared {
         Self { document, notices }
     }
 
+    /// The comparison with `notice` leading its notices.
+    pub fn lead_with(self, notice: Notice) -> Self {
+        let mut document = self.document;
+        let mut notices = artifact::notice_entries(&document);
+        notices.insert(0, notice);
+        artifact::set_notices(&mut document, &notices);
+        Self::new(document)
+    }
+
     pub(super) fn batch_item(&self, id: &str) -> Value {
-        let mut item = json!({"id":id,"status":changed(&self.document),"comparison":self.document,"notices":self.notices});
+        let (notices, entries) = notice::recorded(&artifact::notice_entries(&self.document));
+        let mut item =
+            json!({"id":id,"status":changed(&self.document),"comparison":self.document,"notices":notices,"noticeEntries":entries});
         if let Some(review) = review(&self.document) {
             item["review"] = review;
         }

@@ -617,6 +617,16 @@ fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy(
     let judged = imported.compare("probe", &before, &revision).unwrap();
     assert_eq!(judged["comparator"], expected["comparator"]);
     assert!(judged["notices"].to_string().contains("changes the comparator"));
+    // Recorded as an entry too, in the CLI's words.
+    let entries = judged["noticeEntries"].as_array().unwrap();
+    assert_eq!(
+        entries.last().unwrap()["words"],
+        json!([{"id": "cli.comparator-file-changed", "args": {"projection": "probe"}}])
+    );
+    assert_eq!(
+        entries.last().unwrap()["message"],
+        "The head changes the comparator file for probe."
+    );
     let other = pack(&before, rules, b"other");
     let mismatch = repository
         .runner()
@@ -1109,7 +1119,15 @@ fn ci_artifacts_join_a_pull_requests_merge_commit_and_say_what_ci_has_not_projec
     assert!(compared.notices.contains(&pending), "{:?}", compared.notices);
     // The run recorded that it didn't produce another projection at the merge commit, and why.
     runner.show("files", &merge, None).unwrap();
-    let notices = runner.take_ci_notices();
+    let said = runner.take_ci_notices();
+    assert_eq!(
+        said[0].words(),
+        Some(
+            &json!([{"id": "cli.extracted-here", "args": {"projection": "files", "commit": short(&merge),
+            "reason": "run 4300 didn't produce it (BUILD_OUTPUTS_UNAVAILABLE: no file matches out/*.csv)"}}])
+        )
+    );
+    let notices: Vec<&str> = said.iter().map(|notice| notice.english()).collect();
     assert_eq!(
         notices,
         [format!(
@@ -1233,7 +1251,8 @@ fn a_projections_workflow_only_on_a_branch_is_named_rather_than_blamed_on_a_path
             .with_ci_artifacts(Vec::new(), true, workflows);
         let document = runner.show("probe", &first, None).unwrap();
         let calls = fs::read_to_string(bin.path().join("calls.log")).unwrap();
-        (document, runner.take_ci_notices(), calls)
+        let notices: Vec<String> = runner.take_ci_notices().iter().map(|notice| notice.english().to_owned()).collect();
+        (document, notices, calls)
     };
     let notice = |reason: &str| {
         format!(

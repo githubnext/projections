@@ -168,3 +168,22 @@ deprecations:
       - {path: packages/host/inspector/src/app/revisions.ts, contains: suppliedPrefix}
       - {path: tools/scripts/extractor-cases/outcome.mjs, contains: WARNED}
       - {path: docs/contracts/saved-documents.md, contains: limitationEntries}
+
+  - id: comparison-notices-strings
+    kind: schema
+    what: A comparison's `notices`, its notices as a list of English strings, in the saved comparison and in the CLI's output (a batch result's, a pull request's changed projection's, `validate --json`'s).
+    replacement: "`noticeEntries`: each notice's English as `message`, with the CLI's words for it (`words`) where it wrote them."
+    deprecated: 0.16.0
+    remove: 0.17.0
+    issue: 1903
+    decision: '0093'
+    note: Writers stop writing it in 0.17.0 (decision 0093's second step); readers keep reading it, and the v0 schemas keep it, until v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
+    locations:
+      - {path: packages/schemas/src/typebox/documents.ts, contains: 'noticeEntries: Type.Optional'}
+      - {path: packages/schemas/src/typebox/cli.ts, contains: 'noticeEntries: Type.Optional'}
+      - {path: packages/cli/src/notice/mod.rs, contains: 'pub fn recorded'}
+      - {path: packages/cli/src/notice/read.rs, contains: 'value["notices"]'}
+      - {path: packages/cli/src/artifact/comparison.rs, contains: in_saved_form}
+      - {path: packages/host/inspector/src/app/artifacts.ts, contains: document.notices}
+      - {path: packages/integrations/github-action/src/lib.mjs, contains: noticeTexts}
+      - {path: docs/contracts/comparisons.md, contains: noticeEntries}

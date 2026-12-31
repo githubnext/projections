@@ -73,3 +73,16 @@ one day {{{$count} dzień temu}}
   )
   assert.equal(revisionName({kind: 'working-tree', name: 'working-tree'}, words), 'Drzewo robocze')
 })
+
+test("a pair holds its sides' newest facts, so a pair that computes after they change keeps showing them", async () => {
+  const {refreshesHeld} = await import('../dist/pair-sides.js')
+  const compared = {status: 'compared'}
+  // The first outcome settles, and is held with what its sides said.
+  assert.equal(refreshesHeld(undefined, compared, false, 'main'), true)
+  const held = {outcome: compared, said: 'main'}
+  assert.equal(refreshesHeld(held, compared, false, 'main'), false)
+  // A host words a side anew while the outcome stays: what's held is refreshed.
+  assert.equal(refreshesHeld(held, compared, false, 'gałąź main'), true)
+  // While a new pair computes, what's held stays as it was last said.
+  assert.equal(refreshesHeld({outcome: compared, said: 'gałąź main'}, {status: 'computing'}, true, 'next'), false)
+})

@@ -15,6 +15,7 @@ import {withCatalogFailure} from './catalog.js'
 import type {ViewSubject} from './model.js'
 import type {PresentationDefaults} from './projection.js'
 import type {RevisionFacts} from './revision-label.js'
+import {refreshesHeld} from './pair-sides.js'
 
 /** One extraction the user can choose, for example a revision or a push. */
 export interface ExtractionChoice {
@@ -256,35 +257,43 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
   const settled = useMemo<ViewSubject | undefined>(() => settledSubject(outcome), [outcome])
   const catalogs = document?.provenance.definitionCatalogs
   const [shown, setShown] = useState<{
+    labels: ComparisonPair['subjectLabels']
+    revisions: ComparisonPair['subjectRevisions']
     outcome: PairOutcome
+    said: string
     subject: ViewSubject | undefined
-    labels: {before?: string; after?: string}
-    revisions: {before?: RevisionFacts; after?: RevisionFacts}
     catalogs: ComparisonPair['definitionCatalogs']
   }>()
-  if (shown?.outcome !== outcome && outcome.status !== 'computing') {
-    setShown({
-      outcome,
-      subject: settled,
-      labels: {...(before && outcome.status === 'compared' ? {before: before.label} : {}), ...(after ? {after: after.label} : {})},
-      revisions: {
-        ...(before?.revision && outcome.status === 'compared' ? {before: before.revision} : {}),
-        ...(after?.revision ? {after: after.revision} : {}),
-      },
-      catalogs,
-    })
+  // The sides as the chosen extractions name them now.
+  const sides: {labels: ComparisonPair['subjectLabels']; revisions: ComparisonPair['subjectRevisions']} = {
+    labels: {...(before && outcome.status === 'compared' ? {before: before.label} : {}), ...(after ? {after: after.label} : {})},
+    revisions: {
+      ...(before?.revision && outcome.status === 'compared' ? {before: before.revision} : {}),
+      ...(after?.revision ? {after: after.revision} : {}),
+    },
   }
-  const subject = outcome.status === 'computing' ? shown?.subject : settled
+  const computingNow = outcome.status === 'computing'
+  // Its labels and facts as one value, so a host that words them anew while the outcome stays refreshes what's held.
+  const said = [
+    sides.labels.before,
+    sides.labels.after,
+    ...[sides.revisions.before, sides.revisions.after].flatMap(facts => [
+      facts?.kind,
+      facts?.name,
+      facts?.commit,
+      facts?.subject,
+      facts?.date,
+      facts?.uncommitted,
+    ]),
+  ].join('\u0000')
+  if (refreshesHeld(shown, outcome, computingNow, said)) {
+    setShown({outcome, said, ...sides, subject: settled, catalogs})
+  }
+  const subject = computingNow ? shown?.subject : settled
   // The words of the subject shown: while a new pair computes, the one still shown keeps its own catalogs.
-  const shownCatalogs = outcome.status === 'computing' && shown ? shown.catalogs : catalogs
-  const subjectLabels = (outcome.status === 'computing' ? shown?.labels : undefined) ?? {
-    ...(before && outcome.status === 'compared' ? {before: before.label} : {}),
-    ...(after ? {after: after.label} : {}),
-  }
-  const subjectRevisions = (outcome.status === 'computing' ? shown?.revisions : undefined) ?? {
-    ...(before?.revision && outcome.status === 'compared' ? {before: before.revision} : {}),
-    ...(after?.revision ? {after: after.revision} : {}),
-  }
+  const shownCatalogs = computingNow && shown ? shown.catalogs : catalogs
+  const subjectLabels = computingNow && shown ? shown.labels : sides.labels
+  const subjectRevisions = computingNow && shown ? shown.revisions : sides.revisions
   return {
     extractions,
     before,

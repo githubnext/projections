@@ -7,18 +7,25 @@ description: The Node helper the TypeScript extractors run
 This package builds the **Node extractor helper**: one self-contained file,
 `dist/extractor.mjs`, that the CLI distribution ships at
 `collectors/helpers/node/extractor.mjs`. The native CLI runs it for
-`typescript-public-api`, `effect-di`, `nestjs-di` and `nestjs-routes`. Every
-other built-in extractor is native Rust. The package is private and is never
-installed by users. Its Rust crate, `projections-extractor-typescript-support`
-(`src/lib.rs`), runs the helper for those extractors with the
-[extractor SDK](../sdk/README.md): it passes the extractor request on stdin and
-the working checkout, where the project's own `typescript` is installed, as an
-argument. Loading a package installed in the repository runs repository code, so
-the helper refuses to start for `typescript-public-api`, `effect-di` and
-`nestjs-di` without `--trust`. `nestjs-routes` reads the revision's files alone,
-through the SDK's request, so it runs without a checkout (a commit read from Git
-objects, or under container isolation), needs none of the project's packages and
-runs without `--trust`.
+`typescript-public-api`, `effect-di`, `nestjs-di`, `nestjs-routes` and
+`prisma-schema`. Every other built-in extractor is native Rust. The package is
+private and is never installed by users. Its Rust crate,
+`projections-extractor-typescript-support` (`src/lib.rs`), runs the helper for
+those extractors with the [extractor SDK](../sdk/README.md): it passes the
+extractor request on stdin and the working checkout, where the project's own
+`typescript` is installed, as an argument. Loading a package installed in the
+repository runs repository code, so the helper refuses to start for
+`typescript-public-api`, `effect-di` and `nestjs-di` without `--trust`.
+`nestjs-routes` reads the revision's files alone, through the SDK's request, so
+it runs without a checkout (a commit read from Git objects, or under container
+isolation), needs none of the project's packages and runs without `--trust`.
+`prisma-schema` runs `@githubnext/projections-prisma`'s `./schema/library` (its
+readers without their options' TypeBox schemas), which the helper bundles from
+source: it reads the revision through the SDK's request, and a Prisma 5–7 schema
+with the schema engine of the `prisma` installed in the repository checkout. It
+loads only that engine, WebAssembly in V8's sandbox with no imports beyond
+building errors, never the repository's JavaScript, so it runs without
+`--trust`.
 
 ## Manifest rules for callers that don't run the helper
 

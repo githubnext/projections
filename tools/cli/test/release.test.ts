@@ -37,6 +37,7 @@ function repository(): string {
     'Cargo.lock':
       '# generated\nversion = 4\n\n[[package]]\nname = "demo"\nversion = "0.0.0"\n\n[[package]]\nname = "engine"\nversion = "0.1.0"\n\n[[package]]\nname = "sdk"\nversion = "0.1.0"\ndependencies = [\n "engine",\n]\n\n[[package]]\nname = "serde"\nversion = "0.1.0"\nsource = "registry+https://github.com/rust-lang/crates.io-index"\n',
     'package.json': json({name: 'root', version: '0.0.0', private: true, workspaces: ['packages/js/*', 'tools/cli']}),
+    '.deprecations.yaml': 'deprecations: []\n',
     'packages/js/core/package.json': json({name: '@x/core', version: '0.1.0', private: true, dependencies: {left: '^0.1.0'}}),
     'packages/js/sdk/package.json': json({name: '@x/sdk', version: '0.1.0', devDependencies: {'@x/core': '0.1.0'}}),
     'tools/cli/package.json': json({name: '@x/tools', version: '0.0.0', private: true, dependencies: {'@x/sdk': '0.1.0'}}),
@@ -482,6 +483,58 @@ test("only a major's first release and its prereleases wait on the ledger", () =
     for (const later of ['1.1.0', '1.0.1', '1.2.0-beta.1']) assert.deepEqual(ledgerLines(later), [], later)
     assert.equal(ledgerLines('1.0.0').length, 2)
     assert.equal(ledgerLines('1.0.0-rc.2').length, 2)
+  } finally {
+    rmSync(root, {recursive: true, force: true})
+  }
+})
+
+test('a release fails while .deprecations.yaml has an entry due by it, its prereleases included, and changes nothing', () => {
+  const root = repository()
+  try {
+    writeFileSync(join(root, 'CHANGELOG.md'), '# Changelog\n')
+    writeFileSync(
+      join(root, '.deprecations.yaml'),
+      [
+        'deprecations:',
+        '  - id: old-flag',
+        '    kind: flag',
+        '    what: The `--old` flag.',
+        '    replacement: "`--new`."',
+        '    deprecated: 0.1.0',
+        '    remove: 0.2.0',
+        '    locations: [Cargo.toml]',
+        '',
+      ].join('\n'),
+    )
+    const cargo = read(root, 'Cargo.toml')
+    assert.deepEqual(versionProblems(root), [])
+    for (const version of ['0.2.0', '0.2.0-beta.1', '0.3.0']) {
+      assert.throws(
+        () => versionReport(root, {set: version, offline: true}),
+        (error: unknown) => error instanceof UsageError && error.message.includes('.deprecations.yaml:2: old-flag must be gone by 0.2.0'),
+        version,
+      )
+      assert.equal(read(root, 'Cargo.toml'), cargo, version)
+    }
+    // A version set by hand fails the version check, at the entry.
+    writeFileSync(join(root, 'Cargo.toml'), cargo.replace('version = "0.1.0"', 'version = "0.2.0"'))
+    assert.deepEqual(
+      versionProblems(root)
+        .filter(problem => problem.file === '.deprecations.yaml')
+        .map(problem => problem.line),
+      [2],
+    )
+    // A schedule that can't be read stops a release too, rather than letting it through.
+    writeFileSync(join(root, 'Cargo.toml'), cargo)
+    writeFileSync(join(root, '.deprecations.yaml'), read(root, '.deprecations.yaml').replace('remove: 0.2.0', 'remove: "0.2"'))
+    assert.throws(
+      () => versionReport(root, {set: '0.1.1', offline: true}),
+      (error: unknown) => error instanceof UsageError && error.message.includes("0.1.1's scheduled removals can't be read"),
+    )
+    assert.equal(read(root, 'Cargo.toml'), cargo)
+    // So does a missing one: a release can't tell what it would ship.
+    rmSync(join(root, '.deprecations.yaml'))
+    assert.ok(versionProblems(root).some(problem => problem.file === '.deprecations.yaml' && problem.message.includes('is missing')))
   } finally {
     rmSync(root, {recursive: true, force: true})
   }

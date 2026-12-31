@@ -24,10 +24,19 @@ changes as the actual routes they produce rather than deciphering DSL diffs. A
 `resources` block gaining `:destroy`, a new member route, a moved namespace, or
 a route pointed at a different controller all show up as concrete endpoints.
 
-Because Projections evaluates the routing DSL directly the way Rails' router
-does, it needs no Ruby runtime, no gems, no app boot, and no `--trust`. It runs
-quickly on any revision in your Git history—even old commits whose gems you no
-longer have installed, where `bin/rails routes` would fail.
+Because Projections evaluates the routing DSL without running it, the way Rails'
+router does, it needs no gems, no app boot, and no `--trust`. It runs quickly on
+any revision in your Git history—even old commits whose gems you no longer have
+installed, where `bin/rails routes` would fail.
+
+It needs Ruby 3.3 or newer on `PATH`, outside the repository: the built-in is a
+Ruby program that reads the routes with Ruby's standard library and its own
+parser, so you customize it in the language your application is written in. Your
+CI job and your machine have Ruby already for a Rails application; Projections
+never installs it. Earlier releases needed no Ruby
+([0092](../../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
+`projections doctor` and `projections explore` say when the Ruby it would run is
+missing, older than 3.3 or only inside the repository.
 
 Keep in mind that it only sees what the routes file declares, not routes added
 at runtime (see [what it can't see](#what-it-cant-see)). Pair it with
@@ -132,12 +141,12 @@ constraint preserved in the signature—so a development-only route displays
 
 ## Extending it with your conventions
 
-The built-in is composable: it is composed from the public
-[`rails-routing`](../../../packages/extractors/rails-routing/README.md) library.
+The built-in is composable: it is composed from the public Ruby library
+[`githubnext-projections-rails`](../../../packages/extractors/sdk-ruby/rails/README.md).
 When your routes use helpers of your own or a gem's, such as `api_version 2 do`
 for a versioned scope or `health_check` for a route every service has, teach the
 extractor each one as a method of its routing DSL: say which Rails routing it
-stands for, or which scope its block opens. You write this in a small typed
+stands for, or which scope its block opens. You write this in a small Ruby
 program, run as a custom extractor, without forking the built-in; it keeps every
 route the built-in draws, under the same IDs. See
 [Extending](../../../packages/extractors/rails-routes/README.md#extending).

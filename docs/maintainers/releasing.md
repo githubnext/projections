@@ -78,13 +78,14 @@ npm ci && cargo check --workspace --locked   # confirm both lockfiles
 ```
 
 It prints every file it touched, including `CHANGELOG.md` and the fragments it
-deleted. If a fragment is invalid, the command lists the problem and changes
-nothing. Folding the fragments looks up each entry's credit on GitHub with `gh`,
-as `gh` is signed in (see [credit](#credit)), so the bump needs the network;
-`--offline` folds without it, for a local preview. Review the release notes,
-commit everything together (for example, "Release 0.2.0"), and merge through the
-normal PR flow with the `no changelog` label. For a prerelease, use a tag like
-`0.2.0-beta.1`.
+deleted. If a fragment is invalid, or
+[a scheduled removal](scheduled-removals.md) is due by the version, the command
+lists the problem and changes nothing. Folding the fragments looks up each
+entry's credit on GitHub with `gh`, as `gh` is signed in (see
+[credit](#credit)), so the bump needs the network; `--offline` folds without it,
+for a local preview. Review the release notes, commit everything together (for
+example, "Release 0.2.0"), and merge through the normal PR flow with the
+`no changelog` label. For a prerelease, use a tag like `0.2.0-beta.1`.
 
 The bump also lists, under `advisories`, the advisories OSV knows in the
 dependencies the release adds or moves to another version since the previous
@@ -107,8 +108,9 @@ npm run tools -- version --tag v0.2.0    # ... and is the tag's version
 
 This check only reads files, so it finishes almost instantly with no build or
 network calls. If any shipped manifest, inter-package dependency, or lockfile is
-out of sync — or if anything outside `packages/` isn't private at `0.0.0` — it
-fails and prints the exact file and line.
+out of sync — or if anything outside `packages/` isn't private at `0.0.0`, or
+[`.deprecations.yaml`](scheduled-removals.md) has an entry due by the release
+version — it fails and prints the exact file and line.
 
 `npm run check` runs this automatically via `npm run check:versions` (the
 `versions` gate of `tools check`), so CI catches partial bumps right away. The
@@ -129,6 +131,14 @@ major, and its entry moved by hand to `removed`.
 `npm run tools -- version 1.0.0` refuses to bump while entries remain, naming
 each one and changing nothing, and the version check fails a major version set
 by hand the same way.
+
+## Scheduled removals
+
+Everything deprecated that still ships is listed in
+[`.deprecations.yaml`](../../.deprecations.yaml) with the release it must be
+gone by. `npm run tools -- version <version>` refuses to bump while an entry is
+due by that release, and the version check fails one set by hand. See
+[scheduled removals](scheduled-removals.md).
 
 ## Release notes
 

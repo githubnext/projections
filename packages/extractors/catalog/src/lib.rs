@@ -12,7 +12,9 @@ pub use projections_extractor_starlark::Script;
 mod inputs;
 mod named;
 mod phrases;
+mod scripted;
 pub use phrases::{FIELD_PHRASES, FieldPhrase, field_phrases};
+pub use scripted::{collect_script, script_module, scripted};
 
 /// Each built-in extractor's candidacy rules, by extractor (see the module).
 pub mod candidacy;
@@ -378,12 +380,15 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
-/// Whether the built-in extractor `id` reads the project's installed Node
-/// packages (its own TypeScript compiler and the types it resolves), so a
-/// revision whose JavaScript lockfile differs needs its own install. They're the built-ins whose Node helper loads the
-/// checkout's installed packages, which it refuses without `--trust`.
-pub fn reads_node_packages(id: &str) -> bool {
+/// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node packages, so a revision whose
+/// JavaScript lockfile differs needs its own install: the built-ins whose Node helper loads the checkout's installed
+/// packages (`LOADS_INSTALLED_PACKAGES`), which it refuses without `--trust`, and `prisma-schema`, which reads a Prisma
+/// 5–7 schema with the schema engine of the project's installed `prisma`. `prisma-schema` isn't among the former: it
+/// loads only that engine, WebAssembly in V8's sandbox with no imports beyond building errors, never the repository's
+/// JavaScript, so it needs no `--trust`. It reads a snapshot in Rust, with no packages.
+pub fn reads_node_packages(id: &str, inputs: &Value) -> bool {
     projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.contains(&id)
+        || (id == projections_extractor_prisma_schema::ID && projections_extractor_prisma_schema::reads_with_node(inputs))
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -426,6 +431,8 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("effect-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nestjs-di", Packages::Of(&[Ecosystem::JavaScript])),
     ("nuget-dependencies", Packages::Of(&[Ecosystem::DotNet])),
+    // The project's own Prisma, which reads a Prisma 5–7 schema.
+    ("prisma-schema", Packages::Of(&[Ecosystem::JavaScript])),
     ("rust-public-api", Packages::Of(&[Ecosystem::Rust])),
     // An indexer for any language, which may read that language's installed packages.
     ("scip-file-references", Packages::Any),
@@ -437,57 +444,18 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
 ];
 
-/// Whose installed packages a run of the built-in extractor `id` may read: [`PACKAGES`]'s entry, none for one that
-/// reads only files, and any for an ID no built-in has.
-pub fn packages(id: &str) -> Packages {
+/// Whose installed packages a run of the built-in extractor `id` with `inputs` may read: [`PACKAGES`]'s entry, none for
+/// one that reads only files (`prisma-schema` with a snapshot, which it reads in Rust, among them), and any for an ID no
+/// built-in has.
+pub fn packages(id: &str, inputs: &Value) -> Packages {
+    if id == projections_extractor_prisma_schema::ID && !projections_extractor_prisma_schema::reads_with_node(inputs) {
+        return Packages::Of(&[]);
+    }
     match PACKAGES.iter().find(|(listed, _)| *listed == id) {
         Some((_, packages)) => *packages,
         None if find(id).is_some() => Packages::Of(&[]),
         None => Packages::Any,
     }
-}
-
-/// The built-ins whose runtime can't read the revision's files on disk without following a link on these operating
-/// systems (`linux`, `macos`, `windows`, as `extractor.linkFree` names them): on those, wherever the revision is on disk,
-/// the runner gives each a copy with no links in it, as it does for a definition's `extractor.linkFree`
-/// (`.decisions/0072-runner-gives-a-link-free-copy.md`). A built-in in PHP reads one on macOS and Windows, where PHP
-/// can't tell a file it opened from one a link led to (`packages/extractors/sdk-php/README.md`). One in TypeScript reads
-/// one on Windows, where Node can't open a file relative to its folder, so a junction swapped in during a read couldn't
-/// otherwise be ruled out. A built-in in Elixir reads one on every operating system, since Erlang can't open a file
-/// without following a link at some component of its path (`packages/extractors/sdk-elixir/README.md`). One in Java
-/// reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
-/// machine's Java may be 17 to 21. Each entry also says, given the definition's inputs, whether its runtime reads the
-/// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
-const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
-    ("nestjs-routes", &["windows"], always),
-    (projections_extractor_drizzle_schema::ID, &["windows"], always),
-    (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"], always),
-    (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
-    ("php-public-api", &["macos", "windows"], always),
-    ("laravel-schema", &["macos", "windows"], always),
-    ("laravel-routes", &["macos", "windows"], always),
-    (
-        projections_extractor_jpa_schema::ID,
-        &["macos", "windows"],
-        projections_extractor_jpa_schema::runs_program,
-    ),
-];
-
-/// For a built-in whose runtime reads the revision whatever its inputs.
-fn always(_inputs: &Value) -> bool {
-    true
-}
-
-/// Whether a built-in's runtime reads the revision's files, given its inputs.
-type ReadsWithRuntime = fn(&Value) -> bool;
-
-/// The operating systems on which the built-in extractor `id`, with `inputs`, reads the revision's files from a copy
-/// with no links in it ([`LINK_FREE`]'s entry, when its runtime reads them with these inputs); none for any other.
-pub fn link_free(id: &str, inputs: &Value) -> &'static [&'static str] {
-    LINK_FREE
-        .iter()
-        .find(|(listed, _, reads)| *listed == id && reads(inputs))
-        .map_or(&[], |(_, systems, _)| systems)
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it
@@ -650,82 +618,6 @@ pub fn collect(id: &str, cx: &Context) -> Result<Value> {
     (extractor.collect)(cx).with_context(|| format!("Extractor {id}"))
 }
 
-/// A built-in extractor that offers Starlark scripts (experimental, decision 0100): the module a script loads, and how
-/// it runs one.
-struct Scripted {
-    id: &'static str,
-    module: &'static str,
-    collect: fn(&Context, &Script) -> Result<Value>,
-}
-
-/// The built-in extractors that offer scripts.
-const SCRIPTED: &[Scripted] = &[
-    Scripted {
-        id: projections_extractor_openapi_spec::ID,
-        module: projections_extractor_openapi_spec::SCRIPT_MODULE,
-        collect: projections_extractor_openapi_spec::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_kubernetes_resources::ID,
-        module: projections_extractor_kubernetes_resources::SCRIPT_MODULE,
-        collect: projections_extractor_kubernetes_resources::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_sql_schema::ID,
-        module: projections_extractor_sql_schema::SCRIPT_MODULE,
-        collect: projections_extractor_sql_schema::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_graphql_schema::ID,
-        module: projections_extractor_graphql_schema::SCRIPT_MODULE,
-        collect: projections_extractor_graphql_schema::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_terraform_modules::ID,
-        module: projections_extractor_terraform_modules::SCRIPT_MODULE,
-        collect: projections_extractor_terraform_modules::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_github_actions_jobs::ID,
-        module: projections_extractor_github_actions_jobs::SCRIPT_MODULE,
-        collect: projections_extractor_github_actions_jobs::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_bundler_dependencies::ID,
-        module: projections_extractor_bundler_dependencies::SCRIPT_MODULE,
-        collect: projections_extractor_bundler_dependencies::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_composer_dependencies::ID,
-        module: projections_extractor_composer_dependencies::SCRIPT_MODULE,
-        collect: projections_extractor_composer_dependencies::collect_script,
-    },
-    Scripted {
-        id: projections_extractor_mix_dependencies::ID,
-        module: projections_extractor_mix_dependencies::SCRIPT_MODULE,
-        collect: projections_extractor_mix_dependencies::collect_script,
-    },
-];
-
-/// The IDs of the built-in extractors that offer scripts.
-pub fn scripted() -> impl Iterator<Item = &'static str> {
-    SCRIPTED.iter().map(|scripted| scripted.id)
-}
-
-/// The module a script for the built-in extractor `id` loads, when it offers scripts.
-pub fn script_module(id: &str) -> Option<&'static str> {
-    SCRIPTED.iter().find(|scripted| scripted.id == id).map(|scripted| scripted.module)
-}
-
-/// Runs the built-in extractor `id` with the pipeline `script` composes for it.
-pub fn collect_script(id: &str, cx: &Context, script: &Script) -> Result<Value> {
-    let scripted = SCRIPTED
-        .iter()
-        .find(|scripted| scripted.id == id)
-        .with_context(|| format!("The built-in extractor {id} doesn't offer scripts"))?;
-    (scripted.collect)(cx, script).with_context(|| format!("Extractor {id}"))
-}
-
 /// Whether `id` names a built-in extractor.
 pub fn exists(id: &str) -> bool {
     find(id).is_some()
@@ -736,7 +628,11 @@ pub fn renderer(id: &str) -> Option<&'static str> {
     find(id).map(|extractor| (extractor.descriptor)().renderer)
 }
 
+mod link_free;
 mod tools;
+#[cfg(test)]
+use link_free::LINK_FREE;
+pub use link_free::link_free;
 #[cfg(test)]
 use tools::TOOLS;
 pub use tools::{network, programs};

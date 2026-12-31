@@ -334,8 +334,7 @@ service tests validate these responses against it
 - `GET /api/sweep/thumbnail?projection=&before=&after=&color-mode=` returns a
   swept comparison's headless PNG thumbnail rendered in the requested
   `color-mode` (`light` by default, or `dark`), cached per sweep and color mode
-  so a new sweep regenerates them. `theme=` is its former name, deprecated: it
-  still works until a later minor release.
+  so a new sweep regenerates them.
 - `POST /api/adopt` takes
   `{"projections": [ID...], "bookmarks"?, "dryRun"?, "digest"?}` and returns
   `adopt`'s proposed or written files (definitions and bookmarks from the latest

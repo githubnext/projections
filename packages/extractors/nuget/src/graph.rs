@@ -49,23 +49,26 @@ impl Dependencies<'_> {
         let paths: Vec<&str> = self.projects.iter().map(|project| project.path.as_str()).collect();
         let labels = labels(&names.iter().map(String::as_str).collect::<Vec<_>>(), &paths);
         // A project reference names the project file relative to the referencing project's directory, which may be outside
-        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository. That is the one its
-        // assets record, among the repository's files in scope (a sibling's, whose imported assets are identified by their
-        // own path), else its own.
+        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository. A restored project's
+        // is its own; an imported one's is the one its assets record, among the repository's files in scope (a sibling's,
+        // whose imported assets are identified by their own path), else its own.
         let files: BTreeSet<&str> = self.cx.repository_files()?.iter().map(String::as_str).collect();
         let in_repository = |project: &crate::Project, relative: &str| {
             let restore = &project.assets["project"]["restore"];
-            restore["projectPath"]
-                .as_str()
-                .or_else(|| restore["projectUniqueName"].as_str())
+            let recorded = restore["projectPath"].as_str().or_else(|| restore["projectUniqueName"].as_str());
+            recorded
+                .filter(|_| !self.restored)
                 .and_then(|recorded| located(recorded, &files))
                 .or_else(|| self.cx.repository_path(relative).ok())
         };
-        let by_path: BTreeMap<String, String> = self
-            .projects
-            .iter()
-            .filter_map(|project| Some((in_repository(project, &project.path)?, project_id(&project.path))))
-            .collect();
+        // Every project at each path: two imported assets files can be one project's, and then neither is the one a
+        // reference names.
+        let mut by_path: BTreeMap<String, Vec<String>> = BTreeMap::new();
+        for project in &self.projects {
+            if let Some(path) = in_repository(project, &project.path) {
+                by_path.entry(path).or_default().push(project_id(&project.path));
+            }
+        }
         let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (name, path) in names.iter().zip(&paths) {
             by_name.entry(name.to_lowercase()).or_default().push(project_id(path));
@@ -95,15 +98,20 @@ impl Dependencies<'_> {
                     project_references.insert(library.name.to_lowercase());
                     // The project it references, by its path; else by its name, when only one project has it.
                     // `path` can name a project.json beside the project file `msbuildProject` names.
-                    let referenced = library
+                    let by_reference = library
                         .reference
                         .as_deref()
                         .and_then(|relative| joined(&in_repository(project, &project.file)?, relative))
-                        .and_then(|referenced| by_path.get(&referenced).cloned())
-                        .or_else(|| match by_name.get(&library.name.to_lowercase()).map(Vec::as_slice) {
+                        .and_then(|referenced| by_path.get(&referenced));
+                    let referenced = match by_reference.map(Vec::as_slice) {
+                        Some([only]) => Some(only.clone()),
+                        // Several projects at the path: none is the one it names, and its name says no more.
+                        Some(_) => None,
+                        None => match by_name.get(&library.name.to_lowercase()).map(Vec::as_slice) {
                             Some([only]) => Some(only.clone()),
                             _ => None,
-                        });
+                        },
+                    };
                     if let Some(referenced) = referenced {
                         relationships.push(projections_extractor_sdk::relationship(REFERENCES_PROJECT, &id, &referenced));
                     }

@@ -8,7 +8,7 @@ import {code, outDir, root, run, to} from './shared.mjs'
 const project = 'packages/extractors/sdk-ruby'
 
 /** The modules the page shows, each with its section's heading. */
-const modules = {'GitHubNext::Projections': 'Extractor', 'GitHubNext::Projections::Testing': 'Testing'}
+const modules = {'GitHubNext::Projections': 'Extractor'}
 
 /** The comment at the top of the gem's entry file, without its markers and Ruby's magic comment. */
 async function intro() {
@@ -26,10 +26,9 @@ export async function rubyApi() {
       title: 'Ruby extractor SDK API',
       intro: `The public API of \`githubnext-projections\`, the Ruby extractor SDK: \`GitHubNext::Projections\` (the request,
 the extraction, failures and warnings, tools, reads of the revision, token estimates, generated values and the pipeline an
-extractor runs) and \`GitHubNext::Projections::Testing\` (fixtures, golden files and the check for stages added on top of an
-extractor's). The protocol's and domain schemas' types, \`Schema\` and \`Domains\`, are generated records whose fields are the
-schemas' (\`entity.previous_ids\` for \`previousIds\`). Read with Ruby from the gem's public constants and methods;
-descriptions are the comments above each. Start with [the guide](${to(`${project}/README.md`)}).\n\n> ${firstParagraph(await intro())}`,
+extractor runs). The protocol's and domain schemas' types, \`Schema\` and \`Domains\`, are generated records whose fields
+are the schemas' (\`entity.previous_ids\` for \`previousIds\`). Read with Ruby from the gem's public constants and
+methods; descriptions are the comments above each. Start with [the guide](${to(`${project}/README.md`)}).\n\n> ${firstParagraph(await intro())}`,
       sources: [`${project}/lib`, 'via tools/scripts/reference-docs/ruby-api.rb'],
       extraction,
       docs: new Map(Object.entries(listed.docs)),

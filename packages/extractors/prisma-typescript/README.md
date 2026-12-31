@@ -35,8 +35,10 @@ matches your `projections --version`. Neither is on npm yet: each
 [GitHub release](https://github.com/githubnext/projections/releases) attaches
 them as `githubnext-projections-prisma-<version>.tgz` and
 `githubnext-projections-sdk-<version>.tgz`, each with a `.sha256` and the
-release's attestation. Install both from their URLs in one command, so npm finds
-the SDK the package requires:
+release's attestation. Run as a custom extractor, it needs Node.js 22.12 or
+newer, as the SDK does; the built-in `prisma-schema`, which the CLI bundles,
+runs on Node.js 20 or newer. Install both from their URLs in one command, so npm
+finds the SDK the package requires:
 
 ```sh
 version=$(projections --version | cut -d' ' -f2)

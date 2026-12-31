@@ -1000,6 +1000,18 @@ fn removed_ci_flag_names_remote_in_binary_error() {
 }
 
 #[test]
+fn positional_ci_does_not_override_unknown_argument_error() {
+    let output = crate::support::projections()
+        .args(["tokens", "--bogus", "--", "--ci"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("unexpected argument '--bogus' found"), "{stderr}");
+    assert!(!stderr.contains("`--ci` was removed"), "{stderr}");
+}
+
+#[test]
 fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
     let (repository, first, _, _published) = published();
     let bin = tempfile::tempdir().unwrap();

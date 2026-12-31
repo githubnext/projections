@@ -241,12 +241,13 @@ fn main() -> std::process::ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {
-            if error.kind() == ErrorKind::UnknownArgument && std::env::args_os().any(|argument| argument == "--ci") {
+            if error.kind() == ErrorKind::UnknownArgument && error.to_string().contains("unexpected argument '--ci' found") {
                 clap::Error::raw(ErrorKind::UnknownArgument, "`--ci` was removed; use `--remote` instead")
                     .with_cmd(&mut Cli::command())
                     .exit();
+            } else {
+                error.exit();
             }
-            error.exit();
         }
     };
     // An extractor process stays small: no async runtime, no signal handling;

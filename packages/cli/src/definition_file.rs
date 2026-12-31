@@ -16,8 +16,12 @@ fn digest(bytes: &[u8]) -> String {
     format!("sha256:{:x}", Sha256::digest(bytes))
 }
 
-/// The working tree file that defines `id`: its folder's `projection.json`.
+/// The working tree file that defines `id`: its folder's `projection.json`. A file in the flat layout that defines it
+/// is an error that says how to move it.
 fn find(root: &Path, id: &str) -> Result<PathBuf> {
+    if let Some(error) = crate::layout::flat_file_in_the_way(root, id) {
+        bail!("{error}");
+    }
     for directory in crate::project::directories() {
         for (path, layout) in crate::layout::definition_files_on_disk(root, &directory) {
             if layout != crate::layout::Layout::Folder {
@@ -99,6 +103,21 @@ pub fn is_conflict(error: &anyhow::Error) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn saving_to_a_flat_definition_says_how_to_move_it() {
+        let root = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(root.path().join(".github/projections")).unwrap();
+        std::fs::write(
+            root.path().join(".github/projections/map.json"),
+            r#"{"id": "map", "extractor": "repository-map", "renderer": "graph"}"#,
+        )
+        .unwrap();
+        let error = save(root.path(), "map", &json!({"renderer": "dag"}), None, true)
+            .unwrap_err()
+            .to_string();
+        assert!(error.contains("run `projections migrate`"), "{error}");
+    }
 
     #[test]
     fn saving_a_part_keeps_the_other_fields_in_order() {

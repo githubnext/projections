@@ -58,11 +58,7 @@ pub fn run_machine_program(cx: &Context, package: &str) -> Result<Value> {
     // The program runs only `git`, to read a commit from Git objects: its PATH is the directory of the machine's, found
     // as its Go is, so a `git` the repository holds never runs.
     let git = resolve(GIT, environment.get("PATH").map(String::as_str), &repositories(cx)).ok();
-    let path = git
-        .as_deref()
-        .and_then(Path::parent)
-        .map(|directory| directory.to_string_lossy().into_owned());
-    environment.insert("PATH".into(), path.unwrap_or_default());
+    environment.insert("PATH".into(), program_path(git.as_deref()));
     let listing = scratch.0.join(LISTING);
     std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
@@ -238,6 +234,16 @@ fn program_failure(extractor: &str, error: anyhow::Error) -> anyhow::Error {
     )
 }
 
+/// The search path the program runs with: the directory of the machine's `git`, or, without one, a search path that
+/// searches nothing ([`projections_extractor_sdk::programs::NO_SEARCH_PATH`]), never an empty one, which Unix reads as
+/// the directory the program runs in.
+fn program_path(git: Option<&Path>) -> String {
+    git.and_then(Path::parent).map_or_else(
+        || projections_extractor_sdk::programs::NO_SEARCH_PATH.to_owned(),
+        |directory| directory.to_string_lossy().into_owned(),
+    )
+}
+
 /// The first file named `program` on `path` outside `repository`, as an absolute path. One
 /// inside, or linking into one, is passed over, so a `go` the repository holds never runs. As `python-support` resolves
 /// the machine's Python.
@@ -335,6 +341,13 @@ mod tests {
         assert_eq!(working_trees(&common), [scratch.0.join("main"), linked]);
         // A bare repository has no main working tree.
         assert_eq!(working_trees(&scratch.0.join("bare.git")), Vec::<PathBuf>::new());
+    }
+
+    #[test]
+    fn without_git_the_program_searches_nothing() {
+        assert_eq!(super::program_path(None), projections_extractor_sdk::programs::NO_SEARCH_PATH);
+        let git = Path::new("/usr/bin").join("git");
+        assert_eq!(super::program_path(Some(&git)), Path::new("/usr/bin").to_string_lossy());
     }
 
     #[test]

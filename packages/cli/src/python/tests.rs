@@ -812,6 +812,12 @@ fn a_probe_checks_a_path_written_with_a_tilde_or_a_scheme() {
     assert!(!receives(checkout.path(), &format!("file://{inside}"), None));
     let outside = elsewhere.path().join("venv").to_string_lossy().into_owned();
     assert!(receives(checkout.path(), &format!("path:{outside}"), None));
+    // A relative path resolves in the probe's fresh directory, unless it climbs out of it, perhaps into the checkout.
+    assert!(receives(checkout.path(), "3.12", None));
+    assert!(receives(checkout.path(), "venv/bin", None));
+    let name = checkout.path().file_name().unwrap().to_string_lossy();
+    assert!(!receives(checkout.path(), &format!("../{name}/.venv"), None));
+    assert!(!receives(checkout.path(), "venv/../..", None));
 }
 
 /// On Windows, the `path:C:\…` and `file:///C:/…` forms are checked, and a path from the top of whichever drive it's

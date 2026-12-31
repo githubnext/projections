@@ -124,11 +124,13 @@ fn outside(value: &str, root: &Path, home: Option<&str>, windows: bool) -> bool 
 
 /// What one element of a value names, for [`outside`].
 enum Element {
-    /// A relative path, which resolves in the probe's fresh directory.
+    /// A relative path that stays in the probe's fresh directory, which it resolves in (or a value that isn't a path,
+    /// such as `PYENV_VERSION`'s `3.12`).
     Relative,
     /// A path from the top of a file system, to check.
     Path(PathBuf),
-    /// One whose location can't be told: a `~` with no `HOME`, another user's `~user`, a `file:` URL naming a host; on
+    /// One whose location can't be told: a relative path that leaves the probe's directory (`../x`), which may lead into
+    /// the checkout, a `~` with no `HOME`, another user's `~user`, a `file:` URL naming a host; on
     /// Windows, any `~`, a path from the top of whichever drive it's read on (`\x`), or one relative to another drive's
     /// working directory (`C:x`).
     Unresolvable,
@@ -159,7 +161,11 @@ fn element(text: &str, home: Option<&str>, windows: bool) -> Element {
     let path = Path::new(text.as_ref());
     if path.is_absolute() {
         Element::Path(path.to_path_buf())
-    } else if path.has_root() || matches!(path.components().next(), Some(std::path::Component::Prefix(_))) {
+    } else if path.has_root()
+        || path
+            .components()
+            .any(|component| matches!(component, std::path::Component::Prefix(_) | std::path::Component::ParentDir))
+    {
         Element::Unresolvable
     } else {
         Element::Relative

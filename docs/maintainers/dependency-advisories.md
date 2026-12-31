@@ -25,15 +25,22 @@ package, the OSV check compares what each dependant resolves, by the name it
 asks for. A dependant version that was locked before and now resolves a version
 it didn't is a move. A new version of a dependant (an upgrade) counts only when
 no version of it resolved that version before, so an upgrade's unchanged
-dependencies and npm's hoisting and duplication aren't changes. Lockfiles don't
-say which copy is which, so the check compares sets, not copies, and misses two
-moves: a copy moving to the version another copy of the same dependant version
-already resolves, and an upgraded dependant moving to the version another of its
-versions already resolves. It can also report an unchanged dependency when a
-dependant moves to a version another copy already had. Dependency review still
-reads those changes, and the scheduled scan finds any advisory they bring in. A
-pin under a Python environment marker is compared under that marker, as a NuGet
-package is under its target framework.
+dependencies and npm's hoisting and duplication aren't changes. A Python pin is
+compared under its environment marker (a uv.lock version under its resolution
+markers), as a NuGet package is under its target framework.
+
+### Known misses
+
+Lockfiles don't say which copy of a package is which, so the OSV check compares
+sets, not copies. These are accepted limits: dependency review still reads the
+change, and the scheduled scan finds any advisory it brings in by the next day.
+
+- A copy of a dependant moving to the version another copy of the same dependant
+  version already resolves isn't reported.
+- An upgraded dependant moving to the version another of its versions already
+  resolves isn't reported.
+- A dependant moving to a version another copy already had can report its
+  unchanged dependencies too.
 
 An advisory in a dependency the pull request leaves alone never fails it, even
 when it edits the same manifest or lockfile.

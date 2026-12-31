@@ -189,6 +189,21 @@ test('a check compares each lockfile with itself, and names as their ecosystem d
     'requests@2.32.3',
     'requests@2.32.4',
   ])
+  // A marker's quotes and spacing aren't a change.
+  assert.deepEqual(names(changedPackages(locked(markers('< "3.12"', '>= "3.12"')), locked(markers("<'3.12'", ">=  '3.12'")))), [])
+  // Nor in a uv.lock, where swapping two versions' resolution markers moves each environment.
+  const uv = (older, newer) => ({
+    'uv.lock': ['2.32.3', '2.32.4']
+      .map(
+        (version, index) =>
+          `[[package]]\nname = "requests"\nversion = "${version}"\nsource = { registry = "https://pypi.org/simple" }\nresolution-markers = [\n    "python_full_version ${[older, newer][index]}",\n]\n`,
+      )
+      .join('\n'),
+  })
+  assert.deepEqual(names(changedPackages(locked(uv("< '3.12'", ">= '3.12'")), locked(uv(">= '3.12'", "< '3.12'")))), [
+    'requests@2.32.3',
+    'requests@2.32.4',
+  ])
   // Within one file too: net9.0 moves to the version net8.0 already locks, and a's ws to the version hoisted for the root.
   const frameworks = net9 =>
     JSON.stringify({dependencies: {'net8.0': {X: {type: 'Direct', resolved: '1.0.0'}}, 'net9.0': {X: {type: 'Direct', resolved: net9}}}})

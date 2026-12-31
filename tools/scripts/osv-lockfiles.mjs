@@ -155,6 +155,14 @@ export function goPackages(text) {
   return found
 }
 
+/** An environment marker as compared: whitespace outside its quoted values dropped, every value in single quotes. */
+export function canonicalMarker(marker) {
+  return marker
+    .split(/('[^']*'|"[^"]*")/u)
+    .map((part, index) => (index % 2 === 1 ? `'${part.slice(1, -1)}'` : part.replaceAll(/\s+/gu, '')))
+    .join('')
+}
+
 /**
  * PyPI packages a requirements file pins exactly (`name==version`), each under its environment marker (`at`); a range
  * names no one version to check.
@@ -169,7 +177,7 @@ export function requirementsPackages(text) {
       .trim()
     const pin = /^([A-Za-z0-9][\w.-]*)(?:\[[^\]]*\])?\s*===?\s*([^\s,;]+)\s*(?:;(.*))?$/u.exec(line)
     // A pin under an environment marker is its own place (`at`), as a NuGet target framework is.
-    const marker = pin?.[3]?.replaceAll(/\s+/gu, '')
+    const marker = pin?.[3]?.trim() ? canonicalMarker(pin[3]) : undefined
     if (pin) found.push({ecosystem: 'PyPI', name: pin[1], version: pin[2], ...(marker ? {at: marker} : {})})
   }
   return found
@@ -183,7 +191,15 @@ export function pythonLockPackages(text) {
     const field = name => new RegExp(`^${name} = "([^"]*)"$`, 'm').exec(block)?.[1]
     const uvSource = /^source = \{ ?(\w+)/mu.exec(block)?.[1]
     const fromIndex = uvSource ? uvSource === 'registry' : !/^\[package\.source\]$/mu.test(block)
-    if (fromIndex && field('name') && field('version')) found.push({ecosystem: 'PyPI', name: field('name'), version: field('version')})
+    // uv locks a version per environment when they differ: its `resolution-markers` are its place (`at`).
+    const markers = /^resolution-markers = \[(?<items>[^\]]*)\]/mu.exec(block)?.groups?.items ?? ''
+    const at = [...markers.matchAll(/"([^"]*)"/gu)]
+      .map(([, marker]) => canonicalMarker(marker))
+      .toSorted()
+      .join(' || ')
+    if (fromIndex && field('name') && field('version')) {
+      found.push({ecosystem: 'PyPI', name: field('name'), version: field('version'), ...(at ? {at} : {})})
+    }
   }
   return found
 }

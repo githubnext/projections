@@ -194,8 +194,9 @@ fn a_script_that_changes_nothing_draws_what_its_built_in_draws() {
     .unwrap();
     fs::create_dir_all(root.join("Web")).unwrap();
     fs::write(root.join("Web/Web.csproj"), "<Project />").unwrap();
+    fs::create_dir_all(root.join("scripts")).unwrap();
     fs::write(
-        root.join(".projections/extract.star"),
+        root.join("scripts/extract.star"),
         "load(\"@projections/nuget\", \"nuget\")\n\ndef pipeline(options, inputs):\n    return nuget.defaults(options)\n",
     )
     .unwrap();
@@ -204,12 +205,13 @@ fn a_script_that_changes_nothing_draws_what_its_built_in_draws() {
         ("plain", json!("nuget-dependencies")),
         (
             "scripted",
-            json!({"builtin": "nuget-dependencies", "script": ".projections/extract.star"}),
+            json!({"builtin": "nuget-dependencies", "script": "scripts/extract.star"}),
         ),
     ] {
         let definition = json!({"id": id, "extractor": extractor, "renderer": "dependencies", "inputs": inputs});
+        fs::create_dir_all(root.join(format!(".projections/{id}"))).unwrap();
         fs::write(
-            root.join(format!(".projections/{id}.json")),
+            root.join(format!(".projections/{id}/projection.json")),
             serde_json::to_vec(&definition).unwrap(),
         )
         .unwrap();

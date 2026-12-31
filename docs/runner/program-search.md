@@ -28,13 +28,18 @@ found, the failure says so, and that relative directories were skipped when
 interpreter is found the same way; `doctor` asks it, and `go` and `dotnet`, its
 version from a fresh directory of its own in the temporary directory, with a
 `PATH` without relative directories or the repository's, and never runs a batch
-file. For a command that runs under `--trust`, `doctor` reports the program that
-run would find, the repository's own included, but starts only one outside the
-repository: an interpreter in an activated `.venv` counts as found, unverified.
-A batch file runs through Rust's spawning, which escapes each argument for
-`cmd.exe`, with `NoDefaultCurrentDirectoryInExePath` set and relative
-directories (and without trust, the repository's) left off its `PATH`. An
-explicit path like `.venv/bin/python` runs as written, and commands inside a
+file. When no directory is left, a probe, or a program a bridge starts for a
+built-in, gets `/dev/null` as its `PATH` on Unix (empty on Windows, which then
+searches nothing), never an empty `PATH`, which Unix reads as the directory it
+runs in. `doctor` decides whether a name is a path or is found on `PATH` as the
+extraction does: by the platform's separators, and on Windows a drive or a
+stream. For a command that runs under `--trust`, `doctor` reports the program
+that run would find, the repository's own included, but starts only one outside
+the repository: an interpreter in an activated `.venv` counts as found,
+unverified. A batch file runs through Rust's spawning, which escapes each
+argument for `cmd.exe`, with `NoDefaultCurrentDirectoryInExePath` set and
+relative directories (and without trust, the repository's) left off its `PATH`.
+An explicit path like `.venv/bin/python` runs as written, and commands inside a
 container (`--isolation container`) always run as written.
 
 An extractor on the Rust SDK finds the Git it reads the revision with by the

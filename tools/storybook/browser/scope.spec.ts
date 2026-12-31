@@ -150,7 +150,7 @@ test('under reduced motion the schema jumps to its new layout', async ({page, th
 
 /**
  * A horizontal line an element paints: a border, an inset shadow's top or bottom edge, an inset outline's, or the strip
- * an outer shadow without blur shows above or below the element (a change run's edges, drawn over its neighbours' lines).
+ * an outer shadow without blur shows above or below the element (a change run's edges, drawn over its neighbors' lines).
  */
 interface Line {
   y: number

@@ -72,6 +72,8 @@ pub struct Context {
     environment: BTreeMap<String, String>,
     /// The revision's files in the scope, repository-relative.
     repository_files: OnceLock<Vec<String>>,
+    /// Whether they were given ([`Context::with_files`]) rather than listed by this context.
+    files_given: bool,
     /// Those in the project, project-relative.
     files: OnceLock<Vec<String>>,
     tools: Box<Tools>,
@@ -193,6 +195,7 @@ impl Context {
             listing,
             environment: std::env::vars().collect(),
             repository_files: OnceLock::new(),
+            files_given: false,
             files: OnceLock::new(),
             tools: Box::new(move |invocation| crate::process::run_invocation(invocation, &lookup)),
             helpers: Box::new(|| Ok(None)),
@@ -266,9 +269,18 @@ impl Context {
 
     /// Uses `files` (repository-relative) as the revision's files instead of
     /// walking the root.
-    pub fn with_files(self, files: Vec<String>) -> Self {
-        let _ = self.repository_files.set(files);
+    pub fn with_files(mut self, files: Vec<String>) -> Self {
+        // In place of any listing already made, and of the project's files derived from it.
+        self.repository_files = OnceLock::from(files);
+        self.files = OnceLock::new();
+        self.files_given = true;
         self
+    }
+
+    /// Whether the revision's files were given ([`Context::with_files`]) rather than listed by this context: a bridge
+    /// that hands the request to a program of its own passes a given list on, so the program reads the same files.
+    pub fn files_given(&self) -> bool {
+        self.files_given
     }
 
     /// The name of the extractor this process runs.

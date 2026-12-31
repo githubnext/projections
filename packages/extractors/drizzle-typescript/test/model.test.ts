@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {model} from '../src/model.ts'
 import {postgresIdentifier} from '../src/names.ts'
+import {supportedNode} from '../src/node.ts'
 import {columnType, unqualified} from '../src/sql.ts'
 
 test('type arguments normalize across versions without changing enum values', () => {
@@ -46,4 +47,9 @@ test('PostgreSQL identifiers keep 63 bytes without splitting a character', () =>
   assert.equal(postgresIdentifier('a'.repeat(70)), 'a'.repeat(63))
   assert.equal(postgresIdentifier('é'.repeat(40)), 'é'.repeat(31))
   assert.equal(postgresIdentifier('books'), 'books')
+})
+
+test('the reader runs on the Node.js releases Drizzle Kit names: 20.19, 22.12 and newer', () => {
+  for (const version of ['20.19.0', '20.20.1', '22.12.0', '23.0.0', '24.1.0', '26.15.1']) assert.ok(supportedNode(version), version)
+  for (const version of ['18.20.0', '20.18.3', '21.7.3', '22.11.0']) assert.ok(!supportedNode(version), version)
 })

@@ -193,7 +193,12 @@ example with tests.
   repository (`programs::repository_directories`), with those of the programs
   that program runs by name, such as its SDK's `git`, first, and fails when
   another file of such a name would run first; `programs::child_path` is the
-  same rule for an environment and the directories you exclude.
+  same rule for an environment and the directories you exclude. When no
+  directory is left, the search path is `programs::NO_SEARCH_PATH` (`/dev/null`
+  on Unix, empty on Windows), never an empty one, which Unix reads as the
+  working directory; `programs::or_no_search_path` gives it for a search path
+  you build. `programs::runs_as_written` says whether a name runs as a path
+  rather than being found on `PATH`.
 - With the `testing` feature, `testing::context` and `testing::trusted` build a
   context for a directory without a runner, `testing::git_objects` a request
   that reads a commit from Git objects, `testing::skip_without` skips a test

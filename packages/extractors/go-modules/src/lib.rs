@@ -31,6 +31,8 @@ mod failure;
 mod gomod;
 mod options;
 mod pipeline;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use gomod::{GoMod, Replace, Require, parse};
 pub use options::{Options, options};

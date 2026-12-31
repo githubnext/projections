@@ -36,6 +36,7 @@ paths:
   - docs/guides/starlark-scripts.md
 links:
   - .decisions/0117-conventions-are-code.md
+  - .decisions/0120-every-built-in-can-be-customized.md
   - docs/guides/starlark-scripts.md
   - docs/design/proposals/embedded-transform-language.md
 ---
@@ -86,6 +87,10 @@ that loads another extractor's module fails, naming both.
   same way on every machine.
 - The feature stays experimental, and only built-ins for formats with no
   language of their own offer it ([0117](0117-conventions-are-code.md)).
+- Scope note: built-ins that read the repository itself or a tool's output, not
+  only formats, now offer scripts too
+  ([0120](0120-every-built-in-can-be-customized.md)). How a definition names its
+  script and built-in, and how a script runs, are unchanged.
 
 ## Rejected alternatives
 

@@ -158,3 +158,31 @@ test("a list isolates its data, says its words as words, and keeps another langu
     thai,
   )
 })
+
+test('code markup and a list of code are code pieces, each isolated as data, and Markdown says them as code spans', () => {
+  const path = '{#code}{$from}{/code} reaches {$path :kit:list item=code separator=| → |}'
+  const args = {from: 'u`i', path: ['ui', 'api', 'db']}
+  assert.deepEqual(formatMessageParts(path, 'en', args), [
+    {type: 'code', value: '\u2068u`i\u2069'},
+    {type: 'text', value: ' reaches '},
+    {type: 'code', value: '\u2068ui\u2069'},
+    {type: 'text', value: ' → '},
+    {type: 'code', value: '\u2068api\u2069'},
+    {type: 'text', value: ' → '},
+    {type: 'code', value: '\u2068db\u2069'},
+  ])
+  assert.equal(formatMessage(path, 'en', args, {isolate: false, code: 'prose'}), '`u\\`i` reaches `ui` → `api` → `db`')
+  // As text, code is its text, as before; a separator joins with its literal, never the language's words.
+  assert.equal(formatMessage(path, 'en', args, {isolate: false}), 'u`i reaches ui → api → db')
+  assert.equal(
+    formatMessage('{$names :kit:list item=code serial=false}', 'en', {names: ['a', 'b', 'c']}, {code: 'prose'}),
+    '`\u2068a\u2069`, `\u2068b\u2069` and `\u2068c\u2069`',
+  )
+  // An element among a list of code is itself.
+  const code = {element: 'code'}
+  assert.deepEqual(formatMessageParts('{$names :kit:list item=code}', 'en', {names: ['a', code]}, {isolate: false}), [
+    {type: 'code', value: 'a'},
+    {type: 'text', value: ' and '},
+    {type: 'value', value: code},
+  ])
+})

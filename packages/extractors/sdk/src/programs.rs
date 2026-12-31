@@ -12,7 +12,10 @@ mod child_path;
 mod repository;
 mod worktrees;
 
-pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, UNSAFE_PATH, child_path, confine};
+pub use child_path::{
+    ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, NO_SEARCH_PATH, UNSAFE_PATH, child_path, confine,
+    or_no_search_path,
+};
 pub use repository::{repository_directories, repository_directories_from};
 pub use worktrees::checkouts;
 
@@ -20,6 +23,14 @@ pub use worktrees::checkouts;
 /// `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
 pub fn has_directory(program: &str) -> bool {
     program.chars().any(std::path::is_separator)
+}
+
+/// Whether `program` runs as written rather than being found on a search path: a path with a directory
+/// ([`has_directory`]), or on `windows` one with a drive or a stream (`C:tool`, `tool.exe::$DATA`), which Windows reads
+/// as a path. The runner, the SDK's tool runner and `projections doctor` all ask this, so they agree on which names
+/// they look for.
+pub fn runs_as_written(program: &str, windows: bool) -> bool {
+    has_directory(program) || (windows && program.contains(':'))
 }
 
 /// The extensions a bare name is found with on Windows, in the order they're tried: `PATHEXT`'s usual order, pinned so

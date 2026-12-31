@@ -28,7 +28,7 @@ first.
 | `dotnet-support/` | The shared .NET helper and build orchestration for `dotnet-public-api`, `dotnet-di` and `efcore-schema`, and what runs `aspire-app-model`'s program ([.NET support](dotnet-support/README.md)) |
 | `typescript-support/` | Builds the self-contained Node helper for `typescript-public-api`, `effect-di`, `nestjs-di` and `nestjs-routes`, and the Rust code that runs it ([TypeScript support](typescript-support/README.md)) |
 | `go-support/` | The toolchain runner for the Go extractors, whose programs are in the Go SDK ([Go support](go-support/README.md)) |
-| `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s), and the reader for declarative Ruby and ActiveSupport's inflections that `rails-routes` uses ([Ruby support](ruby-support/README.md)) |
+| `ruby-support/` | The runner of the Ruby built-ins' programs (`rails-schema`'s and `rails-routes`'), and ActiveSupport's inflections, which the Laravel built-ins' support uses ([Ruby support](ruby-support/README.md)) |
 | `elixir-support/` | Interim: the bridge that runs the Elixir built-ins' programs ([Elixir support](elixir-support/README.md)) |
 | `swift-support/` | The Swift lexer, package manifest readers and `Package.resolved` shared by the Swift extractors ([Swift support](swift-support/README.md)) |
 
@@ -122,7 +122,7 @@ verifies it on every use (see
 | `helpers/python-sdk` | `packages/cli/python/projections`, the Python SDK's module, which the Python built-ins' programs import |
 | `helpers/python-extractors` | `sdk-python`'s programs (`cmd`) and its libraries' packages (`django/projections_django`, `django-schema`'s with its helper and `django-migrations`', and `python/projections_python`, with the `python-public-api` helper, which uses only Python's standard library), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/ruby-sdk` | `sdk-ruby/lib`, the Ruby SDK's library, which the Ruby built-ins' programs require |
-| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s, which uses only Ruby's standard library and Prism), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
+| `helpers/ruby-extractors` | `sdk-ruby`'s programs (`cmd`) and its libraries' `lib` (`rails/lib`, `rails-schema`'s and `rails-routes`', which use only Ruby's standard library and Prism), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/elixir-extractors` | `sdk-elixir`'s sources the Elixir built-ins' programs run with, which the machine's Elixir compiles in memory: the SDK's (`lib`), the programs (`cmd`) and the libraries' (`elixir/lib`, the reader of Elixir source, and `ecto/lib` and `phoenix/lib`, the built-ins'), until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/php-extractors` | `sdk-php`'s `autoload.php` and `src`, the PHP SDK, its programs (`cmd`) and its libraries' (`php-api`, `php-public-api`'s, and `laravel`, `laravel-schema`'s and `laravel-routes`', each with its `autoload.php`), which use only PHP's built-in extensions, until they publish ([0102](../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)) |
 | `helpers/java-programs` | The Java built-ins' programs, first-party code only, built by `sdk-java/scripts/publish.mjs`: `projections-spring-di.jar` (the Java SDK, `projections-spring`, whose resources hold the helper's source, and the entry), run with the project's own JDK, and `projections-jpa-schema.jar` (the Java SDK, `jpa` and the entry), run with the machine's Java |
@@ -142,10 +142,11 @@ ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`,
 Elixir 1.16 or newer for `ecto-schema` and `phoenix-routes`, Go 1.24 or newer
 for `go-orm-schema`, PHP 8.3 or newer for `php-public-api`, `laravel-schema` and
 `laravel-routes`, a JDK 17 or newer for `jpa-schema`, and Node.js for
-`prisma-schema` (Node.js 20 or newer for `nestjs-routes`). Projections assumes
-the runtime is already there, on CI machines and dev boxes, and never installs
-it. A moved built-in that still only reads files still needs no `--trust`. It's
-a deliberate trade: a team customizes the extractor in the language it already
+`prisma-schema` (Node.js 20 or newer for `nestjs-routes`, and 20.19 or newer, or
+22.12 or newer on Node.js 22, for `drizzle-schema`). Projections assumes the
+runtime is already there, on CI machines and dev boxes, and never installs it. A
+moved built-in that still only reads files still needs no `--trust`. It's a
+deliberate trade: a team customizes the extractor in the language it already
 writes
 ([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 The table below says what each needs in this release.
@@ -179,7 +180,7 @@ The table below says what each needs in this release.
 | `phoenix-routes` | Elixir 1.16 or newer on Erlang/OTP 25 or newer, on `PATH` outside the repository, unless the revision has no router to discover. It reads the router as text, never compiling the application, so it needs no `--trust`, Mix or dependencies ([Phoenix routes](phoenix-routes/README.md)). It used to need nothing ([0092][0092]) |
 | `nestjs-routes` | Node.js 20+: it reads the controllers' TypeScript source as files, with no TypeScript compiler, `node_modules` or `--trust` ([NestJS routes](nestjs-routes/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
-| `drizzle-schema` | Nothing. It reads committed drizzle-kit snapshots ([Drizzle schema](drizzle-schema/README.md)) |
+| `drizzle-schema` | Node.js 20.19+ or 22.12+, as Drizzle Kit requires, on `PATH` outside the repository, unless there's no Drizzle config or migrations: it reads the committed snapshots as files, with Drizzle Kit's history reading bundled in, and needs no `node_modules`, database or `--trust` ([Drizzle schema](drizzle-schema/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
 | `openrewrite-data-tables` | Nothing: it reads the CSV data tables an OpenRewrite or Moderne run exported, with no JVM and no downloads ([OpenRewrite data tables](openrewrite-data-tables/README.md)) |
 | `scip-file-references` | The project's own SCIP indexer (`scip-typescript`, `rust-analyzer`, `scip-go`, `scip-python`, …) when not reading an existing index ([SCIP](scip-file-references/README.md)) |
@@ -223,10 +224,11 @@ checkout, because materialized revisions omit ignored files such as
 toolchain on `PATH` does. For `typescript-public-api` this includes the types of
 installed dependencies, while workspace packages linked there are read from the
 examined revision; `nestjs-di` loads the application's packages from there too.
-The project's own dependencies (its NuGet packages, Go modules) remain the
-project's. .NET restores follow the repository's NuGet configuration and
-otherwise reuse your NuGet global packages folder; grant a prepared cache
-through `execution.environment` to extract offline.
+Loading a package installed in the repository runs repository code, so these
+three need `--trust`. The project's own dependencies (its NuGet packages, Go
+modules) remain the project's. .NET restores follow the repository's NuGet
+configuration and otherwise reuse your NuGet global packages folder; grant a
+prepared cache through `execution.environment` to extract offline.
 
 Extractors are **not** network or filesystem sandboxed. Built-in and custom
 extractors, the ecosystem tools they run and the repository code those tools

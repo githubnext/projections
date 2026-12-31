@@ -156,6 +156,50 @@ test('an animated snapshot is painted at the progress it asked for, not where a 
   assert.equal(snapshotReadiness(state(0.4999995)), 'painted')
 })
 
+test('a snapshot that waits says for what: its renderer loading, its mode, or the paint it has not acknowledged', async () => {
+  const {snapshotReadiness, snapshotWaiting} = await import('../dist/ui/snapshot/readiness.js')
+  const capabilities = {protocolVersion: 1, comparisonModes: ['animated']}
+  const state = (main, mode = 'animated') => ({
+    projection: {
+      renderer: {title: 'API', url: '/api'},
+      comparing: true,
+      mode,
+      availableModes: ['animated'],
+      progress: 0.5,
+      panes: {main, before: main, after: main},
+    },
+    settings: {colorMode: 'light', frame: 'card', withheld: false, progress: 0.5},
+    comparing: true,
+    requested: 'api',
+    custom: false,
+    notice: undefined,
+    panes: [main],
+  })
+  const pane = (status, rendered, more = {}) => ({
+    status,
+    capabilities,
+    rendered,
+    steps: [],
+    rendererErrors: [],
+    rejected: 0,
+    controls: [],
+    ...more,
+  })
+  const waits = [
+    [state(pane('loading')), 'its renderer is still loading'],
+    [state(pane('ready', undefined, {capabilities: undefined})), "its renderer hasn't said what it can draw yet"],
+    [state(pane('ready', 0.5), 'diff'), "the stage is still in diff mode, which its renderer doesn't offer"],
+    [state(pane('ready')), "its renderer hasn't acknowledged painting progress 0.5; it has acknowledged no paint"],
+    [state(pane('ready', 0.25)), "its renderer hasn't acknowledged painting progress 0.5; it last acknowledged progress 0.25"],
+  ]
+  for (const [waiting, reason] of waits) {
+    assert.equal(snapshotReadiness(waiting), 'waiting', reason)
+    assert.equal(snapshotWaiting(waiting), reason)
+  }
+  assert.equal(snapshotReadiness(state(pane('ready', 0.5))), 'painted')
+  assert.equal(snapshotWaiting(state(pane('ready', 0.5))), undefined)
+})
+
 test('a snapshot waits for a paint at the size its frame has now, not one from before the page grew it', async () => {
   const {snapshotReadiness} = await import('../dist/ui/snapshot/readiness.js')
   const capabilities = {protocolVersion: 1, comparisonModes: ['diff']}

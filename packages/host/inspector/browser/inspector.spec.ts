@@ -40,24 +40,24 @@ const test = base.extend<{app: FixtureApp}>({
     let review: Harness | undefined
     try {
       git('init', '--quiet')
-      await mkdir(join(repo, '.projections'))
+      for (const id of ['architecture', 'slow', 'files', 'broken']) await mkdir(join(repo, '.projections', id), {recursive: true})
       const definition = {
         id: 'architecture',
         title: 'Checkout architecture',
         renderer: 'architecture',
         extractor: {command: [process.execPath, 'collect.mjs']},
       }
-      await writeFile(join(repo, '.projections/architecture.json'), JSON.stringify(definition))
+      await writeFile(join(repo, '.projections/architecture/projection.json'), JSON.stringify(definition))
       await writeFile(
-        join(repo, '.projections/slow.json'),
+        join(repo, '.projections/slow/projection.json'),
         JSON.stringify({...definition, id: 'slow', title: 'Slow extractor', extractor: {command: ['/bin/sh', 'slow.sh']}}),
       )
       await writeFile(
-        join(repo, '.projections/files.json'),
+        join(repo, '.projections/files/projection.json'),
         JSON.stringify({id: 'files', title: 'Repository files', renderer: 'file-packing', extractor: 'repository-map'}),
       )
       await writeFile(
-        join(repo, '.projections/broken.json'),
+        join(repo, '.projections/broken/projection.json'),
         JSON.stringify({...definition, id: 'broken', title: 'Failing extractor', extractor: {command: ['/bin/sh', 'fail.sh']}}),
       )
       // Extractors read the examined revision through request.repository.root.
@@ -382,7 +382,7 @@ test('real local Git extractions of a Before → After pair, in-browser comparis
 test("Definition from applies another revision's definition to both sides, extracted again", async ({page, app}) => {
   test.slow()
   await writeFile(
-    join(app.repo, '.projections/architecture.json'),
+    join(app.repo, '.projections/architecture/projection.json'),
     JSON.stringify({
       id: 'architecture',
       title: 'Draft architecture',
@@ -492,7 +492,7 @@ test('a focused title-bar control keeps focus while the bar fits itself to a new
   // Saving the definition extracts again: the status changes, and with it what the bar holds, so the bar measures its
   // plans again. It never tries the ones that would remount the control in the person's hands.
   await save(
-    join(app.repo, '.projections/architecture.json'),
+    join(app.repo, '.projections/architecture/projection.json'),
     JSON.stringify({id: 'architecture', title: 'Saved', renderer: 'architecture', extractor: {command: [process.execPath, 'collect.mjs']}}),
   )
   await expect(status).toContainText(/ · replayed /u, {timeout: 20_000})
@@ -520,7 +520,7 @@ test('the status line names the pair and why it was last replayed', async ({page
   await expect(status).toHaveAttribute('title', /^HEAD~1 → HEAD · extracted at /u)
   // Saving the projection's code replays both sides, and the line names the change.
   await save(
-    join(app.repo, '.projections/architecture.json'),
+    join(app.repo, '.projections/architecture/projection.json'),
     JSON.stringify({
       id: 'architecture',
       title: 'Saved architecture',
@@ -617,8 +617,9 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
     "if (state.includes('\"legacy\"') && !state.includes('\"worker\"')) { process.stdout.write(JSON.stringify(failure)); process.stderr.write('legacy has no worker\\n'); process.exit(3) }",
     'process.stdout.write(state)',
   ].join('\n')
+  await mkdir(join(app.repo, '.projections/picky'), {recursive: true})
   await writeFile(
-    join(app.repo, '.projections/picky.json'),
+    join(app.repo, '.projections/picky/projection.json'),
     JSON.stringify({
       id: 'picky',
       title: 'Picky extractor',
@@ -650,7 +651,7 @@ test('saving the projection re-extracts both sides; one side failing leaves the 
   await page.keyboard.press(`${mod}+j`)
   // Saving a fixed extractor re-extracts both sides, which then compare.
   await writeFile(
-    join(app.repo, '.projections/picky.json'),
+    join(app.repo, '.projections/picky/projection.json'),
     JSON.stringify({
       id: 'picky',
       title: 'Picky extractor',
@@ -975,9 +976,9 @@ async function hidingHarness(
   const names = ['billing', 'catalog', 'search', 'shipping', 'reviews']
   const volatile = varied ? {volatile: [{kinds: ['service'], path: '/data/latencyMs', tolerance: {relative: 0.2}}]} : {}
   const extraction = (entities: object[]) => ({protocolVersion: 0, schema: 'architecture/v0', ...volatile, entities, relationships: []})
-  await mkdir(join(directory, '.projections'))
+  await mkdir(join(directory, '.projections/architecture'), {recursive: true})
   await writeFile(
-    join(directory, '.projections/architecture.json'),
+    join(directory, '.projections/architecture/projection.json'),
     JSON.stringify({
       id: 'architecture',
       title: 'Shop architecture',

@@ -297,12 +297,6 @@ fn definition_change(root: &Path, directory: &str, candidates: &[Value], id: &st
         current(root, &path)?.is_none(),
         "{path} already exists; adopting never replaces a file"
     );
-    let flat = crate::layout::flat_definition(directory, id);
-    ensure!(
-        crate::layout::classify(&format!("{id}.json")).is_none() || current(root, &flat)?.is_none(),
-        "{flat} already defines {id}, in the deprecated flat layout; adopting never replaces a file (run `{}` to move it to {path})",
-        crate::layout::MIGRATE
-    );
     Ok(Change {
         path,
         before: None,

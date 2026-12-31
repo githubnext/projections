@@ -16,11 +16,13 @@ fn digest(bytes: &[u8]) -> String {
     format!("sha256:{:x}", Sha256::digest(bytes))
 }
 
-/// The working tree file that defines `id`: its folder's `projection.json`,
-/// else a file in the deprecated flat layout.
+/// The working tree file that defines `id`: its folder's `projection.json`.
 fn find(root: &Path, id: &str) -> Result<PathBuf> {
     for directory in crate::project::directories() {
-        for (path, _) in crate::layout::definition_files_on_disk(root, &directory) {
+        for (path, layout) in crate::layout::definition_files_on_disk(root, &directory) {
+            if layout != crate::layout::Layout::Folder {
+                continue;
+            }
             let Ok(bytes) = read_regular(&path, 1024 * 1024) else {
                 continue;
             };
@@ -102,9 +104,9 @@ mod tests {
     fn saving_a_part_keeps_the_other_fields_in_order() {
         let root = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(root.path().join(".github/projections")).unwrap();
-        let file = root.path().join(".github/projections/map.json");
+        let file = root.path().join(".github/projections/map/projection.json");
         let original = "{\n  \"title\": \"Map\",\n  \"id\": \"map\",\n  \"renderer\": \"graph\",\n  \"extractor\": {\"command\": [\"node\", \"x.mjs\"]}\n}\n";
-        std::fs::write(&file, original).unwrap();
+        crate::test_support::write(&file, original).unwrap();
         let preview = save(root.path(), "map", &json!({"renderer": "dag"}), None, true).unwrap();
         assert_eq!(preview["written"], false);
         assert_eq!(std::fs::read_to_string(&file).unwrap(), original);
@@ -120,14 +122,14 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&file).unwrap(), after);
         // A file indented by four spaces stays so; a minified one is pretty-printed.
         let four = "{\n    \"id\": \"map\",\n    \"renderer\": \"graph\",\n    \"extractor\": {\n        \"command\": [\"node\", \"x.mjs\"]\n    }\n}\n";
-        std::fs::write(&file, four).unwrap();
+        crate::test_support::write(&file, four).unwrap();
         let saved = save(root.path(), "map", &json!({"renderer": "dag"}), None, false).unwrap();
         assert_eq!(saved["written"], true);
         assert_eq!(
             std::fs::read_to_string(&file).unwrap(),
             "{\n    \"id\": \"map\",\n    \"renderer\": \"dag\",\n    \"extractor\": {\n        \"command\": [\n            \"node\",\n            \"x.mjs\"\n        ]\n    }\n}\n"
         );
-        std::fs::write(
+        crate::test_support::write(
             &file,
             r#"{"title":"Map","id":"map","renderer":"graph","extractor":"repository-map"}"#,
         )

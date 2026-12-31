@@ -49,9 +49,7 @@
     "workspaceContains:**/*.rules.test.yaml",
     "workspaceContains:**/*.rules.test.yml",
     "workspaceContains:.github/projections/*/projection.json",
-    "workspaceContains:.projections/*/projection.json",
-    "workspaceContains:.github/projections/*.json",
-    "workspaceContains:.projections/*.json"
+    "workspaceContains:.projections/*/projection.json"
   ],
   "capabilities": {
     "untrustedWorkspaces": {
@@ -514,11 +512,7 @@
       {
         "fileMatch": [
           ".github/projections/*/projection.json",
-          ".projections/*/projection.json",
-          ".github/projections/*.json",
-          ".projections/*.json",
-          "!.github/projections/environment.json",
-          "!.projections/environment.json"
+          ".projections/*/projection.json"
         ],
         "url": "./dist/schemas/definition/v0.json"
       },

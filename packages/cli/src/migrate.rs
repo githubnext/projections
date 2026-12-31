@@ -1,6 +1,6 @@
-//! `projections migrate`: moves each projection in the deprecated flat layout
-//! (`<id>.json`, `<id>.rules.yaml` and the rest side by side in a definition
-//! directory) into its own folder, the layout [`crate::layout`] describes.
+//! `projections migrate`: moves each projection in the flat layout, which is no
+//! longer read (`<id>.json`, `<id>.rules.yaml` and the rest side by side in a
+//! definition directory), into its own folder, the layout [`crate::layout`] describes.
 //! Tracked files move with `git mv`, so their history follows. Paths that
 //! name a moved file are rewritten: in the definitions (relative to the
 //! project), and inside the moved files themselves (relative to them: a
@@ -345,7 +345,7 @@ pub fn plan(root: &Path) -> Result<Plan> {
             }
             if let Some(folder) = folders.get(&id) {
                 problems.push(format!(
-                    "Projection {id} is defined in both layouts, {folder} and the deprecated flat {file}: keep {folder}, and delete {file} or move what it holds into the folder"
+                    "Projection {id} is defined in both layouts, {folder} and the flat {file}: keep {folder}, and delete {file} or move what it holds into the folder"
                 ));
                 continue;
             }

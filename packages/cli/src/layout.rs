@@ -15,14 +15,12 @@
 //! ```
 //!
 //! The flat layout that came before (`<id>.json`, `<id>.rules.yaml` and
-//! `<id>.rules.test.yaml` side by side in the definition directory) is still
-//! read, for one release, with a warning that names `projections migrate`.
-//! A projection defined in both layouts is an error, never a silent choice.
+//! `<id>.rules.test.yaml` side by side in the definition directory) is no
+//! longer read: each `.json` file directly in a definition directory is an
+//! invalid definition that says how `projections migrate` moves it into its
+//! folder, so a definition left behind is never silently ignored.
 
-use std::{
-    path::{Path, PathBuf},
-    sync::atomic::{AtomicBool, Ordering},
-};
+use std::path::{Path, PathBuf};
 
 /// A projection folder's definition file.
 pub const DEFINITION: &str = "projection.json";
@@ -35,7 +33,7 @@ pub const COMPARATOR: &str = "comparator.yaml";
 /// The tests beside [`COMPARATOR`].
 pub const COMPARATOR_TESTS: &str = "comparator.test.yaml";
 /// A projection folder's directory of catalogs, one `<locale>.json` per language
-/// ([`crate::artifact::validate_catalog`]). A flat definition has none.
+/// ([`crate::artifact::validate_catalog`]).
 pub const MESSAGES: &str = "messages";
 /// The command that moves flat projections into their folders.
 pub const MIGRATE: &str = "projections migrate";
@@ -45,7 +43,8 @@ pub const MIGRATE: &str = "projections migrate";
 pub enum Layout {
     /// `<id>/projection.json`: the canonical layout.
     Folder,
-    /// `<name>.json` directly in the definition directory: deprecated.
+    /// `<name>.json` directly in the definition directory: the flat layout, no
+    /// longer read, so always an invalid definition ([`flat_error`]).
     Flat,
 }
 
@@ -147,29 +146,20 @@ pub fn catalog_directory(directory: &str, id: &str) -> String {
     format!("{directory}/{id}/{MESSAGES}")
 }
 
-/// Projection `id`'s definition file in `directory` in the deprecated flat layout.
-pub fn flat_definition(directory: &str, id: &str) -> String {
-    format!("{directory}/{id}.json")
-}
-
-/// Every file that may hold projection `id`'s rules or their tests in
-/// `directory`: its folder's, then the flat layout's.
+/// Every file in its folder in `directory` that may hold projection `id`'s
+/// rules or their tests.
 pub fn rules_candidates(directory: &str, id: &str) -> Vec<String> {
-    let folder = RULES.iter().chain(&RULE_TESTS).map(|name| format!("{directory}/{id}/{name}"));
-    let flat = ["yaml", "yml"]
-        .map(|extension| format!("{directory}/{id}.rules.{extension}"))
-        .into_iter()
-        .chain(["yaml", "yml"].map(|extension| format!("{directory}/{id}.rules.test.{extension}")));
-    folder.chain(flat).collect()
+    RULES
+        .iter()
+        .chain(&RULE_TESTS)
+        .map(|name| format!("{directory}/{id}/{name}"))
+        .collect()
 }
 
-/// Whether `path` is a rules tests file: `rules.test.yaml` in a folder, or a
-/// flat `<id>.rules.test.yaml` (or `.yml`).
+/// Whether `path` is a rules tests file: `rules.test.yaml` (or `.yml`).
 pub fn is_rule_tests(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
-    RULE_TESTS
-        .iter()
-        .any(|tests| name == *tests || name.ends_with(&format!(".{tests}")))
+    RULE_TESTS.contains(&name)
 }
 
 /// The rules file a rules tests file tests: beside it, without `.test`.
@@ -180,8 +170,7 @@ pub fn rules_for_tests(path: &str) -> String {
     }
 }
 
-/// The tests file beside a rules file: `rules.test.yaml` for `rules.yaml`,
-/// `<id>.rules.test.yaml` for `<id>.rules.yaml`.
+/// The tests file beside a rules file: `rules.test.yaml` for `rules.yaml`.
 pub fn tests_for_rules(path: &str) -> String {
     match path.rfind("rules.") {
         Some(at) => format!("{}rules.test.{}", &path[..at], &path[at + "rules.".len()..]),
@@ -210,56 +199,16 @@ pub fn is_listed_comparator(path: &str) -> bool {
         .any(|known| directory == *known || directory.ends_with(&format!("/{known}")))
 }
 
-/// The deprecation warning for a file at `path` in the flat layout, which
-/// `projections migrate` moves to `destination`.
-pub fn flat_warning(path: &str, destination: &str) -> String {
-    format!(
-        "projections: warning: {path} uses the flat projection layout, which is deprecated and will stop being read in a future release: run `{MIGRATE}` to move it to {destination}"
-    )
-}
-
-/// The warning for several files in the flat layout, `first` and `others` more, which `projections migrate` moves
-/// into their projections' folders.
-pub fn flat_summary(first: &str, others: usize) -> String {
-    let files = if others == 1 { "file" } else { "files" };
-    format!(
-        "projections: warning: {first} and {others} other {files} each uses the flat projection layout, which is deprecated and will stop being read in a future release: run `{MIGRATE}` to move them into their projections' folders"
-    )
-}
-
-/// Whether this process has warned of the flat layout.
-static WARNED: AtomicBool = AtomicBool::new(false);
-
-/// Warns on standard error, once per process, of files in the flat layout (`(path, destination)`,
-/// repository-relative) that are in the working tree of the repository at `root`: one line, whichever projections the
-/// command reads and however many revisions it reads them at, since `projections migrate` moves them all. An old
-/// commit's flat files, which nobody can migrate, are no reason to warn.
-pub fn warn_flat(root: &Path, flat: &[(String, String)]) {
-    let present: Vec<&(String, String)> = flat.iter().filter(|(path, _)| root.join(path).is_file()).collect();
-    let Some((path, destination)) = present.first() else {
-        return;
-    };
-    if WARNED.swap(true, Ordering::Relaxed) {
-        return;
+/// Why a definition file at `path` in the flat layout is invalid, and how to move it to `destination`, its
+/// projection's folder's definition: with `projections migrate` or, when that folder already defines the projection,
+/// by hand.
+pub fn flat_error(path: &str, destination: &str, folder_exists: bool) -> String {
+    let unread = format!("{path} is in the flat projection layout, which Projections no longer reads");
+    if folder_exists {
+        format!("{unread}, and {destination} already defines its projection: delete {path}, or move what it holds into that folder")
+    } else {
+        format!("{unread}: run `{MIGRATE}` to move it, with its rules and comparator files, into its projection's folder, as {destination}")
     }
-    match present.len() {
-        1 => eprintln!("{}", flat_warning(path, destination)),
-        count => eprintln!("{}", flat_summary(path, count - 1)),
-    }
-}
-
-/// Where `projections migrate` moves projection `id`'s flat rules or rule
-/// tests file at `path` in `directory`.
-pub fn folder_rules(directory: &str, id: &str, path: &str) -> String {
-    let extension = path.rsplit('.').next().unwrap_or("yaml");
-    let name = if is_rule_tests(path) { "rules.test" } else { "rules" };
-    format!("{directory}/{id}/{name}.{extension}")
-}
-
-/// Whether `path` is a flat rules or rule tests file of projection `id` in `directory`.
-pub fn is_flat_rules(directory: &str, id: &str, path: &str) -> bool {
-    path.strip_prefix(&format!("{directory}/{id}."))
-        .is_some_and(|rest| !rest.contains('/'))
 }
 
 #[cfg(test)]
@@ -301,23 +250,22 @@ mod tests {
     }
 
     #[test]
-    fn rules_and_their_tests_pair_in_both_layouts() {
+    fn rules_and_their_tests_pair_in_a_folder() {
         assert!(is_rule_tests("d/map/rules.test.yaml"));
-        assert!(is_rule_tests("d/map.rules.test.yml"));
+        assert!(is_rule_tests("d/map/rules.test.yml"));
         assert!(!is_rule_tests("d/map/rules.yaml"));
-        assert!(!is_rule_tests("d/map.rules.yaml"));
+        assert!(!is_rule_tests("d/map.rules.test.yaml"));
         assert_eq!(rules_for_tests("d/map/rules.test.yaml"), "d/map/rules.yaml");
-        assert_eq!(rules_for_tests("d/map.rules.test.yml"), "d/map.rules.yml");
-        assert_eq!(tests_for_rules("d/map/rules.yaml"), "d/map/rules.test.yaml");
-        assert_eq!(tests_for_rules("d/map.rules.yml"), "d/map.rules.test.yml");
+        assert_eq!(tests_for_rules("d/map/rules.yml"), "d/map/rules.test.yml");
         assert_eq!(
-            rules_candidates("d", "map")[..2],
-            ["d/map/rules.yaml".to_owned(), "d/map/rules.yml".to_owned()]
+            rules_candidates("d", "map"),
+            [
+                "d/map/rules.yaml",
+                "d/map/rules.yml",
+                "d/map/rules.test.yaml",
+                "d/map/rules.test.yml"
+            ]
         );
-        assert_eq!(folder_rules("d", "map", "d/map.rules.test.yml"), "d/map/rules.test.yml");
-        assert_eq!(folder_rules("d", "map", "d/map.rules.yaml"), "d/map/rules.yaml");
-        assert!(is_flat_rules("d", "map", "d/map.rules.yaml"));
-        assert!(!is_flat_rules("d", "map", "d/map/rules.yaml"));
     }
 
     #[test]
@@ -330,9 +278,13 @@ mod tests {
     }
 
     #[test]
-    fn the_warning_names_the_migrate_command_and_the_new_path() {
-        let warning = flat_warning(".github/projections/map.json", ".github/projections/map/projection.json");
-        assert!(warning.contains("`projections migrate`"), "{warning}");
-        assert!(warning.ends_with(".github/projections/map/projection.json"), "{warning}");
+    fn a_flat_file_says_how_to_move_it_into_its_folder() {
+        let destination = ".github/projections/map/projection.json";
+        let error = flat_error(".github/projections/map.json", destination, false);
+        assert!(error.contains("`projections migrate`"), "{error}");
+        assert!(error.ends_with(destination), "{error}");
+        let error = flat_error(".github/projections/map.json", destination, true);
+        assert!(!error.contains("projections migrate"), "{error}");
+        assert!(error.contains("delete .github/projections/map.json"), "{error}");
     }
 }

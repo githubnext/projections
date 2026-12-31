@@ -398,12 +398,10 @@ Each projection is a folder named for its ID, `.github/projections/<id>/`:
 
 `environment.json` stays directly in `.github/projections/`. The older flat
 layout (`<id>.json`, `<id>.rules.yaml`, `<id>.comparator.yaml` side by side) is
-deprecated: it still loads for one release, with a warning, and the same ID in
-both layouts is an invalid definition. If you find it, run
-`projections migrate --dry-run`, then `projections migrate`: it moves each
+no longer read: each such `.json` file is an invalid definition. If you find it,
+run `projections migrate --dry-run`, then `projections migrate`: it moves each
 projection's files into its folder with `git mv`, rewrites the paths that name
-them, and is safe to rerun (`-C <dir>` for a nested project). Never create a
-flat-layout file.
+them, and is safe to rerun (`-C <dir>` for a nested project).
 
 **Make the files the repository's own.** `projections init` writes them in
 Projections' style (two-space indentation, single quotes), which may not match
@@ -1395,5 +1393,5 @@ definition directory is the environment file, never a definition.
   the package instead and writes its `renderer.json`.
 - `projections validate FILE` checks a saved extraction or comparison.
 - `projections doctor` lists what this checkout is missing, running nothing.
-- `uses the flat projection layout, which is deprecated`: run
+- `is in the flat projection layout, which Projections no longer reads`: run
   `projections migrate` (see the files table above).

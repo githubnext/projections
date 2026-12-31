@@ -55,8 +55,8 @@ rules:
 #[tokio::test]
 async fn an_extraction_carries_its_verification_and_a_rules_failure_is_a_notice() {
     let fixture = Fixture::new(true, false, false).await;
-    let rules = fixture.root.join("repo/.projections/example.rules.yaml");
-    fs::write(&rules, RULES).unwrap();
+    let rules = fixture.root.join("repo/.projections/example/rules.yaml");
+    crate::support::write(&rules, RULES).unwrap();
     let job = fixture.job(json!({"projectionId":"example","before":"working-tree"})).await;
     let result = fixture.finished(job["id"].as_str().unwrap()).await;
     assert_eq!(result["status"], "completed", "{result}");
@@ -75,8 +75,8 @@ async fn an_extraction_carries_its_verification_and_a_rules_failure_is_a_notice(
     assert!(result.get("verification").is_none(), "{result}");
 
     // Another projection's extractor made the extraction for `target`: target's rules judge it.
-    fs::write(
-        fixture.root.join("repo/.projections/target.rules.yaml"),
+    crate::support::write(
+        fixture.root.join("repo/.projections/target/rules.yaml"),
         RULES.replace("not-the-fixture", "target-rule"),
     )
     .unwrap();
@@ -89,7 +89,7 @@ async fn an_extraction_carries_its_verification_and_a_rules_failure_is_a_notice(
 
     // Rules that can't be enforced never keep the extraction from being shown:
     // diagnostics say why, apart from the job's notices.
-    fs::write(&rules, "format: projections.rules\nversion: 0\nrules: [{id: broken}]\n").unwrap();
+    crate::support::write(&rules, "format: projections.rules\nversion: 0\nrules: [{id: broken}]\n").unwrap();
     let job = fixture.job(json!({"projectionId":"example","before":"working-tree"})).await;
     let result = fixture.finished(job["id"].as_str().unwrap()).await;
     assert_eq!(result["status"], "completed", "{result}");

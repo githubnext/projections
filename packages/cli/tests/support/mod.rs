@@ -9,6 +9,15 @@ use std::process::Command;
 
 use projections_cli::runtime::{ExecutionPolicy, Runner};
 
+/// Writes `contents` to `path`, creating the directories it's in first, as a projection's folder
+/// (`.projections/<id>/projection.json`) needs.
+pub fn write(path: impl AsRef<std::path::Path>, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
+    if let Some(parent) = path.as_ref().parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, contents)
+}
+
 /// The per-user cache the tests use.
 pub fn cache() -> PathBuf {
     PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("projections-cache")

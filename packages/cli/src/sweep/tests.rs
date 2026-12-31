@@ -167,13 +167,13 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
     let root = directory.path();
     let git = repository(root);
     std::fs::create_dir_all(root.join(".github/projections")).unwrap();
-    std::fs::write(
-        root.join(".github/projections/map.json"),
+    crate::test_support::write(
+        root.join(".github/projections/map/projection.json"),
         r#"{"id": "map", "extractor": "repository-map", "renderer": "file-packing"}"#,
     )
     .unwrap();
-    std::fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::test_support::write(
+        root.join(".github/projections/broken/projection.json"),
         r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
     )
     .unwrap();
@@ -202,11 +202,17 @@ fn an_invalid_definition_is_swept_and_fails_with_its_error() {
     let broken = rows.iter().find(|row| row["projection"] == "broken").unwrap();
     assert_eq!(broken["status"], "failed", "{broken}");
     assert!(
-        broken["error"].as_str().unwrap().contains(".github/projections/broken.json:1:"),
+        broken["error"]
+            .as_str()
+            .unwrap()
+            .contains(".github/projections/broken/projection.json:1:"),
         "{broken}"
     );
     let text = super::text(&[], &rows, &[], None);
-    assert!(text.contains("  broken: failed. .github/projections/broken.json:1:"), "{text}");
+    assert!(
+        text.contains("  broken: failed. .github/projections/broken/projection.json:1:"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -1772,8 +1778,8 @@ fn a_reused_change_between_failures_breaks_their_run() {
          if grep -q ok \"$root/file.txt\"; then printf '%s' '{extraction}'; else echo 'error: no API here' >&2; exit 1; fi"
     );
     std::fs::create_dir_all(root.join(".projections")).unwrap();
-    std::fs::write(
-        root.join(".projections/a.json"),
+    crate::test_support::write(
+        root.join(".projections/a/projection.json"),
         json!({"id": "a", "title": "A", "renderer": "graph", "execution": {"determinism": "pure"},
             "extractor": {"command": ["/bin/sh", "-c", script]}})
         .to_string(),
@@ -1859,8 +1865,8 @@ fn broken_comparator_sweep(contents: &[&str]) -> (Vec<serde_json::Value>, super:
     let script = format!("cat >/dev/null; echo x >> '{}'; printf '%s' '{extraction}'", log.display());
     std::fs::create_dir_all(root.join(".projections")).unwrap();
     std::fs::write(root.join(".projections/broken.comparator.yaml"), "rules: [").unwrap();
-    std::fs::write(
-        root.join(".projections/a.json"),
+    crate::test_support::write(
+        root.join(".projections/a/projection.json"),
         json!({"id": "a", "title": "A", "renderer": "graph", "comparator": ".projections/broken.comparator.yaml",
             "extractor": {"command": ["/bin/sh", "-c", script]}})
         .to_string(),
@@ -1997,8 +2003,8 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
             r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
         let script = format!("echo run >> '{}'; printf '%s' '{extraction}'", log(id).display());
         std::fs::create_dir_all(root.join(".projections")).unwrap();
-        std::fs::write(
-            root.join(format!(".projections/{id}.json")),
+        crate::test_support::write(
+            root.join(format!(".projections/{id}/projection.json")),
             json!({"id": id, "title": title, "renderer": "graph", "execution": {"determinism": determinism},
                 "extractor": {"command": ["/bin/sh", "-c", script]}})
             .to_string(),
@@ -2110,10 +2116,10 @@ fn a_sweep_reuses_the_kept_cells_that_still_match_and_extracts_only_the_rest() {
     );
 
     // Version attributes change no extraction, but decide which cells are `versionOnly`: a changed definition too.
-    let file = root.join(".projections/a.json");
+    let file = root.join(".projections/a/projection.json");
     let mut versioned: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     versioned["presentation"] = json!({"versionAttributes": ["version"]});
-    std::fs::write(&file, versioned.to_string()).unwrap();
+    crate::test_support::write(&file, versioned.to_string()).unwrap();
     let (_, swept) = counted_sweep(&runner, &two, Some(&results));
     assert_eq!((runs("a"), runs("b")), (14, 20));
     assert_eq!(reuse(&swept, "a").why, Why::Definition);
@@ -3170,8 +3176,8 @@ fn api_repository(root: &std::path::Path, cache: &std::path::Path, changes: usiz
     let extraction =
         r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[]}"#;
     std::fs::create_dir_all(root.join(".projections")).unwrap();
-    std::fs::write(
-        root.join(".projections/api.json"),
+    crate::test_support::write(
+        root.join(".projections/api/projection.json"),
         json!({"id": "api", "renderer": "graph", "execution": {"determinism": "pure"},
             "extractor": {"command": ["/bin/sh", "-c", format!("printf '%s' '{extraction}'")]}})
         .to_string(),

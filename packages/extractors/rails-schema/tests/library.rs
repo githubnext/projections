@@ -15,7 +15,8 @@ fn the_librarys_own_tests_pass() {
             "-I../lib",
             "-Itest",
             "-e",
-            "Dir.glob(\"test/**/*_test.rb\").sort.each { |file| require File.expand_path(file) }",
+            // The routes tests are rails-routes' own (its tests/library.rs).
+            "Dir.glob(\"test/**/*_test.rb\").reject { |file| file.start_with?(\"test/routes/\") }.sort.each { |file| require File.expand_path(file) }",
         ])
         .current_dir(&library)
         .env_clear()

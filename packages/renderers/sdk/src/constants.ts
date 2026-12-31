@@ -122,8 +122,8 @@ export const pulseMs = 900
  * The smallest text, in CSS px, a zoomable canvas (a scroll container marked
  * `data-zoom`) opens with. It opens fitted, everything in view, unless that
  * draws its smallest text below this: then it opens zoomed until that text is
- * this size, at the content's start (its top left, or the top centre of a
- * centred layout), and the person scrolls and pans the rest; a host's focus
+ * this size, at the content's start (its top left, or the top center of a
+ * centered layout), and the person scrolls and pans the rest; a host's focus
  * (`RendererFocus`) opens on what it names instead. Fit to view still
  * shows everything, however small. The kit's `useStageZoom` applies it and the
  * built-in `opens-fitted` check verifies it. Added on 2026-11-10, the day

@@ -49,8 +49,15 @@ export interface ScopeCounts {
 export interface ScopeHidden {
   /** The figure's words; absent for a kind nothing names, which is written as written (`kindCountText`). */
   noun?: SummaryNoun
+  /**
+   * Its words in English where the definition's catalogs worded `noun` in the viewer's language (the figure's
+   * `sourceNoun`): a notice worded in English says these instead, never mixing two languages.
+   */
+  sourceNoun?: SummaryNoun
   /** The kind, for one without words. */
   kind: string
+  /** The key of the summary figure it counts (`SummaryFigure.key`), when the summary has count figures. */
+  figure?: string
   count: number
 }
 
@@ -186,6 +193,7 @@ function scopeHidden(rows: readonly Row[], summary: readonly SummaryFigure[]): S
       .map(figure => ({
         ...(figure.noun ? {noun: figure.noun} : {}),
         kind: figure.kinds[0]?.kind ?? '',
+        figure: figure.key,
         count: rows.filter(row => rowInSummary(row, {kinds: figure.kinds})).length,
       }))
       .filter(item => item.count > 0)

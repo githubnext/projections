@@ -51,7 +51,7 @@ extension ScopeGlob {
 
         private mutating func token(_ token: Token, _ following: Int) -> Int {
             switch token {
-            case .alternates(let branches, _):
+            case .alternates(let branches, _, _):
                 var starts: [Int] = []
                 // A branch that writes nothing is left out, as globset leaves it out.
                 for branch in branches where !branch.allSatisfy(\.isEmpty) {

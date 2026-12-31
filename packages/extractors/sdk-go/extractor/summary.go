@@ -75,8 +75,13 @@ func failedWith(err error, summaries Summaries) *Failed {
 // extractor's own, or with [SummariesMessages].
 func summarized(err error, summaries Summaries) (failed *Failed, words []message) {
 	defer func() {
-		if recover() != nil {
-			failed, words = &Failed{Summary: messageExtractorFailed}, wordsOf(said(wordsExtractorFailed, nil))
+		if recover() == nil {
+			return
+		}
+		failed, words = &Failed{Summary: messageExtractorFailed}, nil
+		// Shared messages have no words, whatever the summary says.
+		if summaries == SummariesSDK {
+			words = wordsOf(said(wordsExtractorFailed, nil))
 		}
 	}()
 	if reported := failureIn(err); reported != nil {

@@ -69,7 +69,8 @@ export interface MassFoldOptions {
   /**
    * BCP 47 locale for the count, before the kit's words could be replaced.
    *
-   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included.
+   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included
+   * (deprecations: kit-fold-label-locale).
    */
   locale?: string
   /**

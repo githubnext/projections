@@ -129,7 +129,7 @@ class Failures(unittest.TestCase):
             for app in ["shop/core", "blog/core"]:
                 write(root, f"{app}/migrations/__init__.py", "")
                 write(root, f"{app}/migrations/0001_initial.py", initial)
-            self.assertIn("The apps in blog/core and shop/core are both labelled core", run(root, {}))
+            self.assertIn("The apps in blog/core and shop/core are both labeled core", run(root, {}))
             write(
                 root,
                 "blog/core/migrations/0002_broken.py",

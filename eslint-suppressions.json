@@ -844,11 +844,6 @@
       "count": 1
     }
   },
-  "packages/host/core/src/scope.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    }
-  },
   "packages/host/core/src/settings.ts": {
     "ternaries/no-returned-after-if": {
       "count": 2

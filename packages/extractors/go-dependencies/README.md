@@ -94,6 +94,37 @@ fn main() -> std::process::ExitCode {
 The [`go-modules` README](../go-modules/README.md) describes the `go.mod` model,
 the stages and the complete example its extension conformance test runs.
 
+**Without Rust (experimental):** a convention can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#dependency-lockfiles)
+the CLI runs itself, with no toolchain or build. Its stage goes after the graph
+stage and gets the shared graph context: it reads the project and its packages,
+sets values of its own, removes a package with every relationship to it, and
+reports warnings. What the go.mod says about a package stays as it says it. The
+definition names the built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/go", "go")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return go.defaults(options).after(go.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+```json
+{
+  "id": "dependencies",
+  "extractor": { "builtin": "go-dependencies", "script": ".github/projections/dependencies/extract.star" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
 ## Tests
 
 `tests/fixtures/go-cli/v1` and `v2` are one command-line tool's `go.mod` a year

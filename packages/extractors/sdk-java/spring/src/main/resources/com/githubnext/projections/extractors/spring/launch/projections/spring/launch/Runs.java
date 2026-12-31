@@ -149,15 +149,24 @@ final class Runs {
             main.invoke(null, (Object) new String[0]);
         } catch (InvocationTargetException error) {
             if (error.getCause() instanceof RuntimeException runtime) throw runtime;
-            throw new IllegalStateException(error.getCause());
+            throw new Invoked(error.getCause());
         } catch (IllegalAccessException error) {
-            throw new IllegalStateException(error);
+            throw new Invoked(error);
         }
     }
 
-    /** What failed, without the wrapping {@link #invoke} adds. */
+    /** The unchecked wrapper {@link #invoke} adds around what main throws, and no one else's. */
+    private static final class Invoked extends IllegalStateException {
+        private static final long serialVersionUID = 1L;
+
+        Invoked(Throwable cause) {
+            super(cause);
+        }
+    }
+
+    /** What failed, without the wrapping {@link #invoke} adds; an application's own exception stays as it is. */
     private static Throwable unwrapped(Throwable error) {
-        return error instanceof IllegalStateException && error.getCause() != null ? error.getCause() : error;
+        return error instanceof Invoked && error.getCause() != null ? error.getCause() : error;
     }
 
     /**

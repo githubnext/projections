@@ -1,6 +1,6 @@
 // Named sizes, thresholds, limits and timings of this package (docs/maintainers/linting.md#rules-of-our-own).
 
-// centre.tsx
+// center.tsx
 
 /** The longest count a donut's hole shows whole (`999,999`); a longer one shows compact (`1.2M`) at every size. */
 export const longest = 7
@@ -41,8 +41,8 @@ export const percentScale = 100
 
 // share.tsx, share-diff.tsx
 
-/** The donuts' centre in their 320 × 320 view box. */
-export const donutCentre = 160
+/** The donuts' center in their 320 × 320 view box. */
+export const donutCenter = 160
 /** A revision's donut: its ring's outer and inner radius, in view-box units. */
 export const shareRing = {outer: 120, inner: 74}
 /** Diff mode's two rings: After's outside, Before's inside it. */

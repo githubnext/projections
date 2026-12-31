@@ -112,7 +112,7 @@ type Constraint struct {
 	Data map[string]any
 }
 
-// NewConstraint is a constraint of kind on columns, told apart by discriminator and labelled label.
+// NewConstraint is a constraint of kind on columns, told apart by discriminator and labeled label.
 func NewConstraint(kind, discriminator, label string, columns []string) Constraint {
 	return Constraint{Kind: kind, Discriminator: []string{discriminator}, Label: label, Columns: columns, Data: map[string]any{}}
 }
@@ -147,7 +147,7 @@ type ForeignKey struct {
 	Data map[string]any
 }
 
-// NewForeignKey is a foreign key from columns to target's references, labelled `foreign-key (<columns>)` and told
+// NewForeignKey is a foreign key from columns to target's references, labeled `foreign-key (<columns>)` and told
 // apart by its columns and named, what it names as its target: the target's ID, or the name it gives a table the
 // extraction lacks.
 func NewForeignKey(columns, references []string, target Table, named string) ForeignKey {
@@ -228,7 +228,7 @@ func (e *Emitter) Relationship(kind, from, to, discriminator string, data map[st
 	return id, true
 }
 
-// Column adds the column name of table, labelled with its name, its data data and its `table`, and the table's
+// Column adds the column name of table, labeled with its name, its data data and its `table`, and the table's
 // `contains` link to it; its ID, and whether it was added.
 func (e *Emitter) Column(table Table, name string, data map[string]any, origin Origin) (string, bool) {
 	fields := map[string]any{"table": table.ID()}

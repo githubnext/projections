@@ -357,10 +357,16 @@ fn version(project: &Path, directory: &str) -> Version {
 
 /// The manifest of `package` installed for `directory` (project-relative), found as Node resolves it.
 pub(super) fn package(project: &Path, directory: &str, package: &str) -> Option<Value> {
+    package_within(project, project, directory, package)
+}
+
+/// [`package`], searching up to `boundary` (the repository, for an extractor that finds a hoisted install there)
+/// rather than the project.
+pub(super) fn package_within(boundary: &Path, project: &Path, directory: &str, package: &str) -> Option<Value> {
     project
         .join(directory)
         .ancestors()
-        .take_while(|ancestor| ancestor.starts_with(project))
+        .take_while(|ancestor| ancestor.starts_with(boundary))
         .find_map(|ancestor| json_text(&ancestor.join("node_modules").join(package).join("package.json")))
         .map(|text| serde_json::from_str(&text).unwrap_or(Value::Null))
 }

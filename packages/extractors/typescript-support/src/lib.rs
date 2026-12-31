@@ -1,5 +1,5 @@
 //! Runs the Node extractor helper this package builds, for the built-in
-//! TypeScript compiler extractors (`typescript-public-api`, `effect-di` and `nestjs-di`),
+//! TypeScript extractors (`typescript-public-api`, `effect-di`, `nestjs-di`, `nestjs-routes` and `prisma-schema`),
 //! and states the rules it reads a package's manifest by for callers that
 //! don't run it ([`manifest`]).
 
@@ -10,6 +10,15 @@ use std::path::Path;
 
 /// Node.js, which runs the helper.
 const NODE: &str = "node";
+
+/// The built-ins whose helper loads packages installed in the checkout (the TypeScript compiler, the application's
+/// framework). That runs repository code, so they need `--trust`.
+pub const LOADS_INSTALLED_PACKAGES: [&str; 3] = ["typescript-public-api", "effect-di", "nestjs-di"];
+
+/// The built-ins whose helper reads a package installed in the checkout without running its JavaScript: `prisma-schema`
+/// loads only the project's Prisma schema engine, WebAssembly in V8's sandbox with no imports beyond building errors.
+/// They get the checkout, and need no `--trust`.
+pub const READS_INSTALLED_ENGINES: [&str; 1] = ["prisma-schema"];
 
 /// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
 const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -31,7 +40,8 @@ pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/
 ///
 /// These extractors examine Node projects, so they use the project's own Node.js
 /// (`node` on PATH, outside the repository) and, those that load the project's code, its own installed `typescript`
-/// package, resolved from the repository checkout. The helper's `PATH` holds only absolute directories outside the
+/// package, resolved from the repository checkout. Loading an installed package runs repository code, so those run only
+/// with `--trust`. The helper's `PATH` holds only absolute directories outside the
 /// repository, those of Node and of the Git it runs by name first ([`programs::confine`]). A built-in that only reads
 /// files runs without a checkout, on a commit read from Git
 /// objects too. The helper itself is one self-contained file that needs nothing else; Projections never installs
@@ -51,6 +61,17 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
 /// read one package at a time.
 pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) -> Result<Value> {
     let id = cx.extractor().to_owned();
+    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
+    // or a run under container isolation doesn't give: the helper says so for those. Loading them runs repository code,
+    // so it's refused without --trust before Node starts. One that only reads files runs without either.
+    let checkout = if LOADS_INSTALLED_PACKAGES.contains(&id.as_str()) {
+        cx.require_trust()?;
+        cx.checkout().ok()
+    } else if READS_INSTALLED_ENGINES.contains(&id.as_str()) {
+        cx.checkout().ok()
+    } else {
+        None
+    };
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let helper = cx.helper("helpers/node/extractor.mjs", source)?;
     if !helper.is_file() {
@@ -63,11 +84,8 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     }
-    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
-    // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
-    // without it.
     let mut argv = vec![helper.to_string_lossy().into_owned(), id];
-    argv.extend(cx.checkout().ok().map(|checkout| checkout.to_string_lossy().into_owned()));
+    argv.extend(checkout.map(|checkout| checkout.to_string_lossy().into_owned()));
     if let Some(only) = only {
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }

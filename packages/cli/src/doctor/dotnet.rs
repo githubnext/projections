@@ -311,17 +311,20 @@ pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &V
         })
 }
 
-/// The project's `files` (relative to it) in `definition`'s scope, as extracting reads them.
+/// The project's `files` (relative to it) in `definition`'s scope, as extracting reads them: its globs expanded
+/// against those files, so a path that looks like one but names a directory they hold (`src/[AB]`) is that directory.
 fn in_scope(files: &[String], definition: &Value) -> Vec<String> {
-    let scope = crate::runtime::effective_scope(definition);
-    files
+    let Some(scope) = crate::runtime::effective_scope(definition) else {
+        return files.to_vec();
+    };
+    let resolved: Vec<(String, String)> = files
         .iter()
-        .filter(|file| match &scope {
-            None => true,
-            Some(scope) => crate::project::resolve(file).is_ok_and(|path| crate::runtime::scope::within(scope, &path)),
-        })
-        .cloned()
-        .collect()
+        .filter_map(|file| Some((file.clone(), crate::project::resolve(file).ok()?)))
+        .collect();
+    let paths: Vec<String> = resolved.iter().map(|(_, path)| path.clone()).collect();
+    let expanded = crate::runtime::scope::expand(&scope, &paths);
+    let held = |path: &str| expanded.iter().any(|entry| path == entry || path.starts_with(&format!("{entry}/")));
+    resolved.into_iter().filter(|(_, path)| held(path)).map(|(file, _)| file).collect()
 }
 
 /// `path` with `.` and each `name/..` folded away, so the `global.json` above it is the one its directory resolves.

@@ -186,6 +186,12 @@ fn a_nuget_restore_s_pins_are_those_of_the_projects_it_restores() {
         json!({"extractor": "nuget-dependencies", "inputs": {"dotnet": dotnet.display().to_string()}, "execution": {"scope": ["Other"]}});
     let files = ["Lib/Lib.csproj".to_owned(), "Other/Other.csproj".to_owned()];
     assert_eq!(super::need(checkout, &project, &files, &scoped), None);
+    // A scope that looks like a glob but names a directory the files hold is that directory, as extraction reads it:
+    // `[L]ib` matches `Lib` as a glob, but names only itself.
+    let literal =
+        json!({"extractor": "nuget-dependencies", "inputs": {"dotnet": dotnet.display().to_string()}, "execution": {"scope": ["[L]ib"]}});
+    let files = ["Lib/Lib.csproj".to_owned(), "[L]ib/Other.csproj".to_owned()];
+    assert_eq!(super::need(checkout, &project, &files, &literal), None);
 }
 
 #[cfg(unix)]

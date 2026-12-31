@@ -260,8 +260,9 @@ impl Failed {
             Summaries::Sdk => Self::in_sdk_words(error),
         };
         if let Some(purpose) = error.downcast_ref::<Purposed>() {
-            failed.summary = bounded(&format!("{purpose}: {}", failed.summary));
-            failed.words = structured::led_by(&purpose.message(), failed.words);
+            let led = format!("{purpose}: {}", failed.summary);
+            failed.words = fitting(&led, structured::led_by(&purpose.message(), failed.words));
+            failed.summary = bounded(&led);
         }
         failed
     }
@@ -277,9 +278,9 @@ impl Failed {
             (crate::words::english(&failed), vec![StructuredMessage::from(&failed)])
         });
         Self {
+            words: fitting(&summary, words),
             summary: bounded(&summary),
             first: None,
-            words,
         }
     }
 }
@@ -428,6 +429,15 @@ fn bounded(text: &str) -> String {
     }
 }
 
+/// The words of a summary whose whole text is `text`: none when [`bounded`] cuts it, as they'd no longer say it.
+fn fitting(text: &str, words: Vec<StructuredMessage>) -> Vec<StructuredMessage> {
+    if crate::redaction::without_credentials(text).chars().count() > MAX_TEXT_CHARS {
+        Vec::new()
+    } else {
+        words
+    }
+}
+
 pub use crate::contract::MAX_WARNINGS;
 /// The most characters a summary, message, path or code keeps: a reason is one line someone reads.
 const MAX_TEXT_CHARS: usize = 1000;
@@ -462,6 +472,22 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn a_summary_cut_to_its_bound_has_no_words_which_would_say_more() {
+        let exited = ["/bin/sh", "-c", "exit 3"].map(str::to_owned);
+        let failure = || crate::spawn_bounded(&exited, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+        let short = Failed::summarized(&purposed(Some("Building"), failure()), Summaries::Sdk);
+        assert_eq!(short.words.len(), 2, "{short:?}");
+        let long = Failed::summarized(&purposed(Some(&"Building ".repeat(120)), failure()), Summaries::Sdk);
+        assert!(long.summary.ends_with('…'), "{}", long.summary);
+        assert!(long.words.is_empty(), "{:?}", long.words);
+        let tool = format!("/{}", "t".repeat(1100));
+        let missing = crate::spawn_bounded(&[tool], std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
+        let unstarted = Failed::summarized(&missing, Summaries::Sdk);
+        assert!(unstarted.summary.ends_with('…'), "{}", unstarted.summary);
+        assert!(unstarted.words.is_empty(), "{:?}", unstarted.words);
+    }
+
     #[test]
     fn a_purpose_leads_either_summary_once_and_the_tool_s_error_stays_its_root() {
         let argv = ["/nonexistent/tool".to_owned()];

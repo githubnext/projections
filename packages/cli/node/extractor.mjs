@@ -1442,7 +1442,15 @@ function withoutTool(message, whole) {
 // src/extractor/failure.ts
 /** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
 function led(purpose, summary) {
-  return bounded(purpose === void 0 ? summary : `${purpose} failed: ${summary}`)
+  return bounded(ledText(purpose, summary))
+}
+/** `summary` led by `purpose`, unbounded. */
+function ledText(purpose, summary) {
+  return purpose === void 0 ? summary : `${purpose} failed: ${summary}`
+}
+/** The words of a summary whose whole text is `text`: none when the summary had to be cut, which they'd no longer say. */
+function wordsFitting(text, words) {
+  return Array.from(text).length > 1e3 ? void 0 : words
 }
 /** The error types JavaScript itself defines, which a failure's summary may name. */
 const BUILT_IN_ERRORS = [TypeError, RangeError, SyntaxError, ReferenceError, EvalError, URIError, AggregateError]
@@ -1489,9 +1497,10 @@ function failureSaid(error, chosen = shared.summaries) {
     if (tool !== void 0) {
       const purpose = toolWords(at)?.purpose
       if (chosen === 'messages') return {summary: led(purpose, [...said, tool.words].join(': '))}
+      const text = ledText(purpose, [...stages, tool.words].join(': '))
       return {
-        summary: led(purpose, [...stages, tool.words].join(': ')),
-        words: wordsOf([...purposeSaid(purpose), ...staged, tool.said]),
+        summary: bounded(text),
+        words: wordsFitting(text, wordsOf([...purposeSaid(purpose), ...staged, tool.said])),
       }
     }
     const stage = stageWords(at)
@@ -1508,9 +1517,10 @@ function failureSaid(error, chosen = shared.summaries) {
   if (chosen === 'messages') return {summary: said.length ? bounded(said.join(': ')) : say('extractorFailed')}
   const failed = stages.pop() ?? say('extractorFailed')
   const last = stages.length < staged.length ? staged.pop() : sdkMessage(EXTRACTOR_FAILED)
+  const text = [...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': ')
   return {
-    summary: bounded([...stages, type === void 0 ? failed : `${failed} with ${type}`].join(': ')),
-    words: wordsOf([...staged, withType(last, type)]),
+    summary: bounded(text),
+    words: wordsFitting(text, wordsOf([...staged, withType(last, type)])),
   }
 }
 // src/extractor/publish.ts

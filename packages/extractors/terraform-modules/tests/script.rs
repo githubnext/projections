@@ -230,7 +230,10 @@ def ghost(context):
 fn a_script_never_takes_an_address_in_a_module_directory() {
     let files = [
         ("main.tf", "module \"app\" {\n  source = \"./app\"\n}\n"),
-        ("app/main.tf", "resource \"aws_instance\" \"web\" {\n  ami = \"ami-1\"\n}\n"),
+        (
+            "app/main.tf",
+            "resource \"aws_instance\" \"web\" {\n  ami = \"ami-1\"\n}\n\nresource \"é_instance\" \"web\" {\n  size = 1\n}\n",
+        ),
     ];
     let first = |body: &str| {
         let script = Script {
@@ -248,6 +251,9 @@ fn a_script_never_takes_an_address_in_a_module_directory() {
     for body in [
         "context.remove('app:aws_instance.web'); context.add({'id': 'app:aws_instance.web', 'kind': 'resource', 'label': 'web', 'data': {'ami': 'ami-2'}})",
         "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:aws_instance.gone']})",
+        // A resource type is a quoted label, which may hold any text.
+        "context.remove('app:é_instance.web'); context.add({'id': 'app:é_instance.web', 'kind': 'resource', 'label': 'web', 'data': {'size': 2}})",
+        "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:é_instance.gone']})",
         // A directory may hold a `:` (off Windows), and another revision may have one.
         "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:blue:aws_instance.web']})",
     ] {

@@ -255,6 +255,50 @@ def check(context):
 }
 
 #[test]
+fn a_class_named_with_the_integer_mark_is_a_string_to_a_later_stage() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(workflows.join("shared")).unwrap();
+    fs::write(workflows.join("shared/tools.md"), "---\ntools:\n  github:\n---\nShared.\n").unwrap();
+    fs::write(
+        workflows.join("triage.md"),
+        "---\non: issues\nimports:\n  - shared/tools.md\nskills:\n  - acme/skills/review@v1\n---\nTriage.\n",
+    )
+    .unwrap();
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    classes = {"\uE0001": ["**"]}
+    pipeline = agentic.defaults(options).replace(agentic.WORKFLOWS, agentic.workflows(classes = classes))
+    pipeline = pipeline.replace(agentic.CAPABILITIES, agentic.capabilities(classes = classes))
+    return pipeline.after(agentic.GRAPH, stage("acme/check", check))
+
+def check(context):
+    workflow = [w for w in context.entities(kind = "workflow") if w["data"]["path"].endswith("triage.md")][0]
+    for field in ["imports", "skills"]:
+        if not workflow["data"][field]:
+            fail("no " + field)
+        for item in workflow["data"][field]:
+            if item["classes"] != ["\uE0001"]:
+                fail("%s classes are %r" % (field, item["classes"]))
+"#
+        .to_owned(),
+    };
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process {
+        trusted: true,
+        ..Process::new(root.path())
+    };
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    collect_script(&cx, &script).unwrap();
+}
+
+#[test]
 fn a_lock_s_compiler_version_that_starts_with_the_integer_mark_is_written_as_its_header_has_it() {
     let root = tempfile::tempdir().unwrap();
     let workflows = root.path().join(".github/workflows");

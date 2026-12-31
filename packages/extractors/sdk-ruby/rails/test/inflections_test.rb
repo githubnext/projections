@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "githubnext/projections/testing"
 require "timeout"
 require "tmpdir"
 
@@ -84,7 +83,7 @@ class InflectionsTest < Minitest::Test
       $stderr = StringIO.new
       error = begin
         Timeout.timeout(10) do
-          assert_raises(StandardError) { Schema.extract(Projections::Testing.fixture_request(root, id: "schema")) }
+          assert_raises(StandardError) { Schema.extract(Fixtures.request(root)) }
         end
       ensure
         $stderr = previous

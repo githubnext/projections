@@ -51,7 +51,9 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["name", "path", "framework", "version", "target", "type"],
     drawn_ids: &["nuget-project:", "nuget-target:", "nuget-library:"],
-    owns: &[],
+    // A project's target frameworks, and the packages and project references each resolves, are its own: their IDs
+    // include its path. A `references-project` edge reaches another project, which removal leaves.
+    owns: &[crate::constants::TARGETS, crate::constants::RESOLVED],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

@@ -378,14 +378,21 @@ pub fn requires_trust(definition: &Value) -> bool {
 /// needs the revision on disk.
 pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     find(id).is_some_and(|extractor| {
-        let files = (extractor.descriptor)().access == projections_extractor_sdk::Access::Files || CHECKOUT_ONLY_WITH_TRUST.contains(&id);
-        files && !(extractor.requires_trust)(inputs)
+        (extractor.descriptor)().access == projections_extractor_sdk::Access::Files && !(extractor.requires_trust)(inputs)
     })
 }
 
-/// Built-ins that need a checkout only for a tool their inputs need trust to run (NuGet's `dotnet restore`): with
-/// inputs that need none (its `assetsPaths`), they read the revision's files alone, as [`reads_files_only`] says to
-/// `projections doctor` and the runner both.
+/// Whether the built-in extractor `id`, given `inputs`, runs no tool, so it borrows nothing installed: it reads files
+/// alone ([`reads_files_only`]), or it is one of [`CHECKOUT_ONLY_WITH_TRUST`] and these inputs need no trust. Those
+/// still read the revision on disk, where a Git-ignored file or a declared build output is, so the runner prepares a
+/// workspace for them as for any checkout.
+pub fn runs_no_tool(id: &str, inputs: &Value) -> bool {
+    reads_files_only(id, inputs)
+        || CHECKOUT_ONLY_WITH_TRUST.contains(&id) && find(id).is_some_and(|extractor| !(extractor.requires_trust)(inputs))
+}
+
+/// Built-ins that run a tool only with inputs that need trust (NuGet's `dotnet restore`): with inputs that need none
+/// (its `assetsPaths`), they read the revision's files on disk and run nothing.
 const CHECKOUT_ONLY_WITH_TRUST: &[&str] = &["nuget-dependencies"];
 
 /// Whether the built-in extractor `id` reads the project's installed Node
@@ -511,8 +518,10 @@ pub fn determinism(id: &str, inputs: &Value) -> Option<projections_extractor_sdk
 }
 
 /// The scope a built-in extractor's inputs imply: the files it reads when its
-/// inputs name them (a workflow, schema files or folders, restored assets), or
-/// `None` when it reads the whole revision.
+/// inputs name them (a workflow, schema files or folders, restored assets), the
+/// projection with the directories of the projects outside it that a NuGet
+/// restore names (`../Shared/Shared.csproj`), or `None` when it reads the whole
+/// revision.
 pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
     let paths = |value: &Value| -> Option<Vec<String>> {
         let paths: Vec<String> = match value {
@@ -537,12 +546,28 @@ pub fn scope(id: &str, inputs: &Value) -> Option<Vec<String>> {
                 .and_then(paths)
                 .filter(|paths| !paths.iter().any(|path| path.contains(['*', '?'])))
         }),
-        "nuget-dependencies" => paths(&inputs["assetsPaths"]),
+        "nuget-dependencies" => paths(&inputs["assetsPaths"]).or_else(|| beside(paths(&inputs["projects"])?)),
         "openrewrite-data-tables" => paths(&inputs["tables"]),
         "openapi-spec" => paths(&inputs["document"]),
         "drizzle-schema" => inputs.get("out").and_then(paths),
         _ => None,
     }
+}
+
+/// The projection (`.`) and the directory of each of `projects` outside it, or `None` when every one is inside it, where
+/// the projection's own scope already reaches.
+fn beside(projects: Vec<String>) -> Option<Vec<String>> {
+    let outside: Vec<String> = projects
+        .iter()
+        .filter(|project| project.starts_with("../"))
+        .map(|project| {
+            project
+                .rsplit_once('/')
+                .map_or(project.as_str(), |(directory, _)| directory)
+                .to_owned()
+        })
+        .collect();
+    (!outside.is_empty()).then(|| std::iter::once(".".to_owned()).chain(outside).collect())
 }
 
 /// How long the built-in extractor `id` may run when its definition sets no

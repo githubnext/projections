@@ -430,6 +430,32 @@ test('choices are named for people: the ref, the commit subject and age, never a
   assert.equal(choiceLabel('HEAD', document('commit'), withWorkingTree, now), 'HEAD · "Set up the workspaces" · 9 days ago')
 })
 
+test("a choice carries its revision's parts as data, which word its label", async () => {
+  const {choiceLabel, choiceRevision} = await import('../dist/ui/index.js')
+  const commit = `e6e30acc${'a'.repeat(32)}`
+  const document = kind => ({provenance: {revision: {kind, ref: 'x', commit, dirty: kind === 'working-tree'}}})
+  const revisions = [{commit, title: 'Set up the workspaces', date: '2026-11-01T12:00:00Z'}]
+  assert.deepEqual(choiceRevision('main', document('commit'), revisions), {
+    kind: 'commit',
+    name: 'main',
+    commit,
+    subject: 'Set up the workspaces',
+    date: '2026-11-01T12:00:00Z',
+  })
+  assert.deepEqual(choiceRevision(commit, document('commit')), {kind: 'commit', name: 'e6e30acc', commit})
+  assert.deepEqual(choiceRevision('working-tree', document('working-tree'), revisions), {
+    kind: 'working-tree',
+    name: 'working-tree',
+    uncommitted: true,
+  })
+  const {revisionLabelText} = await import('@githubnext/projections-host')
+  const now = Date.parse('2026-11-10T12:00:00Z')
+  assert.equal(
+    revisionLabelText(choiceRevision('main', document('commit'), revisions), undefined, now),
+    choiceLabel('main', document('commit'), revisions, now),
+  )
+})
+
 test('a finished extraction job carries its verification to the row it presents, and a new one replaces it', async () => {
   const {jobOutcome, shownVerification} = await import('../dist/ui/app/extraction-state.js')
   const extraction = {format: 'projections.extraction', version: 0, projection: {id: 'p', title: 'P', renderer: 'graph'}, extraction: {}}

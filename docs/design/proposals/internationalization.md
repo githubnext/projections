@@ -436,6 +436,18 @@ English: an ID and its arguments.
 - **No parsing back.** `parseRevisionLabel` is replaced by labels whose parts
   travel as data, so a localized age (`hace 2 días`) never needs to be read.
 
+  > Landed. A revision's parts are a `RevisionFacts` (its kind, name, commit,
+  > subject, date and whether the working tree has uncommitted changes), set on
+  > an `ExtractionChoice` as its `revision` beside its `label`, exposed by
+  > `useComparisonPair` as `subjectRevisions`, and given to the views as
+  > `beforeRevision` and `afterRevision`. Pane chips and the pair picker draw
+  > the facts' parts and never read a label back; the label is still what the
+  > views say of each side. `revisionLabelText(facts, messages)` words a label
+  > from the facts in the host's `revision.*` messages (the working tree, the
+  > subject's quotes, the age by unit, the separator), and the Inspector words
+  > its own labels so. `parseRevisionLabel` and `revisionLabelName` are
+  > deprecated, kept for hosts that send only a label's text.
+
 Every extractor SDK gains structured failure summaries, held to the same output
 by shared conformance cases.
 

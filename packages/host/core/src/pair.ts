@@ -14,13 +14,22 @@ import {
 import {withCatalogFailure} from './catalog.js'
 import type {ViewSubject} from './model.js'
 import type {PresentationDefaults} from './projection.js'
+import type {RevisionFacts} from './revision-label.js'
 
 /** One extraction the user can choose, for example a revision or a push. */
 export interface ExtractionChoice {
   /** Stable key, for example a commit SHA or `working-tree`. */
   key: string
-  /** Label shown in the pair picker, for example `main · "Add auth" · 2 days ago` (`formatRevisionLabel`); pickers and pane chips read its parts back (`parseRevisionLabel`). */
+  /**
+   * Label shown in the pair picker, for example `main · "Add auth" · 2 days ago` (`revisionLabelText`): what the views
+   * say of the revision wherever they name it (accessible names, tooltips).
+   */
   label: string
+  /**
+   * The revision's parts as data (`RevisionFacts`), when the host knows them: the pair picker and pane chips draw its
+   * name and subject from them rather than reading `label` back (`parseRevisionLabel`, for a choice without them).
+   */
+  revision?: RevisionFacts | undefined
   document: ExtractionDocument
 }
 
@@ -102,6 +111,8 @@ export interface ComparisonPair {
   subject: ViewSubject | undefined
   /** Labels of the extractions `subject` presents. */
   subjectLabels: {before?: string; after?: string}
+  /** The revisions' facts of the extractions `subject` presents, for those whose choices have them (`ExtractionChoice.revision`). */
+  subjectRevisions: {before?: RevisionFacts; after?: RevisionFacts}
   /** The extraction document whose projection and definition apply. */
   document: ExtractionDocument | undefined
   /** The comparator that produced the comparison. */
@@ -248,6 +259,7 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     outcome: PairOutcome
     subject: ViewSubject | undefined
     labels: {before?: string; after?: string}
+    revisions: {before?: RevisionFacts; after?: RevisionFacts}
     catalogs: ComparisonPair['definitionCatalogs']
   }>()
   if (shown?.outcome !== outcome && outcome.status !== 'computing') {
@@ -255,6 +267,10 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
       outcome,
       subject: settled,
       labels: {...(before && outcome.status === 'compared' ? {before: before.label} : {}), ...(after ? {after: after.label} : {})},
+      revisions: {
+        ...(before?.revision && outcome.status === 'compared' ? {before: before.revision} : {}),
+        ...(after?.revision ? {after: after.revision} : {}),
+      },
       catalogs,
     })
   }
@@ -265,6 +281,10 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     ...(before && outcome.status === 'compared' ? {before: before.label} : {}),
     ...(after ? {after: after.label} : {}),
   }
+  const subjectRevisions = (outcome.status === 'computing' ? shown?.revisions : undefined) ?? {
+    ...(before?.revision && outcome.status === 'compared' ? {before: before.revision} : {}),
+    ...(after?.revision ? {after: after.revision} : {}),
+  }
   return {
     extractions,
     before,
@@ -273,6 +293,7 @@ export function useComparisonPair(options: ComparisonPairOptions): ComparisonPai
     outcome,
     subject,
     subjectLabels,
+    subjectRevisions,
     document,
     comparator: outcome.status === 'compared' ? outcome.result.comparator : undefined,
     resolution,

@@ -175,6 +175,7 @@ function DefaultView({projection: p, props}: {projection: ProjectionController; 
                 projection={p}
                 hidden={view !== 'renderer'}
                 labels={{before: beforeLabel, after: afterLabel}}
+                revisions={{before: props.beforeRevision, after: props.afterRevision}}
                 fill={fill}
                 paneLabels={paneLabels}
                 legend={false}

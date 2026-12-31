@@ -1,5 +1,5 @@
 import {useId, useRef, useState} from 'react'
-import {type ComparisonPair, revisionLabelName} from '@githubnext/projections-host'
+import {type ComparisonPair, type ExtractionChoice, revisionLabelName, revisionName} from '@githubnext/projections-host'
 import type {VscodeToolbarButton} from '@vscode-elements/elements/dist/vscode-toolbar-button/vscode-toolbar-button.js'
 import {ActionButton, VscBadge, VscOption, VscSingleSelect} from './elements.js'
 import {Overlay} from './overlay/overlay.js'
@@ -11,8 +11,21 @@ import type {ToolbarLayout} from './layout/steps.js'
 export type PairForm = 'full' | 'short' | 'merged'
 
 /** A revision's short name: its label up to the first " · ", for example "v1" for "v1 · base". */
-/** A revision label's name alone (`revisionLabelName`), for compact pickers. */
+/**
+ * A revision label's name alone (`revisionLabelName`), for compact pickers.
+ *
+ * @deprecated Read the name from the choice's facts (`ExtractionChoice.revision`, `revisionName`) instead, as the pair
+ * picker does. Kept for labels that come without facts.
+ */
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated reading, kept under its own name
 export const shortRevisionLabel = revisionLabelName
+
+/** A choice's short name: its facts' name (`revisionName`) when it has them, else its label's read back. */
+function choiceName(choice: ExtractionChoice): string {
+  if (choice.revision) return revisionName(choice.revision)
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- a host that sends only a label's text
+  else return shortRevisionLabel(choice.label)
+}
 
 /** One revision dropdown: VS Code's dropdown (`vscode-single-select`), with the full name in each option's description. */
 function RevisionSelect({
@@ -65,9 +78,9 @@ function RevisionSelect({
             key={item.key}
             value={item.key}
             selected={item.key === value}
-            {...(compact && shortRevisionLabel(item.label) !== item.label ? {description: item.label} : {})}
+            {...(compact && choiceName(item) !== item.label ? {description: item.label} : {})}
           >
-            {compact ? shortRevisionLabel(item.label) : item.label}
+            {compact ? choiceName(item) : item.label}
           </VscOption>
         ))}
       </VscSingleSelect>
@@ -155,7 +168,7 @@ export function PairPicker({
         data-focus-id="revisions"
       >
         <span className="phv-pair-button-text phv-cap" aria-hidden="true">
-          {comparing ? `${shortRevisionLabel(before!.label)} → ${shortRevisionLabel(after.label)}` : shortRevisionLabel(after.label)}
+          {comparing ? `${choiceName(before!)} → ${choiceName(after)}` : choiceName(after)}
         </span>
       </ActionButton>
       <Overlay

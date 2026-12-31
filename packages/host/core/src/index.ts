@@ -119,9 +119,11 @@ export type {
   ViewKind,
 } from './view-model.js'
 export {useViewChoice} from './view-choice.js'
-export {formatRevisionLabel, parseRevisionLabel, revisionAge, revisionLabelName} from './revision-label.js'
+export {formatRevisionLabel, revisionAge, revisionLabelText, revisionName} from './revision-label.js'
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- stays exported for hosts that send only a label's text.
+export {parseRevisionLabel, revisionLabelName} from './revision-label.js'
 export {networkSource, networkSources} from './network-source.js'
-export type {RevisionLabelParts} from './revision-label.js'
+export type {RevisionFacts, RevisionLabelParts} from './revision-label.js'
 export {handlePlaybackShortcut, isPlaybackShortcut, rovingIndex, spaceKeeping} from './keyboard.js'
 export type {KeyEventLike} from './keyboard.js'
 export type {ViewChoice} from './view-choice.js'
@@ -371,4 +373,5 @@ export {
   type HostMessageWithArguments,
   type HostSpokenSlotId,
   type HostWordId,
+  type RevisionAgeUnit,
 } from './messages.js'

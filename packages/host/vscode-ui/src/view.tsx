@@ -125,6 +125,8 @@ function VscodeView({
                 renderer={renderer}
                 view={view}
                 {...labels}
+                beforeRevision={props.beforeRevision}
+                afterRevision={props.afterRevision}
                 fill={fill}
                 recoverView={recoverView}
                 setView={setView}

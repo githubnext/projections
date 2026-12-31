@@ -82,6 +82,8 @@ import Testing
         #expect(JSONNumber(text: "9223372036854776000")?.exactNumberText == "9223372036854776000")
         #expect(JSONNumber(1e16).exactNumberText == "1e+16")
         #expect(JSONNumber(text: "1E400")?.exactNumberText == "1e+400")
+        #expect(JSONNumber(text: "1E4611686018427387903")?.exactNumberText == "1e+4611686018427387903")
+        #expect(JSONNumber(text: "-999.5e99999999999999999999")?.exactNumberText == "-9.995e+100000000000000000001")
         #expect(JSONNumber(9_007_199_254_740_991).exactNumberText == nil)
         #expect(JSONNumber(1e15).exactNumberText == nil)
     }

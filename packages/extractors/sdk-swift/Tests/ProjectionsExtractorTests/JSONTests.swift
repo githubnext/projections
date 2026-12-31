@@ -63,6 +63,10 @@ import Testing
         }
         #expect(JSONNumber(exactNumber: "1e+400") != JSONNumber(exactNumber: "2e+400"))
         #expect(JSONNumber(exactNumber: "1e+400") == JSONNumber(text: "10e399"))
+        // However large the exponent.
+        #expect(JSONNumber(text: "1e100000000000000000000") == JSONNumber(text: "10e99999999999999999999"))
+        #expect(JSONNumber(text: "1e-100000000000000000000") != JSONNumber(text: "10e-99999999999999999999"))
+        #expect(JSONNumber(text: "0.01e-99999999999999999999") == JSONNumber(text: "1e-100000000000000000001"))
     }
 
     @Test func refusesNestingPastItsDepth() {

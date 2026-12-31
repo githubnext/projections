@@ -72,13 +72,7 @@ public struct JSONNumber: Hashable, Sendable {
     /// The number's exact value, the same text for every way of writing it: its significant digits in exponent form
     /// (`1e+2` for `100`, `100.0` and `1e2`), or `0` for zero of either sign.
     private var exactValue: String {
-        if let form = JSONNumber.exponentForm(text) {
-            return form
-        }
-        let mantissa = text.utf8.prefix { $0 != UInt8(ascii: "e") && $0 != UInt8(ascii: "E") }
-        let zero = !mantissa.contains { (UInt8(ascii: "1")...UInt8(ascii: "9")).contains($0) }
-        // Otherwise an exponent too large to count, whose text is the only exact value there is.
-        return zero ? "0" : text
+        JSONNumber.exponentForm(text) ?? "0"
     }
 
     /// The magnitude below which every whole `Double` is exact: 2^53.

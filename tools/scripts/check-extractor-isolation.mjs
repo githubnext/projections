@@ -76,6 +76,12 @@ const exceptions = new Map([
       "The helper's memory bound reads the machine's memory (sysctl on macOS). The loopback canary skips it for the same reason.",
   ],
   [
+    'drizzle-schema:packages/extractors/typescript-support/src/lib.rs',
+    "Its one tool run is the machine's Node.js running the drizzle-schema program that ships with Projections (node_program), with no checkout: " +
+      "the program is its library's snapshot reader, on the TypeScript SDK, bundled with the parts of Drizzle Kit that read a migration history, which reads the revision's files through the request (from a directory, or from Git objects) and runs nothing else. " +
+      "The program's memory bound reads the machine's memory (sysctl on macOS). The loopback canary skips it for the same reason.",
+  ],
+  [
     'jpa-schema:packages/extractors/java-support/src/machine.rs',
     "Its one tool run is its program, a prebuilt jar of the Java SDK and the jpa library (first-party code, the JDK's standard library alone), which reads the revision's files through the Java SDK: " +
       "run with the machine's java from PATH outside the repository, in a directory of its own, with the base environment and none of the user's Java options, and a PATH without the repository's directories. The loopback canary skips it for the same reason.",
@@ -89,17 +95,20 @@ const exceptions = new Map([
     "Its one tool run is the host's Python running the built-in's program, which ships with Projections and imports only the Python SDK, its library and the standard library, run isolated (-I -S -B) outside the repository. " +
       'The program reads the migrations as text through the SDK, never importing them, and runs nothing else. The loopback canary skips it for the same reason.',
   ],
-  [
-    'rails-schema:packages/extractors/ruby-support/src/program.rs',
+  ...[
+    ['rails-schema', 'schema'],
+    ['rails-routes', 'routes'],
+  ].map(([id, files]) => [
+    `${id}:packages/extractors/ruby-support/src/program.rs`,
     "Its one tool run is the machine's Ruby, found on PATH outside the repository, running the built-in's program, which ships with Projections and requires only the Ruby SDK, its library, Ruby's standard library and Prism: " +
       "run in a directory of its own, isolated from the user's Ruby settings (RUBYOPT, RUBYLIB, Bundler and RubyGems paths) with only the granted environment. " +
-      "The program reads the schema files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one `git ls-tree` and one `git cat-file --batch` on the repository's Git directory, its `git` found outside the repository and alone on the program's PATH, " +
+      `The program reads the ${files} files as text through the SDK, never running them. For a commit read from Git objects, the SDK reads them as the Rust SDK does, with one \`git ls-tree\` and one \`git cat-file --batch\` on the repository's Git directory, its \`git\` found outside the repository and first on the program's PATH, ` +
       'with no system or global configuration, hooks, pager, filesystem monitor, replacement objects, prompts or fetching of missing objects; it runs nothing else. The loopback canary skips it for the same reason.',
-  ],
-  // ruby-support also holds the Ruby reader and inflections these read with; they never call its program runner.
-  ...['rails-routes', 'laravel-schema', 'laravel-routes'].map(id => [
+  ]),
+  // ruby-support also holds the ActiveSupport inflections these read with; they never call its program runner.
+  ...['laravel-schema', 'laravel-routes'].map(id => [
     `${id}:packages/extractors/ruby-support/src/program.rs`,
-    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's), which this built-in never calls: it uses only the crate's Ruby reader and inflections.",
+    "ruby-support's runner of the Ruby built-ins' programs (rails-schema's and rails-routes'), which this built-in never calls: it uses only the crate's inflections.",
   ]),
   [
     'ecto-schema:packages/extractors/elixir-support/src/program.rs',

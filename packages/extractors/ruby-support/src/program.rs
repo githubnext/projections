@@ -34,7 +34,7 @@ pub const VERSION_PROBE: [&str; 3] = ["--disable=gems,rubyopt", "-e", "print RUB
 /// The file the program reads the revision's files from (`repository.files.file`), in the run's own directory.
 const LISTING: &str = "files.json";
 
-/// The repository mode of a commit read from Git's object store, whose blobs the program reads with `git`.
+/// The repository mode of a commit read from Git's object store, which the program lists itself.
 const GIT_OBJECTS: &str = "git-objects";
 
 /// Where Git's own programs and templates are, which the runner gives a built-in that reads Git objects
@@ -75,15 +75,20 @@ pub struct Program {
 /// failure.
 pub fn run(cx: &Context, program: &Program) -> Result<Value> {
     let (main, path) = located(cx, program)?;
-    // The program lists the revision's files as this context does, whoever made the request, and runs in its own
-    // directory, never the repository.
+    // The program runs in its own directory, never the repository.
     let scratch = Scratch::temporary("ruby")?;
     let (environment, search) = confined(cx)?;
     let ruby = machine_ruby(cx, program.id, &scratch.0, search.as_deref(), &environment)?;
-    let listing = scratch.0.join(LISTING);
-    std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
     let mut request = cx.request().clone();
-    request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
+    // A revision on disk is listed as this context lists it, whoever made the request, and so is any whose files the
+    // caller gave ([`Context::files_given`]). A commit's Git objects are otherwise listed by the program itself, from
+    // the same tree, as the Ruby SDK reads them: it needs their object IDs, so listing them here too would scan the
+    // whole tree twice.
+    if cx.mode() != GIT_OBJECTS || cx.files_given() {
+        let listing = scratch.0.join(LISTING);
+        std::fs::write(&listing, serde_json::to_vec(cx.repository_files()?)?)?;
+        request["repository"]["files"]["file"] = json!(listing.to_string_lossy());
+    }
     // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");
@@ -191,10 +196,12 @@ fn kept(path: Option<&str>, repositories: &[PathBuf]) -> Vec<PathBuf> {
 /// ([`programs::confine`]), so a version manager's `ruby` (a script that runs `rbenv` or `asdf` by name) finds nothing
 /// the repository holds.
 pub fn probe_path(path: Option<&str>, repositories: &[PathBuf]) -> String {
-    std::env::join_paths(kept(path, repositories))
+    let kept = std::env::join_paths(kept(path, repositories))
         .ok()
         .and_then(|path| path.into_string().ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // With nothing kept, a search path that searches nothing, never an empty one, which Unix reads as where it runs.
+    projections_extractor_sdk::programs::or_no_search_path(kept)
 }
 
 /// `program`'s `main.rb` and the directories it requires from, first on its load path: the SDK's, then each library's.

@@ -326,13 +326,15 @@ Installing runs the package manager on the commit's lockfile and may download
 what it names from your registry, so it happens only with `--trust` and
 `--remote` (or `"remote": true` in your user configuration; see
 [network use](network.md#--remote)); a trusted run reuses an install its
-workspace already holds without `--remote`. Without `--trust`, an extraction
-whose lockfile differs borrows your installation and its limitation says to pass
-`--trust` and `--remote`. `--hold-extractor` borrows it on purpose, installing
-nothing, and says so. A commit installed this way uses its own TypeScript, which
-can print an unchanged declaration differently from your working tree's version.
-Declared prepare steps replace this install entirely: declare them when the
-project needs its install scripts, a build, or other setup.
+workspace already holds without `--remote`. Otherwise an extraction whose
+lockfile differs borrows your installation and its limitation says what to pass.
+The TypeScript built-ins load these packages, which runs repository code, so
+they run only with `--trust` in any case. `--hold-extractor` borrows it on
+purpose, installing nothing, and says so. A commit installed this way uses its
+own TypeScript, which can print an unchanged declaration differently from your
+working tree's version. Declared prepare steps replace this install entirely:
+declare them when the project needs its install scripts, a build, or other
+setup.
 
 ### A Python virtual environment
 

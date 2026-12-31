@@ -1,6 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {artifactPlan, prArtifactLinks, titledArtifactName, validArtifactSuffix} from '../src/pull-request/artifacts.mjs'
+import {
+  artifactPlan,
+  prArtifactLinks,
+  titledArtifactName,
+  unpublishedArtifacts,
+  unpublishedReasons,
+  validArtifactSuffix,
+} from '../src/pull-request/artifacts.mjs'
 import {checkIndex, comparisonComment} from '../src/pull-request/comment.mjs'
 
 const sha = character => character.repeat(40)
@@ -45,7 +52,7 @@ test('the artifact command publishes each page and removes only its own artifact
     // A name no listed projection is given: maybe another configuration's.
     artifact('Unknown projection', 7),
   ]
-  const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
+  const plan = artifactPlan(index, existing, {creator: bot})
   assert.deepEqual(
     plan.publish.map(item => item.name),
     ['Teams projection', 'Gone projection'],
@@ -112,7 +119,7 @@ test('projections whose titles give the same name each add their IDs, and a name
     {id: 'code-breakdown', title: 'code BREAKDOWN', status: 'changed', notable: true, prArtifact: page('code-breakdown')},
     {id: 'sdk', title: 'SDK API', status: 'changed', notable: true, prArtifact: page('sdk')},
   ])
-  const plan = artifactPlan(index, [], {prefix: 'projections', creator: bot})
+  const plan = artifactPlan(index, [], {creator: bot})
   assert.deepEqual(
     plan.publish.map(item => item.name),
     ['Code breakdown projection - self-code-breakdown', 'code BREAKDOWN projection - code-breakdown', 'SDK API projection'],
@@ -122,7 +129,7 @@ test('projections whose titles give the same name each add their IDs, and a name
     {id: 'Api', title: 'Same', status: 'changed', notable: true, prArtifact: page('Api')},
     {id: 'api', title: 'Same', status: 'changed', notable: true, prArtifact: page('api')},
   ])
-  const clashed = artifactPlan(clash, [], {prefix: 'projections', creator: bot})
+  const clashed = artifactPlan(clash, [], {creator: bot})
   assert.deepEqual(clashed.publish, [])
   assert.equal(clashed.skipped.length, 2)
   // Only an ID that can't end a name, with no other name to take, is skipped.
@@ -130,7 +137,7 @@ test('projections whose titles give the same name each add their IDs, and a name
     {id: 'trailing-', title: 'Same', status: 'changed', notable: true, prArtifact: page('trailing-')},
     {id: 'other', title: 'Same', status: 'changed', notable: true, prArtifact: page('other')},
   ])
-  const skipped = artifactPlan(trailing, [], {prefix: 'projections', creator: bot})
+  const skipped = artifactPlan(trailing, [], {creator: bot})
   assert.deepEqual(
     skipped.publish.map(item => item.name),
     ['Same projection - other'],
@@ -138,42 +145,28 @@ test('projections whose titles give the same name each add their IDs, and a name
   assert.equal(skipped.skipped.length, 1)
 })
 
-test("a renamed projection's old artifact, and one named the way they were before, go once its new one is published", () => {
+test("a renamed projection's old artifact goes once its new one is published", () => {
   const index = comparison([
     // The pull request renames it: its base's title named its artifact so far.
     {id: 'sdk', title: 'SDK API', baseTitle: 'Public API', status: 'redefined', notable: true, prArtifact: page('sdk')},
     {id: 'teams', title: 'Teams', status: 'changed', notable: true, prArtifact: page('teams')},
     {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
-    // Still changes, but has no page this time: its old artifact stays until a new one replaces it.
-    {id: 'services', title: 'Services', status: 'changed', notable: true},
-    {id: 'broken', title: 'Broken', status: 'failed', notable: false},
-    // Its old name reads as a new one, which could be another configuration's: it's left alone.
-    {id: 'legacy-projection', title: 'Legacy', status: 'unchanged', notable: false},
   ])
   const existing = [
     artifact('Public API projection', 1),
+    // Names in the format before artifacts were named after their projections' titles: never touched.
     artifact('projections.teams', 2),
     artifact('projections.stable', 3),
-    artifact('projections.services', 4),
-    artifact('projections.broken', 5),
-    // A person's in the old format, another prefix's, and an ID the index doesn't list: never touched.
-    artifact('projections.legacy-projection', 10),
-    artifact('projections.teams', 6, 'octocat'),
-    artifact('coverage.teams', 7),
-    artifact('projections.unlisted', 8),
     // Its current name, under another case: GitHub's artifact, updated in place, never removed.
     artifact('sdk api projection', 9),
   ]
-  const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
+  const plan = artifactPlan(index, existing, {creator: bot})
   assert.deepEqual(
     plan.publish.map(item => item.name),
     ['SDK API projection', 'Teams projection'],
   )
-  assert.deepEqual(plan.retire, [
-    {id: 'sdk', name: 'Public API projection', number: 1, after: ['sdk']},
-    {id: 'teams', name: 'projections.teams', number: 2, after: ['teams']},
-  ])
-  assert.deepEqual(plan.prune, [{id: 'stable', name: 'projections.stable', number: 3}])
+  assert.deepEqual(plan.retire, [{id: 'sdk', name: 'Public API projection', number: 1, after: ['sdk']}])
+  assert.deepEqual(plan.prune, [])
 })
 
 test('a name two projections could have is removed only once neither still changes without a new artifact', () => {
@@ -185,7 +178,7 @@ test('a name two projections could have is removed only once neither still chang
     {id: 'four', title: 'Old', status: 'unchanged', notable: false},
   ])
   const existing = [artifact('Shared projection', 1), artifact('Old projection', 2)]
-  const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
+  const plan = artifactPlan(index, existing, {creator: bot})
   assert.deepEqual(plan.retire, [{id: 'four', name: 'Old projection', number: 2, after: ['three']}])
   assert.deepEqual(plan.prune, [])
   // Both publishing, the old name goes once both have: the caller checks each projection in after.
@@ -193,7 +186,7 @@ test('a name two projections could have is removed only once neither still chang
     {id: 'one', title: 'Renamed', baseTitle: 'Shared', status: 'redefined', notable: true, prArtifact: page('one')},
     {id: 'two', title: 'Shared', status: 'added', notable: true, prArtifact: page('two')},
   ])
-  const retired = artifactPlan(both, existing, {prefix: 'projections', creator: bot})
+  const retired = artifactPlan(both, existing, {creator: bot})
   assert.deepEqual(
     retired.publish.map(item => item.name),
     ['Renamed projection', 'Shared projection - two'],
@@ -210,7 +203,7 @@ test('a page is never published over an artifact another projection could keep, 
     {id: 'sdk', title: 'Public API', status: 'unchanged', notable: false},
   ])
   const existing = [artifact('Shared projection', 1), artifact('sdk projection', 2), artifact('Public API projection', 3)]
-  const plan = artifactPlan(index, existing, {prefix: 'projections', creator: bot})
+  const plan = artifactPlan(index, existing, {creator: bot})
   assert.deepEqual(
     plan.publish.map(item => item.name),
     ['Shared projection - shared'],
@@ -225,7 +218,7 @@ test("each configuration's suffix keeps its artifacts apart from another's", () 
     {id: 'teams', title: 'Teams', status: 'changed', notable: true, prArtifact: page('teams')},
   ])
   const existing = [artifact('Stable projection', 1), artifact('Stable projection for docs', 2), artifact('Teams projection', 3)]
-  const plan = artifactPlan(index, existing, {prefix: 'projections', suffix: 'for docs', creator: bot})
+  const plan = artifactPlan(index, existing, {suffix: 'for docs', creator: bot})
   assert.deepEqual(
     plan.publish.map(item => item.name),
     ['Teams projection for docs'],
@@ -259,6 +252,38 @@ test('the comment links each published artifact, and only links into its own pul
   // Anything but the artifact command's output is the workflow's mistake, said so rather than taken for no artifacts.
   assert.throws(() => prArtifactLinks('not json', {server: 'https://github.com', repository, number: 4}), SyntaxError)
   assert.throws(() => prArtifactLinks('{}', {server: 'https://github.com', repository, number: 4}), TypeError)
+})
+
+test("the comment says which projections' artifacts weren't published this time, and why", () => {
+  const index = comparison([
+    {id: 'teams', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}, prArtifact: page('teams')},
+    {id: 'services', status: 'changed', notable: true, counts: {added: 1, removed: 0, modified: 0}, prArtifact: page('services')},
+  ])
+  const unpublished = unpublishedArtifacts(
+    JSON.stringify([
+      {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
+      // Not the artifact command's: an ID no projection can have, and no reason.
+      {id: '../x', name: 'X projection', reason: 'GitHub answered 422'},
+      {id: 'teams', name: 'Teams projection'},
+    ]),
+  )
+  assert.deepEqual({...unpublished}, {services: 'GitHub answered 422'})
+  const runUrl = `https://github.com/${repository}/actions/runs/300`
+  const links = {teams: `https://github.com/${repository}/pull/4/artifacts/7`}
+  const body = comparisonComment(index, {prArtifacts: links, prArtifactsUnpublished: unpublished, runUrl})
+  assert.match(body, /\[Open in the Artifacts tab\]\(.*\/artifacts\/7\)/u)
+  const note = `This run couldn't publish it to the Artifacts tab: GitHub answered 422. See the warning in the [comparison run](${runUrl}).`
+  // Once, in the section of the projection it was for.
+  assert.equal(body.split(note).length, 2)
+  assert.ok(body.indexOf(note) > body.indexOf('#### <code>services</code>'))
+  // A reason is text, shortened and escaped: it can't add a link.
+  const long = unpublishedReasons({services: `[x](https://example.com) ${'y'.repeat(1000)}`})
+  assert.ok(long.services.length < 1000)
+  assert.doesNotMatch(comparisonComment(index, {prArtifactsUnpublished: long}), /\]\(https:\/\/example\.com\)/u)
+  // A recorded comment's reasons are checked as the output's are.
+  assert.deepEqual({...unpublishedReasons(['GitHub answered 422'])}, {})
+  assert.equal(unpublishedArtifacts(''), undefined)
+  assert.throws(() => unpublishedArtifacts('{}'), TypeError)
 })
 
 test('an index with a malformed pull request artifact is refused', () => {

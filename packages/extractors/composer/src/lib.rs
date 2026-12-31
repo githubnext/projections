@@ -47,6 +47,8 @@ mod options;
 mod paths;
 mod pipeline;
 mod resolve;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use graph::{Graph, graph};
 pub use identity::project as project_id;

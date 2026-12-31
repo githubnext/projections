@@ -382,7 +382,8 @@ public sealed partial class Extraction
     /// <summary>
     /// Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The
     /// extraction describes the revision without them, so a comparison shows their contents as added or removed, with a
-    /// notice. Part of the digest.
+    /// notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state
+    /// as a constraint: a schema never narrows within its major version.
     /// </summary>
     [JsonPropertyName("missingInputs")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

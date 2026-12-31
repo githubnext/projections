@@ -133,7 +133,7 @@ pub struct Constraint<'a> {
 }
 
 impl<'a> Constraint<'a> {
-    /// A constraint of `kind` on `columns`, told apart by `discriminator` and labelled `label`.
+    /// A constraint of `kind` on `columns`, told apart by `discriminator` and labeled `label`.
     pub fn new(kind: &'a str, discriminator: impl Into<String>, label: impl Into<String>, columns: &'a [String]) -> Self {
         Constraint {
             kind,
@@ -176,7 +176,7 @@ pub struct ForeignKey<'a> {
 }
 
 impl<'a> ForeignKey<'a> {
-    /// A foreign key from `columns` to `target`'s `references`, labelled `foreign-key (<columns>)` and told apart by
+    /// A foreign key from `columns` to `target`'s `references`, labeled `foreign-key (<columns>)` and told apart by
     /// its columns and `named`, what it names as its target: the target's ID, or the name it gives a table the
     /// extraction lacks.
     pub fn new(columns: &'a [String], references: &'a [String], target: Option<&'a dyn Table>, named: &str) -> Self {
@@ -255,7 +255,7 @@ impl Emitter {
         Some(id)
     }
 
-    /// Adds the column `name` of `table`, labelled with its name, its data `data` and its `table`, and the table's
+    /// Adds the column `name` of `table`, labeled with its name, its data `data` and its `table`, and the table's
     /// `contains` link to it; its ID when it's added.
     pub fn column(&mut self, table: &dyn Table, name: &str, data: Map<String, Value>, origin: Origin) -> Option<String> {
         let mut fields = Map::new();

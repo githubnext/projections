@@ -36,10 +36,13 @@ export function failuresVerdict(testCase, answer, matched) {
   if (testCase.expected.words !== undefined && !isDeepStrictEqual(words, testCase.expected.words)) {
     return `expected the summary's words to be ${JSON.stringify(testCase.expected.words)}, got ${JSON.stringify(words)}`
   }
-  const logged = {...answer, value: worded}
-  return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes
-    ? keptSecrets(testCase, logged)
-    : matched(logged)
+  // The rest of the case judges the report as it was before words: its expectation without them too.
+  const {words: _expectedWords, ...expected} = testCase.expected
+  const judged = {...testCase, expected}
+  // Secrets are kept out of the whole report, its words' arguments included.
+  if (testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes) {
+    return keptSecrets(judged, {...answer, value})
+  } else return matched({...answer, value: worded}, judged)
 }
 
 /** `value`'s report without its failure's `words`, and those words: the rest of the case judges the report without them. */
@@ -82,7 +85,7 @@ export function keptSecrets(testCase, answer) {
   if (missing.length > 0) return `expected the summary to say ${JSON.stringify(missing)}, got ${JSON.stringify(summary)}`
   const said = (testCase.summaryExcludes ?? []).filter(words => summary.includes(words))
   if (said.length > 0) return `expected the summary not to say ${JSON.stringify(said)}, got ${JSON.stringify(summary)}`
-  const {summary: _summary, ...failure} = report.failure
+  const {summary: _summary, words: _words, ...failure} = report.failure
   const rest = {...report, failure}
   if (testCase.expected.report && !isDeepStrictEqual(rest, testCase.expected.report)) {
     return `expected ${JSON.stringify(testCase.expected.report)} besides its summary, got ${written}`

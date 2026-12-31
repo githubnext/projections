@@ -2,28 +2,24 @@
 // with `fail` says where others read it, only in the SDK's words (.decisions/0034-failure-summaries-are-the-sdks-words.md),
 // which report.ts writes as the failure report.
 import {toolFailure} from './child-process.ts'
-import {MAX_FAILURE_CAUSES, MAX_SUMMARY_CHARS, WHITE_SPACE} from './constants.ts'
+import {MAX_FAILURE_CAUSES} from './constants.ts'
 import {isError} from './errors.ts'
 import {say} from './messages.ts'
 import {shared, type Summaries} from './shared.ts'
 import {stageWords} from './stage-failure.ts'
 import {causeOf, messageOf, ownWords, toolMessageIn, withoutTool} from './own-words.ts'
 import {toolWords} from './tool-error.ts'
-import {EXTRACTOR_FAILED, type FailureMessage, type FailureWords, PURPOSE_FAILED, saidOf, sdkMessage, withType, wordsOf} from './words.ts'
-
-/**
- * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
- * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
- * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
- * runner's redaction ends a URL ({@link WHITE_SPACE}).
- */
-function bounded(text: string): string {
-  const characters = Array.from(text)
-  if (characters.length <= MAX_SUMMARY_CHARS) return text
-  let end = MAX_SUMMARY_CHARS
-  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
-  return `${characters.slice(0, end).join('').trimEnd()}…`
-}
+import {
+  bounded,
+  EXTRACTOR_FAILED,
+  type FailureMessage,
+  type FailureWords,
+  PURPOSE_FAILED,
+  saidOf,
+  sdkMessage,
+  withType,
+  wordsOf,
+} from './words.ts'
 
 /** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
 function led(purpose: string | undefined, summary: string): string {

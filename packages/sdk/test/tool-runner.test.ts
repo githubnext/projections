@@ -114,6 +114,10 @@ test("a failed tool's summary is the SDKs' messages too, the same IDs and argume
   })
   // Messages shared are the extractor's own words: none.
   assert.equal(failureSaid(exited, 'messages').words, undefined)
+  // An argument is bounded as the summary is, so the words never take a report past the runner's bound.
+  const long = thrown(() => requestFor().run(...node('process.exit(3)'), {purpose: `Building ${'x'.repeat(5000)}`}))
+  const purpose = failureSaid(long, 'sdk').words?.[0]?.args.purpose ?? ''
+  assert.ok(Array.from(purpose).length <= 1001, `${Array.from(purpose).length} characters`)
   const missing = join(root, 'no-such-tool')
   assert.deepEqual(
     failureSaid(

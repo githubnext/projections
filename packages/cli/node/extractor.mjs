@@ -959,12 +959,28 @@ function withType(said, type) {
   })
 }
 /**
- * `parts` as a failure's words: none when there are more than {@link MAX_WORDS}, or a part has none, as a summary partly
- * in other words has none.
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+function bounded(text) {
+  const characters = Array.from(text)
+  if (characters.length <= 1e3) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+/** `said` with each argument bounded as a summary is, so the words never take a report past the runner's bound. */
+const boundedMessage = said => sdkMessage(said.id, Object.fromEntries(Object.entries(said.args).map(([name, arg]) => [name, bounded(arg)])))
+/**
+ * `parts` as a failure's words, each argument {@link bounded}: none when there are more than {@link MAX_WORDS}, or a part
+ * has none, as a summary partly in other words has none.
  */
 function wordsOf(parts) {
   const known = parts.filter(part => part !== void 0)
-  return known.length === parts.length && known.length > 0 && known.length <= 4 ? known : void 0
+  if (known.length !== parts.length || known.length === 0 || known.length > 4) return void 0
+  else return known.map(boundedMessage)
 }
 /** The registry's key on `globalThis`. */
 const REGISTRY$2 = Symbol.for('githubnext.projections.extractor.failureMessages')
@@ -1423,19 +1439,6 @@ function withoutTool(message, whole) {
   return message
 }
 // src/extractor/failure.ts
-/**
- * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
- * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
- * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
- * runner's redaction ends a URL ({@link WHITE_SPACE}).
- */
-function bounded(text) {
-  const characters = Array.from(text)
-  if (characters.length <= 1e3) return text
-  let end = MAX_SUMMARY_CHARS
-  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
-  return `${characters.slice(0, end).join('').trimEnd()}…`
-}
 /** `summary` led by `purpose`, the author's words for what the extractor was doing, when there is one; bounded. */
 function led(purpose, summary) {
   return bounded(purpose === void 0 ? summary : `${purpose} failed: ${summary}`)

@@ -4,7 +4,7 @@
 // (.decisions/0111-extractor-sdks-language-alone-and-idiomatic.md). The messages are kept in one registry for the
 // process, under a registered symbol, as a stage's or a tool's failure's words are (stage-failure.ts, tool-error.ts): a
 // copy of this module knows them too.
-import {MAX_WORDS} from './constants.ts'
+import {MAX_SUMMARY_CHARS, MAX_WORDS, WHITE_SPACE} from './constants.ts'
 
 /** One message of a failure's words: its ID in the SDKs' catalog (`sdk.tool-exited`) and its arguments, each text. */
 export interface FailureMessage {
@@ -42,12 +42,31 @@ export function withType(said: FailureMessage | undefined, type: string | undefi
 }
 
 /**
- * `parts` as a failure's words: none when there are more than {@link MAX_WORDS}, or a part has none, as a summary partly
- * in other words has none.
+ * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an ellipsis, as
+ * the Rust SDK cuts a summary, so a failure report stays well inside the runner's bound. A cut inside a word keeps none
+ * of that word: a URL cut before its `@host` would keep credentials no redaction can recognise. A word ends where the
+ * runner's redaction ends a URL ({@link WHITE_SPACE}).
+ */
+export function bounded(text: string): string {
+  const characters = Array.from(text)
+  if (characters.length <= MAX_SUMMARY_CHARS) return text
+  let end = MAX_SUMMARY_CHARS
+  while (end > 0 && !WHITE_SPACE.test(characters[end] ?? ' ')) end--
+  return `${characters.slice(0, end).join('').trimEnd()}…`
+}
+
+/** `said` with each argument bounded as a summary is, so the words never take a report past the runner's bound. */
+const boundedMessage = (said: FailureMessage): FailureMessage =>
+  sdkMessage(said.id, Object.fromEntries(Object.entries(said.args).map(([name, arg]) => [name, bounded(arg)])))
+
+/**
+ * `parts` as a failure's words, each argument {@link bounded}: none when there are more than {@link MAX_WORDS}, or a part
+ * has none, as a summary partly in other words has none.
  */
 export function wordsOf(parts: readonly (FailureMessage | undefined)[]): FailureWords | undefined {
   const known = parts.filter(part => part !== undefined)
-  return known.length === parts.length && known.length > 0 && known.length <= MAX_WORDS ? known : undefined
+  if (known.length !== parts.length || known.length === 0 || known.length > MAX_WORDS) return undefined
+  else return known.map(boundedMessage)
 }
 
 /** The registry's key on `globalThis`. */

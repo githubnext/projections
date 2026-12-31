@@ -15,11 +15,11 @@ fn identifier(text: &str) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
-/// Whether `id` is an address after a namespace ([`DIRECTORY_ADDRESSES`]).
+/// Whether `id` is an address after a namespace ([`DIRECTORY_ADDRESSES`]): after any of its `:`, since a directory may
+/// hold one (`app:blue:aws_instance.web`) and so may an address's index (`app:aws_instance.web["a:b"]`).
 fn directory_address(id: &str) -> bool {
-    id.split_once(':')
-        .and_then(|(_, address)| address.split_once('.'))
-        .is_some_and(|(head, _)| identifier(head))
+    id.match_indices(':')
+        .any(|(at, _)| id[at + 1..].split_once('.').is_some_and(|(head, _)| identifier(head)))
 }
 
 /// Whether `id` starts with a namespace of its own ([`UNNAMESPACED`]).

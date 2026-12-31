@@ -330,7 +330,8 @@ fn a_script_runs_terraform_only_as_the_definition_s_inputs_say() {
     let (result, _) = scripted(
         "load('@projections/plan', 'plan')\n\ndef pipeline(options, inputs):\n    return plan.defaults(options).replace(plan.PLAN, plan.plan(path = 'aws/head.plan.json'))\n",
     );
-    assert!(!format!("{result:?}").contains("runs terraform"));
+    let extraction = result.unwrap();
+    assert!(!extraction["entities"].as_array().unwrap().is_empty(), "{extraction}");
 }
 
 #[test]

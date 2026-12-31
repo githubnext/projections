@@ -6,7 +6,7 @@ use crate::constants::{
     DEPENDS_ON, DIRECT_DEPENDENCY, LIBRARY_PREFIX, PACKAGE, PROJECT, PROJECT_PREFIX, PROJECT_REFERENCE, REFERENCES_PROJECT, RESOLVED,
     TARGET_FRAMEWORK, TARGET_PREFIX, TARGETS,
 };
-use crate::paths::{joined, labels};
+use crate::paths::{joined, labels, located};
 use anyhow::Result;
 use projections_extractor_sdk::key;
 use serde_json::json;
@@ -49,11 +49,22 @@ impl Dependencies<'_> {
         let paths: Vec<&str> = self.projects.iter().map(|project| project.path.as_str()).collect();
         let labels = labels(&names.iter().map(String::as_str).collect::<Vec<_>>(), &paths);
         // A project reference names the project file relative to the referencing project's directory, which may be outside
-        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository.
-        let in_repository = |relative: &str| self.cx.repository_path(relative).ok();
-        let by_path: BTreeMap<String, String> = paths
+        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository. That is the one its
+        // assets record, among the repository's files in scope (a sibling's, whose imported assets are identified by their
+        // own path), else its own.
+        let files: BTreeSet<&str> = self.cx.repository_files()?.iter().map(String::as_str).collect();
+        let in_repository = |project: &crate::Project, relative: &str| {
+            let restore = &project.assets["project"]["restore"];
+            restore["projectPath"]
+                .as_str()
+                .or_else(|| restore["projectUniqueName"].as_str())
+                .and_then(|recorded| located(recorded, &files))
+                .or_else(|| self.cx.repository_path(relative).ok())
+        };
+        let by_path: BTreeMap<String, String> = self
+            .projects
             .iter()
-            .filter_map(|path| Some((in_repository(path)?, project_id(path))))
+            .filter_map(|project| Some((in_repository(project, &project.path)?, project_id(&project.path))))
             .collect();
         let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (name, path) in names.iter().zip(&paths) {
@@ -87,7 +98,7 @@ impl Dependencies<'_> {
                     let referenced = library
                         .reference
                         .as_deref()
-                        .and_then(|relative| joined(&in_repository(&project.file)?, relative))
+                        .and_then(|relative| joined(&in_repository(project, &project.file)?, relative))
                         .and_then(|referenced| by_path.get(&referenced).cloned())
                         .or_else(|| match by_name.get(&library.name.to_lowercase()).map(Vec::as_slice) {
                             Some([only]) => Some(only.clone()),

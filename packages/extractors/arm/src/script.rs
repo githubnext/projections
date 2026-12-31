@@ -61,7 +61,9 @@ const RULES: GraphRules = GraphRules {
     drawn_values: &["action", "managed", "unsupportedReason", "changedProperties", "values"],
     // Azure resource IDs, which have no namespace of their own: a script's own IDs have one, so none is a resource
     // another revision lists.
-    drawn_ids: &[UNNAMESPACED],
+    // And the relationships the containment, references and dependencies stages draw, which share the items' IDs: an
+    // entity a script adds before a later stage draws one would take its ID.
+    drawn_ids: &[UNNAMESPACED, "contains:", "references:"],
 };
 
 /// The extraction `script` composes, of the what-if result the definition names at the revision `cx` examines: as

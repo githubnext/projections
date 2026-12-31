@@ -26,8 +26,15 @@ the branch is and how to use it. This proposal designs two parts it leaves open:
   commit whose own full run passed. The recommended release flow does make one
   exception to 0027's squash merges: the version pull request merges with a
   merge commit, so its version commit, and the tag on it, stay on `main`'s
-  history. That exception needs a record, which supersedes 0027 and restates the
-  rest of it unchanged, in the pull request that adopts the flow.
+  history. And it changes when the release's full run happens: today a release
+  is tagged on a `main` commit whose full run passed after the commit landed
+  ([merging](../../maintainers/merging.md)), but here `V`'s full run passes on
+  the release branch before `V` reaches `main`, and the merge commit that lands
+  it isn't tagged. Both need a record, which supersedes 0027: a release is
+  tagged on a commit on `main`'s history whose own full run passed, before or
+  after it landed, and the version pull request may merge with a merge commit.
+  It restates the rest of 0027 unchanged, in the pull request that adopts the
+  flow, and [merging](../../maintainers/merging.md) changes with it.
 - [0051](../../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md),
   CI scope: unchanged. Pull requests keep running Linux and Chromium plus what
   their files reach.
@@ -308,12 +315,13 @@ them) before approving again.
       only bypass actor.
 - [ ] Add `last-known-good.yml` (the fast-forward above), and update the
       workflow lockfile.
-- [ ] For pinning a release: a decision record that supersedes 0027 and allows
-      the version pull request's merge commit; then the `release-fragments`
-      rule, `tools version --at`, `--from` and `--tag`, the
-      `release-approval.yml` check, the merge settings and
-      [releasing](../../maintainers/releasing.md#cutting-a-release), as listed
-      under [what changes](#what-changes).
+- [ ] For pinning a release: a decision record that supersedes 0027, allows the
+      version pull request's merge commit and lets the tagged commit's full run
+      happen before it lands, with [merging](../../maintainers/merging.md)
+      updated to match; then the `release-fragments` rule, `tools version --at`,
+      `--from` and `--tag`, the `release-approval.yml` check, the merge settings
+      and [releasing](../../maintainers/releasing.md#cutting-a-release), as
+      listed under [what changes](#what-changes).
 - [ ] Update
       [the `last-known-good` branch](../../maintainers/last-known-good.md) as
       each part lands.

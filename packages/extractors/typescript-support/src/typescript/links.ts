@@ -2,7 +2,7 @@
 // only inside `node_modules` and never out of the repository (or the checkout).
 import path from 'node:path'
 import {lstat, readlink} from 'node:fs/promises'
-import {MAX_INSTALLED_LINKS} from '../constants.js'
+import {MAX_INSTALLED_LINKS} from '../constants.ts'
 
 /**
  * Where an installed package's path leads: a file or folder of an installed package (`installed`, its path, and
@@ -12,8 +12,11 @@ import {MAX_INSTALLED_LINKS} from '../constants.js'
  */
 export type Resolved = {readonly installed: string; readonly offset: string} | {readonly revision: string} | {readonly refused: string}
 
-/** The names of `file`, split on either separator, as written: `.`, `..` and empty names kept for the walk to handle. */
-const namesOf = (file: string): string[] => file.split(/[\\/]/u)
+/** The separators of a path's names: `\\` as well as `/` on Windows, and only `/` elsewhere, where `\\` is a character. */
+const SEPARATORS = process.platform === 'win32' ? /[\\/]/u : /\//u
+
+/** The names of `file`, split on the platform's separators, as written: `.`, `..` and empty names kept for the walk. */
+const namesOf = (file: string): string[] => file.split(SEPARATORS)
 
 /** A Windows link target's long-path prefix, which names the same path. */
 const LONG_PATH = '\\\\?\\'

@@ -36,17 +36,6 @@ deprecations:
     locations:
       - {path: packages/extractors/sdk/src/tools.rs, contains: 'pub fn execute_reporting('}
 
-  - id: artifact-prefix-input
-    kind: setting
-    what: The artifact command's `prefix` input (`PROJECTIONS_PREFIX`), and its cleanup of artifacts named `<prefix>.<id>`.
-    replacement: Nothing; artifacts are named after their projections' titles (`<title> projection`).
-    deprecated: 0.12.0
-    remove: 0.16.0
-    issue: 1606
-    locations:
-      - {path: artifact/action.yml, contains: prefix}
-      - {path: packages/integrations/github-action/src/pull-request/publish-artifacts.mjs, contains: PROJECTIONS_PREFIX}
-
   - id: ci-flag
     kind: flag
     what: The `--ci` flag and the user configuration's `"ci"` key.
@@ -128,11 +117,11 @@ deprecations:
   - id: definition-conventions-input
     kind: setting
     what: A definition's `inputs.conventions`, which `prisma-schema` and `go-orm-schema` read.
-    replacement: Ready-made stages a built-in's library exports, or a stage of the team's own (decision 0117).
+    replacement: Ready-made stages a built-in's library exports, or a stage of the team's own (decision 0120).
     deprecated: 0.15.0
     remove: 0.17.0
     issue: 2052
-    decision: '0117'
+    decision: '0120'
     note: Waits for registry publishing, as prisma-schema does. It goes with prisma-schema, and when go-orm-schema moves out as a Go module, whose goorm takes GORM's naming strategy as an option. `conventions/v0.json` stays additive within v0, in packages/schemas/removed-in-v1.json.
     locations:
       - packages/extractors/conventions

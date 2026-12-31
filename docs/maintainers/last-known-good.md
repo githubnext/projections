@@ -32,8 +32,11 @@ platform on the run's first attempt, and no run of it, full or not, failed in
 any attempt. Two jobs don't count: `renderer-coverage`, which only reports, and
 `advisories`, which checks the whole lockfile against advisories published since
 and so says nothing about the commit's own code (`ci-ok` includes it, but a
-commit doesn't stop being good because an advisory appeared later). Full runs
-are the nightly run, manual runs and a version bump's push
+commit doesn't stop being good because an advisory appeared later). The runs of
+a commit are the Projections workflow's push, nightly and manual runs of it; a
+pull request's runs test its merge with `main`, not the commit itself, so they
+don't count. Full runs are the nightly run, manual runs and a version bump's
+push
 ([0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
 
 - **Only a first pass counts.** Neither a re-run nor a second run does. A test

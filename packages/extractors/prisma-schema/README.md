@@ -50,9 +50,12 @@ which `projections explore` reads too.
   the schema engine its `prisma` CLI ships, which `prisma validate` runs. An
   invalid schema fails with Prisma's own message. Without the project's `prisma`
   installed, it fails with what to install. It installs and downloads nothing.
-  The engine imports only functions that build error messages, so it can't read
-  files, run anything or reach the network, and the built-in needs no `--trust`.
-  A comparison of another commit reads that commit's own Prisma: with `--trust`
+  It finds the engine only within the repository checkout, never above it,
+  globally or through a link out of it. The engine runs in V8's WebAssembly
+  sandbox with no imports beyond building errors and messages, so it can't read
+  files, start programs or reach the network: V8 is that boundary, and the run's
+  timeout limits how long it runs. So the built-in needs no `--trust`. A
+  comparison of another commit reads that commit's own Prisma: with `--trust`
   and `--remote`, the runner installs a commit's packages when its JavaScript
   lockfile differs from the working tree's.
 - **Prisma 8.** A schema marked `// use prisma-8` (or the legacy

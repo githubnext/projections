@@ -22,6 +22,8 @@ export interface PrismaRun {
   readonly inputs: Readonly<Record<string, unknown>>
   readonly checkout?: string | undefined
   readonly trusted: boolean
+  /** The repository checkout, above which the project's Prisma is never resolved. */
+  readonly checkoutRoot?: string | undefined
   /** Reads a file of the revision, as the SDK request reads it (`revisionReader`). */
   readonly read?: ReadRevision | undefined
 }
@@ -68,13 +70,18 @@ export async function collectPrisma(run: PrismaRun): Promise<Extraction> {
  * Read the revision the runner's `request` gives as the built-in does: its project's files through the SDK's request,
  * within `repository.scope` and the revision's own files, with the project's installed packages in `checkout`.
  */
-export async function collectPrismaRequest(request: ExtractorRequest, checkout: string | undefined): Promise<Extraction> {
+export async function collectPrismaRequest(
+  request: ExtractorRequest,
+  checkout: string | undefined,
+  checkoutRoot: string | undefined = checkout,
+): Promise<Extraction> {
   const read = new Request(request)
   return collectPrisma({
     root: read.root,
     files: read.files(),
     inputs: read.inputs,
     checkout,
+    checkoutRoot,
     trusted: read.trusted,
     read: revisionReader(read),
   })

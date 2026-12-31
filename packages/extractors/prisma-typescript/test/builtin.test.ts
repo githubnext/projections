@@ -21,8 +21,8 @@ import {
 } from '@githubnext/projections-prisma/schema/library'
 import {collectPrisma, collectPrismaRequest, conventionTags} from '../../prisma-schema/src/prisma.ts'
 
-/** The package directory, where the workspace's `prisma` resolves from, as a project's checkout would. */
-const checkout = fileURLToPath(new URL('..', import.meta.url))
+/** The workspace's root, a repository checkout with `prisma` installed, as a project's checkout would be. */
+const checkout = fileURLToPath(new URL('../../../..', import.meta.url))
 const fixtures = fileURLToPath(new URL('../../../extractors/prisma-schema/tests/fixtures/', import.meta.url))
 const documented = fileURLToPath(new URL('fixtures/documented', import.meta.url))
 

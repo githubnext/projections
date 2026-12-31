@@ -34,12 +34,15 @@ review data model changes as an entity-relationship diagram instead of a raw
 schema file diff. It needs Node.js 20 or newer and, for a Prisma 5, 6 or 7
 schema, your project's own installed `prisma` package: install your dependencies
 (for example `npm ci`) before Projections runs, as your build does. It loads the
-schema engine that package ships, which `prisma validate` runs and which can't
-read files, run anything or reach the network, so it needs no database and no
-`--trust`. A Prisma 8 schema is read from the contract your project commits,
-with nothing installed. Moving or reformatting schema files, editing comments,
-or renaming a model or field while keeping its `@map` or `@@map` produces no
-diff.
+schema engine that package ships, which `prisma validate` runs, found only
+within the repository checkout: never above it, globally or through a link out
+of it. The engine runs in V8's WebAssembly sandbox with no imports beyond
+building errors and messages, so it can't read files, start programs or reach
+the network. V8 is that boundary, and the run's timeout (`execution.timeoutMs`)
+limits how long it runs. So it needs no database and no `--trust`. A Prisma 8
+schema is read from the contract your project commits, with nothing installed.
+Moving or reformatting schema files, editing comments, or renaming a model or
+field while keeping its `@map` or `@@map` produces no diff.
 
 Keep in mind that this models what your schema files declare, not a live
 database. It never connects, reads migrations, or detects drift against

@@ -2,10 +2,10 @@
 // `build/prisma_schema_build_bg.wasm` (Prisma 5, 6 and 7), which its own `prisma validate` and `prisma generate` run.
 // A Prisma project installs nothing else that parses schemas: `@prisma/internals`, `@prisma/get-dmmf` and
 // `@prisma/prisma-schema-wasm` are separate packages it doesn't depend on. The CLI bundles the engine's JavaScript
-// bindings, so this module is a minimal host for its wasm-bindgen interface instead. The engine imports only
-// functions that build errors and messages, so it can't read files, run anything or reach the network.
-import {readFileSync} from 'node:fs'
-import {createRequire} from 'node:module'
+// bindings, so this module is a minimal host for its wasm-bindgen interface instead. The engine runs in V8's
+// WebAssembly sandbox and imports only functions that build errors and messages, so it can't read files, start
+// programs or reach the network: V8 is that boundary, and the run's timeout limits how long it runs.
+import {existsSync, readFileSync, realpathSync} from 'node:fs'
 import path from 'node:path'
 import {PrismaFailure} from '../failure.ts'
 import {ENGINE_STACK_BYTES, ENGINE_STACK_WORDS, ENGINE_WORD_BYTES, OBJECT_HEAP_CONSTANTS, OBJECT_HEAP_RESERVED} from '../constants.ts'
@@ -30,22 +30,47 @@ export interface SchemaEngine {
 
 type Exports = Record<string, unknown> & {memory: WebAssembly.Memory}
 
-/** Where the project's `prisma` package is, and its version, resolved from `from` (the checkout or project root). */
-export function locatePrisma(from: string): {directory: string; version: string} {
-  let manifest: string
-  try {
-    manifest = createRequire(path.join(from, 'package.json')).resolve('prisma/package.json')
-  } catch (error) {
+/** Whether `inner` is `outer` or a path inside it. */
+function within(outer: string, inner: string): boolean {
+  const relative = path.relative(outer, inner)
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
+}
+
+/** `file`'s real path, which must stay within `boundary`'s: an installation linked from elsewhere is refused. */
+function inside(boundary: string, file: string, what: string): string {
+  const real = realpathSync(file)
+  if (!within(realpathSync(boundary), real)) {
     throw new PrismaFailure(
-      `@githubnext/projections-prisma reads Prisma schemas with the project's own Prisma CLI (${SUPPORTED_PRISMA}), which isn't installed in ${from}. ` +
-        "Install the project's dependencies (for example `npm ci`) before running Projections. Projections installs nothing.",
-      {message: error instanceof Error ? (error.message.split('\n', 1)[0] ?? error.message) : String(error)},
-      {cause: error},
+      `The project's ${what} resolved outside the repository checkout (${real}): install Prisma in the repository itself. ` +
+        'Projections never uses an installation above the checkout, a global one or NODE_PATH.',
     )
   }
-  const parsed: unknown = JSON.parse(readFileSync(manifest, 'utf8'))
-  const version: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'version') : undefined
-  return {directory: path.dirname(manifest), version: typeof version === 'string' ? version : 'unknown'}
+  return real
+}
+
+/**
+ * Where the project's `prisma` package is, and its version: the nearest `node_modules/prisma` from `from` up to
+ * `boundary` (the repository checkout, else the project's root), and never above it. Node's resolution isn't used, so
+ * neither `NODE_PATH`, global folders nor a folder above the checkout provides it, and a package linked from outside the
+ * checkout is refused.
+ */
+export function locatePrisma(from: string, boundary: string = from): {directory: string; version: string} {
+  const top = path.resolve(boundary)
+  for (let directory = path.resolve(from); within(top, directory); directory = path.dirname(directory)) {
+    const manifest = path.join(directory, 'node_modules', 'prisma', 'package.json')
+    if (existsSync(manifest)) {
+      const real = inside(top, manifest, 'prisma package')
+      const parsed: unknown = JSON.parse(readFileSync(real, 'utf8'))
+      const version: unknown = typeof parsed === 'object' && parsed !== null ? Reflect.get(parsed, 'version') : undefined
+      return {directory: path.dirname(real), version: typeof version === 'string' ? version : 'unknown'}
+    }
+    if (directory === top) break
+  }
+  throw new PrismaFailure(
+    `@githubnext/projections-prisma reads Prisma schemas with the project's own Prisma CLI (${SUPPORTED_PRISMA}), which isn't installed in ${from} or a folder above it in the checkout. ` +
+      "Install the project's dependencies (for example `npm ci`) before running Projections. Projections installs nothing.",
+    {message: `No node_modules/prisma between ${from} and ${top}`},
+  )
 }
 
 /** A wasm-bindgen host for one engine: the object heap (Prisma 5) or the externref table (Prisma 6 and 7). */
@@ -183,15 +208,20 @@ class Host {
   }
 }
 
-/** The project's Prisma schema engine, compiled and started, resolved from `from` (the checkout or project root). */
-export function loadEngine(from: string): SchemaEngine {
+/**
+ * The project's Prisma schema engine, compiled and started, resolved from `from` within `boundary` (`locatePrisma`).
+ * It runs in V8's WebAssembly sandbox with no imports beyond building errors and messages.
+ */
+export function loadEngine(from: string, boundary: string = from): SchemaEngine {
   const started = performance.now()
-  const prisma = locatePrisma(from)
+  const prisma = locatePrisma(from, boundary)
   const label = `prisma ${prisma.version}`
+  const wasm = path.join(prisma.directory, 'build/prisma_schema_build_bg.wasm')
   let bytes: Uint8Array<ArrayBuffer>
   try {
-    bytes = new Uint8Array(readFileSync(path.join(prisma.directory, 'build/prisma_schema_build_bg.wasm')))
+    bytes = new Uint8Array(readFileSync(inside(boundary, wasm, 'Prisma schema engine')))
   } catch (error) {
+    if (error instanceof PrismaFailure) throw error
     throw new Error(
       `The project's ${label} ships no Prisma schema engine (build/prisma_schema_build_bg.wasm); @githubnext/projections-prisma reads Prisma ${SUPPORTED_PRISMA}`,
       {
@@ -204,10 +234,11 @@ export function loadEngine(from: string): SchemaEngine {
   const host = new Host(exported)
   const imports: Record<string, Record<string, WebAssembly.ImportValue>> = {}
   for (const item of WebAssembly.Module.imports(module)) {
-    const value = host.provide(item.name)
+    // Only functions: no memory, table or global of the host's reaches the engine.
+    const value = item.kind === 'function' ? host.provide(item.name) : undefined
     if (value === undefined) {
       throw new Error(
-        `Unsupported Prisma schema engine in ${label}: unknown import ${item.module}.${item.name}; @githubnext/projections-prisma reads Prisma ${SUPPORTED_PRISMA}`,
+        `Unsupported Prisma schema engine in ${label}: unknown ${item.kind} import ${item.module}.${item.name}; @githubnext/projections-prisma reads Prisma ${SUPPORTED_PRISMA}`,
       )
     }
     imports[item.module] = {...imports[item.module], [item.name]: value}

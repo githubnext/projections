@@ -17,6 +17,11 @@ export interface SchemaRequest {
   readonly files: readonly string[]
   readonly inputs: Readonly<Record<string, unknown>>
   readonly checkout?: string | undefined
+  /**
+   * The repository checkout, above which the project's Prisma is never resolved (`locatePrisma`): absent, `checkout`,
+   * else `root`.
+   */
+  readonly checkoutRoot?: string | undefined
   /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
   readonly read?: ReadRevision | undefined
 }
@@ -41,6 +46,7 @@ export function schemaRequest(request: Request): SchemaRequest {
     files: request.files(),
     inputs: request.inputs,
     checkout: request.checkout,
+    checkoutRoot: typeof request.repository.checkout === 'string' && request.repository.checkout ? request.repository.checkout : undefined,
     read: revisionReader(request),
   }
 }
@@ -153,9 +159,10 @@ export function readFiles(request: SchemaRequest, files: SchemaFiles, given?: Sc
       `${marked} is a Prisma 8 schema, which this reader doesn't read: read it from the contract Prisma emits from it, with @githubnext/projections-prisma (or extractProject)`,
     )
   }
-  // Resolved from the first schema's folder in the checkout, as Node resolves a package there: a workspace's own Prisma.
+  // Resolved from the first schema's folder in the checkout, up to the repository checkout: a workspace's own Prisma.
   const [[first] = ['']] = files
-  const engine = given ?? loadEngine(path.join(request.checkout ?? request.root, path.dirname(first)))
+  const base = request.checkout ?? request.root
+  const engine = given ?? loadEngine(path.join(base, path.dirname(first)), request.checkoutRoot ?? base)
   const started = performance.now()
   const label = `prisma ${engine.version}`
   let datamodel: Datamodel

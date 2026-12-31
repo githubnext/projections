@@ -114,10 +114,19 @@ export interface StageZoomOptions {
    * An opening view chosen by the caller instead, for example on a focus (see `RendererFocus`): its zoom multiple of
    * the fit (clamped to the zoom range) and where it starts. Like the default, it holds until the person zooms or pans.
    * `centered`: the start already keeps clear of a stage cover (centering a focus in the room the cover leaves, say),
-   * so it isn't moved clear of one as a reading start is. `centred`, its earlier spelling, says the same until 0.17.0
-   * (deprecations: renderer-uk-names).
+   * so it isn't moved clear of one as a reading start is.
    */
-  opening?: {zoom: number; start: ScrollStart; centered?: boolean; centred?: boolean}
+  opening?: {
+    zoom: number
+    start: ScrollStart
+    centered?: boolean
+    /**
+     * `centered` under its earlier, UK spelling.
+     *
+     * @deprecated Use `centered` (deprecations: renderer-uk-names).
+     */
+    centred?: boolean
+  }
   /**
    * A drawn scale (CSS px per content unit) to keep: whenever `key` changes, the zoom becomes the multiple of the fit
    * that draws at `scale` (within the zoom range), as though the person had zoomed there, so a view that changes its
@@ -127,7 +136,9 @@ export interface StageZoomOptions {
 }
 
 /** Whether an opening view keeps clear of a stage cover itself (`StageZoomOptions.opening`), under either spelling. */
-export const openingCentered = (opening: StageZoomOptions['opening']): boolean => Boolean(opening?.centered ?? opening?.centred)
+export const openingCentered = (opening: StageZoomOptions['opening']): boolean =>
+  // eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled field stays until 0.17.0 (deprecations: renderer-uk-names).
+  Boolean(opening?.centered ?? opening?.centred)
 
 /**
  * Where and how strongly to draw the dot grid at one zoom (`dotGrid`'s result), as CSS for the scroll container's

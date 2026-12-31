@@ -473,11 +473,12 @@ pub fn validate(args: Validate) -> Result<()> {
                 .as_ref()
                 .map(|path| artifact::read_artifact(path, artifact::MAX_DOCUMENT_BYTES))
                 .transpose()?;
-            let (validated, reproduced) = artifact::checked_comparison(&value, rules.as_deref())?;
+            let checked = artifact::checked_comparison(&value, rules.as_deref())?;
             let mut result = json!({"valid": true, "format": "projections.comparison"});
-            if !reproduced {
+            if !checked.reproduced {
                 result["reproduced"] = json!(false);
-                crate::notice::set_on(&mut result, &artifact::notice_entries(&validated));
+                // The notices as this CLI says them, its words included, whichever forms the document was saved with.
+                crate::notice::set_on(&mut result, &checked.notices);
             }
             result
         }
@@ -519,8 +520,13 @@ pub fn validate(args: Validate) -> Result<()> {
 }
 
 /// The most bytes `validate --json` prints: its own fields, and the notices of a comparison it didn't reproduce, each
-/// character of which JSON may escape into as many as [`JSON_ESCAPE_BYTES`].
-const VALIDATION_BYTES: usize = 1024 + artifact::MAX_NOTICES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES;
+/// said three times over (in `notices`, as its entry's `message`, and in its words' arguments, which say no more than
+/// it does), every character of which JSON may escape into as many as [`JSON_ESCAPE_BYTES`], with its words' IDs and
+/// argument names besides ([`artifact::WORDS_STRUCTURE_BYTES`]).
+const VALIDATION_BYTES: usize =
+    1024 + artifact::MAX_NOTICES * (NOTICE_COPIES * artifact::MAX_NOTICE_CHARS * JSON_ESCAPE_BYTES + artifact::WORDS_STRUCTURE_BYTES);
+/// How many times `validate --json` says a notice's text: in `notices`, in its entry's `message`, and in its words.
+const NOTICE_COPIES: usize = 3;
 /// The most bytes JSON writes for one character: a control character's `\u0000` escape.
 const JSON_ESCAPE_BYTES: usize = 6;
 
@@ -557,3 +563,6 @@ pub async fn check(directory: &Path, args: Check) -> Result<()> {
     reported(report["ok"] == true, String::new)?;
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

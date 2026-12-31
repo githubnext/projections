@@ -30,7 +30,7 @@ import {DefinitionSchema, DeterminismClass, Identifier, RendererReference, Repro
 import {artifactRenderers} from './artifact-renderers.js'
 import {ExtractionSchema} from './extraction.js'
 import {annotated, Closed, define, Dictionary} from './support.js'
-import {LimitationEntrySchema, NoticeEntrySchema} from './entries.js'
+import {LimitationEntriesField, LimitationsField, NoticeEntrySchema} from './entries.js'
 
 /** A nonempty string. */
 export const NonEmpty = Type.String({minLength: 1})
@@ -231,19 +231,8 @@ export const ProvenanceSchema = Closed(
       }),
     ),
     reproducibility: ReproducibilityLevel,
-    limitations: Type.Optional(
-      Type.Array(NonEmpty, {
-        deprecated: true,
-        description:
-          'What the run left out or relied on, in English alone: the messages of `limitationEntries`, in the same order. Deprecated for `limitationEntries`, which v1 keeps in its place; writers write both until then, and a document has at least one of the two.',
-      }),
-    ),
-    limitationEntries: Type.Optional(
-      Type.Array(LimitationEntrySchema, {
-        description:
-          "The same limitations as `limitations`, in the same order: each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language. Absent from extractions saved before Projections recorded it, whose `limitations` say them in English alone.",
-      }),
-    ),
+    limitations: LimitationsField,
+    limitationEntries: LimitationEntriesField,
     toolchain: Type.Optional(Dictionary(NonEmpty)),
     execution: Type.Optional(ExecutionSchema),
     configuration: Type.Optional(ConfigurationRecordSchema),

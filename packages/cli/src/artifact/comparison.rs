@@ -556,13 +556,22 @@ pub fn validate_comparison(value: &Value) -> Result<Value> {
 /// they are; its `attribution` is derived again from its extractions, never
 /// taken as saved, and its notices follow it.
 pub fn validate_comparison_with(value: &Value, rules: Option<&[u8]>) -> Result<Value> {
-    checked_comparison(value, rules).map(|(comparison, _)| comparison)
+    checked_comparison(value, rules).map(|checked| checked.document)
 }
 
 /// A saved comparison validated as [`validate_comparison_with`] does, and whether its comparator was rerun and
 /// reproduced it (`false` when it was checked against its extractions as saved: a custom comparator without its
 /// file, or another version's default or built-in comparator, whose notice says so).
-pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value, bool)> {
+/// A saved comparison checked: the document as saved (its notices in the forms it was saved with), whether its
+/// comparator reproduced it, and its notices with the words this CLI said them in (`validate --json` reports these,
+/// so a notice added here, such as why it wasn't reproduced, keeps its words even in an older document).
+pub struct Checked {
+    pub document: Value,
+    pub reproduced: bool,
+    pub notices: Vec<Notice>,
+}
+
+pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<Checked> {
     fields(
         value,
         &[
@@ -594,13 +603,13 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
             "Comparison names comparator {} but its definition uses {path}",
             value["comparator"]["id"]
         );
-        return Ok((as_saved(value, notices)?, false));
+        return unreproduced(value, notices);
     }
     // A comparator file applied over the definition's default comparator: rerun when it is supplied again, else
     // checked against its extractions as a custom comparator's is.
     let overridden = overrides(&value["before"]["provenance"]["definition"], &value["comparator"]["id"]);
     if overridden && rules.is_none() {
-        return Ok((as_saved(value, notices)?, false));
+        return unreproduced(value, notices);
     }
     let file = value["comparator"]["id"].as_str().filter(|_| overridden);
     let mut comparison = compare_extractions_from(&value["before"], &value["after"], rules, file)?;
@@ -618,7 +627,7 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
                 value["comparator"]["digest"].as_str().unwrap_or_default(),
             ),
         );
-        return Ok((as_saved(value, notices)?, false));
+        return unreproduced(value, notices);
     }
     ensure!(
         value["comparator"] == comparison["comparator"],
@@ -630,5 +639,18 @@ pub fn checked_comparison(value: &Value, rules: Option<&[u8]>) -> Result<(Value,
         "Comparison does not match the comparator result"
     );
     set_notices(&mut comparison, &notices);
-    Ok((in_saved_form(value, comparison), true))
+    Ok(Checked {
+        document: in_saved_form(value, comparison),
+        reproduced: true,
+        notices,
+    })
+}
+
+/// A saved comparison whose comparator couldn't be rerun, checked as saved ([`as_saved`]), with `notices`.
+fn unreproduced(value: &Value, notices: Vec<Notice>) -> Result<Checked> {
+    Ok(Checked {
+        document: as_saved(value, notices.clone())?,
+        reproduced: false,
+        notices,
+    })
 }

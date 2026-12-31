@@ -15,6 +15,11 @@ const MAX_ID_CHARS: usize = 128;
 const MAX_ARGS: usize = 32;
 /// The longest argument name, in characters (`maxMessageArgumentNameLength`).
 const MAX_ARG_NAME_CHARS: usize = 64;
+/// What JSON adds around each argument (its name's quotes, a colon, a comma) and each message (`{"id":`, `"args":{}`).
+const WORDS_PUNCTUATION_BYTES: usize = 16;
+/// The most bytes an entry's words take beyond their arguments' values: their IDs and argument names, with their JSON.
+pub(crate) const WORDS_STRUCTURE_BYTES: usize =
+    MAX_WORDS * (MAX_ID_CHARS + WORDS_PUNCTUATION_BYTES + MAX_ARGS * (MAX_ARG_NAME_CHARS + WORDS_PUNCTUATION_BYTES));
 
 /// A saved extraction's limitation entries, each `{message, words?}`, as written.
 pub(super) fn limitation_entries(value: &Value) -> Result<Value> {

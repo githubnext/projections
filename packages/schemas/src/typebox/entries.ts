@@ -38,6 +38,23 @@ export const LimitationEntrySchema = entry('extraction-document', 'limitationEnt
   entry: 'One limitation of the extraction: what the run left out or relied on.',
 })
 
+/** A saved extraction's `provenance.limitations`, its limitations in English alone: deprecated for the entries (0093). */
+export const LimitationsField = Type.Optional(
+  Type.Array(Type.String({minLength: 1}), {
+    deprecated: true,
+    description:
+      'What the run left out or relied on, in English alone: the messages of `limitationEntries`, in the same order. Deprecated for `limitationEntries`, which v1 keeps in its place; writers write both until then, and a document has at least one of the two.',
+  }),
+)
+
+/** A saved extraction's `provenance.limitationEntries`: its limitations, each its English and the CLI's words for it. */
+export const LimitationEntriesField = Type.Optional(
+  Type.Array(LimitationEntrySchema, {
+    description:
+      "The same limitations as `limitations`, in the same order: each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language. Absent from extractions saved before Projections recorded it, whose `limitations` say them in English alone.",
+  }),
+)
+
 /**
  * The JSON Schema of one `NoticeEntry`, the saved comparison schema's `$defs/noticeEntry`: a notice's English, of at
  * most 4,096 characters, and, where the CLI said it in its catalog's words, those words.

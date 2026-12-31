@@ -763,7 +763,7 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         let mut forged = comparison.clone();
         forged["comparator"]["id"] = json!("default");
         assert!(validate_comparison(&forged).is_err());
-        assert!(checked_comparison(&comparison, None).unwrap().1);
+        assert!(checked_comparison(&comparison, None).unwrap().reproduced);
         // Another CLI's version of it is checked against its extractions as saved, not reproduced, and validate says so.
         let mut older = comparison.clone();
         older["comparator"]["digest"] = json!(format!("sha256:{}", "0".repeat(64)));
@@ -771,8 +771,11 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         older["notices"] = json!((0..20).map(|index| format!("{index} {}", "n".repeat(1200))).collect::<Vec<_>>());
         // As a CLI from before entries saved it.
         older.as_object_mut().unwrap().remove("noticeEntries");
-        let (saved, reproduced) = checked_comparison(&older, None).unwrap();
-        assert!(!reproduced);
+        let checked = checked_comparison(&older, None).unwrap();
+        assert!(!checked.reproduced);
+        let saved = checked.document;
+        // Saved as it was, in English alone.
+        assert!(saved.get("noticeEntries").is_none(), "{saved}");
         let notice = "Another version of the api-compatibility comparator";
         assert!(saved["notices"].to_string().contains(notice), "{saved}");
         let directory = TempDir::new().unwrap();
@@ -787,6 +790,11 @@ fn a_built_in_comparator_runs_from_the_cli_and_its_comparisons_are_reproduced_wi
         let validated: Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(validated["reproduced"], false, "{validated}");
         assert!(validated["notices"][0].as_str().unwrap().starts_with(notice), "{validated}");
+        // The notice saying why keeps the words this CLI said it in, though the document had none.
+        assert_eq!(
+            validated["noticeEntries"][0]["words"][0]["id"], "cli.saved-comparator-version",
+            "{validated}"
+        );
     }
     // A comparator file of the same name is the repository's own, never the built-in.
     let file = json!("api-compatibility.comparator.yaml");

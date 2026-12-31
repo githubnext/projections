@@ -1,11 +1,11 @@
 ---
 id: '0079'
 title: 'A color mode is light or dark, a theme is what Projections looks like in each, and a theme seed describes one'
-status: accepted
+status: superseded
 date: 2026-12-27
 kind: decision
 supersedes: []
-superseded_by: []
+superseded_by: ['0122']
 keywords:
   - theme
   - themes

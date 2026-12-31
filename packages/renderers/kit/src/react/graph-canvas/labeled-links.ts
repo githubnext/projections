@@ -24,7 +24,7 @@ import type {Drawing} from './drawing.js'
 /** What the canvas draws for its edge labels: its links (each labelled pair merged into one), and the labels placed and left out. */
 export interface LabeledLinks {
   links: DrawnLink[]
-  placed: PlacedEdgeLabel[]
+  placed: (PlacedEdgeLabel & {center: PlacedEdgeLabel['centre']})[]
   hidden: EdgeLabel[]
   /**
    * Each label's opacity, by its key: the least present relationship's between its two cards, so it fades in and out with

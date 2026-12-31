@@ -189,6 +189,13 @@ test("items with no container fold only when they share their neighbours, so sca
     [...foldMassChanges(removedAll(scattered, graph(apps, [])), {byNeighbors: false}).folds.values()].map(each => each.label),
     ['package (14) removed'],
   )
+  // `byNeighbours`, the option's earlier spelling, says the same, and `byNeighbors` wins where both are given.
+  assert.deepEqual(
+    [...foldMassChanges(removedAll(scattered, graph(apps, [])), {byNeighbours: false}).folds.values()].map(each => each.label),
+    ['package (14) removed'],
+  )
+  assert.equal(foldMassChanges(removedAll(scattered, graph(apps, [])), {byNeighbors: true, byNeighbours: false}).folds.size, 0)
+  assert.equal(foldMassChanges(removedAll(scattered, graph(apps, [])), {byNeighbors: false, byNeighbours: true}).folds.size, 1)
   // The same packages, all used by one app, fold.
   const shared = graph(
     [...apps, ...packages],

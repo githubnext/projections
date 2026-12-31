@@ -1,6 +1,6 @@
 // Where the publish command (publish.mjs) commits snapshots, and the checks it makes of them first. No dependencies.
 import {projectionId} from './artifact.mjs'
-import {animationName, commitSha, maxSnapshots, sha256, snapshotName, snapshotThemes} from './lib.mjs'
+import {animationName, commitSha, maxSnapshots, sha256, snapshotName, snapshotColorModes} from './lib.mjs'
 
 /** The bytes every PNG starts with. */
 const pngSignature = Buffer.from('\x89PNG\r\n\x1a\n', 'latin1')
@@ -114,8 +114,8 @@ export function publishTarget(subject, event, {branch, path, message, of = 'run'
 
 /**
  * Checks a snapshots index before its images are committed, throwing on anything unexpected: each image is
- * `<id>.<theme>.png` for a valid projection ID and theme (or, in a comparison's, `animated` and
- * `<id>.<theme>.animated.png`, the compare command's apng), is a PNG and has the SHA-256 the index lists, and its size
+ * `<id>.<colorMode>.png` for a valid projection ID and color mode (or, in a comparison's, `animated` and
+ * `<id>.<colorMode>.animated.png`, the compare command's apng), is a PNG and has the SHA-256 the index lists, and its size
  * (and theirs together) is within bounds. `size` says how big one of its files is, before `read` reads it, so an
  * artifact can't make publish read more than it commits.
  */
@@ -123,7 +123,7 @@ export function checkSnapshots(index, read, size) {
   const fail = why => {
     throw new Error(`The snapshots can't be published: ${why}`)
   }
-  if (index?.format !== 'projections.snapshots' || index.version !== 0) fail('the index is not a projections.snapshots index')
+  if (index?.format !== 'projections.snapshots' || index.version !== 1) fail('the index is not a projections.snapshots index')
   if (!Object.hasOwn(pullRequestImages, index.of ?? 'run')) fail(`the index shows ${index.of}, not a run or a comparison`)
   if (!['push', 'pull-request'].includes(index.subject?.kind) || !commitSha.test(index.subject.revision ?? '')) {
     fail('the index names no commit')
@@ -134,18 +134,20 @@ export function checkSnapshots(index, read, size) {
   // A comparison's may list each projection's animated images beside its stills.
   const comparison = index.of === 'comparison'
   const kinds = comparison ? 2 : 1
-  if (!Array.isArray(index.snapshots) || index.snapshots.length > maxSnapshots * snapshotThemes.length * kinds) {
+  if (!Array.isArray(index.snapshots) || index.snapshots.length > maxSnapshots * snapshotColorModes.length * kinds) {
     fail('the index lists no snapshots')
   }
   let total = 0
   return index.snapshots.map(snapshot => {
-    if (!projectionId.test(snapshot?.id ?? '') || !snapshotThemes.includes(snapshot.theme)) fail(`${snapshot?.path} is not a snapshot`)
+    if (!projectionId.test(snapshot?.id ?? '') || !snapshotColorModes.includes(snapshot.colorMode)) {
+      fail(`${snapshot?.path} is not a snapshot`)
+    }
     if (snapshot.animated !== undefined && !(comparison && snapshot.animated === true)) {
       fail(`${snapshot.path} is not a comparison's animation`)
     }
     const name = snapshot.animated ? animationName : snapshotName
-    if (snapshot.path !== name(snapshot.id, snapshot.theme)) {
-      fail(`${snapshot.path} is not ${snapshot.id}'s ${snapshot.theme} ${snapshot.animated ? 'animation' : 'snapshot'}`)
+    if (snapshot.path !== name(snapshot.id, snapshot.colorMode)) {
+      fail(`${snapshot.path} is not ${snapshot.id}'s ${snapshot.colorMode} ${snapshot.animated ? 'animation' : 'snapshot'}`)
     }
     total += size(snapshot.path)
     if (size(snapshot.path) > maxImageBytes) fail(`${snapshot.path} is over ${maxImageBytes} bytes`)

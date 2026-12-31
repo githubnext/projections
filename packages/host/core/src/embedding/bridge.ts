@@ -11,7 +11,7 @@ import {connectionMachine, type ConnectionActivity, type ConnectionEffect} from 
 import {inboundMessagesMax, inboundWindowMs, selectionAnchorsMax} from './constants.js'
 import {embeddingCapabilities, envelope, type ArtifactMessage, type EmbedderMessage, type EmbeddingAnnotation} from './protocol.js'
 import {parseEmbedderMessage} from './parse.js'
-import {embeddingTheme, embeddingThemeColors, type EmbeddingTheme} from './theme.js'
+import {embeddingThemeSeed, type EmbeddingTheme} from './theme.js'
 import {anchorStatus, outboundAnchor, placedAnnotations, selectionMessage, withDigests} from './view.js'
 
 /** A value that changes, for `useSyncExternalStore`. */
@@ -189,12 +189,9 @@ export function createEmbeddingBridge({window: win, view, now = Date.now}: Embed
       return
     }
     if (message.type === 'theme') {
-      let asked: EmbeddingTheme | undefined
-      if (message.colors) asked = embeddingThemeColors(message.colorMode, message.colors)
-      else {
-        // eslint-disable-next-line @typescript-eslint/no-deprecated -- the bridge still takes `tokens` until its removal (#1956).
-        asked = embeddingTheme(message.colorMode, message.tokens)
-      }
+      const asked: EmbeddingTheme | undefined = message.seed
+        ? embeddingThemeSeed(message.colorMode, message.seed)
+        : {colorMode: message.colorMode}
       if (asked) theme.set(asked)
       return
     }

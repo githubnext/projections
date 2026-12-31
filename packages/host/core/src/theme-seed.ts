@@ -9,8 +9,11 @@ import {parseColor} from './color.js'
 import {themeSeedMaxLength} from './constants.js'
 export {themeSeedMaxLength} from './constants.js'
 
-/** One color mode's seed: CSS colors as sRGB (`#rgb`, `#rrggbb(aa)`, `rgb()`, `rgba()`), families as font lists. */
-export interface ThemeSeedColors {
+/**
+ * A seed mode: one color mode of a theme seed (decision 0122), its colors as sRGB (`#rgb`, `#rrggbb(aa)`, `rgb()`,
+ * `rgba()`) and its font families as font lists.
+ */
+export interface ThemeSeedMode {
   /** The app's surface the page sits on; required. */
   background: string
   text?: string
@@ -28,8 +31,8 @@ export interface ThemeSeedColors {
 
 /** An app's theme seed: one or both color modes. A mode the seed leaves out keeps the page's own theme. */
 export interface ThemeSeed {
-  light?: ThemeSeedColors
-  dark?: ThemeSeedColors
+  light?: ThemeSeedMode
+  dark?: ThemeSeedMode
 }
 
 /** The keys a mode's seed may have, colors then families. */
@@ -75,7 +78,7 @@ export function parseThemeSeed(value: unknown): ThemeSeedResult {
       }
       checked[key] = text.trim()
     }
-    seed[mode] = checked as unknown as ThemeSeedColors
+    seed[mode] = checked as unknown as ThemeSeedMode
   }
   if (!seed.light && !seed.dark) return {error: 'The theme must have "light", "dark" or both'}
   return {seed}
@@ -110,6 +113,6 @@ export function formatThemeSeed(seed: ThemeSeed): string {
  */
 export function themeSeedTokens(seed: ThemeSeed, colorMode: ColorMode): Partial<Record<ThemeTokenName, string>> | undefined {
   const colors = seed[colorMode]
-  // A seed is an app's own look, so its rules are drawn in its border as given (see `AppThemeRules`).
+  // A seed is an app's own theme, so its rules are drawn in its border as given (see `AppThemeRules`).
   return colors ? themeColorTokens(colors, colorMode, 'app') : undefined
 }

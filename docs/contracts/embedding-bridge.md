@@ -59,10 +59,10 @@ partly applied.
   click would, and answers `anchorStatus` for it.
 - `query {anchors, id?}` answers `anchorStatus` for each anchor, with its digest
   when it is present.
-- `theme {colorMode, colors?}` shows the artifact in that color mode (`light` or
-  `dark`) and, when `colors` has a `background`, in those colors (see
-  [theme](#theme)). A value that isn't a color refuses the whole message.
-  `tokens` in place of `colors` is its former, deprecated form.
+- `theme {colorMode, seed?}` shows the artifact in that color mode (`light` or
+  `dark`) and, with `seed`, a [theme seed](../concepts/themes.md#theme-seed), in
+  that theme (see [theme](#theme)). A seed that isn't one refuses the whole
+  message.
 
 Messages other than `hello` are taken only after a `hello`; `focus` and `query`
 only once `ready` was sent.
@@ -71,9 +71,9 @@ only once `ready` was sent.
 
 - `ready {capabilities, projection {id, title}, revisions {before?, after}}`
   comes after `hello`, once a projection is presented. `capabilities` lists
-  `selection`, `annotations`, `focus`, `query`, `theme` and `theme-colors` (its
-  `theme` takes `colors`). `revisions` are the commits each side was extracted
-  at: `after` alone for one revision.
+  `selection`, `annotations`, `focus`, `query`, `theme` and `theme-seed` (its
+  `theme` takes `seed`). `revisions` are the commits each side was extracted at:
+  `after` alone for one revision.
 - `selection {anchor, anchors, label, rect}` comes right after `ready`, then
   whenever the selection, or where it is drawn, changes (on scroll and resize
   too, at most once a frame). `anchor` is the item chosen (its `after` side
@@ -114,21 +114,24 @@ or whose `digest` differs from the stored one, marks the comment outdated, and
 
 ## Theme
 
-`theme` takes the embedder's color mode and, optionally, a few of its colors in
-`colors`, keyed as a
-[theme seed](../runner/agent-tools.md#a-theme-seed-for-another-apps-browser-pane)'s
-mode is:
+`theme` takes the embedder's [color mode](../concepts/themes.md#color-mode) and,
+optionally, its theme as a [theme seed](../concepts/themes.md#theme-seed) in
+`seed`: `light`, `dark` or both, each a
+[seed mode](../concepts/themes.md#seed-mode), as `--theme` and `?theme=` take
+one.
 
-| Key          | What it colors                                                            |
-| ------------ | ------------------------------------------------------------------------- |
-| `background` | the surface the projection sits on; needed for any of the others to apply |
-| `text`       | text                                                                      |
-| `muted`      | secondary text                                                            |
-| `border`     | rules and edges                                                           |
-| `accent`     | selection, links and the accent                                           |
-| `focus`      | the focus ring                                                            |
+| Key          | What it sets                                                                   |
+| ------------ | ------------------------------------------------------------------------------ |
+| `background` | the surface the projection sits on; every seed mode needs one                  |
+| `text`       | text                                                                           |
+| `muted`      | secondary text                                                                 |
+| `border`     | rules and edges                                                                |
+| `accent`     | selection, links and the accent                                                |
+| `focus`      | the focus ring                                                                 |
+| `sans`       | the sans-serif font families, names the reader already has (it loads no fonts) |
+| `mono`       | the monospace font families, likewise                                          |
 
-Any other key refuses the message. Each value must be one CSS color in any
+Any other key refuses the message. Each color must be one CSS color in any
 [CSS Color 4](https://www.w3.org/TR/css-color-4/) form the reader's browser
 supports: `#rgb`, `#rgba`, `#rrggbb` or `#rrggbbaa`, `rgb()`/`rgba()`,
 `hsl()`/`hsla()`, `hwb()`, `lab()`/`lch()`, `oklab()`/`oklch()`,
@@ -137,15 +140,16 @@ with `var()`, `url()`, `attr()`, `env()`, `calc()` or `currentcolor`, a function
 nested in another (`color-mix()`, `light-dark()`), or more than one value. The
 artifact resolves each color to sRGB numbers in the browser (painting it and
 reading it back, which maps a color outside sRGB, such as a wide-gamut
-`oklch()`, into range) and uses only those numbers.
+`oklch()`, into range) and uses only those numbers. `sans` and `mono` are plain
+or quoted family names separated by commas.
 
-An artifact that takes `colors` lists `theme-colors` in `ready`. An artifact
-published before it refuses a `theme` with `colors`, since it refuses a field it
-doesn't know, so send `colors` only to an artifact whose `ready` lists
-`theme-colors`.
+An artifact that takes `seed` lists `theme-seed` in `ready`. An artifact
+published before it refuses a `theme` with `seed`, since it refuses a field it
+doesn't know, so send `seed` only to an artifact whose `ready` lists
+`theme-seed`; to an earlier one, send the color mode alone.
 
-So a host whose palette is shadcn-style `oklch()` tokens sends them as they are.
-For example, a page in Orca might send its `--orca-*` tokens:
+So a host whose design system writes its colors in `oklch()` sends them as they
+are. For example, a page in Orca might send its `--orca-*` variables:
 
 ```js
 const style = getComputedStyle(document.documentElement)
@@ -156,39 +160,23 @@ frame.contentWindow.postMessage(
     version: 1,
     type: 'theme',
     colorMode: 'dark',
-    colors: {
-      background: read('--orca-background'), // oklch(0.145 0 0)
-      text: read('--orca-foreground'),
-      muted: read('--orca-muted-foreground'),
-      border: read('--orca-border'),
-      accent: read('--orca-ring'),
-      focus: read('--orca-ring'),
+    seed: {
+      dark: {
+        background: read('--orca-background'), // oklch(0.145 0 0)
+        text: read('--orca-foreground'),
+        muted: read('--orca-muted-foreground'),
+        border: read('--orca-border'),
+        accent: read('--orca-ring'),
+        focus: read('--orca-ring'),
+        sans: read('--orca-font-sans'),
+      },
     },
   },
   '*',
 )
 ```
 
-### `tokens`, deprecated
-
-Before `colors`, `theme` took `tokens`: the same colors by GitHub design token
-names, with or without a leading `--`, and other names ignored, so an embedder
-could send its whole palette. It still works, and is the form to send an
-artifact whose `ready` doesn't list `theme-colors`; it will be removed
-([#1956](https://github.com/githubnext/projections/issues/1956)). A `theme`
-never holds both.
-
-| `tokens` name         | `colors` key |
-| --------------------- | ------------ |
-| `bgColor-default`     | `background` |
-| `fgColor-default`     | `text`       |
-| `fgColor-muted`       | `muted`      |
-| `borderColor-default` | `border`     |
-| `fgColor-accent`      | `accent`     |
-| `focus-outlineColor`  | `focus`      |
-
-The artifact derives its whole theme from these colors as it does for a
-[theme seed](../runner/agent-tools.md#a-theme-seed-for-another-apps-browser-pane),
+The artifact derives its whole theme from the seed as it does for `?theme=`,
 keeping its change colors and their contrast, so a theme can only ever recolor
 it. From the first valid `theme` on, the embedder's color mode replaces the
 reader's system preference, which the artifact otherwise follows.
@@ -196,8 +184,8 @@ reader's system preference, which the artifact otherwise follows.
 An `--html` page written or linked with a
 [theme](../runner/html-pages.md#theme), a built-in theme's name or a seed, keeps
 it under the message: a `theme` with a color mode alone shows that mode in that
-theme's colors, and one with colors replaces its colors in that mode but keeps
-its font families, which the message doesn't carry.
+theme, and one with a seed replaces that theme in each color mode the seed
+lists, keeping its font families where the seed gives none.
 
 ## Caps
 
@@ -210,8 +198,7 @@ its font families, which the message doesn't carry.
 | Anchors in one `query`                           | 1000                                      |
 | A request `id`                                   | 64 characters                             |
 | `capabilities` in a `hello`, and each one        | 16, of 32 characters                      |
-| A value in `colors`                              | 64 characters                             |
-| Entries in `tokens`, and each name and value     | 64, of 64 characters                      |
+| A value in `seed`                                | 512 characters                            |
 | Messages from the embedder per second            | 120 (the rest are dropped)                |
 | A `selection`'s `label`                          | 200 characters (longer ones end with `…`) |
 | Anchors in a `selection` or `annotationActivate` | 32                                        |
@@ -238,16 +225,16 @@ that neither has to.
   anchors, digests, a selected item's label and where it is drawn. That is what
   the embedder already shows the person in the frame, nothing of the extraction
   besides. To the artifact: anchors, counts, a state, a short label, a color
-  mode and colors. No comment bodies or user identities need to cross, and the
-  protocol has no field for them.
+  mode and a theme seed. No comment bodies or user identities need to cross, and
+  the protocol has no field for them.
 - **Nothing runs.** No message carries code, HTML, CSS text, URLs or paths. The
   artifact acts only through its view's own operations: select an item, draw a
   marker (a count and a tone; the label is an accessible name set as text), and
   theme. Colors are resolved to sRGB numbers (parsed, or painted by the browser
   and read back) and written back as colors the theme derives (never as the text
   sent), so `url()`, `var()`, `;` or an arbitrary property can't reach a style
-  sheet. Token names select from a fixed list and are never used as property
-  names.
+  sheet. A seed's keys select from a fixed list and are never used as property
+  names, and its font families are checked as plain lists of names.
 - **No weaker artifact.** The bridge adds no permission: the artifact still
   works under `sandbox="allow-scripts"` alone, and its content security policy,
   renderer sandboxes and network refusal are unchanged. The embedder can't read

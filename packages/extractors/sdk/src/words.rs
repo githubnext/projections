@@ -30,7 +30,7 @@ pub(crate) const TOOL_STDOUT_NOT_UTF8: &str = "sdk.tool-stdout-not-utf8";
 pub(crate) const TOOL_OUTPUT_TOO_LARGE: &str = "sdk.tool-output-too-large";
 
 /// Every ID this SDK emits. The catalog holds a few more, which only other SDKs emit (a stage's failure, a command the
-/// language's own process API ran).
+/// language's own process API ran, a tool's failure as another SDK words it).
 #[cfg(test)]
 const IDS: [&str; 8] = [
     EXTRACTOR_FAILED,

@@ -558,6 +558,13 @@ export const motionBetween = {from: 0.05, to: 0.95} as const
  * the kit's quickest view change (400 ms, `settle`d) takes to cross most of its path (about 260 ms).
  */
 export const motionJumpMs = 200
+/**
+ * Most time between two frames for an item drawn whole in the first and not at all in the next to have vanished rather
+ * than faded out between them, ms: less than the kit's quickest fade out takes. In its quickest view change (400 ms), a
+ * card only the old view draws (`departurePresence`) is drawn part-transparent from about 31 ms to 166 ms, so two frames
+ * 135 ms apart can miss it all; `motionJumpMs`, which a move's longer crossing allows, would read that fade as a vanish.
+ */
+export const motionVanishMs = 100
 /** The least a label moves in one frame, CSS px, for `scope-switch` to read it as hopping along its arrow. */
 export const motionLabelHopPx = 24
 /**

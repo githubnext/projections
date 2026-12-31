@@ -76,13 +76,19 @@ fn a_python_launcher_is_asked_with_the_variables_its_step_is_granted() {
 /// granted every one of `names`.
 #[cfg(unix)]
 fn seen_by_the_probe(checkout: &std::path::Path, names: &[&str], values: &[(&str, String)]) -> String {
+    seen_by_the_probe_in("/bin/sh", checkout, names, values)
+}
+
+/// [`seen_by_the_probe`], the shim a script for `shell`.
+#[cfg(unix)]
+fn seen_by_the_probe_in(shell: &str, checkout: &std::path::Path, names: &[&str], values: &[(&str, String)]) -> String {
     let machine = tempfile::tempdir().unwrap();
     let seen = machine.path().join("seen.txt");
     let recorded: Vec<String> = names.iter().map(|name| format!("${{{name}-unset}}")).collect();
     crate::test_support::write_executable(
         &machine.path().join("python"),
         &format!(
-            "#!/bin/sh\necho \"{}\" > '{}'\necho Python 3.12.0\n",
+            "#!{shell}\necho \"{}\" > '{}'\necho Python 3.12.0\n",
             recorded.join("|"),
             seen.display()
         ),
@@ -111,14 +117,23 @@ fn only_an_allowlisted_grant_reaches_the_probe() {
         "PYTHONUSERBASE",
         "SHELLOPTS",
     ];
-    let values: Vec<(&str, String)> = names
-        .iter()
-        .map(|name| (*name, if *name == "PYENV_VERSION" { "3" } else { "x" }.to_owned()))
-        .collect();
-    assert_eq!(
-        seen_by_the_probe(checkout.path(), &names, &values),
-        "3|unset|unset|unset|unset|unset"
-    );
+    // Each denied grant's value is one the shim would show had it arrived: bash, which macOS runs as `/bin/sh`, sets
+    // `SHELLOPTS` itself, but imports a granted `xtrace` into it, and dash shows it as it is.
+    let granted = |name: &str| match name {
+        "PYENV_VERSION" => "3",
+        "SHELLOPTS" => "xtrace",
+        _ => "leaked",
+    };
+    let values: Vec<(&str, String)> = names.iter().map(|name| (*name, granted(name).to_owned())).collect();
+    for shell in ["/bin/sh", "/bin/bash"]
+        .into_iter()
+        .filter(|shell| std::path::Path::new(shell).exists())
+    {
+        let seen = seen_by_the_probe_in(shell, checkout.path(), &names, &values);
+        let (selector, rest) = seen.split_once('|').unwrap();
+        assert_eq!(selector, "3", "{shell}: {seen}");
+        assert!(!rest.contains("leaked") && !rest.contains("xtrace"), "{shell}: {seen}");
+    }
 }
 
 /// An allowed variable whose value, or any element of its path list, is in the repository never reaches the probe; one

@@ -1,6 +1,6 @@
 // The graph canvas's edge labels (#739): its links labelled by the kit's rule (`kindsAmbiguous`), each labelled pair
 // merged into one route, and the labels placed.
-import {declaredKindLabels, edgeLabels, type EdgeLabel, type LabelledEdge} from '../../graph-canvas/edge-labels.js'
+import {declaredKindLabels, edgeLabels, type EdgeLabel, type LabeledEdge} from '../../graph-canvas/edge-labels.js'
 import {
   canvasTextMeasure,
   canvasTextScale,
@@ -22,7 +22,7 @@ import {drawnLinks, type DrawnLink} from './graph-link.js'
 import type {Drawing} from './drawing.js'
 
 /** What the canvas draws for its edge labels: its links (each labelled pair merged into one), and the labels placed and left out. */
-export interface LabelledLinks {
+export interface LabeledLinks {
   links: DrawnLink[]
   placed: PlacedEdgeLabel[]
   hidden: EdgeLabel[]
@@ -139,14 +139,14 @@ function mergedLinks(label: EdgeLabel, byKey: ReadonlyMap<string, DrawnLink>, co
  * carrier's (`EdgeLabel.key`), which names all of them and lets each be inspected (`DrawnLink.members`), with the
  * others' elements under it. A label with no room keeps its relationships' own routes, and the rest are placed again
  * against them, so a hidden label never leaves an arrow whose kinds nothing names. A label is as present as the least
- * present relationship between its cards (`LabelledLinks.opacities`). With no pair to label, the links are drawn as
+ * present relationship between its cards (`LabeledLinks.opacities`). With no pair to label, the links are drawn as
  * they are.
  */
-export function labelLinks(links: readonly DrawnLink[], context: LabelContext): LabelledLinks {
+export function labelLinks(links: readonly DrawnLink[], context: LabelContext): LabeledLinks {
   const {model} = context
   const shownLinks = links.filter(link => link.edge.opacity > 0)
   const between = drawnKindsBetween(shownLinks)
-  const edges: LabelledEdge[] = shownLinks.map(({edge, relationship, change, emphasis}) => ({
+  const edges: LabeledEdge[] = shownLinks.map(({edge, relationship, change, emphasis}) => ({
     key: edge.key,
     fromId: edge.fromId,
     toId: edge.toId,
@@ -257,10 +257,10 @@ function transitionEnds(
   const inputs = [model, labelsIn, borders.normal, borders.strong, frame?.x, frame?.y, frame?.width, frame?.height]
   const cached = endpointCache.get(transition)
   if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.ends
-  const placed = [0, 1].map(progress => labelledAt(transition(progress), context))
+  const placed = [0, 1].map(progress => labeledAt(transition(progress), context))
   // Hung at either end, then kept only if hanging there leaves it room at both (never crowded at rest).
   const tried = new Set(placed.flatMap(end => end.placed.filter(pill => pill.hang > 0).map(pill => pill.label.key)))
-  const hanging = tried.size ? [0, 1].map(progress => labelledAt(transition(progress), {...context, hung: tried})) : []
+  const hanging = tried.size ? [0, 1].map(progress => labeledAt(transition(progress), {...context, hung: tried})) : []
   const crowded = new Set(hanging.flatMap(end => end.placed.filter(pill => pill.crowded).map(pill => pill.label.key)))
   const ends = {hidden: endpointHidden(placed), hung: new Set([...tried].filter(key => !crowded.has(key)))}
   endpointCache.set(transition, {inputs, ends})
@@ -274,7 +274,7 @@ type EndContext = Omit<LabelContext, 'nodes' | 'nodeById' | 'blocks' | 'blockOf'
 }
 
 /** A frame's labels, placed as it is drawn. */
-function labelledAt(frame: GraphFrame, context: EndContext): LabelledLinks {
+function labeledAt(frame: GraphFrame, context: EndContext): LabeledLinks {
   const nodeById = new Map(frame.nodes.map(node => [node.id, node]))
   const blockOf = new Map(frame.blocks.flatMap(block => block.members.map(id => [id, block] as const)))
   const edges = frame.edges.filter(edge => !edge.containment && nodeById.has(edge.fromId) && nodeById.has(edge.toId))
@@ -299,7 +299,7 @@ export interface MoveLabels {
  * Where along its arrow each placed pill sits, by its label's key: its anchor's share of the arrow's length, and how far
  * it hangs off it (`PillAlong`).
  */
-export function pillShares(labelled: LabelledLinks): Map<string, PillAlong> {
+export function pillShares(labelled: LabeledLinks): Map<string, PillAlong> {
   const routes = new Map(labelled.links.map(link => [link.edge.key, link.arrow.shaft]))
   const shares = new Map<string, PillAlong>()
   for (const {label, anchor, hang} of labelled.placed) {
@@ -324,7 +324,7 @@ export function moveLabels(from: GraphFrame, to: GraphFrame, context: EndContext
   const inputs = [to, model, labelsIn, borders.normal, borders.strong, frame?.x, frame?.y, frame?.width, frame?.height, hung]
   const cached = moveCache.get(from)
   if (cached?.inputs.length === inputs.length && cached.inputs.every((input, index) => input === inputs[index])) return cached.labels
-  const [leaving, landing] = [labelledAt(from, context), labelledAt(to, context)]
+  const [leaving, landing] = [labeledAt(from, context), labeledAt(to, context)]
   const hidden = endpointHidden([landing])
   const landed = new Set(landing.placed.map(({label}) => label.key))
   const left = leaving.placed.map(({label}) => label.key).filter(key => !hidden.has(key))

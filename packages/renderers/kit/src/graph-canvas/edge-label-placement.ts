@@ -26,6 +26,12 @@ export interface PlacedEdgeLabel {
   /** Its pill's box. */
   box: LabelBox
   /** Where its text is centered: on its route, or beside it for a pill hung from its first letter. */
+  center: Point
+  /**
+   * `center` under its earlier, UK spelling.
+   *
+   * @deprecated Use `center` (deprecations: renderer-uk-names).
+   */
   centre: Point
   /** The point of its route it is drawn at: its center, or, for a hung pill, the point under its first letter. */
   anchor: Point
@@ -267,9 +273,9 @@ function pillAt(
   const size = pillSize(label, measure, scale)
   const shift = hangShift(label, size, measure)
   const at = (anchor: Point, hang: number) => {
-    const centre = {x: anchor.x + shift * hang, y: anchor.y}
-    const box = {x: Math.round(centre.x - size.width / 2), y: Math.round(centre.y - size.height / 2), ...size}
-    return {centre, anchor, hang, box}
+    const center = {x: anchor.x + shift * hang, y: anchor.y}
+    const box = {x: Math.round(center.x - size.width / 2), y: Math.round(center.y - size.height / 2), ...size}
+    return {center, centre: center, anchor, hang, box}
   }
   return Object.assign(at, {size})
 }

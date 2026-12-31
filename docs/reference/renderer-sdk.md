@@ -1173,10 +1173,10 @@ kindNoteAttribute: "data-projections-kind-note"
 
 Marks the note after a card's kind label (`Inferred`, `Replace`), in the kind's parent element (see `kindAttribute`).
 
-### `LabelledItem`
+### `LabeledItem`
 
 ```ts
-interface LabelledItem
+interface LabeledItem
 ```
 
 What `labelRuns` reads of an item: its kind and label, how it declares the label's format, and its endpoints.
@@ -1189,6 +1189,14 @@ What `labelRuns` reads of an item: its kind and label, how it declares the label
 | `labelFormat` | `labelFormat?: "code" \| "text" \| undefined` | What the whole label is, when the item declares it. |
 | `labelParts` | `labelParts?: ReadonlyArray<LabelPart> \| undefined` | The label as runs, when the item declares them; they take precedence over `labelFormat`. |
 | `to` | `to?: string \| undefined` | A relationship's target, with `from`. |
+
+### `LabelledItem`
+
+```ts
+type LabelledItem = LabeledItem
+```
+
+`LabeledItem` under its earlier, UK spelling.
 
 ### `labelRun`
 
@@ -1224,7 +1232,7 @@ holds code, or one set as code that reads as words, is a mistake in the declarat
 ### `labelRuns`
 
 ```ts
-labelRuns(item: LabelledItem, source?: LabelSource): Array<LabelRun>
+labelRuns(item: LabeledItem, source?: LabelSource): Array<LabelRun>
 ```
 
 An item's label as runs of code and text, in order, normalized (`normalizedRuns`): its `labelParts` when it declares
@@ -2874,7 +2882,7 @@ of a collapsed one, following edges from `from` to `to` (cycles are safe). Colla
 ### `wholeLabelFormat`
 
 ```ts
-wholeLabelFormat(item: LabelledItem, source?: LabelSource): "code" | "text"
+wholeLabelFormat(item: LabeledItem, source?: LabelSource): "code" | "text"
 ```
 
 The format an item's whole label has when it declares no parts: its own `labelFormat`, else the format the

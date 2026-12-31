@@ -46,7 +46,7 @@ export function EdgeLabelLayer({
   if (!placed.length) return null
   return (
     <g ref={layer} className="pk-edge-labels" aria-hidden="true">
-      {placed.map(({label, box, centre, hang, crowded}) => (
+      {placed.map(({label, box, center, hang, crowded}) => (
         <g
           key={label.key}
           className={`pk-edge-label${recedes(label.key) ? ' receded' : ''}`}
@@ -56,7 +56,7 @@ export function EdgeLabelLayer({
           {...(crowded ? {'data-edge-label-crowded': ''} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
-          data-edge-label-centre={`${centre.x},${centre.y}`}
+          data-edge-label-centre={`${center.x},${center.y}`}
         >
           <title>{labelText(label)}</title>
           <PillShape box={box} />

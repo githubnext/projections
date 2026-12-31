@@ -186,7 +186,7 @@ test("items with no container fold only when they share their neighbours, so sca
   assert.equal(foldMassChanges(removedAll(scattered, graph(apps, []))).folds.size, 0)
   // Items of one namespace, such as a schema's tables, fold whatever they reach.
   assert.deepEqual(
-    [...foldMassChanges(removedAll(scattered, graph(apps, [])), {byNeighbours: false}).folds.values()].map(each => each.label),
+    [...foldMassChanges(removedAll(scattered, graph(apps, [])), {byNeighbors: false}).folds.values()].map(each => each.label),
     ['package (14) removed'],
   )
   // The same packages, all used by one app, fold.

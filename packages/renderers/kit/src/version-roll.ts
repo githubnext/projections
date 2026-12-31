@@ -23,7 +23,13 @@ export interface RolledGlyph {
   key: string
   /** The one character the glyph draws. */
   text: string
-  /** How far the glyph's centre is from the version's right end, in character advances. */
+  /** How far the glyph's center is from the version's right end, in character advances. */
+  center: number
+  /**
+   * `center` under its earlier, UK spelling.
+   *
+   * @deprecated Use `center` (deprecations: renderer-uk-names).
+   */
   centre: number
   /** How far the glyph is from its baseline, in card units: negative above it, positive below. */
   rise: number
@@ -182,6 +188,10 @@ const rounded = rollRounded
 const arrivingRise = (mix: number) => rounded(versionRoll.rise * (1 - mix))
 const leavingRise = (mix: number) => rounded(-versionRoll.rise * mix)
 
+/** A glyph with its `center` also under its earlier, UK spelling, which `RolledGlyph` keeps until 0.17.0. */
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled field stays until 0.17.0 (deprecations: renderer-uk-names).
+const withEarlierCentre = (glyph: Omit<RolledGlyph, 'centre'>): RolledGlyph => ({...glyph, centre: glyph.center})
+
 /**
  * The glyphs of a version change (`versionColumns`) at `progress` through the card's step, right-aligned as the card's
  * detail is (`versionRollWindows`): each part that changed rolls, its old characters rising out of their baseline as
@@ -192,20 +202,34 @@ const leavingRise = (mix: number) => rounded(-versionRoll.rise * mix)
  * text draws them, at 1 the new one's. A pure function of `progress`, so scrubbing back draws the same frames.
  */
 export function versionRollFrame(columns: readonly VersionColumn[], progress: number): RolledGlyph[] {
-  const glyphs: RolledGlyph[] = []
+  const glyphs: Omit<RolledGlyph, 'centre'>[] = []
   for (const {index, column, mix, centre} of rollGeometry(columns, progress).toReversed()) {
     if (!changes(column)) {
-      glyphs.push({key: String(index), text: column.before ?? '', centre, rise: 0, opacity: 1, role: 'still'})
+      glyphs.push({key: String(index), text: column.before ?? '', center: centre, rise: 0, opacity: 1, role: 'still'})
       continue
     }
     if (column.after !== undefined && mix > 0) {
-      glyphs.push({key: `${index}-after`, text: column.after, centre, rise: arrivingRise(mix), opacity: rounded(mix), role: 'arriving'})
+      glyphs.push({
+        key: `${index}-after`,
+        text: column.after,
+        center: centre,
+        rise: arrivingRise(mix),
+        opacity: rounded(mix),
+        role: 'arriving',
+      })
     }
     if (column.before !== undefined && mix < 1) {
-      glyphs.push({key: `${index}-before`, text: column.before, centre, rise: leavingRise(mix), opacity: rounded(1 - mix), role: 'leaving'})
+      glyphs.push({
+        key: `${index}-before`,
+        text: column.before,
+        center: centre,
+        rise: leavingRise(mix),
+        opacity: rounded(1 - mix),
+        role: 'leaving',
+      })
     }
   }
-  return glyphs.toReversed()
+  return glyphs.toReversed().map(withEarlierCentre)
 }
 
 /** Each column at `progress`, left to right: how far its own part has rolled, and its centre from the right end. */

@@ -77,6 +77,12 @@ export interface MassFoldOptions {
    * dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database
    * schema's tables do: they fold by status and kind alone.
    */
+  byNeighbors?: boolean
+  /**
+   * `byNeighbors` under its earlier, UK spelling.
+   *
+   * @deprecated Use `byNeighbors` (deprecations: renderer-uk-names).
+   */
   byNeighbours?: boolean
 }
 

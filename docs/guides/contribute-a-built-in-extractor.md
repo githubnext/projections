@@ -70,10 +70,9 @@ In order of preference:
    list what it can't see under **Limitations** on its docs page
    (`docs/builtins/extractors/<id>.md`).
    [The extractors README](../../packages/extractors/README.md#runtime-requirements)
-   records the exceptions so far: `prisma-schema` parses schemas itself because
-   Prisma has no stable public API for them, and `rails-schema` reads
-   `db/schema.rb` rather than booting the application, so every revision can be
-   extracted without its gems.
+   records the exceptions so far: `rails-schema` reads `db/schema.rb` rather
+   than booting the application, so every revision can be extracted without its
+   gems.
 
 Some points to keep in mind:
 
@@ -139,8 +138,8 @@ plans the tiers in full:
 <!-- prettier-ignore -->
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
-| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`, or [conventions](../contracts/conventions.md) as data, never expressions ([0100](../../.decisions/0100-how-a-built-in-is-customized.md)) | No | Available. Each built-in declares its own inputs |
-| 2. Code | A custom extractor that composes the built-in's public library with a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
+| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions` or how the framework it reads is configured, never expressions and never a team's own conventions ([0117](../../.decisions/0117-conventions-are-code.md)) | No | Available. Each built-in declares its own inputs |
+| 2. Code | A custom extractor that composes the built-in's public library with a ready-made stage the library exports for a common convention, or a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
 
 For a contributor, that means:
 

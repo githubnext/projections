@@ -197,7 +197,7 @@ fn git(directory: &Path, arguments: &[&str]) -> String {
 }
 
 #[test]
-fn a_commits_git_objects_are_read_with_the_runners_git_installation() {
+fn a_commits_git_objects_are_listed_once_by_the_program() {
     if !ruby_here() {
         return;
     }
@@ -208,7 +208,7 @@ fn a_commits_git_objects_are_read_with_the_runners_git_installation() {
 GitHubNext::Projections.run do |request|
   entities = request.files.map { |name| {"id" => "file:#{name}", "kind" => "file", "label" => request.read_text(name)} }
   git = %w[GIT_EXEC_PATH GIT_TEMPLATE_DIR].to_h { |name| [name, ENV[name]] }
-  {"entities" => entities, "relationships" => [], "metadata" => {"git" => git}}
+  {"entities" => entities, "relationships" => [], "metadata" => {"listing" => request.repository.key?("files"), "git" => git}}
 end
 "#,
     );
@@ -219,31 +219,48 @@ end
     let tree = git(&repository, &["rev-parse", "HEAD^{tree}"]);
     // The working tree isn't the commit: the program reads the tree.
     fs::write(repository.join("notes.txt"), "changed\n").unwrap();
+    fs::write(repository.join("untracked.txt"), "untracked\n").unwrap();
     let mut request = testing::request(&repository, echo(), false);
     request["repository"] = json!({
         "mode": "git-objects",
         "git": {"directory": repository.join(".git"), "tree": tree},
         "revision": {"kind": "commit", "ref": "0".repeat(40), "commit": "0".repeat(40), "dirty": false}
     });
+    let helpers = installed.root.join("collectors");
     // PATH, and on Windows the system's locations Git needs there, as the runner gives every extractor; and, as it
     // gives a built-in that reads Git objects, where Git's own programs and templates are.
-    let mut environment: BTreeMap<String, String> = ["PATH", "SystemRoot", "windir", "ComSpec", "PATHEXT"]
+    let mut path: BTreeMap<String, String> = ["PATH", "SystemRoot", "windir", "ComSpec", "PATHEXT"]
         .into_iter()
         .filter_map(|name| std::env::var(name).ok().map(|value| (name.to_owned(), value)))
         .collect();
     let exec_path = git(&repository, &["--exec-path"]);
     let templates = installed.root.join("templates");
     fs::create_dir_all(&templates).unwrap();
-    environment.insert("GIT_EXEC_PATH".to_owned(), exec_path.clone());
-    environment.insert("GIT_TEMPLATE_DIR".to_owned(), templates.to_string_lossy().into_owned());
-    let helpers = installed.root.join("collectors");
+    path.insert("GIT_EXEC_PATH".to_owned(), exec_path.clone());
+    path.insert("GIT_TEMPLATE_DIR".to_owned(), templates.to_string_lossy().into_owned());
+    let given = {
+        let helpers = helpers.clone();
+        Context::new("echo", request.clone())
+            .unwrap()
+            .with_environment(path.clone())
+            .with_helpers(move || Ok(Some(helpers.clone())))
+            .with_files(vec![])
+    };
     let cx = Context::new("echo", request)
         .unwrap()
-        .with_environment(environment)
+        .with_environment(path)
         .with_helpers(move || Ok(Some(helpers.clone())));
+    // Files a caller gives the context are the program's, though it reads Git objects: none here.
+    let extraction = run(&given, &ECHO).unwrap();
+    assert_eq!(extraction["metadata"]["listing"], true);
+    assert_eq!(extraction["entities"], json!([]));
     let extraction = run(&cx, &ECHO).unwrap();
+    assert_eq!(extraction["entities"].as_array().unwrap().len(), 1);
     assert_eq!(extraction["entities"][0]["id"], "file:notes.txt");
     assert_eq!(extraction["entities"][0]["label"], "notes\n");
+    // The bridge hands the program no listing of its own: the program lists the tree, which the bridge never did.
+    assert_eq!(extraction["metadata"]["listing"], false);
+    // It hands it where Git's own programs and templates are, with which the program runs Git.
     assert_eq!(extraction["metadata"]["git"]["GIT_EXEC_PATH"], exec_path);
     assert_eq!(
         extraction["metadata"]["git"]["GIT_TEMPLATE_DIR"],
@@ -415,7 +432,7 @@ fn a_relative_directory_on_path_is_never_searched_even_outside_the_repository() 
         child.found(programs::GIT).map(Path::to_path_buf)
     };
     assert_eq!(git_on(&relative), None);
-    assert_eq!(probe_path(Some(&relative), &repositories), "");
+    assert_eq!(probe_path(Some(&relative), &repositories), programs::NO_SEARCH_PATH);
     let absolute = tools.to_string_lossy().into_owned();
     assert_eq!(git_on(&absolute), Some(tools.join(programs::GIT)));
     assert_eq!(probe_path(Some(&absolute), &repositories), absolute);
@@ -492,10 +509,11 @@ fn a_ruby_and_git_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
         std::env::split_paths(&child.value).collect::<Vec<_>>(),
         std::slice::from_ref(&machine)
     );
-    // Run from elsewhere, nothing names the checkout, so its `bin` is searched first.
+    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
+    // repository's, so it's kept out from anywhere.
     let elsewhere = programs::repository_directories_from(&cx, Some(&machine));
     let ruby = interpreter::resolve(LAUNCHER, Some(&path), &elsewhere).unwrap();
-    assert_eq!(ruby.parent(), Some(checkout.join("bin").as_path()));
+    assert_eq!(ruby.parent(), Some(machine.as_path()));
 }
 
 // The runner starts an extractor in the examined repository's checkout, which a request read from Git objects may not

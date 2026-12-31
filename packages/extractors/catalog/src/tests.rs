@@ -199,6 +199,7 @@ fn files_only_extractors_leave_repository_urls_inert() {
         "spring-di",
         "efcore-schema",
         "django-schema",
+        "prisma-schema",
         "scip-file-references",
         "command-output",
         "mcp-server",
@@ -238,10 +239,10 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if matches!(extractor.id, "php-public-api" | "laravel-schema" | "laravel-routes") {
             continue;
         }
-        // rails-schema reads its schema files through its program, which uses only Ruby's standard library and is run
-        // with the machine's Ruby outside the repository, isolated from the user's Ruby settings. That one tool run is its
-        // exception; its native tests run it.
-        if extractor.id == "rails-schema" {
+        // rails-schema and rails-routes read their schema and routes files through their programs, which use only Ruby's
+        // standard library and are run with the machine's Ruby outside the repository, isolated from the user's Ruby
+        // settings. That one tool run is each one's exception; their native tests run it.
+        if matches!(extractor.id, "rails-schema" | "rails-routes") {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
@@ -250,13 +251,14 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if extractor.id == "go-orm-schema" {
             continue;
         }
-        // nestjs-routes reads every source through its library, the TypeScript SDK's, which the Node helper shipped with
-        // Projections runs with the machine's Node.js, outside the repository: it reads the revision's files through the
-        // request and runs nothing else. That one tool run is its exception; its tests run it.
+        // nestjs-routes and drizzle-schema read every file through their libraries, on the TypeScript SDK, which a Node
+        // program shipped with Projections runs with the machine's Node.js, outside the repository: each reads the
+        // revision's files through the request and runs nothing else. That one tool run is each one's exception; their
+        // tests run it.
         // aspire-app-model reads every source through its program, the .NET SDK's, run with the machine's `dotnet`
         // outside the repository, with no trust and no network. That one tool run is its exception; its native test runs
         // it.
-        if extractor.id == "nestjs-routes" || extractor.id == "aspire-app-model" {
+        if matches!(extractor.id, "nestjs-routes" | "drizzle-schema" | "aspire-app-model") {
             continue;
         }
         // jpa-schema reads every source through its program, a prebuilt jar of the Java SDK and its library, which uses
@@ -402,9 +404,15 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
     for (id, _) in PACKAGES {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
     }
-    assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
-    assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
-    assert_eq!(packages("no-such-extractor"), Packages::Any);
+    assert_eq!(packages("dotnet-public-api", &json!({})), Packages::Of(&[Ecosystem::DotNet]));
+    assert_eq!(packages("github-actions-jobs", &json!({})), Packages::Of(&[]));
+    assert_eq!(packages("no-such-extractor", &json!({})), Packages::Any);
+    // prisma-schema reads the project's Prisma, but a snapshot in Rust, with no packages.
+    let snapshot = json!({"snapshot": "schema.json"});
+    assert_eq!(packages("prisma-schema", &json!({})), Packages::Of(&[Ecosystem::JavaScript]));
+    assert_eq!(packages("prisma-schema", &snapshot), Packages::Of(&[]));
+    assert!(reads_node_packages("prisma-schema", &json!({"schema": "schema.prisma"})));
+    assert!(!reads_node_packages("prisma-schema", &snapshot));
 }
 
 #[test]
@@ -423,6 +431,12 @@ fn every_link_free_built_in_names_operating_systems_once() {
     assert!(link_free("jpa-schema", &json!({"snapshot": "schema.json"})).is_empty());
     // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
     assert_eq!(link_free("nestjs-routes", &json!({})), ["windows"]);
+    assert_eq!(link_free("prisma-schema", &json!({})), ["windows"]);
+    assert!(link_free("prisma-schema", &json!({"snapshot": "schema.json"})).is_empty());
+    assert_eq!(link_free("drizzle-schema", &json!({})), ["windows"]);
+    // swift-public-api reads saved symbol graphs from the copy on Windows; a dump reads the compiler's output, with none.
+    assert_eq!(link_free("swift-public-api", &json!({"symbolGraphPath": "graphs"})), ["windows"]);
+    assert!(link_free("swift-public-api", &json!({})).is_empty());
 }
 
 #[test]
@@ -463,7 +477,54 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     // A built-in that reads files with the machine's Node.js names it, so doctor and explore can say when it's missing.
     assert!(network(&definition("nestjs-routes", json!({}))).is_none());
     assert_eq!(programs(&definition("nestjs-routes", json!({})))[0].program, "node");
+    assert!(network(&definition("drizzle-schema", json!({}))).is_none());
+    assert_eq!(programs(&definition("drizzle-schema", json!({})))[0].program, "node");
     assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
+}
+
+#[test]
+fn a_built_in_that_loads_the_repository_s_installed_packages_requires_trust() {
+    // Loading a package installed in the repository runs its code, whatever the built-in reads with it.
+    let mut loading: Vec<_> = projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.to_vec();
+    loading.sort_unstable();
+    assert_eq!(loading, ["effect-di", "nestjs-di", "typescript-public-api"]);
+    for id in loading {
+        assert!(reads_node_packages(id, &json!({})), "{id}");
+        assert!(requires_trust(&json!({"extractor": id, "inputs": {}})), "{id}");
+        assert_eq!((find(id).unwrap().descriptor)().trust, Trust::WhenExecutingTools, "{id}");
+    }
+    // prisma-schema reads the project's installed Prisma, but only its schema engine, WebAssembly in V8's sandbox, never
+    // the repository's JavaScript: it reads installed packages without trust.
+    assert!(reads_node_packages("prisma-schema", &json!({})));
+    assert!(!requires_trust(&json!({"extractor": "prisma-schema", "inputs": {}})));
+}
+
+#[test]
+fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
+    let inputs = json!({"helm": {"chart": "charts/app"}});
+    let named = json!({"extractor": "kubernetes-resources", "inputs": inputs});
+    let scripted = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": inputs});
+    assert_eq!(builtin(&scripted), Some("kubernetes-resources"));
+    assert_eq!(programs(&scripted), programs(&named));
+    assert!(!programs(&scripted).is_empty());
+    assert_eq!(network(&scripted), network(&named));
+    assert!(network(&scripted).is_some());
+    assert_eq!(relevance(&scripted), relevance(&named));
+    // A script is repository code, even over inputs the built-in reads without trust.
+    let files = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": {"paths": ["deploy/*.yaml"]}});
+    assert!(requires_trust(&files));
+    assert!(!requires_trust(
+        &json!({"extractor": "kubernetes-resources", "inputs": {"paths": ["deploy/*.yaml"]}})
+    ));
+    // A script may read another workspace, so the doctor doesn't judge the lockfile the inputs name.
+    let read = |path: &str| match path {
+        "package.json" => Some(r#"{"name": "app", "packageManager": "bun@1.2.0"}"#.to_owned()),
+        "bun.lock" => Some(r#"{"lockfileVersion": 4}"#.to_owned()),
+        _ => None,
+    };
+    assert!(unsupported_lockfile(&json!({"extractor": "workspace-dependencies"}), &read).is_some());
+    let scripted = json!({"extractor": {"builtin": "workspace-dependencies", "script": "deps.star"}});
+    assert_eq!(unsupported_lockfile(&scripted, &read), None);
 }
 
 #[test]

@@ -1,18 +1,16 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0100](../../.decisions/0100-how-a-built-in-is-customized.md)),
-> offered by `openapi-spec`, `kubernetes-resources`, `sql-schema`,
-> `graphql-schema` and `terraform-modules`. What a script can call may change in
-> any release; the changelog says when it does.
+> ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)),
+> offered by the built-ins whose sections follow. What a script can call may
+> change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
-OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL and Terraform
-configuration, and later others such as Dockerfiles. They're bundled with the
-CLI, in Rust. Until now, a team that wanted its own conventions on top of one
-(leave out internal operations, name the team that owns each one) had to write a
-custom extractor in Rust: a toolchain and a build for a few lines of house
-rules.
+OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
+configuration and GitHub Actions workflows. They're bundled with the CLI, in
+Rust. Until now, a team that wanted its own conventions on top of one (leave out
+internal operations, name the team that owns each one) had to write a custom
+extractor in Rust: a toolchain and a build for a few lines of house rules.
 
 A **Starlark script** does the same in a few lines the CLI runs itself.
 [Starlark](https://github.com/bazelbuild/starlark/blob/master/spec.md) is the
@@ -69,6 +67,14 @@ management uses `unsafe` Rust. Running scripts in a sandbox the operating system
 enforces is what would let them run without `--trust`
 ([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
 
+Otherwise the CLI treats a scripted definition as its built-in:
+`projections doctor` checks the programs the built-in runs with the definition's
+inputs, and the network it reaches with them is declared and gated (`--offline`,
+`--remote`) as the built-in's is. One difference: the files the built-in's
+inputs name don't limit what a script's stages read, so only the definition's
+own `execution.scope` scopes it, and `projections doctor` doesn't check the
+version of a lockfile the inputs name, since the script may read another.
+
 ## What a script has
 
 - **`pipeline(options, inputs)`**, which the script defines, returns the
@@ -121,6 +127,11 @@ part of the extraction, where the `security` attribute says the same as text.
 
 A method given an ID no declaration has fails, so a misspelled ID can't pass
 silently.
+
+What a script adds never takes an ID the built-in gives what it draws
+(`operation:`, `schema:` and the like), in this revision or another, as its own
+ID or in `previousIds`: a comparison would match it to what the built-in drew.
+That fails at the script's line, as does an ID another item has.
 
 What a script writes is JSON: `None`, bools, `int`s of any size, finite
 `float`s, strings, lists and dicts with string keys, nested at most 48 deep. An
@@ -308,6 +319,7 @@ checks that it gives exactly the extraction the library's Rust stage does.
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entities(kind = None, type = None)` | The modules and declarations, each an `architecture/v0` entity, its arguments as written in `data["values"]`, secrets already replaced. `kind` is `module` (a module's directory or a module call), `resource`, `data-source`, `variable`, `output` or `local`; `type` a resource's or data source's type, such as `aws_s3_bucket`. |
 | `entity(id)`                         | One module or declaration, or `None`.                                                                                                                                                                                                                                                                                               |
+| `relationships(kind = None)`         | The relationships drawn, each a dict (`id`, `kind`, `from`, `to`, …). With `kind`, only those of it, such as `contains`.                                                                                                                                                                                                            |
 | `remove(id)`                         | Removes a module or declaration, what a module's directory contains, and every relationship to them.                                                                                                                                                                                                                                |
 | `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage draws from the files, such as `type` or `values`, isn't a script's to set.                                                                                                                                                 |
 | `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`, as for OpenAPI.                                                                                                                                                                                                                                                      |
@@ -328,6 +340,102 @@ def pipeline(options, inputs):
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
 
+## Dependency lockfiles
+
+The lockfile readers offer the same, each as its own module, with the stage
+names and a factory for each stage that takes its inputs as named arguments,
+checked as the definition's are:
+
+| Built-in                | Module                  | Stages                              | Factories                                                                             |
+| ----------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`            | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`                         |
+| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH`    | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()`                       |
+| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None)`, `lockfile()`, `graph()`                                      |
+| `cargo-dependencies`    | `@projections/cargo`    | `METADATA`, `PACKAGES`, `GRAPH`     | `metadata(path = None, manifest = None, cargo = None)`, `packages()`, `graph()`       |
+| `go-dependencies`       | `@projections/go`       | `MANIFEST`, `REQUIREMENTS`, `GRAPH` | `manifest(module = None)`, `requirements()`, `graph()`                                |
+| `python-dependencies`   | `@projections/python`   | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None, manager = None, requirements = None)`, `lockfile()`, `graph()` |
+
+A team's stage goes after the graph stage, and its context is the graph context
+those built-ins share. Before the graph stage, the context fails.
+
+| Method                               | What it does                                                                                                                                                                                             |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `entities(kind = None, type = None)` | The project and its packages, each a `graph/v0` entity (`id`, `kind`, `label`, `data`, `evidence`). `kind` is `project` or `package`.                                                                    |
+| `entity(id)`                         | One entity, or `None`.                                                                                                                                                                                   |
+| `relationships(kind = None)`         | The relationships drawn: what depends on what.                                                                                                                                                           |
+| `remove(id)`                         | Removes an entity, what it contains, and every relationship to them.                                                                                                                                     |
+| `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage drew from the lockfile, such as a package's `version`, isn't a script's to change; its own are. |
+| `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`.                                                                                                                                           |
+| `relate(kind, source, target)`       | Relates two entities with a relationship of `kind`.                                                                                                                                                      |
+| `warn(message, at = None)`           | Reports a warning, at the entity `at` names, else at the script's line.                                                                                                                                  |
+
+A team's convention, which names the owner of its own packages:
+
+```python
+load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/owners", owners))
+
+def owners(context):
+    for package in context.entities(kind = "package"):
+        if package["label"].startswith("acme"):
+            context.value(package["id"], "owner", "platform")
+```
+
+Each built-in's `tests/script.rs` checks that a script's convention gives
+exactly the extraction the same stage in Rust does.
+
+## GitHub Actions workflows
+
+`github-actions-jobs` offers the same, as `@projections/github-actions`:
+`"extractor": {"builtin": "github-actions-jobs", "script": "<path>.star"}`. Its
+`options` are `workflowPath`, as the built-in read it.
+
+- **`load("@projections/github-actions", "actions")`** gives
+  `actions.defaults(options)`; the stage names `actions.WORKFLOW`,
+  `actions.JOBS` and `actions.GRAPH` (`"github-actions-jobs/jobs"` and so on); a
+  factory for each (`actions.workflow(path)`, `actions.jobs()`,
+  `actions.graph()`); and `actions.VERSION`.
+- **The context** reads the jobs the jobs stage read and changes them before the
+  graph stage draws them, so a team's stage goes between `actions.JOBS` and
+  `actions.GRAPH`. Before the jobs stage the context fails; after the graph
+  stage it reads, and changing a job fails.
+
+| Method                     | What it does                                                                                                                                                                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workflow()`               | The workflow: its `path`, `name` (or `None`) and `events`, what starts it, each `{"event": ..., "filters": ...}`.                                                                                                                                                          |
+| `jobs()`                   | The jobs, in the order of their IDs, each a dict: `id` (its key under `jobs`), `label`, `needs`, `declaration` (as the workflow writes it, but the values of every `env`, `credentials` and `secrets` mapping read `(sensitive value)`) and `data` (what it's drawn with). |
+| `job(id)`                  | One job, or `None`.                                                                                                                                                                                                                                                        |
+| `label(id, label)`         | Sets a job's label, as text its author wrote.                                                                                                                                                                                                                              |
+| `value(id, name, value)`   | Sets one of a job's values (`data[name]`): a string, number, bool or `None`. What the workflow declares about the job, such as its `runsOn`, isn't a script's to change.                                                                                                   |
+| `remove(id)`               | Leaves out a job no other job needs.                                                                                                                                                                                                                                       |
+| `warn(message, at = None)` | Reports a warning, at the workflow file when `at` names a job, else at the script's line.                                                                                                                                                                                  |
+
+The `github-actions` library's convention: a job that calls a shared deploy
+workflow records the environment it passes, and says what it does in its label:
+
+```python
+load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).after(actions.JOBS, stage("acme/deploys", deploys))
+
+def deploys(context):
+    for job in context.jobs():
+        uses = job["declaration"].get("uses", "")
+        environment = job["declaration"].get("with", {}).get("environment")
+        if uses.startswith("shop/platform/.github/workflows/deploy.yml@") and environment:
+            context.label(job["id"], "Deploy to " + environment)
+            context.value(job["id"], "environment", environment)
+```
+
+`github-actions-jobs`'
+[`tests/script.rs`](../../packages/extractors/github-actions-jobs/tests/script.rs)
+checks that it gives exactly the extraction the same stage in Rust does.
+
 ## What a script can't do
 
 A script is deterministic: the same script, inputs and revision give the same
@@ -336,6 +444,11 @@ extraction on every machine, so its extractions are cached like the built-in's.
 - **No files, network, processes, clock, randomness or environment.** It loads
   only the bundled modules above, and has no `print`. It reads the revision only
   through the context.
+- **No tool its definition doesn't run.** A stage that runs a tool (such as
+  `cargo metadata`) runs it only as the definition's own inputs say, because the
+  CLI checks the program, declares and gates its network and keys the cache by
+  them before the script runs. A factory that would run it otherwise fails
+  before anything runs; one that reads a saved file instead is fine.
 - **Bounded.** A script has an execution budget (ten million steps, each a
   function call or loop iteration) across its whole run, and a call depth of
   100, and it runs in the built-in's own process under its memory ceiling and

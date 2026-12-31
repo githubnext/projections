@@ -39,10 +39,10 @@ projection whose name another one had before the pull request renamed it, so it
 never replaces that one's artifact. A name over GitHub's 231-character limit has
 its title shortened.
 
-The artifact is the Projections viewer, in GitHub's look, light or dark with the
-reader's system, with the selected item's details docked beside the view. It's
-drawn with the same renderer as the comment's images: the repository's custom
-renderer as the base branch's push run packaged it, when that run had
+The artifact is the Projections viewer, in GitHub's theme, light or dark with
+the reader's system, with the selected item's details docked beside the view.
+It's drawn with the same renderer as the comment's images: the repository's
+custom renderer as the base branch's push run packaged it, when that run had
 `trust: true`, and the built-in renderer for the schema otherwise. Its Renderer
 menu names the renderer that drew and switches to the built-in one, and **About
 this projection** says a custom one is this repository's renderer as merged on
@@ -126,7 +126,8 @@ Without the pull request workflow, wire the three commands in your own
    `pull-requests: write`. It downloads the comparison artifact from the run,
    publishes its pages, and lists what it published in its `artifacts` output.
 3. Give that output to the comment command's `pr-artifacts` input, so the
-   comment links each artifact.
+   comment links each artifact, and its `unpublished` output to
+   `pr-artifacts-unpublished`, so the comment says which pages GitHub refused.
 
 For example:
 
@@ -159,6 +160,7 @@ jobs:
         with:
           artifact-url: ${{ needs.compare.outputs.artifact-url }}
           pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
+          pr-artifacts-unpublished: ${{ steps.artifact.outputs.unpublished }}
 ```
 
 Keep compare in a job of its own, without write permissions, as here: only the
@@ -182,12 +184,6 @@ suffix can't contain `-` or the word "projection", which would let one
 workflow's names match another's. Each input is in the
 [GitHub Action reference](../reference/github-action.md#artifact).
 
-Artifacts used to be named `projections.<id>`. On a pull request that has them,
-each run removes the command's own old artifact for a projection once it
-publishes that projection under its new name, or once the projection stops
-changing. The deprecated `prefix` input names those old artifacts, for a
-workflow that gave it a prefix of its own.
-
 ## What's left out
 
 - **Renderers the base didn't vouch for.** A custom renderer is repository code,
@@ -197,12 +193,19 @@ workflow that gave it a prefix of its own.
   with the built-in renderer instead, and says so, naming the renderer and its
   size against the limit. The `custom-renderers: false` input always draws with
   the built-in renderers.
-- **Large pages.** GitHub takes an artifact of up to 16 MiB, and shows a page
-  only once it has all of it. A typical page is 2 to 3 MB, most of it the
-  renderer, the viewer and the engine (see
-  [Size](../design/pull-request-artifact-pages.md#size)). A page larger than 16
-  MiB isn't published, and the compare and artifact commands warn which one; the
-  comment still shows that projection's images.
+- **Large pages.** GitHub takes an artifact of up to 1 MiB (1,048,576 bytes; it
+  took 16 MiB until December 30, 2026), and shows a page only once it has all of
+  it. A typical page is 2 to 3 MB, most of it the renderer, the viewer and the
+  engine (see [Size](../design/pull-request-artifact-pages.md#size)), so most
+  pages are now over the limit. A page larger than 1 MiB isn't published: the
+  compare and artifact commands warn which one, the artifact command lists it in
+  its `unpublished` output, and the comment says why and still shows that
+  projection's images.
+- **Pages GitHub refuses.** When GitHub refuses a page (a `422`, say), the
+  artifact command warns with GitHub's answer, publishes the rest and lists that
+  page in its `unpublished` output; the job doesn't fail. With
+  `pr-artifacts-unpublished`, the comment says which pages weren't published and
+  why, and the pull request's earlier artifact for that projection stays.
 - **Projections the comment doesn't draw.** Pages are written for the
   projections compare draws, at most 20 a comparison, the same ones the comment
   shows.

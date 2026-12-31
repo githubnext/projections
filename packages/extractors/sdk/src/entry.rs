@@ -161,6 +161,7 @@ mod tests {
             message: "tool exited with exit code 1".into(),
             stdout: vec![],
             stderr: line.into_bytes(),
+            words: Vec::new(),
         };
         let error = anyhow::Error::new(failure).context("Extractor tool tool failed");
         let written = super::bounded(&format!("{error:#}"), super::MAX_ERROR_BYTES);

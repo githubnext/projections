@@ -186,22 +186,22 @@ the CLI it installed, for later steps of its job.
 **Animated comparisons.** With `apng: true` (an input of the workflow and of the
 compare command), compare also records each projection the pull request changes
 as the viewer plays it, from before to after and back, as a looping animated
-PNG, light and dark (`<id>.<theme>.animated.png`), with the same renderer,
+PNG, light and dark (`<id>.<colorMode>.animated.png`), with the same renderer,
 sandbox and `max-width` as the still images. They go where the stills go: into
 the comparison directory and artifact, listed in `comparison.json` (each
-projection's `animations`, `[{theme, path, sha256}]`, like its `images`) and in
-`snapshots.json` (marked `animated: true`), so the
+projection's `animations`, `[{colorMode, path, sha256}]`, like its `images`) and
+in `snapshots.json` (marked `animated: true`), so the
 [images step](#images-in-the-comment) commits them beside the stills and its
 `images` output maps their names to their URLs. The comment shows the animation
 in place of the still image, with a **Still image** link under it: one image a
 projection keeps the comment short, and a reader that doesn't play animated
 PNGs, such as an email client, shows the first frame, the before side. A reader
 who asks for reduced motion sees the light still image in place of the
-animation, whatever their theme. A projection drawn at the head alone (new, or
-redefined) doesn't play, so it stays still. It's off by default because it costs
-time: the CLI opens the comparison once, steps it through the playback at 12
-frames a second, then records it again in the other theme on the same page, so
-each frame costs a repaint and a capture. compare records once every
+animation, whatever their color mode. A projection drawn at the head alone (new,
+or redefined) doesn't play, so it stays still. It's off by default because it
+costs time: the CLI opens the comparison once, steps it through the playback at
+12 frames a second, then records it again in the other color mode on the same
+page, so each frame costs a repaint and a capture. compare records once every
 projection's stills are drawn, and the changed projections share 15 minutes of
 recording: each gets an equal share of what is left, and time one doesn't use
 goes to those after it, so the job finishes with its stills well within its
@@ -219,6 +219,16 @@ each projection the pull request changes as a
 [pull request artifact](pull-request-artifacts.md), an interactive viewer in the
 pull request's **Artifacts** tab, and the comment links each one. The comment
 stays as it is.
+
+**Theme.** The images, animated images and `html` viewers are drawn in GitHub's
+theme, `github`, light and dark, so they look like the pull request page they
+sit on. `theme` (an input of the workflow and of the compare command) names
+another: a built-in theme's name (`projector`, Projections' own; `claude`;
+`chatgpt`; `t3code`) or a theme seed's JSON, as `--theme` takes it (see
+[images](../runner/images.md)). Empty draws them in Projections' own. The
+[pull request artifact pages](pull-request-artifacts.md) are always drawn in
+`github`. A CLI release from before themes for images draws them in Projections'
+own, and the log says so.
 
 **Image width.** Each image hugs what it draws, up to the CLI's limit of 4000
 CSS pixels. `max-width` (an input of the workflow and of the compare command)

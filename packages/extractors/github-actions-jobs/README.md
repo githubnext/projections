@@ -120,6 +120,39 @@ fn main() -> std::process::ExitCode {
 }
 ```
 
+**Without Rust (experimental):** the same stage can be a
+[Starlark script](../../../docs/guides/starlark-scripts.md#github-actions-workflows)
+the CLI runs itself, with no toolchain or build. The definition names the
+built-in and the script, and runs with `--trust`:
+
+```python
+load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).after(actions.JOBS, stage("acme/deploys", deploys))
+
+def deploys(context):
+    for job in context.jobs():
+        uses = job["declaration"].get("uses", "")
+        environment = job["declaration"].get("with", {}).get("environment")
+        if uses.startswith("shop/platform/.github/workflows/deploy.yml@") and environment:
+            context.label(job["id"], "Deploy to " + environment)
+            context.value(job["id"], "environment", environment)
+```
+
+```json
+{
+  "id": "release-jobs",
+  "extractor": { "builtin": "github-actions-jobs", "script": ".github/projections/release-jobs/extract.star" },
+  "renderer": "github-actions",
+  "inputs": { "workflowPath": ".github/workflows/release.yml" }
+}
+```
+
+[`tests/script.rs`](tests/script.rs) checks that it gives exactly the extraction
+the same stage in Rust does.
+
 The [`github-actions` README](../github-actions/README.md) describes the core
 (the `Workflow`, its `Job`s, and the event, job, matrix and expression readers),
 the stages, and the example its extension conformance test runs.

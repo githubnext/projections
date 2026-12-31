@@ -10,18 +10,34 @@ use std::path::{Path, PathBuf};
 
 mod child_path;
 mod interpreter;
+mod links;
 mod repository;
+mod roots;
 mod worktrees;
 
-pub use child_path::{ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, UNSAFE_PATH, child_path, confine};
+pub use child_path::{
+    ChildPath, GIT, GIT_NEEDED, GIT_VARIABLE, NO_CURRENT_DIRECTORY, NO_GIT, NO_SEARCH_PATH, UNSAFE_PATH, child_path, confine,
+    or_no_search_path,
+};
 pub use interpreter::{NoInterpreter, interpreter, interpreter_file_name};
+pub use links::links_into;
 pub use repository::{repository_directories, repository_directories_from};
+pub use roots::Held;
+use roots::{Roots, roots};
 pub use worktrees::checkouts;
 
 /// Whether `program` names a path with a directory in it, by this platform's separators (`.venv/bin/python`, or
 /// `.venv\Scripts\python.exe` on Windows): one found from where it runs, not on `PATH`.
 pub fn has_directory(program: &str) -> bool {
     program.chars().any(std::path::is_separator)
+}
+
+/// Whether `program` runs as written rather than being found on a search path: a path with a directory
+/// ([`has_directory`]), or on `windows` one with a drive or a stream (`C:tool`, `tool.exe::$DATA`), which Windows reads
+/// as a path. The runner, the SDK's tool runner and `projections doctor` all ask this, so they agree on which names
+/// they look for.
+pub fn runs_as_written(program: &str, windows: bool) -> bool {
+    has_directory(program) || (windows && program.contains(':'))
 }
 
 /// The extensions a bare name is found with on Windows, in the order they're tried: `PATHEXT`'s usual order, pinned so
@@ -58,13 +74,13 @@ pub fn path_of(environment: &std::collections::BTreeMap<String, String>, windows
 }
 
 /// The file `program` runs as from the search path `path`, if any: on `windows`, a bare name with each of
-/// [`WINDOWS_EXTENSIONS`] in turn in each directory, and a name with an extension as it is; elsewhere, the name as it is.
-/// On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus `.exe`
-/// (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit, which the
-/// system's lookup passes over too. With `excluded` (the examined repository and the
-/// directory a process runs in), a relative directory of `path` is passed over, and so is a file that is, or whose
-/// directory is, in one of `excluded`, as named or with its links resolved, or whose location can't be resolved; and
-/// when one of `excluded` can't be resolved, nothing is found.
+/// [`WINDOWS_EXTENSIONS`] in turn in each directory, and a name with an extension as it is; elsewhere, the name as it
+/// is. On `windows`, a file Rust wouldn't start as found is passed over: one beside an `.exe` of its own name plus
+/// `.exe` (`tool.cmd` beside `tool.cmd.exe`), which Rust tries first; elsewhere, so is a file without an execute bit,
+/// which the system's lookup passes over too. With `excluded` (the examined repository and the directory a process runs
+/// in), a relative directory of `path` is passed over, and so is a file that is, or whose directory is, in one of
+/// `excluded` or a checkout of their repositories, as named or with its links resolved, or whose location can't be
+/// resolved; and when one of `excluded` can't be resolved, nothing is found.
 pub fn search(program: &str, path: &OsStr, windows: bool, excluded: Option<&[&Path]>) -> Option<PathBuf> {
     let names: Vec<String> = if windows && is_bare(program) {
         WINDOWS_EXTENSIONS
@@ -122,43 +138,6 @@ fn runnable(file: &Path) -> bool {
     file.is_absolute() && file.is_file() && executable(file) && !(cfg!(windows) && shadowed(file))
 }
 
-/// Each of `excluded` as given and with its links resolved, so a path is matched however it's named, and for one at the
-/// top of a checkout, its repository's other places ([`repository_places`]); `None` when one of `excluded` can't be
-/// resolved, so nothing is found rather than something in it.
-fn roots(excluded: &[&Path]) -> Option<Vec<PathBuf>> {
-    let mut roots = Vec::new();
-    for root in excluded {
-        roots.push(root.to_path_buf());
-        roots.push(root.canonicalize().ok()?);
-        for place in repository_places(root) {
-            // One Git records that is gone (a removed worktree) is kept out as named.
-            roots.extend(place.canonicalize().ok());
-            roots.push(place);
-        }
-    }
-    Some(roots)
-}
-
-/// The other places the repository whose checkout begins at `top` holds its code in, as Git records them: its common
-/// Git directory and every checkout of it ([`checkouts`]: the main one, each linked worktree, a submodule's own), so a
-/// sibling worktree is the repository's as much as `top` is. None when `top` is neither a checkout's top nor a Git
-/// directory ([`git_directory_of`]).
-fn repository_places(top: &Path) -> Vec<PathBuf> {
-    let Some(git) = git_directory_of(top) else {
-        return Vec::new();
-    };
-    // As named and resolved both: a `.git` that links to metadata elsewhere names the checkout it is in, and the one
-    // its metadata is in is the repository's too.
-    let common = common_directory(&git);
-    let mut places = checkouts(&common);
-    if let Ok(resolved) = common.canonicalize() {
-        places.extend(checkouts(&resolved));
-        places.push(resolved);
-    }
-    places.push(common);
-    places
-}
-
 /// The Git directory `top` stands for: its `.git` when Git takes that for a checkout's (a directory, or a file naming
 /// one), else `top` itself when it is a Git directory (a bare repository, or a worktree's own under `worktrees`).
 fn git_directory_of(top: &Path) -> Option<PathBuf> {
@@ -176,9 +155,9 @@ fn git_directory_of(top: &Path) -> Option<PathBuf> {
     }
 }
 
-/// Whether `file` and its directory, as named and with their links resolved, are all outside `roots`; a file or a
-/// directory whose links can't be resolved isn't.
-fn outside(file: &Path, roots: &[PathBuf]) -> bool {
+/// Whether `file` and its directory, as named and with their links resolved, are all outside `roots` ([`Roots::hold`]); a
+/// file or a directory whose links can't be resolved isn't.
+fn outside(file: &Path, roots: &Roots) -> bool {
     let (Some(directory), Ok(resolved)) = (file.parent(), file.canonicalize()) else {
         return false;
     };
@@ -187,7 +166,7 @@ fn outside(file: &Path, roots: &[PathBuf]) -> bool {
     };
     [file, directory, &resolved, &resolved_directory]
         .iter()
-        .all(|path| !roots.iter().any(|root| within(path, root, cfg!(windows))))
+        .all(|path| !roots.hold(path, cfg!(windows)))
 }
 
 /// Whether `path` is `root` or inside it, component by component: on `windows`, whose file names ignore case, without
@@ -205,15 +184,13 @@ pub fn within(path: &Path, root: &Path, windows: bool) -> bool {
     path.len() >= root.len() && path[..root.len()] == root[..]
 }
 
-/// Whether `directory`, as named and with its links resolved, is outside every one of `excluded`. Not when either
-/// can't be resolved.
+/// Whether `directory`, as named and with its links resolved, is outside every one of `excluded` and every checkout of
+/// their repositories. Not when either can't be resolved.
 pub fn beyond(directory: &Path, excluded: &[&Path]) -> bool {
     let (Some(roots), Ok(resolved)) = (roots(excluded), directory.canonicalize()) else {
         return false;
     };
-    [directory, resolved.as_path()]
-        .iter()
-        .all(|path| !roots.iter().any(|root| within(path, root, cfg!(windows))))
+    [directory, resolved.as_path()].iter().all(|path| !roots.hold(path, cfg!(windows)))
 }
 
 /// Whether Rust would start another file than `file`, an absolute path: for one that doesn't end in `.exe`, Rust first
@@ -224,9 +201,11 @@ fn shadowed(file: &Path) -> bool {
     !name.to_ascii_lowercase().ends_with(".exe") && std::fs::symlink_metadata(format!("{name}.exe")).is_ok()
 }
 
-/// The directories of the search path `path` a program started without trust may search: the absolute ones outside every
-/// one of `excluded`, as named and with their links resolved, on `windows` without regard to case; none when one of
-/// `excluded` can't be resolved.
+/// The directories of the search path `path` a program started without trust may search: the absolute ones outside
+/// every one of `excluded` and every checkout of their repositories, as named and with their links resolved, on
+/// `windows` without regard to case; none when one of `excluded` can't be resolved. Only directories are kept out: a
+/// kept directory may still hold a link into the repository that the user made, such as `npm link`'s, and a program run
+/// by that name runs it (`projections doctor` lists them: [`links_into`]).
 pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<PathBuf> {
     let Some(roots) = roots(excluded) else {
         return Vec::new();
@@ -237,7 +216,7 @@ pub fn kept_directories(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<
                 && directory.canonicalize().is_ok_and(|resolved| {
                     [directory.as_path(), resolved.as_path()]
                         .iter()
-                        .all(|path| !roots.iter().any(|root| within(path, root, windows)))
+                        .all(|path| !roots.hold(path, windows))
                 })
         })
         .collect()
@@ -276,13 +255,47 @@ fn git_directory(dot_git: &Path) -> bool {
 /// `HEAD` and, in it or in the directory its `commondir` names, `objects` and `refs`.
 fn is_git_directory(directory: &Path) -> bool {
     let common = common_directory(directory);
-    directory.is_dir() && valid_head(&directory.join("HEAD")) && common.join("objects").is_dir() && common.join("refs").is_dir()
+    directory.is_dir()
+        && !irregular(&directory.join("commondir"))
+        && valid_head(&directory.join("HEAD"))
+        && common.join("objects").is_dir()
+        && common.join("refs").is_dir()
+}
+
+/// The bytes of `path` when, its links followed, it is a regular file; `None` for anything else, such as a FIFO or a
+/// device a Git directory's file links to, which could block a read or never end it. Checked on the handle opened, which
+/// on Unix opens without waiting for a FIFO's writer, so nothing swapped in between a check and the read is read.
+fn regular_file(path: &Path) -> Option<Vec<u8>> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    // Elsewhere, opening a pipe may wait for it, so it is passed over before it is opened.
+    if !cfg!(unix) && !std::fs::metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let mut file = options.open(path).ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut file, &mut bytes).ok()?;
+    Some(bytes)
+}
+
+/// Whether something is at `path`, its links followed, that isn't a regular file: a Git directory whose `commondir` is
+/// one isn't taken for one.
+fn irregular(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|metadata| !metadata.is_file())
 }
 
 /// The Git directory the `.git` file `gitfile` names, as Git's `read_gitfile` reads it: after `gitdir: `, without the
 /// line breaks that end it, relative to the file's directory unless absolute. `None` without that prefix or a path.
 fn gitfile_target(gitfile: &Path) -> Option<PathBuf> {
-    let bytes = std::fs::read(gitfile).ok()?;
+    let bytes = regular_file(gitfile)?;
     let named = bytes.strip_prefix(b"gitdir: ")?;
     let end = named
         .iter()
@@ -298,9 +311,9 @@ fn gitfile_target(gitfile: &Path) -> Option<PathBuf> {
 /// The directory holding `dot_git`'s objects and refs: the one its `commondir` names, relative to it unless absolute, or
 /// `dot_git` itself. Its bytes are the path, whatever they are: on Windows read as UTF-8, as Git reads them there.
 fn common_directory(dot_git: &Path) -> PathBuf {
-    match std::fs::read(dot_git.join("commondir")) {
-        Ok(bytes) => dot_git.join(path_from_bytes(trim_end(&bytes))),
-        Err(_) => dot_git.to_path_buf(),
+    match regular_file(&dot_git.join("commondir")) {
+        Some(bytes) => dot_git.join(path_from_bytes(trim_end(&bytes))),
+        None => dot_git.to_path_buf(),
     }
 }
 
@@ -334,7 +347,7 @@ fn valid_head(head: &Path) -> bool {
         return target.as_os_str().as_encoded_bytes().starts_with(b"refs/");
     }
     // Read as bytes: a branch's name may be any, `caf\xe9` too, which Git takes.
-    let Ok(bytes) = std::fs::read(head) else {
+    let Some(bytes) = regular_file(head) else {
         return false;
     };
     let bytes = trim_end(&bytes);

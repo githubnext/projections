@@ -48,6 +48,8 @@ mod options;
 mod pipeline;
 mod pyproject;
 mod requirement;
+#[cfg(feature = "scripts")]
+pub mod script;
 pub mod setuptools;
 mod version;
 

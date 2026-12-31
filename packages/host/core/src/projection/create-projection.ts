@@ -28,10 +28,31 @@ function reportError(error: Error) {
 }
 
 /**
+ * `options` with its definition's catalogs as a snapshot compared by value, taken when the embedder gives options (its
+ * `update`), never per frame: a store that edits its catalogs in place and updates still words the view anew, and
+ * unchanged catalogs keep the snapshot's identity, so nothing downstream is made again.
+ */
+function catalogSnapshots(): (options: ProjectionOptions) => ProjectionOptions {
+  let key = 'null'
+  let snapshot: ProjectionOptions['definitionCatalogs']
+  return options => {
+    const next = JSON.stringify(options.definitionCatalogs ?? null)
+    if (next !== key) {
+      key = next
+      snapshot = options.definitionCatalogs && structuredClone(options.definitionCatalogs)
+    }
+    if (snapshot === undefined) return options
+    else return {...options, definitionCatalogs: snapshot}
+  }
+}
+
+/**
  * The headless Projections host without a framework: `useProjection`'s controller, its state and actions, as a store.
  * Every change is read, committed and reported before listeners hear of it, so `getSnapshot` is always settled.
  */
-export function createProjection(options: ProjectionOptions): ProjectionStore {
+export function createProjection(given: ProjectionOptions): ProjectionStore {
+  const snapshotted = catalogSnapshots()
+  const options = snapshotted(given)
   const phases = projectionPhases(options)
   let latest = options
   let snapshot = phases.read(options).controller
@@ -72,7 +93,8 @@ export function createProjection(options: ProjectionOptions): ProjectionStore {
         listeners.delete(listener)
       }
     },
-    update(next) {
+    update(offered) {
+      const next = snapshotted(offered)
       latest = next
       if (detach) settle()
       else snapshot = phases.read(next).controller

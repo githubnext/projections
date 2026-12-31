@@ -1,5 +1,5 @@
 //! Runs the Node extractor helper this package builds, for the built-in
-//! TypeScript compiler extractors (`typescript-public-api`, `effect-di` and `nestjs-di`),
+//! TypeScript extractors (`typescript-public-api`, `effect-di`, `nestjs-di`, `nestjs-routes` and `prisma-schema`),
 //! and states the rules it reads a package's manifest by for callers that
 //! don't run it ([`manifest`]).
 
@@ -10,6 +10,15 @@ use std::path::Path;
 
 /// Node.js, which runs the helper.
 const NODE: &str = "node";
+
+/// The built-ins whose helper loads packages installed in the checkout (the TypeScript compiler, the application's
+/// framework). That runs repository code, so they need `--trust`.
+pub const LOADS_INSTALLED_PACKAGES: [&str; 3] = ["typescript-public-api", "effect-di", "nestjs-di"];
+
+/// The built-ins whose helper reads a package installed in the checkout without running its JavaScript: `prisma-schema`
+/// loads only the project's Prisma schema engine, WebAssembly in V8's sandbox with no imports beyond building errors.
+/// They get the checkout, and need no `--trust`.
+pub const READS_INSTALLED_ENGINES: [&str; 1] = ["prisma-schema"];
 
 /// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
 const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -31,7 +40,8 @@ pub const INSTALL_NODE: &str = "install Node.js 20 or newer (https://nodejs.org/
 ///
 /// These extractors examine Node projects, so they use the project's own Node.js
 /// (`node` on PATH, outside the repository) and, those that load the project's code, its own installed `typescript`
-/// package, resolved from the repository checkout. The helper's `PATH` holds only absolute directories outside the
+/// package, resolved from the repository checkout. Loading an installed package runs repository code, so those run only
+/// with `--trust`. The helper's `PATH` holds only absolute directories outside the
 /// repository, those of Node and of the Git it runs by name first ([`programs::confine`]). A built-in that only reads
 /// files runs without a checkout, on a commit read from Git
 /// objects too. The helper itself is one self-contained file that needs nothing else; Projections never installs
@@ -51,6 +61,17 @@ pub fn node_helper_with(cx: &Context, request: &Value) -> Result<Value> {
 /// read one package at a time.
 pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) -> Result<Value> {
     let id = cx.extractor().to_owned();
+    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
+    // or a run under container isolation doesn't give: the helper says so for those. Loading them runs repository code,
+    // so it's refused without --trust before Node starts. One that only reads files runs without either.
+    let checkout = if LOADS_INSTALLED_PACKAGES.contains(&id.as_str()) {
+        cx.require_trust()?;
+        cx.checkout().ok()
+    } else if READS_INSTALLED_ENGINES.contains(&id.as_str()) {
+        cx.checkout().ok()
+    } else {
+        None
+    };
     let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("dist").join("extractor.mjs");
     let helper = cx.helper("helpers/node/extractor.mjs", source)?;
     if !helper.is_file() {
@@ -63,23 +84,67 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
             ))),
         ));
     }
-    // Node, and the Git the helper runs by name to list a checkout or read a commit from Git objects: found outside the
-    // repository, their directories are the helper's only `PATH`.
+    let mut argv = vec![helper.to_string_lossy().into_owned(), id];
+    argv.extend(checkout.map(|checkout| checkout.to_string_lossy().into_owned()));
+    if let Some(only) = only {
+        argv.extend(["--only".to_owned(), only.to_owned()]);
+    }
+    let output = run_node(cx, request, argv, HELPER_NODE)?;
+    parse_json(&output.stdout)
+}
+
+/// The Node.js releases the helper runs on, as its failures name them.
+const HELPER_NODE: &str = "Node.js 20 or newer";
+
+/// A built-in's own Node program, shipped with Projections as `installed` (built at `source` in a source checkout, with
+/// `build` its build command), run as an extractor with the machine's Node.js, one of the releases `requires` names
+/// (`Node.js 20.19 or newer`), which a missing Node's failure names too: `request` on stdin, and its extraction, whose
+/// warnings are reported to `cx`, read from stdout. Interim, until the built-in's library publishes to npm
+/// (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): delete it with the built-in's bridge.
+pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, build: &str, requires: &str) -> Result<Value> {
+    let id = cx.extractor().to_owned();
+    let program = cx.helper(installed, source)?;
+    if !program.is_file() {
+        return Err(fail(
+            "This installation of Projections is missing a built-in's Node program: reinstall it, or build the program in a source checkout",
+            Some(Diagnostic::new(format!(
+                "{id} runs the Node program shipped with Projections ({}); this distribution is incomplete. In a source checkout, build it with `{build}`",
+                program.display()
+            ))),
+        ));
+    }
+    // The program writes its extraction to stdout, which this reads: the request's result file is this process's own.
+    let mut request = cx.request().clone();
+    if let Some(fields) = request.as_object_mut() {
+        fields.remove("result");
+    }
+    let output = run_node(cx, &request, vec![program.to_string_lossy().into_owned()], requires)?;
+    let mut value = parse_json(&output.stdout)?;
+    if let Some(object) = value.as_object_mut() {
+        for warning in projections_extractor_sdk::take_warnings(object) {
+            cx.warn(warning);
+        }
+    }
+    Ok(value)
+}
+
+/// Runs `argv` (a script and its arguments) with the machine's Node.js, found outside the repository, `request` on stdin.
+/// Node and the Git it runs by name to list a checkout or read a commit from Git objects are its only `PATH`, and it runs
+/// in the project's directory, or the run's temporary directory when the revision has none on disk. `requires` names the
+/// Node.js releases it runs on, for the failure when Node isn't found.
+fn run_node(cx: &Context, request: &Value, script: Vec<String>, requires: &str) -> Result<projections_extractor_sdk::Output> {
+    let id = cx.extractor().to_owned();
     let mut environment = cx.environment(&cx.granted()?);
     let confined = programs::confine(cx, &mut environment, &[NODE, programs::GIT])?;
     let Some(node) = confined.found(NODE) else {
         return Err(fail(
-            "Node.js isn't on PATH: install Node.js 20 or newer, as the project's own build does",
+            format!("Node.js isn't on PATH: install {requires}, as the project's own build does"),
             Some(Diagnostic::new(format!(
-                "{id} examines a Node project with the machine's Node.js 20 or newer, \
+                "{id} examines a Node project with the machine's {requires}, \
                  which was not found on PATH outside the repository. Install Node.js as the project's own build does"
             ))),
         ));
     };
-    // A built-in that resolves the project's installed packages needs the checkout, which a commit read from Git objects
-    // or a run under container isolation doesn't give: the helper says so for those. One that only reads files runs
-    // without it.
-    let checkout = cx.checkout().ok();
     let request = serde_json::to_string(request)?;
     ensure!(request.len() <= HELPER_REQUEST_BYTES, "Extractor request exceeds 2 MiB");
     let mut argv = Vec::new();
@@ -90,19 +155,14 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     {
         argv.push(format!("--max-old-space-size={heap}"));
     }
-    argv.extend([helper.to_string_lossy().into_owned(), id]);
-    argv.extend(checkout.map(|checkout| checkout.to_string_lossy().into_owned()));
-    if let Some(only) = only {
-        argv.extend(["--only".to_owned(), only.to_owned()]);
-    }
-    // A commit read from Git objects has no directory on disk: the helper, which reads it through the request, runs in the
-    // run's temporary directory instead of the project's.
+    argv.extend(script);
+    // A commit read from Git objects has no directory on disk: the program, which reads it through the request, runs in
+    // the run's temporary directory instead of the project's.
     let directory = cx
         .directory()
         .filter(|directory| directory.is_dir())
         .map_or_else(std::env::temp_dir, Path::to_path_buf);
-    let output = cx
-        .tool(node.to_string_lossy())
+    cx.tool(node.to_string_lossy())
         .args(argv)
         .dir(directory)
         .stdin(request)
@@ -110,8 +170,7 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
         .envs(environment)
         .skip_trust_check()
         .run_reporting()
-        .map_err(out_of_memory)?;
-    parse_json(&output.stdout)
+        .map_err(out_of_memory)
 }
 
 /// The heap Node may grow the helper's to, in MiB, for a machine (or container) with `total` MiB of memory: three
@@ -239,6 +298,7 @@ fn out_of_memory(error: anyhow::Error) -> anyhow::Error {
     anyhow::Error::new(OutOfMemory).context(Failed {
         summary: OUT_OF_MEMORY.to_owned(),
         first: None,
+        words: Vec::new(),
     })
 }
 

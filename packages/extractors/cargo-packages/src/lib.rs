@@ -30,6 +30,8 @@ mod model;
 mod options;
 mod pipeline;
 mod resolve;
+#[cfg(feature = "scripts")]
+pub mod script;
 
 pub use constants::{
     APPROXIMATE, AUTHORITATIVE, DEPENDS_ON, EXTRACTOR, LOCAL, LOCKFILE, LOCKFILE_PATH_SINCE, MANIFEST, METADATA_VERSION, NORMAL, PACKAGE,

@@ -62,6 +62,7 @@ fn failure(result: anyhow::Result<Value>) -> Failed {
     Failed {
         summary: failed.summary.clone(),
         first: failed.first.clone(),
+        words: failed.words.clone(),
     }
 }
 
@@ -447,6 +448,25 @@ def pipeline(options, inputs):
 }
 
 #[test]
+fn a_script_never_takes_an_id_the_built_in_gives() {
+    // An ID this document doesn't have, or a previous one, may be one another revision does: a comparison would match
+    // the two.
+    for (id, previous) in [
+        ("operation:ghost", "acme:ghost"),
+        ("acme:ghost", "schema:Ghost"),
+        ("acme:ghost", "operation:GET /ghost"),
+    ] {
+        let source = format!(
+            "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/ghost', ghost))\n\ndef ghost(context):\n    context.add({{'id': '{id}', 'kind': 'group', 'label': 'ghost', 'previousIds': ['{previous}']}})\n"
+        );
+        let failed = failure(scripted(&extend_document(), &source, json!({})).0);
+        let first = failed.first.expect("a first diagnostic");
+        assert_eq!(first.line, Some(8), "{id}: {}", first.message);
+        assert!(first.message.contains("in this revision or another"), "{id}: {}", first.message);
+    }
+}
+
+#[test]
 fn data_that_contains_itself_fails_at_its_line() {
     let (_, cyclic) = first(
         "load('@projections/openapi', 'openapi')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return openapi.defaults(options).after(openapi.OPERATIONS, stage('acme/cycle', cycle))\n\ndef cycle(context):\n    data = []\n    data.append(data)\n    context.add({'id': 'cycle', 'kind': 'cycle', 'label': 'cycle', 'data': {'items': data}})\n",
@@ -557,12 +577,12 @@ def pipeline(options, inputs):
 
 # An operation a script adds has no object of its own, so the document's security applies to it.
 def add(context):
-    context.add({"id": "operation:added", "kind": "operation", "label": "GET /added", "data": {"method": "GET", "path": "/added"}})
+    context.add({"id": "acme:added", "kind": "operation", "label": "GET /added", "data": {"method": "GET", "path": "/added"}})
 
 def record(context):
     for declaration in context.declarations():
         if declaration["kind"] in ["operation", "webhook"]:
-            context.add({"id": "security:" + declaration["id"], "kind": "security", "label": declaration["id"],
+            context.add({"id": "audit:" + declaration["id"], "kind": "security", "label": declaration["id"],
                          "data": {"security": declaration["security"]}})
         elif "security" in declaration:
             fail(declaration["kind"] + " has security")
@@ -585,7 +605,7 @@ def record(context):
     assert_eq!(security("addPet"), json!([{"petstore_auth": ["read:pets"]}, {}]));
     assert_eq!(security("deletePets"), json!([]));
     assert_eq!(security("newPet"), json!([{"api_key": []}]));
-    assert_eq!(security("operation:added"), json!([{"api_key": []}]));
+    assert_eq!(security("acme:added"), json!([{"api_key": []}]));
 
     // A document that declares no security at all gives None.
     let (unsecured, _) = scripted(

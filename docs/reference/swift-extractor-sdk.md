@@ -3,8 +3,7 @@
 # Swift extractor SDK API
 
 The public API of the Swift extractor SDK: the `ProjectionsExtractor` module (the request, the extraction, failures
-and warnings, tools, paths and reads, token estimates, generated values and the pipeline an extractor runs) and
-`ProjectionsExtractorTesting` (the check for stages added on top of an extractor's). Read with the
+and warnings, tools, paths and reads, token estimates, generated values and the pipeline an extractor runs). Read with the
 `swift-public-api` extractor, the same way it shows your packages' APIs; descriptions are the sources' documentation
 comments. Start with [the guide](../../packages/extractors/sdk-swift/README.md).
 
@@ -265,7 +264,7 @@ One aspect of the code at one revision, as produced by an extractor on stdout.
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
 | `init(protocolVersion:schema:vocabularies:entities:relationships:volatile:presentation:missingInputs:presence:metadata:correspondence:)` | `init(protocolVersion: Int = Contract.protocolVersion, schema: String = Contract.defaultSchema, vocabularies: [String]? = nil, entities: [Entity] = [], relationships: [Relationship] = [], volatile: [Volatile]? = nil, presentation: [Presentation]? = nil, missingInputs: [String]? = nil, presence: Presence? = nil, metadata: JSONObject? = nil, correspondence: JSONObject? = nil)` | An `Extraction` of these fields. |
 | `metadata` | `var metadata: JSONObject?` | Data about the extraction as a whole. |
-| `missingInputs` | `var missingInputs: [String]?` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. |
+| `missingInputs` | `var missingInputs: [String]?` | Declared inputs (repository-relative files, folders or globs) that don't exist at the examined revision. The extraction describes the revision without them, so a comparison shows their contents as added or removed, with a notice. Part of the digest. The Engine also refuses an entry that holds a NUL, which extraction/v0 can't state as a constraint: a schema never narrows within its major version. |
 | `presence` | `var presence: Presence?` | Whether what the projection describes (its subject: a workflow, a manifest, a schema file) exists at the examined revision. `present`: it does, though it may be empty. `absent`: it doesn't (for example a workflow the revision predates), so the extraction has no entities or relationships and `missingInputs` names what is missing. Omitted: not reported, which is unknown, never present; v1 will require it. Part of the digest when written. |
 | `presentation` | `var presentation: [Presentation]?` | Data fields the extractor owns and supplies in its ecosystem's own idiom for presentation, beside the structured fields a comparison judges: a difference in one is never a change when it is presentation for both versions of an item. A schema declares its own fields' presentation in its data rules. Part of the digest. |
 | `protocolVersion` | `var protocolVersion: Int` | The extractor protocol's version. Required. |
@@ -1114,46 +1113,3 @@ that join to exactly `data.signature`.
 | `pushing(_:of:kind:)` | `func pushing(_ text: String, of: String? = nil, kind: String? = nil) -> Written` | This written form with `text` appended, as `push` appends it, to build one in a chain. |
 | `signature` | `var signature: String { get }` | The declaration's text: the fragments' texts joined, `data.signature`. |
 | `text(_:of:)` | `static func text(_ fragments: [API.WrittenFragment], of structure: String? = nil) -> String` | A written form's text: only the fragments that belong to the structure whose JSON Pointer is `of` (whose `of` is that pointer or one inside it, segment by segment), or every fragment's when `of` is nil. |
-
-## Testing (`ProjectionsExtractorTesting`)
-
-### `Composition`
-
-```swift
-struct Composition
-```
-
-What `Preservation.compose` found: both extractions, normalized, and the IDs the
-extension adds, in UTF-16 code unit order.
-
-| Member | Signature | Description |
-|---|---|---|
-| `added` | `let added: [String]` | The IDs of the items the extension adds. |
-| `builtIn` | `let builtIn: Extraction` | The built-in's extraction. |
-| `extended` | `let extended: Extraction` | The extension's extraction. |
-
-### `Preservation`
-
-```swift
-enum Preservation
-```
-
-The extension conformance harness: checks that a team's extractor, extending a built-in, keeps every item the
-built-in draws, draws a well-formed extraction, and draws the same one again.
-
-| Member | Signature | Description |
-|---|---|---|
-| `compose(builtIn:extend:equivalent:)` | `static func compose(builtIn: () throws -> Extraction, extend: () throws -> Extraction, equivalent: ((JSONObject, JSONObject) -> Bool)? = nil) throws -> Composition` | Runs `builtIn` once and `extend` twice, and returns what the extension adds. |
-
-### `PreservationError`
-
-```swift
-struct PreservationError
-```
-
-An extension that doesn't preserve the built-in's items, in the shared words.
-
-| Member | Signature | Description |
-|---|---|---|
-| `description` | `var description: String { get }` |  |
-| `message` | `let message: String` | What the extension did, in the shared words. |

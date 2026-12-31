@@ -1,7 +1,7 @@
 // Proves the Ruby extractor SDK's gem as the release attaches it: built twice from this commit, the same bytes; holding
 // the SDK's library, README and license alone, at the release's version, for Ruby 3.3 and later, depending on Fiddle
-// alone; and, installed by RubyGems into an empty directory, running an extractor that reads a file of its revision and
-// an extension test, outside this repository. The `ruby` gate runs it (but `check --fast`), and the release proof runs
+// alone; and, installed by RubyGems into an empty directory, running an extractor that reads a file of its revision,
+// outside this repository. The `ruby` gate runs it (but `check --fast`), and the release proof runs
 // it on the gem it attaches (`--gem`), which it builds once more to compare.
 //
 //   node packages/extractors/sdk-ruby/scripts/check-gem.mjs [--gem <file>]
@@ -63,7 +63,7 @@ export function gemProblems(facts, version, files) {
   return problems
 }
 
-/** An extractor and an extension test, outside this repository, on the gem `file` installed into an empty directory. */
+/** An extractor, outside this repository, on the gem `file` installed into an empty directory. */
 function installed(file, version, scratch) {
   const home = join(scratch, 'gems')
   run('ruby', ['-S', 'gem', 'install', '--local', '--ignore-dependencies', '--no-document', '--install-dir', home, file])
@@ -92,14 +92,6 @@ function installed(file, version, scratch) {
   const extraction = JSON.parse(run('ruby', ['-e', extractor], {cwd: scratch, env: environment, input: JSON.stringify(request)}))
   const label = extraction.entities?.[0]?.label
   if (label !== 'gem "rails"') throw new Error(`the installed gem's extractor drew ${JSON.stringify(extraction)}`)
-  const extension = `
-    gem "${name}", "= ${version}"
-    require "githubnext/projections/testing"
-    built_in = -> { {entities: [{id: "a", kind: "k", label: "A"}]} }
-    extended = -> { {entities: [{id: "a", kind: "k", label: "A"}, {id: "b", kind: "k", label: "B"}]} }
-    added = GitHubNext::Projections::Testing.compose(built_in, extended).added
-    raise "added #{added}" unless added == ["b"]`
-  run('ruby', ['-e', extension], {cwd: scratch, env: environment})
 }
 
 /** `version` as RubyGems writes it: a prerelease's hyphen as `.pre.` (`0.7.0-rc.4` is `0.7.0.pre.rc.4`). */

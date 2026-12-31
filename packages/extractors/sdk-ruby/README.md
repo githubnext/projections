@@ -10,8 +10,9 @@ description: The Ruby extractor SDK, the githubnext-projections gem (Ruby 3.3, t
 Rails built-ins can move to Ruby. It needs **Ruby 3.3 or later**, the oldest
 Ruby still maintained upstream, and depends on Ruby's standard library alone. It
 passes every tier of the
-[conformance suite](../../../docs/contracts/extractors.md#conformance)
-(`.sdks/ruby.yaml`; the cases Ruby rules out are declared in
+[conformance suite](../../../docs/contracts/extractors.md#conformance) but
+`extension-harness`, as it ships no extension test harness (`.sdks/ruby.yaml`;
+the cases Ruby rules out are declared in
 [`gaps.json`](../../schemas/fixtures/sdk/gaps.json)). Every release attaches it
 as a gem ([installing](#installing)). Why it is built this way is
 [below](#why-it-is-built-this-way).
@@ -64,8 +65,8 @@ gem "githubnext-projections", git: "https://github.com/githubnext/projections",
 
 or install the attached gem, `gem install ./githubnext-projections-VERSION.gem`.
 It needs Ruby 3.3 or later, and nothing but what Ruby installs: its standard
-library and Fiddle. The release proof installs the gem and runs an extractor and
-an extension test on it before the release attaches it
+library and Fiddle. The release proof installs the gem and runs an extractor on
+it before the release attaches it
 ([RubyGems publishing](../../../docs/maintainers/rubygems-publishing.md)).
 
 ## What's in it
@@ -135,23 +136,17 @@ an extension test on it before the release attaches it
 - `Json`: JSON as the protocol reads it, refusing an object with a member twice
   as the Engine does, and writes it.
 
-`require "githubnext/projections/testing"` adds `Testing`: `compose` runs a
-built-in and an extension of it, and fails (`Testing::PreservationError`) unless
-the extension keeps the built-in's schema and every one of its items, draws a
-well-formed extraction and draws the same one again, answering the IDs it adds;
-`fixture_request` makes a request for a fixture directory, and `match_golden`
-compares a value with a golden file (`PROJECTIONS_UPDATE_GOLDEN=1` writes it).
 The whole API is in the
 [Ruby extractor SDK reference](../../../docs/reference/ruby-extractor-sdk.md).
 
 ## The Ruby built-ins
 
 The built-ins written in Ruby are here too: each one's program in [`cmd/`](cmd)
-(`cmd/rails-schema/main.rb`), and their library,
+(`cmd/rails-schema/main.rb`, `cmd/rails-routes/main.rb`), and their library,
 [`githubnext-projections-rails`](rails/README.md) (`rails/`), the core of
-`rails-schema`, public so a team composes its own conventions on top. Until they
-publish to RubyGems, the CLI bundles them with this SDK and runs each program
-with the machine's Ruby
+`rails-schema` and `rails-routes`, public so a team composes its own conventions
+on top. Until they publish to RubyGems, the CLI bundles them with this SDK and
+runs each program with the machine's Ruby
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 
 ## Why it is built this way

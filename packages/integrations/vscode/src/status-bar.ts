@@ -5,6 +5,7 @@
 // Its tooltip has the details; its click opens the Viewing quick pick. Shown only while the folder defines projections,
 // and only where projections are in view: a projection tab is the active editor tab, or a Projections view is visible.
 import * as vscode from 'vscode'
+import type {Disposable} from './disposable.js'
 import {statusItem, statusShown} from './choices/status.js'
 import {projectionViewType} from './decorations.js'
 import type {FolderModel} from './folder-model.js'
@@ -29,7 +30,7 @@ export class StatusBar implements vscode.Disposable {
   private readonly running = runningIndicator(() => this.update())
   /** The tab in front the running job is that of (its folder and projection). */
   private runningTab: string | undefined
-  private readonly disposables: vscode.Disposable[] = [this.item]
+  private readonly disposables: Disposable[] = [this.item]
 
   private readonly sidebar: Sidebar
   /** The folder the Viewing view shows. */

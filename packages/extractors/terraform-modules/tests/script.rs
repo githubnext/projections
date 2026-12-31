@@ -182,6 +182,10 @@ def pipeline(options, inputs):
 def teams(context):
     context.add({"id": "team:platform", "kind": "group", "label": "platform"}, evidence_from = ["aws_s3_bucket.logs"])
     context.relate("owns", "team:platform", "aws_s3_bucket.logs")
+    owned = [r["to"] for r in context.relationships(kind = "owns")]
+    contained = [r["to"] for r in context.relationships(kind = "contains") if r["from"] == "module:modules/db"]
+    if owned != ["aws_s3_bucket.logs"] or contained != ["modules/db:aws_db_instance.this", "modules/db:local.reporting_dsn"]:
+        fail("unexpected relationships: {} {}".format(owned, contained))
 "#,
     );
     let extraction = extraction.unwrap();
@@ -196,6 +200,67 @@ def teams(context):
             .iter()
             .any(|edge| edge["kind"] == "owns" && edge["from"] == "team:platform" && edge["to"] == "aws_s3_bucket.logs")
     );
+}
+
+#[test]
+fn a_script_never_takes_an_address() {
+    // An address this revision doesn't declare may be one another revision does: a comparison would match the two.
+    for (id, previous) in [
+        ("aws_instance.ghost", "team:ghost"),
+        ("team:ghost", "aws_instance.ghost"),
+        ("module:ghost", "team:ghost"),
+    ] {
+        let failed = first(&format!(
+            r#"load("@projections/terraform", "terraform")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return terraform.defaults(options).after(terraform.GRAPH, stage("acme/ghost", ghost))
+
+def ghost(context):
+    context.add({{"id": "{id}", "kind": "group", "label": "ghost", "previousIds": ["{previous}"]}})
+"#
+        ));
+        assert_eq!(failed.line, Some(8), "{id}: {}", failed.message);
+        assert!(failed.message.contains("is an ID"), "{id}: {}", failed.message);
+    }
+}
+
+#[test]
+fn a_script_never_takes_an_address_in_a_module_directory() {
+    let files = [
+        ("main.tf", "module \"app\" {\n  source = \"./app\"\n}\n"),
+        (
+            "app/main.tf",
+            "resource \"aws_instance\" \"web\" {\n  ami = \"ami-1\"\n}\n\nresource \"é_instance\" \"web\" {\n  size = 1\n}\n",
+        ),
+    ];
+    let first = |body: &str| {
+        let script = Script {
+            path: "extract.star".to_owned(),
+            source: format!(
+                "load('@projections/terraform', 'terraform')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return terraform.defaults(options).after(terraform.GRAPH, stage('acme/ghost', ghost))\n\ndef ghost(context):\n    {body}\n"
+            ),
+        };
+        let (result, _) = run_with(&files, true, |cx| collect_script(cx, &script));
+        let error = result.expect_err("the script should fail");
+        let failed = error.downcast_ref::<Failed>().unwrap_or_else(|| panic!("{error:#}"));
+        failed.first.clone().expect("a first diagnostic")
+    };
+    // Removed and added back with other data, or claimed as a previous ID: either would match a real declaration.
+    for body in [
+        "context.remove('app:aws_instance.web'); context.add({'id': 'app:aws_instance.web', 'kind': 'resource', 'label': 'web', 'data': {'ami': 'ami-2'}})",
+        "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:aws_instance.gone']})",
+        // A resource type is a quoted label, which may hold any text.
+        "context.remove('app:é_instance.web'); context.add({'id': 'app:é_instance.web', 'kind': 'resource', 'label': 'web', 'data': {'size': 2}})",
+        "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:é_instance.gone']})",
+        // A directory may hold a `:` (off Windows), and another revision may have one.
+        "context.add({'id': 'team:web', 'kind': 'group', 'label': 'web', 'previousIds': ['app:blue:aws_instance.web']})",
+    ] {
+        let failed = first(body);
+        assert_eq!(failed.line, Some(8), "{body}: {}", failed.message);
+        assert!(failed.message.contains("is an ID"), "{body}: {}", failed.message);
+    }
 }
 
 #[test]

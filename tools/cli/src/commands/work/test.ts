@@ -6,6 +6,7 @@ import {coverageTable, measure, writeSummary, type WorkspaceCoverage} from '../.
 import {bound, TOOLS} from '../../lib/gates.ts'
 import {crateName, findUnit, hasScripts, inDependencyOrder, loadUnits, npmName, type Unit, unitsAt} from '../../lib/packages.ts'
 import {parseProblems, plain, tail, type Problem} from '../../lib/problems.ts'
+import {crashBacktrace} from '../../lib/swift-problems.ts'
 import {type Command, readJson, run} from '../../lib/repo.ts'
 import {availableMemory, gigabytes} from '../../lib/machine.ts'
 import {builds, cargoDecides} from '../../lib/builds.ts'
@@ -57,6 +58,21 @@ export interface TestRun {
   moreProblems?: number
   tail?: string[]
   coverage?: WorkspaceCoverage
+}
+
+/**
+ * What a failed run shows of its output besides its problems: a crash's backtrace, which its reason alone (a problem)
+ * can't locate, or, when no problem was found, the output's last lines.
+ */
+function failedTail(status: 'pass' | 'fail', problems: Problem[], ran: {output: string; missing?: string}): {tail?: string[]} {
+  const crashed = status === 'fail' ? crashBacktrace(plain(ran.output)) : undefined
+  if (crashed) {
+    return {tail: crashed}
+  } else if (status === 'fail' && !problems.length) {
+    return {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, failedStepTailLines)}
+  } else {
+    return {}
+  }
 }
 
 /** The workspaces `test --coverage` measures without a target: the renderer SDK, kit, testing and built-in renderers. */
@@ -252,7 +268,13 @@ export function testPlan(root: string, options: TestOptions): {runs: Run[]; note
   if (options.target === SDK_CONFORMANCE) {
     // The extractor SDKs' shared conformance suite: one runner, a driver per SDK (.sdks/).
     // The runner's own tests first, then the runner.
-    const tests = ['node', '--test', 'tools/scripts/sdk-conformance/ratchet.test.mjs', 'tools/scripts/sdk-conformance/filter.test.mjs']
+    const tests = [
+      'node',
+      '--test',
+      'tools/scripts/sdk-conformance/ratchet.test.mjs',
+      'tools/scripts/sdk-conformance/filter.test.mjs',
+      'tools/scripts/sdk-conformance/words.test.mjs',
+    ]
     const argv = ['node', 'tools/scripts/sdk-conformance.mjs', ...(filter === undefined ? [] : ['--filter', filter])]
     return {
       runs: [
@@ -481,9 +503,7 @@ export async function testReport(root: string, options: TestOptions, progress?: 
       durationMs: ran.durationMs,
       ...counts(ran.output),
       ...(status === 'fail' ? bound(problems, options.limit ?? testFailureLimit) : {}),
-      ...(status === 'fail' && !problems.length
-        ? {tail: ran.missing ? [`${ran.missing} is not installed`] : tail(ran.output, failedStepTailLines)}
-        : {}),
+      ...failedTail(status, problems, ran),
       ...(recording === undefined ? {} : {coverage: await measured(root, target, recording)}),
     })
     if (recording !== undefined && status === 'fail') notes.push(`${target}'s tests failed: its coverage counts only what ran.`)

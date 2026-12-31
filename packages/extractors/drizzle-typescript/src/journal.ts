@@ -1,10 +1,11 @@
 import {basename} from 'node:path'
-import {up} from 'drizzle-kit/api-postgres'
+import type {Request} from '@githubnext/projections-sdk/extractor'
 import {DrizzleError, invalidSnapshot} from './failure.ts'
 import {namedId, namespace} from './ids.ts'
 import {isObject, optionalString, requireObject, type Fields} from './json.ts'
 import type {Row} from './model.ts'
 import {ddlRow, dialectOf, readJson, type Database, type Source} from './source.ts'
+import {upgrade} from './upgrade.ts'
 
 const constraints = new Map([
   ['pks', 'compositePrimaryKeys'],
@@ -61,8 +62,7 @@ function postgresOrigin(source: Source, row: Row, tableKeys: ReadonlyMap<string,
 
 function postgres(source: Source): Row[] {
   const tableKeys = postgresTableKeys(source)
-  const {snapshot} = up(source.json)
-  return snapshot.ddl.map(value => {
+  return upgrade(source.json).map(value => {
     const row = ddlRow(value, {path: source.path})
     return {...row, at: postgresOrigin(source, row, tableKeys)}
   })
@@ -140,13 +140,13 @@ function latestSnapshot({json, path: journal}: Source, snapshots: string[]) {
   return {tag, path}
 }
 
-export async function readJournal(root: string, journal: string, snapshots: string[]): Promise<Database | undefined> {
-  const history = await readJson(root, journal)
+export function readJournal(request: Request, journal: string, snapshots: string[]): Database | undefined {
+  const history = readJson(request, journal)
   const latest = latestSnapshot(history, snapshots)
   if (!latest) return undefined
 
   const {tag, path} = latest
-  const source = await readJson(root, path)
+  const source = readJson(request, path)
   const dialect = dialectOf(source, '0.x')
   try {
     for (const field of ['enums', 'views']) {

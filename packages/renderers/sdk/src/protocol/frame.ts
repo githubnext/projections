@@ -29,8 +29,8 @@ export interface Envelope {
 export type ColorMode = 'light' | 'dark'
 
 /**
- * Host theme. Tokens are CSS values keyed by name without the leading
- * dashes, for example `{"color-fg": "#1f2328"}`; `applyEnvironment` exposes
+ * The theme, resolved in the host's color mode. Tokens are CSS values keyed by
+ * name without the leading dashes, for example `{"color-fg": "#1f2328"}`; `applyEnvironment` exposes
  * them to renderer CSS as `--projections-<name>`.
  */
 export interface RendererTheme {

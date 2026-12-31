@@ -24,16 +24,16 @@ function snapshot({dialect, rows, sources, latest}: Database, migrations: string
 
 /** Read committed migrations without importing the project's config or schema module. */
 export async function read(request: Request, options: Options): Promise<ReadResult> {
-  const folder = await locate(request, options)
+  const folder = locate(request, options)
   if ('missingInputs' in folder) return folder
 
   const {out, journal, snapshots} = folder
   if (journal) {
     const format = 'drizzle-kit 0.x journal'
-    const database = await readJournal(request.root, journal, snapshots)
+    const database = readJournal(request, journal, snapshots)
     if (!database) return {sources: [journal], migrations: out, format}
     return snapshot(database, out, format)
   }
-  const database = await readFolders(request.root, snapshots)
+  const database = await readFolders(request, snapshots)
   return snapshot(database, out, 'drizzle-kit 1.0 migration folders')
 }

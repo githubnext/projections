@@ -95,13 +95,14 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'vocabularies/runtime-policy',
     'vocabularies/scenarios',
   ])
-  // Every name has version 0; only the artifact manifest has a later major.
+  // Every name has version 0; only the artifact manifest and the CLI's screenshot output have a later major.
   assert.deepEqual(
     published.filter(({version}) => version > 0),
     [
       {name: 'artifact', version: 1},
       {name: 'artifact', version: 2},
       {name: 'artifact', version: 3},
+      {name: 'cli/screenshot', version: 1},
     ],
   )
   // Unknown keywords and formats are errors; artifact verification also enforces strict types.
@@ -544,6 +545,14 @@ test("a definition's catalog words its text by JSON Pointer and its nouns with t
     validate('extraction-document', {...document, provenance: {...document.provenance, definitionCatalogs: catalogs}})
   assert.equal(recorded({es: {'/title': 'Servicios'}, 'pt-BR': {'/title': 'Serviços'}}), true)
   assert.equal(recorded({pt_BR: {'/title': 'Serviços'}}), false)
+  // Extensions and a private use name a locale; a variant said twice doesn't.
+  assert.equal(recorded({'en-u-nu-latn': {'/title': 'Services'}, 'en-x-ops': {'/title': 'Services'}}), true)
+  assert.equal(recorded({'de-DE-1996-u-nu-latn': {'/title': 'Dienste'}}), true)
+  assert.equal(recorded({'en-1996-1996': {'/title': 'Services'}}), false)
+  assert.equal(recorded({'sl-rozaj-biske-rozaj': {'/title': 'Storitve'}}), false)
+  assert.equal(recorded({'en-t-de': {'/title': 'Services'}}), false)
+  // An extension or a private use may repeat a subtag.
+  assert.equal(recorded({'en-x-hello-hello': {'/title': 'Services'}, 'en-a-hello-hello': {'/title': 'Services'}}), true)
 })
 
 test("a definition's graph metrics are structured options, without relaxing scalar controls", () => {
@@ -954,5 +963,23 @@ test('the rules schema gives each body its own exception keys, and transitive ru
     file([{...rule(never), values: values.values}]),
   ]) {
     assert.equal(validate('rules', invalid), false, JSON.stringify(invalid))
+  }
+})
+
+test("a failed extractor's report carries its SDK's words beside its message, and only messages of that shape", () => {
+  const report = {
+    code: 'EXTRACTOR_FAILED',
+    message: 'Extractor api exited with exit status: 1: Reading the packages failed: npm exited with exit code 1',
+    diagnostics: [],
+  }
+  const failed = words => ({format: 'projections.error', version: 0, error: {...report, ...(words ? {words} : {})}})
+  const words = [
+    {id: 'sdk.purpose-failed', args: {purpose: 'Reading the packages'}},
+    {id: 'sdk.tool-exited', args: {tool: 'npm', code: '1'}},
+  ]
+  assert.equal(validate('cli/error', failed(words)), true)
+  assert.equal(validate('cli/error', failed()), true)
+  for (const wrong of [[], [{id: 'tool-exited', args: {}}], [{id: 'sdk.tool-exited'}], Array.from({length: 5}, () => words[1])]) {
+    assert.equal(validate('cli/error', failed(wrong)), false, JSON.stringify(wrong))
   }
 })

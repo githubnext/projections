@@ -298,6 +298,15 @@ fn the_machines_program_runs_with_a_path_without_the_repository_or_a_relative_di
         machine_path(&cx).unwrap(),
         ("PATH".to_owned(), machine.to_string_lossy().into_owned())
     );
+    // With nothing kept, a search path that searches nothing, never an empty one (the working directory on Unix).
+    let cx = cx.with_environment(BTreeMap::from([(
+        "PATH".to_owned(),
+        root.join("bin").to_string_lossy().into_owned(),
+    )]));
+    assert_eq!(
+        machine_path(&cx).unwrap(),
+        ("PATH".to_owned(), projections_extractor_sdk::programs::NO_SEARCH_PATH.to_owned())
+    );
 }
 
 /// A `git` in `directory` that leaves `marker` behind when it runs, and fails.
@@ -632,8 +641,9 @@ fn an_interpreter_in_a_checkout_the_request_doesnt_name_is_passed_over_from_insi
         let found = resolve(interpreter, Some(&path), &inside).unwrap();
         assert_eq!(found.parent(), Some(machine.as_path()), "{interpreter}");
     }
-    // Run from elsewhere, nothing names the checkout.
+    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
+    // repository's, so it's kept out from anywhere.
     let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
     let found = resolve("python3", Some(&path), &elsewhere).unwrap();
-    assert_eq!(found.parent(), Some(checkout.join("bin").as_path()));
+    assert_eq!(found.parent(), Some(machine.as_path()));
 }

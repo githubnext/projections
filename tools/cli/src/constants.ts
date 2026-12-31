@@ -42,6 +42,10 @@ export const decimalRadix = 10
  * repository, or a full log, fits with room to spare.
  */
 export const gitOutputBytes = 64 * 1024 * 1024
+/** The most output, in bytes, the OSV scan may print as JSON for `tools version`'s advisory listing. */
+export const advisoryListingBytes = 16 * 1024 * 1024
+/** How long `tools version` waits for the OSV scan, in milliseconds, before listing it as failed: two minutes. */
+export const advisoryListingTimeoutMs = 2 * 60 * 1000
 /** The most output, in bytes, `git archive` of the CI planner and its rules may write for `ci replay` (256 MiB). */
 export const plannerArchiveBytes = 1 << 28
 /**
@@ -82,6 +86,10 @@ export const buildProblemLimit = 8
 export const testFailureLimit = 8
 /** Lines of output shown for a failed install step, build or test run that no problem could be parsed from. */
 export const failedStepTailLines = 15
+/** Lines before a crash a failed test run shows with its backtrace: what was running when it crashed. */
+export const crashContextLines = 8
+/** The most lines of a crash's backtrace a failed test run shows: its reason and the crashed thread's frames. */
+export const crashBacktraceLines = 60
 /** Workspaces whose tests a passing check, build or `affected` suggests running next. */
 export const suggestedTestCommands = 3
 /** Commands a failed `tools check` lists under `next`. */
@@ -117,7 +125,7 @@ export const filesShownPerCommand = 4
 
 // Guards (lib/guards.ts)
 
-/** Characters of unexpected JSON an error quotes: enough to recognise it, not a whole file. */
+/** Characters of unexpected JSON an error quotes: enough to recognize it, not a whole file. */
 export const jsonPreviewLength = 120
 
 // Problems (lib/problems.ts)
@@ -145,7 +153,7 @@ export const dotnetTestMessageLines = 3
 
 /** Results `tools docs search` returns (`--limit`). */
 export const docsSearchResults = 8
-/** Lines `tools docs read` prints before summarising the rest by its headings (`--max-lines`). */
+/** Lines `tools docs read` prints before summarizing the rest by its headings (`--max-lines`). */
 export const docsReadMaxLines = 200
 /** The deepest heading level `tools docs read` lists for the part of a document it didn't print. */
 export const summaryHeadingLevel = 3

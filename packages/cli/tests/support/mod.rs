@@ -4,10 +4,19 @@
 //! runs, so helpers are unpacked once. `tests/execution.rs` checks that no test reaches the CLI another way.
 #![allow(dead_code)]
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use projections_cli::runtime::{ExecutionPolicy, Runner};
+
+/// Writes `contents` to `path`, creating the directories it's in first, as a projection's folder
+/// (`.projections/<id>/projection.json`) needs.
+pub fn write(path: impl AsRef<std::path::Path>, contents: impl AsRef<[u8]>) -> std::io::Result<()> {
+    if let Some(parent) = path.as_ref().parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    std::fs::write(path, contents)
+}
 
 /// The per-user cache the tests use.
 pub fn cache() -> PathBuf {
@@ -24,6 +33,25 @@ pub fn projections() -> Command {
 /// A runner of `root`, in this process, with [`cache`] as its per-user cache.
 pub fn runner(root: PathBuf, trust: bool) -> Runner {
     Runner::new(root, trust).with_cache_base(&cache())
+}
+
+/// Installs the project's own Prisma in the repository at `root`, as a project installs its packages, and has Git ignore
+/// it, as a project does: this workspace's `prisma` package's manifest and schema engine, which `prisma-schema` reads a
+/// Prisma 5–7 schema with. Call it after `git init`.
+pub fn install_prisma(root: &Path) {
+    let installed = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../node_modules/prisma");
+    for file in ["package.json", "build/prisma_schema_build_bg.wasm"] {
+        let to = root.join("node_modules/prisma").join(file);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        // A link where the file system allows one: every repository a test makes has the same engine.
+        if std::fs::hard_link(installed.join(file), &to).is_err() {
+            std::fs::copy(installed.join(file), &to).unwrap();
+        }
+    }
+    let exclude = root.join(".git/info/exclude");
+    std::fs::create_dir_all(exclude.parent().unwrap()).unwrap();
+    let mut ignored = std::fs::OpenOptions::new().create(true).append(true).open(exclude).unwrap();
+    std::io::Write::write_all(&mut ignored, b"\nnode_modules\n").unwrap();
 }
 
 /// The execution policy of an Inspector a test starts: the default, with [`cache`] as its per-user cache.

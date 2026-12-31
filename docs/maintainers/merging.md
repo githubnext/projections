@@ -12,9 +12,9 @@ records that decision, why it was made, and when to revisit it.
   following pull request, and `main` is never frozen. The
   [miss detector](../../CONTRIBUTING.md#what-ci-runs) reports a failure that the
   pull request's plan skipped.
-  [The `last-known-good` branch and the keeper](last-known-good.md) says who
-  attributes a red full run and gets its fix started, and which commit is the
-  newest candidate for a release.
+  [The `last-known-good` branch](last-known-good.md) points at the newest `main`
+  commit known to be good on every platform, and says what happens when a full
+  run fails.
 - A release is tagged only from a `main` commit whose own full CI run passed:
   every job, after the commit landed. See
   [Cutting a release](releasing.md#cutting-a-release).

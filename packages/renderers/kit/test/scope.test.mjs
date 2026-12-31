@@ -20,7 +20,7 @@ import {
   showsNoChanges,
 } from '../dist/index.js'
 import {drawnBeyondScope, subsetContext} from '../dist/scope-context.js'
-import {currentFocus, currentRowId} from '../dist/scope-neighborhood.js'
+import {currentFocus, currentRowId, withCurrentRowIds} from '../dist/scope-neighbor-ids.js'
 
 const ids = items => items.map(entry => (entry.type === 'fold' ? `[${entry.items.join(' ')}]` : entry.item))
 
@@ -563,6 +563,27 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
   assert.equal(isNeighborGroup(earlier), true)
   assert.deepEqual([currentRowId(earlier), currentRowId('app'), currentRowId(null)], [group.id, 'app', null])
   assert.deepEqual(currentFocus({id: earlier, open: true}), {id: group.id, open: true})
+  // A host's selection reaches the interactions that reveal and pulse it under the current prefix too.
+  const listeners = []
+  const client = {
+    channel: 'c',
+    subscribe: listener => {
+      listeners.push(listener)
+      return () => listeners.splice(listeners.indexOf(listener), 1)
+    },
+  }
+  const heard = []
+  withCurrentRowIds(client).subscribe(message => heard.push(message))
+  for (const listener of listeners) {
+    listener({type: 'select', id: earlier, path: 'p'})
+    listener({type: 'select', id: null})
+    listener({type: 'hover', id: 'app'})
+  }
+  assert.deepEqual(heard, [
+    {type: 'select', id: group.id, path: 'p'},
+    {type: 'select', id: null},
+    {type: 'hover', id: 'app'},
+  ])
   assert.deepEqual([link.status, link.after.kind, link.after.from, link.after.to], ['unchanged', 'depends-on', 'app', group.id])
   assert.equal(
     scoped.model.entities.some(row => group.members.includes(row.id)),

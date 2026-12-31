@@ -50,7 +50,7 @@ import {focusContainers, focusedIds} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
-import {currentFocus, currentRowId} from '../../scope-neighborhood.js'
+import {currentFocus, currentRowId, withCurrentRowIds} from '../../scope-neighbor-ids.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
 import {ScopeLandingContext, ScopeSwitchContext, useScopeGlide} from './scope-glide.js'
 import {useFocusProbe, useHostFilter} from './focus.js'
@@ -119,7 +119,8 @@ export function KitRenderer({
   // The host's latest environment, else the one its `init` carried.
   const frameEnvironment = renderer.environment ?? init
   const selectable = frameEnvironment?.selectable !== false
-  const selecting = useSelection(client, {selection, selectionVersion}, root, interactive, partOf, selectable)
+  const hostIds = useMemo(() => client && withCurrentRowIds(client), [client])
+  const selecting = useSelection(hostIds, {selection, selectionVersion}, root, interactive, partOf, selectable)
   const selected = selectable ? selecting.selected : null
   const {setSelection} = selecting
   const onSelect = selectable ? selecting.onSelect : ignoreSelect

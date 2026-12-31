@@ -372,3 +372,49 @@ fn another_repositorys_checkout_stays_searchable() {
     assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
     assert_eq!(super::kept_directories(&searched, &[&main], true), [other.join("bin")]);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_fifo_in_a_git_directory_is_never_read() {
+    use std::os::unix::ffi::OsStrExt;
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let fifo = |path: &Path| {
+        let _ = fs::remove_file(path);
+        let name = std::ffi::CString::new(path.as_os_str().as_bytes()).unwrap();
+        // SAFETY: `name` is a NUL-terminated path that outlives the call, which only reads it.
+        assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0, "{}", path.display());
+    };
+    // A `commondir`, a `HEAD` or a `.git` file that is a FIFO: no Git directory, and no checkout.
+    let (common, head, gitfile) = (base.join("common"), base.join("head"), base.join("gitfile"));
+    git_directory_in(&common);
+    fifo(&common.join(".git").join("commondir"));
+    git_directory_in(&head);
+    fifo(&head.join(".git").join("HEAD"));
+    fs::create_dir_all(&gitfile).unwrap();
+    fifo(&gitfile.join(".git"));
+    // A `config`, a `config.worktree` or a worktree's `gitdir` that is a FIFO, in a Git directory: passed over.
+    let configured = base.join("configured");
+    git_directory_in(&configured);
+    fifo(&configured.join(".git").join("config"));
+    fifo(&configured.join(".git").join("config.worktree"));
+    fs::create_dir_all(configured.join(".git").join("worktrees").join("one")).unwrap();
+    fifo(&configured.join(".git").join("worktrees").join("one").join("gitdir"));
+    let installed = file(&base.join("machine"), "git.exe");
+    let (sender, receiver) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let taken = [&common, &head].map(|top| super::is_git_directory(&top.join(".git")));
+        let checkout = super::git_directory(&gitfile.join(".git"));
+        let checkouts = super::checkouts(&configured.join(".git"));
+        let searched = path(&[&base.join("machine")]);
+        let found = search("git.exe", &searched, true, Some(&[&common, &head, &gitfile, &configured]));
+        sender.send((taken, checkout, checkouts, found, configured)).unwrap();
+    });
+    let (taken, checkout, checkouts, found, configured) = receiver
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .expect("reading a FIFO blocked");
+    assert_eq!(taken, [false, false]);
+    assert!(!checkout);
+    assert_eq!(checkouts, [configured]);
+    assert_eq!(found, Some(installed));
+}

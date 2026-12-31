@@ -239,13 +239,47 @@ fn git_directory(dot_git: &Path) -> bool {
 /// `HEAD` and, in it or in the directory its `commondir` names, `objects` and `refs`.
 fn is_git_directory(directory: &Path) -> bool {
     let common = common_directory(directory);
-    directory.is_dir() && valid_head(&directory.join("HEAD")) && common.join("objects").is_dir() && common.join("refs").is_dir()
+    directory.is_dir()
+        && !irregular(&directory.join("commondir"))
+        && valid_head(&directory.join("HEAD"))
+        && common.join("objects").is_dir()
+        && common.join("refs").is_dir()
+}
+
+/// The bytes of `path` when, its links followed, it is a regular file; `None` for anything else, such as a FIFO or a
+/// device a Git directory's file links to, which could block a read or never end it. Checked on the handle opened, which
+/// on Unix opens without waiting for a FIFO's writer, so nothing swapped in between a check and the read is read.
+fn regular_file(path: &Path) -> Option<Vec<u8>> {
+    let mut options = std::fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.custom_flags(libc::O_NONBLOCK);
+    }
+    // Elsewhere, opening a pipe may wait for it, so it is passed over before it is opened.
+    if !cfg!(unix) && !std::fs::metadata(path).ok()?.is_file() {
+        return None;
+    }
+    let mut file = options.open(path).ok()?;
+    if !file.metadata().ok()?.is_file() {
+        return None;
+    }
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut file, &mut bytes).ok()?;
+    Some(bytes)
+}
+
+/// Whether something is at `path`, its links followed, that isn't a regular file: a Git directory whose `commondir` is
+/// one isn't taken for one.
+fn irregular(path: &Path) -> bool {
+    std::fs::metadata(path).is_ok_and(|metadata| !metadata.is_file())
 }
 
 /// The Git directory the `.git` file `gitfile` names, as Git's `read_gitfile` reads it: after `gitdir: `, without the
 /// line breaks that end it, relative to the file's directory unless absolute. `None` without that prefix or a path.
 fn gitfile_target(gitfile: &Path) -> Option<PathBuf> {
-    let bytes = std::fs::read(gitfile).ok()?;
+    let bytes = regular_file(gitfile)?;
     let named = bytes.strip_prefix(b"gitdir: ")?;
     let end = named
         .iter()
@@ -261,9 +295,9 @@ fn gitfile_target(gitfile: &Path) -> Option<PathBuf> {
 /// The directory holding `dot_git`'s objects and refs: the one its `commondir` names, relative to it unless absolute, or
 /// `dot_git` itself. Its bytes are the path, whatever they are: on Windows read as UTF-8, as Git reads them there.
 fn common_directory(dot_git: &Path) -> PathBuf {
-    match std::fs::read(dot_git.join("commondir")) {
-        Ok(bytes) => dot_git.join(path_from_bytes(trim_end(&bytes))),
-        Err(_) => dot_git.to_path_buf(),
+    match regular_file(&dot_git.join("commondir")) {
+        Some(bytes) => dot_git.join(path_from_bytes(trim_end(&bytes))),
+        None => dot_git.to_path_buf(),
     }
 }
 
@@ -297,7 +331,7 @@ fn valid_head(head: &Path) -> bool {
         return target.as_os_str().as_encoded_bytes().starts_with(b"refs/");
     }
     // Read as bytes: a branch's name may be any, `caf\xe9` too, which Git takes.
-    let Ok(bytes) = std::fs::read(head) else {
+    let Some(bytes) = regular_file(head) else {
         return false;
     };
     let bytes = trim_end(&bytes);

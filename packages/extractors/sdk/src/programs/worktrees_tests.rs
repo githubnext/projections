@@ -145,3 +145,24 @@ fn a_core_worktree_in_config_worktree_is_a_checkout() {
     fs::write(git.join("config.worktree"), "[core]\n\tworktree = ../checkout\n").unwrap();
     assert!(checkouts(&git).contains(&git.join("..").join("checkout")));
 }
+
+#[test]
+fn a_values_spaces_are_trimmed_and_kept_as_git_2_56_does() {
+    // Each checked with `git config --get` 2.56.1: a space, tab or carriage return is trimmed from the ends and kept as
+    // it is between other bytes; a form feed or vertical tab is never trimmed.
+    for (raw, read) in [
+        ("a\tb", "a\tb"),
+        ("a\rb", "a\rb"),
+        ("a\t\t\"b\"", "a\t\tb"),
+        ("\"a\tb\"", "a\tb"),
+        ("a\t", "a"),
+        ("a\r", "a"),
+        ("a \r\t ", "a"),
+        ("\t\ra", "a"),
+        ("a\x0cb\x0c", "a\x0cb\x0c"),
+        ("\x0ca", "\x0ca"),
+        ("a\x0bb\x0b", "a\x0bb\x0b"),
+    ] {
+        assert_eq!(config_value(raw.as_bytes()).0, read.as_bytes(), "{raw:?}");
+    }
+}

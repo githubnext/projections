@@ -18,13 +18,13 @@ pub fn checkouts(git: &Path) -> Vec<PathBuf> {
     let directories: &[&Path] = if common == git { &[&common] } else { &[&common, git] };
     for directory in directories {
         for name in ["config", "config.worktree"] {
-            if let Ok(config) = std::fs::read(directory.join(name)) {
+            if let Some(config) = super::regular_file(&directory.join(name)) {
                 found.extend(core_worktrees(&config).into_iter().map(|worktree| directory.join(worktree)));
             }
         }
         if let Ok(entries) = std::fs::read_dir(directory.join("worktrees")) {
             found.extend(entries.flatten().filter_map(|entry| {
-                let named = std::fs::read(entry.path().join("gitdir")).ok()?;
+                let named = super::regular_file(&entry.path().join("gitdir"))?;
                 entry
                     .path()
                     .join(super::path_from_bytes(named.trim_ascii_end()))
@@ -97,10 +97,17 @@ fn without_spaces(bytes: &[u8]) -> &[u8] {
     &bytes[start..]
 }
 
+/// Whether Git trims `byte` from a value's ends: a space, a tab or a carriage return, never a form feed or a vertical
+/// tab. Between other bytes, it is kept as it is.
+fn git_space(byte: u8) -> bool {
+    matches!(byte, b' ' | b'\t' | b'\r')
+}
+
 /// A Git config value at the start of `raw`, as Git reads it, and what follows its line: double quotes removed, `\\`,
 /// `\"`, `\n`, `\t` and `\b` unescaped, a backslash before a line break continuing it onto the next line, ended by a
-/// line break or by `#` or `;` outside quotes (a comment, to the end of the line), and trimmed of the whitespace outside
-/// quotes at its ends. A carriage return before a line break is dropped with it.
+/// line break or by `#` or `;` outside quotes (a comment, to the end of the line), and trimmed of the spaces outside
+/// quotes at its ends ([`git_space`]), those between other bytes kept as they are. A carriage return before a line
+/// break is dropped with it.
 fn config_value(raw: &[u8]) -> (Vec<u8>, &[u8]) {
     let (mut value, mut kept, mut quoted, mut escaped) = (Vec::new(), 0, false, false);
     let mut index = 0;
@@ -132,11 +139,11 @@ fn config_value(raw: &[u8]) -> (Vec<u8>, &[u8]) {
         } else if !quoted && (byte == b'#' || byte == b';') {
             index = raw.len() - after_line(&raw[index..]).len();
             break;
-        } else if !quoted && byte.is_ascii_whitespace() && value.is_empty() {
+        } else if !quoted && git_space(byte) && value.is_empty() {
             continue;
         } else {
             value.push(byte);
-            if quoted || !byte.is_ascii_whitespace() {
+            if quoted || !git_space(byte) {
                 kept = value.len();
             }
         }

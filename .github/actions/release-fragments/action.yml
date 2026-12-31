@@ -3,11 +3,8 @@ description: A change to the release version leaves no changelog fragment in cha
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v6.5.0
-      with:
-        node-version-file: .node-version
-        cache: npm
-        cache-dependency-path: package-lock.json
+    # Node.js, and npm's cache, which a pull request restores and doesn't save (see the node action).
+    - uses: $/.github/actions/node
     - shell: bash
       run: npm ci --ignore-scripts --no-audit --no-fund
     # The base is the commit this one adds to: the checkout's first parent (a pull request's base branch, or main's

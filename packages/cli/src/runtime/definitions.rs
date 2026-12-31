@@ -330,7 +330,9 @@ pub(super) fn definition_paths() -> Vec<String> {
 /// invalid: the flat layout is no longer read. It says how to move the file into its projection's folder, or, when a
 /// folder in either definition directory already defines the projection, to delete it.
 fn flat_file(revision: &Revision, directory: &str, path: &str, parsed: Option<&Value>) -> (String, anyhow::Error) {
-    let stem = path.rsplit('/').next().unwrap_or(path).trim_end_matches(".json");
+    // The file's name without its one `.json`, as `Path::file_stem` takes it.
+    let stem = path.rsplit('/').next().unwrap_or(path);
+    let stem = stem.strip_suffix(".json").unwrap_or(stem);
     let id = parsed
         .and_then(|value| value["id"].as_str())
         .filter(|id| !id.is_empty())

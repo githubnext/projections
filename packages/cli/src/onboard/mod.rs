@@ -297,8 +297,8 @@ fn definition_change(root: &Path, directory: &str, candidates: &[Value], id: &st
         current(root, &path)?.is_none(),
         "{path} already exists; adopting never replaces a file"
     );
-    if let Some((flat, destination)) = crate::layout::flat_file_on_disk(root, id) {
-        bail!("{}", crate::layout::flat_error(&flat, &destination, false));
+    if let Some(error) = crate::layout::flat_file_in_the_way(root, id) {
+        bail!("{error}");
     }
     Ok(Change {
         path,

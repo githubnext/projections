@@ -296,8 +296,8 @@ fn skill(root: &Path, options: &crate::skill::install::Options, report: &mut Rep
 /// folder's `projection.json` in `directory`. More than one is an error, and so
 /// is a file in the flat layout that defines it, which has to move first.
 fn definition_file(root: &Path, directory: &str, id: &str) -> Result<String> {
-    if let Some((flat, destination)) = crate::layout::flat_file_on_disk(root, id) {
-        bail!("{}", crate::layout::flat_error(&flat, &destination, false));
+    if let Some(error) = crate::layout::flat_file_in_the_way(root, id) {
+        bail!("{error}");
     }
     let found: Vec<String> = crate::project::directories()
         .into_iter()

@@ -877,6 +877,21 @@ fn init_refuses_a_projection_still_in_the_flat_layout() {
         definition_file(repository.path(), ".github/projections", "dependencies").unwrap(),
         ".github/projections/dependencies/projection.json"
     );
+    // Beside a folder that already defines it, in either definition directory, the flat file is to be deleted.
+    let folder = repository.path().join(".github/projections/deps/projection.json");
+    fs::create_dir_all(folder.parent().unwrap()).unwrap();
+    fs::write(
+        &folder,
+        r#"{"id": "deps", "extractor": "workspace-dependencies", "renderer": "graph"}"#,
+    )
+    .unwrap();
+    let error = definition_file(repository.path(), ".github/projections", "deps")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        error.contains(".github/projections/deps/projection.json already defines its projection: delete .projections/dependencies.json"),
+        "{error}"
+    );
 }
 
 #[test]

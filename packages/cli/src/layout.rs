@@ -199,12 +199,14 @@ pub fn is_listed_comparator(path: &str) -> bool {
         .any(|known| directory == *known || directory.ends_with(&format!("/{known}")))
 }
 
-/// The first file in the flat layout, in either of the project's definition directories in the working tree at `root`,
-/// that defines projection `id` (by the ID it declares, else by its name), repository-relative, with where
-/// `projections migrate` moves it: `init` and `adopt` never write a projection's folder beside one.
-pub fn flat_file_on_disk(root: &Path, id: &str) -> Option<(String, String)> {
-    for directory in crate::project::directories() {
-        for (path, layout) in definition_files_on_disk(root, &directory) {
+/// Why `init` and `adopt` can't write projection `id`'s folder in the working tree at `root`: a file in the flat
+/// layout, in either of the project's definition directories, still defines it (by the ID it declares, else by its
+/// name). It says how to move the file, or, when a folder in either definition directory already defines the
+/// projection, to delete it ([`flat_error`]).
+pub fn flat_file_in_the_way(root: &Path, id: &str) -> Option<String> {
+    let directories = crate::project::directories();
+    for directory in &directories {
+        for (path, layout) in definition_files_on_disk(root, directory) {
             if layout != Layout::Flat {
                 continue;
             }
@@ -217,9 +219,18 @@ pub fn flat_file_on_disk(root: &Path, id: &str) -> Option<(String, String)> {
             if declared != id {
                 continue;
             }
-            if let Ok(relative) = path.strip_prefix(root) {
-                return Some((relative.to_string_lossy().replace('\\', "/"), folder_definition(&directory, id)));
-            }
+            let Ok(relative) = path.strip_prefix(root) else {
+                continue;
+            };
+            let flat = relative.to_string_lossy().replace('\\', "/");
+            let existing = directories
+                .iter()
+                .map(|candidate| folder_definition(candidate, id))
+                .find(|folder| std::fs::symlink_metadata(root.join(folder)).is_ok());
+            return Some(match existing {
+                Some(folder) => flat_error(&flat, &folder, true),
+                None => flat_error(&flat, &folder_definition(directory, id), false),
+            });
         }
     }
     None

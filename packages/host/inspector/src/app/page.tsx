@@ -293,7 +293,12 @@ export function PresentedView({
         presentation={pair.presentation}
         {...(pair.definitionCatalogs ? {definitionCatalogs: pair.definitionCatalogs} : {})}
         {...(subject.mode === 'comparison'
-          ? {beforeLabel: pair.subjectLabels.before ?? 'A', afterLabel: pair.subjectLabels.after ?? 'B'}
+          ? {
+              beforeLabel: pair.subjectLabels.before ?? 'A',
+              afterLabel: pair.subjectLabels.after ?? 'B',
+              ...(pair.subjectRevisions.before ? {beforeRevision: pair.subjectRevisions.before} : {}),
+              ...(pair.subjectRevisions.after ? {afterRevision: pair.subjectRevisions.after} : {}),
+            }
           : {})}
         colorMode={colorMode}
         {...(themeTokens ? {themeTokens} : {})}

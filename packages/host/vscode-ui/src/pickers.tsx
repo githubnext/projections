@@ -1,5 +1,6 @@
 import {useId, useRef, useState} from 'react'
-import {type ComparisonPair, type ExtractionChoice, revisionLabelName, revisionName} from '@githubnext/projections-host'
+import {type ComparisonPair, type ExtractionChoice, type HostMessages, revisionLabelName, revisionName} from '@githubnext/projections-host'
+import {useHostMessages} from '@githubnext/projections-host/ui'
 import type {VscodeToolbarButton} from '@vscode-elements/elements/dist/vscode-toolbar-button/vscode-toolbar-button.js'
 import {ActionButton, VscBadge, VscOption, VscSingleSelect} from './elements.js'
 import {Overlay} from './overlay/overlay.js'
@@ -20,9 +21,12 @@ export type PairForm = 'full' | 'short' | 'merged'
 // eslint-disable-next-line @typescript-eslint/no-deprecated -- the deprecated reading, kept under its own name
 export const shortRevisionLabel = revisionLabelName
 
-/** A choice's short name: its facts' name (`revisionName`) when it has them, else its label's read back. */
-function choiceName(choice: ExtractionChoice): string {
-  if (choice.revision) return revisionName(choice.revision)
+/**
+ * A choice's short name: its facts' name (`revisionName`) in the host's `messages`, as the pane chips say it, when it
+ * has them, else its label's read back.
+ */
+function choiceName(choice: ExtractionChoice, messages: HostMessages): string {
+  if (choice.revision) return revisionName(choice.revision, messages)
   // eslint-disable-next-line @typescript-eslint/no-deprecated -- a host that sends only a label's text
   else return shortRevisionLabel(choice.label)
 }
@@ -49,6 +53,7 @@ function RevisionSelect({
   showLabel: boolean
 }) {
   const id = useId()
+  const messages = useHostMessages()
   const current = pair.extractions.find(item => item.key === value)
   return (
     <div
@@ -78,9 +83,9 @@ function RevisionSelect({
             key={item.key}
             value={item.key}
             selected={item.key === value}
-            {...(compact && choiceName(item) !== item.label ? {description: item.label} : {})}
+            {...(compact && choiceName(item, messages) !== item.label ? {description: item.label} : {})}
           >
-            {compact ? choiceName(item) : item.label}
+            {compact ? choiceName(item, messages) : item.label}
           </VscOption>
         ))}
       </VscSingleSelect>
@@ -149,6 +154,7 @@ export function PairPicker({
 }) {
   const [open, setOpen] = useState(false)
   const button = useRef<VscodeToolbarButton>(null)
+  const messages = useHostMessages()
   const {before, after} = pair
   if (!after) return null
   if (layout !== 'merged') return <PairFields pair={pair} labels={false} compact={layout === 'compact'} />
@@ -168,7 +174,7 @@ export function PairPicker({
         data-focus-id="revisions"
       >
         <span className="phv-pair-button-text phv-cap" aria-hidden="true">
-          {comparing ? `${choiceName(before!)} → ${choiceName(after)}` : choiceName(after)}
+          {comparing ? `${choiceName(before!, messages)} → ${choiceName(after, messages)}` : choiceName(after, messages)}
         </span>
       </ActionButton>
       <Overlay

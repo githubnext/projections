@@ -241,7 +241,12 @@ fn main() -> std::process::ExitCode {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {
-            if error.kind() == ErrorKind::UnknownArgument && error.to_string().contains("unexpected argument '--ci' found") {
+            let removed_ci = error.kind() == ErrorKind::UnknownArgument
+                && matches!(
+                    error.get(clap::error::ContextKind::InvalidArg),
+                    Some(clap::error::ContextValue::String(argument)) if argument == "--ci"
+                );
+            if removed_ci {
                 clap::Error::raw(ErrorKind::UnknownArgument, "`--ci` was removed; use `--remote` instead")
                     .with_cmd(&mut Cli::command())
                     .exit();

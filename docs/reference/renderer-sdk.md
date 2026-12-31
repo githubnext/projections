@@ -1397,7 +1397,8 @@ messageFunctions: Readonly<Record<string, MessageFunction<string>>>
 ```
 
 The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
-`:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`, and MF2's `:string`, which knows a `MessageWord`'s direction.
+`:kit:gender`, `:kit:trait`, `:kit:list`, `:kit:case` and `:kit:bytes`, and MF2's `:string`, which knows a
+`MessageWord`'s direction.
 
 ### `MessageNoun`
 

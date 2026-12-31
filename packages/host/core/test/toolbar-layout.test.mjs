@@ -4,13 +4,13 @@ import {actionCollapseOrder, toolbarPlans} from '../dist/ui/toolbar-layout.js'
 
 const all = {pair: true, modes: true, playback: true, actions: ['filter', 'fullscreen', 'info', 'zoom']}
 const show = plan =>
-  `${plan.cluster === 'centre' ? 'centre ' : ''}${plan.rows}:${plan.pair}:${plan.mode}:${plan.playback}:${plan.more.join('+') || '-'}`
+  `${plan.cluster === 'center' ? 'center ' : ''}${plan.rows}:${plan.pair}:${plan.mode}:${plan.playback}:${plan.more.join('+') || '-'}`
 /** Row 1's forms in the order tried, without the playback form row 2 takes. */
 const rowOne = plans => [
-  ...new Set(plans.map(plan => `${plan.cluster === 'centre' ? 'centre ' : ''}${plan.pair}:${plan.mode}:${plan.more.join('+') || '-'}`)),
+  ...new Set(plans.map(plan => `${plan.cluster === 'center' ? 'center ' : ''}${plan.pair}:${plan.mode}:${plan.more.join('+') || '-'}`)),
 ]
 
-test('with playback every plan has two rows, the mode region never centred: it leads the row after the start region', () => {
+test('with playback every plan has two rows, the mode region never centered: it leads the row after the start region', () => {
   const plans = toolbarPlans(all)
   assert.ok(plans.every(plan => plan.rows === 2))
   assert.deepEqual(plans.slice(0, 3).map(show), ['2:full:icons:full:-', '2:full:icons:compact:-', '2:full:icons:minimal:-'])
@@ -57,7 +57,7 @@ test('regions a toolbar lacks drop out of the order', () => {
   assert.deepEqual(plans, ['2:full:labels:full:-', '2:full:labels:compact:-', '2:full:labels:minimal:-'])
 })
 
-test('the sides layout: one row, the mode region never centred, collapsing in the same order', () => {
+test('the sides layout: one row, the mode region never centered, collapsing in the same order', () => {
   const plans = toolbarPlans({...all, sides: true})
   assert.ok(
     plans.every(plan => plan.rows === 1 && plan.cluster === 'start'),

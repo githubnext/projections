@@ -138,13 +138,14 @@ impl Failed {
     }
 
     /// One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. Words it can't read
-    /// wholly are left out, the summary saying the failure as it would without them.
+    /// wholly are left out, the summary saying the failure as it would without them, and so are all of them when the
+    /// summary is cut to its bound, as they'd no longer say it.
     pub fn from_json(value: &Value) -> Option<Self> {
         let summary = value["summary"].as_str().map(str::trim).filter(|text| !text.is_empty())?;
         Some(Self {
             summary: bounded(summary),
             first: Diagnostic::from_json(&value["first"]),
-            words: structured::words_in(&value["words"]),
+            words: fitting(summary, structured::words_in(&value["words"])),
         })
     }
 }
@@ -488,6 +489,7 @@ mod tests {
         assert!(unstarted.words.is_empty(), "{:?}", unstarted.words);
     }
 
+    #[cfg(unix)]
     #[test]
     fn a_purpose_leads_either_summary_once_and_the_tool_s_error_stays_its_root() {
         let argv = ["/nonexistent/tool".to_owned()];
@@ -626,6 +628,19 @@ mod tests {
         }
         let error = anyhow::anyhow!(text);
         assert!(!Failed::of(&error).summary.contains("pj-canary"));
+    }
+
+    #[test]
+    fn a_read_summary_cut_to_its_bound_drops_its_words() {
+        let words = json!([{"id": "sdk.tool-failed", "args": {"tool": "t"}}]);
+        let read = |summary: String| {
+            let report = json!({"protocolVersion": 0, "failure": {"summary": summary, "words": words}});
+            read_failure_report(report.to_string().as_bytes()).expect("a report").0
+        };
+        assert_eq!(read("Extractor tool t failed".to_owned()).words.len(), 1);
+        let long = read(format!("Extractor tool {} failed", "t".repeat(MAX_TEXT_CHARS)));
+        assert!(long.summary.ends_with('…'), "{}", long.summary);
+        assert!(long.words.is_empty(), "{:?}", long.words);
     }
 
     #[test]

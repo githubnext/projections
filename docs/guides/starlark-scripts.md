@@ -418,9 +418,7 @@ def owners(context):
 
 `tetragon-policies` offers the same, as `@projections/tetragon`:
 `"extractor": {"builtin": "tetragon-policies", "script": "<path>.star"}`. Its
-`options` are its inputs as the built-in read them (`renderedManifestsPath`, or
-`helm`, `kustomize`, `paths` and `exclude`; `namespace`, `crdPath`,
-`agentValuesPath`, `kernelProfilesPath` and `workloadPaths`).
+`options` are its inputs, as the built-in read them.
 
 - **`load("@projections/tetragon", "tetragon")`** gives
   `tetragon.defaults(options)`; the stage names `tetragon.SOURCES`,
@@ -437,9 +435,9 @@ def owners(context):
   `tetragon.POLICIES`, and what the deployment stages after it add (the agent,
   kernels and workloads, and their findings). What the policies say stays as
   they say it. A policy a script removes takes its probes and selectors with it,
-  and the later stages leave it out, so the workloads stage relates no workload
-  to it. Its [README](../../packages/extractors/tetragon-policies/README.md) has
-  an example.
+  and no workload is related to it. Its
+  [README](../../packages/extractors/tetragon-policies/README.md) has an
+  example.
 
 ## Dependency lockfiles
 

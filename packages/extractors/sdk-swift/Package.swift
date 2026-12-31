@@ -5,15 +5,10 @@ import PackageDescription
 let package = Package(
     name: "projections-swift",
     platforms: [.macOS(.v15)],
-    products: [
-        .library(name: "ProjectionsExtractor", targets: ["ProjectionsExtractor"]),
-        .library(name: "ProjectionsExtractorTesting", targets: ["ProjectionsExtractorTesting"]),
-    ],
+    products: [.library(name: "ProjectionsExtractor", targets: ["ProjectionsExtractor"])],
     targets: [
         .target(name: "ProjectionsExtractor"),
-        .target(name: "ProjectionsExtractorTesting", dependencies: ["ProjectionsExtractor"]),
-        .testTarget(
-            name: "ProjectionsExtractorTests", dependencies: ["ProjectionsExtractor", "ProjectionsExtractorTesting"]),
+        .testTarget(name: "ProjectionsExtractorTests", dependencies: ["ProjectionsExtractor"]),
     ],
     swiftLanguageModes: [.v6]
 )

@@ -454,6 +454,124 @@ fn an_interpreter_inside_the_repository_is_refused() {
     fs::remove_dir_all(&root).unwrap();
 }
 
+/// An executable at `file` that leaves `marker` behind when it runs, and fails.
+#[cfg(unix)]
+fn marking_program(file: &Path, marker: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(file, format!("#!/bin/sh\ntouch '{}'\nexit 1\n", marker.display())).unwrap();
+    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_absolute_interpreter_that_cannot_run_is_refused_as_such() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    // Outside the repository's root, but not executable.
+    let file = root.with_extension("python");
+    fs::write(&file, "").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&file, fs::Permissions::from_mode(0o644)).unwrap();
+    }
+    let error = format!("{:#}", extract(&root, json!({"python": file})).unwrap_err());
+    assert!(error.contains("isn't a program that can run here"), "{error}");
+    assert!(!error.contains("inside the repository"), "{error}");
+    fs::remove_file(&file).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_absolute_interpreter_in_the_repository_is_refused_in_any_case_that_names_it() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    let marker = root.with_extension("ran");
+    marking_program(&root.join("bin").join("tool"), &marker);
+    // The repository's directory named in another case, which a file system that ignores case takes for the same one.
+    let parent = root.parent().unwrap();
+    let variant = parent
+        .with_file_name(parent.file_name().unwrap().to_string_lossy().to_uppercase())
+        .join(root.file_name().unwrap())
+        .join("bin")
+        .join("tool");
+    if !variant.is_file() {
+        eprintln!("skipped: this file system tells names apart by case");
+        fs::remove_dir_all(&root).unwrap();
+        return;
+    }
+    let error = extract(&root, json!({"python": variant})).unwrap_err();
+    assert!(!marker.exists(), "the repository's interpreter ran: {error:#}");
+    assert!(format!("{error:#}").contains("inside the repository"), "{error:#}");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_python_on_path_in_the_repository_in_another_case_never_runs() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    let marker = root.with_extension("ran");
+    marking_program(&root.join("bin").join("python3"), &marker);
+    let parent = root.parent().unwrap();
+    let variant = parent
+        .with_file_name(parent.file_name().unwrap().to_string_lossy().to_uppercase())
+        .join(root.file_name().unwrap())
+        .join("bin");
+    if !variant.join("python3").is_file() {
+        eprintln!("skipped: this file system tells names apart by case");
+        fs::remove_dir_all(&root).unwrap();
+        return;
+    }
+    // The repository's `bin`, in another case, first on PATH: the default launcher is the machine's.
+    let path =
+        std::env::join_paths(std::iter::once(variant).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()))).unwrap();
+    let definition = json!({"id": "api", "extractor": ID, "inputs": {}});
+    let cx = testing::context(&root, definition)
+        .with_files(repository_files(&root).unwrap())
+        .with_environment(BTreeMap::from([("PATH".to_owned(), path.to_string_lossy().into_owned())]))
+        .with_tools(|call| spawn_bounded(call.argv, call.cwd, call.stdin, call.environment, call.max_stdout));
+    let extraction = testing::extract(&cx, collect).unwrap();
+    assert!(!marker.exists(), "the repository's python3 ran");
+    assert_eq!(extraction["presence"], "present");
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_absolute_interpreter_in_another_worktree_of_the_repository_is_refused() {
+    let root = scratch();
+    fs::write(root.join(PYPROJECT), "[project]\nname = \"acme\"\n").unwrap();
+    fs::write(root.join("acme.py"), "X = 1\n").unwrap();
+    let git = |directory: &Path, arguments: &[&str]| {
+        let output = std::process::Command::new("git")
+            .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+            .args(arguments)
+            .current_dir(directory)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+    };
+    git(&root, &["init", "-q"]);
+    git(&root, &["add", "-A"]);
+    git(&root, &["commit", "-q", "-m", "first"]);
+    let linked = root.with_extension("linked");
+    git(&root, &["worktree", "add", "-q", &linked.to_string_lossy()]);
+    let marker = root.with_extension("ran");
+    marking_program(&linked.join("bin").join("python3"), &marker);
+    let error = extract(&root, json!({"python": linked.join("bin").join("python3")})).unwrap_err();
+    assert!(!marker.exists(), "another worktree's interpreter ran: {error:#}");
+    assert!(format!("{error:#}").contains("inside the repository"), "{error:#}");
+    fs::remove_dir_all(&linked).unwrap();
+    fs::remove_dir_all(&root).unwrap();
+}
+
 #[test]
 fn an_interpreter_on_path_inside_the_repository_never_runs() {
     let root = scratch();

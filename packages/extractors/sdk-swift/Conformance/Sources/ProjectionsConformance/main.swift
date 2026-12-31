@@ -128,8 +128,6 @@ let families: [String: (JSONObject) throws -> JSONValue] = [
     "result": result,
     "tokens": tokens,
     "composition": composition,
-    "preservation": preservation,
-    "well-formed": wellFormed,
 ]
 
 if CommandLine.arguments.dropFirst().first == resultArgument {

@@ -1,7 +1,6 @@
 import Testing
 
 @testable import ProjectionsExtractor
-@testable import ProjectionsExtractorTesting
 
 @Suite(.watched) struct GraphTests {
     @Test func keepsItemsOnceByIDInOrder() throws {
@@ -33,51 +32,5 @@ import Testing
         #expect(pipeline.names == ["read", "mine", "draw"])
         #expect(throws: ProtocolError.self) { try pipeline.before("gone", stage("x")) }
         #expect(throws: ProtocolError.self) { try pipeline.replacing("draw", with: stage("read")) }
-    }
-
-    @Test func checksThatAnExtensionKeepsTheBuiltInsItems() throws {
-        let builtIn = Extraction(entities: [Entity(id: "api", kind: "service", label: "API")])
-        let extended = Extraction(
-            entities: builtIn.entities + [Entity(id: "acme:cache", kind: "cache", label: "Cache")])
-        #expect(try Preservation.compose(builtIn: { builtIn }, extend: { extended }).added == ["acme:cache"])
-        let changed = Extraction(entities: [Entity(id: "api", kind: "service", label: "Changed")])
-        #expect {
-            try Preservation.compose(builtIn: { builtIn }, extend: { changed })
-        } throws: { error in
-            (error as? PreservationError)?.message == "The extension changed built-in item api"
-        }
-    }
-
-    @Test func refusesAnExtensionWhoseItemsTheSchemaRulesOut() throws {
-        let builtIn = Extraction(entities: [Entity(id: "api", kind: "service", label: "API")])
-        var unknown = Entity(id: "acme:b", kind: "cache", label: "B")
-        unknown.unknownFields["colour"] = "red"
-        let added: [Entity] = [
-            Entity(id: "acme:a", kind: "cache", label: "A", confidence: Confidence(rawValue: "typo")),
-            Entity(
-                id: "acme:a", kind: "cache", label: "A",
-                evidence: [Evidence(kind: "file", source: "a.swift", location: Location(line: 0))]),
-            unknown,
-        ]
-        for entity in added {
-            #expect(throws: PreservationError.self, "\(entity)") {
-                try Preservation.compose(
-                    builtIn: { builtIn }, extend: { Extraction(entities: builtIn.entities + [entity]) })
-            }
-        }
-        var present = builtIn
-        present.presence = Presence(rawValue: "typo")
-        var unsafe = builtIn
-        unsafe.metadata = ["count": .number(JSONNumber(9_007_199_254_740_992))]
-        var infinite = builtIn
-        infinite.metadata = ["count": try JSONValue.parse("1e400")]
-        var deep = builtIn
-        deep.metadata = ["deep": (0..<60).reduce(JSONValue.null) { inner, _ in .array([inner]) }]
-        let declared: [Extraction] = [present, unsafe, infinite, deep]
-        for extraction in declared {
-            #expect(throws: PreservationError.self, "\(extraction)") {
-                try Preservation.compose(builtIn: { builtIn }, extend: { extraction })
-            }
-        }
     }
 }

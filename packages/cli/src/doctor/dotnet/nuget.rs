@@ -45,7 +45,7 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 /// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
     let id = crate::extractors::builtin(definition)?;
-    if !BUILTINS.contains(&id) || !crate::extractors::runs_tools(definition) {
+    if !BUILTINS.contains(&id) || !crate::extractors::builtin_requires_trust(definition) {
         return None;
     }
     // Whatever it builds or restores, even none named: `nuget-dependencies` without `inputs.projects` restores every

@@ -343,10 +343,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
             .into_iter()
             .flatten()
             .filter_map(Json::as_str)
-            .find(|previous| claimed(host, previous))
+            // An item the extraction has now, a relationship say, is no previous ID either: the Engine rejects one.
+            .find(|previous| claimed(host, previous) || taken(host, previous))
         {
             bail!(
-                "{previous:?} is an ID {} gives what it draws, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
+                "{previous:?} is an ID {} gives what it draws, or an item's now, so it's no previous ID of what the script adds: a replacement is a removal and an addition",
                 host.rules.drawn_by
             );
         } else if claimed(host, &id) {

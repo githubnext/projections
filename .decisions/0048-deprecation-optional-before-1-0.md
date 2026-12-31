@@ -104,7 +104,8 @@ temporary.
 - The deprecations shipped as of 0.11.0, each with its tracking issue:
   - the Rust SDK's positional tool runners (`Context::run`, `tools::execute`,
     `execute_reporting` and `run`), in favour of `cx.tool(…)` (#1516):
-    [#1562](https://github.com/githubnext/projections/issues/1562);
+    [#1562](https://github.com/githubnext/projections/issues/1562), removed in
+    0.16.0;
   - the flat definition layout (`<id>.json` beside its rules), in favour of a
     folder per projection (#809):
     [#1563](https://github.com/githubnext/projections/issues/1563).

@@ -49,6 +49,9 @@ const MAX_CONCURRENCY = 4
 /** The projection ID every case's repository defines. */
 const PROJECTION = 'subject'
 
+/** The oldest Swift that builds the Swift built-ins' programs, 6.4, as major × 100 + minor. */
+const SWIFT_MINIMUM = 604
+
 /** The checks a case can have. */
 const IDENTITY = 'identity'
 const PAIR = 'pair'
@@ -101,8 +104,16 @@ function toolchains(to) {
     go: runs(['go', 'version']),
     java: javaFeature() >= JAVA_FLOOR,
     dotnet: runs(['dotnet', '--version']),
+    swift: swift64(),
     'dotnet-programs': programs,
   }
+}
+
+/** Whether Swift 6.4 or newer, which builds `swift-public-api`'s program, runs here. */
+function swift64() {
+  const said = spawnSync('swift', ['--version'], {encoding: 'utf8'})
+  const version = /Swift version (\d+)\.(\d+)/u.exec(`${said.stdout ?? ''}${said.stderr ?? ''}`)
+  return said.status === 0 && version !== null && Number(version[1]) * 100 + Number(version[2]) >= SWIFT_MINIMUM
 }
 
 /** Runs `argv` in `cwd`, resolving with its exit status and output; never rejects. */

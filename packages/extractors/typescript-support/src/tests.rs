@@ -456,3 +456,27 @@ fn with_no_git_found_the_helper_refuses_to_list_a_checkout_rather_than_run_one_b
     );
     assert!(!marker.exists(), "the checkout's git ran");
 }
+
+#[test]
+fn a_built_in_s_program_without_node_names_the_releases_it_runs_on() {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    let empty = root.join("empty");
+    std::fs::create_dir_all(&empty).unwrap();
+    let definition = json!({"id": "database", "extractor": "drizzle-schema", "inputs": {}});
+    let request = projections_extractor_sdk::testing::request(&root, definition, false);
+    let mut environment = projections_extractor_sdk::testing::tool_environment();
+    environment.insert("PATH".to_owned(), empty.to_string_lossy().into_owned());
+    let cx = Context::new("drizzle-schema", request).unwrap().with_environment(environment);
+    // Any file stands in for the program: Node isn't found before it would run.
+    let program = Path::new(env!("CARGO_MANIFEST_DIR")).join("Cargo.toml");
+    let requires = "Node.js 20.19 or newer (22.12 or newer on Node.js 22)";
+    let error = format!(
+        "{:#}",
+        node_program(&cx, "helpers/node/stand-in.mjs", program, "build it", requires).unwrap_err()
+    );
+    assert!(
+        error.contains("Node.js isn't on PATH: install Node.js 20.19 or newer (22.12 or newer on Node.js 22)"),
+        "{error}"
+    );
+}

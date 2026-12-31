@@ -127,14 +127,15 @@ tables:
       # The VS Code extension decodes the runner's responses with the shared schemas, as the Inspector does.
       - key: packages/integrations/vscode
         production: [packages/schemas, packages/machine, packages/host/vscode-ui, packages/host/inspector]
-      # The CLI embeds the Inspector, the renderer checks, the TypeScript helper and the SDK's extractor helpers (for
-      # Node extractors) at build time.
+      # The CLI embeds the Inspector, the renderer checks, the TypeScript helper, the drizzle-schema program and the SDK's
+      # extractor helpers (for Node extractors) at build time.
       - key: packages/cli
         development:
           - packages/engine/js
           - packages/host/inspector
           - packages/renderers/testing
           - packages/extractors/typescript-support
+          - packages/extractors/drizzle-typescript
           - packages/sdk
       - {key: packages/extractors/typescript-support, development: [packages/schemas, packages/engine/js]}
       # Samples to copy; they use the published package's extractor helpers, as a copy would.

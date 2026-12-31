@@ -38,7 +38,7 @@ use std::{
 
 pub use base64::{base64_decode, base64_encode};
 pub use connection::Commands;
-pub use locate::find;
+pub use locate::{examining, find};
 pub use page::Page;
 pub use pool::Pool;
 pub use session::Browser;

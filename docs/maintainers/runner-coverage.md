@@ -477,6 +477,10 @@ Boot 3.5.16 (Maven). CI installs the exact same versions:
 PROJECTIONS_NATIVE_SPRING=1 cargo test -p projections-cli --test native_tools native_spring
 ```
 
+It also runs the checks of `spring-routes`' reader
+(`packages/extractors/sdk-java/spring-routes/tests/Check.java`), which need only
+a JDK and Maven, on Spring Boot 3.1.12, 3.4.5, 3.5.16, 4.1.2 and 4.2.1.
+
 The `nestjs-di` suite runs automatically with every `npm test` against the
 workspace's lockfile-pinned NestJS 11 installed in a separate checkout.
 

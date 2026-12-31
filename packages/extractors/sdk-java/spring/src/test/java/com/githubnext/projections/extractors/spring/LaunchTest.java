@@ -76,9 +76,21 @@ public final class LaunchTest {
         }
         Path root = LiveRuns.directory("spring-launch-failed");
         Path revision = revision(root);
+        assertEqual(
+                "com.example.NoSpring.main returned without running a SpringApplication; set inputs.mainClass to the class whose main method runs the application",
+                failed(revision, "abandon", "com.example.NoSpring"));
+        // An error without a message of its own is named by its class.
+        assertEqual(
+                "Spring could not build com.example.Uninitialized's application context: java.lang.ExceptionInInitializerError: No port",
+                failed(revision, "hold", "com.example.Uninitialized"));
+        LiveRuns.remove(root);
+    }
+
+    /** The first error of the extractor's failure, run in {@code mode} on {@code mainClass} of {@code revision}. */
+    private static String failed(Path revision, String mode, String mainClass) throws Exception {
         JsonObject report = (JsonObject) Json.parse(LiveRuns.run(
                 LaunchCheckExtractor.class,
-                Json.parse("{\"mode\":\"abandon\",\"mainClass\":\"com.example.NoSpring\"}"),
+                Json.parse("{\"mode\":" + Json.quote(mode) + ",\"mainClass\":" + Json.quote(mainClass) + "}"),
                 revision,
                 revision.resolve("bin"),
                 Path.of(System.getProperty("java.home"))));
@@ -87,10 +99,7 @@ public final class LaunchTest {
         assertEqual(
                 "spring-check couldn't start the application's context; its diagnosis, with what to do, is in the run's log",
                 failure.string("summary"));
-        assertEqual(
-                "com.example.NoSpring.main returned without running a SpringApplication; set inputs.mainClass to the class whose main method runs the application",
-                failure.object("first").string("message"));
-        LiveRuns.remove(root);
+        return failure.object("first").string("message");
     }
 
     /**

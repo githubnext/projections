@@ -243,3 +243,16 @@ fn a_java_in_a_working_tree_or_linking_into_one_is_the_repositorys() {
     assert!(resolve("java", linked.to_str(), &repository).is_err());
     fs::remove_dir_all(base).unwrap();
 }
+
+#[test]
+fn with_nothing_kept_the_programs_path_searches_nothing() {
+    let root = scratch().join("repository");
+    fs::create_dir_all(root.join("bin")).unwrap();
+    let root = root.canonicalize().unwrap();
+    let path = std::env::join_paths([root.join("bin"), PathBuf::from("relative")]).unwrap();
+    // Never an empty PATH, which a Unix child reads as the directory it runs in.
+    assert_eq!(
+        super::machine_path(&path.to_string_lossy(), std::slice::from_ref(&root)),
+        projections_extractor_sdk::programs::NO_SEARCH_PATH
+    );
+}

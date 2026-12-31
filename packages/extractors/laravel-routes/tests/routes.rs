@@ -6,7 +6,7 @@
 
 mod common;
 
-use projections_extractor_laravel_routes::{collect, programs, requires_trust};
+use projections_extractor_laravel_routes::{collect, programs, relevance, requires_trust};
 use projections_extractor_sdk::normalize_extraction;
 use projections_extractor_sdk::testing::{self, golden};
 use serde_json::{Value, json};
@@ -431,4 +431,28 @@ fn a_revision_without_routes_is_absent_as_its_program_says() {
     let root = projections_extractor_sdk::canonical(tool.path()).unwrap();
     let program = testing::extract(&common::context(&root, json!({})), collect).unwrap();
     assert_eq!(absent, program);
+}
+
+/// Whether a commit that changes only `path` touches the relevance hints for `inputs`, as a sweep matches them.
+fn hinted(inputs: Value, path: &str) -> bool {
+    relevance(&inputs)
+        .iter()
+        .any(|hint| projections_extractor_sdk::runner_globs::matcher(hint).is_some_and(|glob| glob.is_match(path)))
+}
+
+#[test]
+fn a_commit_that_only_changes_what_finds_an_application_is_relevant() {
+    // Applications::find reads each composer.json, and an artisan or migration marks a directory as an application.
+    for path in [
+        "composer.json",
+        "apps/shop/composer.json",
+        "artisan",
+        "apps/shop/database/migrations/0001_create_users.php",
+    ] {
+        assert!(hinted(json!({}), path), "{path}");
+    }
+    // A named application's composer.json maps its classes (autoload.psr-4), which route constants resolve through.
+    let named = json!({"application": "apps/shop"});
+    assert!(hinted(named.clone(), "apps/shop/composer.json"));
+    assert!(!hinted(named, "apps/shop/artisan"));
 }

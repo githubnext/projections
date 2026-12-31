@@ -165,8 +165,14 @@ if (import.meta.main) {
     .output.split('\n')
     .filter(path => /\.[cm]?[jt]sx?$/u.test(path))
     .map(path => [path, repo.read(path) ?? ''])
+  // First-party extractor packages of their own (@githubnext/projections-drizzle): a built-in's library may be one.
+  const extractorPackages = (JSON.parse(repo.read('package.json') ?? '{}').workspaces ?? [])
+    .filter(workspace => workspace.startsWith('packages/extractors/'))
+    .map(workspace => JSON.parse(repo.read(`${workspace}/package.json`) ?? '{}'))
+    .filter(manifest => manifest.name?.startsWith(firstPartyScope) && manifest.name !== npmSdk && manifest.exports)
   const context = {
     sdkExports: sdk.exports ?? {},
+    packageExports: Object.fromEntries(extractorPackages.map(manifest => [manifest.name, manifest.exports])),
     // The workspace entries the SDK bundles and publishes under its own name (renderer SDK, kit, testing, schemas).
     sdkBundled: new Set([
       ...sdkSpecifiers(sdkSources),

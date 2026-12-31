@@ -184,9 +184,9 @@ public final class Launch {
             : Runs.abandoned(application, main, properties, start, untouched, reader);
     }
 
-    /** The messages of {@code error} and its causes, each said once. */
+    /** The message of {@code error}, or its class when it has none, and those of its causes, each said once. */
     public static String describe(Throwable error) {
-        StringBuilder message = new StringBuilder(String.valueOf(error.getMessage()));
+        StringBuilder message = new StringBuilder(error.getMessage() == null ? error.getClass().getName() : error.getMessage());
         for (Throwable cause = error.getCause(); cause != null && cause != cause.getCause(); cause = cause.getCause()) {
             if (cause.getMessage() != null && !message.toString().contains(cause.getMessage())) message.append(": ").append(cause.getMessage());
         }

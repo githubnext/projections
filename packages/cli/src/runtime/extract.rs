@@ -534,9 +534,15 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 /// The scope that applies to a definition, repository-relative: its own
 /// `execution.scope`, else the files a built-in's inputs name (not for a
 /// scripted built-in, whose script may read others through its stages), else,
-/// in a nested project, the project itself. Its paths are relative to the project;
-/// one that resolves to the repository's root means the whole revision (`None`).
+/// in a nested project, the project itself, unless the built-in's inputs name a
+/// file outside it, when it reads the whole revision. Its paths are relative to
+/// the project; one that resolves to the repository's root means the whole
+/// revision (`None`).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
+    let unscripted = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none());
+    if definition_scope(definition).is_none() && unscripted.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
+        return None;
+    }
     let paths = definition_scope(definition)
         .or_else(|| {
             let builtin = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none())?;

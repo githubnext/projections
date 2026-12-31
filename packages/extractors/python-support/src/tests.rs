@@ -641,8 +641,9 @@ fn an_interpreter_in_a_checkout_the_request_doesnt_name_is_passed_over_from_insi
         let found = resolve(interpreter, Some(&path), &inside).unwrap();
         assert_eq!(found.parent(), Some(machine.as_path()), "{interpreter}");
     }
-    // Run from elsewhere, nothing names the checkout.
+    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
+    // repository's, so it's kept out from anywhere.
     let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
     let found = resolve("python3", Some(&path), &elsewhere).unwrap();
-    assert_eq!(found.parent(), Some(checkout.join("bin").as_path()));
+    assert_eq!(found.parent(), Some(machine.as_path()));
 }

@@ -509,10 +509,11 @@ fn a_ruby_and_git_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
         std::env::split_paths(&child.value).collect::<Vec<_>>(),
         std::slice::from_ref(&machine)
     );
-    // Run from elsewhere, nothing names the checkout, so its `bin` is searched first.
+    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
+    // repository's, so it's kept out from anywhere.
     let elsewhere = programs::repository_directories_from(&cx, Some(&machine));
     let ruby = interpreter::resolve(LAUNCHER, Some(&path), &elsewhere).unwrap();
-    assert_eq!(ruby.parent(), Some(checkout.join("bin").as_path()));
+    assert_eq!(ruby.parent(), Some(machine.as_path()));
 }
 
 // The runner starts an extractor in the examined repository's checkout, which a request read from Git objects may not

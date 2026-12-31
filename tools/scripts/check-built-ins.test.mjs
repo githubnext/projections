@@ -232,7 +232,7 @@ test('a library may be an export of a first-party extractor package, which its e
     composition: 'defaults',
     conformance: 'packages/extractors/drizzle-typescript/test/extend.test.ts',
   }
-  const packages = {'@githubnext/projections-drizzle': {'.': {}, './schema': {}}}
+  const packages = {'@githubnext/projections-drizzle': {'.': {}, './schema': {}, './blocked': null}}
   const problems = library =>
     check({
       builtIns: ['extractors/drizzle-schema'],
@@ -241,6 +241,8 @@ test('a library may be an export of a first-party extractor package, which its e
       context: {...context, packageExports: packages},
     })
   assert.deepEqual(problems('@githubnext/projections-drizzle'), [])
+  // A `null` target blocks the subpath, as Node reads it.
+  assert.ok(problems('@githubnext/projections-drizzle/blocked').some(problem => problem.includes('blocked is not an export')))
   const private_ = problems('@githubnext/projections-drizzle/private')
   for (const problem of [
     'extractors/drizzle-schema: @githubnext/projections-drizzle/private is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK, or of a first-party extractor package',

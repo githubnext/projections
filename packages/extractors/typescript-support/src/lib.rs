@@ -71,15 +71,19 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     if let Some(only) = only {
         argv.extend(["--only".to_owned(), only.to_owned()]);
     }
-    let output = run_node(cx, request, argv)?;
+    let output = run_node(cx, request, argv, HELPER_NODE)?;
     parse_json(&output.stdout)
 }
 
+/// The Node.js releases the helper runs on, as its failures name them.
+const HELPER_NODE: &str = "Node.js 20 or newer";
+
 /// A built-in's own Node program, shipped with Projections as `installed` (built at `source` in a source checkout, with
-/// `build` its build command), run as an extractor with the machine's Node.js: `request` on stdin, and its extraction,
-/// whose warnings are reported to `cx`, read from stdout. Interim, until the built-in's library publishes to npm
+/// `build` its build command), run as an extractor with the machine's Node.js, one of the releases `requires` names
+/// (`Node.js 20.19 or newer`), which a missing Node's failure names too: `request` on stdin, and its extraction, whose
+/// warnings are reported to `cx`, read from stdout. Interim, until the built-in's library publishes to npm
 /// (.decisions/0102-built-ins-bundled-until-their-package-publishes.md): delete it with the built-in's bridge.
-pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, build: &str) -> Result<Value> {
+pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, build: &str, requires: &str) -> Result<Value> {
     let id = cx.extractor().to_owned();
     let program = cx.helper(installed, source)?;
     if !program.is_file() {
@@ -96,7 +100,7 @@ pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, b
     if let Some(fields) = request.as_object_mut() {
         fields.remove("result");
     }
-    let output = run_node(cx, &request, vec![program.to_string_lossy().into_owned()])?;
+    let output = run_node(cx, &request, vec![program.to_string_lossy().into_owned()], requires)?;
     let mut value = parse_json(&output.stdout)?;
     if let Some(object) = value.as_object_mut() {
         for warning in projections_extractor_sdk::take_warnings(object) {
@@ -108,16 +112,17 @@ pub fn node_program(cx: &Context, installed: &str, source: std::path::PathBuf, b
 
 /// Runs `argv` (a script and its arguments) with the machine's Node.js, found outside the repository, `request` on stdin.
 /// Node and the Git it runs by name to list a checkout or read a commit from Git objects are its only `PATH`, and it runs
-/// in the project's directory, or the run's temporary directory when the revision has none on disk.
-fn run_node(cx: &Context, request: &Value, script: Vec<String>) -> Result<projections_extractor_sdk::Output> {
+/// in the project's directory, or the run's temporary directory when the revision has none on disk. `requires` names the
+/// Node.js releases it runs on, for the failure when Node isn't found.
+fn run_node(cx: &Context, request: &Value, script: Vec<String>, requires: &str) -> Result<projections_extractor_sdk::Output> {
     let id = cx.extractor().to_owned();
     let mut environment = cx.environment(&cx.granted()?);
     let confined = programs::confine(cx, &mut environment, &[NODE, programs::GIT])?;
     let Some(node) = confined.found(NODE) else {
         return Err(fail(
-            "Node.js isn't on PATH: install Node.js 20 or newer, as the project's own build does",
+            format!("Node.js isn't on PATH: install {requires}, as the project's own build does"),
             Some(Diagnostic::new(format!(
-                "{id} examines a Node project with the machine's Node.js 20 or newer, \
+                "{id} examines a Node project with the machine's {requires}, \
                  which was not found on PATH outside the repository. Install Node.js as the project's own build does"
             ))),
         ));

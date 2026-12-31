@@ -10,7 +10,8 @@ function packageExport(specifier, packages) {
   return Object.entries(packages).some(([name, exports]) => {
     if (specifier !== name && !specifier.startsWith(`${name}/`)) return false
     const entry = specifier === name ? '.' : `./${specifier.slice(name.length + 1)}`
-    return typeof exports === 'object' && exports !== null && entry in exports
+    // A `null` target blocks the subpath, as Node reads it: no export.
+    return typeof exports === 'object' && exports !== null && entry in exports && exports[entry] !== null
   })
 }
 

@@ -65,6 +65,10 @@ pub fn programs(_inputs: &Value) -> Vec<Program> {
     vec![Program::fixed("node", INSTALL_NODE)]
 }
 
+/// The Node.js releases its program runs on: those Drizzle Kit runs on, as its `engines` says (`^20.19.0 || >=22.12.0`),
+/// which the program checks too.
+const REQUIRES_NODE: &str = "Node.js 20.19 or newer (22.12 or newer on Node.js 22)";
+
 /// How to install the Node.js its program runs on: one Drizzle Kit runs on, as its `engines` says.
 const INSTALL_NODE: &str =
     "install Node.js 20.19 or newer, or 22.12 or newer on Node.js 22 (https://nodejs.org/en/download), as the project's own build does";
@@ -86,6 +90,7 @@ pub fn collect(cx: &Context) -> Result<Value> {
         "helpers/node/drizzle-schema.mjs",
         source,
         "npm run build --workspace @githubnext/projections-drizzle",
+        REQUIRES_NODE,
     )?;
     projections_extractor_sdk::numbers::read_written(&mut extraction);
     projections_extractor_sdk::exported(extraction, "database/v0")

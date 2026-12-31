@@ -264,6 +264,21 @@ def rename(context):
     );
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("no previous ID"), "{}", failed.message);
+
+    // Nor an item the extraction has now, such as a relationship.
+    let failed = first(
+        r#"load("@projections/bundler", "bundler")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return bundler.defaults(options).after(bundler.GRAPH, stage("acme/rename", rename))
+
+def rename(context):
+    context.add({"id": "team:ghost", "kind": "group", "label": "ghost", "previousIds": [context.relationships()[0]["id"]]})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("no previous ID"), "{}", failed.message);
 }
 
 #[test]

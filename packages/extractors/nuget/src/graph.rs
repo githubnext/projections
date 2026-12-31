@@ -48,11 +48,16 @@ impl Dependencies<'_> {
         }
         let paths: Vec<&str> = self.projects.iter().map(|project| project.path.as_str()).collect();
         let labels = labels(&names.iter().map(String::as_str).collect::<Vec<_>>(), &paths);
-        // A project reference names the project file relative to the referencing project's directory.
-        let by_path: BTreeMap<&str, String> = paths.iter().map(|path| (*path, project_id(path))).collect();
-        let mut by_name: BTreeMap<String, Vec<&str>> = BTreeMap::new();
+        // A project reference names the project file relative to the referencing project's directory, which may be outside
+        // the projection's (`../Shared/Shared.csproj`): each is matched by its path in the repository.
+        let in_repository = |relative: &str| self.cx.repository_path(relative).ok();
+        let by_path: BTreeMap<String, String> = paths
+            .iter()
+            .filter_map(|path| Some((in_repository(path)?, project_id(path))))
+            .collect();
+        let mut by_name: BTreeMap<String, Vec<String>> = BTreeMap::new();
         for (name, path) in names.iter().zip(&paths) {
-            by_name.entry(name.to_lowercase()).or_default().push(path);
+            by_name.entry(name.to_lowercase()).or_default().push(project_id(path));
         }
         let (mut entities, mut relationships) = (vec![], vec![]);
         for ((project, name), label) in self.projects.iter().zip(&names).zip(&labels) {
@@ -82,10 +87,10 @@ impl Dependencies<'_> {
                     let referenced = library
                         .reference
                         .as_deref()
-                        .and_then(|relative| joined(&project.file, relative))
-                        .and_then(|referenced| by_path.get(referenced.as_str()).cloned())
+                        .and_then(|relative| joined(&in_repository(&project.file)?, relative))
+                        .and_then(|referenced| by_path.get(&referenced).cloned())
                         .or_else(|| match by_name.get(&library.name.to_lowercase()).map(Vec::as_slice) {
-                            Some([only]) => Some(by_path[only].clone()),
+                            Some([only]) => Some(only.clone()),
                             _ => None,
                         });
                     if let Some(referenced) = referenced {

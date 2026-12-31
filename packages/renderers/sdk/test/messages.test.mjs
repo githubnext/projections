@@ -88,8 +88,8 @@ test("`:kit:bytes` says a byte count in bytes, KiB or MiB, as the Engine's Engli
     '1023 KiB',
     '1 MiB',
     '1.0 MiB',
-    // A half rounds to even, as Rust's `{:.1}` rounds it.
-    '1.2 MiB',
+    // A half rounds up, as people and Intl round it.
+    '1.3 MiB',
     '1.3 MiB',
     '1.5 MiB',
     '2.0 MiB',

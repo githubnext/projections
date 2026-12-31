@@ -232,3 +232,22 @@ test("a message that holds a failed tool's whole message keeps only the words be
   // Words that only quote part of what the tool wrote are the author's own.
   assert.equal(failureSummary(new Error('Building failed (token)', {cause: failed}), 'messages'), `Building failed (token): ${ended}`)
 })
+
+test("a size in a summary is said as the SDKs' catalog's `:kit:bytes` says it, a half rounded up", async () => {
+  const {sizeText} = await import('../src/extractor/tool-error.ts')
+  // The same counts the Engine's and the kit's `:kit:bytes` tests pin, so a summary and its words agree.
+  for (const [bytes, said] of [
+    [1023, '1023 bytes'],
+    [1024, '1 KiB'],
+    [1_048_575, '1023 KiB'],
+    [1_048_576, '1 MiB'],
+    [1_048_577, '1.0 MiB'],
+    [1_310_719, '1.2 MiB'],
+    [1_310_720, '1.3 MiB'],
+    [3_407_872, '3.3 MiB'],
+    [4_141_875, '3.9 MiB'],
+    [4_141_876, '4.0 MiB'],
+  ] as const) {
+    assert.equal(sizeText(bytes), said, String(bytes))
+  }
+})

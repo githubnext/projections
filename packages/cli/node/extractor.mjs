@@ -1075,7 +1075,10 @@ function oneLine(purpose) {
 /** `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`. */
 function sizeText(bytes) {
   if (bytes >= 1048576 && bytes % 1048576 === 0) return `${bytes / MEBIBYTE} MiB`
-  if (bytes >= 1048576) return `${(bytes / MEBIBYTE).toFixed(1)} MiB`
+  if (bytes >= 1048576) {
+    const tenths = Math.floor(bytes / MEBIBYTE) * 10 + Math.floor(((bytes % MEBIBYTE) * 10 + MEBIBYTE / 2) / MEBIBYTE)
+    return `${Math.floor(tenths / 10)}.${tenths % 10} MiB`
+  }
   if (bytes >= 1024) return `${Math.floor(bytes / KIBIBYTE)} KiB`
   return `${bytes} bytes`
 }

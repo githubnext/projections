@@ -7,9 +7,9 @@ import {numberOf} from './values.js'
 /** Digits grouped only from five (`1023 KiB`, `10,240 MiB`), as the Engine's English groups them. */
 const grouping = {useGrouping: 'min2'} as const
 
-/** `count` in `locale` with `decimals` decimals, a half rounded to even (`1.25` is `1.2`), as the Engine rounds it. */
+/** `count` in `locale` with `decimals` decimals, a half rounded up (`1.25` is `1.3`), as the Engine rounds it. */
 function inLocale(count: number, locale: string, decimals: number): string {
-  const digits = {minimumFractionDigits: decimals, maximumFractionDigits: decimals, roundingMode: 'halfEven'} as const
+  const digits = {minimumFractionDigits: decimals, maximumFractionDigits: decimals} as const
   return new Intl.NumberFormat(locale, {...grouping, ...digits}).format(count)
 }
 

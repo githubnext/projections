@@ -63,12 +63,9 @@ pub(super) fn integer(name: &str, value: &Arg, options: &[(String, String)]) -> 
     if grouping { Ok(grouped(number)) } else { Ok(number.to_string()) }
 }
 
-/// `bytes` in tenths of a mebibyte, a half rounded to even, as Rust's `{:.1}` and `Intl.NumberFormat`'s
-/// `roundingMode: 'halfEven'` round it (`1.25` is `1.2`).
+/// `bytes` in tenths of a mebibyte, a half rounded up, as `Intl.NumberFormat` rounds it by default (`1.25` is `1.3`).
 fn tenths_of_mebibyte(bytes: i64) -> i64 {
-    let (tenths, rest) = ((bytes / MIB) * 10 + (bytes % MIB) * 10 / MIB, (bytes % MIB) * 10 % MIB);
-    let up = rest * 2 > MIB || (rest * 2 == MIB && tenths % 2 == 1);
-    if up { tenths + 1 } else { tenths }
+    (bytes / MIB) * 10 + ((bytes % MIB) * 10 + MIB / 2) / MIB
 }
 
 /// `:kit:bytes`: a byte count for people, as the renderer kit's `:kit:bytes` says it in `en`: whole mebibytes

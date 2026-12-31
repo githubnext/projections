@@ -61,7 +61,11 @@ export function oneLine(purpose: string | undefined): string | undefined {
 /** `bytes` for people: `64 MiB`, `1.5 MiB`, `812 KiB`, `96 bytes`. */
 export function sizeText(bytes: number): string {
   if (bytes >= MEBIBYTE && bytes % MEBIBYTE === 0) return `${bytes / MEBIBYTE} MiB`
-  if (bytes >= MEBIBYTE) return `${(bytes / MEBIBYTE).toFixed(1)} MiB`
+  if (bytes >= MEBIBYTE) {
+    // In whole tenths, a half rounded up, as the SDKs' catalog's `:kit:bytes` rounds it: never a float's approximation.
+    const tenths = Math.floor(bytes / MEBIBYTE) * 10 + Math.floor(((bytes % MEBIBYTE) * 10 + MEBIBYTE / 2) / MEBIBYTE)
+    return `${Math.floor(tenths / 10)}.${tenths % 10} MiB`
+  }
   if (bytes >= KIBIBYTE) return `${Math.floor(bytes / KIBIBYTE)} KiB`
   return `${bytes} bytes`
 }

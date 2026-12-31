@@ -5,8 +5,14 @@ import {readFileSync} from 'node:fs'
 /** The extractor SDKs' English catalog, every ID a report's words may name. */
 const CATALOG = JSON.parse(readFileSync(new URL('../../../packages/extractors/sdk/messages/en.json', import.meta.url), 'utf8'))
 
-/** The renderer SDK's formatter, which words a catalog's messages as viewers see them; absent until that SDK is built. */
-const presentation = await import('../../../packages/renderers/sdk/dist/presentation.js').catch(() => undefined)
+/**
+ * The renderer SDK's formatter, which words a catalog's messages as viewers see them, or why it can't be loaded (it
+ * isn't built yet).
+ */
+const formatter = await import('../../../packages/renderers/sdk/dist/presentation.js').then(
+  presentation => ({presentation}),
+  error => ({failed: error instanceof Error ? error.message : String(error)}),
+)
 
 /** What joins a summary's messages, as every SDK joins their English. */
 const JOINED = ': '
@@ -36,10 +42,10 @@ export function wordsMismatch(words, summary) {
   }
   const unknown = words.filter(({id}) => !Object.hasOwn(CATALOG, id)).map(({id}) => id)
   if (unknown.length > 0) return `the summary's words name messages the SDKs' catalog hasn't: ${unknown.join(', ')}`
-  if (presentation === undefined) {
-    return "the summary's words can't be said until the renderer SDK is built: npm run tools -- build packages/renderers/sdk"
+  if (formatter.failed !== undefined) {
+    return `the summary's words can't be said without the renderer SDK's formatter (npm run tools -- build packages/renderers/sdk): ${formatter.failed}`
   }
-  const said = words.map(({id, args}) => presentation.formatMessage(CATALOG[id], 'en', args, {isolate: false})).join(JOINED)
+  const said = words.map(({id, args}) => formatter.presentation.formatMessage(CATALOG[id], 'en', args, {isolate: false})).join(JOINED)
   if (said !== summary) return `expected the summary's words to say ${JSON.stringify(summary)}, they say ${JSON.stringify(said)}`
   return undefined
 }

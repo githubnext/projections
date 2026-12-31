@@ -60,7 +60,37 @@ fn the_programs_directories_come_first_and_only_absolute_directories_outside_the
     // With the repository's `git` alone, git isn't found and its directory isn't kept.
     let environment = spelled("PATH", &[repository.join("bin"), PathBuf::from("repository/bin")]);
     let confined = child_path(&environment, &[GIT], &[&repository], false).unwrap();
-    assert_eq!((confined.value.as_str(), confined.found(GIT)), ("", None));
+    // No directory left: a search path that searches nothing, never an empty one, which Unix reads as the working
+    // directory.
+    assert_eq!(
+        (confined.value.as_str(), confined.found(GIT)),
+        (crate::programs::NO_SEARCH_PATH, None)
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn with_nothing_kept_a_child_never_finds_a_program_where_it_runs() {
+    let scratch = tempfile::tempdir().unwrap();
+    let repository = crate::canonical(scratch.path()).unwrap().join("repository");
+    std::fs::create_dir_all(&repository).unwrap();
+    let planted = repository.join("planted");
+    std::fs::write(&planted, "#!/bin/sh\necho ran\n").unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&planted, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let environment = spelled("PATH", std::slice::from_ref(&repository));
+    let confined = child_path(&environment, &[GIT], &[&repository], false).unwrap();
+    // A shell given only that PATH, run where the planted program is, finds nothing by its name.
+    let output = std::process::Command::new("/bin/sh")
+        .args(["-c", "command -v planted || echo none"])
+        .current_dir(&repository)
+        .env_clear()
+        .env(&confined.name, &confined.value)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout).trim(), "none");
 }
 
 #[cfg(unix)]
@@ -150,13 +180,13 @@ fn elsewhere_only_path_is_the_search_path_and_other_spellings_are_removed() {
         confined,
         ChildPath {
             name: "PATH".to_owned(),
-            value: String::new(),
+            value: crate::programs::NO_SEARCH_PATH.to_owned(),
             found: Vec::new(),
             git: true,
         }
     );
     confined.apply(&mut environment);
-    assert_eq!(environment.get("PATH"), Some(&String::new()));
+    assert_eq!(environment.get("PATH").map(String::as_str), Some(crate::programs::NO_SEARCH_PATH));
     assert!(!environment.contains_key("Path"), "{environment:?}");
     // Git was searched for and not found: the variable says so.
     assert_eq!(environment.get(GIT_VARIABLE).map(String::as_str), Some(NO_GIT));
@@ -182,7 +212,7 @@ fn reading_git_objects_fails_plainly_without_a_git_outside_the_repository() {
     let cx = testing::context(&root, json!({"id": "echo", "extractor": "echo"}));
     let mut environment = spelled("PATH", std::slice::from_ref(&root));
     assert_eq!(confine(&cx, &mut environment, &[GIT]).unwrap().found(GIT), None);
-    assert_eq!(environment.get("PATH"), Some(&String::new()));
+    assert_eq!(environment.get("PATH").map(String::as_str), Some(crate::programs::NO_SEARCH_PATH));
 }
 
 #[test]

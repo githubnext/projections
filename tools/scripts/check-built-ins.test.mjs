@@ -209,11 +209,47 @@ test('a renderer entry imports its library and the published SDK, nothing privat
     context,
   })
   assert.deepEqual(problems, [
-    'renderers/graph: @githubnext/projections-sdk/graph is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK',
+    'renderers/graph: @githubnext/projections-sdk/graph is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK, or of a first-party extractor package',
     'renderers/graph: packages/renderers/graph/src/main.tsx imports ../../graph-core/src/layout, private code beside the entry rather than its library',
     "renderers/graph: packages/renderers/graph/src/main.tsx imports @githubnext/projections-engine, which @githubnext/projections-sdk doesn't publish",
     'renderers/graph: packages/renderers/graph/README.md has no "## Extending" section: say how to compose a convention on top',
   ])
+})
+
+test('a library may be an export of a first-party extractor package, which its entry imports', () => {
+  const files = {
+    'packages/extractors/drizzle-schema/Cargo.toml':
+      '[package]\nname = "projections-extractor-drizzle-schema"\n\n[dependencies]\nprojections-extractor-sdk = { path = "../sdk" }\n',
+    'packages/extractors/drizzle-schema/src/lib.rs': '//! Drizzle.\npub fn collect() {}\n',
+    'packages/extractors/drizzle-schema/src/run.ts': "import {run} from '@githubnext/projections-drizzle'\nawait run()\n",
+    'packages/extractors/drizzle-typescript/test/extend.test.ts':
+      "import test from 'node:test'\nimport {defaults} from '@githubnext/projections-drizzle'\ntest('extends', () => defaults().before('x', {}))\n",
+    'packages/extractors/drizzle-schema/README.md': '# Drizzle\n\n## Extending\n\nCompose defaults.\n',
+  }
+  const declaration = {
+    library: '@githubnext/projections-drizzle',
+    entry: ['packages/extractors/drizzle-schema/src/lib.rs', 'packages/extractors/drizzle-schema/src/run.ts'],
+    composition: 'defaults',
+    conformance: 'packages/extractors/drizzle-typescript/test/extend.test.ts',
+  }
+  const packages = {'@githubnext/projections-drizzle': {'.': {}, './schema': {}, './blocked': null}}
+  const problems = library =>
+    check({
+      builtIns: ['extractors/drizzle-schema'],
+      registry: {parts: {'extractors/drizzle-schema': {...declaration, library}}},
+      repo: repository(files),
+      context: {...context, packageExports: packages},
+    })
+  assert.deepEqual(problems('@githubnext/projections-drizzle'), [])
+  // A `null` target blocks the subpath, as Node reads it.
+  assert.ok(problems('@githubnext/projections-drizzle/blocked').some(problem => problem.includes('blocked is not an export')))
+  const private_ = problems('@githubnext/projections-drizzle/private')
+  for (const problem of [
+    'extractors/drizzle-schema: @githubnext/projections-drizzle/private is not an export of @githubnext/projections-sdk (packages/sdk/package.json), the published TypeScript SDK, or of a first-party extractor package',
+    "extractors/drizzle-schema: packages/extractors/drizzle-schema/src/run.ts imports @githubnext/projections-drizzle, which @githubnext/projections-sdk doesn't publish",
+  ]) {
+    assert.ok(private_.includes(problem), problem)
+  }
 })
 
 test('the conformance test composes the default composition through the library, and the README says how', () => {

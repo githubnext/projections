@@ -139,3 +139,21 @@ deprecations:
     locations:
       - packages/extractors/prisma-schema
       - .built-ins/extractors/prisma-schema.yaml
+
+  - id: extraction-limitations-strings
+    kind: schema
+    what: The extraction document's `provenance.limitations`, its limitations as a list of English strings.
+    replacement: "`provenance.limitationEntries`: each limitation's English as `message`, with the CLI's words for it (`words`)."
+    deprecated: 0.16.0
+    remove: 0.17.0
+    issue: 1903
+    decision: '0093'
+    note: Writers stop writing it in 0.17.0 (decision 0093's second step); readers keep reading it, and the v0 schema keeps it, until extraction-document/v1, whose upgrade step builds entries from it (packages/schemas/removed-in-v1.json).
+    locations:
+      - {path: packages/schemas/src/typebox/documents.ts, contains: 'limitations: Type.Array'}
+      - {path: packages/cli/src/limitation/mod.rs, contains: 'pub(crate) fn recorded'}
+      - {path: packages/cli/src/limitation/read.rs, contains: SUPPLIED_PREFIX}
+      - {path: packages/cli/src/runtime/limits.rs, contains: 'provenance["limitations"]'}
+      - {path: packages/host/inspector/src/app/revisions.ts, contains: suppliedPrefix}
+      - {path: tools/scripts/extractor-cases/outcome.mjs, contains: WARNED}
+      - {path: docs/contracts/saved-documents.md, contains: limitationEntries}

@@ -113,28 +113,71 @@ fn string(name: &str, value: &Arg) -> Result<String, String> {
     }
 }
 
-/// The variant whose keys match the selectors' values, exact keys preferred over `*` in selector order, as MF2
-/// selects for `:string`.
+/// A selector's value: text for `:string`, a whole number for `:integer`.
+enum Selected {
+    Text(String),
+    Integer(i64),
+}
+
+/// How a variant's key fits a selector's value, best first: as MF2 prefers an exact key, then (for `:integer`) the
+/// value's plural category, then `*`.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Fit {
+    Exact,
+    Category,
+    Any,
+}
+
+/// The plural category of `number` in English: `one` for 1, `other` for every other whole number.
+fn plural_category(number: i64) -> &'static str {
+    if number == 1 { "one" } else { "other" }
+}
+
+/// How `key` (`None` for `*`) fits `value`, or `None` when it doesn't.
+fn fit(key: Option<&String>, value: &Selected) -> Option<Fit> {
+    let Some(key) = key else {
+        return Some(Fit::Any);
+    };
+    match value {
+        Selected::Text(text) => (key == text).then_some(Fit::Exact),
+        Selected::Integer(number) if key.parse::<i64>().is_ok_and(|key| key == *number) => Some(Fit::Exact),
+        Selected::Integer(number) => (key == plural_category(*number)).then_some(Fit::Category),
+    }
+}
+
+/// The variant whose keys match the selectors' values, as MF2 selects: by `:string`, an exact key; by `:integer`, an
+/// exact number, else its English plural category (`one`, `other`); else `*`, preferring better fits in selector
+/// order.
 fn select<'a>(source: &'a Source, args: &BTreeMap<String, Arg>) -> Result<&'a Variant, String> {
     let mut values = Vec::new();
     for selector in &source.selectors {
         let input = source.inputs.iter().find(|input| &input.variable == selector);
-        match input.and_then(|input| input.function.as_ref()) {
-            Some(function) if function.name == "string" => no_options(function)?,
-            _ => return Err(format!("the selector `${selector}` must be declared `:string`")),
-        }
-        values.push(string(selector, argument(args, selector)?)?);
+        let value = argument(args, selector)?;
+        values.push(match input.and_then(|input| input.function.as_ref()) {
+            Some(function) if function.name == "string" => {
+                no_options(function)?;
+                Selected::Text(string(selector, value)?)
+            }
+            Some(function) if function.name == "integer" => match (integer(selector, value, &function.options)?, value) {
+                (_, Arg::Integer(number)) => Selected::Integer(*number),
+                (said, _) => Selected::Text(said),
+            },
+            _ => return Err(format!("the selector `${selector}` must be declared `:string` or `:integer`")),
+        });
     }
     let best = source
         .variants
         .iter()
-        .filter(|variant| {
-            variant
+        .filter_map(|variant| {
+            let fits: Option<Vec<Fit>> = variant
                 .keys
                 .iter()
                 .zip(&values)
-                .all(|(key, value)| key.as_ref().is_none_or(|key| key == value))
+                .map(|(key, value)| fit(key.as_ref(), value))
+                .collect();
+            fits.map(|fits| (variant, fits))
         })
-        .min_by_key(|variant| variant.keys.iter().map(Option::is_none).collect::<Vec<bool>>());
+        .min_by(|(_, a), (_, b)| a.cmp(b))
+        .map(|(variant, _)| variant);
     Ok(best.expect("a message is read only with a variant of only `*` keys, which every value matches"))
 }

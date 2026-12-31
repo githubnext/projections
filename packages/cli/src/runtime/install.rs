@@ -65,13 +65,17 @@ pub(super) struct Install {
 impl Install {
     /// The commands it runs, each with its lockfile: `npm ci --ignore-scripts … (package-lock.json)`.
     pub(super) fn commands(&self) -> String {
+        self.command_list().join("; ")
+    }
+
+    /// Each command it runs, with the lockfile it installs from: `npm ci (package-lock.json)`.
+    pub(super) fn command_list(&self) -> Vec<String> {
         self.environment
             .prepare
             .iter()
             .zip(&self.lockfiles)
             .map(|(step, lockfile)| format!("{} ({lockfile})", step.run.join(" ")))
-            .collect::<Vec<_>>()
-            .join("; ")
+            .collect()
     }
 
     /// Records the last install that ran (its `outcomes` say so) in the leased workspace whose prepare runs `records`

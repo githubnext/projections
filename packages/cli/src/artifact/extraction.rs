@@ -60,6 +60,7 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
             "definitionDigest",
             "reproducibility",
             "limitations",
+            "limitationEntries",
             "toolchain",
             "execution",
             "configuration",
@@ -106,6 +107,9 @@ pub fn validate_extraction(value: &Value) -> Result<Value> {
     }
     if let Some(configuration) = provenance.get("configuration") {
         normalized_provenance["configuration"] = validate_configuration(configuration)?;
+    }
+    if let Some(entries) = provenance.get("limitationEntries") {
+        normalized_provenance["limitationEntries"] = super::limitation_entries::limitation_entries(entries)?;
     }
     if let Some(toolchain) = provenance.get("toolchain") {
         let mut normalized = Map::new();

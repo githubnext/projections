@@ -452,6 +452,15 @@ formatting its English from the catalog, and the CLI carries them into
 `expected.words` where it has one; the cases gain them once every SDK emits
 them.
 
+**Landed for an extraction's limitations.** The CLI's catalog is
+`packages/cli/messages/en.json` (`cli.*`), and a saved extraction's
+`provenance.limitationEntries` gives each limitation its English and its words
+beside `provenance.limitations`, which is deprecated for it in three steps
+([0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md)). A
+warning the extractor reported is `cli.extractor-warned`, its words an argument.
+The Engine's formatter selects on a count (`.match` on `:integer`: an exact
+number, then `one` or `other`), as English's plurals and "and 3 more" need.
+
 ### 5. The locale for shared artifacts
 
 - **The Action.** A `locale` input, a BCP 47 tag, defaulting to `en-US`. The

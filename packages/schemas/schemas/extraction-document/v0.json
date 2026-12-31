@@ -63,7 +63,17 @@
         "reproducibility": {
           "$ref": "https://schemas.projections.githubnext.com/definition/v0.json#/$defs/reproducibility"
         },
-        "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "limitations": {
+          "description": "What the run left out or relied on, in English alone: the messages of `limitationEntries`, in the same order. Deprecated for `limitationEntries`, which v1 keeps in its place; writers write both until then.",
+          "type": "array",
+          "items": {"type": "string", "minLength": 1},
+          "deprecated": true
+        },
+        "limitationEntries": {
+          "description": "The same limitations as `limitations`, in the same order: each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language. Absent from extractions saved before Projections recorded it, whose `limitations` say them in English alone.",
+          "type": "array",
+          "items": {"$ref": "#/$defs/limitationEntry"}
+        },
         "toolchain": {"type": "object", "additionalProperties": {"type": "string", "minLength": 1}},
         "execution": {"$ref": "#/$defs/execution"},
         "configuration": {"$ref": "#/$defs/configuration"},
@@ -96,6 +106,58 @@
     "digest": {"$ref": "#/$defs/sha256", "description": "Lowercase SHA-256 of the canonical extraction bytes."}
   },
   "$defs": {
+    "limitationEntry": {
+      "description": "One limitation of the extraction: what the run left out or relied on.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["message"],
+      "properties": {
+        "message": {
+          "description": "The limitation in English, as `limitations` says it.",
+          "type": "string",
+          "minLength": 1
+        },
+        "words": {
+          "description": "The limitation as messages of the CLI's catalog (`packages/cli/messages/en.json`), shown in order: a viewer words them in its language in place of `message`. Absent for a limitation the CLI didn't word.",
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 4,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "args"],
+            "properties": {
+              "id": {
+                "description": "The message ID: its producer, a dot and a kebab-case name (`rules.value-outside`).",
+                "type": "string",
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9-]*(\\.[a-z0-9-]+)+$"
+              },
+              "args": {
+                "description": "The message's arguments by name: data shown as written, each a scalar or a list of them.",
+                "type": "object",
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "null"}]
+                    },
+                    {
+                      "type": "array",
+                      "maxItems": 500000,
+                      "items": {
+                        "anyOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"type": "null"}]
+                      }
+                    }
+                  ]
+                },
+                "maxProperties": 32,
+                "propertyNames": {"minLength": 1, "maxLength": 64}
+              }
+            }
+          }
+        }
+      }
+    },
     "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "revision": {
       "description": "The examined revision: a commit, or the working tree.",

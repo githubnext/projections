@@ -134,6 +134,23 @@ fn match_prefers_an_exact_key_in_selector_order_then_star() {
 }
 
 #[test]
+fn a_count_selects_an_exact_number_then_its_english_plural_category() {
+    let source = ".input {$n :integer useGrouping=never}\n.input {$more :integer}\n.match $n $more\n0 * {{none}}\none 0 {{{$n} path}}\n* 0 {{{$n} paths}}\n* * {{{$n} paths and {$more} more}}";
+    for (count, more, said) in [
+        (0_i64, 0_i64, "none"),
+        (1, 0, "1 path"),
+        (2, 0, "2 paths"),
+        (12_345, 0, "12345 paths"),
+        (11, 1, "11 paths and 1 more"),
+    ] {
+        assert_eq!(english(source, message().arg("n", count).arg("more", more)), said, "{count} {more}");
+    }
+    let categories = ".input {$n :integer}\n.match $n\none {{one}}\nother {{other}}\n* {{any}}";
+    assert_eq!(english(categories, message().arg("n", 1_i64)), "one");
+    assert_eq!(english(categories, message().arg("n", 21_i64)), "other");
+}
+
+#[test]
 fn an_expression_without_a_function_takes_its_variables_declaration() {
     let source = ".input {$a :string}\n.input {$n :integer}\n.match $a\n* {{{$n} for {$a}}}";
     assert_eq!(english(source, message().arg("a", "x").arg("n", 1234_i64)), "1,234 for x");
@@ -253,9 +270,14 @@ fn formatting_refuses_arguments_and_functions_it_cannot_say() {
         ("{#code}x{/em}", message(), "unknown markup `em`: only `code` is supported"),
         (".input {$x :string}\n.match $x\n* {{x}}", message(), "no argument `x` was given"),
         (
-            ".input {$n :integer}\n.match $n\n1 {{one}}\n* {{other}}",
+            ".input {$n :kit:bytes}\n.match $n\n1 {{one}}\n* {{other}}",
             message().arg("n", 1_i64),
-            "the selector `$n` must be declared `:string`",
+            "the selector `$n` must be declared `:string` or `:integer`",
+        ),
+        (
+            ".input {$n :integer}\n.match $n\none {{one}}\n* {{other}}",
+            message().arg("n", "1"),
+            "the argument `n` isn't a whole number",
         ),
         (
             ".input {$x :string u=1}\n.match $x\n* {{x}}",

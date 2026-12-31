@@ -16,7 +16,9 @@ extraction in a saved document with `format: "projections.extraction"` and
     "extractor": {"id": "...", "version": "...", "release": "0.4.0"},
     "definition": {}, "definitionDigest": "sha256:<hex>",
     "configuration": {"declared": ["rewrite.yml"], "files": [{"path": "rewrite.yml", "sha256": "<hex>"}]},
-    "reproducibility": "local", "limitations": [], "toolchain": {},
+    "reproducibility": "local", "limitations": ["..."],
+    "limitationEntries": [{"message": "...", "words": [{"id": "cli.isolation", "args": {"isolation": "none"}}]}],
+    "toolchain": {},
     "execution": {"source": "local-git-objects", "fidelity": "exact", "tree": "<sha>"},
     "generated": {"values": 128, "reused": 126, "sources": ["local"]}
   },
@@ -31,6 +33,20 @@ built-in extractor's `extractor.version` is its identity version, which changes
 whenever a release changes how it writes IDs (see
 [structural rules](structural-rules.md#identity-versions)); a command extractor
 is `unversioned`.
+
+`limitationEntries` lists what the run left out or relied on, in order: each
+limitation's English (`message`) and, where the CLI wrote it, its words
+(`words`), a message of the CLI's catalog
+([`packages/cli/messages/en.json`](../../packages/cli/messages/en.json)) with
+its arguments, which hosts word in the viewer's language
+([0119](../../.decisions/0119-producer-words-are-a-catalog-beside-it.md)). A
+warning the extractor reported is the message `cli.extractor-warned`, whose
+`warning` argument is the extractor's own words. `limitations` says the same
+limitations in English alone. It is deprecated for `limitationEntries`
+([0093](../../.decisions/0093-schema-field-replaced-in-three-steps.md)): the CLI
+writes both, and a reader prefers the entries, reading `limitations` only in an
+extraction saved before Projections recorded them. Read what a limitation says
+from its words (its message ID and arguments), never from its English.
 
 `revision` names exactly what was extracted. A `commit` revision is clean
 (`dirty: false`) and its `ref` is its full commit, never a branch, tag or

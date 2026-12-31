@@ -223,6 +223,27 @@ test('a hand-made comparison names each side by the file it was supplied in', ()
   )
 })
 
+test("a side's supplied file is read from its limitation's words, not its English", () => {
+  const supplied = (file, english) => ({
+    format: 'projections.extraction',
+    provenance: {
+      revision: {kind: 'working-tree', ref: 'working-tree', commit: 'a'.repeat(40), dirty: true},
+      reproducibility: 'unknown',
+      limitations: [english],
+      limitationEntries: [{message: english, words: [{id: 'cli.supplied-output', args: {file}}]}],
+    },
+  })
+  const {choices} = artifactChoices({
+    format: 'projections.comparison',
+    before: supplied('raw-a.json', 'Fourni comme sortie d’extracteur'),
+    after: supplied('raw-b.json', 'Supplied as extractor output in other.json; no extractor ran.'),
+  })
+  assert.deepEqual(
+    choices.map(choice => choice.label),
+    ['Before · raw-a.json', 'After · raw-b.json'],
+  )
+})
+
 test('history sweeps start, read and fetch thumbnails as PNGs only', async () => {
   const calls = []
   const responses = [

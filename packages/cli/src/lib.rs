@@ -31,6 +31,7 @@ pub mod html_export;
 pub mod java;
 pub mod json_text;
 pub mod layout;
+pub mod limitation;
 pub mod mcp;
 pub mod migrate;
 pub mod network;

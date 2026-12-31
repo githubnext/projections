@@ -3085,6 +3085,59 @@ fn build_outputs_are_read_in_place_though_git_ignores_them() {
 }
 
 #[test]
+fn provenance_records_each_limitation_as_an_entry_in_the_clis_words() {
+    let (repository, _) = with_build_outputs();
+    let warned = r#"{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one"}],"relationships":[],"warnings":[{"message":"skipped a.sql"}]}"#;
+    fs::write(
+        repository.path().join(".projections/warned.json"),
+        serde_json::to_vec(&json!({"id":"warned","renderer":"graph",
+            "extractor":{"command":["/bin/sh","-c",format!("printf '%s' '{warned}'")]},
+            "execution":{"buildOutputs":["ignored/*.txt"]}}))
+        .unwrap(),
+    )
+    .unwrap();
+    let runner = repository.runner();
+    // Its entries are its limitations, in order: each the same English, with the words the CLI said it in.
+    let words = |document: &Value| {
+        let provenance = &document["provenance"];
+        let entries = provenance["limitationEntries"].as_array().unwrap();
+        let english: Vec<&Value> = entries.iter().map(|entry| &entry["message"]).collect();
+        assert_eq!(english, provenance["limitations"].as_array().unwrap().iter().collect::<Vec<_>>());
+        assert!(
+            entries.iter().all(|entry| entry["words"].as_array().unwrap().len() == 1),
+            "{entries:?}"
+        );
+        entries.iter().map(|entry| entry["words"][0].clone()).collect::<Vec<Value>>()
+    };
+    let document = runner.show("warned", "working-tree", None).unwrap();
+    let said = words(&document);
+    assert_eq!(said[0], json!({"id": "cli.isolation", "args": {"isolation": "none"}}));
+    assert_eq!(said[1], json!({"id": "cli.toolchains-not-pinned", "args": {}}));
+    assert!(
+        said.contains(&json!({"id": "cli.build-outputs-read", "args": {"count": 1, "globs": ["ignored/*.txt"]}})),
+        "{said:?}"
+    );
+    assert!(
+        said.contains(&json!({"id": "cli.extractor-warned", "args": {"warning": "skipped a.sql"}})),
+        "{said:?}"
+    );
+    assert!(
+        document["provenance"]["limitations"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("The extractor warned: skipped a.sql"))
+    );
+    fs::write(repository.path().join("ignored/second.txt"), "more").unwrap();
+    let document = runner.show("warned", "working-tree", None).unwrap();
+    assert!(words(&document).contains(&json!({"id": "cli.build-outputs-read", "args": {"count": 2, "globs": ["ignored/*.txt"]}})));
+    assert!(
+        document["provenance"]["limitations"]
+            .to_string()
+            .contains("Read 2 files matching execution.buildOutputs (ignored/*.txt)")
+    );
+}
+
+#[test]
 fn build_outputs_written_before_the_checkout_moved_are_not_read_as_its_own() {
     let (repository, _) = with_build_outputs();
     let root = repository.path();

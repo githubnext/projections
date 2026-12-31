@@ -11,5 +11,8 @@ driver:
   build: {argv: [mix, compile], cwd: packages/extractors/sdk-elixir, env: {MIX_ENV: conformance, MIX_BUILD_PATH: '{out}/build'}}
   run: {argv: [elixir, -pa, '{out}/build/lib/githubnext_projections/ebin', -e, 'Projections.Conformance.Driver.main()']}
 tiers: [core, paths-and-processes, generated-values, tokens, pipeline, extension-harness]
+# Erlang opens no file without following a link at some component of its path, so the SDK reads the revision's files
+# only from the runner's copy with no links in it (.decisions/0072), which the conformance runner gives its driver.
+linkFree: [linux, macos, windows]
 # The built-ins check reads a library, an entry and a conformance test in this language with this.
 gate: tools/scripts/check-built-ins/languages/elixir.mjs

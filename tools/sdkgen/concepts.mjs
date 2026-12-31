@@ -1,9 +1,9 @@
-// The concept table in docs/contracts/extractors.md#sdk-consistency, from the contract's concepts: each SDK's names for
+// The concept table in docs/contracts/extractor-sdks.md#sdk-consistency, from the contract's concepts: each SDK's names for
 // each shared concept, or `— why` for a deliberate gap. packages/cli/test/extractor-sdks.test.mjs checks that each SDK
 // declares the names its column gives.
 import {constantName} from './contract.mjs'
 
-export const conceptsPath = 'docs/contracts/extractors.md'
+export const conceptsPath = 'docs/contracts/extractor-sdks.md'
 const start = '<!-- generated: sdk-concepts -->'
 const end = '<!-- end generated: sdk-concepts -->'
 const tierStart = '<!-- generated: sdk-tiers -->'

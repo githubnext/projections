@@ -222,9 +222,21 @@
     },
     {
       "name": "anchorOutsideProject",
-      "when": "a subject anchor leaves the project",
-      "template": "The anchor {anchor} isn't within the project; name it relative to the project",
+      "when": "a subject anchor leaves the repository",
+      "template": "The anchor {anchor} isn't within the repository; name it relative to the project",
       "placeholders": {"anchor":"the value, quoted as JSON"}
+    },
+    {
+      "name": "pathOutsideRepository",
+      "when": "a path an extractor reads leaves the repository: it is absolute, holds a NUL, or climbs above the root with `..`",
+      "template": "Path must stay within the repository: {path}",
+      "placeholders": {"path":"the path as the extractor gave it"}
+    },
+    {
+      "name": "pathBackslash",
+      "when": "a path the definition declares (an input, a subject anchor or a scope) holds a `\\`, which no declared path may, on any system",
+      "template": "Use / to separate the folders of a declared path, not \\: {path}",
+      "placeholders": {"path":"the path as the definition declares it"}
     },
     {
       "name": "anchorOutsideScope",
@@ -1000,6 +1012,12 @@
       "name": "contract",
       "tier": "core",
       "description": "A constant of the contract by name, and the value the SDK uses: the contract's, which every SDK echoes."
+    },
+    {
+      "name": "declared-paths",
+      "tier": "paths-and-processes",
+      "cases": "sdk/declared-paths.json",
+      "description": "Protocol cases that read paths and check anchors as a definition declares them (.decisions/0112): resolved lexically, leaving the project but never the repository, never through a link, and with `/` as their only separator; the text or answer each gives, or why it is refused. Its revisions hold contents, links and a folder outside them."
     },
     {
       "name": "tokens",

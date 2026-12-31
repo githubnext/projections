@@ -213,6 +213,14 @@ export const SdkSchema = Closed({
   manifest: Type.Optional(RepositoryPath),
   driver: Closed({build: Type.Optional(SdkCommand), run: SdkCommand}),
   tiers: Type.Array(Type.String({pattern: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$'}), {minItems: 1, uniqueItems: true}),
+  linkFree: Type.Optional(
+    Type.Array(Type.Enum(['linux', 'macos', 'windows']), {
+      minItems: 1,
+      uniqueItems: true,
+      description:
+        "The systems on which the SDK reads the revision's files only from the runner's copy with no links in it (extractor.linkFree, .decisions/0072), which the conformance runner then gives its driver.",
+    }),
+  ),
   /** The built-ins check's adapter for the language, when a built-in's library may be in this SDK. */
   gate: Type.Optional(Type.String({pattern: '^tools/scripts/check-built-ins/languages/[a-z]+\\.mjs$'})),
 })

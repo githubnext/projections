@@ -1,9 +1,9 @@
 // How the conformance runner (../sdk-conformance.mjs) readies a case for a driver: what its family needs on disk (a
 // revision) under a fresh temporary directory, with the paths the case names filled in.
 import {spawnSync} from 'node:child_process'
-import {chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync} from 'node:fs'
+import {chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
-import {join} from 'node:path'
+import {dirname, join, resolve} from 'node:path'
 import {preparedResult} from './result-cases.mjs'
 
 /** `value` with every string that is `from`, or a path under it, moved under `to`. */
@@ -30,6 +30,69 @@ function written(directory, names = []) {
   }
 }
 
+/** Writes each of `contents` (a name and its text) under `directory`. */
+function filled(directory, contents = {}) {
+  for (const [name, text] of Object.entries(contents)) {
+    mkdirSync(join(directory, name, '..'), {recursive: true})
+    writeFileSync(join(directory, name), text)
+  }
+}
+
+/** Where a declared-paths case's links lead from: `outside:` and a path names one in `outside`, beside the revision. */
+const OUTSIDE = 'outside:'
+
+/**
+ * Makes each of `links` under `directory`: a link to a path in the revision as written (`real/sub`, relative to the
+ * link), or to one beside it (`outside:secret.txt`, under `outside`). On Windows a link to a folder is a junction, which
+ * needs no privilege and leads to an absolute path.
+ */
+function linked(directory, outside, links = {}) {
+  for (const [name, given] of Object.entries(links)) {
+    const path = join(directory, name)
+    mkdirSync(dirname(path), {recursive: true})
+    const target = given.startsWith(OUTSIDE) ? join(outside, given.slice(OUTSIDE.length)) : given
+    const folder = statSync(resolve(dirname(path), target)).isDirectory()
+    if (process.platform === 'win32') symlinkSync(resolve(dirname(path), target), path, folder ? 'junction' : 'file')
+    else symlinkSync(target, path)
+  }
+}
+
+/** This system as a definition's `extractor.linkFree` names it. */
+const SYSTEM = {darwin: 'macos', win32: 'windows'}[process.platform] ?? process.platform
+
+/**
+ * A declared-paths case ready for `sdk`'s driver: a protocol case whose revision, under a fresh directory, also holds
+ * files with text (`contents`) and `links`, some to files beside it (`outside`); the revision's file list as the runner
+ * writes it, when it is `listed` (its files and links, in byte order); and, where the SDK reads only from the runner's
+ * copy with no links in it (its `linkFree` systems), that copy, holding the revision's files and none of its links.
+ */
+function preparedDeclaredPaths(testCase, sdk) {
+  const names = [...(testCase.files ?? []), ...Object.keys(testCase.contents ?? {})]
+  if (testCase.stdin.repository.mode === 'git-objects') return preparedObjects(testCase)
+  const {directory: base, cleanup} = temporary()
+  const [directory, outside, copy] = ['revision', 'outside', 'link-free'].map(name => join(base, name))
+  mkdirSync(directory)
+  written(directory, testCase.files)
+  filled(directory, testCase.contents)
+  filled(outside, testCase.outside)
+  linked(directory, outside, testCase.links)
+  const named = testCase.stdin.repository.root
+  const repository = {...moved(testCase.stdin.repository, named, directory), root: directory}
+  if (testCase.listed) {
+    const file = join(base, 'files.json')
+    const listing = [...names, ...Object.keys(testCase.links ?? {})].toSorted((a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b)))
+    writeFileSync(file, JSON.stringify(listing))
+    repository.files = {file}
+  }
+  if (sdk?.linkFree?.includes(SYSTEM)) {
+    mkdirSync(copy)
+    written(copy, testCase.files)
+    filled(copy, testCase.contents)
+    repository.linkFree = {root: copy}
+  }
+  return {testCase: {...testCase, stdin: {...testCase.stdin, repository}}, cleanup}
+}
+
 /** The generation store's snapshot a case's `generations` entries make, as JSON Lines, written in its directory. */
 function snapshot(directory, entries) {
   const file = join(directory, '.generations.jsonl')
@@ -46,12 +109,13 @@ function git(directory, args) {
 }
 
 /**
- * A protocol case in `git-objects` mode ready for a driver: its `files` committed to the tree of a fresh repository,
+ * A protocol case in `git-objects` mode ready for a driver: its `files` (and `contents`) committed to the tree of a fresh repository,
  * which its request's `repository.git` names in place of the one written.
  */
 function preparedObjects(testCase) {
   const {directory, cleanup} = temporary()
   written(directory, testCase.files)
+  filled(directory, testCase.contents)
   git(directory, ['init', '-q'])
   git(directory, ['add', '-A'])
   const tree = git(directory, ['write-tree'])
@@ -127,8 +191,9 @@ function preparedFailures(testCase) {
   return {testCase: {...testCase, stdin, ...tools}, cleanup}
 }
 
-/** A case ready for a driver: with what its family needs on disk, and how to remove it. */
-export function prepared(family, testCase) {
+/** A case ready for `sdk`'s driver: with what its family needs on disk, and how to remove it. */
+export function prepared(family, testCase, sdk) {
+  if (family === 'declared-paths') return preparedDeclaredPaths(testCase, sdk)
   if ((family === 'protocol' || family === 'scope-globs') && testCase.stdin?.repository) return preparedProtocol(testCase)
   if (family === 'failures') return preparedFailures(testCase)
   if (family === 'result') {

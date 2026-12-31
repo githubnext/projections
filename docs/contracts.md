@@ -196,6 +196,8 @@ rules shared across all of them.
   variables an extractor process receives, by default and when granted.
 - [The failure's log](contracts/extractor-failure-log.md) says where, on your
   own machine, the CLI keeps a failed extraction's whole error.
+- [Extractor SDKs](contracts/extractor-sdks.md) lists each SDK's names for the
+  extractor contract's concepts and the conformance suite every SDK runs.
 - [Projection definitions](contracts/definitions.md) documents the definition
   file format.
 - [Conventions](contracts/conventions.md) specifies `inputs.conventions`, the

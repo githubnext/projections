@@ -527,6 +527,11 @@ schema = "./packages/schemas/internal/sdk-protocol.json"
 file = "packages/schemas/fixtures/sdk/scope-globs.json"
 schema = "./packages/schemas/internal/sdk-protocol.json"
 
+# The declared-paths family's cases are protocol cases too, with links and files beside the revision.
+[[schemas.associations]]
+file = "packages/schemas/fixtures/sdk/declared-paths.json"
+schema = "./packages/schemas/internal/sdk-protocol.json"
+
 [[schemas.associations]]
 file = "packages/schemas/fixtures/attribution-notices.json"
 schema = "./packages/schemas/internal/attribution-notices.json"

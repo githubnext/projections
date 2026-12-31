@@ -351,6 +351,8 @@ impl Runner {
             result: result.as_ref(),
             workspace: Some(root),
             own: false,
+            // A built-in's argv is this executable's own ([`crate::extractors::command`]).
+            builtin,
         };
         let output = if let Some((engine, image)) = &self.isolation {
             self.run_container(

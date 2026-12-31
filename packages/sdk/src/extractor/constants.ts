@@ -12,6 +12,17 @@ export const BYTE_VALUES = 256
  * nested levels of a regular expression, whose parser takes 250 at most, so it compiles none nested 125 deep.
  */
 export const MAX_ALTERNATES_DEPTH = 124
+/**
+ * The deepest a scope glob's regular expression may nest in the runner's matcher: regex-syntax's limit, which globset's
+ * regex compiler keeps. A sequence, class or star inside alternatives nests a level more, so a glob within
+ * `MAX_ALTERNATES_DEPTH` can still nest past it (`{a{a{…},b},b}` does at 84 groups).
+ */
+export const MAX_EXPRESSION_NESTING = 250
+/**
+ * How deep the runner's matcher's `**\/` (`(?:/?|.*\/)`) and `/**\/` (`(?:/|/.*\/)`) nest: a group, an alternation, a
+ * sequence and a repetition.
+ */
+export const RECURSIVE_NESTING = 4
 /** The first code point past ASCII. */
 export const FIRST_NON_ASCII = 0x80
 /** How many errors deep a failure's summary follows an error's `cause`: a cycle ends there. */

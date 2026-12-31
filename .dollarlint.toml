@@ -26,6 +26,9 @@ exclude = [
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/_journal.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/meta/*_snapshot.json",
   "packages/extractors/drizzle-schema/tests/fixtures/**/drizzle/*/snapshot.json",
+  # drizzle-schema's discovery cases: the paths both its crate's test and its library's locate.test.ts read, with the
+  # migrations folders and configs found among them. Those two tests are its check.
+  "packages/extractors/drizzle-schema/tests/fixtures/discovery.json",
   # The Java spring library's test fixtures: its case list, the bean models it draws, the bean snapshots its error
   # cases read from a revision (several malformed on purpose, one starting with a byte order mark and named bom.json,
   # which SchemaStore's catalog would take for CycloneDX) and its goldens, which are extractor responses, failures

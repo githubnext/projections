@@ -92,6 +92,8 @@ exclude:
     - 'packages/renderers/sdk/vendor/**'
     # tomli, unchanged from its PyPI release, which projections_python reads TOML with on every Python.
     - 'packages/extractors/sdk-python/python/projections_python/_vendor/**'
+    # The license texts of the packages the drizzle-schema helper bundles, as upstream ships them (notices/README.md there).
+    - 'packages/extractors/drizzle-typescript/notices/*/**'
     # Pristine shadcn/ui registry items, the base of the three-way merge in packages/host/core/scripts/shadcn/update.mjs.
     - 'packages/host/core/src/ui/components/upstream/**'
     # A comparator is one file by design (one file is one comparator and its digest; the format has no include), so
@@ -135,7 +137,7 @@ variances:
     reason: "The CI planner's rules: each condition names the paths it covers and each matrix entry the conditions it runs for, one per line, so a new language's OS-dependent paths (the Java SDK's, then the Swift and Ruby SDKs') add lines rather than logic."
     metrics:
       scc.code_lines:
-        max: 506
+        max: 508
   docs/contracts/extractors.md:
     kind: declarative
     reason: "The extractor contract, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."

@@ -30,7 +30,7 @@ fn the_runners_own_program_is_only_ever_its_exe_on_windows() {
     let own = own_program(&argv, true, true);
     assert_eq!(*own, ["git.exe".to_owned(), "status".to_owned()]);
     let environment = BTreeMap::from([("PATH".to_owned(), path(&[&first, &second]).to_string_lossy().into_owned())]);
-    let found = resolve_bare(&own, &environment, Finding::Untrusted(&[]), true).unwrap();
+    let found = resolve_bare(&own, &environment, Finding::Untrusted(&[]), None, true).unwrap();
     assert_eq!(*found, [installed.to_string_lossy().into_owned(), "status".to_owned()]);
     // Elsewhere, and for a path, it is as given.
     assert_eq!(*own_program(&argv, true, false), *argv);
@@ -118,7 +118,7 @@ fn the_inherited_pathext_never_changes_which_file_a_bare_name_finds() {
     ]);
     let argv = vec!["tool".to_owned()];
     assert_eq!(
-        *resolve_bare(&argv, &environment, Finding::Untrusted(&[]), true).unwrap(),
+        *resolve_bare(&argv, &environment, Finding::Untrusted(&[]), None, true).unwrap(),
         [exe.to_string_lossy().into_owned()]
     );
 }
@@ -144,41 +144,41 @@ fn a_program_in_the_repository_or_the_working_directory_is_never_found_and_never
 
     let argv = vec!["tool".to_owned(), "x".to_owned()];
     let environment = |path: &std::ffi::OsString| BTreeMap::from([("Path".to_owned(), path.to_string_lossy().into_owned())]);
-    let found = resolve_bare(&argv, &environment(&search_path), Finding::Untrusted(&excluded), true).unwrap();
+    let found = resolve_bare(&argv, &environment(&search_path), Finding::Untrusted(&excluded), None, true).unwrap();
     assert_eq!(*found, [installed.to_string_lossy().into_owned(), "x".to_owned()]);
     // With only the planted ones, it fails, saying why, rather than leave the name to the system's own lookup.
     let planted_only = path(&[&repository.join("bin"), &working]);
-    let error = resolve_bare(&argv, &environment(&planted_only), Finding::Untrusted(&excluded), true).unwrap_err();
+    let error = resolve_bare(&argv, &environment(&planted_only), Finding::Untrusted(&excluded), None, true).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::NotFound);
     assert!(error.to_string().contains("only inside the examined repository"), "{error}");
     // With none at all, it says that.
-    let error = located_on("absent", Some(&search_path), Finding::Untrusted(&excluded), true).unwrap_err();
+    let error = located_on("absent", Some(&search_path), Finding::Untrusted(&excluded), None, true).unwrap_err();
     assert!(error.to_string().contains("absent isn't on PATH"), "{error}");
     // Without --trust, a name with an extension is found outside them too.
     assert_eq!(
-        located_on("tool.cmd", Some(&search_path), Finding::Untrusted(&excluded), true).unwrap(),
+        located_on("tool.cmd", Some(&search_path), Finding::Untrusted(&excluded), None, true).unwrap(),
         installed.to_string_lossy()
     );
     // Under --trust, where the repository already runs its own code, the repository's own is found, a name with an
     // extension too, by its absolute path.
     let in_repository = |name: &str| repository.join("bin").join(name).to_string_lossy().into_owned();
     assert_eq!(
-        *resolve_bare(&argv, &environment(&search_path), Finding::Trusted, true).unwrap(),
+        *resolve_bare(&argv, &environment(&search_path), Finding::Trusted, None, true).unwrap(),
         [in_repository("tool.exe"), "x".to_owned()]
     );
     assert_eq!(
-        located_on("tool.cmd", Some(&search_path), Finding::Trusted, true).unwrap(),
+        located_on("tool.cmd", Some(&search_path), Finding::Trusted, None, true).unwrap(),
         in_repository("tool.cmd")
     );
     // A path is as given.
     assert_eq!(
-        located_on("bin/tool", Some(&search_path), Finding::Trusted, false).unwrap(),
+        located_on("bin/tool", Some(&search_path), Finding::Trusted, None, false).unwrap(),
         "bin/tool"
     );
     // Never in a relative directory, even then; and the failure says it was skipped, whatever the CLI's own directory
     // holds, since a relative directory is read from where the command runs.
     for finding in [Finding::Trusted, Finding::Untrusted(&[])] {
-        let error = located_on("tool", Some(&path(&[Path::new("bin")])), finding, true).unwrap_err();
+        let error = located_on("tool", Some(&path(&[Path::new("bin")])), finding, None, true).unwrap_err();
         assert!(error.to_string().contains("outside its relative directories"), "{error}");
     }
 }
@@ -527,12 +527,13 @@ fn a_bare_name_is_as_rusts_own_lookup_reads_it_so_any_dot_gives_it_an_extension(
     let scratch = tempfile::tempdir().unwrap();
     let exe = scratch.path().join("exe");
     file(&exe, "python3.12.exe");
-    assert!(located_on("python3.12", Some(&path(&[&exe])), Finding::Untrusted(&[]), true).is_err());
+    assert!(located_on("python3.12", Some(&path(&[&exe])), Finding::Untrusted(&[]), None, true).is_err());
     let named = file(&scratch.path().join("named"), "python3.12");
     let found = located_on(
         "python3.12",
         Some(&path(&[&scratch.path().join("named")])),
         Finding::Untrusted(&[]),
+        None,
         true,
     );
     assert_eq!(found.unwrap(), named.to_string_lossy());
@@ -553,7 +554,7 @@ fn the_path_searched_and_kept_is_the_one_the_child_sees() {
     ]);
     // On Windows the child sees the last spelling, which replaces an earlier one; both are searched and kept by it.
     let argv = vec!["tool".to_owned()];
-    let found = resolve_bare(&argv, &environment, Finding::Trusted, true).unwrap();
+    let found = resolve_bare(&argv, &environment, Finding::Trusted, None, true).unwrap();
     assert_eq!(
         fs::canonicalize(Path::new(&found[0]).parent().unwrap()).unwrap(),
         fs::canonicalize(&last).unwrap()
@@ -577,7 +578,7 @@ fn a_program_only_in_the_repository_with_relative_directories_skipped_says_both(
     let repository = fs::canonicalize(scratch.path()).unwrap().join("repository");
     file(&repository.join("bin"), "tool.exe");
     let searched = path(&[&repository.join("bin"), Path::new("relative")]);
-    let error = located_on("tool", Some(&searched), Finding::Untrusted(&[&repository]), true).unwrap_err();
+    let error = located_on("tool", Some(&searched), Finding::Untrusted(&[&repository]), None, true).unwrap_err();
     let said = error.to_string();
     assert!(said.contains("only inside the examined repository"), "{said}");
     assert!(said.contains("relative directories were skipped"), "{said}");

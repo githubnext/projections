@@ -542,6 +542,12 @@ impl Runner {
         }
     }
 
+    /// Whether `program` is the executable this runner starts built-in extractors with ([`Runner::executable`]), named
+    /// as the runner names it.
+    fn runs_itself(&self, program: &str) -> bool {
+        self.executable().is_ok_and(|executable| executable.to_string_lossy() == program)
+    }
+
     /// A runner for the Git checkout enclosing `path` (a working tree's top level,
     /// found the way `git rev-parse --show-toplevel` does), so commands work from
     /// any subdirectory. A bare repository or a path Git doesn't recognize is used

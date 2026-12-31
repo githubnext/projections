@@ -51,14 +51,68 @@ fn the_path_a_child_sees_is_the_last_spelling_on_windows_and_only_path_elsewhere
 }
 
 #[test]
-fn a_program_with_a_directory_runs_as_written() {
-    for trusted in [false, true] {
-        let found = lookup(trusted, &[])
-            .find_on("./gradlew", Path::new("."), &BTreeMap::new(), false)
-            .unwrap();
-        assert_eq!(found.program, Path::new("./gradlew"));
-        assert!(found.environment.is_empty());
+fn under_trust_a_program_with_a_directory_runs_as_written() {
+    let found = lookup(true, &[])
+        .find_on("./gradlew", Path::new("."), &BTreeMap::new(), false)
+        .unwrap();
+    assert_eq!(found.program, Path::new("./gradlew"));
+    assert!(found.environment.is_empty());
+}
+
+#[cfg(unix)]
+#[test]
+fn without_trust_a_program_named_by_a_path_runs_only_outside_the_repository() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let (checkout, tools, elsewhere) = (base.join("checkout"), base.join("tools"), base.join("elsewhere"));
+    checkout_in(&checkout);
+    fs::create_dir_all(&elsewhere).unwrap();
+    let planted = program(&checkout.join("bin"), "tool");
+    let installed = program(&tools, "tool");
+    std::os::unix::fs::symlink(&planted, tools.join("linked")).unwrap();
+    let (untrusted, trusted) = (lookup(false, &[&checkout]), lookup(true, &[&checkout]));
+    let inside = "is inside the examined repository or the directory it runs in, where a program never runs from without --trust";
+    let checked = |named: &str, cwd: &Path| untrusted.find_on(named, cwd, &BTreeMap::new(), false);
+    // Inside the repository however it's named: relative, absolute, through `..` from outside, or through a link.
+    let named = [
+        ("bin/tool".to_owned(), checkout.clone()),
+        (planted.to_string_lossy().into_owned(), elsewhere.clone()),
+        ("../checkout/bin/tool".to_owned(), elsewhere.clone()),
+        (tools.join("linked").to_string_lossy().into_owned(), elsewhere.clone()),
+    ];
+    for (named, cwd) in &named {
+        let error = checked(named, cwd).err().unwrap();
+        assert_eq!(error.kind(), std::io::ErrorKind::NotFound, "{named}");
+        assert!(error.to_string().contains(inside), "{named}: {error}");
+        // Under trust, it runs as written.
+        assert_eq!(
+            trusted.find_on(named, cwd, &BTreeMap::new(), false).unwrap().program,
+            Path::new(named)
+        );
     }
+    // Outside, it runs by the absolute path checked, named absolutely or from where it runs.
+    let named = installed.to_string_lossy().into_owned();
+    assert_eq!(checked(&named, &checkout).unwrap().program, installed);
+    assert_eq!(checked("../tools/./tool", &elsewhere).unwrap().program, installed);
+    // One that can't run isn't started either.
+    let error = checked("../tools/absent", &elsewhere).err().unwrap();
+    assert!(error.to_string().contains("isn't a program that can run here"), "{error}");
+}
+
+#[cfg(windows)]
+#[test]
+fn on_windows_without_trust_a_path_into_the_repository_in_another_case_is_refused() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = scratch.path().canonicalize().unwrap();
+    let (checkout, elsewhere) = (base.join("Checkout"), base.join("elsewhere"));
+    fs::create_dir_all(&elsewhere).unwrap();
+    let planted = program(&checkout.join("bin"), "tool.exe");
+    let folded = planted.to_string_lossy().to_uppercase();
+    let error = lookup(false, &[&checkout])
+        .find_on(&folded, &elsewhere, &BTreeMap::new(), true)
+        .err()
+        .unwrap();
+    assert!(error.to_string().contains("is inside the examined repository"), "{error}");
 }
 
 #[cfg(unix)]

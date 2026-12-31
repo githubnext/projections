@@ -67,13 +67,20 @@ fn unmet(
         .directory
         .as_deref()
         .map_or_else(|| project.to_owned(), |directory| project.join(directory));
+    // Why a run without trust refuses a path the extractor would start, the first one it refuses.
+    let mut refused = None;
     let found = std::iter::once(name).chain(&program.alternatives).any(|candidate| {
         if trusted {
             super::lookup::find_trusted(&directory, candidate).is_some_and(|found| super::lookup::executable(&found))
         } else {
-            super::lookup::find_executable(&directory, root, candidate).is_some()
+            super::lookup::find_executable(&directory, root, candidate)
+                .map_err(|reason| refused = refused.take().or(reason))
+                .is_ok()
         }
     });
+    if !found && let Some(reason) = refused {
+        return Some(format!("{reason}, and {extractor} runs it: {fix}"));
+    }
     (!found).then(|| {
         let place = if name.contains(['/', '\\']) {
             let shown = directory
@@ -176,6 +183,40 @@ mod tests {
         std::fs::write(&javac, "").unwrap();
         executable(&javac);
         assert!(super::missing(project.path(), project.path(), &spring, variable).is_empty());
+    }
+
+    #[test]
+    fn without_trust_a_program_named_by_a_path_inside_the_repository_is_missing_saying_why() {
+        let (project, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let none = |_: &str| None;
+        let venv = project.path().join(".venv/bin");
+        std::fs::create_dir_all(&venv).unwrap();
+        let planted = venv.join("python");
+        let installed = machine.path().join("python");
+        for file in [&planted, &installed] {
+            std::fs::write(file, "").unwrap();
+            executable(file);
+        }
+        // python-public-api runs inputs.python without trust: one in the repository, however it's named, isn't run.
+        let named = |python: &str| {
+            let definition = json!({"extractor": "python-public-api", "inputs": {"python": python}});
+            super::missing(project.path(), project.path(), &definition, none)
+                .into_iter()
+                .filter(|found| found.starts_with(python))
+                .collect::<Vec<_>>()
+        };
+        for python in [planted.to_string_lossy().into_owned(), "./.venv/bin/python".to_owned()] {
+            let found = named(&python);
+            assert_eq!(found.len(), 1, "{python}: {found:?}");
+            assert!(
+                found[0].starts_with(&format!(
+                    "{python} is inside the examined repository or the directory it runs in, where a program never runs from without --trust, and python-public-api runs it: "
+                )),
+                "{found:?}"
+            );
+        }
+        // One outside it is found.
+        assert!(named(&installed.to_string_lossy()).is_empty());
     }
 
     /// Lets `path` run.

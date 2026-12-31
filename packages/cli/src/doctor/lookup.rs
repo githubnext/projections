@@ -65,8 +65,9 @@ pub(super) fn built_in_program(name: &str, path: &std::ffi::OsStr, root: &Path) 
 
 /// `program` resolved as a process without `--trust` starts it, never in the checkout at `checkout`, `directory` or a
 /// relative directory ([`search`]), and only a file it may execute (on Unix, one with
-/// an execute bit set), as a launch skips any other on `PATH` and fails on a path to one.
-pub(super) fn find_executable(directory: &Path, checkout: &Path, program: &str) -> Option<PathBuf> {
+/// an execute bit set), as a launch skips any other on `PATH` and fails on a path to one. When it isn't found, why, if
+/// a run without trust would refuse the path it names ([`projections_extractor_sdk::programs::Refused::Inside`]).
+pub(super) fn find_executable(directory: &Path, checkout: &Path, program: &str) -> Result<PathBuf, Option<String>> {
     search(directory, checkout, program, executable)
 }
 
@@ -84,15 +85,24 @@ pub(super) fn executable(path: &Path) -> bool {
     }
 }
 
-/// `program`, as a path from `root` or a name on `PATH`, where `accept` takes it. A name is found as a process the
-/// runner starts without `--trust` finds it, on every platform: never in the checkout, `root` or a relative directory,
-/// and by its absolute path; on Windows a bare one with its pinned extension order ([`crate::runtime::spawned`]).
-fn search(root: &Path, checkout: &Path, program: &str, accept: fn(&Path) -> bool) -> Option<PathBuf> {
+/// `program`, as a path from `root` or a name on `PATH`, where `accept` takes it, as a process the runner starts without
+/// `--trust` finds it, on every platform: never in the checkout, `root` or a relative directory. A path is only the
+/// absolute one it names outside them ([`projections_extractor_sdk::programs::named_path`]), and a name is found by its
+/// absolute path; on Windows a bare one with its pinned extension order ([`crate::runtime::spawned`]). When it isn't
+/// found, why a path inside them is refused.
+fn search(root: &Path, checkout: &Path, program: &str, accept: fn(&Path) -> bool) -> Result<PathBuf, Option<String>> {
+    use projections_extractor_sdk::programs::{Refused, named_path};
     if program.contains('/') || program.contains('\\') {
-        let path = root.join(program);
-        return accept(&path).then_some(path);
+        return match named_path(program, root, &[checkout, root]) {
+            Ok(path) if accept(&path) => Ok(path),
+            Err(Refused::Inside(reason)) => Err(Some(reason)),
+            _ => Err(None),
+        };
     }
-    crate::runtime::spawned(program, &std::env::var_os("PATH")?, &[checkout, root]).filter(|found| accept(found))
+    std::env::var_os("PATH")
+        .and_then(|path| crate::runtime::spawned(program, &path, &[checkout, root]))
+        .filter(|found| accept(found))
+        .ok_or(None)
 }
 
 #[cfg(test)]

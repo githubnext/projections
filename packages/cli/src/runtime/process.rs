@@ -188,7 +188,10 @@ impl Runner {
         // Named in a failure as written, not as the file found for it (`node` or `git`, never `node.exe`): a bare
         // Python as the interpreter it runs as, as before.
         let shown = program_name(if bounds.own { argv } else { &launched });
-        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
+        // Without trust, a program named by a path runs only outside `excluded`, but for this executable, running a
+        // built-in, which the runner starts by its own path.
+        let from = (!self.runs_itself(&launched[0])).then_some(cwd);
+        let found = program::found_bare(&launched, environment, finding, from).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;
@@ -335,7 +338,7 @@ impl Runner {
         let excluded: [&Path; 3] = [&self.repo, workspace, cwd];
         let finding = self.finding(&excluded, false);
         let launched = crate::python::launch(argv, environment, finding, cwd)?;
-        let found = program::found_bare(&launched, environment, finding).map_err(|error| super::StartFailure {
+        let found = program::found_bare(&launched, environment, finding, Some(cwd)).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,
         })?;

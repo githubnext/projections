@@ -36,10 +36,12 @@ impl Lookup {
         }
     }
 
-    /// The file `program` starts as, run in `cwd` with `environment`: one with a directory as it is; a bare name found
+    /// The file `program` starts as, run in `cwd` with `environment`: one with a directory as it is under trust, and
+    /// without trust only as the absolute path it names from `cwd`, outside the examined repository, the directory it
+    /// runs in and this process's, and the checkout each of those is in ([`programs::named_path`]); a bare name found
     /// on the `PATH` it runs with ([`programs::path_of`]), outside relative directories, and without trust outside the
-    /// examined repository, the directory it runs in and this process's, and the checkout each of those is in, and on
-    /// Windows only as an `.exe`. Under trust, a batch file (`npm.cmd`) found on Windows runs as the runner starts one:
+    /// same directories, and on Windows only as an `.exe`. Under trust, a batch file (`npm.cmd`) found on Windows runs
+    /// as the runner starts one:
     /// with `NoDefaultCurrentDirectoryInExePath`, and its `PATH` without relative directories.
     /// A tool whose environment has no `PATH` at all is found on this process's own, by the same rules, as Rust's own
     /// lookup would find it there; an empty `PATH` searches nothing.
@@ -79,8 +81,23 @@ impl Lookup {
                 "{program} names a drive or a stream, which a tool never runs as without --trust: name the tool's .exe"
             )));
         }
-        if program.is_empty() || programs::has_directory(program) || (windows && program.contains(':')) {
+        if program.is_empty() || (self.trusted && (programs::has_directory(program) || (windows && program.contains(':')))) {
             return Ok(as_written());
+        }
+        if programs::has_directory(program) {
+            // Without trust, a path is started only outside the repository, by the absolute path checked.
+            let excluded = self.excluded(cwd);
+            let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
+            let found = programs::named_path(program, cwd, &excluded).map_err(|refused| match refused {
+                programs::Refused::Inside(reason) => missing(format!("{reason}: name one outside them, or pass --trust")),
+                programs::Refused::Unrunnable(reason) => {
+                    missing(format!("{reason}: name a program this process may start, outside the repository"))
+                }
+            })?;
+            return Ok(Found {
+                program: found,
+                environment: Vec::new(),
+            });
         }
         // Only a missing `PATH` falls back; an empty one, as any empty entry, searches nothing.
         let path = programs::path_of(environment, windows)
@@ -99,16 +116,8 @@ impl Lookup {
                 environment,
             });
         }
-        let here = std::env::current_dir().ok();
-        let places: Vec<&Path> = self
-            .repository
-            .iter()
-            .map(PathBuf::as_path)
-            .chain([cwd])
-            .chain(here.as_deref())
-            .collect();
-        let checkouts: Vec<PathBuf> = places.iter().map(|place| programs::enclosing_checkout(place)).collect();
-        let excluded: Vec<&Path> = places.iter().copied().chain(checkouts.iter().map(PathBuf::as_path)).collect();
+        let excluded = self.excluded(cwd);
+        let excluded: Vec<&Path> = excluded.iter().map(PathBuf::as_path).collect();
         let refused = || {
             missing(format!(
                 "{program} isn't on PATH outside the examined repository, the directory it runs in and relative directories, which a tool never runs from without --trust: install it elsewhere on PATH"
@@ -120,6 +129,15 @@ impl Lookup {
             program,
             environment: Vec::new(),
         })
+    }
+
+    /// The directories a tool run in `cwd` without trust is never started from: the examined repository's, `cwd`, this
+    /// process's own directory, and the checkout each of those is in.
+    fn excluded(&self, cwd: &Path) -> Vec<PathBuf> {
+        let here = std::env::current_dir().ok();
+        let places: Vec<PathBuf> = self.repository.iter().cloned().chain([cwd.to_path_buf()]).chain(here).collect();
+        let checkouts: Vec<PathBuf> = places.iter().map(|place| programs::enclosing_checkout(place)).collect();
+        places.into_iter().chain(checkouts).collect()
     }
 }
 

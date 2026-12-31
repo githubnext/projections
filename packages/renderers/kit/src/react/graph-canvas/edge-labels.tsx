@@ -56,7 +56,7 @@ export function EdgeLabelLayer({
           {...(crowded ? {'data-edge-label-crowded': ''} : {})}
           data-edge-label-of={label.key}
           data-projections-label={label.key}
-          data-edge-label-centre={`${center.x},${center.y}`}
+          data-edge-label-center={`${center.x},${center.y}`}
         >
           <title>{labelText(label)}</title>
           <PillShape box={box} />

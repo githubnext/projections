@@ -654,7 +654,7 @@ test('a zoomable renderer opens fitted in a fixed frame, or at the 8 px text flo
       scrolls: true,
       smallestText: 8,
       outside,
-      start: {element: 'g.graph-node', corner: [-40, 16], inView: 'top-centre'},
+      start: {element: 'g.graph-node', corner: [-40, 16], inView: 'top-center'},
       cut: ['g.graph-node[data-entity-id="vscode"] at [-40, 16, 120, 96]'],
     }),
   ])
@@ -982,7 +982,7 @@ test('stage-insets passes equal insets, names uneven ones and skips fitted drawi
   assert.match(failing.details[1], /^At 390px/u)
   const [fitted] = await runChecks(insetDriver({cards: 0, fitted: 'div.canvas'}), subject, {checks: ['stage-insets']})
   assert.equal(fitted.status, 'skip')
-  assert.match(fitted.details[0], /centres a fitted drawing \(div\.canvas\)/u)
+  assert.match(fitted.details[0], /centers a fitted drawing \(div\.canvas\)/u)
   const overlaid = {cards: 1, first: 'div.panel', overlaid: 30, insets: {top: 30, right: 8, bottom: 8, left: 8}}
   const [clear] = await runChecks(insetDriver(overlaid), subject, {checks: ['stage-insets']})
   assert.equal(clear.status, 'pass')
@@ -1136,7 +1136,7 @@ test('region-insets fails text of several lines against a change region, once pe
   ])
 })
 
-test('label-centring fails a label off its centre, once per kind, saying which way', async () => {
+test('label-centering fails a label off its centre, once per kind, saying which way', async () => {
   const labelDriver = labels => ({
     async load() {
       return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
@@ -1146,7 +1146,7 @@ test('label-centring fails a label off its centre, once per kind, saying which w
     },
     sleep: () => Promise.resolve(),
   })
-  const [passing] = await runChecks(labelDriver([]), subject, {checks: ['label-centring']})
+  const [passing] = await runChecks(labelDriver([]), subject, {checks: ['label-centering']})
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const [failing] = await runChecks(
     labelDriver([
@@ -1154,23 +1154,23 @@ test('label-centring fails a label off its centre, once per kind, saying which w
       {element: 'span.chip[data-entity-id="b"]', above: 4.2, below: 5.1},
     ]),
     subject,
-    {checks: ['label-centring']},
+    {checks: ['label-centering']},
   )
   assert.equal(failing.status, 'fail')
   assert.deepEqual(failing.details, [
-    'span.chip[data-entity-id="a"] sets its text 0.5px high of its centre (4px above the capitals, 5px below the baseline): put the text in the kit\'s `pk-label` (2 like it)',
+    'span.chip[data-entity-id="a"] sets its text 0.5px high of its center (4px above the capitals, 5px below the baseline): put the text in the kit\'s `pk-label` (2 like it)',
   ])
   // Text in a `pk-label` already: the hint says what else sets it off.
   const [trimmed] = await runChecks(labelDriver([{element: 'li.row[data-entity-id="c"]', above: 6, below: 5, trimmed: true}]), subject, {
-    checks: ['label-centring'],
+    checks: ['label-centering'],
   })
   assert.match(
     trimmed.details[0],
-    /low of its centre .*: its text is in a \x60pk-label\x60 already, centred in the label's box: give the box equal room/u,
+    /low of its center .*: its text is in a \x60pk-label\x60 already, centered in the label's box: give the box equal room/u,
   )
 })
 
-test('centred-pixels fails a box centred off whole pixels, once per kind, naming its gaps', async () => {
+test('centered-pixels fails a box centred off whole pixels, once per kind, naming its gaps', async () => {
   const pixelDriver = children => ({
     async load() {
       return {status: 'ready', steps: [], capabilities: {changeHighlighting: 'supported', comparisonModes: ['diff']}}
@@ -1180,7 +1180,7 @@ test('centred-pixels fails a box centred off whole pixels, once per kind, naming
     },
     sleep: () => Promise.resolve(),
   })
-  const [passing] = await runChecks(pixelDriver([]), subject, {checks: ['centred-pixels']})
+  const [passing] = await runChecks(pixelDriver([]), subject, {checks: ['centered-pixels']})
   assert.equal(passing.status, 'pass', passing.details.join('\n'))
   const off = (id, before, after) => ({
     element: `span.pk-icon[data-entity-id="${id}"]`,
@@ -1189,10 +1189,10 @@ test('centred-pixels fails a box centred off whole pixels, once per kind, naming
     before,
     after,
   })
-  const [failing] = await runChecks(pixelDriver([off('a', 11.5, 11.5), off('b', 9.5, 9.5)]), subject, {checks: ['centred-pixels']})
+  const [failing] = await runChecks(pixelDriver([off('a', 11.5, 11.5), off('b', 9.5, 9.5)]), subject, {checks: ['centered-pixels']})
   assert.equal(failing.status, 'fail')
   assert.deepEqual(failing.details, [
-    'span.pk-icon[data-entity-id="a"] sits 11.5px above and 11.5px below in header.band: centre it on whole pixels, in whole, even room (the kit\'s `pk-label` and even icons) (2 like it)',
+    'span.pk-icon[data-entity-id="a"] sits 11.5px above and 11.5px below in header.band: center it on whole pixels, in whole, even room (the kit\'s `pk-label` and even icons) (2 like it)',
   ])
 })
 

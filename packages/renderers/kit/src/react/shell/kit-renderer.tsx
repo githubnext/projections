@@ -50,6 +50,7 @@ import {focusContainers, focusedIds} from '../../focus.js'
 import {showsNoChanges} from '../../scope.js'
 import type {ComparisonModel} from '../../model.js'
 import {partOwners} from '../../scope-filter.js'
+import {currentFocus, currentRowId} from '../../scope-neighborhood.js'
 import {ScopeKeptContext, useScopeContextReport, useScopeView} from './scope.js'
 import {ScopeLandingContext, ScopeSwitchContext, useScopeGlide} from './scope-glide.js'
 import {useFocusProbe, useHostFilter} from './focus.js'
@@ -102,7 +103,8 @@ export function KitRenderer({
       listeners.current.delete(listener)
     }
   }, [])
-  const {client, init, selection, selectionVersion} = renderer
+  const {client, init, selectionVersion} = renderer
+  const selection = currentRowId(renderer.selection)
   const {controls, declareControls, setControl} = useDeclaredControls(client, options.controls, renderer.options)
   const hold = usePaintAcknowledgement(client, init, renderer.progress, holdingRef)
   const root = useRef<HTMLDivElement>(null)
@@ -202,7 +204,7 @@ export function KitRenderer({
   useEffect(() => {
     if (model?.model instanceof Error) onError(model.model.message)
   }, [model, onError])
-  const focus = init?.focus
+  const focus = useMemo(() => currentFocus(init?.focus), [init])
   const focused = useMemo(() => focusedIds(resolved, focus), [resolved, focus])
   const containers = useMemo(
     () => (focus?.id !== undefined && resolved ? focusContainers(resolved, focus.id) : undefined),

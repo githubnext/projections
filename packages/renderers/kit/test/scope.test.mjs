@@ -20,6 +20,7 @@ import {
   showsNoChanges,
 } from '../dist/index.js'
 import {drawnBeyondScope, subsetContext} from '../dist/scope-context.js'
+import {currentFocus, currentRowId} from '../dist/scope-neighborhood.js'
 
 const ids = items => items.map(entry => (entry.type === 'fold' ? `[${entry.items.join(' ')}]` : entry.item))
 
@@ -556,6 +557,12 @@ test("a card's neighbours that nothing else needs are grouped by direction and k
     [...scoped.model.entities, ...scoped.model.relationships].filter(row => isNeighborGroup(row.id)).map(row => row.id),
     [group.id, `${group.id}:link`],
   )
+  // Its ID starts `pk-fold:neighbors:`. An ID a host kept from before, `pk-fold:neighbours:`, names the same card.
+  assert.ok(group.id.startsWith('pk-fold:neighbors:'))
+  const earlier = group.id.replace('pk-fold:neighbors:', 'pk-fold:neighbours:')
+  assert.equal(isNeighborGroup(earlier), true)
+  assert.deepEqual([currentRowId(earlier), currentRowId('app'), currentRowId(null)], [group.id, 'app', null])
+  assert.deepEqual(currentFocus({id: earlier, open: true}), {id: group.id, open: true})
   assert.deepEqual([link.status, link.after.kind, link.after.from, link.after.to], ['unchanged', 'depends-on', 'app', group.id])
   assert.equal(
     scoped.model.entities.some(row => group.members.includes(row.id)),

@@ -1,9 +1,9 @@
 // Labels whose capitals aren't centred in the chip, bar or button they sit on (probe call `labels`).
-import type {OffCentreLabel} from '../types.js'
+import type {OffCenterLabel} from '../types.js'
 import {colorAlpha, describe, effectiveOpacity, px, visuallyHidden} from './paint.js'
 import {fontMetrics} from './font-metrics.js'
 import {inTrimmedBox, trimmedBox} from './trimmed-labels.js'
-import {centredLabelTallest, faintAlpha, labelTolerance, paintedAlpha, pxQuoteScale, sameSize, stretchedSurface} from '../constants.js'
+import {centeredLabelTallest, faintAlpha, labelTolerance, paintedAlpha, pxQuoteScale, sameSize, stretchedSurface} from '../constants.js'
 import {offSystem} from './off-system.js'
 export {labelTolerance} from '../constants.js'
 
@@ -134,7 +134,7 @@ function merged(known: Line | undefined, line: Line): Line {
  * bottom edge, or less, by over half a pixel (`labelTolerance`). Text in SVG, visually hidden text, host chrome and
  * subtrees marked off the design system (`offSystem`) aren't labels here.
  */
-export function offCentreLabels(root: Element = document.body): OffCentreLabel[] {
+export function offCenterLabels(root: Element = document.body): OffCenterLabel[] {
   const lines = new Map<HTMLElement, Line>()
   const exempt = offSystem(root)
   const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
@@ -150,10 +150,13 @@ export function offCentreLabels(root: Element = document.body): OffCentreLabel[]
     if (!surface || !line) continue
     lines.set(surface, merged(lines.get(surface), inTrimmedBox(line, trimmedBox(parent, surface), scale)))
   }
-  const found: OffCentreLabel[] = []
+  const found: OffCenterLabel[] = []
   for (const [surface, line] of lines) {
     const box = surface.getBoundingClientRect()
-    if (surface.offsetHeight > centredLabelTallest || Math.max(...line.tops) - Math.min(...line.tops) > (line.baseline - line.capTop) / 2) {
+    if (
+      surface.offsetHeight > centeredLabelTallest ||
+      Math.max(...line.tops) - Math.min(...line.tops) > (line.baseline - line.capTop) / 2
+    ) {
       continue
     }
     if (stretched(surface, line)) continue

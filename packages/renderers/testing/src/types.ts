@@ -376,7 +376,7 @@ export interface OpeningCanvas {
   start: {
     element: string
     corner: [number, number]
-    inView: 'top-left' | 'top-centre' | 'drawing-top-left' | 'reached-top-left' | false
+    inView: 'top-left' | 'top-center' | 'drawing-top-left' | 'reached-top-left' | false
   } | null
   /** Cards (entities that hold no other) its visible area's left or top edge cuts through, described with their boxes (at most a few). */
   cut: string[]
@@ -555,7 +555,7 @@ export interface OffPixelChild {
 }
 
 /** A chip, bar or button whose text isn't centred on its capitals (probe call `labels`). */
-export interface OffCentreLabel {
+export interface OffCenterLabel {
   /** The chip, bar or button, described. */
   element: string
   /** The room between its inner top edge and the capitals' top, and between the baseline and its inner bottom edge, in CSS px. */

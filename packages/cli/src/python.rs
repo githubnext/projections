@@ -204,39 +204,18 @@ pub fn find(program: &str, root: &Path) -> Option<Vec<String>> {
 /// The Python 3 a bare `program` runs as in a trusted run in the checkout at `root` (a custom extractor's command, a
 /// `prepare` step), as a report such as `projections doctor` says it without running repository code: each launcher in
 /// turn, found on the search path `path` as the trusted run finds it ([`crate::runtime::trusted`]). One outside the
-/// checkout is asked its version as [`find`] asks it, but with `environment`, the command's own, without
-/// [`PROBE_DENIED`], so a version manager's shim selects the Python a variable the command is granted names
-/// (`PYENV_VERSION`); one inside it (an activated `.venv`) counts as found, unverified, and never runs.
+/// checkout is asked its version as [`find`] asks it, but with part of `environment`, the command's own, so a version
+/// manager's shim selects the Python a variable the command is granted names (`PYENV_VERSION`); one inside it (an
+/// activated `.venv`) counts as found, unverified, and never runs.
 ///
-/// This runs without `--trust`, and is safe only because a repository chooses which variables are granted, never their
-/// values: those always come from the user's own environment ([`crate::runtime::Runner::environment`]), never from
-/// repository data.
+/// The probe receives the runner's own variables and, of those granted, only the prepare steps' common ones
+/// (`HOME`, the `XDG_` directories, `TMPDIR`), `VIRTUAL_ENV` and the version managers' (`PYENV_`, `ASDF_`, `MISE_`,
+/// `UV_` and the like), never one that makes a shell, the loader or Python run code, and only when no path in its value
+/// is in the repository (`probe::environment`). It runs without `--trust`, and is safe only because a repository
+/// chooses which variables are granted, never their values: those always come from the user's own environment
+/// ([`crate::runtime::Runner::environment`]), never from repository data.
 pub fn find_trusted_on(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
-    let mut environment = environment.clone();
-    environment.retain(|name, _| !probe_denied(name, cfg!(windows)));
-    trusted_interpreter(program, path, &environment, root)
-}
-
-/// Variables a version probe without `--trust` never receives, whatever a definition or environment file grants: each
-/// makes a shell (a shim's `sh`) or Python run code it names before the launcher answers. The `PYTHON` ones matter
-/// only to a shim that runs Python before it answers: an interpreter asked `--version` ignores them. Names starting
-/// with one of [`PROBE_DENIED_PREFIXES`] are denied too. Doctor's NuGet probe, which also takes granted variables,
-/// passes on only those it lists instead (`LOCATING` in `doctor/dotnet/nuget.rs`).
-const PROBE_DENIED: [&str; 6] = ["BASH_ENV", "ENV", "PYTHONSTARTUP", "PYTHONPATH", "PYTHONHOME", "PYTHONINSPECT"];
-
-/// The prefixes of the dynamic loaders' variables, which a version probe never receives: `LD_` (`LD_PRELOAD`, and
-/// FreeBSD's `LD_32_PRELOAD` and `LD_LIBMAP`) and macOS's `DYLD_` (`DYLD_INSERT_LIBRARIES`).
-const PROBE_DENIED_PREFIXES: [&str; 2] = ["LD_", "DYLD_"];
-
-/// Whether `name` is one a version probe never receives ([`PROBE_DENIED`], [`PROBE_DENIED_PREFIXES`]), in any case
-/// when `windows`, as it reads names.
-fn probe_denied(name: &str, windows: bool) -> bool {
-    let name = if windows {
-        Cow::Owned(name.to_ascii_uppercase())
-    } else {
-        Cow::Borrowed(name)
-    };
-    PROBE_DENIED.contains(&name.as_ref()) || PROBE_DENIED_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
+    trusted_interpreter(program, path, &probe::environment(environment, root, cfg!(windows)), root)
 }
 
 /// [`find_trusted_on`], a launcher outside the checkout asked with `environment` as it is.
@@ -498,6 +477,7 @@ fn reported_version(
 }
 
 mod constants;
+mod probe;
 
 #[cfg(test)]
 mod tests;

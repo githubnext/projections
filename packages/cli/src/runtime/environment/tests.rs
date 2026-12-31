@@ -72,29 +72,75 @@ fn a_python_launcher_is_asked_with_the_variables_its_step_is_granted() {
     assert_eq!(missing(serde_json::Value::Null), ["python3"]);
 }
 
-/// A variable that makes a shell, the loader or Python run code never reaches the probe, though the step declares it and
-/// the user's environment sets it, while a version manager's selector does.
+/// What a step's `python` shim, which records `names`, saw of `values` when the report asked it its version, the step
+/// granted every one of `names`.
 #[cfg(unix)]
-#[test]
-fn a_denied_variable_never_reaches_the_probe_while_a_selector_does() {
-    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+fn seen_by_the_probe(checkout: &std::path::Path, names: &[&str], values: &[(&str, String)]) -> String {
+    let machine = tempfile::tempdir().unwrap();
     let seen = machine.path().join("seen.txt");
+    let recorded: Vec<String> = names.iter().map(|name| format!("${{{name}-unset}}")).collect();
     crate::test_support::write_executable(
         &machine.path().join("python"),
         &format!(
-            "#!/bin/sh\necho \"$PYENV_VERSION|${{BASH_ENV-unset}}|${{PYTHONPATH-unset}}|${{DYLD_INSERT_LIBRARIES-unset}}\" > '{}'\necho Python 3.12.0\n",
+            "#!/bin/sh\necho \"{}\" > '{}'\necho Python 3.12.0\n",
+            recorded.join("|"),
             seen.display()
         ),
     );
-    let granted = ["PYENV_VERSION", "BASH_ENV", "PYTHONPATH", "DYLD_INSERT_LIBRARIES"];
-    let runner = Runner::new(checkout.path().into(), false)
-        .with_variables(granted.iter().map(|name| ((*name).to_owned(), "/nonexistent".to_owned())).collect());
+    let runner = Runner::new(checkout.into(), false)
+        .with_variables(values.iter().map(|(name, value)| ((*name).to_owned(), value.clone())).collect());
     let declared = json!({"format": "projections.environment", "version": 0, "prepare": [
-        {"id": "python", "run": ["python3", "-m", "pip", "install", "."], "key": ["pyproject.toml"], "environment": granted}]});
+        {"id": "python", "run": ["python3", "-m", "pip", "install", "."], "key": ["pyproject.toml"], "environment": names}]});
     let environment = crate::environment::parse(".github/projections/environment.json", &declared.to_string()).unwrap();
-    let missing = runner
-        .missing_programs(&environment, checkout.path(), machine.path().as_os_str())
-        .unwrap();
+    let missing = runner.missing_programs(&environment, checkout, machine.path().as_os_str()).unwrap();
     assert_eq!(missing, Vec::<String>::new());
-    assert_eq!(std::fs::read_to_string(&seen).unwrap(), "/nonexistent|unset|unset|unset\n");
+    std::fs::read_to_string(&seen).unwrap().trim_end().to_owned()
+}
+
+/// Of a step's grants, set in the user's environment, only a version manager's selector reaches the probe: a variable
+/// that makes a shell, the loader or Python run code never does, nor one the allowlist doesn't name.
+#[cfg(unix)]
+#[test]
+fn only_an_allowlisted_grant_reaches_the_probe() {
+    let checkout = tempfile::tempdir().unwrap();
+    let names = [
+        "PYENV_VERSION",
+        "BASH_ENV",
+        "PYTHONPATH",
+        "DYLD_INSERT_LIBRARIES",
+        "PYTHONUSERBASE",
+        "SHELLOPTS",
+    ];
+    let values: Vec<(&str, String)> = names
+        .iter()
+        .map(|name| (*name, if *name == "PYENV_VERSION" { "3" } else { "x" }.to_owned()))
+        .collect();
+    assert_eq!(
+        seen_by_the_probe(checkout.path(), &names, &values),
+        "3|unset|unset|unset|unset|unset"
+    );
+}
+
+/// An allowed variable whose value, or any element of its path list, is in the repository never reaches the probe; one
+/// outside it does.
+#[cfg(unix)]
+#[test]
+fn an_allowed_grant_naming_a_path_in_the_repository_never_reaches_the_probe() {
+    let (checkout, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::create_dir_all(checkout.path().join(".venv")).unwrap();
+    let (inside, outside) = (checkout.path().join(".venv"), elsewhere.path().to_path_buf());
+    let list = std::env::join_paths([&outside, &inside]).unwrap().into_string().unwrap();
+    let names = ["VIRTUAL_ENV", "PYENV_ROOT", "MISE_DATA_DIR"];
+    let text = |path: &std::path::Path| path.to_string_lossy().into_owned();
+    let values = [
+        ("VIRTUAL_ENV", text(&inside)),
+        ("PYENV_ROOT", text(&outside)),
+        ("MISE_DATA_DIR", list),
+    ];
+    assert_eq!(
+        seen_by_the_probe(checkout.path(), &names, &values),
+        format!("unset|{}|unset", text(&outside))
+    );
+    let values = [("VIRTUAL_ENV", text(&outside))];
+    assert_eq!(seen_by_the_probe(checkout.path(), &names[..1], &values), text(&outside));
 }

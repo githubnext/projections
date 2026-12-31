@@ -18,7 +18,7 @@ const LOG_LIMIT: u64 = 4 * 1024 * 1024;
 /// Variables every prepare step receives (when set), besides those it names:
 /// package managers keep their global stores and configuration under the home
 /// and cache directories, and reach registries through proxies.
-const PREPARE_VARIABLES: [&str; 16] = [
+pub(crate) const PREPARE_VARIABLES: [&str; 16] = [
     "HOME",
     "USER",
     "LOGNAME",

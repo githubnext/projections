@@ -132,7 +132,10 @@ pub const GIT_INSTALLATION: [&str; 2] = ["GIT_EXEC_PATH", "GIT_TEMPLATE_DIR"];
 
 /// The variables every process the runner starts receives from this process, as
 /// they are: the program search path, and on Windows the Windows directory.
-const BASE: [&str; 2] = ["PATH", "SystemRoot"];
+pub(crate) const BASE: [&str; 2] = ["PATH", "SystemRoot"];
+
+/// The variables every process the runner starts receives with these values, the same for every user and run.
+pub(crate) const FIXED: [(&str, &str); 3] = [("LANG", "C.UTF-8"), ("LC_ALL", "C.UTF-8"), ("TZ", "UTC")];
 
 /// Windows' machine-wide locations and settings, which every process the runner
 /// starts on Windows receives from this process, as it receives `SystemRoot`:
@@ -589,17 +592,20 @@ impl Runner {
         Ok(())
     }
 
-    /// The environment a process the runner starts gets: fixed locale and time zone, the machine's variables, and those
-    /// of `names` (what a definition or environment file grants) that are set. A repository chooses the names, never
-    /// the values: they always come from the user's own environment (this process's, or a test's
+    /// The environment a process the runner starts gets: the fixed (`FIXED`) locale and time zone, the machine's
+    /// variables, and those of `names` (what a definition or environment file grants) that are set. A repository chooses the names,
+    /// never the values: they always come from the user's own environment (this process's, or a test's
     /// [`Runner::with_variables`]), never from repository data. Probes that run without `--trust` and take granted
-    /// variables ([`crate::python::find_trusted_on`], doctor's NuGet probe) are safe only because of that.
+    /// variables are safe only because of that: a Python launcher's version probe
+    /// ([`crate::python::find_trusted_on`]) receives only allowlisted names (the prepare steps' common ones,
+    /// `VIRTUAL_ENV` and the version managers' selectors), never one that makes a shell, the loader or Python run
+    /// code, and only when no path in the value is in the repository; doctor's NuGet probe receives only those that
+    /// locate .NET's and NuGet's files.
     pub fn environment(&self, names: &[String]) -> Result<BTreeMap<String, String>> {
-        let mut environment = BTreeMap::from([
-            ("LANG".into(), "C.UTF-8".into()),
-            ("LC_ALL".into(), "C.UTF-8".into()),
-            ("TZ".into(), "UTC".into()),
-        ]);
+        let mut environment: BTreeMap<String, String> = FIXED
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
         let machine = machine().collect::<Vec<_>>();
         for name in machine.iter().copied().chain(names.iter().map(String::as_str)) {
             ensure!(environment_name(name), "Invalid environment name");

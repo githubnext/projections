@@ -735,18 +735,42 @@ fn a_shim_whose_python_is_installed_after_a_launch_runs_on_the_next() {
     assert!(launch(&written, &environment, Finding::Trusted, project.path()).is_ok());
 }
 
+/// The denylist applies after the allowlist, so widening the allowlist to every name readmits none of it.
 #[test]
-fn a_probe_denies_code_running_variables_in_any_case_on_windows_alone() {
+fn a_probe_never_admits_a_denied_name_whatever_the_allowlist_admits() {
+    let everything = |_: &str| true;
     for windows in [false, true] {
-        assert!(probe_denied("PYTHONPATH", windows));
-        assert!(probe_denied("DYLD_INSERT_LIBRARIES", windows));
-        assert!(probe_denied("LD_PRELOAD", windows));
-        assert!(probe_denied("LD_32_PRELOAD", windows));
-        assert!(!probe_denied("PYENV_VERSION", windows));
-        assert!(!probe_denied("ENVIRONMENT", windows));
+        for name in [
+            "BASH_ENV",
+            "SHELLOPTS",
+            "PS4",
+            "PYTHONUSERBASE",
+            "LD_PRELOAD",
+            "LD_32_PRELOAD",
+            "DYLD_INSERT_LIBRARIES",
+        ] {
+            assert!(!super::probe::admits(name, windows, everything), "{name}");
+        }
+        assert!(super::probe::admits("PYENV_VERSION", windows, everything));
     }
-    for name in ["PythonPath", "dyld_library_path", "ld_preload"] {
-        assert!(probe_denied(name, true), "{name}");
-        assert!(!probe_denied(name, false), "{name}");
+    // Windows reads names in any case; elsewhere these are other variables.
+    for name in ["PythonPath", "ld_preload", "dyld_library_path"] {
+        assert!(!super::probe::admits(name, true, everything), "{name}");
+        assert!(super::probe::admits(name, false, everything), "{name}");
     }
+}
+
+/// Of the granted variables, a probe receives only the allowlisted ones, matched in any case on Windows.
+#[test]
+fn a_probe_receives_only_allowlisted_grants() {
+    let checkout = tempfile::tempdir().unwrap();
+    let granted = BTreeMap::from([
+        ("PATH".to_owned(), "/usr/bin".to_owned()),
+        ("pyenv_version".to_owned(), "3".to_owned()),
+        ("PYTHONUSERBASE".to_owned(), "user".to_owned()),
+        ("SHELLOPTS".to_owned(), "xtrace".to_owned()),
+    ]);
+    let names = |windows: bool| -> Vec<String> { super::probe::environment(&granted, checkout.path(), windows).into_keys().collect() };
+    assert_eq!(names(true), ["PATH", "pyenv_version"]);
+    assert_eq!(names(false), ["PATH"]);
 }

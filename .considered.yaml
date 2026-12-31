@@ -86,6 +86,8 @@ exclude:
     - 'packages/extractors/sdk-ruby/lib/githubnext/projections/domains.rb'
     - 'packages/extractors/sdk-ruby/lib/githubnext/projections/domains/**'
     - '.github/workflows/release.yml'
+    # The CI planner's rules: configuration data that grows with each language and platform.
+    - '.github/ci-rules.json'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'
     - 'docs/maintainers/ci-plan.md'

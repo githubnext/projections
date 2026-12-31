@@ -25,17 +25,6 @@ deprecations:
       - {path: packages/cli/src/runtime/definitions.rs, contains: deprecated flat}
       - {path: docs/contracts/definitions.md, contains: flat layout}
 
-  - id: rust-sdk-positional-tool-runners
-    kind: api
-    what: The Rust extractor SDK's positional tool runners, `tools::execute`, `tools::execute_reporting` and `Context::run`.
-    replacement: The `ToolCommand` builder, `cx.tool(program)…`, ending in `.run()` or `.run_reporting()`.
-    deprecated: 0.11.0
-    remove: 0.16.0
-    issue: 1562
-    decision: '0048'
-    locations:
-      - {path: packages/extractors/sdk/src/tools.rs, contains: 'pub fn execute_reporting('}
-
   - id: ci-flag
     kind: flag
     what: The `--ci` flag and the user configuration's `"ci"` key.
@@ -49,34 +38,6 @@ deprecations:
       - {path: packages/cli/src/network.rs, contains: ci_deprecated}
       - {path: packages/cli/src/commands/mod.rs, contains: ci_deprecated}
       - {path: packages/cli/src/network/remote.rs, contains: ci_deprecated}
-
-  - id: theme-for-color-mode
-    kind: flag
-    what: "`--theme light|dark|light,dark` on `show`, `compare` and `view screenshot`, and `/api/sweep/thumbnail`'s `theme=`."
-    replacement: '`--color-mode` and `color-mode=`; `--theme` then names a theme only.'
-    deprecated: 0.15.0
-    remove: 0.17.0
-    issue: 1935
-    decision: '0079'
-    note: Pull request 2089 removes it; it deletes this entry. The `theme` field of `projections.screenshot` JSON is a schema field, kept until that schema's next major (decision 0012).
-    locations:
-      - {path: packages/cli/src/commands/image/color_mode.rs, contains: deprecated}
-      - {path: packages/cli/src/service/sweeps.rs, contains: '"theme"'}
-      - {path: docs/runner/images.md, contains: '--theme light|dark'}
-
-  - id: embedding-theme-tokens
-    kind: protocol
-    what: The embedding bridge `theme` message's `tokens`, its colors by GitHub design token names.
-    replacement: "`colors`, keyed as a theme seed's mode is (`background`, `text`, `muted`, `border`, `accent`, `focus`)."
-    deprecated: 0.15.0
-    remove: 0.17.0
-    issue: 1956
-    decision: '0079'
-    note: Pull request 2089 removes it; it deletes this entry.
-    locations:
-      - {path: packages/host/core/src/embedding/protocol.ts, contains: 'tokens?'}
-      - {path: packages/host/core/src/embedding/parse.ts, contains: tokens}
-      - {path: docs/contracts/embedding-bridge.md, contains: tokens}
 
   - id: kit-fold-label-locale
     kind: api
@@ -102,17 +63,6 @@ deprecations:
     locations:
       - {path: packages/renderers/kit/src/react/messages.ts, contains: exportedUseKitMessage}
       - {path: packages/renderers/kit/src/react.ts, contains: useKitMessage}
-
-  - id: host-shadcn-palette
-    kind: api
-    what: The host's `shadcnPalette`, `projectorPalette` under its former name.
-    replacement: '`projectorPalette`.'
-    deprecated: 0.1.0
-    remove: 0.17.0
-    note: Deprecated before the repository's history starts, with no tracking issue yet. The host workspace is private, so nothing outside this repository imports it.
-    locations:
-      - {path: packages/host/core/src/ui/lib/tokens.ts, contains: shadcnPalette}
-      - {path: packages/host/core/src/ui/components/index.ts, contains: shadcnPalette}
 
   - id: host-nothing-hidden-title
     kind: api

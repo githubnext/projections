@@ -458,6 +458,23 @@
       }
     },
     {
+      "name": "The Swift built-ins' library, its manifest among it, runs the upgrade test as the Rust built-ins' code does, beside the macOS checks and windows-node its reads need",
+      "each": true,
+      "files": ["packages/extractors/swift-api/Sources/ProjectionsSwiftAPI/Model.swift", "packages/extractors/swift-api/Package.swift"],
+      "expect": {
+        "jobs": {
+          "public-product": [
+            "ubuntu-latest, checks",
+            "ubuntu-latest, Node",
+            "ubuntu-latest, Rust",
+            "ubuntu-latest, upgrade",
+            "macos-latest, Node"
+          ],
+          "windows-node": true
+        }
+      }
+    },
+    {
       "name": "The Java libraries that read a revision, and spring's manifest, run macOS, Windows and WebKit without a label, macOS's Node part and windows-node among them, where on Java 17 to 21 the SDK refuses to read a revision on disk and their tests assert it",
       "each": true,
       "files": [

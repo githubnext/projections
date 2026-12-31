@@ -797,7 +797,9 @@ test.describe('an --html page with a theme', () => {
     await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(31, 30, 28)')
   })
 
-  test("a framing page's theme message overrides the seed's color mode and colors, keeping its families", async ({page: tab}) => {
+  test("a framing page's theme message overrides the page's color mode and seed, keeping its families where it gives none", async ({
+    page: tab,
+  }) => {
     const embedder = `<!doctype html><html><body style="margin:0">
 <iframe id="artifact" sandbox="allow-scripts" src="https://artifact.test/page.html?theme=${encodeURIComponent(JSON.stringify({light: {background: '#eef6ff'}}))}" style="width:1000px;height:700px;border:0"></iframe>
 </body></html>`
@@ -813,13 +815,13 @@ test.describe('an --html page with a theme', () => {
     })
     const frame = tab.frames().find(candidate => candidate.url().startsWith('https://artifact.test/'))
     if (!frame) throw new Error('The artifact frame is missing')
-    const look = () =>
+    const shown = () =>
       frame.evaluate(() => {
         const style = getComputedStyle(document.querySelector('.pj-root') ?? document.body)
         return {background: style.backgroundColor, seedFamily: style.getPropertyValue('--pj-font-family').trim() === 'Georgia, serif'}
       })
     // The URL's light seed, over the written one.
-    await expect.poll(look).toEqual({background: 'rgb(238, 246, 255)', seedFamily: false})
+    await expect.poll(shown).toEqual({background: 'rgb(238, 246, 255)', seedFamily: false})
     const send = (message: Record<string, unknown>) =>
       tab.evaluate(
         posted => document.querySelector('iframe')?.contentWindow?.postMessage({protocol: 'projections-embed', version: 1, ...posted}, '*'),
@@ -828,9 +830,12 @@ test.describe('an --html page with a theme', () => {
     await send({type: 'hello'})
     // A color mode alone: the page shows that mode, in the seed's colors for it.
     await send({type: 'theme', colorMode: 'dark'})
-    await expect.poll(look).toEqual({background: 'rgb(31, 30, 28)', seedFamily: true})
-    // Colors too: they replace the seed's in that mode, and its families stay.
-    await send({type: 'theme', colorMode: 'dark', tokens: {'bgColor-default': '#102030', 'fgColor-default': '#e0e8f0'}})
-    await expect.poll(look).toEqual({background: 'rgb(16, 32, 48)', seedFamily: true})
+    await expect.poll(shown).toEqual({background: 'rgb(31, 30, 28)', seedFamily: true})
+    // A seed too: it replaces the written one in the modes it lists, and the written families stay where it gives none.
+    await send({type: 'theme', colorMode: 'dark', seed: {dark: {background: '#102030', text: '#e0e8f0'}}})
+    await expect.poll(shown).toEqual({background: 'rgb(16, 32, 48)', seedFamily: true})
+    // Its own font families win in its modes.
+    await send({type: 'theme', colorMode: 'dark', seed: {dark: {background: '#102030', sans: 'Menlo'}}})
+    await expect.poll(shown).toEqual({background: 'rgb(16, 32, 48)', seedFamily: false})
   })
 })

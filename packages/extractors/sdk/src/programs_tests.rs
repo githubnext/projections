@@ -453,9 +453,15 @@ fn a_path_is_resolved_only_as_far_as_it_exists_and_never_up_from_what_doesnt() {
         resolved(&existing.join("present").join("..").join("missing")),
         Some(canonical.join("missing"))
     );
-    // A `..` after a part that doesn't exist can't be placed: it would read as inside `existing`.
-    assert_eq!(resolved(&existing.join("missing").join("..").join("outside")), None);
-    assert_eq!(resolved(&existing.join("missing").join("..")), None);
+    let stepped = resolved(&existing.join("missing").join("..").join("outside"));
+    let up = resolved(&existing.join("missing").join(".."));
+    if cfg!(windows) {
+        // Windows reads `missing\..` by the name alone, before it looks at the file system: it is `existing`.
+        assert_eq!((stepped, up), (Some(canonical.join("outside")), Some(canonical)));
+    } else {
+        // Elsewhere, a `..` after a part that doesn't exist can't be placed: it would read as inside `existing`.
+        assert_eq!((stepped, up), (None, None));
+    }
 }
 
 #[cfg(unix)]
@@ -508,6 +514,9 @@ fn an_excluded_root_whose_git_isnt_gits_finds_nothing() {
     assert_eq!(search("git.exe", &path(&[&base.join("machine")]), true, Some(&[&root])), None);
 }
 
+// Unix only: Windows reads `missing\..` by the name alone, before it looks at the file system, so there such a Git
+// directory is placed (outside the repository), and a test link needs privileges a runner may not have.
+#[cfg(unix)]
 #[test]
 fn a_checkout_whose_git_directory_cant_be_placed_or_is_named_into_the_repository_is_kept_out() {
     let scratch = tempfile::tempdir().unwrap();
@@ -529,22 +538,19 @@ fn a_checkout_whose_git_directory_cant_be_placed_or_is_named_into_the_repository
     fs::create_dir_all(&stepped).unwrap();
     fs::write(stepped.join(".git"), "gitdir: missing/../elsewhere\n").unwrap();
     kept_out(&stepped);
-    #[cfg(unix)]
-    {
-        // Naming links that point at each other.
-        let cycle = base.join("cycle");
-        fs::create_dir_all(&cycle).unwrap();
-        std::os::unix::fs::symlink(base.join("there"), base.join("here")).unwrap();
-        std::os::unix::fs::symlink(base.join("here"), base.join("there")).unwrap();
-        fs::write(cycle.join(".git"), format!("gitdir: {}\n", base.join("here").display())).unwrap();
-        kept_out(&cycle);
-        // Named into the repository's Git directory, though a link there leads elsewhere.
-        let redirected = base.join("redirected");
-        fs::create_dir_all(&redirected).unwrap();
-        fs::create_dir_all(base.join("elsewhere")).unwrap();
-        std::os::unix::fs::symlink(base.join("elsewhere"), main.join(".git").join("redirect")).unwrap();
-        let named = main.join(".git").join("redirect").join("own");
-        fs::write(redirected.join(".git"), format!("gitdir: {}\n", named.display())).unwrap();
-        kept_out(&redirected);
-    }
+    // Naming links that point at each other.
+    let cycle = base.join("cycle");
+    fs::create_dir_all(&cycle).unwrap();
+    std::os::unix::fs::symlink(base.join("there"), base.join("here")).unwrap();
+    std::os::unix::fs::symlink(base.join("here"), base.join("there")).unwrap();
+    fs::write(cycle.join(".git"), format!("gitdir: {}\n", base.join("here").display())).unwrap();
+    kept_out(&cycle);
+    // Named into the repository's Git directory, though a link there leads elsewhere.
+    let redirected = base.join("redirected");
+    fs::create_dir_all(&redirected).unwrap();
+    fs::create_dir_all(base.join("elsewhere")).unwrap();
+    std::os::unix::fs::symlink(base.join("elsewhere"), main.join(".git").join("redirect")).unwrap();
+    let named = main.join(".git").join("redirect").join("own");
+    fs::write(redirected.join(".git"), format!("gitdir: {}\n", named.display())).unwrap();
+    kept_out(&redirected);
 }

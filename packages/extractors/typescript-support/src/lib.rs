@@ -1,5 +1,5 @@
 //! Runs the Node extractor helper this package builds, for the built-in
-//! TypeScript compiler extractors (`typescript-public-api`, `effect-di` and `nestjs-di`),
+//! TypeScript extractors (`typescript-public-api`, `effect-di`, `nestjs-di`, `nestjs-routes` and `prisma-schema`),
 //! and states the rules it reads a package's manifest by for callers that
 //! don't run it ([`manifest`]).
 
@@ -14,6 +14,11 @@ const NODE: &str = "node";
 /// The built-ins whose helper loads packages installed in the checkout (the TypeScript compiler, the application's
 /// framework). That runs repository code, so they need `--trust`.
 pub const LOADS_INSTALLED_PACKAGES: [&str; 3] = ["typescript-public-api", "effect-di", "nestjs-di"];
+
+/// The built-ins whose helper reads a package installed in the checkout without running its JavaScript: `prisma-schema`
+/// loads only the project's Prisma schema engine, WebAssembly in V8's sandbox with no imports beyond building errors.
+/// They get the checkout, and need no `--trust`.
+pub const READS_INSTALLED_ENGINES: [&str; 1] = ["prisma-schema"];
 
 /// The most bytes the helper reads as its request on stdin (`MAX_REQUEST_BYTES` in its `constants.ts`).
 const HELPER_REQUEST_BYTES: usize = 2 * 1024 * 1024;
@@ -61,6 +66,8 @@ pub fn node_helper_reading(cx: &Context, request: &Value, only: Option<&str>) ->
     // so it's refused without --trust before Node starts. One that only reads files runs without either.
     let checkout = if LOADS_INSTALLED_PACKAGES.contains(&id.as_str()) {
         cx.require_trust()?;
+        cx.checkout().ok()
+    } else if READS_INSTALLED_ENGINES.contains(&id.as_str()) {
         cx.checkout().ok()
     } else {
         None

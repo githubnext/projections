@@ -181,7 +181,7 @@ fn helpers(destination: &Path) -> String {
         (
             "helpers/ruby-extractors/rails/lib",
             "../extractors/sdk-ruby/rails/lib",
-            "The Rails built-ins' library (rails-schema's)",
+            "The Rails built-ins' library (rails-schema's and rails-routes')",
         ),
         // Interim, until the Elixir extractors publish to hex.pm (.decisions/0102-built-ins-bundled-until-their-package-publishes.md):
         // their sources, which the machine's Elixir compiles in memory to run a program.

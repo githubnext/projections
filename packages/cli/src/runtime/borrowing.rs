@@ -47,7 +47,7 @@ impl Reads {
     pub(super) fn of(definition: &Value) -> Self {
         let packages = match crate::extractors::builtin(definition) {
             Some(id) if crate::extractors::runs_no_tool(id, &definition["inputs"]) => Packages::Of(&[]),
-            Some(id) => crate::extractors::packages(id),
+            Some(id) => crate::extractors::packages(id, &definition["inputs"]),
             None => Packages::Any,
         };
         Self {

@@ -1600,7 +1600,6 @@ fn pure_built_ins_give_identical_reruns() {
     .unwrap();
     fs::write(root.path().join("packages/a/package.json"), r#"{"name":"a","version":"1.0.0"}"#).unwrap();
     fs::write(root.path().join("packages/a/index.js"), "// a\nexport const a = 1\n").unwrap();
-    fs::write(root.path().join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     fs::write(
         root.path().join(".github/workflows/ci.yml"),
         "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n  test:\n    needs: build\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n",
@@ -1610,7 +1609,6 @@ fn pure_built_ins_give_identical_reruns() {
         json!({"id":"map","extractor":"repository-map","renderer":"file-packing","inputs":{"lines":true}}),
         json!({"id":"lines","extractor":"code-statistics","renderer":"bar-chart"}),
         json!({"id":"packages","extractor":"workspace-dependencies","renderer":"dependencies"}),
-        json!({"id":"schema","extractor":"prisma-schema","renderer":"entity-relationship"}),
         json!({"id":"jobs","extractor":"github-actions-jobs","renderer":"graph","inputs":{"workflowPath":".github/workflows/ci.yml"}}),
     ];
     fs::create_dir_all(root.path().join(".projections")).unwrap();
@@ -1856,6 +1854,7 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
 fn schema_added_later() -> (tempfile::TempDir, String, String) {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
+    crate::support::install_prisma(root.path());
     fs::write(root.path().join("README.md"), "acme\n").unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
     fs::write(
@@ -1988,8 +1987,9 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
     let error = runner.show("database", &broken, None).unwrap_err();
     let message = projections_cli::runtime::diagnostic(&error)["message"].as_str().unwrap().to_owned();
     // The built-in's own words, located at the schema, not the parser's message.
-    assert!(message.starts_with("A Prisma schema file doesn't parse"), "{message}");
-    assert!(message.contains("First: packages/api/prisma/schema.prisma:2"), "{message}");
+    assert!(message.starts_with("The project's prisma "), "{message}");
+    assert!(message.contains("rejects its schema"), "{message}");
+    assert!(message.contains("First: packages/api/prisma/schema.prisma:1"), "{message}");
     assert!(!message.contains(env!("CARGO_BIN_EXE_projections")), "{message}");
     assert!(!message.contains("exited with"), "{message}");
     // Once: the message isn't followed by the stderr it came from.

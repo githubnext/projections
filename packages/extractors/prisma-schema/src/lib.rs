@@ -1,30 +1,39 @@
-//! Prisma schema: the tables, columns, keys, indexes, relations and enums a Prisma schema declares, parsed without
-//! Node, Prisma or a database.
+//! Prisma schema: the tables, columns, keys, indexes, relations and enums a Prisma project's schema declares.
 //!
-//! The built-in is composable (see docs/design/built-ins-from-public-parts.md): everything it extracts is the public
-//! `projections-extractor-prisma` library, and its extraction is that library's default composition,
-//! `extract(cx, defaults)`, as a custom extractor that composes its own conventions on top runs it. This crate only
-//! describes it.
+//! The built-in is `@githubnext/projections-prisma`'s composition (`packages/extractors/prisma-schema/src/prisma.ts`,
+//! `extractProject`), which the Node helper Projections ships runs (`../typescript-support`) with the machine's Node.js
+//! (`.decisions/0116-prisma-read-by-the-prisma-package.md`, `.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
+//! It reads a Prisma 5–7 schema with the project's own installed Prisma (its schema engine), and a Prisma 8 schema
+//! (`// use prisma-8`) from the `contract.json` the project commits. This crate describes it, and holds what must run
+//! before or without Node: its inputs' checks (`inputs.conventions` included), a pre-exported snapshot, the extraction
+//! of a revision without a schema, and whether a schema is Prisma 8, which `projections explore` reads too.
 
 use anyhow::Result;
-use projections_extractor_prisma::{defaults, extract};
-use projections_extractor_sdk::{Context, Descriptor, Trust};
+use projections_extractor_conventions::constants::FIELDS;
+use projections_extractor_conventions::fields::{self, Kind, Spec};
+use projections_extractor_conventions::{Problems, Unread, pointer, root};
+use projections_extractor_sdk::{Context, Descriptor, Diagnostic, Program, Trust, extraction, fail, pre_exported_snapshot, strings, text};
 use serde_json::{Value, json};
 
-pub use projections_extractor_prisma::{database_type, is_prisma_8};
-
 pub const ID: &str = "prisma-schema";
+
+/// The extraction's schema.
+const SCHEMA: &str = "database/v0";
+
+/// The schema files discovered without `inputs.schema` or `inputs.schemas`.
+const DISCOVERED: &str = "**/*.prisma";
 
 pub fn descriptor() -> Descriptor {
     Descriptor {
         id: ID,
         title: "Prisma schema",
         description: "Prisma data model: tables, columns, keys, indexes, relations and enums",
-        schema: "database/v0",
+        schema: SCHEMA,
         renderer: "database",
         trust: Trust::None,
-        access: projections_extractor_sdk::Access::Files,
-        determinism: projections_extractor_sdk::Determinism::Pure,
+        access: projections_extractor_sdk::Access::Checkout,
+        // A Prisma 5–7 schema is read through the project's installed Prisma.
+        determinism: projections_extractor_sdk::Determinism::Environmental,
         inputs: json!({"schema":"Prisma schema file or folder; otherwise discovers .prisma files","schemas":"Multiple schema files or folders","snapshot":"Pre-exported effective schema","conventions":"Data fields from documentation tags (fields)"}),
         template_inputs: None,
         template_execution: None,
@@ -32,14 +41,76 @@ pub fn descriptor() -> Descriptor {
     }
 }
 
-/// Conventions are data, which reads nothing but the schema: none needs trust.
+/// It reads the project's files and loads the project's own Prisma schema engine, which reaches nothing: no input
+/// needs trust.
 pub fn requires_trust(_inputs: &Value) -> bool {
     false
 }
 
-/// Checks `inputs` when the definition loads: its conventions ([`projections_extractor_prisma::conventions`]).
-pub fn check_inputs(inputs: &Value) -> Result<(), projections_extractor_prisma::conventions::Problems> {
-    projections_extractor_prisma::conventions::check(inputs)
+/// Checks `inputs` when the definition loads: its conventions (`inputs.conventions`, `docs/contracts/conventions.md`,
+/// deprecated by `.decisions/0120-every-built-in-can-be-customized.md`): data fields from documentation tags, drawn on tables,
+/// views, columns and enums by `@githubnext/projections-prisma`'s ready-made `tags()` stage (`src/prisma.ts`).
+pub fn check_inputs(inputs: &Value) -> Result<(), Problems> {
+    conventions(inputs)
+}
+
+/// The sections the built-in reads.
+pub const SECTIONS: [&str; 1] = [FIELDS];
+
+/// The shared sections it declines, and why.
+pub const UNREAD: [Unread<'static>; 1] = [Unread {
+    section: projections_extractor_conventions::constants::NAMING,
+    reason: "Prisma names tables and columns only with `@@map` and `@map` and applies no naming strategy, so an unmapped name is the database's own",
+}];
+
+/// The data the built-in draws on each kind, which a convention can't replace (`tags()`' `DRAWN`).
+const TABLE_DATA: [&str; 2] = ["namespace", "provider"];
+const COLUMN_DATA: [&str; 9] = [
+    "table",
+    "type",
+    "nativeType",
+    "databaseType",
+    "nullable",
+    "list",
+    "hasDefault",
+    "default",
+    "updatedAt",
+];
+const ENUM_DATA: [&str; 2] = ["values", "namespace"];
+
+/// The kinds of item a field convention is drawn on, and the data the built-in already draws on each.
+pub fn spec() -> Spec {
+    Spec {
+        kinds: vec![
+            Kind {
+                name: "table",
+                drawn: &TABLE_DATA,
+            },
+            Kind {
+                name: "view",
+                drawn: &TABLE_DATA,
+            },
+            Kind {
+                name: "column",
+                drawn: &COLUMN_DATA,
+            },
+            Kind {
+                name: "enum",
+                drawn: &ENUM_DATA,
+            },
+        ],
+    }
+}
+
+/// The definition's conventions, checked: `Err` names every problem, each at its pointer.
+fn conventions(inputs: &Value) -> Result<(), Problems> {
+    let mut problems = Problems::default();
+    if let Some(sections) = projections_extractor_conventions::sections(inputs, crate::ID, &SECTIONS, &UNREAD, &mut problems)
+        && let Some(section) = sections.get(FIELDS)
+    {
+        fields::read(section, &pointer(&root(), FIELDS), &spec(), &mut problems);
+    }
+    problems.or(())
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
@@ -64,29 +135,140 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
     hints
 }
 
-/// The default pipeline of the `prisma` library's stages.
+/// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: the
+/// Node.js the built-in runs on. A pre-exported snapshot is read without it.
+pub fn programs(inputs: &Value) -> Vec<Program> {
+    if !reads_with_node(inputs) {
+        return vec![];
+    }
+    vec![Program::fixed("node", projections_extractor_typescript_support::INSTALL_NODE)]
+}
+
+/// Whether it reads the revision with Node, and so the project's installed Prisma, with `inputs`: anything but a
+/// snapshot, which it reads in Rust.
+pub fn reads_with_node(inputs: &Value) -> bool {
+    inputs.get("snapshot").is_none()
+}
+
+/// Whether Prisma treats a schema source as Prisma 8: its first line is `// use prisma-8`, or the legacy
+/// `// use prisma-next`, as `@githubnext/projections-prisma`'s `isPrisma8` reads it. `projections explore` reads it
+/// before any program runs; `tests/prisma-8-markers.txt` holds both to the same cases.
+pub fn is_prisma_8(source: &str) -> bool {
+    // JavaScript's \s includes the BOM, but not the next-line character.
+    let js_whitespace = |c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}';
+    let source = source.trim_start_matches(js_whitespace);
+    let Some(source) = source.strip_prefix("//") else {
+        return false;
+    };
+    let source = source.trim_start_matches(' ');
+    let Some(source) = source.strip_prefix("use ") else {
+        return false;
+    };
+    let source = source.trim_start_matches(' ');
+    let Some(suffix) = source.strip_prefix("prisma-8").or_else(|| source.strip_prefix("prisma-next")) else {
+        return false;
+    };
+    suffix.chars().next().is_none_or(js_whitespace)
+}
+
+/// What the definition reads, checked as the package checks it: a pre-exported snapshot, or the schema files it
+/// selects (`None` discovers every `.prisma` file).
+enum Reading {
+    Snapshot(String),
+    Schemas(Option<Vec<String>>),
+}
+
+/// The failure of an `inputs.schema` or `inputs.schemas` that doesn't name schema files, for `error`.
+fn invalid_schemas(error: &anyhow::Error) -> anyhow::Error {
+    fail(
+        "inputs.schemas isn't a list of schema paths: name each schema file or folder, relative to the project",
+        Some(Diagnostic::new(format!("{error:#}"))),
+    )
+}
+
+/// The definition's inputs, failing as the built-in does on an invalid one: the snapshot, else the schemas, then the
+/// conventions. `inputs.schemas` wins over `inputs.schema`.
+fn reading(inputs: &Value) -> Result<Reading> {
+    if let Some(snapshot) = inputs.get("snapshot") {
+        let snapshot = text(snapshot, "inputs.snapshot").map_err(|error| {
+            fail(
+                "inputs.snapshot isn't a file: set it to the pre-exported schema's path",
+                Some(Diagnostic::new(format!("{error:#}"))),
+            )
+        })?;
+        return Ok(Reading::Snapshot(snapshot.to_owned()));
+    }
+    let schemas = match inputs.get("schemas").or_else(|| inputs.get("schema")) {
+        Some(Value::String(schema)) => Some(vec![schema.clone()]),
+        Some(value) => Some(strings(value, "Prisma schemas").map_err(|error| invalid_schemas(&error))?),
+        None => None,
+    };
+    for schema in schemas.iter().flatten() {
+        text(&json!(schema), "Prisma schemas").map_err(|error| invalid_schemas(&error))?;
+    }
+    if schemas.as_ref().is_some_and(Vec::is_empty) {
+        return Err(fail(
+            "inputs.schemas names no schema: name a schema file or folder, or leave it out to read every .prisma file",
+            Some(Diagnostic::new("inputs.schemas is an empty list")),
+        ));
+    }
+    check_inputs(inputs).map_err(|problems| anyhow::Error::from(problems.invalid()))?;
+    Ok(Reading::Schemas(schemas))
+}
+
+/// The extraction of a revision without the schema files the definition selects (one from before Prisma was adopted,
+/// or before the schema it names was added): absent, as the package's is, with nothing it needs Node to read. Each
+/// selection the revision lacks is a missing input, also when another is there. `None` for any other revision.
+fn without_schema(cx: &Context, schemas: Option<&[String]>) -> Result<Option<Value>> {
+    let Some(schemas) = schemas else {
+        let files = cx.files()?;
+        return Ok((!cx.subject_matches(DISCOVERED, files)?).then(|| extraction(SCHEMA, vec![], vec![], None)));
+    };
+    let mut found = false;
+    for selection in schemas {
+        let trimmed = selection.trim_end_matches('/');
+        let unreadable = |error: anyhow::Error| {
+            fail(
+                "A schema inputs.schemas names can't be read: name a schema file or folder within the project",
+                Some(Diagnostic::new(format!("{error:#}")).at(trimmed, None)),
+            )
+        };
+        if cx.subject_exists(trimmed).map_err(unreadable)? {
+            found = true;
+        } else {
+            cx.missing_input(trimmed);
+        }
+    }
+    Ok((!found).then(|| extraction(SCHEMA, vec![], vec![], None)))
+}
+
+/// The revision's Prisma schema, read by `@githubnext/projections-prisma` in the Node helper; a pre-exported snapshot,
+/// or a revision without a schema, without it. Interim, as the bridge that runs the package is: once the package
+/// publishes to npm, a definition runs it as a custom extractor, and this name is deprecated, then removed
+/// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
 pub fn collect(cx: &Context) -> Result<Value> {
-    extract(cx, defaults)
+    match reading(&cx.definition()["inputs"])? {
+        Reading::Snapshot(snapshot) => pre_exported_snapshot(cx, &snapshot).map_err(|error| {
+            // A failure the SDK already reports, such as an unreadable path, keeps its own summary.
+            if error.chain().any(|cause| cause.is::<projections_extractor_sdk::Failed>()) {
+                return error;
+            }
+            fail(
+                "The snapshot inputs.snapshot names isn't a database extraction: export it again",
+                Some(Diagnostic::new(format!("{error:#}")).at(&snapshot, None)),
+            )
+        }),
+        Reading::Schemas(schemas) => match without_schema(cx, schemas.as_deref())? {
+            Some(absent) => Ok(absent),
+            None => {
+                let mut extraction = projections_extractor_typescript_support::node_helper(cx)?;
+                // A number past JavaScript's safe integers comes as the exact number it is.
+                projections_extractor_sdk::numbers::read_written(&mut extraction);
+                Ok(extraction)
+            }
+        },
+    }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn review_contract_files_are_relevant_with_and_without_schema_selection() {
-        let default = relevance(&json!({}));
-        assert!(default.contains(&"**/*.json".to_owned()));
-        let selected = relevance(&json!({"schema": "prisma/custom.prisma"}));
-        assert!(selected.contains(&"prisma/custom.prisma".to_owned()));
-        assert!(selected.contains(&"prisma/custom.json".to_owned()));
-        assert!(selected.contains(&"**/contract.json".to_owned()));
-        let folder = relevance(&json!({"schemas": ["prisma"]}));
-        assert!(folder.contains(&"prisma".to_owned()));
-        assert!(folder.contains(&"**/contract.json".to_owned()));
-        let paths = relevance(&json!({"schemas": ["schema.prisma", "apps/[api]/db.prisma"]}));
-        assert!(paths.contains(&"schema.json".to_owned()));
-        assert!(paths.contains(&"apps/[[]api[]]/db.json".to_owned()));
-        assert_eq!(relevance(&json!({"snapshot": "snapshot.json"})), ["snapshot.json"]);
-    }
-}
+mod tests;

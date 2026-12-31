@@ -63,6 +63,16 @@ fn a_prisma_8_schema_needs_no_install_of_the_commit_s_packages() {
         ("prisma/schema.prisma", "model User {\n  id Int @id\n}\n"),
     ];
     assert!(install(&prisma_6, definition, &["package-lock.json"]).is_some());
+    // An earlier schema outside the definition's scope is never read.
+    let both = [
+        ("package-lock.json", "{}"),
+        ("prisma/schema.prisma", "// use prisma-8\n"),
+        ("prisma/contract.json", "{}"),
+        ("legacy/old.prisma", "model User {\n  id Int @id\n}\n"),
+    ];
+    let scoped = json!({"extractor": "prisma-schema", "execution": {"scope": ["prisma"]}});
+    assert!(install(&both, scoped, &["package-lock.json"]).is_none());
+    assert!(install(&both, json!({"extractor": "prisma-schema"}), &["package-lock.json"]).is_some());
 }
 
 #[test]

@@ -132,8 +132,9 @@ mod tests {
             self.0.iter().map(|(path, _)| (*path).to_owned()).collect()
         }
 
-        fn read(&self, path: &str) -> Option<String> {
-            self.0.iter().find(|(file, _)| *file == path).map(|(_, text)| (*text).to_owned())
+        fn read(&self, paths: &[String]) -> Vec<Option<String>> {
+            let text = |path: &String| self.0.iter().find(|(file, _)| file == path).map(|(_, text)| (*text).to_owned());
+            paths.iter().map(text).collect()
         }
     }
 

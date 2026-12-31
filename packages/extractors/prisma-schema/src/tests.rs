@@ -37,10 +37,15 @@ fn only_a_schema_before_prisma_8_loads_the_installed_prisma() {
     let files: Vec<String> = ["prisma/app.prisma", "prisma/contract.json", "legacy/old.prisma", "db/custom.schema"]
         .map(str::to_owned)
         .into();
-    let read = |path: &str| match path {
-        "prisma/app.prisma" => Some("// use prisma-8\nmodel User {}\n".to_owned()),
-        "legacy/old.prisma" | "db/custom.schema" => Some("model User {\n  id Int @id\n}\n".to_owned()),
-        _ => None,
+    let read = |paths: &[String]| -> Vec<Option<String>> {
+        paths
+            .iter()
+            .map(|path| match path.as_str() {
+                "prisma/app.prisma" => Some("// use prisma-8\nmodel User {}\n".to_owned()),
+                "legacy/old.prisma" | "db/custom.schema" => Some("model User {\n  id Int @id\n}\n".to_owned()),
+                _ => None,
+            })
+            .collect()
     };
     let loads = |inputs: Value| loads_installed_prisma(&inputs, &files, &read);
     // Prisma 8 schemas are read from their contract; a snapshot in Rust.

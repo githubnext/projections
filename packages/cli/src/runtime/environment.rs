@@ -213,10 +213,7 @@ impl Runner {
     /// extraction with `definition` ([`super::borrowing`]): their installed packages, which a copy of the commit
     /// borrows, may be what it reads.
     pub(super) fn borrowed_lockfiles_for(&self, examined: &Revision, definition: &Value) -> Result<Vec<String>> {
-        let files = super::install::ProjectFiles {
-            runner: self,
-            revision: examined,
-        };
+        let files = super::install::ProjectFiles::new(self, examined, definition);
         let reads = super::borrowing::Reads::of(definition, Some(&files));
         let mut differing = self.borrowed_lockfiles(examined)?;
         differing.retain(|lockfile| reads.concerns(lockfile));

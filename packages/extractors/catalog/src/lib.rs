@@ -384,8 +384,8 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
 pub trait RevisionFiles {
     /// Its files under the project, relative to it.
     fn files(&self) -> Vec<String>;
-    /// The text of `path`, relative to the project; `None` when it can't be read.
-    fn read(&self, path: &str) -> Option<String>;
+    /// The text of each of `paths`, relative to the project, in order; `None` for one that can't be read.
+    fn read(&self, paths: &[String]) -> Vec<Option<String>>;
 }
 
 /// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node packages, so a revision whose
@@ -404,7 +404,7 @@ pub fn reads_node_packages(id: &str, inputs: &Value, revision: Option<&dyn Revis
 fn loads_installed_prisma(inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
     match revision {
         Some(revision) => {
-            projections_extractor_prisma_schema::loads_installed_prisma(inputs, &revision.files(), &|path| revision.read(path))
+            projections_extractor_prisma_schema::loads_installed_prisma(inputs, &revision.files(), &|paths| revision.read(paths))
         }
         None => projections_extractor_prisma_schema::reads_with_node(inputs),
     }

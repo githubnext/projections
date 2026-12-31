@@ -7,7 +7,8 @@
 //! it runs again only when its lockfile changes. A lockfile that matches the
 //! working tree's borrows the working tree's installation instead.
 
-use std::collections::BTreeSet;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde_json::Value;
@@ -164,32 +165,69 @@ pub(crate) fn reads_node_packages(definition: &Value, revision: Option<&dyn Revi
     }
 }
 
-/// A revision's files under the project, read through the runner, for a policy that depends on what it holds.
+/// A revision's files under the project, within the scope of the definition that reads them, read through the runner
+/// for a policy that depends on what the revision holds. It reads each file once.
 pub(super) struct ProjectFiles<'a> {
-    pub(super) runner: &'a Runner,
-    pub(super) revision: &'a Revision,
+    runner: &'a Runner,
+    revision: &'a Revision,
+    /// The definition's scope, repository-relative; `None` when it may read the whole revision.
+    scope: Option<Vec<String>>,
+    read: RefCell<BTreeMap<String, Option<String>>>,
+}
+
+impl<'a> ProjectFiles<'a> {
+    pub(super) fn new(runner: &'a Runner, revision: &'a Revision, definition: &Value) -> Self {
+        Self {
+            runner,
+            revision,
+            scope: super::effective_scope(definition),
+            read: RefCell::default(),
+        }
+    }
+
+    /// Whether the definition may read `file` (repository-relative): it is at or under a path of its scope.
+    fn in_scope(&self, file: &str) -> bool {
+        self.scope.as_ref().is_none_or(|scope| {
+            scope
+                .iter()
+                .any(|path| file == path || file.strip_prefix(path.as_str()).is_some_and(|rest| rest.starts_with('/')))
+        })
+    }
 }
 
 impl RevisionFiles for ProjectFiles<'_> {
     fn files(&self) -> Vec<String> {
         let prefix = crate::project::prefix();
-        if prefix.is_empty() {
-            return self.revision.files.clone();
-        }
-        let inside = format!("{prefix}/");
+        let inside = if prefix.is_empty() { String::new() } else { format!("{prefix}/") };
         self.revision
             .files
             .iter()
+            .filter(|file| self.in_scope(file))
             .filter_map(|file| file.strip_prefix(&inside).map(str::to_owned))
             .collect()
     }
 
-    fn read(&self, path: &str) -> Option<String> {
-        let bytes = self
-            .runner
-            .read_file(self.revision, &crate::project::path(path), 16 * 1024 * 1024)
-            .ok()?;
-        String::from_utf8(bytes).ok()
+    fn read(&self, paths: &[String]) -> Vec<Option<String>> {
+        let unread: Vec<String> = paths
+            .iter()
+            .filter(|path| !self.read.borrow().contains_key(*path))
+            .cloned()
+            .collect();
+        if !unread.is_empty() {
+            let located: Vec<String> = unread.iter().map(|path| crate::project::path(path)).collect();
+            // One batch; when any of them can't be read, none is, and the policy assumes the most.
+            let texts = self
+                .runner
+                .read_files(self.revision, &located, 16 * 1024 * 1024)
+                .unwrap_or_default();
+            let mut texts = texts.into_iter().map(|bytes| String::from_utf8(bytes).ok());
+            let mut read = self.read.borrow_mut();
+            for path in unread {
+                read.insert(path, texts.next().flatten());
+            }
+        }
+        let read = self.read.borrow();
+        paths.iter().map(|path| read.get(path).cloned().flatten()).collect()
     }
 }
 
@@ -330,10 +368,7 @@ impl Runner {
     /// differ from the working tree's: none unless its extractor reads them
     /// and a lockfile governing it is among those that differ.
     pub(super) fn node_install(&self, examined: &Revision, definition: &Value, differing: &[String]) -> Option<Install> {
-        let files = ProjectFiles {
-            runner: self,
-            revision: examined,
-        };
+        let files = ProjectFiles::new(self, examined, definition);
         if !reads_node_packages(definition, Some(&files)) {
             return None;
         }

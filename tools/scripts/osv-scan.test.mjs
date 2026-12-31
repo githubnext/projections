@@ -228,6 +228,36 @@ test('a dependant that moves to a version locked elsewhere is a change, and one 
     ),
     ['ws@8.0.0'],
   )
+  // Two copies of a@1.0.0, one moving to the other's ws; an alias moving to another alias's ws; the root moving to a's.
+  const twins = first => ({
+    'node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}},
+    ...(first ? {'node_modules/a/node_modules/ws': {version: first}} : {}),
+    'node_modules/b': {version: '1.0.0', dependencies: {a: '*'}},
+    'node_modules/b/node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}},
+    'node_modules/ws': {version: '8.0.0'},
+  })
+  assert.deepEqual(changed(npm(twins('7.0.0')), npm(twins(undefined))), ['ws@8.0.0'])
+  const aliases = first => ({
+    'package-lock.json': JSON.stringify({
+      packages: {
+        '': {dependencies: {first: `npm:ws@${first}`, second: 'npm:ws@8.0.0'}},
+        'node_modules/first': {name: 'ws', version: first},
+        'node_modules/second': {name: 'ws', version: '8.0.0'},
+      },
+    }),
+  })
+  assert.deepEqual(changed(aliases('7.0.0'), aliases('8.0.0')), ['ws@8.0.0'])
+  const root = (rootWs, nested) => ({
+    'package-lock.json': JSON.stringify({
+      packages: {
+        '': {dependencies: {a: '*', ws: '*'}},
+        'node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}},
+        'node_modules/ws': {version: rootWs},
+        ...nested,
+      },
+    }),
+  })
+  assert.deepEqual(changed(root('7.0.0', {'node_modules/a/node_modules/ws': {version: '8.0.0'}}), root('8.0.0', {})), ['ws@8.0.0'])
   // a's upgrade is the change, not the ws it keeps.
   const upgrade = version => npm({'node_modules/a': {version, dependencies: {ws: '*'}}, 'node_modules/ws': {version: '8.0.0'}})
   assert.deepEqual(changed(upgrade('1.0.0'), upgrade('1.1.0')), ['a@1.1.0'])

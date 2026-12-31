@@ -30,13 +30,14 @@ export function npmPackages(lock) {
   const found = []
   for (const [key, entry] of Object.entries(packages)) {
     const registry = isRegistryPackage(key, entry)
-    const dependant = registry ? {by: entryName(key, entry), byVersion: entry.version} : {by: key, byVersion: ''}
+    const dependant = registry ? {by: entryName(key, entry), byVersion: entry.version} : {by: key || '.', byVersion: ''}
     if (registry) found.push({ecosystem: 'npm', name: entryName(key, entry), version: entry.version})
     const wanted = {...entry.dependencies, ...entry.devDependencies, ...entry.optionalDependencies, ...entry.peerDependencies}
     for (const name of Object.keys(wanted)) {
       const target = resolveFrom(packages, key, name)
       if (target !== undefined && isRegistryPackage(target, packages[target])) {
-        found.push({ecosystem: 'npm', name: entryName(target, packages[target]), version: packages[target].version, ...dependant})
+        const version = packages[target].version
+        found.push({ecosystem: 'npm', name: entryName(target, packages[target]), version, ...dependant, as: name})
       }
     }
   }
@@ -68,7 +69,7 @@ export function cratePackages(text) {
       // Cargo.lock names a dependency's version only when it locks more than one.
       const target = blocks.find(block => block.name === name && (version === undefined || block.version === version))
       if (target?.registry) {
-        found.push({ecosystem: 'crates.io', name, version: target.version, by: dependant.name, byVersion: dependant.version})
+        found.push({ecosystem: 'crates.io', name, version: target.version, by: dependant.name, byVersion: dependant.version, as: name})
       }
     }
   }
@@ -218,40 +219,51 @@ export function lockedPackages(paths, read) {
 
 /** The packages, once each, without where they're locked: what OSV is asked about. */
 export function distinctPackages(entries) {
-  return [...new Map(entries.map(({file, at, by, byVersion, ...item}) => [packageKey(item), item])).values()]
+  return [...new Map(entries.map(({file, at, by, byVersion, as, ...item}) => [packageKey(item), item])).values()]
 }
 
-/** The keys an entry is compared by: where it's locked, and for a dependency, its dependant and that one's version. */
-function entryKeys(entry) {
-  const place = `${entry.file} ${entry.at ?? ''}`
-  const dependant = `${place} ${entry.by ?? ''}`
+/** How many times each key occurs. */
+function tally(keys) {
+  const counts = new Map()
+  for (const key of keys) counts.set(key, (counts.get(key) ?? 0) + 1)
+  return counts
+}
+
+/**
+ * The keys a dependency is compared by: its dependant (with that one's version) and the name it asks for, then the
+ * package it gets, with and without the dependant's version.
+ */
+function edgeKeys(entry) {
+  const dependant = `${entry.file} ${entry.by}@${entry.byVersion}`
   return {
-    locked: `${place} ${packageKey(entry)}`,
-    dependant: `${dependant}@${entry.byVersion ?? ''}`,
-    edge: `${dependant}@${entry.byVersion ?? ''} ${packageKey(entry)}`,
-    anyVersion: `${dependant} ${packageKey(entry)}`,
+    dependant,
+    edge: `${dependant} ${entry.as} ${packageKey(entry)}`,
+    anyVersion: `${entry.file} ${entry.by} ${entry.as} ${packageKey(entry)}`,
   }
 }
+
+/** Where a locked package is: its lockfile and, for NuGet, its target framework. */
+const lockedKey = entry => `${entry.file} ${entry.at ?? ''} ${packageKey(entry)}`
 
 /**
  * The packages `after` locks that `before` didn't, in the same place: each dependency a lockfile adds, and each it moves
  * to another version, even one locked elsewhere already. A place is a lockfile, a NuGet target framework (`at`), and
- * for npm and Cargo, the package that depends on it. A dependant that was locked before changes when it depends on a
- * version it didn't; one at a new version (an upgrade) when no version of it depended on that version before, so the
- * versions an upgraded package keeps aren't new, and neither is a package npm only hoists or nests elsewhere. A renamed
- * or new lockfile adds all of its packages.
+ * for npm and Cargo, the package that depends on it and the name it asks for. A dependant that was locked before changes
+ * when more of its copies get a version than before; one at a new version (an upgrade) when more copies of any version
+ * of it do, so the versions an upgraded package keeps aren't new, and neither is a package npm only hoists or nests
+ * elsewhere. A renamed or new lockfile adds all of its packages.
  */
 export function changedPackages(before, after) {
-  const known = {locked: new Set(), dependant: new Set(), edge: new Set(), anyVersion: new Set()}
-  for (const entry of before) {
-    for (const [kind, key] of Object.entries(entryKeys(entry))) known[kind].add(key)
-  }
-  return distinctPackages(
-    after.filter(entry => {
-      const keys = entryKeys(entry)
-      if (entry.by === undefined) return !known.locked.has(keys.locked)
-      if (known.dependant.has(keys.dependant)) return !known.edge.has(keys.edge)
-      return !known.anyVersion.has(keys.anyVersion)
-    }),
+  const isEdge = entry => entry.by !== undefined
+  const locked = new Set(before.filter(entry => !isEdge(entry)).map(lockedKey))
+  const beforeEdges = before.filter(isEdge).map(edgeKeys)
+  const afterEdges = after.filter(isEdge).map(entry => ({entry, keys: edgeKeys(entry)}))
+  const dependants = new Set(beforeEdges.map(keys => keys.dependant))
+  const counts = {before: tally(beforeEdges.flatMap(keys => [keys.edge, keys.anyVersion]))}
+  counts.after = tally(afterEdges.flatMap(({keys}) => [keys.edge, keys.anyVersion]))
+  const grew = key => (counts.after.get(key) ?? 0) > (counts.before.get(key) ?? 0)
+  const moved = new Set(
+    afterEdges.filter(({keys}) => (dependants.has(keys.dependant) ? grew(keys.edge) : grew(keys.anyVersion))).map(({entry}) => entry),
   )
+  return distinctPackages(after.filter(entry => (isEdge(entry) ? moved.has(entry) : !locked.has(lockedKey(entry)))))
 }

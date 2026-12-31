@@ -443,6 +443,15 @@ by shared conformance cases.
 English catalog; the conformance cases check that each SDK's structured failure
 summary formats to its English.
 
+**Landed for the SDKs.** The extractor SDKs' catalog is
+`packages/extractors/sdk/messages/en.json` (`sdk.*`). Every SDK gives a summary
+in its own words `words` beside it (a tool's ending, a stage, the shared words,
+led by the purpose as `sdk.purpose-failed`), with the same IDs and arguments for
+the same failure; the Rust SDK formats its English from the catalog, and the CLI
+carries them into `projections.error`'s report. The conformance runner checks a
+case's `expected.words` where it has one; the cases gain them next, now that
+every SDK emits them.
+
 ### 5. The locale for shared artifacts
 
 - **The Action.** A `locale` input, a BCP 47 tag, defaulting to `en-US`. The
@@ -507,14 +516,16 @@ choices behind English ones.
 | `:kit:trait` | Selects on any other property a noun's grammar has (`name=animacy`) | The noun's forms |
 | `:kit:list` | Joins a list as the language does: `type` and `style` as `Intl.ListFormat`'s, and `serial=false` for English's `a, b and c`; `item=code` for a list of identifiers, each drawn as `{#code}` markup is; and `separator=\|…\|` for a list joined by that literal instead of the language's words (a path's `\| → \|`) | `Intl.ListFormat` |
 | `:kit:case` | The case a word, or each word of a list, starts with: `style=lower` (acronyms kept), `upper` (a noun that starts a sentence) or `sentence` (the first as it is, the rest lower); a language that keeps each word's case leaves it out | `toLocaleLowerCase`, `toLocaleUpperCase` |
+| `:kit:bytes` | A whole number of bytes for people, with the kit's own units and rounding: whole mebibytes (`64 MiB`), else one decimal, a half rounded up (`1.5 MiB`); whole kibibytes, rounded down (`812 KiB`); else bytes in the language's word (English's `bytes` for every count, as the extractor SDKs' messages say the count beside it) | `Intl.NumberFormat` (`useGrouping: 'min2'`, the `byte` unit) |
 | `:kit:quote` | The locale's quotation marks around a title, once a message that quotes one (`no-changes.title`) needs them | `Intl.Locale` and CLDR's delimiters |
 
-A thin `:kit:` wrapper around `:number` is added only if the kit's own rounding
-needs one. An identifier inside a message's text is MF2 markup
-(`{#code}…{/code}`), which a component draws as an element, never a function; a
-list of them, such as the files an absent revision misses, is a `:kit:list`
-whose items are the elements a component draws. The kit, its renderers and the
-host format with these functions and no others.
+A thin `:kit:` wrapper around `:number` is added only where the kit's own
+rounding or units need one, as a byte count's do (`:kit:bytes`). An identifier
+inside a message's text is MF2 markup (`{#code}…{/code}`), which a component
+draws as an element, never a function; a list of them, such as the files an
+absent revision misses, is a `:kit:list` whose items are the elements a
+component draws. The kit, its renderers and the host format with these functions
+and no others.
 
 ## Open questions
 

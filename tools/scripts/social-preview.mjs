@@ -25,7 +25,7 @@ export const slogan = ['Review code changes', 'without reviewing code']
 
 export const size = {width: 1280, height: 640}
 
-/** Each theme's colours: the mark's body and glass (brand/README.md), the slogan, the backdrop, the beam and the dust. */
+/** Each theme's colors: the mark's body and glass (brand/README.md), the slogan, the backdrop, the beam and the dust. */
 const themes = {
   dark: {
     file: 'brand/social-preview.png',
@@ -54,7 +54,7 @@ const themes = {
 /**
  * The lockup and the slogan, in pixels. The mark is drawn on its 16px grid at a whole multiple, as brand/README.md
  * asks, with its housing on the wordmark's baseline. The block from the wordmark's cap height to the slogan's last
- * baseline is centred, `lift` above the middle, and the lockup and each slogan line are centred on their ink.
+ * baseline is centered, `lift` above the middle, and the lockup and each slogan line are centered on their ink.
  */
 const type = {
   markScale: 10,

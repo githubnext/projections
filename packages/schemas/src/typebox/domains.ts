@@ -71,10 +71,7 @@ function fieldsSchema(fields: Readonly<Record<string, FieldRule>>, schema: Domai
     additionalProperties: false,
     ...(required.length ? {required} : {}),
     properties: Object.fromEntries(
-      Object.entries(fields).map(([name, field]) => [
-        name,
-        annotated(shapeSchema(field as Shape, schema), {description: field.description}),
-      ]),
+      Object.entries(fields).map(([name, field]) => [name, annotated(shapeSchema(field, schema), {description: field.description})]),
     ),
   }
 }
@@ -91,7 +88,7 @@ function dataSchema(rule: DataRule) {
     properties: Object.fromEntries(
       Object.entries(rule.fields).map(([name, field]) => [
         name,
-        annotated(shapeSchema(field as Shape, rule.schema), {
+        annotated(shapeSchema(field, rule.schema), {
           description: field.presentation ? `${field.description} ${presentationNote}` : field.description,
         }),
       ]),

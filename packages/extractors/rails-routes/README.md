@@ -29,18 +29,35 @@ name, and any constraints, defaults and conditions.
   names; default `config/initializers/inflections.rb` beside `config/routes.rb`.
 
 The built-in is composable: it is the default composition of the public
-[`rails-routing`](../rails-routing/README.md) library's stages, and this crate
-only describes it. A team's own routing helpers are methods it adds to the
-library's routing DSL in a small custom extractor; see [Extending](#extending).
+[`githubnext-projections-rails`](../sdk-ruby/rails/README.md) library's stages,
+a Ruby program
+([`cmd/rails-routes/main.rb`](../sdk-ruby/cmd/rails-routes/main.rb)) the CLI
+bundles and runs with the machine's Ruby 3.3 or newer, outside the repository
+and isolated from its Ruby settings
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+This crate describes it and runs the program with
+[`ruby-support`](../ruby-support/README.md)'s runner. A team's own routing
+helpers are methods it adds to the library's routing DSL in a small custom
+extractor; see [Extending](#extending).
+
+In a
+[partial clone](../../../docs/runner/execution.md#partial-and-shallow-clones),
+the runner fetches the files a commit holds in the definition's scope before the
+program reads it, as for every extractor. The program reads them through the
+Ruby SDK, which, like every SDK, never fetches a file itself: if the runner's
+fetch fails, the extraction fails saying a Git object is missing from the tree,
+where the Rust reader fetched each file as it read it. Fetch the clone's files
+once (`git backfill`, or `git fetch --refetch --no-filter origin`) and run
+again.
 
 ## How routes are read
 
-Projections evaluates the routing DSL itself, with
-[`ruby-support`](../ruby-support/README.md)'s reader, the way ActionDispatch's
-`Mapper` evaluates it: no Ruby, Bundler, gems, Rails boot or database, and no
-trust, so it is quick and works on every revision. `bin/rails routes`
-(`bin/rails runner`) needs the revision's gems installed and boots the
-application, seconds per revision, which history comparisons can't afford.
+Projections evaluates the routing DSL itself, reading `config/routes.rb` with
+Prism, Ruby's own parser, the way ActionDispatch's `Mapper` evaluates it, and
+never runs it: no Bundler, gems, Rails boot or database, and no trust, so it is
+quick and works on every revision. `bin/rails routes` (`bin/rails runner`) needs
+the revision's gems installed and boots the application, seconds per revision,
+which history comparisons can't afford.
 
 It evaluates `routes.draw` (and `append`/`prepend`) blocks:
 
@@ -63,8 +80,8 @@ It evaluates `routes.draw` (and `append`/`prepend`) blocks:
 Route names, paths, controllers and actions follow ActionDispatch exactly:
 `tests/fixtures/expected` holds the route tables ActionPack 6.1.7.10's own
 router builds from the fixtures (`tests/fixtures/oracle.rb` printed them), and
-the tests require the reader to reproduce them in order. Names Rails leaves off
-(a second route with the same name) are left off too.
+the library's tests require the reader to reproduce them in order. Names Rails
+leaves off (a second route with the same name) are left off too.
 
 ## What it can't see
 
@@ -137,39 +154,42 @@ A routing helper of your own, such as `api_version 2 do … end` for a versioned
 scope or `health_check` for the route every service has, is listed as
 unresolved: the reader can't know what it draws. Teach it the helper instead, as
 a method of the routing DSL the `evaluate` stage is made with. The extension is
-a custom extractor: a small Rust program that runs the library's `run` with the
+a custom extractor: a small Ruby program that runs the library's `run` with the
 default composition, its evaluate stage made with your DSL. It draws every route
 the built-in draws, under the same IDs, plus your helpers' routes:
 
-```rust
-use projections_extractor_rails_routing::{Dsl, Method, STAGE_EVALUATE, defaults, evaluate_stage};
+```ruby
+require "githubnext/projections/rails"
 
-fn main() -> std::process::ExitCode {
-    let mut helpers = Dsl::rails();
-    // `health_check` stands for one line of Rails routing.
-    helpers.define(
-        "health_check",
-        Method::new(|mapper, expr, _, _| mapper.expand(expr, r#"get "/up", to: "rails/health#show""#)),
-    );
-    projections_extractor_rails_routing::run(|options| defaults(options).replace(STAGE_EVALUATE, evaluate_stage(helpers)))
-}
+Routes = GitHubNext::Projections::Rails::Routes
+
+# `health_check` stands for one line of Rails routing.
+helpers = Routes::Dsl.rails.define("health_check") do |mapper, expr, _call, _options|
+  mapper.expand(expr, 'get "/up", to: "rails/health#show"')
+end
+
+Routes.run { |options| Routes.defaults(options).replace(Routes::STAGE_EVALUATE, Routes.evaluate(helpers)) }
 ```
 
 ```json
 {
   "id": "routes",
   "extractor": {
-    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/routes/Cargo.toml"],
-    "sources": ["tools/routes"]
+    "command": ["bundle", "exec", "ruby", "tools/routes/extract.rb"],
+    "sources": ["tools/routes", "Gemfile", "Gemfile.lock"]
   },
   "renderer": "api"
 }
 ```
 
-The [`rails-routing` README](../rails-routing/README.md) describes the core (the
-`Mapper`, the `Dsl` and the utilities a method uses: `expand`, `scope_block`,
-`constraints_block`), the stages, and the complete example its extension
-conformance test runs.
+`bundle exec` loads the gems the project's `Gemfile` and `Gemfile.lock` name, so
+they're among the extractor's `sources`: a change to either changes the
+definition's digest, and `projections check` copies both.
+
+The [`githubnext-projections-rails` README](../sdk-ruby/rails/README.md)
+describes the core (the `Mapper`, the `Dsl` and the utilities a method uses:
+`expand`, `scope_block`, `constraints_block`), the stages, how to install the
+gems, and the complete example its extension conformance test runs.
 
 ## Tests
 
@@ -177,9 +197,17 @@ conformance test runs.
 cargo test -p projections-extractor-rails-routes
 ```
 
-`tests/output.rs` pins the extraction (or failure) and the diagnostics the
-built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
-byte; `PROJECTIONS_UPDATE_GOLDEN=1` rewrites them.
+They run the program with the machine's Ruby 3.3 or newer, as an extraction
+does. `tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each case of its differential corpus
+([`tests/fixtures/README.md`](tests/fixtures/README.md)), held in
+`tests/fixtures/corpus/cases.jsonl` with each case's repository in
+`corpus/repositories.jsonl`, byte for byte, but for the order of the entities,
+which the Ruby SDK writes by ID, the order an extraction is read in.
+`tests/library.rs` runs the library's routes tests, among them its extension
+conformance test, its route table tests and its golden test, which compares
+every golden byte for byte, in the order the Rust reader wrote it, the
+extension's cases included.
 
 To regenerate the expected route tables, install ActionPack and run
 `ruby tests/fixtures/oracle.rb tests/fixtures/<app>/config/routes.rb` for each

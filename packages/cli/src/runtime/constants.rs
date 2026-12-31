@@ -34,7 +34,7 @@ pub(super) const UNREPORTED: &str =
 pub(super) const ENVELOPE_SUFFIX_STARTS: &[&str] = &[" First: ", " It didn't report why.", " The whole error is in "];
 
 /// What a process the runner stopped because the run was cancelled failed with.
-pub(super) const CANCELLED: &str = "Operation was cancelled";
+pub(super) const CANCELLED: &str = "Operation was canceled";
 
 /// The variable GitHub Actions sets to `true` in every job, where a line of a step's output can be a workflow command.
 pub(super) const GITHUB_ACTIONS: &str = "GITHUB_ACTIONS";

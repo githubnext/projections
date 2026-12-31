@@ -1,0 +1,90 @@
+{
+  "$schema": "./advisory-allowances.schema.json",
+  "description": "The dependency advisories the repository accepts (decision 0123): each with its reason, what lets it go and the Projections release by which it's revisited. The scheduled OSV scan and a pull request's dependency checks pass these; remove an allowance once its fix lands. See docs/maintainers/dependency-advisories.md.",
+  "allowances": [
+    {
+      "ids": ["RUSTSEC-2020-0163"],
+      "reason": [
+        "Flags `term_size` 0.3.2 as unmaintained (not a vulnerability).",
+        "`tokei` 15.0.0, the latest release, pinned exactly by `packages/extractors/code-statistics`, depends on it unconditionally.",
+        "Only tokei's binary calls it, to detect the terminal's width; the library code our extractor links never uses it."
+      ],
+      "exit": "A tokei release without it (XAMPPRocky/tokei#1347 switches to `terminal_size`). Don't fork tokei for this.",
+      "revisit": "0.16.0"
+    },
+    {
+      "ids": ["RUSTSEC-2026-0543", "RUSTSEC-2026-0555", "RUSTSEC-2026-0559"],
+      "reason": [
+        "Flag `chrono`, `chrono-tz` and `chrono-tz-build` as unmaintained (not vulnerabilities).",
+        "They are pulled in only by `tera` 1, a build dependency of `tokei` 15.0.0 whose default `builtins` feature includes date filters when tokei's build script renders its language table.",
+        "Nothing compiled into the CLI links them (`cargo tree -i chrono -e normal --target all` prints nothing), and Cargo doesn't let us disable default features on a transitive build dependency."
+      ],
+      "exit": "A tokei release whose build script drops tera or disables its default features. Don't fork tokei for this.",
+      "revisit": "0.16.0"
+    },
+    {
+      "ids": [
+        "RUSTSEC-2026-0574",
+        "RUSTSEC-2026-0575",
+        "RUSTSEC-2026-0576",
+        "RUSTSEC-2026-0577",
+        "RUSTSEC-2026-0578",
+        "RUSTSEC-2026-0579",
+        "RUSTSEC-2026-0580",
+        "RUSTSEC-2026-0581",
+        "RUSTSEC-2026-0582",
+        "RUSTSEC-2023-0089"
+      ],
+      "reason": [
+        "The first nine mark functions of `heapless` 0.7.17 unsound (fixed in 0.9.4), and RUSTSEC-2023-0089 flags its `atomic-polyfill` as unmaintained.",
+        "`starlark` 0.14.3, the latest release, which runs Starlark scripts (experimental), depends on `pagable`, which depends on `postcard` 1 with its default features, which turn on `heapless` 0.7;",
+        "Cargo doesn't let us disable a transitive dependency's default features.",
+        "The advisories concern `heapless`'s sorted linked list, SPSC queue, index map, deque, history buffer, memory pools and `vec::IntoIter`'s drop.",
+        "`postcard` uses only `heapless::Vec` and `heapless::String`, for its `to_vec` serializer and the size of those types, and `pagable` serializes through a flavor of its own, so none of the affected functions runs."
+      ],
+      "exit": "A `starlark` release whose `pagable` drops `postcard`'s default features or moves to `postcard` 2. Don't fork starlark-rust for this.",
+      "revisit": "0.16.0"
+    },
+    {
+      "ids": ["RUSTSEC-2024-0388", "RUSTSEC-2025-0057", "RUSTSEC-2024-0436"],
+      "reason": [
+        "Flag `derivative`, `fxhash` and `paste` as unmaintained (not vulnerabilities).",
+        "`starlark` 0.14.3 and its `starlark_map` and `starlark_syntax` depend on them directly;",
+        "`derivative` and `paste` are proc macros that run only at build time."
+      ],
+      "exit": "A `starlark` release that replaces them.",
+      "revisit": "0.16.0"
+    },
+    {
+      "ids": ["GHSA-p9q2-3w37-w9wr"],
+      "reason": [
+        "Flags `minimatch` 11.0.0 to 11.0.24: compiling certain patterns takes superlinear CPU time.",
+        "The fix is 11.0.25, and the newest `minimatch` the npm feed in `.npmrc` offers is 11.0.22.",
+        "The locked 11.0.22 is a development dependency only, through `glob`, `eslint`, `@eslint/config-array`, `@typescript-eslint/typescript-estree`, `eslint-plugin-import-x` and `eslint-plugin-jsx-a11y`.",
+        "It compiles the repository's own lint and build patterns, and nothing shipped depends on it."
+      ],
+      "exit": "Once the feed offers 11.0.25 or later, update `minimatch` in the lockfile (and the overrides in docs/maintainers/dependency-advisories.md). Don't install from outside the feed for this.",
+      "revisit": "0.16.0"
+    },
+    {
+      "ids": ["GHSA-69rp-mmxg-f33g"],
+      "reason": [
+        "Flags `minimatch` 11.0.0 to 11.0.22 and `@isaacs/nonrecursive-glob-match` 1.0.1 to 1.1.10: with fixed patterns, minimatch's DFA cache can retain more memory than intended.",
+        "The fixes are `minimatch` 11.0.23 and `@isaacs/nonrecursive-glob-match` 1.1.11, and the newest versions the npm feed offers are 11.0.22 and 1.1.10, which are locked.",
+        "Both are development dependencies only, reached through the same packages as GHSA-p9q2-3w37-w9wr, and match the repository's own lint and build patterns; nothing shipped depends on them."
+      ],
+      "exit": "Once the feed offers the fixes, update both in the lockfile. Don't install from outside the feed for this.",
+      "revisit": "0.16.0"
+    },
+    {
+      "ids": ["GHSA-w4g8-mp59-hhc3"],
+      "reason": [
+        "Flags `glob` 9.2.0 to 15.0.13: `ignore` patterns with literal path prefixes can fail to skip ignored children.",
+        "The fix is 15.0.14, and the newest `glob` the npm feed offers is 15.0.10, which is locked.",
+        "Its only dependant is `@joshwooding/vite-plugin-react-docgen-typescript` (see the override in docs/maintainers/dependency-advisories.md), which calls `glob` only to collect files for Storybook docgen, and docgen is disabled."
+      ],
+      "exit": "Once the feed offers 15.0.14 or later, update `glob` in the lockfile. Don't install from outside the feed for this.",
+      "revisit": "0.16.0"
+    }
+  ]
+}

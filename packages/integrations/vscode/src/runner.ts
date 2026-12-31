@@ -2,7 +2,7 @@ import {spawn, type ChildProcess} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {createRpcClient} from './runner/rpc.ts'
 import {noop} from './noop.ts'
-import {msPerSecond, serveStartMs, serveStopMs, unexpectedQuoted} from './constants.ts'
+import {askedProtocol, msPerSecond, serveStartMs, serveStopMs, unexpectedQuoted} from './constants.ts'
 
 // The JSON-RPC client and the CLI's location and compatibility; this module starts the backend and reads its answers.
 // Its modules import each other with `.ts` specifiers, which Node loads from source (unit tests, scripts/tools.mjs).
@@ -213,7 +213,7 @@ export async function startRunner({
   }
   try {
     const initialized = await Promise.race([
-      client.call('initialize'),
+      client.call('initialize', {protocol: askedProtocol}),
       new Promise<never>((_, reject) => {
         timer = setTimeout(() => reject(new Error(`projections serve did not start within ${timeoutMs / msPerSecond} seconds`)), timeoutMs)
       }),

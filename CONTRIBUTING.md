@@ -224,7 +224,7 @@ What runs where
 | Pull request, ready for review                                         | The jobs its change reaches, on Linux, with the browser suites in Chromium                                                                                                                                                    |
 | …with platform-dependent code or `ci:platforms`                        | Those jobs on macOS and Windows too, and the browser suites in WebKit too                                                                                                                                                     |
 | …with `ci:full`, or changing CI itself, a toolchain or a root manifest | Everything, on every platform                                                                                                                                                                                                 |
-| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `advisories`, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                         |
+| Push to `main`                                                         | The smoke set, on Linux: `public-product`'s Linux jobs, `actions-lock`, and the CLI's and minimal example's browser suites in Chromium; documentation alone runs `docs`                                                       |
 | Push that changes the root `Cargo.toml` (a release's version bump)     | Everything, on every platform: the release commit's own full run                                                                                                                                                              |
 | Nightly and manual runs                                                | Everything, on every platform                                                                                                                                                                                                 |
 
@@ -412,10 +412,10 @@ GitHub handles vulnerability gating here rather than `npm audit`—the package
 proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 `audit=false` and no check calls it.
 
-- **Dependency review** (the `dependency-review` job in
-  `.github/workflows/ci.yml`) blocks any pull request that adds or upgrades a
-  dependency with a known high or critical advisory in `package-lock.json`,
-  `Cargo.lock`, or any other manifest GitHub's dependency graph inspects.
+- **Dependency review** (the `dependency-review` job, which `ci-ok` requires)
+  blocks a pull request that adds a dependency, or moves one to a version, with
+  a known advisory, and nothing else
+  ([decision 0123](.decisions/0123-dependency-advisories-block-only-their-change.md)).
 - **Dependabot** (`.github/dependabot.yml`) opens security updates only,
   grouping fixes into one pull request per ecosystem when an advisory affects a
   locked npm package or Rust crate, and alerting on what's already locked.
@@ -423,16 +423,15 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
   [Dependency updates](#dependency-updates)). Because security updates have no
   cooldown, CI may need to wait up to a week before the proxy serves a brand-new
   fix.
-- **OSV** (`npm run check:advisories`, run in the `advisories` job nightly, on
-  `main` and on pull requests that change a dependency manifest or lockfile)
-  scans the locked npm, Cargo, NuGet, Go and Python dependencies for any known
-  advisory, including maintenance notices and ones dependency review lets
-  through. See
-  [dependency advisories](docs/maintainers/dependency-advisories.md) for allowed
-  exceptions and overrides patching transitive dependencies.
+- **OSV** (`npm run check:advisories`, nightly in the **Advisories** workflow)
+  scans everything locked and blocks nothing. See
+  [dependency advisories](docs/maintainers/dependency-advisories.md) for both
+  checks, allowances and overrides.
 
-If dependency review flags your change, upgrade to a fixed version or explain in
-the pull request why the advisory doesn't apply—never dismiss it silently.
+If the `dependency-review` job flags your change, move to a fixed version, or,
+if the advisory doesn't apply, allow it with its reason in
+`.github/advisory-allowances.json` in the same pull request—never dismiss it
+silently.
 
 ### Documentation
 
@@ -538,6 +537,29 @@ request's authors (see [credit](changelog.d/README.md#credit)). Contributing
 source does not imply publication, deployment, repository administration, or
 credential changes. First-party contributions fall under the repository's
 [MIT license](LICENSE); keep third-party notices intact.
+
+### Deprecating something
+
+Before 1.0 a change may break at once; deprecating instead is a choice made
+change by change ([0048](.decisions/0048-deprecation-optional-before-1-0.md)).
+When you deprecate something (an API, a flag, a setting, a value Projections
+emits, a schema field, a built-in), keep the old form working with a warning
+that names its replacement, and, in the same pull request:
+
+- add its entry to [`.deprecations.yaml`](.deprecations.yaml), its schedule
+  ([0126](.decisions/0126-scheduled-removals-in-deprecations-yaml.md)): what it
+  is, what replaces it, the release that deprecates it, the release it must be
+  gone by (`remove`, usually the next minor) and where it lives;
+- name that entry in every deprecation marker in code, `(deprecations: <id>)`:
+  ``@deprecated Use `newName` (deprecations: old-name).``, or
+  ``note = "use `new_name` (deprecations: old-name)"`` in Rust;
+- add a [changelog fragment](changelog.d/README.md) for the release notes'
+  behavior changes section that names the replacement.
+
+Removing it deletes the entry in the same pull request. A release can't be cut
+while an entry is due by it, and `tools check` fails a marker that names no
+entry or an entry whose locations no longer match (see
+[scheduled removals](docs/maintainers/scheduled-removals.md)).
 
 ## Licenses and notices
 

@@ -10,7 +10,7 @@
     "./controller": "./src/controller.tsx",
     "./fixtures": "./src/fixtures.ts",
     "./runtime": "./src/runtime.ts",
-    "./theme": "./src/theme.ts",
+    "./color-mode": "./src/color-mode.ts",
     "./env": "./src/env.d.ts",
     "./frame.css": "./src/frame.css",
     "./fill.css": "./stories/vscode/fill.css",

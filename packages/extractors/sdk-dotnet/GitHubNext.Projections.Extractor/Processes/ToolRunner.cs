@@ -32,6 +32,9 @@ internal static class ToolRunner
     /// <summary>A mebibyte, for sizes said to people.</summary>
     private const long Mebibyte = 1024 * 1024;
 
+    /// <summary>Tenths in one, for a size said in tenths of a mebibyte.</summary>
+    private const long Tenths = 10;
+
     /// <summary>UTF-8 that refuses invalid bytes rather than replacing them.</summary>
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
@@ -179,7 +182,9 @@ internal static class ToolRunner
 
         if (bytes >= Mebibyte)
         {
-            return string.Create(CultureInfo.InvariantCulture, $"{bytes / (double)Mebibyte:F1} MiB");
+            // In whole tenths, a half rounded up, as the SDKs' catalog's :kit:bytes rounds it: never a double's approximation.
+            var tenths = (bytes / Mebibyte * Tenths) + ((bytes % Mebibyte * Tenths + Mebibyte / 2) / Mebibyte);
+            return string.Create(CultureInfo.InvariantCulture, $"{tenths / Tenths}.{tenths % Tenths} MiB");
         }
 
         if (bytes >= Kibibyte)

@@ -1,4 +1,5 @@
 import {decodeRunnerResponse, type Sweep} from '@githubnext/projections-schemas/runner'
+import {isCanceled} from '../canceled.ts'
 import * as vscode from 'vscode'
 import {recentCommitsChecked, recentPollMs, recentProjectionsLimit, refusalExcerptLength, statusAccepted, statusOk} from '../constants.ts'
 import {recentChanges} from '../choices/recent.js'
@@ -8,7 +9,7 @@ import type {FolderModel} from '../folder-model.js'
 import type {Recent, ViewingHost} from './types.js'
 import {noop} from '../noop.ts'
 
-const themeOf = (): 'light' | 'dark' => {
+const colorModeOf = (): 'light' | 'dark' => {
   const kind = vscode.window.activeColorTheme.kind
   return kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast ? 'dark' : 'light'
 }
@@ -16,11 +17,12 @@ const themeOf = (): 'light' | 'dark' => {
 /** A run this extension hasn't heard of from the backend yet: none, or one it is starting. */
 const idle = (status: Sweep['status']): Sweep => ({id: '', status, error: null, changes: [], projections: [], cells: []})
 
-/** A run over the recent commits' state: none yet, running, failed or cancelled, else done. */
+/** A run over the recent commits' state: none yet, running, failed or canceled, else done. */
 function runStatus(sweep: Sweep | undefined): RecentState['status'] {
   if (!sweep) return 'none'
   if (sweep.status === 'running') return 'running'
-  return sweep.status === 'failed' || sweep.status === 'cancelled' ? sweep.status : 'done'
+  if (isCanceled(sweep.status)) return 'canceled'
+  return sweep.status === 'failed' ? 'failed' : 'done'
 }
 
 /** Each folder's run over the recent commits (`/api/sweep`), the thumbnails of what they change and those hidden. */
@@ -98,7 +100,7 @@ export class RecentCommits {
       this.changed()
       throw error
     }
-    if (recent.sweep.id === id && recent.sweep.status === 'running') recent.sweep = {...recent.sweep, status: 'cancelled'}
+    if (recent.sweep.id === id && recent.sweep.status === 'running') recent.sweep = {...recent.sweep, status: 'canceled'}
     this.changed()
     await this.renderThumbnails(model, recent)
   }
@@ -152,11 +154,11 @@ export class RecentCommits {
     )
   }
 
-  /** Each recent commit's thumbnail of the first projection it changes, in VS Code's colour mode, one at a time. */
+  /** Each recent commit's thumbnail of the first projection it changes, in VS Code's color mode, one at a time. */
   async renderThumbnails(model: FolderModel, recent: Recent) {
-    const theme = themeOf()
-    if (recent.theme !== theme) recent.thumbnails.clear()
-    recent.theme = theme
+    const colorMode = colorModeOf()
+    if (recent.colorMode !== colorMode) recent.thumbnails.clear()
+    recent.colorMode = colorMode
     const id = recent.sweep?.id
     for (const change of this.recentState(model).changes) {
       if (recent.thumbnails.has(change.key)) continue
@@ -164,7 +166,7 @@ export class RecentCommits {
         projection: change.projections[0]!.id,
         before: change.before,
         after: change.after,
-        'color-mode': theme,
+        'color-mode': colorMode,
       })
       const response = await this.host
         .request(model.folder, {
@@ -172,7 +174,7 @@ export class RecentCommits {
           path: `/api/sweep/thumbnail?${query}`,
         })
         .catch(() => undefined)
-      if (recent.sweep?.id !== id || recent.theme !== theme) return
+      if (recent.sweep?.id !== id || recent.colorMode !== colorMode) return
       const base64 = (response?.body as {base64?: unknown} | null)?.base64
       recent.thumbnails.set(
         change.key,

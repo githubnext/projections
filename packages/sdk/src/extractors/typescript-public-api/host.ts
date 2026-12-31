@@ -1,9 +1,8 @@
 // The compiler host for every program typescript-public-api builds once its analysis has run (the `printed` stage's
 // declaration-emitting twin, and its module resolution), and for a stage of a team's own that builds one: it reads
-// what the analysis already read, and the revision's own files through the request, and nothing else.
+// what the analysis already read, and the revision's own files through the project's reader, and nothing else.
 import path from 'node:path'
 import type * as TypeScript from 'typescript'
-import {Request} from '../../extractor/request.ts'
 import type {Analysis} from './analysis.ts'
 
 /** A byte order mark, which the compiler drops from a file it reads, as the analysis does. */
@@ -24,14 +23,15 @@ export type Served = 'library' | 'analysis' | 'revision'
  * and to `ts.resolveModuleName`. It never reads the disk for the compiler, and never through a link: it serves
  * - the analysis program's own source files, the same objects, so a program built on them shares their nodes;
  * - every text the analysis read, from memory (its {@link Served} is `analysis`, or `library` for the compiler's own
- *   declaration libraries, which every program is checked against). Besides the revision's sources, manifests and
- *   tsconfig files, that is the installed packages the project's modules resolve, from the revision's `node_modules`
- *   or the checkout's, whose types the published API names. The analysis followed a link only while it stayed inside
- *   the repository (or, for an installed package, the checkout), and fails on one that leaves it;
- * - and any other file of the revision the request's reader reads (`revision`): one of the revision's own files or a
- *   build output the definition declares, within the declared scope, with no link on its way, and from the runner's
- *   link-free copy when the definition declares one. Without the runner's request (`context.request`, which the
- *   helper and `run` give), only the files the context lists (`context.files`) are the revision's own.
+ *   declaration libraries, which every program is checked against). The analysis read the revision's sources,
+ *   manifests and tsconfig files through the project's reader (`project.reader`), as below, and the installed
+ *   packages the project's modules resolve, whose types the published API names, from the revision's `node_modules`
+ *   or the checkout's, following a link only inside `node_modules` and only while it stays inside the repository (or
+ *   the checkout); a link from there back among the revision's own files reads through the reader again;
+ * - and any other file of the revision the project's reader reads (`revision`), the request's: one of the revision's
+ *   own files or a build output the definition declares, within the declared scope, with no link on its way, and from
+ *   the runner's link-free copy when the definition declares one. Without the runner's request (`context.request`,
+ *   which the helper and `run` give), only the files the context lists (`context.files`) are the revision's own.
  *
  * Everything else is absent: a file the analysis didn't read under `node_modules` or outside the repository (an
  * ancestor's `node_modules/@types`, say), one Git ignores that isn't a declared build output (a stale `dist`), one
@@ -68,7 +68,7 @@ function ancestors(file: string, root: string): string[] {
 
 /**
  * A compiler host over `analysis` that serves only what a {@link RevisionHost} says: what the analysis read, and the
- * revision's own files through the request. Pass the analysis program a new program is built over as `program`, so the
+ * revision's own files through the project's reader. Pass the analysis program a new program is built over as `program`, so the
  * new program gets that program's source files themselves. Make one per program, and reuse it.
  */
 export function revisionHost(analysis: Analysis, program?: TypeScript.Program): RevisionHost {
@@ -79,14 +79,8 @@ export function revisionHost(analysis: Analysis, program?: TypeScript.Program): 
   // Name handling, line endings and where the libraries are come from the compiler's own host, which reads nothing
   // for them, so this host names files as the analysis's host does.
   const names = ts.createCompilerHost({})
-  let reader: Request | undefined
-  /** The request's reader, as the runner sent the request when the helper kept it. */
-  const request = (): Request => (reader ??= new Request(project.context.request ?? project.context.input))
-  // Without the runner's request (a context built by hand), the files the context lists are the revision's own, as
-  // the analysis took them: its `input` may list none, and the reader would then take every file on disk for one.
-  const contextFiles = project.context.request ? undefined : new Set(project.context.files)
-  /** Whether `relative` may be one of the revision's own files: always, with the runner's request, whose reader decides. */
-  const ownFile = (relative: string): boolean => !contextFiles || contextFiles.has(relative)
+  // The reader the analysis read the revision's own files through: the request's.
+  const {reader} = project
   /** The project-relative, `/`-separated path of `file`, or none outside the project's directory. */
   const relativeOf = (file: string): string | undefined => {
     const relative = path.relative(root, file)
@@ -99,8 +93,8 @@ export function revisionHost(analysis: Analysis, program?: TypeScript.Program): 
     const relative = relativeOf(file)
     let text: string | undefined
     try {
-      if (relative !== undefined && ownFile(relative) && request().exists(relative) && !request().isDir(relative)) {
-        const read = request().readText(relative)
+      if (relative !== undefined && reader.exists(relative) && !reader.isDir(relative)) {
+        const read = reader.readText(relative)
         text = read.startsWith(BYTE_ORDER_MARK) ? read.slice(BYTE_ORDER_MARK.length) : read
       }
     } catch {
@@ -138,7 +132,7 @@ export function revisionHost(analysis: Analysis, program?: TypeScript.Program): 
   const revisionDirectories = (): Set<string> => {
     if (!listed) {
       try {
-        const files = contextFiles ? [...contextFiles] : request().files()
+        const files = reader.files()
         listed = new Set(files.flatMap(file => ancestors(path.join(root, ...file.split('/')), root)))
       } catch {
         listed = new Set()

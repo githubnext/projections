@@ -203,11 +203,22 @@ favour of the checkout's, so a revision that borrows the working tree's
 installation never reads another revision's. Without a `repository.checkout`
 (container isolation), the helper does not run.
 
-Program reads are confined to the repository (`containedPath`): a symlink is
-followed only while its real target stays inside the extraction root, so a
-workspace package manager's links (`node_modules/@scope/package` →
-`packages/package`) resolve to the linked package's sources, and any link that
-leaves the root fails. The compiler sees a linked file under its real path, so
+Program reads follow the request's rules. Where a file is decides how it's read.
+Anywhere in the repository outside a `node_modules` folder, it's one of the
+revision's own files, read only through the SDK's request reader (`Request`,
+which typescript-public-api and effect-di give the analysis): one the revision
+lists or the definition declares as a build output (`repository.buildOutputs`),
+within the declared scope, and never through a link, inside the repository or
+out of it. A file Git ignores that isn't a declared build output, one outside
+the scope and a link the revision holds all read as absent, so an import of one
+doesn't resolve; a declared input (a tsconfig or entry point) the reader refuses
+fails with its reason. Through a `node_modules` folder, a file belongs to an
+installed package: a link there is followed only while its real target stays
+inside the repository (or the checkout), and a link that lands back among the
+revision's own files, such as a workspace package manager's
+(`node_modules/@scope/package` → `packages/package`), is read through the reader
+again, so the linked package's sources must be listed, or declared build
+outputs, and in scope. The compiler sees a linked file under its real path, so
 it is one source file however it is reached, and linked paths are never program
 roots, tsconfig matches or packages. Only the repository compiler's own
 declaration libraries (`lib.*.d.ts`) are read outside this boundary. Configs

@@ -13,6 +13,8 @@
       "@githubnext/projections-renderer-kit/*": ["../../../packages/renderers/kit/src/*.ts"],
       "@githubnext/projections-renderer-testing/playwright": ["../../../packages/renderers/testing/playwright/index.ts"],
       "@githubnext/projections-schemas": ["../../../packages/schemas/src/index.ts"],
+      "@githubnext/projections-machine": ["../../../packages/machine/src/index.ts"],
+      "@githubnext/projections-machine/*": ["../../../packages/machine/src/*.ts"],
       "#layout-engine": ["../../../packages/renderers/kit/src/engine/node.ts"]
     }
   },

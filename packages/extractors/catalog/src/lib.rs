@@ -378,9 +378,15 @@ pub fn requires_trust(definition: &Value) -> bool {
 /// needs the revision on disk.
 pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     find(id).is_some_and(|extractor| {
-        (extractor.descriptor)().access == projections_extractor_sdk::Access::Files && !(extractor.requires_trust)(inputs)
+        let files = (extractor.descriptor)().access == projections_extractor_sdk::Access::Files || CHECKOUT_ONLY_WITH_TRUST.contains(&id);
+        files && !(extractor.requires_trust)(inputs)
     })
 }
+
+/// Built-ins that need a checkout only for a tool their inputs need trust to run (NuGet's `dotnet restore`): with
+/// inputs that need none (its `assetsPaths`), they read the revision's files alone, as [`reads_files_only`] says to
+/// `projections doctor` and the runner both.
+const CHECKOUT_ONLY_WITH_TRUST: &[&str] = &["nuget-dependencies"];
 
 /// Whether the built-in extractor `id` reads the project's installed Node
 /// packages (its own TypeScript compiler and the types it resolves), so a

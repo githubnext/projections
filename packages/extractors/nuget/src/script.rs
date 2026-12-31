@@ -51,6 +51,7 @@ const RULES: GraphRules = GraphRules {
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["name", "path", "framework", "version", "target", "type"],
     drawn_ids: &["nuget-project:", "nuget-target:", "nuget-library:"],
+    owns: &[],
 };
 
 /// The extraction `script` composes at the revision `cx` examines: as [`extract`] gives it, with the pipeline the

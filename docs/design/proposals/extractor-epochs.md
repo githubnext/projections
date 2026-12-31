@@ -1,38 +1,52 @@
-# Reading majors: when two extractions can't be compared
+# Epochs: when two extractions can't be compared
 
-Status: proposed. Nothing here is implemented. Its decision record is drafted
-(below) and waits for approval.
+Status: proposed. Nothing here is implemented. Its two decision records are
+drafted (below) and wait for approval.
 
 A pull request's base is often extracted by an older extractor than its head
 ([0003](../../../.decisions/0003-ci-job-projects-own-commit.md)). Usually that
-is fine: a later release adds facts, which [fact editions](fact-editions.md)
-settle, or fixes a bug, which a comparison's attribution names. But sometimes an
-extractor changes how it reads code so broadly that an old extraction and a new
-one can't be meaningfully compared. Comparing them anyway produces a diff full
-of changes that aren't in the code, and misses changes that are.
+is fine: a later release adds facts, which vocabulary versions
+([0071](../../../.decisions/0071-fact-editions.md)) settle, or fixes a bug,
+which a comparison's attribution names. But sometimes an extractor changes how
+it reads code so broadly that an old extraction and a new one can't be
+meaningfully compared. Comparing them anyway produces a diff full of changes
+that aren't in the code, and misses changes that are.
 
 This proposal lets an extractor say so. Each extraction records its extractor's
-**reading major**, a plain integer. When the two sides of a comparison come from
-different reading majors, the Engine doesn't compare them. It reports that they
-are incommensurate and which side to extract again. A host that can extract both
+**epoch**, a plain integer. When the two sides of a comparison come from
+different epochs, the Engine doesn't compare them. It reports that they are
+incommensurate and which side to extract again. A host that can extract both
 sides with one extractor does that instead; one that can't says so plainly,
 instead of showing a diff.
+
+The word is packaging's: Debian and RPM put an epoch before a version to mark a
+reset across which versions don't compare normally. Here it marks a reset across
+which extractions don't compare at all.
+
+**A rename in 0071.** This proposal also renames 0071's _edition_ to
+**vocabulary version**: the field `editions` becomes `vocabulary`, the
+vocabulary version an extraction writes, and each fact's `since` names the
+vocabulary version that added it. Nothing else in 0071 changes, and 0071 isn't
+implemented yet. A record that supersedes 0071 for the name alone is drafted
+below. The rest of this page uses the new name;
+[fact editions](fact-editions.md) keeps the old one until that record lands.
 
 ## Settled decisions this touches
 
 - [0071](../../../.decisions/0071-fact-editions.md), _a fact missing on one side
-  is never ambiguous_. Fact editions cover additive facts within a reading. This
-  proposal adds the coarser layer above them and changes nothing in 0071: a fact
-  addition never bumps a reading major, and editions are never compared across
-  two readings, because two readings are never compared. 0071 rejected "the
-  producer's version with a minimum extractor version per fact" because versions
-  don't reach command extractors; the reading major isn't a version lookup but a
-  number every extractor writes into its own output, the SDKs included, so it
-  reaches them.
+  is never ambiguous_, which calls vocabulary versions editions. Vocabulary
+  versions cover additive facts within an epoch. This proposal adds the coarser
+  layer above them, and changes nothing in 0071 but the name (see the second
+  draft record below): a fact addition never bumps an epoch, and vocabulary
+  versions are never compared across two epochs, because two epochs are never
+  compared. 0071 rejected "the producer's version with a minimum extractor
+  version per fact" because versions don't reach command extractors; the epoch
+  isn't a version lookup but a number every extractor writes into its own
+  output, the SDKs included, so it reaches them.
 - [0003](../../../.decisions/0003-ci-job-projects-own-commit.md), _a CI job
   projects only the commit it checked out_. The Action never re-extracts the
   base, so in CI an incommensurate pair stays incommensurate until the base
-  branch's own CI extracts with the new reading. The Action shows that state; it
+  branch's own CI extracts with the new epoch. The Action shows that state; it
   never checks out or extracts the base to fix it.
 - [0001](../../../.decisions/0001-extraction-on-owners-compute.md), _extraction
   runs only on the owner's compute_. The Inspector and hosted views can't
@@ -47,25 +61,24 @@ instead of showing a diff.
   [0093](../../../.decisions/0093-schema-field-replaced-in-three-steps.md).
   Every schema change is an optional field. The extraction envelope, the
   extraction document and the comparison document are closed objects, so readers
-  ship a release before any writer. A reading major is not a schema version: it
-  changes what an extractor reads, never what a schema's fields mean.
+  ship a release before any writer. An epoch is not a schema version: it changes
+  what an extractor reads, never what a schema's fields mean.
 - [0018](../../../.decisions/0018-integrations-as-extractors.md) and
   [0048](../../../.decisions/0048-deprecation-optional-before-1-0.md).
   Extractors are versioned separately, in their own ecosystems, and some aren't
   ours. 0048 says a comparison across a bundled extractor's minor and patch
-  updates "shows a diff attributed to the version change"; that stays true. A
-  reading major bump is the case where attribution isn't enough, and it is a
-  breaking change, recorded in the changelog like any other. If 0048's pins
-  (`kubernetes@2`) land, a pinned previous version writes its own reading major.
+  updates "shows a diff attributed to the version change"; that stays true. An
+  epoch bump is the case where attribution isn't enough, and it is a breaking
+  change, recorded in the changelog like any other. If 0048's pins
+  (`kubernetes@2`) land, a pinned previous version writes its own epoch.
 - [0009](../../../.decisions/0009-public-sdks-for-first-party.md),
   [0021](../../../.decisions/0021-built-ins-from-public-parts.md) and
   [0019](../../../.decisions/0019-extractors-are-stage-pipelines.md). Built-ins
-  declare their reading major the way any SDK extractor does, through the SDK's
-  public surface, and a team's pipeline that composes a built-in's stages
-  inherits it.
+  declare their epoch the way any SDK extractor does, through the SDK's public
+  surface, and a team's pipeline that composes a built-in's stages inherits it.
 - [0070](../../../.decisions/0070-extractor-result-file.md), _an extractor
-  publishes one document_. The reading major and the producer travel in that
-  document; the runner doesn't rewrite it.
+  publishes one document_. The epoch and the producer travel in that document;
+  the runner doesn't rewrite it.
 - [0043](../../../.decisions/0043-public-api-fidelity.md), _a public API change
   is never silently invisible_. An incommensurate pair isn't silent: it says
   that nothing was compared and why, rather than a confident wrong diff
@@ -98,7 +111,8 @@ doesn't help a reviewer who was shown false breaks and not shown real ones. We
 that we see this as a new major version of the extractor's reading, and
 committed to the follow-up this proposal designs: an extraction records its
 reading's major version, and comparing two different majors reports that the
-base must be re-extracted.
+base must be re-extracted. That major version is what this proposal calls an
+epoch.
 
 ## What exists today
 
@@ -125,75 +139,75 @@ base must be re-extracted.
 - **Renderers** receive the extractions, the comparison, its review and the
   presentation environment (`packages/renderers/sdk/src/protocol/messages.ts`),
   but no provenance.
-- **Fact editions** (0071) are decided but not implemented.
+- **Vocabulary versions** (0071) are decided but not implemented.
 
 ## Proposal
 
 Each extraction records three things about what read it. Only the first two are
 a contract.
 
-| Layer         | What it is                                   | Compared                            | When the sides differ                                 |
-| ------------- | -------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
-| Reading major | A plain integer per extractor                | For equality only                   | Not compared: incommensurate, with the side to redo   |
-| Fact editions | 0071's editions and `unrecorded`, per schema | Fact by fact, within a reading      | Unknown facts are `unrecorded` or recovered           |
-| Producer      | The extractor's name and version             | Never as a contract; only to report | Compared as usual, with a notice naming both versions |
+| Layer               | What it is                                       | Compared                            | When the sides differ                                 |
+| ------------------- | ------------------------------------------------ | ----------------------------------- | ----------------------------------------------------- |
+| Epoch               | A plain integer per extractor                    | For equality only                   | Not compared: incommensurate, with the side to redo   |
+| Vocabulary versions | 0071's `vocabulary` and `unrecorded`, per schema | Fact by fact, within an epoch       | Unknown facts are `unrecorded` or recovered           |
+| Producer            | The extractor's name and version                 | Never as a contract; only to report | Compared as usual, with a notice naming both versions |
 
-This isn't semver for extractors. A reading major is a deliberate, recorded
-statement that old and new readings can't be compared. Everything below it is
-either an addition, which editions handle, or a fix, which the producer layer
-names so a reader knows a fix may explain a difference.
+This isn't semver for extractors. Bumping an epoch is a deliberate, recorded
+statement that extractions from either side of it can't be compared. Everything
+below it is either an addition, which vocabulary versions handle, or a fix,
+which the producer layer names so a reader knows a fix may explain a difference.
 
-### 1. The reading major
+### 1. The epoch
 
-An extraction's envelope (`extraction/v0.json`) gets an optional `reading`, a
+An extraction's envelope (`extraction/v0.json`) gets an optional `epoch`, a
 positive integer:
 
 ```json
 {
   "protocolVersion": 0,
   "schema": "api/v0",
-  "reading": 2,
+  "epoch": 2,
   "entities": [],
   "relationships": []
 }
 ```
 
 **Absent means 1.** Every extraction written before this proposal, by any
-extractor, reads as reading 1, and writers leave `reading` out while it is 1. So
-no existing extraction or digest changes, and only an extractor that has
-deliberately bumped writes the field. `reading` is part of the extraction and so
-of its digest: two readings of the same code are different extractions.
+extractor, reads as epoch 1, and writers leave `epoch` out while it is 1. So no
+existing extraction or digest changes, and only an extractor that has
+deliberately bumped writes the field. `epoch` is part of the extraction and so
+of its digest: the same code read in two epochs gives two different extractions.
 
 **Where it's declared.**
 
 - **SDK extractors.** The extractor declares it once, where it builds its
-  result: `reading` is an extraction field, so `result({reading: 2, …})` in
+  result: `epoch` is an extraction field, so `result({epoch: 2, …})` in
   TypeScript, and each SDK's equivalent. An extractor library that exports a
-  default pipeline exports its reading beside it (for example `READING` in
+  default pipeline exports its epoch beside it (for example `EPOCH` in
   `@githubnext/projections-sdk/extractors/typescript-public-api`), and its
   default composition writes it, so a team that composes the library's stages
   inherits it without knowing it exists.
 - **Built-ins.** The same way, through the same public part: a built-in's
-  library declares its reading, its default composition writes it, and a comment
+  library declares its epoch, its default composition writes it, and a comment
   beside the constant names the pull request that last raised it, as
   `IDENTITY_VERSIONS` does today. A Rust built-in writes it where it builds its
   extraction.
-- **Command extractors without an SDK.** They write `reading` in their output,
-  or leave it out and stay at 1.
+- **Command extractors without an SDK.** They write `epoch` in their output, or
+  leave it out and stay at 1.
 - **A team's own pipeline.** Code in the repository that the definition declares
   as sources is already covered: changing it changes the definition digest, and
-  pairing refuses the pair as `components`. So a team doesn't bump a reading for
-  its own stages; the reading major is for extractor code that lives outside the
+  pairing refuses the pair as `components`. So a team doesn't bump an epoch for
+  its own stages; the epoch is for extractor code that lives outside the
   repository, in the CLI or in a package from a registry.
 
-**When to bump.** An extractor bumps its reading major when, for a broad class
-of inputs, comparing an old extraction with a new one would show changes that
+**When to bump.** An extractor bumps its epoch when, for a broad class of
+inputs, comparing an old extraction with a new one would show changes that
 aren't in the code or miss changes that are, so that a diff across the bump
 misleads more than it informs. A new fact never bumps it (0071). A bug fix that
 changes output for a narrow class of inputs doesn't either; the producer layer
 names it. A bump is a breaking change: the pull request has a changelog fragment
-that says what changed in the reading and that comparisons across it need both
-sides extracted with the new extractor.
+that says what changed in how it reads code and that comparisons across it need
+both sides extracted with the new extractor.
 
 ### 2. One rule, in pairing
 
@@ -201,16 +215,16 @@ sides extracted with the new extractor.
 declared sources agree, since only then are both sides the same extractor:
 
 ```rust
-/// The sides were read by different reading majors of their extractor.
-Reading { before: u64, after: u64 },
+/// The sides were read by different epochs of their extractor.
+Epoch { before: u64, after: u64 },
 ```
 
-Each side's reading is its `extraction.reading`, or 1 when absent. Readings are
+Each side's epoch is its `extraction.epoch`, or 1 when absent. Epochs are
 compared only for equality: 1 against 2 and 3 against 2 are equally
 incommensurate, and nothing is ordered beyond naming which side to extract
-again. An absent reading against a present one is 1 against that value, so an
-old extraction is never placed by its release, as 0071's alternative E also
-rejected for editions.
+again. An absent epoch against a present one is 1 against that value, so an old
+extraction is never placed by its release, as 0071's alternative E also rejected
+for vocabulary versions.
 
 Change detection, the comparators and integrity never see an incommensurate
 pair. Attribution still runs on it, so a host can say who read each side.
@@ -229,7 +243,7 @@ a result worth saving and showing, so the comparison document
   "before": {"…": "the base's extraction document"},
   "after": {"…": "the head's extraction document"},
   "incommensurate": {
-    "part": "reading",
+    "part": "epoch",
     "extractor": "typescript-public-api",
     "before": 1,
     "after": 2,
@@ -243,12 +257,12 @@ a result worth saving and showing, so the comparison document
 }
 ```
 
-- `part` is `reading`, the one reason this proposal adds. The shape leaves room
+- `part` is `epoch`, the one reason this proposal adds. The shape leaves room
   for others (see the open questions).
 - `extractor` is `provenance.extractor.id`, the same on both sides.
-- `before` and `after` are the two readings.
+- `before` and `after` are the two epochs.
 - `reextract` names the side to extract again with the other side's extractor:
-  the side with the lower reading, which is the base in a pull request that
+  the side with the lower epoch, which is the base in a pull request that
   upgrades its extractor.
 
 The document still holds both extraction documents, so a host can show either
@@ -256,23 +270,22 @@ side on its own.
 
 **The remedy, as viewers read it** (`hostMessages`, English shown):
 
-> Not compared. The base and head were read by different versions of how
-> `typescript-public-api` reads code (reading 1 and reading 2), and a diff
-> between them would show changes that aren't in the code. Showing the head
-> alone. To compare them, extract the base again with the head's extractor.
+> Not compared. The base and head were read by different epochs of
+> `typescript-public-api` (1 and 2), which read code too differently to compare:
+> a diff between them would show changes that aren't in the code. Showing the
+> head alone. To compare them, extract the base again with the head's extractor.
 
 The sides in the last sentence come from `reextract`: when it names `after`, the
 message says to extract the head again with the base's extractor.
 
 When the producers are known, the message names them: "read by
-`typescript-public-api` in Projections 0.14.0 (reading 1) and 0.15.0 (reading
-2)".
+`typescript-public-api` in Projections 0.14.0 (epoch 1) and 0.15.0 (epoch 2)".
 
 **The CLI.** `projections compare` prints, for that projection:
 
 ```text
-typescript-public-api-surface: not compared. The base was read with reading 1 of
-typescript-public-api (Projections 0.14.0) and the head with reading 2
+typescript-public-api-surface: not compared. The base was read with epoch 1 of
+typescript-public-api (Projections 0.14.0) and the head with epoch 2
 (Projections 0.15.0), which can't be compared. Extract the base again with the
 head's extractor; `projections compare <base>..<head>` does when this machine
 can extract both.
@@ -291,21 +304,21 @@ Inspector does.
 
 A host re-extracts only where it already runs extractors, only with the
 extractor it already runs, and only when the pair it has is incommensurate. It
-first pairs what it has, reused or not: two stored extractions that share a
-reading compare as they are, whatever reading this CLI's own extractor writes.
-So a CLI that writes reading 2 still compares two reading 1 artifacts of
-revisions it can't extract (an artifact-only range, `--workspace none`).
+first pairs what it has, reused or not: two stored extractions that share an
+epoch compare as they are, whatever epoch this CLI's own extractor writes. So a
+CLI that writes epoch 2 still compares two epoch 1 artifacts of revisions it
+can't extract (an artifact-only range, `--workspace none`).
 
 - **`projections compare <base>..<head>` with a built-in.** When both sides were
   extracted here, the CLI was the extractor for both, applying one definition,
-  so they share its reading by construction; the persistent cache is keyed by
-  the CLI's version, so it never mixes readings either. A pair can differ only
-  when the CLI reused a CI artifact (`--remote`, `--artifact`) for one side or
-  both. Then it extracts again, itself, each reused side whose reading isn't the
-  one its built-in writes and whose revision it can extract here, with a note
-  that it did, and pairs again. When a side it would have to extract again isn't
+  so they share its epoch by construction; the persistent cache is keyed by the
+  CLI's version, so it never mixes epochs either. A pair can differ only when
+  the CLI reused a CI artifact (`--remote`, `--artifact`) for one side or both.
+  Then it extracts again, itself, each reused side whose epoch isn't the one its
+  built-in writes and whose revision it can extract here, with a note that it
+  did, and pairs again. When a side it would have to extract again isn't
   available here, it reports the pair as incommensurate.
-- **`projections compare` with a command extractor.** Its reading is known only
+- **`projections compare` with a command extractor.** Its epoch is known only
   after it runs. When the pair differs and either side was reused, one reused
   side or both, the CLI extracts each reused side here, if it can, and pairs
   again. When both sides were then extracted here and still differ, each
@@ -321,20 +334,20 @@ Hosts that can't extract show the result:
 
 - **The Action** reads `incommensurate` from the document, not from the CLI's
   text. The projection gets the status `incommensurate`, labelled "not compared:
-  the extractor's reading changed" in the comment's table, and is drawn from the
+  the extractor's epoch changed" in the comment's table, and is drawn from the
   head alone, as `redefined` projections are, with the remedy as its lead. The
   Action compares one exact pair: the pull request run's artifact and the
   artifact of the base branch commit its merge commit merges into. So the remedy
   says what has to run again, from `reextract`:
-  - `before` (the pull request reads newer than its base, as one that upgrades
-    Projections or an extractor package does): "This pull request changes how
-    the extractor reads code, so CI can't compare it with its base. Pull
-    requests that run after it merges compare as usual." The base gets the new
-    reading only when the upgrade reaches the base branch, which for this pull
+  - `before` (the pull request was read in a later epoch than its base, as one
+    that upgrades Projections or an extractor package does): "This pull request
+    changes how the extractor reads code, so CI can't compare it with its base.
+    Pull requests that run after it merges compare as usual." The base gets the
+    new epoch only when the upgrade reaches the base branch, which for this pull
     request means never.
-  - `after` (the pull request reads older than its base, as when it pins an
-    older extractor): "It compares once this pull request extracts with the
-    base's extractor."
+  - `after` (the pull request was read in an earlier epoch than its base, as
+    when it pins an older extractor): "It compares once this pull request
+    extracts with the base's extractor."
 
   It offers `projections compare <base>..<head>` as well only when one extractor
   on a reader's machine can read both revisions: a built-in, which the CLI is.
@@ -398,8 +411,8 @@ interface RendererProducer {
   /** The producer's name and version, when the extraction records them. */
   name?: string
   version?: string
-  /** The extraction's reading major. */
-  reading: number
+  /** The extraction's epoch. */
+  epoch: number
 }
 ```
 
@@ -412,33 +425,33 @@ hosts draw one side alone, as an extraction.
 
 ## Migration
 
-- **Every existing extraction is reading 1.** Nothing is rewritten, no digest
+- **Every existing extraction is epoch 1.** Nothing is rewritten, no digest
   changes, and no comparison between two existing extractions changes.
 - **Readers first.** Release N's Engine, CLI, Action, hosts and schemas accept
-  `reading`, `producer` and `incommensurate`. Nothing writes them yet. An older
+  `epoch`, `producer` and `incommensurate`. Nothing writes them yet. An older
   CLI that meets a newer extraction rejects it as it rejects any unknown field,
   so users upgrade before they meet one.
-- **Writers next.** Release N+1's SDKs write `producer`, and `reading` when an
+- **Writers next.** Release N+1's SDKs write `producer`, and `epoch` when an
   extractor declares one other than 1.
 - **First use.** `typescript-public-api`'s declaration-first reader (#1822)
-  lands with reading 2, in a release at or after N+1, with a changelog fragment
+  lands with epoch 2, in a release at or after N+1, with a changelog fragment
   under breaking changes. The pull request that upgrades a repository's
   Projections to that release shows its `typescript-public-api` projections as
-  not compared, since its base was read with reading 1. Pull requests whose last
-  run merged into an older base keep comparing reading 1 with reading 1, and
-  those that run after the upgrade merges compare reading 2 with reading 2. That
-  one-time cost is the point: the upgrade's comparison would have been wrong.
+  not compared, since its base was read with epoch 1. Pull requests whose last
+  run merged into an older base keep comparing epoch 1 with epoch 1, and those
+  that run after the upgrade merges compare epoch 2 with epoch 2. That one-time
+  cost is the point: the upgrade's comparison would have been wrong.
 
 ## Alternatives
 
 **A. Package semver as the contract (major incommensurate, minor additions,
 patch fixes).** An extractor's package version describes its library API, not
-its reading: a breaking SDK change can leave output identical, and a patch can
-change output. Third-party and command extractors version themselves however
+how it reads code: a breaking SDK change can leave output identical, and a patch
+can change output. Third-party and command extractors version themselves however
 they like, and in-repository extractors have no version at all.
 
 **B. Always compare, with an attribution notice.** That's today's behavior for a
-release difference. For a reading change it puts a confident diff with false
+release difference. For an epoch change it puts a confident diff with false
 breaks and missed losses in front of a reviewer, under a notice that can't say
 which changes to discount.
 
@@ -449,49 +462,56 @@ guesswork; 0071 rejected the same for facts.
 **D. Re-extract the base in CI.** It breaks 0003: the job didn't build or set up
 the base, so its extraction could be wrong or fail for unrelated reasons.
 
-**E. Fold the reading into the identity version.** Identity versions already
+**E. Fold the epoch into the identity version.** Identity versions already
 exist, but only for built-ins (command extractors are `unversioned`), they live
 in provenance rather than in the extractor's own output, and an ID change is
 bridgeable: `previousIds` and correspondence can match items across it, and the
-comparison names it. A reading change isn't bridgeable.
+comparison names it. An epoch change isn't bridgeable.
 
-**F. A reading per run rather than per extractor**, so declaration-first could
-stamp 2 only for packages with `stripInternal`. It's finer, but a reading would
+**F. An epoch per run rather than per extractor**, so declaration-first could
+stamp 2 only for packages with `stripInternal`. It's finer, but an epoch would
 then depend on the input, and two runs of one release could disagree. One
 integer per extractor costs one re-extraction and stays easy to reason about.
 
-**Chosen:** a reading major per extractor, compared for equality in pairing,
-with 0071's editions beneath it and the producer recorded for attribution only.
+**Chosen:** an epoch per extractor, compared for equality in pairing, with
+0071's vocabulary versions beneath it and the producer recorded for attribution
+only.
 
 ## Contract and schema shape
 
-- `extraction/v0.json`: optional `reading` (integer, minimum 1; absent means 1;
+- `extraction/v0.json`: optional `epoch` (integer, minimum 1; absent means 1;
   part of the digest) and `producer` (`{name, version}`, both non-empty strings;
   part of the digest, like everything in the extraction).
 - `comparison-document/v0.json`: optional `incommensurate`
-  (`{part: "reading", extractor, before, after, reextract}`), with `comparison`
+  (`{part: "epoch", extractor, before, after, reextract}`), with `comparison`
   and `comparator` required only when it's absent; attribution's `difference`
   gains a `producer` part (`{part, before, after}`, each side `{name, version}`
   or absent), and `differences.maxItems` becomes 4.
-- The Engine: `Pairing::Reading`, through `engine.pair` as
-  `{"pairing": "reading", "before": 1, "after": 2}`; attribution's `producer`
+- The Engine: `Pairing::Epoch`, through `engine.pair` as
+  `{"pairing": "epoch", "before": 1, "after": 2}`; attribution's `producer`
   difference.
 - The CLI: exit status 3 for "not compared", documented in the reference.
 - The renderer protocol: optional `producers` on the comparison payload; the
   kit's `producerDifference`.
-- The SDKs: `reading` and `producer` as extraction fields, with a conformance
-  case; each extractor library that bumps exports its reading.
+- The SDKs: `epoch` and `producer` as extraction fields, with a conformance
+  case; each extractor library that bumps exports its epoch.
 
 ## Open questions
 
-1. **The field name.** `reading` beside 0071's `editions` and `unrecorded`, or
-   `readingMajor`. _Recommendation:_ `reading`. The envelope's names are short,
-   and "major" is implied by its being one integer compared for equality.
+1. **The `vocabulary` field's name.** The names _epoch_ and _vocabulary version_
+   are settled. But the extraction already has `vocabularies`, a list of
+   vocabulary IDs (`dependency-injection/v0`), and the renderer and artifact
+   schemas use `vocabulary` for one such ID. 0071's `editions` is an object from
+   each schema or vocabulary ID to its version,
+   `{"api/v0": 4, "api-dotnet/v0": 3}`, so it also versions domain schemas,
+   which aren't vocabularies. _Recommendation:_ keep the term, but name the
+   field `vocabularyVersions`, so it doesn't read as one more vocabulary ID
+   beside `vocabularies`.
 2. **Should a definition mismatch use the same document?** Today the Action
    finds `redefined` projections by matching the CLI's error text. The
    `incommensurate` shape could carry `part: "definition"` too.
    _Recommendation:_ yes, but separately, after this lands; this proposal adds
-   only `reading`.
+   only `epoch`.
 3. **The CLI's exit status.** A new status 3, or 0 with the document, or 1.
    _Recommendation:_ 3, so scripts can't mistake "not compared" for "no changes"
    or a crash, with the document still written.
@@ -499,34 +519,36 @@ with 0071's editions beneath it and the producer recorded for attribution only.
    base's files** to resolve a pair in which a pull request upgrades a package
    extractor? It can for an extractor with `access: files`, but not for one that
    reads what the base's own prepare steps built. _Recommendation:_ not now;
-   report the pair, and revisit if package extractors start bumping readings.
+   report the pair, and revisit if package extractors start bumping epochs.
 5. **Where `producer` lives.** In the extraction (it's the extractor's own
    statement, and the runner doesn't rewrite output, 0070), which puts it in the
    digest, or lifted by the runner into `provenance.extractor`, which keeps the
    digest to what was read. _Recommendation:_ the extraction. A different
    producer making a different digest is honest, and the cache is already keyed
    by producer.
-6. **Guarding the bump.** A repository check could fail when a built-in's
-   reading changes without a changelog fragment. _Recommendation:_ yes, as part
-   of `tools changelog`, since a silent bump turns every comparison across it
-   into "not compared" for users who weren't told why.
+6. **Guarding the bump.** A repository check could fail when a built-in's epoch
+   changes without a changelog fragment. _Recommendation:_ yes, as part of
+   `tools changelog`, since a silent bump turns every comparison across it into
+   "not compared" for users who weren't told why.
 
-## Draft decision record
+## Draft decision records
 
-Not yet in `.decisions/`; it lands once approved.
+Not yet in `.decisions/`; they land once approved.
 
-> **Two readings of an extractor are never compared**
+### Epochs
+
+> **Two epochs of an extractor are never compared**
 >
-> **Decision.** Each extraction records its extractor's reading major
-> (`reading`), a positive integer the extractor declares, absent meaning 1. The
-> Engine compares readings only for equality: when a comparison's two sides come
-> from different readings of the same extractor, it doesn't compare them but
-> reports them incommensurate, naming both readings and the side to extract
-> again with the other's extractor. A host that can extract both sides with one
-> extractor does so; one that can't, such as CI comparing stored artifacts or a
-> browser host, shows that result instead of a diff. Within a reading, additive
-> facts are fact editions ([0071](../../../.decisions/0071-fact-editions.md)).
-> The producer's name and version are recorded and named when the sides differ,
+> **Decision.** Each extraction records its extractor's epoch (`epoch`), a
+> positive integer the extractor declares, absent meaning 1. The Engine compares
+> epochs only for equality: when a comparison's two sides come from different
+> epochs of the same extractor, it doesn't compare them but reports them
+> incommensurate, naming both epochs and the side to extract again with the
+> other's extractor. A host that can extract both sides with one extractor does
+> so; one that can't, such as CI comparing stored artifacts or a browser host,
+> shows that result instead of a diff. Within an epoch, additive facts are
+> vocabulary versions ([0071](../../../.decisions/0071-fact-editions.md)). The
+> producer's name and version are recorded and named when the sides differ,
 > never compared as a contract.
 >
 > **Why.** Some extractor changes read code so differently that a diff across
@@ -539,21 +561,49 @@ Not yet in `.decisions/`; it lands once approved.
 >
 > **Implications.**
 >
-> - Bumping a reading is deliberate and breaking, recorded in the changelog. A
+> - Bumping an epoch is deliberate and breaking, recorded in the changelog. A
 >   new fact never bumps it, and neither does a narrow bug fix.
-> - Every extraction written before readings is reading 1; writers leave
->   `reading` out at 1.
+> - Every extraction written before epochs is epoch 1; writers leave `epoch` out
+>   at 1.
 > - The rule lives in the Engine's pairing, and producer differences in its
 >   attribution: no parallel mechanism.
 > - Code a definition declares as sources is already covered by its digest; the
->   reading covers extractor code outside the repository.
+>   epoch covers extractor code outside the repository.
 >
 > **Rejected alternatives.**
 >
 > - Package semver as the contract: a package version describes a library's API,
->   not its reading, and third-party and command extractors version arbitrarily.
+>   not how it reads code, and third-party and command extractors version
+>   arbitrarily.
 > - Comparing with a notice: it shows a confident wrong diff.
 > - Re-extracting the base in CI: it breaks
 >   [0003](../../../.decisions/0003-ci-job-projects-own-commit.md).
-> - Folding the reading into the identity version: only built-ins have one, and
->   an ID change is bridgeable where a reading change isn't.
+> - Folding the epoch into the identity version: only built-ins have one, and an
+>   ID change is bridgeable where an epoch change isn't.
+
+### Vocabulary versions, the name for 0071's editions
+
+> **0071's editions are called vocabulary versions**
+>
+> **Decision.** What [0071](../../../.decisions/0071-fact-editions.md) calls an
+> edition is a vocabulary version. An extraction declares the vocabulary
+> versions it writes in `vocabulary`, which 0071 called `editions`, and each
+> fact's `since` names the vocabulary version that added it. An extraction
+> without `vocabulary` reads as vocabulary version 1. Everything else in 0071
+> stands as written.
+>
+> **Why.** "Edition" doesn't say what is versioned; "vocabulary version" does,
+> and it reads plainly beside an extractor's epoch. 0071 isn't implemented, so
+> nothing written or shipped uses the old name.
+>
+> **Implications.**
+>
+> - Supersedes 0071's name for the concept and its field, and nothing else: its
+>   rule, its shape (an object from each schema or vocabulary ID to a positive
+>   integer) and its rejected alternatives stay.
+> - Where 0071 and its proposal say edition, read vocabulary version, and where
+>   they say `editions`, read `vocabulary`.
+>
+> **Rejected alternatives.**
+>
+> - Keeping "edition": it doesn't resonate, and nothing yet depends on it.

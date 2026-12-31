@@ -156,7 +156,9 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             Some(repository) => path(repository, &cx.repository_path(project)?, false, false)?,
             None => path(root, project, false, false)?,
         };
-        dotnet.use_packages(cx, file.parent().unwrap_or(root), &scratch.0)?;
+        // Each restore runs from its project's directory, whose `global.json` and `nuget.config` are its own.
+        let directory = file.parent().unwrap_or(root);
+        dotnet.use_packages(cx, directory, &scratch.0)?;
         let output = scratch.0.join("assets").join(index.to_string());
         let arguments = |windows: bool| {
             let mut arguments = vec![
@@ -180,7 +182,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             arguments
         };
         // Why a restore failed is told from all it said; only then is its report abridged.
-        let mut restore = dotnet.run_unabridged(cx, root, arguments(false), None);
+        let mut restore = dotnet.run_unabridged(cx, directory, arguments(false), None);
         let windows = restore.as_ref().is_err_and(|error| {
             projections_extractor_dotnet_support::reported_errors(error)
                 .iter()
@@ -188,7 +190,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
         });
         if windows {
             let _ = std::fs::remove_dir_all(&output);
-            restore = dotnet.run_unabridged(cx, root, arguments(true), None);
+            restore = dotnet.run_unabridged(cx, directory, arguments(true), None);
         }
         if let Err(error) = &restore {
             skipped.push(skip(project, error).unwrap_or_else(|| {

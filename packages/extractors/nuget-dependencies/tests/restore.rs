@@ -195,6 +195,44 @@ fn a_nested_projection_restores_a_project_outside_it_in_the_repository() {
 }
 
 #[test]
+fn a_project_outside_the_projection_is_restored_from_its_own_directory() {
+    // Its `global.json` pins the SDK it restores with, not the projection's.
+    let fixture = Fixture::new("own-directory");
+    fixture.put("src/App/App.csproj", "<Project />");
+    fixture.put("src/Shared/Shared.csproj", "<Project />");
+    let mut request = testing::request(&fixture.0, definition(json!({"projects": ["../Shared/Shared.csproj"]})), true);
+    request["repository"]["project"] = json!("src/App");
+    let directories: Arc<Mutex<Vec<PathBuf>>> = Arc::default();
+    let recorded = Arc::clone(&directories);
+    let cx = Context::new("nuget-dependencies", request)
+        .unwrap()
+        .with_environment(Default::default())
+        .with_tools(move |call| {
+            let stdout = match call.argv[1].as_str() {
+                "nuget" => format!("global-packages: {}/.nuget/packages/\n", call.environment["DOTNET_CLI_HOME"]),
+                "restore" => {
+                    recorded.lock().unwrap().push(call.cwd.to_path_buf());
+                    let output = call
+                        .argv
+                        .iter()
+                        .find_map(|arg| arg.strip_prefix("-p:MSBuildProjectExtensionsPath="))
+                        .unwrap();
+                    fs::create_dir_all(output)?;
+                    fs::copy(ASSETS, Path::new(output).join("project.assets.json"))?;
+                    String::new()
+                }
+                other => panic!("Unexpected dotnet {other}"),
+            };
+            Ok(Output {
+                stdout,
+                stderr: String::new(),
+            })
+        });
+    collect(&cx).unwrap();
+    assert_eq!(*directories.lock().unwrap(), vec![fixture.0.join("src").join("Shared")]);
+}
+
+#[test]
 fn a_nested_projection_relates_a_reference_to_a_project_outside_it() {
     // The fixture's assets are Web's, which references `../Domain/Domain.csproj`: outside the projection's directory,
     // and named as another restored project is, so only its path tells which it is.

@@ -769,8 +769,56 @@ fn a_probe_receives_only_allowlisted_grants() {
         ("pyenv_version".to_owned(), "3".to_owned()),
         ("PYTHONUSERBASE".to_owned(), "user".to_owned()),
         ("SHELLOPTS".to_owned(), "xtrace".to_owned()),
+        ("PYENV_HOOK_PATH".to_owned(), "hooks".to_owned()),
+        ("ASDF_DIR".to_owned(), "asdf".to_owned()),
     ]);
     let names = |windows: bool| -> Vec<String> { super::probe::environment(&granted, checkout.path(), windows).into_keys().collect() };
     assert_eq!(names(true), ["PATH", "pyenv_version"]);
     assert_eq!(names(false), ["PATH"]);
+}
+
+/// Whether a probe receives `VIRTUAL_ENV` set to `value`, with `HOME` set to `home`, from a command in `checkout`.
+fn receives(checkout: &Path, value: &str, home: Option<&Path>) -> bool {
+    let mut granted = BTreeMap::from([("VIRTUAL_ENV".to_owned(), value.to_owned())]);
+    granted.extend(home.map(|home| ("HOME".to_owned(), home.to_string_lossy().into_owned())));
+    super::probe::environment(&granted, checkout, cfg!(windows)).contains_key("VIRTUAL_ENV")
+}
+
+/// A path is checked in the forms a tool may read it: after a `~`, which stands for the probe's `HOME`, and without a
+/// `path:` or `file://` before it.
+#[test]
+fn a_probe_checks_a_path_written_with_a_tilde_or_a_scheme() {
+    let (checkout, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::create_dir_all(checkout.path().join(".venv")).unwrap();
+    std::fs::create_dir_all(elsewhere.path().join("venv")).unwrap();
+    let (parent, name) = (
+        checkout.path().parent().unwrap(),
+        checkout.path().file_name().unwrap().to_string_lossy(),
+    );
+    assert!(!receives(checkout.path(), &format!("~/{name}/.venv"), Some(parent)));
+    assert!(receives(checkout.path(), "~", Some(elsewhere.path())));
+    assert!(receives(checkout.path(), "~/venv", Some(elsewhere.path())));
+    // With no `HOME`, a `~` can't be told apart from the checkout.
+    assert!(!receives(checkout.path(), "~/venv", None));
+    let inside = checkout.path().join(".venv").to_string_lossy().into_owned();
+    assert!(!receives(checkout.path(), &format!("path:{inside}"), None));
+    assert!(!receives(checkout.path(), &format!("file://{inside}"), None));
+    let outside = elsewhere.path().join("venv").to_string_lossy().into_owned();
+    assert!(receives(checkout.path(), &format!("path:{outside}"), None));
+}
+
+/// On Windows, a path from the top of the current drive and the `path:C:\…` and `file:///C:/…` forms are checked too.
+#[cfg(windows)]
+#[test]
+fn a_probe_checks_a_windows_path_written_without_a_drive_or_with_a_scheme() {
+    let (checkout, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    std::fs::create_dir_all(checkout.path().join(".venv")).unwrap();
+    let inside = checkout.path().join(".venv").to_string_lossy().into_owned();
+    let outside = elsewhere.path().to_string_lossy().into_owned();
+    // `C:\…` without its drive.
+    assert!(!receives(checkout.path(), &inside[2..], None));
+    assert!(!receives(checkout.path(), &format!("path:{inside}"), None));
+    assert!(!receives(checkout.path(), &format!("file:///{}", inside.replace('\\', "/")), None));
+    assert!(receives(checkout.path(), &format!("path:{outside}"), None));
+    assert!(receives(checkout.path(), &format!("file:///{}", outside.replace('\\', "/")), None));
 }

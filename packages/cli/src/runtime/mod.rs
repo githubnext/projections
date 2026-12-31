@@ -593,8 +593,8 @@ impl Runner {
     }
 
     /// The environment a process the runner starts gets: the fixed (`FIXED`) locale and time zone, the machine's
-    /// variables, and those of `names` (what a definition or environment file grants) that are set. A repository chooses the names,
-    /// never the values: they always come from the user's own environment (this process's, or a test's
+    /// variables, and those of `names` (what a definition or environment file grants) that are set. A repository chooses
+    /// the names, never the values: they always come from the user's own environment (this process's, or a test's
     /// [`Runner::with_variables`]), never from repository data. Probes that run without `--trust` and take granted
     /// variables are safe only because of that: a Python launcher's version probe
     /// ([`crate::python::find_trusted_on`]) receives only allowlisted names (the prepare steps' common ones,

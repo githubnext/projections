@@ -1,7 +1,11 @@
 //! What a Python launcher's version probe without `--trust` receives of the environment its command runs with
 //! ([`super::find_trusted_on`]).
 
-use std::{borrow::Cow, collections::BTreeMap, path::Path};
+use std::{
+    borrow::Cow,
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 /// Names a version probe receives beside [`crate::environment::PREPARE_VARIABLES`]' and the runner's own (`PATH`,
 /// `SystemRoot`, Windows' machine-wide ones, the locale and time zone): an activated virtual environment's. Names
@@ -20,8 +24,9 @@ const PROBE_ALLOWED_PREFIXES: [&str; 10] = [
 /// answers. `SHELLOPTS` or `BASHOPTS` can turn on `xtrace`, which runs a command substitution in `PS4`; `PYTHONUSERBASE`
 /// names a user site whose `.pth` files Python runs. The `PYTHON` ones matter only to a shim that runs Python before it
 /// answers: an interpreter asked `--version` ignores them. Names starting with one of [`PROBE_DENIED_PREFIXES`] are
-/// denied too.
-const PROBE_DENIED: [&str; 10] = [
+/// denied too. `PYENV_HOOK_PATH` and `ASDF_DIR` name where pyenv and asdf source their own code from, which selecting a
+/// version needs neither of, and are denied though their prefixes are allowed.
+const PROBE_DENIED: [&str; 12] = [
     "BASH_ENV",
     "ENV",
     "SHELLOPTS",
@@ -32,6 +37,8 @@ const PROBE_DENIED: [&str; 10] = [
     "PYTHONHOME",
     "PYTHONINSPECT",
     "PYTHONUSERBASE",
+    "PYENV_HOOK_PATH",
+    "ASDF_DIR",
 ];
 
 /// The prefixes of the dynamic loaders' variables, which a version probe never receives: `LD_` (`LD_PRELOAD`, and
@@ -39,17 +46,25 @@ const PROBE_DENIED: [&str; 10] = [
 const PROBE_DENIED_PREFIXES: [&str; 2] = ["LD_", "DYLD_"];
 
 /// `environment`, a command's in the checkout at `root`, as a version probe without `--trust` receives it: the runner's
-/// own variables, and of the rest only those [`allowed`], never one [`denied`], and only when every absolute path in
-/// its value is outside the repository ([`outside`]). A name is matched in uppercase on `windows`, as Windows reads it
-/// in any case.
+/// own variables, and of the rest only those [`allowed`], never one [`denied`], and only when every path in its value
+/// is outside the repository ([`outside`]), a `~` in it read as the `HOME` the probe gets. A name is matched in
+/// uppercase on `windows`, as Windows reads it in any case.
 pub(super) fn environment(environment: &BTreeMap<String, String>, root: &Path, windows: bool) -> BTreeMap<String, String> {
-    environment
+    let admitted: Vec<(&String, &String, bool)> = environment
         .iter()
-        .filter(|(name, value)| {
-            let own = runners_own(name, windows);
-            admits(name, windows, |name| own || allowed(name)) && (own || outside(value, root))
-        })
-        .map(|(name, value)| (name.clone(), value.clone()))
+        .map(|(name, value)| (name, value, runners_own(name, windows)))
+        .filter(|(name, _, own)| admits(name, windows, |name| *own || allowed(name)))
+        .collect();
+    // `HOME` as the probe gets it, which a `~` in another value stands for: a `~` in its own stands for nothing.
+    let home = admitted
+        .iter()
+        .find(|(name, _, _)| folded(name, windows) == "HOME")
+        .map(|(_, value, _)| value.as_str())
+        .filter(|home| outside(home, root, None, windows));
+    admitted
+        .into_iter()
+        .filter(|(_, value, own)| *own || outside(value, root, home, windows))
+        .map(|(name, value, _)| (name.clone(), value.clone()))
         .collect()
 }
 
@@ -69,8 +84,9 @@ fn folded(name: &str, windows: bool) -> Cow<'_, str> {
     }
 }
 
-/// Whether `name`, as matched ([`folded`]), is one of the runner's own variables, whose values are the same for every
-/// user and run, or this process's `PATH` (which the probe keeps only outside the repository) and `SystemRoot`.
+/// Whether `name`, as matched ([`folded`]), is one of the runner's own variables, which the probe keeps because it needs
+/// them to start: `PATH` (whose directories in the repository the probe leaves out), `SystemRoot` and Windows'
+/// machine-wide locations, and the locale and time zone, whose values only select data to load.
 fn runners_own(name: &str, windows: bool) -> bool {
     let name = folded(name, windows);
     crate::runtime::BASE
@@ -93,13 +109,66 @@ fn denied(name: &str) -> bool {
     PROBE_DENIED.contains(&name) || PROBE_DENIED_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
 }
 
-/// Whether every absolute path in `value`, a path or a list of them split with this platform's separator, is outside the
-/// checkout at `root` (where the command runs, in it), its repository's Git directory and every checkout of it, as
-/// named and with links resolved, without regard to case on Windows ([`projections_extractor_sdk::programs::beyond`]).
-/// One that can't be resolved isn't, so a value that only looks like a path (a proxy's URL) is dropped too. A relative
-/// one is kept: it resolves in the probe's fresh directory.
-fn outside(value: &str, root: &Path) -> bool {
-    std::env::split_paths(value)
-        .filter(|path| path.is_absolute())
-        .all(|path| projections_extractor_sdk::programs::beyond(&path, &[root]))
+/// Whether every path in `value`, a path or a list of them split with this platform's separator, is outside the checkout
+/// at `root` (where the command runs, in it), its repository's Git directory and every checkout of it, as named and with
+/// links resolved, without regard to case on Windows ([`projections_extractor_sdk::programs::beyond`]). Each is read as
+/// a tool might ([`element`]). One that can't be resolved isn't outside, so a value that only looks like a path (a
+/// proxy's URL) is dropped too. A relative one is kept: it resolves in the probe's fresh directory.
+fn outside(value: &str, root: &Path, home: Option<&str>, windows: bool) -> bool {
+    std::env::split_paths(value).all(|path| match element(&path.to_string_lossy(), home, windows) {
+        Element::Relative => true,
+        Element::Path(path) => projections_extractor_sdk::programs::beyond(&path, &[root]),
+        Element::Unresolvable => false,
+    })
+}
+
+/// What one element of a value names, for [`outside`].
+enum Element {
+    /// A relative path, which resolves in the probe's fresh directory.
+    Relative,
+    /// A path from the top of a file system, to check.
+    Path(PathBuf),
+    /// One whose location can't be told: a `~` with no `HOME`, a `file:` URL naming a host, a path relative to another
+    /// drive's working directory on Windows (`C:x`).
+    Unresolvable,
+}
+
+/// The path `text` names as a tool might read it: without a leading `path:` or `file://` (and, on `windows`, the `/`
+/// before a drive in `file:///C:/x`), with a leading `~` standing for `home`, and on Windows a path from the top of the
+/// current drive (`\Users\x`) taken as one.
+fn element(text: &str, home: Option<&str>, windows: bool) -> Element {
+    let mut text = Cow::Borrowed(text);
+    if let Some(rest) = strip_prefix_ignoring_case(&text, "file://") {
+        if !rest.starts_with('/') {
+            return Element::Unresolvable;
+        }
+        let drive = rest.as_bytes().get(1).is_some_and(u8::is_ascii_alphabetic) && rest.as_bytes().get(2) == Some(&b':');
+        text = Cow::Owned(if windows && drive { &rest[1..] } else { rest }.to_owned());
+    } else if let Some(rest) = strip_prefix_ignoring_case(&text, "path:") {
+        text = Cow::Owned(rest.to_owned());
+    }
+    let tilde = text == "~" || text.starts_with("~/") || (windows && text.starts_with("~\\"));
+    if tilde {
+        let Some(home) = home else {
+            return Element::Unresolvable;
+        };
+        text = Cow::Owned(format!("{home}{}", &text[1..]));
+    }
+    let path = Path::new(text.as_ref());
+    if path.is_absolute() {
+        Element::Path(path.to_path_buf())
+    } else if path.has_root() {
+        std::path::absolute(path).map_or(Element::Unresolvable, Element::Path)
+    } else if matches!(path.components().next(), Some(std::path::Component::Prefix(_))) {
+        Element::Unresolvable
+    } else {
+        Element::Relative
+    }
+}
+
+/// `text` without `prefix`, matched without regard to case, as a URL's scheme is.
+fn strip_prefix_ignoring_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
+    text.get(..prefix.len())
+        .filter(|start| start.eq_ignore_ascii_case(prefix))
+        .map(|_| &text[prefix.len()..])
 }

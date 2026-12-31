@@ -29,7 +29,7 @@ fn only_tests_supply_granted_values() {
     rust_files(packages, &mut files);
     let mut callers = Vec::new();
     for file in files.iter().filter(|file| !test_file(file.strip_prefix(packages).unwrap())) {
-        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let text = std::fs::read_to_string(file).unwrap();
         let start = IN_TEST_MODULES
             .iter()
             .find(|(allowed, _)| crate_root.join(allowed) == *file)

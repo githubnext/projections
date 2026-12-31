@@ -25,15 +25,15 @@ impl Refused {
 }
 
 /// The file a process without trust starts for `program`, a path with a directory (`bin/tool`, `/opt/tool/bin/tool`):
-/// the path it names from `from`, the directory the process runs in, with its directory resolved as the system resolves
-/// it (links first, then `..`, so `link/../tool` is the file beside where `link` leads) and its own name kept (a
+/// the path it names from `from`, the directory the process runs in (itself resolved as the system resolves it), with its
+/// directory resolved as the system resolves it (links first, then `..`, so `link/../tool` is the file beside where `link` leads) and its own name kept (a
 /// virtual environment's `python`, a link, keeps its name). It starts only when that file is [`admissible`] outside
 /// `excluded` (the examined repository, the directory the process runs in, and the checkouts each is in), as named and
 /// with its links resolved, on Windows without regard to case, and when the path as written, its `.` and `..` steps
 /// taken from its text ([`lexical`]), isn't inside them either. One inside them names a program the repository chose, so
 /// it never starts without trust, however it is reached (a relative path, `..`, an absolute path or a link); nor does one
-/// that isn't a file this process may start, one whose last step isn't a name (`.`, `..`), one whose directory can't be
-/// resolved, or, on Windows, one with a drive but no root ([`drive_relative`]), which names a file from this process's
+/// that isn't a file this process may start, one whose last step isn't a name (`.`, `..`), one whose directory or `from`
+/// can't be resolved, or, on Windows, one with a drive but no root ([`drive_relative`]), which names a file from this process's
 /// directory on that drive, not from `from`. Starting the file returned starts what was checked.
 pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<PathBuf, Refused> {
     if drive_relative(program, cfg!(windows)) {
@@ -46,8 +46,10 @@ pub fn named_path(program: &str, from: &Path, excluded: &[&Path]) -> Result<Path
             "{program} isn't a program that can run here: name a program this process may start, outside the repository"
         ))
     };
-    let joined = from.join(program);
-    let named = std::path::absolute(&joined).unwrap_or(joined);
+    // The directory it runs in, as the system resolves it, so a spelling of it through a link and `..` (`alias/..`) is
+    // the place it is, which the path as written is then checked against.
+    let from = crate::canonical(from).map_err(|_| unrunnable())?;
+    let named = from.join(program);
     let file = resolved_directory(program, &named).ok_or_else(unrunnable)?;
     if !admissible(&file, &[]) {
         return Err(unrunnable());
@@ -109,7 +111,38 @@ fn lexical(path: &Path) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
-    use super::drive_relative;
+    use super::{Refused, drive_relative, named_path};
+    use std::path::Path;
+
+    #[cfg(unix)]
+    #[test]
+    fn the_directory_a_program_is_named_from_is_where_the_system_resolves_it() {
+        use std::os::unix::fs::{PermissionsExt, symlink};
+        let scratch = tempfile::tempdir().unwrap();
+        let base = crate::canonical(scratch.path()).unwrap();
+        let (repository, machine) = (base.join("repository"), base.join("machine"));
+        std::fs::create_dir_all(repository.join("sub")).unwrap();
+        std::fs::create_dir_all(&machine).unwrap();
+        let tool = machine.join("tool");
+        std::fs::write(&tool, "#!/bin/sh\n").unwrap();
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
+        // The repository's `bin` leads to the machine's tools, and `alias` into the repository: `alias/..` is the
+        // repository, so its `bin/tool` is the repository's choice of program, however that directory is spelled.
+        symlink(&machine, repository.join("bin")).unwrap();
+        symlink(repository.join("sub"), base.join("alias")).unwrap();
+        let spelled = base.join("alias").join("..");
+        for from in [repository.as_path(), spelled.as_path()] {
+            let refused = named_path("bin/tool", from, &[&repository, from]);
+            assert!(matches!(refused, Err(Refused::Inside(_))), "{}: {refused:?}", from.display());
+        }
+        // From a directory outside the repository, the same file named through a link of its own runs.
+        symlink(&machine, base.join("tools")).unwrap();
+        let elsewhere = base.join("elsewhere");
+        std::fs::create_dir_all(&elsewhere).unwrap();
+        assert_eq!(named_path("../tools/tool", &elsewhere, &[&repository, &elsewhere]).unwrap(), tool);
+        // A directory that doesn't exist can't be run from.
+        assert!(named_path("../tools/tool", Path::new("/no/such/directory"), &[&repository]).is_err());
+    }
 
     #[test]
     fn a_drive_without_its_root_is_drive_relative_on_windows_alone() {

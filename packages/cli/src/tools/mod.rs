@@ -278,7 +278,12 @@ pub async fn call_with_views(
     // Omitted projections and revisions come from what the viewer shows, and the result says so.
     let (input, note) = match views {
         Some(views) if VIEW_DEFAULTED.contains(&name) => {
-            let shown = views.defaults(input["viewer"].as_str()).await;
+            let (shown, unsaid) = views.defaults(input["viewer"].as_str()).await;
+            // A screenshot in the viewer's color mode, which an earlier version's viewer doesn't say, fails rather
+            // than drawing light.
+            if let Some(why) = unsaid.filter(|_| name == "screenshot" && input.get("colorMode").is_none()) {
+                return Ok(Outcome::failure(why.to_owned()));
+            }
             match with_view_defaults(name, input, shown.as_ref()) {
                 Ok(defaulted) => defaulted,
                 Err(message) => return Ok(Outcome::failure(message)),

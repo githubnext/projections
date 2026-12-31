@@ -31,7 +31,7 @@ pub(super) fn tool_document(tool: &str) -> (&'static str, u32) {
 /// earlier version started, which names it `theme`, rather than taking it for light.
 pub(super) fn shown_color_mode(defaults: &serde_json::Value) -> Result<Option<&str>> {
     ensure!(
-        defaults.get("colorMode").is_some() || defaults.get("theme").is_none(),
+        !crate::view::surface::earlier_defaults(defaults),
         "The running viewer was started by an earlier version of Projections, which doesn't say which color mode its page shows: give --color-mode, or stop it with projections view stop and start this version's with projections view show"
     );
     Ok(defaults["colorMode"].as_str())

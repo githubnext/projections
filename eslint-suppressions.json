@@ -642,7 +642,7 @@
   },
   "packages/host/core/src/embedding/theme.ts": {
     "ternaries/no-returned-after-if": {
-      "count": 2
+      "count": 1
     }
   },
   "packages/host/core/src/embedding/view.ts": {

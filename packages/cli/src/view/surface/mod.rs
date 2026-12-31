@@ -145,21 +145,26 @@ impl Views {
     }
 
     /// What a viewer shows (the default one, or the one `viewer` names), for the other tools' defaults; none when
-    /// nothing is shown.
-    pub async fn defaults(&self, viewer: Option<&str>) -> Option<ViewDefaults> {
-        let name = super::viewer_name(viewer).ok()?;
-        match self.target(false).await.ok()?? {
-            Target::Local(shared) => {
-                let view = shared.views.get(Some(name.as_str())).ok()?;
-                defaults(&shared, &view).await
-            }
-            Target::Remote(record) => {
+    /// nothing is shown. With it, why it can't say which color mode it shows: a viewer an earlier version started
+    /// ([`earlier_defaults`]).
+    pub async fn defaults(&self, viewer: Option<&str>) -> (Option<ViewDefaults>, Option<&'static str>) {
+        let Ok(name) = super::viewer_name(viewer) else {
+            return (None, None);
+        };
+        match self.target(false).await {
+            Ok(Some(Target::Local(shared))) => match shared.views.get(Some(name.as_str())) {
+                Ok(view) => (defaults(&shared, &view).await, None),
+                Err(_) => (None, None),
+            },
+            Ok(Some(Target::Remote(record))) => {
                 let path = format!("control/defaults?viewer={name}");
-                let response = client::request(record.endpoint(), "GET", &path, None, Duration::from_secs(10))
-                    .await
-                    .ok()?;
-                parse_defaults(&response.json().ok()?)
+                let value = match client::request(record.endpoint(), "GET", &path, None, Duration::from_secs(10)).await {
+                    Ok(response) => response.json().unwrap_or_default(),
+                    Err(_) => Value::Null,
+                };
+                (parse_defaults(&value), earlier_defaults(&value).then_some(EARLIER_DEFAULTS))
             }
+            _ => (None, None),
         }
     }
 
@@ -183,6 +188,15 @@ pub(super) fn defaults_json(defaults: &ViewDefaults) -> Value {
         "document": defaults.document, "documentBundle": defaults.document_bundle, "surface": defaults.surface,
     })
 }
+
+/// Whether `defaults`, a viewer's `control/defaults`, are an earlier version's, which names its color mode `theme`
+/// (decision 0122), so this version can't tell which color mode its page shows.
+pub fn earlier_defaults(defaults: &Value) -> bool {
+    defaults.get("colorMode").is_none() && defaults.get("theme").is_some()
+}
+
+/// Why a screenshot that names no color mode fails for a viewer an earlier version started ([`earlier_defaults`]).
+pub const EARLIER_DEFAULTS: &str = "The running viewer was started by an earlier version of Projections, which doesn't say which color mode its page shows: give colorMode, or stop it with projections view stop and start this version's with projections view show";
 
 /// The defaults a host sends as `control/defaults` carries them (VS Code's `tools/defaults`).
 pub fn parse_defaults(value: &Value) -> Option<ViewDefaults> {

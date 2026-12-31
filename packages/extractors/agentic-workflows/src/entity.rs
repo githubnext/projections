@@ -22,14 +22,11 @@ impl Workflow {
             }
         }
         let lock_findings = self.lock.iter().flat_map(|lock| &lock.findings);
-        // Its path, findings and group are literal text: drawn in the form the extraction's writer reads, so one that
-        // starts with the integer mark stays a string. The rest is read from YAML, already in that form.
-        let literal = |value: Value| projections_extractor_sdk::numbers::parse(&value.to_string()).unwrap_or(value);
+        // Its path and group are literal text: drawn in the form the extraction's writer reads, so one that starts with the
+        // integer mark stays a string. Its findings are drawn so where they're made; the rest is read from YAML.
+        let literal = crate::lock::literal;
         data.insert("path".into(), literal(json!(path)));
-        data.insert(
-            "findings".into(),
-            literal(json!(lock_findings.chain(&self.findings).collect::<Vec<_>>())),
-        );
+        data.insert("findings".into(), json!(lock_findings.chain(&self.findings).collect::<Vec<_>>()));
         if let Some(group) = &self.group {
             data.insert("group".into(), literal(json!(group)));
         }

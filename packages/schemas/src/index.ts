@@ -807,3 +807,5 @@ export type {
 export type {Verification, VerificationResult, VerificationViolation} from './typebox/verification.js'
 export {exceptionAdvice, exceptionFindings, rejectionAdvice, ruleOutcome, unexceptedViolations} from './verification.js'
 export type {Code, ExceptionFinding} from './verification.js'
+/** A producer's structured messages (`words`): its catalog's message IDs and their arguments, which hosts word. */
+export type {MessageArgument, StructuredMessage} from './typebox/words.js'

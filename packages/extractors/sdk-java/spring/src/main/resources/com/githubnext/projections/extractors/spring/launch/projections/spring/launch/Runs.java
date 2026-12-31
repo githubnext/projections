@@ -64,7 +64,6 @@ final class Runs {
     @SuppressWarnings("unchecked")
     static <T> T held(Class<?> application, Method main, Map<String, Object> properties, Start start,
             Set<String> untouched, Launch.Reader<T> reader) throws Launch.Failure {
-        main.setAccessible(true);
         AtomicReference<LaunchBeanFactory> created = new AtomicReference<>();
         AtomicReference<Throwable> failure = new AtomicReference<>();
         CompletableFuture<Object> result = new CompletableFuture<>();
@@ -143,8 +142,9 @@ final class Runs {
         }
     }
 
-    /** Runs main, its exceptions unchecked. */
+    /** Runs main, whose class may not be public, its exceptions unchecked. */
     private static void invoke(Method main) {
+        main.setAccessible(true);
         try {
             main.invoke(null, (Object) new String[0]);
         } catch (InvocationTargetException error) {

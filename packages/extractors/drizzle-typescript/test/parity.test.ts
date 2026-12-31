@@ -29,7 +29,10 @@ for (const [dialect, steps] of Object.entries({postgresql: 3, mysql: 2, sqlite: 
       const name = `${dialect}-${format}-step-${step}`
       test(`${name} matches the Rust graph, source locations and metadata`, async t => {
         const actual = await run(await revision(t, dialect, format, step))
-        const expected: unknown = JSON.parse(await readFile(join(fixtures, 'expected', `${name}.json`), 'utf8'))
+        const file = join(fixtures, 'expected', `${name}.json`)
+        // A deliberate change to what the built-in writes: review each difference before committing it.
+        if (process.env.PROJECTIONS_UPDATE_GOLDEN === '1') await writeFile(file, `${JSON.stringify(actual, null, 2)}\n`)
+        const expected: unknown = JSON.parse(await readFile(file, 'utf8'))
         assert.ok(isObject(expected))
         assert.equal(actual.presence, 'present')
         assert.equal(actual.schema, 'database/v0')
@@ -96,7 +99,7 @@ test('PostgreSQL renames carry the primary key, index and foreign key to titles.
   assert.ok(!entities.some(item => item.id === 'table:public/books'))
 })
 
-test('a PostgreSQL schema with long foreign key names and backslashes in strings reads the same from 0.x and 1.0', async () => {
+test('a PostgreSQL schema with long constraint names and backslashes in strings reads the same from 0.x and 1.0', async () => {
   const legacy = await run(join(fixtures, 'edge-cases/0.x'))
   const current = await run(join(fixtures, 'edge-cases/1.0'))
   const items = ({entities, relationships}: BuiltExtraction) =>
@@ -116,8 +119,28 @@ test('a PostgreSQL schema with long foreign key names and backslashes in strings
   )
   assert.equal(new Set(keys.map(item => item.id)).size, keys.length)
 
+  // Unique, index and check names show as PostgreSQL stores them too; their IDs keep the whole name.
+  const named = (type: string) =>
+    legacy.entities
+      .filter(item => item.data?.type === type && item.data.table === 'table:public/library_members')
+      .map(item => [item.label, item.data?.databaseName])
+      .toSorted((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+  assert.deepEqual(named('unique'), [
+    ['library_members_card_number_must_be_unique_across_every_branch_', 'library_members_card_number_must_be_unique_across_every_branch_'],
+    ['unique (preferred_interlibrary_pickup_branch_identifier)', null],
+  ])
+  assert.deepEqual(named('index'), [
+    ['library_members_label_and_separator_lookup_for_the_review_dashb', 'library_members_label_and_separator_lookup_for_the_review_dashb'],
+    ['members_label_idx', 'members_label_idx'],
+  ])
+  assert.deepEqual(named('check'), [
+    ['library_members_card_number_is_present_whenever_a_label_has_bee', undefined],
+    ['members_label_check', undefined],
+  ])
+  assert.ok(legacy.entities.some(item => item.id.endsWith('/library_members_label_and_separator_lookup_for_the_review_dashboard')))
+
   const expected = String.raw`"separator" <> '\' AND "label" <> 'see "library_members"."label"'`
-  const constraint = (type: string) => legacy.entities.find(item => item.data?.type === type)?.data
-  assert.equal(constraint('check')?.expression, expected)
-  assert.equal(constraint('index')?.where, expected)
+  const byLabel = (label: string) => legacy.entities.find(item => item.label === label)?.data
+  assert.equal(byLabel('members_label_check')?.expression, expected)
+  assert.equal(byLabel('members_label_idx')?.where, expected)
 })

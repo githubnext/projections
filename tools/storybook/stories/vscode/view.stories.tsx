@@ -57,7 +57,7 @@ const meta = {
     toolbar: {control: 'boolean'},
     outOfDate: {control: 'number', description: 'Files changed since the result, for the out-of-date notice (0: none)'},
     tabStart: {control: 'boolean', description: "A VS Code tab's start slot, empty for an ordinary local result"},
-    utilityArea: {control: 'boolean', description: 'Playback floats on the stage; the panes are labelled by chips on it'},
+    utilityArea: {control: 'boolean', description: 'Playback floats on the stage; the panes are labeled by chips on it'},
     running: {
       control: 'inline-radio',
       options: ['idle', 'extracting', 'comparing'],
@@ -187,7 +187,7 @@ export const HoldsPause: Story = {name: 'Holds pause playback', args: {holds: 'p
 export const Mobile: Story = {globals: mobile, args: {initialView: 'table'}}
 /**
  * A VS Code tab's result out of date: "Out of date · 19 files changed" with Refresh, a pill floating over the stage's
- * top centre rather than a toolbar control. It takes no layout space, so the framing is the same as without it.
+ * top center rather than a toolbar control. It takes no layout space, so the framing is the same as without it.
  */
 export const OutOfDate: Story = {name: 'Out of date', args: {scenario: 'graph/npm-express-5', initialMode: 'diff', outOfDate: 19}}
 /** Over a document-style renderer (API compatibility), the pill stays put while the document scrolls under it. */

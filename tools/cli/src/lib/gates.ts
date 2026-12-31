@@ -1,4 +1,4 @@
-// The repository's gates, as `npm run check` and CI run them, and a runner that summarises each one.
+// The repository's gates, as `npm run check` and CI run them, and a runner that summarizes each one.
 import type {Affected} from './affected.ts'
 import {TOOLS} from './invocation.ts'
 import {cliBinary, unmet} from './needs.ts'

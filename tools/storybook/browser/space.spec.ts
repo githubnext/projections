@@ -71,7 +71,7 @@ for (const id of stories) {
       expect(measured.overflow).toBeLessThanOrEqual(0)
       expect(measured.rowOverflow).toBeLessThanOrEqual(0)
       expect(measured.collisions).toBe(0)
-      // Only animated playback may take a second row: below a centred mode region, or where one row would collapse too far.
+      // Only animated playback may take a second row: below a centered mode region, or where one row would collapse too far.
       const animated = id.endsWith('--animated') || id.endsWith('--comparison')
       expect(measured.rows).toBeLessThanOrEqual(animated ? 2 : 1)
       if (measured.secondRow) {

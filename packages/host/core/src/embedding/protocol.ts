@@ -2,13 +2,15 @@
 // Projections artifact sends it, and what the artifact sends back. Every message is one envelope,
 // `{protocol: 'projections-embed', version: 1, type, ...fields}`; `parseEmbedderMessage` (parse.ts) reads the embedder's.
 import type {AnnotationTone, ColorMode} from '@githubnext/projections-renderer-sdk/protocol'
+import type {ThemeSeedMode} from '../theme-seed.js'
 import {embeddingProtocol, embeddingVersion} from './constants.js'
 
 /**
  * A `theme` message's `seed`: a theme seed (decision 0122), `light`, `dark` or both, each a seed mode's colors (any CSS
- * Color 4 color, which the artifact resolves) and font families, as written.
+ * Color 4 color, which the artifact resolves) and font families, as written. Every field is optional here, as the
+ * message is read; the artifact checks the whole seed (a `ThemeSeed` is one).
  */
-export type EmbeddingSeed = Partial<Record<ColorMode, Readonly<Record<string, string>>>>
+export type EmbeddingSeed = Partial<Record<ColorMode, Readonly<Partial<ThemeSeedMode>>>>
 
 /**
  * What the artifact can do for an embedder, as its `ready` lists them. `theme-seed`: its `theme` message takes a theme

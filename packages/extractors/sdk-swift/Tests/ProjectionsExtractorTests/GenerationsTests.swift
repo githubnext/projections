@@ -66,4 +66,38 @@ import Testing
         let none = try Request(data: ProjectionsExtractorTests.request())
         #expect(throws: ProtocolError.self) { try none.estimateTokens("x") }
     }
+
+    @Test func readsAnExactNumberBackAsTheNumberItIsAndWritesItAsItWasStored() throws {
+        #expect(JSONNumber(exactNumber: "-9223372036854775808")?.text == "-9223372036854775808")
+        #expect(JSONNumber(exactNumber: "1e+308")?.doubleValue == 1e308)
+        #expect(JSONNumber(exactNumber: "-0")?.text == "0")
+        #expect(JSONNumber(exactNumber: "007") == nil)
+        #expect(JSONNumber(exactNumber: "1E+20") == nil)
+        // A double's text no Double writes is held as given, and written again unchanged.
+        for held in ["1e+400", "1e-400", "1.00000000000000000001e+20"] {
+            #expect(JSONNumber(exactNumber: held)?.exactNumberText == held)
+        }
+        // An integer and a double never share a text, and a number within the safe range is written as it is.
+        #expect(JSONNumber(9_223_372_036_854_775_808.0).exactNumberText == "9.223372036854776e+18")
+        #expect(JSONNumber(text: "9223372036854776000")?.exactNumberText == "9223372036854776000")
+        #expect(JSONNumber(1e16).exactNumberText == "1e+16")
+        #expect(JSONNumber(text: "1E400")?.exactNumberText == "1e+400")
+        #expect(JSONNumber(9_007_199_254_740_991).exactNumberText == nil)
+        #expect(JSONNumber(1e15).exactNumberText == nil)
+    }
+
+    @Test func escapesOnlyAKeyThatIsExactNumberCodeUnitForCodeUnit() throws {
+        let request = try Request(data: ProjectionsExtractorTests.request())
+        // A combining accent after `~` makes one character of the two, which still isn't an escape.
+        let data: JSONObject = ["accented": ["~\u{301}exactNumber": "1"], "escaped": ["~exactNumber": "1"]]
+        let written = try JSONValue.parse(request.encode(["entities": [["id": "a", "data": .object(data)]]]))
+        let entity = written.objectValue?.array("entities")?.first?.objectValue
+        #expect(
+            entity?.object("data") == ["accented": ["~\u{301}exactNumber": "1"], "escaped": ["~~exactNumber": "1"]])
+        // What was stored as written is read back as the extractor held it.
+        let stored = try JSONValue.parse(
+            #"[{"~~exactNumber":{"exactNumber":"18446744073709551615"}},{"exactNumber":"12"}]"#)
+        #expect(
+            ExactNumbers.decoded(stored) == [["~exactNumber": .number(JSONNumber(text: "18446744073709551615")!)], 12])
+    }
 }

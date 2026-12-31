@@ -433,7 +433,7 @@ digest, so the same declared path and basis reuse the stored value rather than g
 | `count` | `var count: Int { get }` | How many values the store holds. |
 | `generate(path:basis:_:)` | `func generate(path: String, basis: Basis, _ produce: () throws -> JSONValue) rethrows -> JSONValue` | The value stored for `path` and `basis`, or what `produce` generates when there is none. |
 | `read(file:)` | `static func read(file: String?) -> Generations` | The store in `file`, JSON Lines of `{"path", "basis", "value"}`, read as `read` reads it. |
-| `read(from:)` | `static func read(from request: Request) -> Generations` | The store the request names (`generations`), read: empty when it names none or isn't UTF-8, and a line that isn't an entry is skipped, as the runner reads it. |
+| `read(from:)` | `static func read(from request: Request) -> Generations` | The store the request names (`generations`), read: empty when it names none or isn't UTF-8, and a line that isn't an entry is skipped, as the runner reads it. A stored value is read back as the extractor held it: each exact number as the number it is (`JSONNumber(exactNumber:)`) and each escaped key with one `~` less, so writing it again writes what was stored. |
 | `value(path:basis:)` | `func value(path: String, basis: Basis) -> JSONValue?` | The value stored for `path` and `basis`, or nil. |
 
 ### `GenerationSnapshot`
@@ -500,14 +500,20 @@ struct JSONNumber
 A JSON number, kept as the text it was written with, so a number read is written again exactly, however many digits
 it has. Numbers compare by value: `1`, `1.0` and `1e0` are equal.
 
+It also knows whether it is an integer or a double, as the extraction's writer needs to write one past JavaScript's
+safe-integer range as an exact number (`exactNumberText`): one made from an `Int` or any other integer type, or
+read from digits alone, is an integer; one made from a `Double`, or read with a fraction or an exponent, a double.
+
 | Member | Signature | Description |
 |---|---|---|
 | `==(_:_:)` | `static func == (left: JSONNumber, right: JSONNumber) -> Bool` |  |
 | `description` | `var description: String { get }` |  |
 | `doubleValue` | `var doubleValue: Double { get }` | The number as a `Double`, the nearest one when it has more digits than one holds. |
 | `encode(to:)` | `func encode(to encoder: any Encoder) throws` |  |
+| `exactNumberText` | `var exactNumberText: String? { get }` | The canonical text an extraction writes this number in as an exact number, when it is one the Engine can't hold: an integer outside ±(2^53 − 1) as its digits, and an integer-valued double of that magnitude in exponent form, as ECMAScript's `Number#toExponential()` writes it (`1e+308`, `9.223372036854776e+18`), so an integer and a double never share a text. A double's text is written from the value it reads as, however it was spelled (`9.2233720368547758e+18` as `9.223372036854776e+18`), or, past a double's range, from its own digits (`1E400` as `1e+400`); one `JSONNumber(exactNumber:)` held is its text. Nil for any other number. |
 | `hash(into:)` | `func hash(into hasher: inout Hasher)` |  |
 | `init(_:)` | `init(_ value: Int) init(_ value: Double)` | The number `value`, as JavaScript writes it. |
+| `init(exactNumber:)` | `init?(exactNumber text: String)` | The number an exact number's canonical text stands for, as a reader reads `{"exactNumber": text}` back: an integer's digits as an integer, of any size, and a double's exponent form as the `Double` it writes, or held as given when no `Double` writes it (`1e+400`). Nil when the text isn't canonical (`"n/a"`, `"007"`, `"1E+20"`), so the object holds no exact number. |
 | `init(floatLiteral:)` | `init(floatLiteral value: Double)` |  |
 | `init(from:)` | `init(from decoder: any Decoder) throws` |  |
 | `init(integerLiteral:)` | `init(integerLiteral value: Int)` |  |
@@ -849,7 +855,7 @@ in the runner's supervision. `Extractor.run` reads it on stdin and gives it to t
 | `cacheDirectory` | `var cacheDirectory: String? { get }` | The custom extractor's own cache directory for its projection, kept across runs and revisions for what it builds and downloads, never its extractions; nil for a built-in and under container isolation. |
 | `checkout` | `var checkout: String? { get }` | The project's directory where its dependencies (a package's `.build`, `node_modules`) are installed, or nil. |
 | `definition` | `var definition: JSONObject { get }` | The projection's definition, as JSON. |
-| `encode(_:)` | `func encode(_ extraction: Extraction) throws -> Data func encode(_ document: JSONObject) -> Data` | `extraction` as the protocol writes it, with the warnings `warn(_:)` reported beside it (the runner takes them off before reading it). Call `finish(_:)` first; the entry point does both. |
+| `encode(_:)` | `func encode(_ extraction: Extraction) throws -> Data func encode(_ document: JSONObject) -> Data` | `extraction` as the protocol writes it, with the warnings `warn(_:)` reported beside it (the runner takes them off before reading it). In its items' `data` and its `metadata`, each number past JavaScript's safe-integer range is written as an exact number, `{"exactNumber": "<text>"}` (`JSONNumber.exactNumberText`), and a real object that looks like one is escaped with `~` ("Exact numbers" and "Reserved forms" in the extractions contract). Call `finish(_:)` first; the entry point does both. |
 | `estimateTokens(_:family:)` | `func estimateTokens(_ text: String, family: String? = nil) throws -> TokenEstimate` | Estimates how many tokens a language model counts in `text`, with the estimator version and family the definition's `tokens` names (`family` in place of its family). The version is never implicit, so an extraction's estimates are the same in every release. |
 | `failureReport(_:)` | `func failureReport(_ failure: ExtractorFailure) -> JSONObject` | The failure report for `failure`, with the warnings reported so far: `{"protocolVersion": 0, "failure": {"summary", "first"}, "warnings"}`. |
 | `files()` | `func files() throws -> [String]` | The project's files in the examined revision: project-relative, `/`-separated and in byte order, only those in `repository.scope` when it declares one. They are the revision's own files, what Git lists for it (a commit's tree; in the working tree, tracked files and untracked ones it doesn't ignore), and the build output the definition declares (`repository.buildOutputs`), even where Git ignores it. The runner lists them before any prepare step runs, so installed dependencies and generated files are never among them, though they stay on disk to read by path. List the revision's files with this rather than walking `root` or running `git ls-files` yourself, which fails in a copy. |

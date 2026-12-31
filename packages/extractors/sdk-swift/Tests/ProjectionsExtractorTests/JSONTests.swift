@@ -88,6 +88,21 @@ extension JSONValue {
                 == JSONValue.parse(text).objectValue?["correspondence"])
     }
 
+    @Test func encodesAndDecodesA128BitInteger() throws {
+        struct Wide: Codable, Equatable {
+            let id: UInt128
+            let offsets: [Int128]
+        }
+        let wide = Wide(id: .max, offsets: [.min, 0])
+        let json = try JSONValue(encoding: wide)
+        #expect(
+            json.json
+                == #"{"id":340282366920938463463374607431768211455,"offsets":[-170141183460469231731687303715884105728,0]}"#
+        )
+        #expect(try json.decode(as: Wide.self) == wide)
+        #expect(try JSONValue(encoding: UInt128.max).decode(as: UInt128.self) == .max)
+    }
+
     @Test func refusesANumberAFloatingPointTypeHoldsOnlyAsAnInfinity() throws {
         #expect(throws: DecodingError.self) { try JSONValue.parse("1e400").decode(as: Double.self) }
         #expect(throws: DecodingError.self) { try JSONValue.parse("1e100").decode(as: Float.self) }

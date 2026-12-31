@@ -1,12 +1,20 @@
 /// A JSON number, kept as the text it was written with, so a number read is written again exactly, however many digits
 /// it has. Numbers compare by value: `1`, `1.0` and `1e0` are equal.
+///
+/// It also knows whether it is an integer or a double, as the extraction's writer needs to write one past JavaScript's
+/// safe-integer range as an exact number (``exactNumberText``): one made from an `Int` or any other integer type, or
+/// read from digits alone, is an integer; one made from a `Double`, or read with a fraction or an exponent, a double.
 public struct JSONNumber: Hashable, Sendable {
     /// The number as JSON writes it.
     public let text: String
 
+    /// Whether the number is an integer or a double, or an exact number's text held as given.
+    let kind: Kind
+
     /// The number `value`, as JavaScript writes it.
     public init(_ value: Int) {
         text = String(value)
+        kind = .integer
     }
 
     /// The number `value`, as JavaScript writes it (`1e+21`, `0.000001`, `100`): its shortest digits that read back as
@@ -14,17 +22,27 @@ public struct JSONNumber: Hashable, Sendable {
     public init(_ value: Double) {
         precondition(value.isFinite, Words.say(Messages.numberNotFinite, ["value": String(describing: value)]))
         text = JSONNumber.javaScript(value)
+        kind = .double
     }
 
     /// The number `text` writes, when it is one in JSON's grammar; else nil.
     public init?(text: String) {
         guard JSONNumber.isNumber(Array(text.utf8)) else { return nil }
-        self.text = text
+        self.init(checked: text)
     }
 
-    /// `text`, already checked as a JSON number.
+    /// `text`, already checked as a JSON number: an integer when it is digits alone, else a double.
     init(checked text: String) {
         self.text = text
+        kind =
+            text.utf8.contains { $0 == UInt8(ascii: ".") || $0 == UInt8(ascii: "e") || $0 == UInt8(ascii: "E") }
+            ? .double : .integer
+    }
+
+    /// `text`, an exact number's canonical text of the kind given.
+    init(text: String, kind: Kind) {
+        self.text = text
+        self.kind = kind
     }
 
     /// The number as a `Double`, the nearest one when it has more digits than one holds.

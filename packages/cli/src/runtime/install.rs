@@ -170,7 +170,8 @@ pub(crate) fn reads_node_packages(definition: &Value, revision: Option<&dyn Revi
 pub(super) struct ProjectFiles<'a> {
     runner: &'a Runner,
     revision: &'a Revision,
-    /// The definition's scope, repository-relative; `None` when it may read the whole revision.
+    /// The definition's scope, repository-relative, its globs expanded on the revision; `None` when it may read the
+    /// whole revision.
     scope: Option<Vec<String>>,
     read: RefCell<BTreeMap<String, Option<String>>>,
 }
@@ -180,7 +181,7 @@ impl<'a> ProjectFiles<'a> {
         Self {
             runner,
             revision,
-            scope: super::effective_scope(definition),
+            scope: revision.scope(definition),
             read: RefCell::default(),
         }
     }

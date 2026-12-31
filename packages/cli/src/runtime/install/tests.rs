@@ -73,6 +73,9 @@ fn a_prisma_8_schema_needs_no_install_of_the_commit_s_packages() {
     let scoped = json!({"extractor": "prisma-schema", "execution": {"scope": ["prisma"]}});
     assert!(install(&both, scoped, &["package-lock.json"]).is_none());
     assert!(install(&both, json!({"extractor": "prisma-schema"}), &["package-lock.json"]).is_some());
+    // A glob in the scope selects what it matches in the revision.
+    let globbed = json!({"extractor": "prisma-schema", "execution": {"scope": ["legacy/*.prisma"]}});
+    assert!(install(&both, globbed, &["package-lock.json"]).is_some());
 }
 
 #[test]

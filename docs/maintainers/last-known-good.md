@@ -28,10 +28,12 @@ a release needs. `last-known-good` keeps that commit in one place.
 ## What "known good" means
 
 A commit is known good when a full CI run of it passed, every job on every
-platform on the run's first attempt, apart from jobs that only report (such as
-`renderer-coverage` and `advisories`), and no run of it, full or not, failed in
-any attempt. Full runs are the nightly run, manual runs and a version bump's
-push
+platform on the run's first attempt, and no run of it, full or not, failed in
+any attempt. Two jobs don't count: `renderer-coverage`, which only reports, and
+`advisories`, which checks the whole lockfile against advisories published since
+and so says nothing about the commit's own code (`ci-ok` includes it, but a
+commit doesn't stop being good because an advisory appeared later). Full runs
+are the nightly run, manual runs and a version bump's push
 ([0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
 
 - **Only a first pass counts.** Neither a re-run nor a second run does. A test

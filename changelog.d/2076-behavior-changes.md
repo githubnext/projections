@@ -1,5 +1,5 @@
 ---
-section: behaviour-changes
+section: behavior-changes
 ---
 
 - **`drizzle-schema` runs the TypeScript Drizzle extractor, and needs Node.js 20.19 or newer on `PATH`** (#2076). The built-in is now the snapshot reader of [`@githubnext/projections-drizzle`](packages/extractors/drizzle-typescript/README.md), which the CLI ships and runs with the machine's Node.js, outside the repository: 20.19 or newer, or 22.12 or newer on Node.js 22, the releases Drizzle Kit runs on, without `--trust` or the project's `node_modules` ([decision 0102](.decisions/0102-built-ins-bundled-until-their-package-publishes.md)). A revision with no Drizzle config or migrations to read still needs no Node.js. Its definitions, inputs and item IDs are unchanged. `projections doctor` and `explore` say when Node.js is missing.

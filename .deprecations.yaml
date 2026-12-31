@@ -100,3 +100,13 @@ deprecations:
     locations:
       - packages/extractors/prisma-schema
       - .built-ins/extractors/prisma-schema.yaml
+
+  - id: changelog-behaviour-changes-key
+    kind: setting
+    what: "A changelog fragment's `section: behaviour-changes`, the behavior changes section's key under its earlier spelling."
+    replacement: '`section: behavior-changes`.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. `tools changelog` reads it silently until then, so open pull requests' fragments keep passing; removing it makes the old key a problem that names the new one.
+    locations:
+      - {path: tools/cli/src/lib/changelog.ts, contains: earlierKeys}

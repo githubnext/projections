@@ -429,7 +429,7 @@ test("once the server at the viewer's address stops proving it holds the token, 
   const sent: string[] = []
   page.on('request', outgoing => {
     const requested = outgoing.url()
-    if (/\/proof\?/u.test(requested)) {
+    if (requested.includes('/proof?')) {
       if (!takenOver) proven++
       return
     }

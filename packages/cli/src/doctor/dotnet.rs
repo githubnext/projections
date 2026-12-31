@@ -291,7 +291,19 @@ pub(crate) fn need(root: &Path, project: &Path, files: &[String], definition: &V
     // Builds run from the project's directory, and NuGet is asked from each project file's; a NuGet restore runs from
     // each project file's alone. The SDK resolver starts from each.
     let built = built(id, &definition["inputs"], &in_scope(files, definition))?;
-    let from_project = (id != "nuget-dependencies").then(|| project.to_owned());
+    let restores = id == "nuget-dependencies";
+    // A restore skips a project it names that the revision lacks, or that's outside its scope: no pin of its applies.
+    // One it finds itself is among the project's files, in scope already.
+    let named = definition["inputs"].get("projects").is_some();
+    let built: Vec<String> = if restores && named {
+        in_scope(&built, definition)
+            .into_iter()
+            .filter(|file| folded(&project.join(file)).is_file())
+            .collect()
+    } else {
+        built
+    };
+    let from_project = (!restores).then(|| project.to_owned());
     let directories: Vec<PathBuf> = from_project
         .into_iter()
         .chain(

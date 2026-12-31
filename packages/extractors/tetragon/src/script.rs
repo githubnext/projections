@@ -131,6 +131,13 @@ const RULES: GraphRules = GraphRules {
         "agent:",
         "kernel:",
         "workload:",
+        // The relationships, which share the items' IDs: an entity a script adds before a later stage (the workloads',
+        // say) draws one would take its ID.
+        "applies-to:",
+        "attaches:",
+        "covers:",
+        "declares:",
+        "filters:",
     ],
 };
 

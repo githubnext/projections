@@ -14,8 +14,8 @@ export const wrappedReplacementAttribute = 'data-pk-wrapped'
  */
 export type ChangeArrowLayout = 'across' | 'down' | 'auto'
 
-const {width, height, centre} = changeArrowGlyph
-const paths = changeArrowPaths(0, centre)
+const {width, height, center} = changeArrowGlyph
+const paths = changeArrowPaths(0, center)
 
 /**
  * The arrow of a change, from an old value to its new one: the kit's own glyph, one arrowhead for every layout. Put it

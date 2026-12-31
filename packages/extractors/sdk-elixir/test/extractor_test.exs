@@ -68,6 +68,14 @@ defmodule Projections.ExtractorTest do
     pipeline = Pipeline.new([Stage.new("acme/read", fn _ -> raise "token s3cr3t" end)])
     {1, report, logged} = run(root, fn _request -> Pipeline.run(pipeline, nil) end)
     assert report["failure"]["summary"] == "The stage `acme/read` failed with RuntimeError"
+
+    assert report["failure"]["words"] == [
+             %{
+               "id" => "sdk.composition-stage-failed-with-type",
+               "args" => %{"stage" => "`acme/read`", "type" => "RuntimeError"}
+             }
+           ]
+
     refute JSON.encode!(report) |> IO.iodata_to_binary() =~ "s3cr3t"
     assert logged =~ "token s3cr3t"
   end
@@ -75,6 +83,18 @@ defmodule Projections.ExtractorTest do
   test "a value thrown or an exit is a failure too", %{tmp_dir: root} do
     {1, report, _} = run(root, fn _request -> throw(:token) end)
     assert report["failure"]["summary"] == "The extractor failed with throw"
+
+    assert report["failure"]["words"] == [
+             %{"id" => "sdk.extractor-failed-with-type", "args" => %{"type" => "throw"}}
+           ]
+  end
+
+  test "a failure in the extractor's own words, or its messages, has no words", %{tmp_dir: root} do
+    {1, failed, _} = run(root, fn _request -> Extractor.fail("No mix.exs") end)
+    assert failed["failure"] == %{"summary" => "No mix.exs"}
+
+    {1, shared, _} = run(root, fn _request -> raise "the file is empty" end, summaries: :messages)
+    assert shared["failure"] == %{"summary" => "the file is empty"}
   end
 
   test "with messages shared, the summary is the messages, outermost first", %{tmp_dir: root} do

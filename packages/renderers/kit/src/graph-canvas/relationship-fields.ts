@@ -38,7 +38,7 @@ function pairKinds(model: Pick<ComparisonModel, 'relationships' | 'entityRow'>):
  * Whether the canvas labels any pair of cards (`edgeLabels`): one joined, in either revision, by relationships of more
  * than one kind (`kindsAmbiguous`), every one of which a declared vocabulary names (`declaredKindLabels`).
  */
-export function labelledPairs(
+export function labeledPairs(
   model: Pick<ComparisonModel, 'relationships' | 'entityRow'> & Partial<Pick<ComparisonModel, 'before' | 'after'>>,
 ): boolean {
   const kindLabel = declaredKindLabels(model)

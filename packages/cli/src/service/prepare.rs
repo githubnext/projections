@@ -20,7 +20,7 @@ pub(super) enum PrepareStatus {
     Running,
     Succeeded(Value),
     Failed(String),
-    Cancelled(String),
+    Canceled(String),
 }
 
 /// A preparation's status and its progress events (200 at most).
@@ -59,8 +59,8 @@ impl PrepareRun {
                 value["status"] = json!("failed");
                 value["error"] = json!(error);
             }
-            PrepareStatus::Cancelled(error) => {
-                value["status"] = json!("cancelled");
+            PrepareStatus::Canceled(error) => {
+                value["status"] = json!("canceled");
                 value["error"] = json!(error);
             }
         }
@@ -158,7 +158,7 @@ pub(super) async fn start(state: &Arc<ServiceState>, request: Request) -> Result
         let cancelled = finished.cancel.load(Ordering::SeqCst);
         finished.progress.lock().unwrap_or_else(|e| e.into_inner()).status = match outcome {
             Ok(report) => PrepareStatus::Succeeded(report),
-            Err(error) if cancelled => PrepareStatus::Cancelled(format!("{error:#}")),
+            Err(error) if cancelled => PrepareStatus::Canceled(format!("{error:#}")),
             Err(error) => PrepareStatus::Failed(format!("{error:#}")),
         };
     });

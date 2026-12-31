@@ -6,6 +6,23 @@ import type {Toolchain} from './toolchain.js'
 import type {WorkerExtractorId} from './ids.js'
 import {MAX_INPUT_FILE_BYTES} from './constants.js'
 
+/**
+ * The examined revision's own files, read as the request's reader reads them (the SDK's `Request`, which is one): by
+ * project-relative, `/`-separated paths, only those the revision lists or the definition declares as build outputs,
+ * within the declared scope, and never through a link. The helper imports no SDK code, so whoever reads a project
+ * gives it one.
+ */
+export interface RevisionReader {
+  /** The revision's own files in the project, within the scope. */
+  files: () => string[]
+  /** Whether `relative` is a file or folder of the revision; it throws for a path outside the scope or through a link. */
+  exists: (relative: string) => boolean
+  /** Whether `relative` is a folder of the revision; it throws for a path outside the scope or through a link. */
+  isDir: (relative: string) => boolean
+  /** The UTF-8 text of `relative`, a file of the revision; it throws for one the reader refuses or can't read. */
+  readText: (relative: string) => string
+}
+
 /** Invocation inputs and installed compiler tools shared by TypeScript extractor helpers. */
 export interface ExtractorContext {
   /** The extractor this helper runs, from its invocation: the definition may name it through a command. */
@@ -64,15 +81,20 @@ export async function containedPath(context: ExtractorContext, relative: string)
   return containedIn(await realpath(repositoryRoot(context)), relative)
 }
 
+/** Refuses `relative` unless it names a path inside the repository, as written: not absolute, and no `..`. */
+export function requireContained(relative: string): void {
+  if (path.isAbsolute(relative) || relative.split(/[\\/]/u).includes('..')) {
+    throw new Error(`Path must stay within the repository: ${relative}`)
+  }
+}
+
 /**
  * `containedPath` under another real directory, such as the repository checkout
  * whose installed packages the compiler reads: symlinks are followed only while
  * they stay inside `root`.
  */
 export async function containedIn(root: string, relative: string): Promise<string> {
-  if (path.isAbsolute(relative) || relative.split(/[\\/]/u).includes('..')) {
-    throw new Error(`Path must stay within the repository: ${relative}`)
-  }
+  requireContained(relative)
   const inside = (file: string) => {
     const offset = path.relative(root, file)
     return offset === '' || (offset !== '..' && !offset.startsWith(`..${path.sep}`) && !path.isAbsolute(offset))

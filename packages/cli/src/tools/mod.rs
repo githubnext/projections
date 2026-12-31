@@ -278,7 +278,10 @@ pub async fn call_with_views(
     // Omitted projections and revisions come from what the viewer shows, and the result says so.
     let (input, note) = match views {
         Some(views) if VIEW_DEFAULTED.contains(&name) => {
-            let shown = views.defaults(input["viewer"].as_str()).await;
+            let (shown, unsaid) = views.defaults(input["viewer"].as_str()).await;
+            if let Some(why) = unsaid.filter(|_| crate::view::surface::inherits_color_mode(name, &input, shown.as_ref())) {
+                return Ok(Outcome::failure(why.to_owned()));
+            }
             match with_view_defaults(name, input, shown.as_ref()) {
                 Ok(defaulted) => defaulted,
                 Err(message) => return Ok(Outcome::failure(message)),

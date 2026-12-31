@@ -4,7 +4,7 @@ import path from 'node:path'
 import type ts from 'typescript'
 import type {Evidence, Json} from '../types.js'
 import {compareIds} from '../values.js'
-import type {ExtractorContext} from '../shared.js'
+import type {ExtractorContext, RevisionReader} from '../shared.js'
 
 /** A package of the project: its name, its directory (relative to the project) and its manifest. */
 export interface Package {
@@ -40,6 +40,11 @@ export interface Project {
    * read the project's tsconfig files (a `ParseConfigHost`'s `readDirectory`). It never reads the disk.
    */
   readDirectory: ts.ParseConfigHost['readDirectory']
+  /**
+   * The reader the analysis read the revision's own files through, and that a program built over it reads them through
+   * too: only those the revision lists or declares as build outputs, within the scope, never through a link.
+   */
+  reader: RevisionReader
 }
 export const sourceExtension = /\.[cm]?[jt]sx?$/u
 /** Convert a native filesystem path to POSIX separators. */

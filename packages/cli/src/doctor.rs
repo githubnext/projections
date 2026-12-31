@@ -6,7 +6,10 @@
 
 use crate::{browser, extractors, runtime::Runner, workspace};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 mod charts;
 pub(crate) mod dotnet;
@@ -15,6 +18,7 @@ pub(crate) mod java;
 pub(crate) mod lockfiles;
 mod lookup;
 mod needs;
+mod path_links;
 mod paths;
 mod prepare;
 pub(crate) mod programs;
@@ -30,8 +34,10 @@ fn item(status: &str, title: &str, message: impl Into<String>) -> Value {
 }
 
 /// The checks for one definition, whose paths are relative to its project in
-/// the checkout at `root`.
+/// the checkout at `root`, with `runner`'s granted values.
+#[allow(clippy::too_many_arguments)]
 fn projection(
+    runner: &Runner,
     root: &Path,
     files: &[String],
     definition: &Value,
@@ -46,8 +52,9 @@ fn projection(
     let extractor = &definition["extractor"];
     if let Some(builtin) = extractor.as_str() {
         items.push(builtin_extractor(builtin, catalog));
-    } else if let Some(command) = extractor["command"].as_array() {
-        items.push(command_extractor(root, &project, command));
+    } else if extractor["command"].is_array() {
+        let path = std::env::var_os("PATH").unwrap_or_default();
+        items.push(command_extractor(runner, root, &project, definition, &path));
     }
     items.push(timeout(definition));
     items.extend(prepare::item(definition, steps));
@@ -61,7 +68,7 @@ fn projection(
         toolchains::pinned_toolchain(&project),
         toolchains::granted(definition, variable),
     ));
-    items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(dotnet::need(root, &project, files, definition).map(|message| item("fail", ".NET SDK", message)));
     // aspire-app-model starts no program on a checkout without C#, so it needs nothing installed there, and nothing is asked.
     let reads_nothing = dotnet::reads_no_csharp(definition, files);
     if !reads_nothing {
@@ -139,9 +146,10 @@ fn builtin_extractor(builtin: &str, catalog: &Value) -> Value {
     }
 }
 
-/// Whether the extractor command's program is on `PATH` and the files it
-/// names exist.
-fn command_extractor(root: &Path, project: &Path, command: &[Value]) -> Value {
+/// Whether `definition`'s extractor command's program is on the search path `path`, a bare Python launcher asked with
+/// the variables `definition` grants, their values `runner`'s ([`granted_environment`]), and the files it names exist.
+fn command_extractor(runner: &Runner, root: &Path, project: &Path, definition: &Value, path: &std::ffi::OsStr) -> Value {
+    let command = definition["extractor"]["command"].as_array().map(Vec::as_slice).unwrap_or_default();
     let program = command.first().and_then(Value::as_str).unwrap_or_default();
     let files: Vec<&str> = command
         .iter()
@@ -152,7 +160,8 @@ fn command_extractor(root: &Path, project: &Path, command: &[Value]) -> Value {
         })
         .collect();
     let missing: Vec<&&str> = files.iter().filter(|file| !project.join(file).is_file()).collect();
-    match (extractor_program(root, project, program), missing.is_empty()) {
+    let environment = granted_environment(runner, definition);
+    match (extractor_program(root, project, program, &environment, path), missing.is_empty()) {
         (Err(message), _) => item("fail", "Extractor", message),
         (Ok(_), false) => item(
             "fail",
@@ -170,12 +179,30 @@ fn command_extractor(root: &Path, project: &Path, command: &[Value]) -> Value {
     }
 }
 
+/// The environment a custom extractor's command runs with ([`Runner::environment`] of the names `definition` grants),
+/// which a bare Python launcher's version probe is given ([`crate::python::find_trusted_on`]); only this process's
+/// `PATH` and `SystemRoot` when a name is invalid, which fails the run anyway.
+fn granted_environment(runner: &Runner, definition: &Value) -> BTreeMap<String, String> {
+    let granted: Vec<String> = definition["execution"]["environment"]
+        .as_array()
+        .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .unwrap_or_default();
+    runner.environment(&granted).unwrap_or_else(|_| crate::python::own_environment())
+}
+
 /// What an extractor command's `program` runs from the project at `project`, in the checkout at `root`, or why it can't
-/// run. A bare python3 or python runs whichever Python 3 the machine has (crate::python::launch).
-fn extractor_program(root: &Path, project: &Path, program: &str) -> Result<PathBuf, String> {
+/// run. A bare python3 or python runs whichever Python 3 the machine has (crate::python::launch), found on `path` and
+/// asked with `environment`, the command's own.
+fn extractor_program(
+    root: &Path,
+    project: &Path,
+    program: &str,
+    environment: &BTreeMap<String, String>,
+    path: &std::ffi::OsStr,
+) -> Result<PathBuf, String> {
     if crate::python::launches_python(program) {
         // The command runs under --trust: its interpreter is the trusted run's, one in the checkout reported unverified.
-        return crate::python::find_trusted(program, root)
+        return crate::python::find_trusted_on(program, path, environment, root)
             .map(|prefix| PathBuf::from(prefix.join(" ")))
             .ok_or_else(|| {
                 format!("{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; Projections never installs it")
@@ -219,6 +246,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
         ));
     }
     items.extend(paths::items(runner));
+    items.extend(path_links::items(&root));
     if let Some(ignored) = crate::onboard::bookmarks::ignored(runner, &root) {
         items.push(item("warn", "Bookmarks", ignored));
     }
@@ -270,7 +298,7 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
                 .iter()
                 .filter(|definition| ids.is_empty() || ids.iter().any(|id| definition["id"] == id.as_str()))
             {
-                projections.push(projection(&root, &files, definition, &catalog, &candidates, &sizes, &steps));
+                projections.push(projection(runner, &root, &files, definition, &catalog, &candidates, &sizes, &steps));
             }
         }
     }
@@ -371,7 +399,7 @@ fn environment_items(report: &Value, toolchains: bool) -> Vec<Value> {
         items.push(item(
             "warn",
             "Environment",
-            "None declared: toolchain extractors of other commits borrow the working tree's installed dependencies, and are labelled approximate when the lockfiles differ; with --trust, those that read Node packages install a commit's own (scripts disabled) when its JavaScript lockfile differs. Declare prepare steps in .github/projections/environment.json",
+            "None declared: toolchain extractors of other commits borrow the working tree's installed dependencies, and are labeled approximate when the lockfiles differ; with --trust, those that read Node packages install a commit's own (scripts disabled) when its JavaScript lockfile differs. Declare prepare steps in .github/projections/environment.json",
         ));
     } else {
         items.push(item("pass", "Environment", "None declared; no projection runs a toolchain"));

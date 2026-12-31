@@ -125,7 +125,7 @@ export class ExtractionCoordinator {
     }
     // Cancelled meanwhile: it isn't extracted again.
     if (run.cancel) {
-      this.#publish({active: undefined, rows: withRow(this.#snapshot.rows, projection, ref, {...run.row, status: 'cancelled'})})
+      this.#publish({active: undefined, rows: withRow(this.#snapshot.rows, projection, ref, {...run.row, status: 'canceled'})})
       return
     }
     this.#publish({
@@ -185,7 +185,7 @@ export class ExtractionCoordinator {
   readonly cancel = async () => {
     let rows = this.#snapshot.rows
     for (const item of this.#snapshot.queue) {
-      rows = withRow(rows, item.projection, item.ref, {...rows[item.projection]?.[item.ref], status: 'cancelled'})
+      rows = withRow(rows, item.projection, item.ref, {...rows[item.projection]?.[item.ref], status: 'canceled'})
     }
     this.#publish({rows, queue: []})
     const run = this.#run

@@ -18,7 +18,18 @@ final class Output {
 
     /** The failure report for {@code failure} and {@code warnings}. */
     static JsonObject report(ExtractorFailedException failure, List<Diagnostic> warnings) {
+        return report(failure, warnings, null);
+    }
+
+    /**
+     * The failure report for {@code failure} and {@code warnings}, with {@code words}, its summary as the SDKs'
+     * messages, when the summary is in the SDK's own words ({@link FailureWords}).
+     */
+    static JsonObject report(ExtractorFailedException failure, List<Diagnostic> warnings, JsonArray words) {
         JsonObject reported = new JsonObject().with("summary", failure.summary());
+        if (words != null) {
+            reported.put("words", words);
+        }
         if (failure.first() != null) {
             reported.put("first", failure.first().toJson());
         }

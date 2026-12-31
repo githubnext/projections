@@ -10,7 +10,7 @@ use std::process::Command;
 
 /// The built-ins whose program the Ruby bridge runs. Interim, while the CLI bundles them
 /// (`.decisions/0102-built-ins-bundled-until-their-package-publishes.md`).
-const BRIDGED: [&str; 1] = ["rails-schema"];
+const BRIDGED: [&str; 2] = ["rails-schema", "rails-routes"];
 
 /// Whether the Ruby check, rather than the check of the programs a built-in runs, finds `extractor`'s `program`: a
 /// bridged built-in's Ruby, found outside the checkout and checked for its version ([`need`]). Any other extractor's
@@ -100,6 +100,20 @@ mod tests {
         assert!(inside.contains("only inside the repository"), "{inside}");
     }
 
+    #[cfg(unix)]
+    #[test]
+    fn rails_routes_needs_the_same_ruby() {
+        let checkout = tempfile::tempdir().unwrap();
+        let definition = json!({"id": "routes", "extractor": "rails-routes", "renderer": "api", "inputs": {}});
+        let old = ruby("3.2");
+        let path = old.path().to_string_lossy().into_owned();
+        let need = super::unmet(checkout.path(), checkout.path(), &definition, Some(&path)).unwrap();
+        assert!(
+            need.starts_with("rails-routes runs its program with the machine's Ruby 3.3 or newer"),
+            "{need}"
+        );
+    }
+
     // A version manager's `ruby` runs its tool by name: asked its version, it finds the tool outside the checkout,
     // never the one the checkout holds earlier on PATH.
     #[cfg(unix)]
@@ -130,6 +144,53 @@ mod tests {
         let definition = json!({"id": "db", "extractor": "rails-schema", "renderer": "database", "inputs": {}});
         assert_eq!(super::unmet(checkout.path(), checkout.path(), &definition, Some(&path)), None);
         assert!(!marker.exists(), "the checkout's tool ran");
+    }
+
+    // A `ruby` in another checkout of the repository, a linked worktree or the main checkout, is the repository's too:
+    // doctor passes it over as the bridge does, though only the checkout examined is named.
+    #[cfg(unix)]
+    #[test]
+    fn a_ruby_in_another_checkout_of_the_repository_is_never_ready() {
+        use std::os::unix::fs::PermissionsExt;
+        let git = |directory: &std::path::Path, arguments: &[&str]| {
+            let output = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@example.com"])
+                .args(arguments)
+                .current_dir(directory)
+                .env("GIT_CONFIG_NOSYSTEM", "1")
+                .env("GIT_CONFIG_GLOBAL", "/dev/null")
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+        };
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let (main, linked) = (base.join("main"), base.join("linked"));
+        fs::create_dir_all(&main).unwrap();
+        fs::write(main.join("notes.txt"), "notes\n").unwrap();
+        git(&main, &["init", "-q"]);
+        git(&main, &["add", "-A"]);
+        git(&main, &["commit", "-qm", "one"]);
+        git(&main, &["worktree", "add", "-q", &linked.to_string_lossy()]);
+        for checkout in [&main, &linked] {
+            let ruby = checkout.join("bin").join("ruby");
+            fs::create_dir_all(ruby.parent().unwrap()).unwrap();
+            fs::write(&ruby, "#!/bin/sh\nprintf '3.4'\n").unwrap();
+            fs::set_permissions(&ruby, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let definition = json!({"id": "db", "extractor": "rails-schema", "renderer": "database", "inputs": {}});
+        // The linked worktree examined: the main checkout's `ruby` is the repository's.
+        let path = main.join("bin").to_string_lossy().into_owned();
+        let need = super::unmet(&linked, &linked, &definition, Some(&path)).unwrap();
+        assert!(need.contains("only inside the repository"), "{need}");
+        // The main checkout examined: the linked worktree's is too.
+        let path = linked.join("bin").to_string_lossy().into_owned();
+        let need = super::unmet(&main, &main, &definition, Some(&path)).unwrap();
+        assert!(need.contains("only inside the repository"), "{need}");
+        // A machine's Ruby beside it is ready.
+        let machine = ruby("3.4");
+        let path = std::env::join_paths([linked.join("bin"), machine.path().to_path_buf()]).unwrap();
+        assert_eq!(super::unmet(&main, &main, &definition, path.to_str()), None);
     }
 
     #[test]

@@ -5,12 +5,12 @@ import {subjectShrink} from '../constants.js'
 const mono = 'var(--projections-font-family-mono, "Projector Mono", ui-monospace, SFMono-Regular, Menlo, monospace)'
 const hash = /^[0-9a-f]{7,}$/u
 /** The name's colour: the playback bar's text (its percent and step labels), muted. */
-const chipNameColour = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
+const chipNameColor = 'var(--ph-pane-chip-name, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
 /**
  * The subject's: the same muted text, in the text face, so the name (an identifier, in mono) and the subject read
  * apart while both keep 4.5:1 on the chip's fill (a subtler colour fell below it).
  */
-const chipSubjectColour = 'var(--ph-pane-chip-fg, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
+const chipSubjectColor = 'var(--ph-pane-chip-fg, var(--ph-utility-muted, var(--projections-color-fg-muted, #59636e)))'
 
 /**
  * Text trimmed to its capitals and baseline (`text-box`), so the chip's box centres it by cap height: a capital E has
@@ -36,9 +36,9 @@ export const trimmed = (style: CSSProperties, shrink = 0): CSSProperties => ({
  */
 export function ChipText({label, words, tone = 'chip'}: {label: ReactNode; words: boolean; tone?: 'chip' | 'inherit'}): ReactNode {
   if (typeof label !== 'string') return label
-  const nameColour = tone === 'chip' ? chipNameColour : 'inherit'
-  const subjectColour = tone === 'chip' ? chipSubjectColour : 'inherit'
-  if (words) return <span style={trimmed({color: nameColour}, 1)}>{label}</span>
+  const nameColor = tone === 'chip' ? chipNameColor : 'inherit'
+  const subjectColor = tone === 'chip' ? chipSubjectColor : 'inherit'
+  if (words) return <span style={trimmed({color: nameColor}, 1)}>{label}</span>
   const {name, detail} = parseRevisionLabel(label)
   const subject = detail?.replace(/^"(.*)"$/u, '$1')
   return (
@@ -47,7 +47,7 @@ export function ChipText({label, words, tone = 'chip'}: {label: ReactNode; words
         style={trimmed(
           {
             fontFamily: mono,
-            color: nameColour,
+            color: nameColor,
           },
           1,
         )}
@@ -56,7 +56,7 @@ export function ChipText({label, words, tone = 'chip'}: {label: ReactNode; words
       </span>
       {subject && (
         // A ref's commit (`HEAD~30 · 57b6e797`) is an identifier too.
-        <span style={trimmed(hash.test(subject) ? {fontFamily: mono, color: subjectColour} : {color: subjectColour}, subjectShrink)}>
+        <span style={trimmed(hash.test(subject) ? {fontFamily: mono, color: subjectColor} : {color: subjectColor}, subjectShrink)}>
           {subject}
         </span>
       )}

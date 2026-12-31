@@ -62,16 +62,16 @@ impl Repository {
         fs::write(root.path().join("file.txt"), "first").unwrap();
         fs::write(root.path().join(".gitignore"), "ignored/\n").unwrap();
         fs::create_dir_all(root.path().join(".projections")).unwrap();
-        fs::write(
-            root.path().join(".projections/probe.json"),
+        crate::support::write(
+            root.path().join(".projections/probe/projection.json"),
             serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
                 "extractor":{"command":["/bin/sh","-c",format!("cat > \"$PROBE\"; {script} printf '%s' '{EXTRACTION}'")]},
                 "execution":{"environment":["PROBE"]}}))
             .unwrap(),
         )
         .unwrap();
-        fs::write(
-            root.path().join(".projections/files.json"),
+        crate::support::write(
+            root.path().join(".projections/files/projection.json"),
             serde_json::to_vec(&json!({"id":"files","extractor":"repository-map","renderer":"file-packing"})).unwrap(),
         )
         .unwrap();
@@ -165,8 +165,9 @@ fn an_import_of_assets_reads_the_revision_on_disk_where_git_ignored_ones_are() {
     let repository = Repository::new("");
     fs::create_dir_all(repository.path().join("ignored")).unwrap();
     fs::write(repository.path().join("ignored/project.assets.json"), "{}").unwrap();
+    fs::create_dir_all(repository.path().join(".projections/nuget")).unwrap();
     fs::write(
-        repository.path().join(".projections/nuget.json"),
+        repository.path().join(".projections/nuget/projection.json"),
         serde_json::to_vec(
             &json!({"id": "nuget", "extractor": "nuget-dependencies", "renderer": "dependencies",
             "inputs": {"assetsPaths": ["ignored/project.assets.json"]}}),
@@ -208,8 +209,8 @@ fn a_host_directory_in_an_extraction_is_refused_whichever_revision_defines_it() 
     // Evidence escaping the materialized copy into the checkout borrowed for
     // dependencies, as a compiler's own declaration library would.
     let script = r#"request=$(cat); checkout=$(printf '%s' "$request" | sed -n 's/.*"checkout":"\([^"]*\)".*/\1/p'); leak=$(printf '%s/%s/%s%s' .. .. .. "$checkout"); printf '{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one","evidence":[{"kind":"probe","source":"%s/node_modules/lib.d.ts"}]}],"relationships":[]}' "$leak""#;
-    fs::write(
-        repository.path().join(".projections/leak.json"),
+    crate::support::write(
+        repository.path().join(".projections/leak/projection.json"),
         serde_json::to_vec(&json!({"id":"leak","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c",script]}}))
         .unwrap(),
@@ -238,8 +239,8 @@ fn an_extractor_asking_to_read_apart_runs_again_so_with_a_fresh_timeout() {
     let repository = Repository::new("");
     // Each run takes most of the timeout: the second finishes only with a budget of its own.
     let script = r#"cat > /dev/null; sleep 4; if [ "$PROJECTIONS_READ_APART" = 1 ]; then printf '{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"apart","kind":"item","label":"apart"}],"relationships":[]}'; else printf '{"protocolVersion":0,"failure":{"summary":"Too much to read at once","first":{"message":"Read its parts one at a time instead","code":"retry-apart"}}}'; exit 1; fi"#;
-    fs::write(
-        repository.path().join(".projections/apart.json"),
+    crate::support::write(
+        repository.path().join(".projections/apart/projection.json"),
         serde_json::to_vec(&json!({"id":"apart","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c",script]},"execution":{"timeoutMs":6000}}))
         .unwrap(),
@@ -402,8 +403,8 @@ fn replacing_a_prebuilt_helper_at_the_same_path_misses_the_cache() {
     let helper = tools.path().join("go-helper");
     go_helper(&helper, "First");
     fs::write(repository.path().join("go.mod"), "module example.com/m\n\ngo 1.24\n").unwrap();
-    fs::write(
-        repository.path().join(".projections/api.json"),
+    crate::support::write(
+        repository.path().join(".projections/api/projection.json"),
         serde_json::to_vec(&json!({"id": "api", "extractor": "go-public-api", "renderer": "api",
             "inputs": {"goHelperPath": helper}}))
         .unwrap(),
@@ -532,11 +533,11 @@ fn a_verified_ci_artifact_supplies_a_commit_without_running_anything() {
     fs::remove_file(&environment).unwrap();
 
     // A changed definition has another digest, so the artifact doesn't apply.
-    let definition = repository.path().join(".projections/probe.json");
+    let definition = repository.path().join(".projections/probe/projection.json");
     let mut changed: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     changed["title"] = json!("Changed");
     changed["inputs"] = json!({"changed": true});
-    fs::write(&definition, serde_json::to_vec(&changed).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&changed).unwrap()).unwrap();
     let document = repository
         .runner()
         .with_artifacts(vec![directory.path().into()], false)
@@ -584,10 +585,10 @@ fn ci_artifact_comparators_come_from_the_definition_commit_or_its_verified_copy(
     let repository = Repository::new("");
     let path = "teams.comparator.yaml";
     let rules = b"format: projections.comparator\nversion: 0\ndescription: Compare teams.\n";
-    let definition = repository.path().join(".projections/probe.json");
+    let definition = repository.path().join(".projections/probe/projection.json");
     let mut value: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     value["comparator"] = json!(path);
-    fs::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
+    crate::support::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
     fs::write(repository.path().join(path), rules).unwrap();
     let before = commit(repository.path());
     fs::write(repository.path().join("file.txt"), "second").unwrap();
@@ -1009,6 +1010,54 @@ fn a_commit_no_run_projected_says_ci_skipped_it_without_suggesting_ci_again() {
     assert!(message.contains("reuse its CI extraction (--remote)"), "{message}");
 }
 
+fn cli_with_user_config(args: &[&str], contents: &str) -> std::process::Output {
+    let directory = tempfile::tempdir().unwrap();
+    fs::write(directory.path().join("config.json"), contents).unwrap();
+    crate::support::projections()
+        .args(args)
+        .env("PROJECTIONS_CONFIG_DIR", directory.path())
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn help_commands_do_not_validate_user_config() {
+    for args in [&["help", "show"][..], &["help", "authoring"][..]] {
+        let output = cli_with_user_config(args, r#"{"ci":true}"#);
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    }
+}
+
+#[test]
+fn reference_command_does_not_parse_user_config() {
+    let output = cli_with_user_config(&["__reference"], "{");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    serde_json::from_slice::<Value>(&output.stdout).expect("reference output is JSON");
+}
+
+#[test]
+fn removed_ci_flag_names_remote_in_binary_error() {
+    let output = crate::support::projections()
+        .args(["show", "-p", "probe", "--ci"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("`--ci` was removed; use `--remote` instead"), "{stderr}");
+}
+
+#[test]
+fn positional_ci_does_not_override_unknown_argument_error() {
+    let output = crate::support::projections()
+        .args(["tokens", "--bogus", "--", "--ci"])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{stderr}");
+    assert!(stderr.contains("unexpected argument '--bogus' found"), "{stderr}");
+    assert!(!stderr.contains("`--ci` was removed"), "{stderr}");
+}
+
 #[test]
 fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
     let (repository, first, _, _published) = published();
@@ -1035,16 +1084,20 @@ fn remote_use_is_named_by_flag_or_configuration_and_offline_refuses_it() {
     let refused = "Not looking up CI's extraction of";
     let stderr = run(&["--remote", "--offline"], json!({}));
     assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
-    assert!(!stderr.contains("--ci is deprecated"), "{stderr}");
-    // `--ci` still turns remote use on, and says it is deprecated.
-    let stderr = run(&["--ci", "--offline"], json!({}));
-    assert!(stderr.contains("--ci is deprecated") && stderr.contains("use --remote"), "{stderr}");
-    assert!(stderr.contains(refused), "{stderr}");
-    // So do the configuration's `remote` and its deprecated `ci`, and its `"network": "off"` is `--offline`.
+    // The configuration's `remote` and its `"network": "off"` are the configuration forms of `--remote` and `--offline`.
     let stderr = run(&[], json!({"remote": true, "network": "off"}));
     assert!(stderr.contains(refused) && stderr.contains("--offline turns off"), "{stderr}");
-    let stderr = run(&[], json!({"ci": true, "network": "off"}));
-    assert!(stderr.contains("configuration's \"ci\" is deprecated"), "{stderr}");
+    let stderr = run(&[], json!({"ci": true}));
+    assert!(
+        stderr.contains("configuration setting \"ci\" was removed") && stderr.contains("\"remote\""),
+        "{stderr}"
+    );
+    let repository_settings = json!({"repositories": {(repository.path().to_string_lossy().to_string()): {"ci": true}}});
+    let stderr = run(&[], repository_settings);
+    assert!(
+        stderr.contains("configuration setting \"ci\" was removed") && stderr.contains("\"remote\""),
+        "{stderr}"
+    );
     assert!(!bin.path().join("calls.log").exists());
 }
 
@@ -1481,8 +1534,8 @@ fn check_reruns_an_extraction_and_warns_when_runs_differ() {
     fs::create_dir_all(root.path().join(".projections")).unwrap();
     // The label is the extractor's process ID, which differs on every run.
     let varying = r#"cat >/dev/null; printf '{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"%s"}],"relationships":[]}' "$$""#;
-    fs::write(
-        root.path().join(".projections/varying.json"),
+    crate::support::write(
+        root.path().join(".projections/varying/projection.json"),
         serde_json::to_vec(&json!({"id":"varying","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c",varying]}}))
         .unwrap(),
@@ -1506,10 +1559,10 @@ fn check_reruns_an_extraction_and_warns_when_runs_differ() {
     // Declared volatile, a field that varies within its tolerance is expected
     // variation: the rerun passes.
     let volatile = r#"cat >/dev/null; printf '{"protocolVersion":0,"schema":"graph/v0","entities":[{"id":"one","kind":"item","label":"one","data":{"pid":%s}}],"relationships":[],"volatile":[{"path":"/data/pid"}]}' "$$""#;
-    let definition = root.path().join(".projections/varying.json");
+    let definition = root.path().join(".projections/varying/projection.json");
     let mut tolerant: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     tolerant["extractor"]["command"][2] = json!(volatile);
-    fs::write(&definition, serde_json::to_vec(&tolerant).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&tolerant).unwrap()).unwrap();
     let (report, ok) = cli(
         root.path(),
         &["check", "-p", "varying", "--no-render", "--trust", "--json", "--strict-determinism"],
@@ -1520,7 +1573,7 @@ fn check_reruns_an_extraction_and_warns_when_runs_differ() {
     assert!(ok, "{report}");
     // Declared pure, marking fields volatile is suspicious: a warning.
     tolerant["execution"] = json!({"determinism": "pure"});
-    fs::write(&definition, serde_json::to_vec(&tolerant).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&tolerant).unwrap()).unwrap();
     let (report, _) = cli(root.path(), &["check", "-p", "varying", "--no-render", "--trust", "--json"]);
     let step = determinism_step(&report);
     assert_eq!(step["status"], "warn", "{report}");
@@ -1529,7 +1582,7 @@ fn check_reruns_an_extraction_and_warns_when_runs_differ() {
     // Declared observed, it varies by design and isn't rerun.
     let mut observed: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     observed["execution"] = json!({"determinism": "observed"});
-    fs::write(&definition, serde_json::to_vec(&observed).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&observed).unwrap()).unwrap();
     let (report, _) = cli(root.path(), &["check", "-p", "varying", "--no-render", "--trust", "--json"]);
     assert_eq!(determinism_step(&report)["status"], "skip");
 }
@@ -1541,11 +1594,11 @@ fn determinism_classes_decide_what_the_cache_reuses() {
     let first = git(repository.path(), &["rev-parse", "HEAD"]);
     fs::write(repository.path().join("file.txt"), "second").unwrap();
     commit(repository.path());
-    let definition = repository.path().join(".projections/probe.json");
+    let definition = repository.path().join(".projections/probe/projection.json");
     let mut probe: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     // Observed: never reused.
     probe["execution"]["determinism"] = json!("observed");
-    fs::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
     let runner = repository.runner().with_cache_in(cache.path()).unwrap();
     let document = runner.show("probe", &first, Some("working-tree")).unwrap();
     assert_eq!(document["provenance"]["execution"]["determinism"], "observed");
@@ -1555,7 +1608,7 @@ fn determinism_classes_decide_what_the_cache_reuses() {
     assert!(repository.probe_ran());
     // Pure: keyed by the tree alone, so a different granted environment still hits.
     probe["execution"]["determinism"] = json!("pure");
-    fs::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
     let runner = repository.runner().with_cache_in(cache.path()).unwrap();
     runner.show("probe", &first, Some("working-tree")).unwrap();
     let elsewhere = tempfile::tempdir().unwrap();
@@ -1572,7 +1625,7 @@ fn determinism_classes_decide_what_the_cache_reuses() {
     assert_eq!(pure["provenance"]["execution"]["determinism"], "pure");
     // Environmental (the default): another environment is a miss.
     probe["execution"].as_object_mut().unwrap().remove("determinism");
-    fs::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&probe).unwrap()).unwrap();
     let runner = repository.runner().with_cache_in(cache.path()).unwrap();
     runner.show("probe", &first, Some("working-tree")).unwrap();
     let runner = repository
@@ -1600,7 +1653,6 @@ fn pure_built_ins_give_identical_reruns() {
     .unwrap();
     fs::write(root.path().join("packages/a/package.json"), r#"{"name":"a","version":"1.0.0"}"#).unwrap();
     fs::write(root.path().join("packages/a/index.js"), "// a\nexport const a = 1\n").unwrap();
-    fs::write(root.path().join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     fs::write(
         root.path().join(".github/workflows/ci.yml"),
         "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n  test:\n    needs: build\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n",
@@ -1610,14 +1662,13 @@ fn pure_built_ins_give_identical_reruns() {
         json!({"id":"map","extractor":"repository-map","renderer":"file-packing","inputs":{"lines":true}}),
         json!({"id":"lines","extractor":"code-statistics","renderer":"bar-chart"}),
         json!({"id":"packages","extractor":"workspace-dependencies","renderer":"dependencies"}),
-        json!({"id":"schema","extractor":"prisma-schema","renderer":"entity-relationship"}),
         json!({"id":"jobs","extractor":"github-actions-jobs","renderer":"graph","inputs":{"workflowPath":".github/workflows/ci.yml"}}),
     ];
     fs::create_dir_all(root.path().join(".projections")).unwrap();
     for definition in &definitions {
-        fs::write(
+        crate::support::write(
             root.path()
-                .join(format!(".projections/{}.json", definition["id"].as_str().unwrap())),
+                .join(format!(".projections/{}/projection.json", definition["id"].as_str().unwrap())),
             serde_json::to_vec(definition).unwrap(),
         )
         .unwrap();
@@ -1658,8 +1709,8 @@ fn scoped_repository(outside: bool) -> (tempfile::TempDir, String) {
          process.stdout.write(JSON.stringify({{protocolVersion: 0, schema: 'graph/v0', entities: [{{id: 'schema', kind: 'schema', label}}], relationships: []}}))"
     );
     let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
-    fs::write(
-        root.path().join(".projections/scoped.json"),
+    crate::support::write(
+        root.path().join(".projections/scoped/projection.json"),
         serde_json::to_vec(&json!({"id":"scoped","renderer":"graph",
             "extractor":{"command":[node,"-e",script]},"execution":{"scope":["api"]}}))
         .unwrap(),
@@ -1728,8 +1779,8 @@ fn a_scope_with_globs_names_what_each_revision_matches() {
          const read = request.repository.scope.filter(file => fs.existsSync(path.join(request.repository.root, file)));
          process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', entities: [{id: 'scope', kind: 'scope', label: read.join(',') + ' | ' + request.repository.declaredScope}], relationships: []}))";
     let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
-    fs::write(
-        root.path().join(".projections/globbed.json"),
+    crate::support::write(
+        root.path().join(".projections/globbed/projection.json"),
         serde_json::to_vec(&json!({"id":"globbed","renderer":"graph",
             "extractor":{"command":[node,"-e",script]},"execution":{"scope":["adapters/*/package.json"]}}))
         .unwrap(),
@@ -1807,9 +1858,9 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
         json!({"id":"implied","extractor":"github-actions-jobs","renderer":"graph",
             "inputs":{"workflowPath":".github/workflows/ci.yml"}}),
     ] {
-        fs::write(
+        crate::support::write(
             root.path()
-                .join(format!(".projections/{}.json", definition["id"].as_str().unwrap())),
+                .join(format!(".projections/{}/projection.json", definition["id"].as_str().unwrap())),
             serde_json::to_vec(&definition).unwrap(),
         )
         .unwrap();
@@ -1856,10 +1907,11 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
 fn schema_added_later() -> (tempfile::TempDir, String, String) {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
+    crate::support::install_prisma(root.path());
     fs::write(root.path().join("README.md"), "acme\n").unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/database.json"),
+    crate::support::write(
+        root.path().join(".projections/database/projection.json"),
         r#"{"id":"database","title":"API database schema","extractor":"prisma-schema","renderer":"database","inputs":{"schema":"packages/api/prisma/schema.prisma"}}"#,
     )
     .unwrap();
@@ -1988,8 +2040,9 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
     let error = runner.show("database", &broken, None).unwrap_err();
     let message = projections_cli::runtime::diagnostic(&error)["message"].as_str().unwrap().to_owned();
     // The built-in's own words, located at the schema, not the parser's message.
-    assert!(message.starts_with("A Prisma schema file doesn't parse"), "{message}");
-    assert!(message.contains("First: packages/api/prisma/schema.prisma:2"), "{message}");
+    assert!(message.starts_with("The project's prisma "), "{message}");
+    assert!(message.contains("rejects its schema"), "{message}");
+    assert!(message.contains("First: packages/api/prisma/schema.prisma:1"), "{message}");
     assert!(!message.contains(env!("CARGO_BIN_EXE_projections")), "{message}");
     assert!(!message.contains("exited with"), "{message}");
     // Once: the message isn't followed by the stderr it came from.
@@ -2004,8 +2057,8 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
 #[test]
 fn an_extractor_out_of_time_is_told_about_execution_timeout_ms() {
     let repository = Repository::new("");
-    fs::write(
-        repository.path().join(".projections/slow.json"),
+    crate::support::write(
+        repository.path().join(".projections/slow/projection.json"),
         serde_json::to_vec(&json!({"id":"slow","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c","/bin/sleep 5"]},"execution":{"timeoutMs":100}}))
         .unwrap(),
@@ -2029,8 +2082,8 @@ fn an_extractor_stopped_on_timeout_leaves_no_temporary_files() {
         "mkdir \"$TMPDIR/go-build1\" && touch \"$TMPDIR/go-build1/main\" && printf %s \"$TMPDIR\" > '{}' && /bin/sleep 5",
         said.display()
     );
-    fs::write(
-        repository.path().join(".projections/slow.json"),
+    crate::support::write(
+        repository.path().join(".projections/slow/projection.json"),
         serde_json::to_vec(&json!({"id":"slow","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c",script]},"execution":{"timeoutMs":2000}}))
         .unwrap(),
@@ -2049,8 +2102,8 @@ fn an_extractor_stopped_on_timeout_leaves_no_temporary_files() {
 #[test]
 fn an_extractor_out_of_disk_space_says_the_disk_is_full() {
     let repository = Repository::new("");
-    fs::write(
-        repository.path().join(".projections/full.json"),
+    crate::support::write(
+        repository.path().join(".projections/full/projection.json"),
         serde_json::to_vec(&json!({"id":"full","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c","echo 'write /tmp/go-build1/a: no space left on device' >&2; exit 1"]}}))
         .unwrap(),
@@ -2075,8 +2128,8 @@ fn built_in_defaults_stay_addressable_by_id_beside_authored_definitions() {
     let document = runner.show("workspace-dependencies", "working-tree", None).unwrap();
     assert_eq!(document["projection"]["id"], "workspace-dependencies");
     // A definition of the repository's own with that ID shadows the default.
-    fs::write(
-        repository.path().join(".projections/workspace-dependencies.json"),
+    crate::support::write(
+        repository.path().join(".projections/workspace-dependencies/projection.json"),
         serde_json::to_vec(
             &json!({"id":"workspace-dependencies","title":"Mine","extractor":"workspace-dependencies","renderer":"dependencies"}),
         )
@@ -2101,8 +2154,8 @@ fn a_definition_revision_too_large_to_copy_copies_only_the_projections_files() {
         format!("cat > /dev/null; printf '%s' '{EXTRACTION}'\n"),
     )
     .unwrap();
-    fs::write(
-        root.join(".projections/probe.json"),
+    crate::support::write(
+        root.join(".projections/probe/projection.json"),
         serde_json::to_vec(&json!({"id":"probe","renderer":"graph",
             "extractor":{"command":["/bin/sh",".projections/probe/extract.sh"]},"execution":{"scope":["data"]}}))
         .unwrap(),
@@ -2170,8 +2223,8 @@ process.stdout.write(JSON.stringify({{protocolVersion: 0, schema: 'graph/v0', en
     if !execution.is_null() {
         definition["execution"] = execution;
     }
-    fs::write(
-        root.path().join(".projections/items.json"),
+    crate::support::write(
+        root.path().join(".projections/items/projection.json"),
         serde_json::to_vec(&definition).unwrap(),
     )
     .unwrap();
@@ -2242,8 +2295,8 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', ent
     let definition = json!({"id":"items","renderer":"graph",
         "extractor":{"command":[node,"tools/extract.mjs"],"sources":["tools/extract.mjs"]},
         "correspondence":{"item:new":["item:old"]}});
-    fs::write(
-        root.path().join(".projections/items.json"),
+    crate::support::write(
+        root.path().join(".projections/items/projection.json"),
         serde_json::to_vec(&definition).unwrap(),
     )
     .unwrap();
@@ -2297,8 +2350,8 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', ent
     let definition = json!({"id":"packages","renderer":"graph",
         "extractor":{"command":[node,"tools/extract.mjs"],"sources":["tools/extract.mjs"]},
         "correspondence":correspondence});
-    fs::write(
-        root.path().join(".projections/packages.json"),
+    crate::support::write(
+        root.path().join(".projections/packages/projection.json"),
         serde_json::to_vec(&definition).unwrap(),
     )
     .unwrap();
@@ -2469,10 +2522,10 @@ fn check_lends_an_extractor_the_packages_installed_beside_it() {
         ),
     )
     .unwrap();
-    let definition = root.path().join(".projections/items.json");
+    let definition = root.path().join(".projections/items/projection.json");
     let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     items["extractor"]["sources"] = json!(["tools/extract.mjs", "tools/lib"]);
-    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
     let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
     assert!(ok, "{report}");
@@ -2721,10 +2774,10 @@ fn check_warns_when_lent_packages_load_source_outside_the_extractors_own() {
         "{report}"
     );
     assert!(ok, "{report}");
-    let definition = root.path().join(".projections/items.json");
+    let definition = root.path().join(".projections/items/projection.json");
     let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     items["extractor"]["sources"] = json!(["tools/extract.mjs", "lib/items-label"]);
-    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
     let (report, _) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
     assert_eq!(own_files_step(&report)["status"], "pass", "{report}");
 }
@@ -2795,10 +2848,10 @@ fn check_still_attributes_workspace_links_when_what_the_extractor_loads_is_unrea
         let root = items_in_a_yarn_workspace();
         prepend_to_extractor(root.path(), code);
         if let Some(command) = &command {
-            let definition = root.path().join(".projections/items.json");
+            let definition = root.path().join(".projections/items/projection.json");
             let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
             items["extractor"]["command"] = command.clone();
-            fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+            crate::support::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
         }
         commit(root.path());
         let (report, ok) = cli(root.path(), &["check", "-p", "items", "--no-render", "--trust", "--json"]);
@@ -2904,8 +2957,8 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', ent
     .unwrap();
     let node = std::env::var("PROJECTIONS_TEST_NODE").unwrap_or_else(|_| "node".into());
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/items.json"),
+    crate::support::write(
+        root.path().join(".projections/items/projection.json"),
         serde_json::to_vec(&json!({"id":"items","renderer":"graph",
             "extractor":{"command":[node,"tools/extract.mjs"],"sources":["tools/extract.mjs"]},
             "execution":{"scope":["dist"],"buildOutputs":["dist/label.mjs"]}}))
@@ -2975,11 +3028,11 @@ fn a_run_lent_packages_twice_says_each_limitation_once() {
 #[test]
 fn a_run_lent_installed_packages_is_never_cached() {
     let root = items_importing_installed_packages(Value::Null);
-    let definition = root.path().join(".projections/items.json");
+    let definition = root.path().join(".projections/items/projection.json");
     let mut items: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     items["extractor"]["access"] = json!("files");
     items["execution"] = json!({"determinism": "pure"});
-    fs::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
+    crate::support::write(&definition, serde_json::to_vec(&items).unwrap()).unwrap();
     fs::write(root.path().join("package-lock.json"), r#"{"lockfileVersion":3}"#).unwrap();
     commit(root.path());
     fs::write(root.path().join("data/items.json"), r#"["a"]"#).unwrap();
@@ -3010,8 +3063,8 @@ fn an_ignored_relative_command_is_reported_as_not_starting() {
     fs::write(&interpreter, format!("#!/bin/sh\ncat >/dev/null\nprintf '%s' '{EXTRACTION}'\n")).unwrap();
     fs::set_permissions(&interpreter, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/venv.json"),
+    crate::support::write(
+        root.path().join(".projections/venv/projection.json"),
         serde_json::to_vec(&json!({"id":"venv","renderer":"graph","extractor":{"command":[".venv/bin/python","extract.py"]}})).unwrap(),
     )
     .unwrap();
@@ -3038,15 +3091,15 @@ fn an_ignored_relative_command_is_reported_as_not_starting() {
 fn with_build_outputs() -> (Repository, String) {
     let repository = Repository::new("");
     let execution = json!({"buildOutputs": ["ignored/*.txt"], "environment": ["PROBE"]});
-    fs::write(
-        repository.path().join(".projections/outputs.json"),
+    crate::support::write(
+        repository.path().join(".projections/outputs/projection.json"),
         serde_json::to_vec(&json!({"id":"outputs","extractor":"repository-map","renderer":"file-packing",
             "execution":{"buildOutputs":["ignored/*.txt"]}}))
         .unwrap(),
     )
     .unwrap();
-    fs::write(
-        repository.path().join(".projections/built.json"),
+    crate::support::write(
+        repository.path().join(".projections/built/projection.json"),
         serde_json::to_vec(&json!({"id":"built","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c",format!("cat > \"$PROBE\"; printf '%s' '{EXTRACTION}'")]},
             "execution":execution}))
@@ -3235,8 +3288,8 @@ fn build_outputs_are_unavailable_where_nothing_produced_them() {
 fn a_build_output_added_while_the_extractor_runs_makes_the_extraction_stale() {
     let (repository, _) = with_build_outputs();
     let added = repository.path().join("ignored/added.txt");
-    fs::write(
-        repository.path().join(".projections/adds.json"),
+    crate::support::write(
+        repository.path().join(".projections/adds/projection.json"),
         serde_json::to_vec(&json!({"id":"adds","renderer":"graph",
             "extractor":{"command":["/bin/sh","-c",format!("printf more > '{}'; printf '%s' '{EXTRACTION}'", added.display())]},
             "execution":{"buildOutputs":["ignored/*.txt"]}}))
@@ -3304,8 +3357,8 @@ fn graph_of(count: usize, label: usize) -> String {
 /// Defines `id` in `repository`, extracting by printing the file `name` in the examined revision.
 fn printing(repository: &Repository, id: &str, name: &str, execution: Value) {
     let script = format!("root=$(grep -o '\"root\":\"[^\"]*\"' | head -n 1 | cut -d '\"' -f 4); cat \"$root/{name}\"");
-    fs::write(
-        repository.path().join(format!(".projections/{id}.json")),
+    crate::support::write(
+        repository.path().join(format!(".projections/{id}/projection.json")),
         serde_json::to_vec(&json!({"id": id, "renderer": "graph", "execution": execution,
             "extractor": {"command": ["/bin/sh", "-c", script]}}))
         .unwrap(),
@@ -3393,8 +3446,8 @@ fn a_long_stderr_never_fails_an_extraction_and_all_of_it_is_logged() {
     fs::write(repository.path().join("small.json"), graph_of(1, 1)).unwrap();
     // 2.4 MB of tool chatter, over the 1 MiB kept, then the extraction.
     let chatter = "i=0; while [ $i -lt 40000 ]; do echo \"line $i of a chatty tool's build output, which goes on\" >&2; i=$((i+1)); done";
-    fs::write(
-        repository.path().join(".projections/chatty.json"),
+    crate::support::write(
+        repository.path().join(".projections/chatty/projection.json"),
         serde_json::to_vec(&json!({"id": "chatty", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", format!("{chatter}; cat small.json")]}}))
         .unwrap(),
@@ -3403,8 +3456,8 @@ fn a_long_stderr_never_fails_an_extraction_and_all_of_it_is_logged() {
     let runner = repository.runner().with_cache_base(cache.path());
     runner.show("chatty", "working-tree", None).unwrap();
     // One that fails says why at the end, and where the rest is.
-    fs::write(
-        repository.path().join(".projections/failing.json"),
+    crate::support::write(
+        repository.path().join(".projections/failing/projection.json"),
         serde_json::to_vec(&json!({"id": "failing", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", format!("{chatter}; echo 'error: the real problem' >&2; exit 3")]}}))
         .unwrap(),
@@ -3485,8 +3538,8 @@ fn a_sweep_builds_into_projections_go_cache_and_keeps_it_within_its_budget() {
         log.display()
     );
     fs::create_dir_all(root.join(".projections")).unwrap();
-    fs::write(
-        root.join(".projections/go.json"),
+    crate::support::write(
+        root.join(".projections/go/projection.json"),
         serde_json::to_vec(&json!({"id":"go","renderer":"graph","execution":{"environment":["GOCACHE"]},
             "extractor":{"command":["/bin/sh","-c",script]}}))
         .unwrap(),
@@ -3569,8 +3622,8 @@ fn extractor_cache_sweep(root: &Path, user: &Path, budget: &str) -> Vec<Vec<Stri
         log.display()
     );
     fs::create_dir_all(root.join(".projections")).unwrap();
-    fs::write(
-        root.join(".projections/harness.json"),
+    crate::support::write(
+        root.join(".projections/harness/projection.json"),
         serde_json::to_vec(&json!({"id":"harness","renderer":"graph",
             "execution":{"environment":["PROJECTIONS_EXTRACTOR_CACHE","CARGO_TARGET_DIR"]},
             "extractor":{"command":["/bin/sh","-c",script]}}))
@@ -3708,8 +3761,8 @@ fn module_sweep(root: &Path, revisions: usize, environment: &[(&str, &Path)], gr
         log.display()
     );
     fs::create_dir_all(root.join(".projections")).unwrap();
-    fs::write(
-        root.join(".projections/go.json"),
+    crate::support::write(
+        root.join(".projections/go/projection.json"),
         serde_json::to_vec(&json!({"id":"go","renderer":"graph","execution":{"environment":grants},
             "extractor":{"command":["/bin/sh","-c",script]}}))
         .unwrap(),
@@ -3861,8 +3914,8 @@ fn outside_ci_a_failure_s_whole_error_is_a_file_the_failure_names() {
     let script = format!(
         "{assemble}; printf '{summarized}'; i=0; while [ $i -lt 60 ]; do echo \"line $i\" >&2; i=$((i+1)); done; echo \"from https://user:$m@db.example.test/x\" >&2; exit 2"
     );
-    fs::write(
-        root.path().join(".projections/import.json"),
+    crate::support::write(
+        root.path().join(".projections/import/projection.json"),
         serde_json::to_vec(&json!({"id": "import", "extractor": {"command": ["sh", "-c", script]}, "renderer": "graph"})).unwrap(),
     )
     .unwrap();
@@ -3954,8 +4007,8 @@ fn a_batch_shares_a_failure_s_envelope_and_writes_what_its_tool_said_to_the_log(
         ),
     ];
     for (id, script) in &scripts {
-        fs::write(
-            root.path().join(format!(".projections/{id}.json")),
+        crate::support::write(
+            root.path().join(format!(".projections/{id}/projection.json")),
             serde_json::to_vec(&json!({"id": id, "extractor": {"command": ["sh", "-c", script]}, "renderer": "graph"})).unwrap(),
         )
         .unwrap();
@@ -4020,10 +4073,10 @@ fn a_batch_shares_a_failure_s_envelope_and_writes_what_its_tool_said_to_the_log(
 /// The `probe` projection's renderer, `renderer` (a definition's `renderer` object), with `files` written under the
 /// repository.
 fn with_renderer(repository: &Repository, renderer: Value, files: &[(&str, &str)]) {
-    let definition = repository.path().join(".projections/probe.json");
+    let definition = repository.path().join(".projections/probe/projection.json");
     let mut value: Value = serde_json::from_slice(&fs::read(&definition).unwrap()).unwrap();
     value["renderer"] = renderer;
-    fs::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
+    crate::support::write(definition, serde_json::to_vec(&value).unwrap()).unwrap();
     for (path, contents) in files {
         let path = repository.path().join(path);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -4101,8 +4154,8 @@ fn scripted_repository(drop: &str) -> tempfile::TempDir {
     )
     .unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/api.json"),
+    crate::support::write(
+        root.path().join(".projections/api/projection.json"),
         serde_json::to_vec(&json!({"id": "api", "renderer": "api", "inputs": {"document": "openapi.yaml"},
             "extractor": {"builtin": "openapi-spec", "script": "scripts/api.star"}}))
         .unwrap(),
@@ -4176,8 +4229,8 @@ fn kubernetes_resources_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/cluster.json"),
+    crate::support::write(
+        root.path().join(".projections/cluster/projection.json"),
         serde_json::to_vec(&json!({"id": "cluster", "renderer": "architecture",
             "extractor": {"builtin": "kubernetes-resources", "script": "scripts/cluster.star"}}))
         .unwrap(),
@@ -4217,8 +4270,8 @@ fn sql_schema_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/schema.json"),
+    crate::support::write(
+        root.path().join(".projections/schema/projection.json"),
         serde_json::to_vec(&json!({"id": "schema", "renderer": "database", "inputs": {"schema": "schema.sql"},
             "extractor": {"builtin": "sql-schema", "script": "scripts/schema.star"}}))
         .unwrap(),
@@ -4258,8 +4311,8 @@ fn graphql_schema_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/graphql.json"),
+    crate::support::write(
+        root.path().join(".projections/graphql/projection.json"),
         serde_json::to_vec(&json!({"id": "graphql", "renderer": "api",
             "extractor": {"builtin": "graphql-schema", "script": "scripts/graphql.star"}}))
         .unwrap(),
@@ -4299,8 +4352,8 @@ fn terraform_modules_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/modules.json"),
+    crate::support::write(
+        root.path().join(".projections/modules/projection.json"),
         serde_json::to_vec(&json!({"id": "modules", "renderer": "infrastructure",
             "extractor": {"builtin": "terraform-modules", "script": "scripts/modules.star"}}))
         .unwrap(),
@@ -4336,8 +4389,8 @@ fn github_actions_jobs_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/ci.json"),
+    crate::support::write(
+        root.path().join(".projections/ci/projection.json"),
         serde_json::to_vec(
             &json!({"id": "ci", "renderer": "github-actions", "inputs": {"workflowPath": ".github/workflows/ci.yml"},
             "extractor": {"builtin": "github-actions-jobs", "script": "scripts/ci.star"}}),
@@ -4379,8 +4432,8 @@ fn bundler_dependencies_composed_by_a_script_runs_with_trust() {
     )
     .unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/gems.json"),
+    crate::support::write(
+        root.path().join(".projections/gems/projection.json"),
         serde_json::to_vec(&json!({"id": "gems", "renderer": "graph",
             "extractor": {"builtin": "bundler-dependencies", "script": "scripts/gems.star"}}))
         .unwrap(),

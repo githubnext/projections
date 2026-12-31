@@ -90,12 +90,10 @@ exclude = [
   # Its renderer.json is a package's source (renderer-source/v0.json, with `build`), not a built manifest, and its
   # {{name}} interpolation is replaced when the template is copied; scaffold tests parse the copy.
   "packages/cli/templates/renderer/renderer.json",
-  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's and prisma-schema's tests
-  # (sorted-indexes' and one prisma7-indexes index edited by hand into the form 8.0.0-rc.29 and later emit): Prisma's own
-  # format, which @githubnext/projections-prisma's `parseContract` and prisma-schema's contract reader read; Prisma
-  # publishes no JSON Schema for it.
+  # Prisma 8 contracts, as Prisma 8.0.0-rc.28 emitted them for @githubnext/projections-prisma's tests (sorted-indexes'
+  # and one prisma7-indexes index edited by hand into the form 8.0.0-rc.29 and later emit): Prisma's own format, which
+  # @githubnext/projections-prisma's `parseContract` reads; Prisma publishes no JSON Schema for it.
   "packages/extractors/prisma-typescript/test/fixtures/**/contract.json",
-  "packages/extractors/prisma-schema/tests/fixtures/contracts/**/contract.json",
   # effect-di helper output goldens: their test-only status/stdout envelope has no published schema, and the tests
   # verify each complete helper result byte for byte.
   "packages/extractors/typescript-support/test/fixtures/effect-output/*.json",
@@ -144,6 +142,9 @@ exclude = [
   "examples/polyglot/services.json",
   "examples/mermaid/test/fixtures/services.before.json",
   "examples/mermaid/test/fixtures/services.after.json",
+  # rails-routes' differential corpus, JSON Lines its golden tests read and write: a line per repository, its files,
+  # and a line per case, its inputs and the output the Rust built-in wrote, byte for byte. The tests are its check.
+  "packages/extractors/rails-routes/tests/fixtures/corpus/*.jsonl",
   # rails-schema's differential corpus, packed as JSON Lines in a test-only format: each line a repository and its files,
   # or a case, its inputs and the Rust reader's capture, which the Ruby library's golden test and the Rust output test
   # both read; and a snapshot that is deliberately not JSON, which the library's test reads to check the failure it
@@ -155,6 +156,8 @@ exclude = [
   # arguments those tests format each message with, in a test-only format.
   "packages/comparators/rules/messages/en.json",
   "packages/comparators/rules/tests/fixtures/messages.json",
+  "packages/extractors/sdk/messages/en.json",
+  "packages/extractors/sdk/tests/fixtures/messages.json",
 ]
 
 [schemas]
@@ -258,13 +261,6 @@ schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 # prisma-schema's extraction of the prisma7-indexes schema, which @githubnext/projections-prisma's IDs are checked against.
 [[schemas.associations]]
 file = "packages/extractors/prisma-typescript/test/fixtures/prisma7-indexes/prisma-schema.json"
-schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
-[[schemas.associations]]
-file = "packages/extractors/prisma-schema/tests/fixtures/contracts/prisma7-indexes/prisma-schema.json"
-schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
-# prisma-schema's goldens of the Prisma 8 projects whose contract.json it reads.
-[[schemas.associations]]
-file = "packages/extractors/prisma-schema/tests/fixtures/contracts/goldens/*.json"
 schema = "https://schemas.projections.githubnext.com/extraction/v0.json"
 
 [[schemas.associations]]
@@ -437,6 +433,10 @@ schema = "./packages/schemas/internal/portability.json"
 [[schemas.associations]]
 file = ".change-hues.yaml"
 schema = "./packages/schemas/internal/change-hues.json"
+
+[[schemas.associations]]
+file = ".deprecations.yaml"
+schema = "./packages/schemas/internal/deprecations.json"
 
 [[schemas.associations]]
 file = ".built-ins/*/*.yaml"

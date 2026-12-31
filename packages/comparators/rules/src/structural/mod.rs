@@ -38,7 +38,7 @@ use sha2::{Digest, Sha256};
 pub const VERIFICATION_FORMAT: &str = "projections.verification";
 
 /// Whether `path` names a structural rules file: a projection folder's
-/// `rules.yaml`, or the flat layout's `<id>.rules.yaml`, or either as `.yml`.
+/// `rules.yaml`, or a named `<name>.rules.yaml`, or either as `.yml`.
 pub fn is_rules_file(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     ["rules.yaml", "rules.yml"]

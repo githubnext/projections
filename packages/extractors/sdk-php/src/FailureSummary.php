@@ -35,18 +35,33 @@ final class FailureSummary
      */
     public static function of(\Throwable $error, Summaries $summaries): string
     {
-        [$summary, $tool] = self::unpurposed($error, $summaries);
-        if ($tool === null || $tool->purpose === null) {
-            return $summary;
-        }
-
-        return self::summarized("{$tool->purpose} failed: {$summary}");
+        return self::withWords($error, $summaries)[0];
     }
 
     /**
-     * The summary without its tool's purpose, and the failed tool it names, if any.
+     * The summary of `error` (`of`), and it as the SDKs' messages, shown in order (`FailureWords`): null with
+     * `Summaries::Messages`, whose summaries are the extractor's own, and for a summary not all in the SDK's words or
+     * cut to its bound.
      *
-     * @return array{string, ToolException|null}
+     * @return array{string, list<\stdClass>|null}
+     */
+    public static function withWords(\Throwable $error, Summaries $summaries): array
+    {
+        [$text, $tool, $parts] = self::unpurposed($error, $summaries);
+        if ($tool === null || $tool->purpose === null) {
+            return [self::summarized($text), $parts === null ? null : FailureWords::of($parts, $text)];
+        }
+        $purposed = "{$tool->purpose} failed: {$text}";
+        $words = $parts === null ? null : FailureWords::of([FailureWords::message(FailureWords::PURPOSE_FAILED, ['purpose' => $tool->purpose]), ...$parts], $purposed);
+
+        return [self::summarized("{$tool->purpose} failed: " . self::summarized($text)), $words];
+    }
+
+    /**
+     * The summary without its tool's purpose, before its bound, the failed tool it names, if any, and its parts as the
+     * SDKs' messages, each null where it has none (all of them null with `Summaries::Messages`).
+     *
+     * @return array{string, ToolException|null, list<array{id: string, args: array<string, string|int>}|null>|null}
      */
     private static function unpurposed(\Throwable $error, Summaries $summaries): array
     {
@@ -54,6 +69,7 @@ final class FailureSummary
         // A failed tool's whole message, which ends with what it wrote: no other message may share it.
         $toolMessage = $messages ? self::wholeToolMessageIn($error) : '';
         $stages = [];
+        $staged = [];
         $said = [];
         $type = null;
         $seen = [];
@@ -66,12 +82,14 @@ final class FailureSummary
                 $words = $messages ? $said : $stages;
                 $words[] = $at->summaryWords();
 
-                return [self::summarized(implode(': ', $words)), $at];
+                return [implode(': ', $words), $at, $messages ? null : [...$staged, FailureWords::ofTool($at)]];
             } elseif ($at instanceof StageFailedException) {
                 $words = StageFailedException::words($at->stage);
                 if (!in_array($words, $stages, true)) {
                     $stages[] = $words;
                     $said[] = $words;
+                    // The name quoted as the words quote it.
+                    $staged[] = FailureWords::message(FailureWords::STAGE_FAILED, ['stage' => "`{$at->stage}`"]);
                 }
             } else {
                 $type ??= self::typeOf($at);
@@ -84,12 +102,13 @@ final class FailureSummary
         if ($messages) {
             $shared = implode(': ', $said);
 
-            return [$shared === '' ? Messages::EXTRACTOR_FAILED : self::summarized($shared), null];
+            return [$shared === '' ? Messages::EXTRACTOR_FAILED : $shared, null, null];
         }
         $failed = $stages === [] ? Messages::EXTRACTOR_FAILED : array_pop($stages);
+        $last = $staged === [] ? FailureWords::message(FailureWords::EXTRACTOR_FAILED) : array_pop($staged);
         $stages[] = $type === null ? $failed : "{$failed} with {$type}";
 
-        return [self::summarized(implode(': ', $stages)), null];
+        return [implode(': ', $stages), null, [...$staged, FailureWords::withType($last, $type)]];
     }
 
     /** The class `error` is (`RuntimeException`, `App\Schema\ReadException`), as a summary may say it: a name, never text. */
@@ -197,6 +216,22 @@ final class FailureSummary
         return self::bounded(Text::wellFormed($text));
     }
 
+    /** Whether `text` is a summary its bound keeps whole. */
+    public static function fits(string $text): bool
+    {
+        return count(self::characters(Text::wellFormed($text))) <= self::MAX_SUMMARY_CHARS;
+    }
+
+    /**
+     * `text` as a list of its UTF-8 characters.
+     *
+     * @return list<string>
+     */
+    private static function characters(string $text): array
+    {
+        return preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
     /**
      * `text` when it has at most `MAX_SUMMARY_CHARS` characters, else at most that many of them followed by an
      * ellipsis. A cut inside a word keeps none of that word: a URL cut before its `@host` would keep credentials no
@@ -204,7 +239,7 @@ final class FailureSummary
      */
     private static function bounded(string $text): string
     {
-        $characters = preg_split('//u', $text, -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $characters = self::characters($text);
         if (count($characters) <= self::MAX_SUMMARY_CHARS) {
             return $text;
         }

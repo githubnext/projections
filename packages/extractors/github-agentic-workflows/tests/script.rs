@@ -235,6 +235,26 @@ def pipeline(options, inputs):
 }
 
 #[test]
+fn a_group_named_with_the_integer_mark_is_a_string_to_a_later_stage() {
+    // A stage after the graph reads each workflow's group as the string the factory was given, never as a number.
+    let (extraction, _) = scripted(
+        r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    pipeline = agentic.defaults(options).replace(agentic.GROUPS, agentic.groups(groups = {"\uE0001": ["*"]}))
+    return pipeline.after(agentic.GRAPH, stage("acme/check", check))
+
+def check(context):
+    for workflow in context.entities(kind = "workflow"):
+        if workflow["data"].get("group") != "\uE0001":
+            fail("group is %r" % workflow["data"].get("group"))
+"#,
+    );
+    extraction.unwrap();
+}
+
+#[test]
 fn a_lock_s_compiler_version_that_starts_with_the_integer_mark_is_written_as_its_header_has_it() {
     let root = tempfile::tempdir().unwrap();
     let workflows = root.path().join(".github/workflows");

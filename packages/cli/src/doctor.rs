@@ -300,12 +300,18 @@ pub fn doctor(runner: &Runner, ids: &[String]) -> Value {
     report
 }
 
+/// Built-ins whose only toolchain is one they run with trust (NuGet's `dotnet restore`): with inputs that need none (its
+/// `assetsPaths`), they read committed files and borrow nothing installed.
+const TOOLCHAIN_ONLY_WITH_TRUST: &[&str] = &["nuget-dependencies"];
+
 /// Whether any of `definitions` runs a toolchain rather than only reading files: a custom extractor does, and a
 /// built-in (given a script or not) does unless its inputs have it read files alone.
 pub(crate) fn needs_toolchains(definitions: &[Value]) -> bool {
-    definitions
-        .iter()
-        .any(|definition| extractors::builtin(definition).is_none_or(|id| !extractors::reads_files_only(id, &definition["inputs"])))
+    definitions.iter().any(|definition| match extractors::builtin(definition) {
+        None => true,
+        Some(id) if TOOLCHAIN_ONLY_WITH_TRUST.contains(&id) => extractors::runs_tools(definition),
+        Some(id) => !extractors::reads_files_only(id, &definition["inputs"]),
+    })
 }
 
 /// The environment's items: what is declared, what is prepared in the working

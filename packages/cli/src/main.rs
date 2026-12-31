@@ -23,7 +23,7 @@ Build a projection of your codebase:
   check       Verify projections end to end: extraction, comparison and renderer checks
   enforce     Enforce projections' structural rules on one revision: rules files beside their definitions
   doctor      Show what this checkout needs to run its projections, running nothing
-  migrate     Move projections in the deprecated flat layout into their own folders
+  migrate     Move projections in the flat layout, no longer read, into their own folders
 
 Look at a codebase:
   show        Show one revision (the working tree by default) through a projection
@@ -94,7 +94,7 @@ enum Commands {
     Check(Check),
     /// Enforce projections' structural rules on one revision: rules files beside their definitions
     Enforce(Enforce),
-    /// Move projections in the deprecated flat layout into their own folders
+    /// Move projections in the flat layout, no longer read, into their own folders
     Migrate(Migrate),
     /// Show what this checkout needs to run its projections, running nothing
     Doctor(Doctor),

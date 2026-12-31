@@ -20,7 +20,8 @@ pub struct ViewDefaults {
     pub parts: Value,
     pub mode: Option<String>,
     pub progress: Option<f64>,
-    pub theme: Option<String>,
+    /// The color mode it shows, `light` or `dark`.
+    pub color_mode: Option<String>,
     pub width: Option<u64>,
     pub height: Option<u64>,
     /// The revision whose definition extracts every side; the working tree's when none.
@@ -218,7 +219,7 @@ fn default_revisions(tool: &str, input: &mut Value, shown: Option<&ViewDefaults>
     }
 }
 
-/// The viewer's mode, progress, theme and size, for a screenshot of the
+/// The viewer's mode, progress, color mode and size, for a screenshot of the
 /// projection it shows.
 fn default_screenshot(input: &mut Value, view: &ViewDefaults) {
     // The view's width exactly, and its height as the most the image is, which hugs its content up to it; unless the
@@ -231,7 +232,7 @@ fn default_screenshot(input: &mut Value, view: &ViewDefaults) {
     };
     fill("mode", json!(view.mode.as_deref().filter(|mode| *mode != "swipe")));
     fill("progress", json!(view.progress));
-    fill("colorMode", json!(view.theme));
+    fill("colorMode", json!(view.color_mode));
     fill(
         "width",
         json!(view.width.filter(|_| !sized_across).map(|width| width.clamp(320, 2560))),

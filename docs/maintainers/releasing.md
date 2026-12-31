@@ -87,6 +87,10 @@ for a local preview. Review the release notes, commit everything together (for
 example, "Release 0.2.0"), and merge through the normal PR flow with the
 `no changelog` label. For a prerelease, use a tag like `0.2.0-beta.1`.
 
+The bump also lists the advisories in dependencies changed since the previous
+release, to weigh before tagging; they never fail the release (see
+[dependency advisories](dependency-advisories.md#at-a-release)).
+
 ## Checking the version
 
 ```sh

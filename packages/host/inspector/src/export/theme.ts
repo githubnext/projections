@@ -6,7 +6,7 @@ import {
   themeChoiceFamilies,
   themeChoiceModes,
   type ThemeChoice,
-  type ThemeSeedColors,
+  type ThemeSeedMode,
 } from '@githubnext/projections-host'
 
 type ColorMode = 'light' | 'dark'
@@ -15,8 +15,8 @@ type ColorMode = 'light' | 'dark'
 export interface ExportPageMode {
   /** Renderer token overrides; none for the page's own theme (`projector`). */
   tokens?: Readonly<Record<string, string>>
-  /** The font families colors from a framing page keep, since the embedding bridge carries none. */
-  families: Pick<ThemeSeedColors, 'sans' | 'mono'>
+  /** The font families a framing page's seed keeps where it gives none. */
+  families: Pick<ThemeSeedMode, 'sans' | 'mono'>
 }
 
 /** The page's theme for each color mode a theme decides, and why a theme in its URL was ignored, when one was. */

@@ -260,8 +260,8 @@ artifacts older releases wrote.
    (`class-summaries`, `model-upgrades`) and fixtures write
    `extraction.generated`. Readers still accept the old form. The CLI warns when
    an extraction uses `volatile[].generated`, naming the replacement, as it
-   warns about the flat layout (`packages/cli/src/layout.rs:185`). The pull
-   request opens the removal issue (0048).
+   warned about the flat definition layout until 0.16.0. The pull request opens
+   the removal issue (0048).
 3. **v1.** `extraction/v1` and `comparison/v1`, at or before 1.0, leave the old
    fields out entirely. v1 code reads a v0 artifact through one upgrade step at
    its edge, which moves each old-form declaration and entry to the new lists,
@@ -409,7 +409,7 @@ outside its item". Both drafts agree that only volatile and generated values
 2. Whether `vary`'s generated list and the comparison's should share one schema
    definition, as `varied` does today.
 3. Whether the CLI's deprecation warning appears on every run or once per
-   projection per run, as the flat-layout warning does.
+   projection per run, as the flat-layout warning did.
 
 ## Alternatives rejected
 

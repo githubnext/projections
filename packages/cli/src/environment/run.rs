@@ -18,7 +18,7 @@ const LOG_LIMIT: u64 = 4 * 1024 * 1024;
 /// Variables every prepare step receives (when set), besides those it names:
 /// package managers keep their global stores and configuration under the home
 /// and cache directories, and reach registries through proxies.
-const PREPARE_VARIABLES: [&str; 16] = [
+pub(crate) const PREPARE_VARIABLES: [&str; 16] = [
     "HOME",
     "USER",
     "LOGNAME",
@@ -249,6 +249,16 @@ pub fn status(environment: &Environment, keys: &BTreeMap<String, String>, record
         .collect())
 }
 
+/// The environment `step` runs with: [`PREPARE_VARIABLES`] and the names it declares, with their values from the user's
+/// environment, and the offline variables when the run is offline.
+pub fn step_variables(runner: &Runner, step: &super::Step) -> Result<BTreeMap<String, String>> {
+    let mut names: Vec<String> = PREPARE_VARIABLES.iter().map(|name| (*name).to_owned()).collect();
+    names.extend(step.environment.iter().cloned());
+    let mut variables = runner.environment(&names)?;
+    crate::network::declared::add_offline_variables(runner, &mut variables);
+    Ok(variables)
+}
+
 /// Runs the environment's prepare steps in the checkout at `root`, each only
 /// when its key changed since its last successful run there, an earlier step
 /// ran (what it wrote may undo what this one did, as a fresh install undoes a
@@ -313,10 +323,7 @@ pub fn prepare(
             step.id,
             step.directory
         );
-        let mut names: Vec<String> = PREPARE_VARIABLES.iter().map(|name| (*name).to_owned()).collect();
-        names.extend(step.environment.iter().cloned());
-        let mut variables = runner.environment(&names)?;
-        crate::network::declared::add_offline_variables(runner, &mut variables);
+        let variables = step_variables(runner, step)?;
         let log = records.log(&step.id);
         crate::cache::private_directory(&records.directory)?;
         crate::cache::private_directory(log.parent().context("log directory")?)?;

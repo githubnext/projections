@@ -111,6 +111,25 @@ fn go() -> bool {
             )
 }
 
+/// Whether Swift 6.4 or newer, which builds and runs `swift-public-api`'s program, is on PATH.
+fn swift() -> bool {
+    let Ok(output) = Command::new("swift").arg("--version").output() else {
+        return false;
+    };
+    let said = format!(
+        "{}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let Some((_, version)) = said.split_once("Swift version ") else {
+        return false;
+    };
+    let mut parts = version.split(|character: char| !character.is_ascii_digit());
+    let mut number = || parts.next().and_then(|part| part.parse::<u64>().ok());
+    let (major, minor) = projections_extractor_swift_runtime::MINIMUM_SWIFT;
+    output.status.success() && (number(), number()) >= (Some(major), Some(minor))
+}
+
 /// Whether `aspire-app-model`'s program, which the CLI's build embeds when it is published, runs here: on a .NET 10
 /// runtime on PATH.
 fn aspire_program() -> bool {
@@ -284,7 +303,6 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         ("swift-package-dependencies", json!({"root": "swift"})),
         ("xcode-modules", json!({"projects": ["xcode/Harbor.xcodeproj"]})),
         ("openrewrite-data-tables", json!({"tables": "openrewrite"})),
-        ("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})),
         ("nuget-dependencies", json!({"assetsPaths": ["nuget/nuget/project.assets.json"]})),
         ("python-dependencies", json!({"root": "python"})),
         ("bundler-dependencies", json!({"lockfile": "bundler/Gemfile.lock"})),
@@ -358,6 +376,9 @@ fn cases(root: &Path) -> Vec<(&'static str, Value)> {
         // The fixture server, a dependency-free Node script, started by its own command.
         copy(&fixtures("mcp-server").join("notes/after"), &root.join("mcp"));
         cases.push(("mcp-server", json!({"command": ["node", "server.mjs"], "directory": "mcp"})));
+    }
+    if swift() {
+        cases.push(("swift-public-api", json!({"symbolGraphPath": "swift-api", "modules": ["Ledger"]})));
     }
     if jdk() {
         assert!(support::java_programs(), "jpa-schema's program can't be built with the JDK on PATH");
@@ -456,10 +477,15 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         if !extractors::link_free(id, inputs).is_empty() {
             command["extractor"]["linkFree"] = json!(extractors::link_free(id, inputs));
         }
+        // The machine's variables the runner passes the built-in, its command is granted.
+        let machine = extractors::machine_variables(id);
+        if !machine.is_empty() {
+            command["execution"]["environment"] = json!(machine);
+        }
         for definition in [builtin, command] {
-            fs::write(
+            crate::support::write(
                 root.join(".projections")
-                    .join(format!("{}.json", definition["id"].as_str().unwrap())),
+                    .join(format!("{}/projection.json", definition["id"].as_str().unwrap())),
                 serde_json::to_vec_pretty(&definition).unwrap(),
             )
             .unwrap();
@@ -491,6 +517,7 @@ fn every_built_in_extractor_runs_identically_as_a_custom_extractor_command() {
         .filter(|id| python_toolchain() || *id != "python-public-api")
         .filter(|id| php() || !["php-public-api", "laravel-schema", "laravel-routes"].contains(id))
         .filter(|id| go() || *id != "go-orm-schema")
+        .filter(|id| swift() || *id != "swift-public-api")
         .filter(|id| java || *id != "jpa-schema")
         .filter(|id| node() || *id != "mcp-server")
         .filter(|id| aspire_program() || *id != "aspire-app-model")

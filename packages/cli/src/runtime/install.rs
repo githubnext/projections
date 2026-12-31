@@ -216,16 +216,12 @@ impl RevisionFiles for ProjectFiles<'_> {
             .collect();
         if !unread.is_empty() {
             let located: Vec<String> = unread.iter().map(|path| crate::project::path(path)).collect();
-            // One batch; when any of them can't be read, none is, and the policy assumes the most.
-            let texts = self
-                .runner
-                .read_files(self.revision, &located, 16 * 1024 * 1024)
-                .unwrap_or_default();
-            let mut texts = texts.into_iter().map(|bytes| String::from_utf8(bytes).ok());
-            let mut read = self.read.borrow_mut();
-            for path in unread {
-                read.insert(path, texts.next().flatten());
-            }
+            let texts: Vec<Option<String>> = match self.runner.read_files(self.revision, &located, 16 * 1024 * 1024) {
+                Ok(texts) => texts.into_iter().map(|bytes| String::from_utf8(bytes).ok()).collect(),
+                // One batch: when any of them can't be read, none is, and the policy assumes the most.
+                Err(_) => vec![None; unread.len()],
+            };
+            self.read.borrow_mut().extend(unread.into_iter().zip(texts));
         }
         let read = self.read.borrow();
         paths.iter().map(|path| read.get(path).cloned().flatten()).collect()

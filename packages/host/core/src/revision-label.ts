@@ -112,12 +112,22 @@ export function revisionName(facts: RevisionFacts, messages: HostMessages = host
   else return facts.name
 }
 
+/** A commit's hash abbreviated as `git rev-parse --short` gives it: 7 to 39 hexadecimal digits. */
+const abbreviatedHash = /^[0-9a-f]{7,39}$/iu
+
+/**
+ * Whether `name` names `commit` by its hash, in full or abbreviated (`57b6e79`), rather than by a ref. Shorter hex
+ * names are refs: a branch may well be called `cafe`.
+ */
+function namesCommit(name: string, commit: string): boolean {
+  const lower = name.toLowerCase()
+  return lower === commit.toLowerCase() || (abbreviatedHash.test(name) && commit.toLowerCase().startsWith(lower))
+}
+
 /** The short commit a revision label shows beside a named ref (`HEAD~30 · 57b6e797`); none for a commit named by itself. */
 function besideCommit(facts: RevisionFacts): string | undefined {
-  if (facts.kind === 'working-tree' || !facts.commit) return undefined
-  const short = facts.commit.slice(0, shortCommitLength)
-  if (facts.name === short || facts.name === facts.commit) return undefined
-  else return short
+  if (facts.kind === 'working-tree' || !facts.commit || namesCommit(facts.name, facts.commit)) return undefined
+  else return facts.commit.slice(0, shortCommitLength)
 }
 
 /**

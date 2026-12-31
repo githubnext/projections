@@ -39,6 +39,11 @@ test("a revision's facts word today's English label, byte for byte", () => {
     'HEAD~30 · 57b6e797 · 1 hour ago',
   )
   assert.equal(revisionLabelText({kind: 'commit', name: '57b6e797', commit}, undefined, now), '57b6e797')
+  // A commit named by any abbreviation of its hash is that commit, never a ref beside it; a short hex name is a ref.
+  for (const name of ['57b6e79', '57B6E7970000', commit]) {
+    assert.equal(revisionLabelText({kind: 'commit', name, commit}, undefined, now), name)
+  }
+  assert.equal(revisionLabelText({kind: 'branch', name: 'cafe', commit}, undefined, now), 'cafe · 57b6e797')
   assert.equal(
     revisionLabelText({kind: 'working-tree', name: 'working-tree', uncommitted: true}, undefined, now),
     'Working tree · uncommitted changes',

@@ -2068,6 +2068,12 @@ pub use projections_extractor_sdk::contract::MAX_WARNINGS;
 
 The most warnings one extraction reports; the rest are dropped.
 
+### `MessageArg`
+
+```rust
+pub use projections_engine::messages::Arg;
+```
+
 ### `numbers`
 
 ```rust
@@ -2698,15 +2704,20 @@ pub struct Failed { .. }
 An extractor's failure, as it reports it: a summary of what went wrong and the first error it found, located when
 it knows where. Return it with `fail`; `crate::serve` writes it as the failure report.
 
+A summary in the SDK's own words also has them as `words`, messages of the SDKs' catalog shown in order
+(`[sdk.purpose-failed, sdk.tool-exited]`), whose English, joined with `: `, is the summary; a summary in anyone
+else's words (an author's `fail`, `Summaries::Messages`) has none.
+
 | Member | Signature | Description |
 |---|---|---|
 | `envelope` | `pub fn envelope(&self) -> String` | What the failure says where others read it (a CI artifact, a pull request comment, a job summary): its summary, and its first error's location and code, never that error's message, which is a tool's own text and stays in the run's log: `The build of App.csproj failed with 2 errors. First: src/App.cs:12 CS0103`. |
 | `first` | `pub first: Option<Diagnostic>` |  |
-| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. |
+| `from_json` | `pub fn from_json(value: &Value) -> Option<Self>` | One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. Words it can't read wholly are left out, the summary saying the failure as it would without them, and so are all of them when the summary is cut to its bound, as they'd no longer say it. |
 | `json` | `pub fn json(&self) -> Value` | Its JSON, the failure report's `failure`. |
 | `of` | `pub fn of(error: &Error) -> Self` | The failure `error` reports, sharing its messages (`Summaries::Messages`): the `Failed` in its chain, else one whose summary is the chain's own messages, where a tool that failed (`crate::Failure`) says only that it failed, not what it wrote, which stays on stderr. Any other message in an error that holds one could repeat what the tool was given or wrote, so that error says only the tool's program and how it ended. A message that repeats the next's after `: ` says only its own words. The `purpose` a failed tool's runner was given leads it (`Failed::summarized`). |
 | `summarized` | `pub fn summarized(error: &Error, summaries: Summaries) -> Self` | The failure `error` reports, its summary as `summaries` says: the `Failed` in its chain whichever it is. Either way, the `purpose` a failed tool's runner was given (`crate::ToolCommand::purpose`) leads it, once: `Reading the packages failed: npm exited with exit code 1`. |
 | `summary` | `pub summary: String` |  |
+| `words` | `pub words: Vec<StructuredMessage>` | The summary as the SDKs' messages, in order, when it is in the SDK's own words; empty for any other summary. |
 
 ### `Failure`
 
@@ -2722,6 +2733,7 @@ A tool that failed, with what it wrote.
 | `said` | `pub fn said(&self) -> String` | What the tool said about its failure: the end of its stderr or, for a tool that reports errors on stdout as Maven and `dotnet restore` do, of its stdout. A tool says why it failed last, after its warnings. The credentials of its URLs are removed before it is cut, which could keep a password without the `scheme://` that marks it as one. |
 | `stderr` | `pub stderr: Vec<u8>` |  |
 | `stdout` | `pub stdout: Vec<u8>` |  |
+| `words` | `pub words: Vec<StructuredMessage>` | `message` as the SDKs' messages (`sdk.tool-exited`), when it is the SDK's own words for how the tool ended, as its runner says it; empty for any other message. |
 
 ### `FileEntry`
 
@@ -3593,6 +3605,21 @@ A private build directory, removed on drop.
 | `0` | `0: PathBuf` |  |
 | `new` | `pub fn new(base: &Path, kind: &str) -> Result<Self>` | A new directory in `base`. On Unix only its owner can enter it. |
 | `temporary` | `pub fn temporary(kind: &str) -> Result<Self>` | A new directory in the system's temporary directory, outside the examined revision: build output there never shows in the user's checkout, even when a stopped extraction can't remove it. |
+
+### `StructuredMessage`
+
+```rust
+pub struct StructuredMessage { .. }
+```
+
+One message of a failure's words: its ID in an extractor SDK's catalog (`sdk.tool-exited`) and its arguments, which
+a viewer words in its language beside the summary's English.
+
+| Member | Signature | Description |
+|---|---|---|
+| `args` | `pub args: BTreeMap<String, Arg>` |  |
+| `id` | `pub id: String` |  |
+| `json` | `pub fn json(&self) -> Value` | Its JSON, as reports carry it. |
 
 ### `Summaries`
 

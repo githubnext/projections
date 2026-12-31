@@ -32,6 +32,7 @@ mod source;
 pub mod testing;
 mod tools;
 mod values;
+mod words;
 mod written;
 mod yaml;
 
@@ -48,12 +49,15 @@ pub use paths::{
     relative_path, repository_files, repository_path, slashed, windows_reason, without_bom,
 };
 pub use process::{DEFAULT_STDOUT, Failure, MAX_STDERR, MAX_STDOUT, Output, TooMuchOutput, spawn, spawn_bounded, tool_failure};
+pub use projections_engine::messages::Arg as MessageArg;
 /// Token estimates, from the reference estimator: `estimate_tokens(text, version, family)`, the versions it ships and
 /// the newest of them. [`Context::estimate_tokens`] takes the version from the definition's `tokens`.
 pub use projections_tokens::{
     Estimate as TokenEstimate, TokensError, estimate as estimate_tokens, latest as latest_token_estimator, versions as token_estimators,
 };
-pub use report::{Diagnostic, Failed, MAX_WARNINGS, Summaries, fail, failure_report, read_failure_report, take_warnings};
+pub use report::{
+    Diagnostic, Failed, MAX_WARNINGS, StructuredMessage, Summaries, fail, failure_report, read_failure_report, take_warnings,
+};
 pub use source::{FileEntry, within};
 pub use tools::ToolCommand;
 pub use values::{

@@ -100,6 +100,7 @@ impl Fake {
                             message: format!("{} exited with exit code 1", argv[0]),
                             stdout: failed_build.clone().unwrap().into_bytes(),
                             stderr: Vec::new(),
+                            words: Vec::new(),
                         }
                         .into());
                     }
@@ -109,6 +110,7 @@ impl Fake {
                             message: format!("{} exited with exit code 1", argv[0]),
                             stdout: failed_report.clone().unwrap_or_default().into_bytes(),
                             stderr: failed_helper.clone().unwrap().into_bytes(),
+                            words: Vec::new(),
                         }
                         .into());
                     }
@@ -329,6 +331,7 @@ fn a_failure_is_told_by_its_first_error_even_past_the_end_its_message_keeps() {
             .into(),
         stdout: output.into_bytes(),
         stderr: Vec::new(),
+        words: Vec::new(),
     }
     .into();
     assert_eq!(
@@ -345,6 +348,7 @@ fn an_error_with_an_applications_own_code_is_an_error() {
                   /r/App.csproj : error ERR_CONFIG: The configuration is broken. [/r/App.csproj]\n"
             .to_vec(),
         stderr: Vec::new(),
+        words: Vec::new(),
     }
     .into();
     assert_eq!(
@@ -363,6 +367,7 @@ fn a_warning_that_says_error_is_no_error() {
             message: "dotnet exited with exit code 1".into(),
             stdout: stdout.as_bytes().to_vec(),
             stderr: Vec::new(),
+            words: Vec::new(),
         }
         .into()
     };

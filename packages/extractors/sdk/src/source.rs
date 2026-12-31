@@ -122,10 +122,12 @@ fn git_output(mut command: Command) -> Result<Vec<u8>> {
         .output()
         .context("Could not start git, which reading the revision needs")?;
     if !output.status.success() {
+        let (message, words) = crate::process::ending::said("git", output.status);
         return Err(crate::Failure {
-            message: crate::process::ending::ended("git", output.status),
+            message,
             stdout: Vec::new(),
             stderr: output.stderr,
+            words,
         }
         .into());
     }

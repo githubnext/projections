@@ -248,7 +248,7 @@ fn main() -> std::process::ExitCode {
                 );
             if removed_ci {
                 clap::Error::raw(ErrorKind::UnknownArgument, "`--ci` was removed; use `--remote` instead")
-                    .with_cmd(&mut Cli::command())
+                    .with_cmd(&Cli::command())
                     .exit();
             } else {
                 error.exit();

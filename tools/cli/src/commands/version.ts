@@ -2,8 +2,10 @@
 // version it checks them, against a release tag with --tag; with one it sets them all, assembles the changelog
 // fragments into CHANGELOG.md (changelog.d/README.md), crediting each entry's outside authors as GitHub has them
 // (changelog-credit.ts; --offline leaves the credit unresolved), then checks, its release notes' length among them. It
-// refuses a version while .deprecations.yaml has an entry due by it (deprecations.ts), changing nothing. With --at, it
-// first checks that the commit is known good (lib/last-known-good.ts) and branches release/<version> there.
+// refuses a version while .deprecations.yaml has an entry due by it (deprecations.ts), changing nothing. A bump also lists
+// the advisories in dependencies changed since the previous release for the maintainer to weigh (release-advisories.ts;
+// never a failure, and --offline skips it). With --at, it first checks that the commit is known good
+// (lib/last-known-good.ts) and branches release/<version> there.
 import {changelogFile, readFragments, type Fragment} from '../lib/changelog.ts'
 import {CreditError, creditFragments, creditHint, type CreditLookup} from '../lib/changelog-credit.ts'
 import {ghCreditLookup} from '../lib/changelog-credit-github.ts'
@@ -14,6 +16,7 @@ import {pendingRemovals} from '../lib/pending-removals.ts'
 import {deprecationsFile, overdueDeprecations} from '../lib/deprecations.ts'
 import {versionProblems} from '../lib/release-check.ts'
 import {releaseNotesReport} from '../lib/release-notes.ts'
+import {advisoryNote, listReleaseAdvisories, type AdvisoryListing, type AdvisoryLister} from '../lib/release-advisories.ts'
 import type {CommitRun} from '../lib/last-known-good.ts'
 import {prepareAt, pushSteps, unprepareAt, type PreparedAt} from './version-at.ts'
 import {feedbackRepository} from './feedback.ts'
@@ -34,6 +37,8 @@ export interface VersionOptions {
   offline?: boolean | undefined
   /** How the fold looks pull requests up: `gh`, unless a test says otherwise. */
   lookup?: CreditLookup | undefined
+  /** How the bump lists advisories since the previous release: the OSV scan, unless a test says otherwise. */
+  advisories?: AdvisoryLister | undefined
   /** With a version: prepare it at this commit, which must be known good, on a new `release/<version>` branch. */
   at?: string | undefined
   /** How `--at` reads a commit's CI runs: `gh`, unless a test says otherwise. */
@@ -68,6 +73,8 @@ export interface VersionReport {
   at?: PreparedAt
   /** With a version: how many changelog fragments became its notes in CHANGELOG.md. */
   notes?: number
+  /** With a version, online: advisories in dependencies changed since the previous release, to weigh, never a failure. */
+  advisories?: AdvisoryListing
   problems: VersionProblem[]
   next: string[]
 }
@@ -147,6 +154,9 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   // The bump is the last step before tagging, so the place to find notes too long for a GitHub release.
   const notesProblems = options.set === undefined ? [] : releaseNotesReport(root, options.set).problems
   problems.push(...notesProblems.map(({file = changelogFile, line, message}) => ({file, ...(line === undefined ? {} : {line}), message})))
+  const advisories =
+    options.set === undefined || options.offline ? undefined : (options.advisories ?? listReleaseAdvisories)(root, options.set)
+  const note = advisoryNote(advisories)
   const steps = versionNext({
     set: options.set,
     tag: options.tag,
@@ -158,6 +168,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
   })
   // A prepared release goes up as the version pull request from its branch.
   const next = at !== undefined && steps.some(step => step.startsWith('git commit')) ? [...steps, ...pushSteps(at)] : steps
+  if (note !== undefined) next.unshift(note)
   return {
     status: problems.length ? 'fail' : 'pass',
     version: version ?? 'none',
@@ -169,6 +180,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
     ...(changed === undefined ? {} : {changed}),
     ...(at === undefined ? {} : {at: {commit: at.commit, branch: at.branch, runs: at.runs}}),
     ...(options.set === undefined ? {} : {notes: Math.max(notes.length - 1, 0)}),
+    ...(advisories === undefined ? {} : {advisories}),
     problems,
     next,
   }

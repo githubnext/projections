@@ -6,6 +6,19 @@ import {versionReport} from './commands/version.ts'
 import {guard, next, settle} from './outcome.ts'
 
 const problem = z.object({file: z.string().optional(), line: z.number().optional(), message: z.string()})
+const advisories = z
+  .object({
+    since: z.string().describe("The previous release's tag"),
+    findings: z.array(
+      z.object({id: z.string(), ecosystem: z.string(), name: z.string(), version: z.string(), allowed: z.boolean(), summary: z.string()}),
+    ),
+    due: z.array(z.object({ids: z.array(z.string()), revisit: z.string(), reason: z.string(), exit: z.string()})),
+    error: z.string().optional(),
+  })
+  .optional()
+  .describe(
+    'With a version: advisories in dependencies changed since the previous release, and allowances due to revisit, for the maintainer to weigh; they never fail the bump',
+  )
 
 export function releaseCommands(root: string) {
   const version = Cli.command({
@@ -16,7 +29,8 @@ export function releaseCommands(root: string) {
       "Setting a version folds the changelog fragments, looking up each entry's credit on GitHub with gh (its pull request's author and co-authors outside the team in changelog.d/credit.json); " +
       "--offline skips that and marks the credit unresolved, which the changelog gate won't let merge. " +
       '--at prepares the release at a known good commit (docs/maintainers/last-known-good.md), such as origin/last-known-good: it refuses one without a green full run of its own, or with any failed run, then branches release/<version> there. ' +
-      'Setting a version, and checking one, fails while .deprecations.yaml has an entry due by it. See docs/maintainers/releasing.md.',
+      'Setting a version, and checking one, fails while .deprecations.yaml has an entry due by it. ' +
+      'Setting one also lists the advisories OSV knows in dependencies changed since the previous release tag, and the allowances due to revisit, as warnings (decision 0123; --offline skips it). See docs/maintainers/releasing.md.',
     args: z.object({set: z.string().optional().describe('Set every shipped manifest to this version, such as 0.2.0, then check')}),
     options: z.object({
       tag: z.string().optional().describe('Also fail unless this release tag, such as v0.1.0, names the release version'),
@@ -46,6 +60,7 @@ export function releaseCommands(root: string) {
         .object({commit: z.string(), branch: z.string(), runs: z.array(z.number()).describe('Its full runs that passed')})
         .optional()
         .describe('With --at: the commit the release was prepared at, and the branch it is on'),
+      advisories,
       problems: z.array(problem),
       next,
     }),

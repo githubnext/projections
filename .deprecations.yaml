@@ -12,30 +12,6 @@
 #
 # Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json (decision 0093).
 deprecations:
-  - id: flat-definition-layout
-    kind: layout
-    what: The flat definition layout, `.github/projections/<id>.json` with `<id>.rules.yaml`, `<id>.rules.test.yaml` and `<id>.comparator.yaml` beside it.
-    replacement: A folder per projection, `.github/projections/<id>/projection.json` (`projections migrate` moves a flat definition into one).
-    deprecated: 0.5.0
-    remove: 0.16.0
-    issue: 1563
-    note: Decide whether `projections migrate` stays after the reader goes, and make a flat file left behind an invalid definition that names it rather than ignoring it.
-    locations:
-      - {path: packages/cli/src/layout.rs, contains: Layout::Flat}
-      - {path: packages/cli/src/runtime/definitions.rs, contains: deprecated flat}
-      - {path: docs/contracts/definitions.md, contains: flat layout}
-
-  - id: rust-sdk-positional-tool-runners
-    kind: api
-    what: The Rust extractor SDK's positional tool runners, `tools::execute`, `tools::execute_reporting` and `Context::run`.
-    replacement: The `ToolCommand` builder, `cx.tool(program)…`, ending in `.run()` or `.run_reporting()`.
-    deprecated: 0.11.0
-    remove: 0.16.0
-    issue: 1562
-    decision: '0048'
-    locations:
-      - {path: packages/extractors/sdk/src/tools.rs, contains: 'pub fn execute_reporting('}
-
   - id: ci-flag
     kind: flag
     what: The `--ci` flag and the user configuration's `"ci"` key.
@@ -49,34 +25,6 @@ deprecations:
       - {path: packages/cli/src/network.rs, contains: ci_deprecated}
       - {path: packages/cli/src/commands/mod.rs, contains: ci_deprecated}
       - {path: packages/cli/src/network/remote.rs, contains: ci_deprecated}
-
-  - id: theme-for-color-mode
-    kind: flag
-    what: "`--theme light|dark|light,dark` on `show`, `compare` and `view screenshot`, and `/api/sweep/thumbnail`'s `theme=`."
-    replacement: '`--color-mode` and `color-mode=`; `--theme` then names a theme only.'
-    deprecated: 0.15.0
-    remove: 0.17.0
-    issue: 1935
-    decision: '0079'
-    note: Pull request 2089 removes it; it deletes this entry. The `theme` field of `projections.screenshot` JSON is a schema field, kept until that schema's next major (decision 0012).
-    locations:
-      - {path: packages/cli/src/commands/image/color_mode.rs, contains: deprecated}
-      - {path: packages/cli/src/service/sweeps.rs, contains: '"theme"'}
-      - {path: docs/runner/images.md, contains: '--theme light|dark'}
-
-  - id: embedding-theme-tokens
-    kind: protocol
-    what: The embedding bridge `theme` message's `tokens`, its colors by GitHub design token names.
-    replacement: "`colors`, keyed as a theme seed's mode is (`background`, `text`, `muted`, `border`, `accent`, `focus`)."
-    deprecated: 0.15.0
-    remove: 0.17.0
-    issue: 1956
-    decision: '0079'
-    note: Pull request 2089 removes it; it deletes this entry.
-    locations:
-      - {path: packages/host/core/src/embedding/protocol.ts, contains: 'tokens?'}
-      - {path: packages/host/core/src/embedding/parse.ts, contains: tokens}
-      - {path: docs/contracts/embedding-bridge.md, contains: tokens}
 
   - id: kit-fold-label-locale
     kind: api
@@ -103,24 +51,14 @@ deprecations:
       - {path: packages/renderers/kit/src/react/messages.ts, contains: exportedUseKitMessage}
       - {path: packages/renderers/kit/src/react.ts, contains: useKitMessage}
 
-  - id: host-shadcn-palette
-    kind: api
-    what: The host's `shadcnPalette`, `projectorPalette` under its former name.
-    replacement: '`projectorPalette`.'
-    deprecated: 0.1.0
-    remove: 0.17.0
-    note: Deprecated before the repository's history starts, with no tracking issue yet. The host workspace is private, so nothing outside this repository imports it.
-    locations:
-      - {path: packages/host/core/src/ui/lib/tokens.ts, contains: shadcnPalette}
-      - {path: packages/host/core/src/ui/components/index.ts, contains: shadcnPalette}
-
   - id: host-nothing-hidden-title
     kind: api
     what: The host's `nothingHiddenTitle`, the scope switch's English title when it has nothing to switch.
     replacement: "`scopeChoice`'s `noteTitle`, the `scope.nothing-hidden-title` message with the number of changes, in the host's words (`nothingHiddenNote`)."
     deprecated: 0.16.0
     remove: 0.17.0
-    note: Deprecated in pull request 2129, which opened no tracking issue. The host workspace is private, so nothing outside this repository imports it.
+    issue: 2139
+    note: Deprecated in pull request 2129. The host workspace is private, so nothing outside this repository imports it.
     locations:
       - {path: packages/host/core/src/scope.ts, contains: nothingHiddenTitle}
       - {path: packages/host/core/src/index.ts, contains: nothingHiddenTitle}
@@ -150,3 +88,46 @@ deprecations:
     locations:
       - packages/extractors/prisma-schema
       - .built-ins/extractors/prisma-schema.yaml
+
+  - id: renderer-uk-names
+    kind: api
+    what: >-
+      The renderer kit's and SDK's UK-spelled names: `NeighbourGroup`, `isNeighbourGroup`, `neighbourGroupMinimum`,
+      `neighbourGroupPrefix`, `MassFoldOptions.byNeighbours` (and `useMassFolds`' option), `LabelledEdge`,
+      `LabelledItem`, `gapCentre`, `align: 'centre'` in `contentStart` and `focusStart`, the `centre` field of
+      `PlacedEdgeLabel`, `RolledGlyph` and `changeArrowGlyph`, `StageZoomOptions.opening.centred` and the
+      `pk-pixel-centred` class.
+    replacement: >-
+      The US-spelled names: `NeighborGroup`, `isNeighborGroup`, `neighborGroupMinimum`, `neighborGroupPrefix`,
+      `byNeighbors`, `LabeledEdge`, `LabeledItem`, `gapCenter`, `align: 'center'`, `center`, `opening.centered` and
+      `pk-pixel-centered`.
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/kit/src/scope-neighborhood.ts, contains: neighbourGroupMinimum}
+      - {path: packages/renderers/kit/src/scope-neighborhood.ts, contains: isNeighbourGroup}
+      - {path: packages/renderers/kit/src/index.ts, contains: NeighbourGroup}
+      - {path: packages/renderers/kit/src/mass-fold/model.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/react/mass-folds.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/mass-fold.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/graph-canvas/edge-labels.ts, contains: LabelledEdge}
+      - {path: packages/renderers/sdk/src/presentation/label-runs.ts, contains: LabelledItem}
+      - {path: packages/renderers/kit/src/edge-arrows/gaps.ts, contains: gapCentre}
+      - {path: packages/renderers/kit/src/content-start.ts, contains: "'centre'"}
+      - {path: packages/renderers/kit/src/graph-canvas/edge-label-placement.ts, contains: 'centre:'}
+      - {path: packages/renderers/kit/src/version-roll.ts, contains: withEarlierCentre}
+      - {path: packages/renderers/kit/src/change-arrow.ts, contains: 'centre:'}
+      - {path: packages/renderers/kit/src/zoom.ts, contains: centred}
+      - {path: packages/renderers/kit/styles/status.css, contains: pk-pixel-centred}
+      - {path: packages/renderers/kit/styles/diff.css, contains: pk-pixel-centred}
+
+  - id: changelog-behaviour-changes-key
+    kind: setting
+    what: "A changelog fragment's `section: behaviour-changes`, the behavior changes section's key under its earlier spelling."
+    replacement: '`section: behavior-changes`.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. `tools changelog` reads it silently until then, so open pull requests' fragments keep passing; removing it makes the old key a problem that names the new one.
+    locations:
+      - {path: tools/cli/src/lib/changelog.ts, contains: earlierKeys}

@@ -12,13 +12,21 @@ module GitHubNext
 
       # The failure report `error` ends the extractor with, `warnings` (`Diagnostic`s) beside it: the failure the
       # extractor said (`ExtractorFailedError`, the error or one of its causes, as a stage's failure wraps it), else a
-      # summary in the SDK's words as `summaries` says (`:sdk` or `:messages`). Every string in it is well formed.
+      # summary in the SDK's words as `summaries` says (`:sdk` or `:messages`), with them as the SDKs' messages
+      # (`words`) when it is all in the SDK's own. Every string in it is well formed.
       def failure(error, warnings = [], summaries = :sdk)
         said = said(error)
-        failure = said ? said.as_json : {"summary" => FailureSummary.of(error, summaries)}
+        failure = said ? said.as_json : summarized(error, summaries)
         report = {"protocolVersion" => PROTOCOL_VERSION, "failure" => failure}
         report["warnings"] = warnings.map(&:as_json) unless warnings.empty?
         well_formed(report)
+      end
+
+      # The failure `error` ends the extractor with, in the SDK's words as `summaries` says: its summary, and its words
+      # when it has them.
+      def summarized(error, summaries)
+        summary, words = FailureSummary.with_words(error, summaries)
+        words ? {"summary" => summary, "words" => words} : {"summary" => summary}
       end
 
       # The failure the extractor said: `error`, or the first of its causes, that is an `ExtractorFailedError`.

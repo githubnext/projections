@@ -8,7 +8,7 @@ import type {FolderModel} from '../folder-model.js'
 import type {Recent, ViewingHost} from './types.js'
 import {noop} from '../noop.ts'
 
-const themeOf = (): 'light' | 'dark' => {
+const colorModeOf = (): 'light' | 'dark' => {
   const kind = vscode.window.activeColorTheme.kind
   return kind === vscode.ColorThemeKind.Dark || kind === vscode.ColorThemeKind.HighContrast ? 'dark' : 'light'
 }
@@ -152,11 +152,11 @@ export class RecentCommits {
     )
   }
 
-  /** Each recent commit's thumbnail of the first projection it changes, in VS Code's colour mode, one at a time. */
+  /** Each recent commit's thumbnail of the first projection it changes, in VS Code's color mode, one at a time. */
   async renderThumbnails(model: FolderModel, recent: Recent) {
-    const theme = themeOf()
-    if (recent.theme !== theme) recent.thumbnails.clear()
-    recent.theme = theme
+    const colorMode = colorModeOf()
+    if (recent.colorMode !== colorMode) recent.thumbnails.clear()
+    recent.colorMode = colorMode
     const id = recent.sweep?.id
     for (const change of this.recentState(model).changes) {
       if (recent.thumbnails.has(change.key)) continue
@@ -164,7 +164,7 @@ export class RecentCommits {
         projection: change.projections[0]!.id,
         before: change.before,
         after: change.after,
-        'color-mode': theme,
+        'color-mode': colorMode,
       })
       const response = await this.host
         .request(model.folder, {
@@ -172,7 +172,7 @@ export class RecentCommits {
           path: `/api/sweep/thumbnail?${query}`,
         })
         .catch(() => undefined)
-      if (recent.sweep?.id !== id || recent.theme !== theme) return
+      if (recent.sweep?.id !== id || recent.colorMode !== colorMode) return
       const base64 = (response?.body as {base64?: unknown} | null)?.base64
       recent.thumbnails.set(
         change.key,

@@ -8,6 +8,8 @@ pub use inputs::{Problems, check_inputs};
 pub use named::{builtin, scripted_definition};
 pub use projections_extractor_sdk::{Program, Trust};
 pub use projections_extractor_starlark::Script;
+/// The Swift built-ins' build directories in the per-user cache, which `projections cache prune` trims.
+pub use projections_extractor_swift_runtime::{Pruned as SwiftBuildsPruned, prune as prune_swift_builds};
 
 mod inputs;
 mod named;
@@ -380,15 +382,34 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
+/// The revision a run reads, for a policy that depends on what it holds.
+pub trait RevisionFiles {
+    /// Its files under the project, relative to it.
+    fn files(&self) -> Vec<String>;
+    /// The text of each of `paths`, relative to the project, in order; `None` for one that can't be read.
+    fn read(&self, paths: &[String]) -> Vec<Option<String>>;
+}
+
 /// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node packages, so a revision whose
 /// JavaScript lockfile differs needs its own install: the built-ins whose Node helper loads the checkout's installed
 /// packages (`LOADS_INSTALLED_PACKAGES`), which it refuses without `--trust`, and `prisma-schema`, which reads a Prisma
 /// 5–7 schema with the schema engine of the project's installed `prisma`. `prisma-schema` isn't among the former: it
 /// loads only that engine, WebAssembly in V8's sandbox with no imports beyond building errors, never the repository's
-/// JavaScript, so it needs no `--trust`. It reads a snapshot in Rust, with no packages.
-pub fn reads_node_packages(id: &str, inputs: &Value) -> bool {
+/// JavaScript, so it needs no `--trust`. It reads a snapshot in Rust, and Prisma 8 schemas from their committed
+/// contract, with no packages; `revision` says which schemas it reads, and without it any may need them.
+pub fn reads_node_packages(id: &str, inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
     projections_extractor_typescript_support::LOADS_INSTALLED_PACKAGES.contains(&id)
-        || (id == projections_extractor_prisma_schema::ID && projections_extractor_prisma_schema::reads_with_node(inputs))
+        || (id == projections_extractor_prisma_schema::ID && loads_installed_prisma(inputs, revision))
+}
+
+/// Whether `prisma-schema`, with `inputs`, may load the project's installed Prisma on `revision` (on any, without it).
+fn loads_installed_prisma(inputs: &Value, revision: Option<&dyn RevisionFiles>) -> bool {
+    match revision {
+        Some(revision) => {
+            projections_extractor_prisma_schema::loads_installed_prisma(inputs, &revision.files(), &|paths| revision.read(paths))
+        }
+        None => projections_extractor_prisma_schema::reads_with_node(inputs),
+    }
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -444,11 +465,11 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
 ];
 
-/// Whose installed packages a run of the built-in extractor `id` with `inputs` may read: [`PACKAGES`]'s entry, none for
-/// one that reads only files (`prisma-schema` with a snapshot, which it reads in Rust, among them), and any for an ID no
-/// built-in has.
-pub fn packages(id: &str, inputs: &Value) -> Packages {
-    if id == projections_extractor_prisma_schema::ID && !projections_extractor_prisma_schema::reads_with_node(inputs) {
+/// Whose installed packages a run of the built-in extractor `id` with `inputs` on `revision` may read: [`PACKAGES`]'s
+/// entry, none for one that reads only files (`prisma-schema` with a snapshot, or on a revision whose schemas are all
+/// Prisma 8, among them), and any for an ID no built-in has.
+pub fn packages(id: &str, inputs: &Value, revision: Option<&dyn RevisionFiles>) -> Packages {
+    if id == projections_extractor_prisma_schema::ID && !loads_installed_prisma(inputs, revision) {
         return Packages::Of(&[]);
     }
     match PACKAGES.iter().find(|(listed, _)| *listed == id) {
@@ -456,6 +477,20 @@ pub fn packages(id: &str, inputs: &Value) -> Packages {
         None if find(id).is_some() => Packages::Of(&[]),
         None => Packages::Any,
     }
+}
+
+/// The built-ins that build their program with a runtime on the machine, and the variables that say where that
+/// runtime's own parts are, which the runner passes to them from its own environment without a grant: Swift's Windows
+/// installer sets `SDKROOT`, without which the machine's Swift can't find its SDK.
+const MACHINE_VARIABLES: &[(&str, &[&str])] = &[("swift-public-api", &[projections_extractor_swift_runtime::SDK_ROOT])];
+
+/// The variables of the machine's runtime the built-in extractor `id` receives from the runner's environment
+/// ([`MACHINE_VARIABLES`]' entry); none for any other.
+pub fn machine_variables(id: &str) -> &'static [&'static str] {
+    MACHINE_VARIABLES
+        .iter()
+        .find(|(listed, _)| *listed == id)
+        .map_or(&[], |(_, names)| names)
 }
 
 /// The determinism class of the built-in extractor `id` given `inputs`, if it

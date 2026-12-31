@@ -93,6 +93,10 @@ for a local preview. Review the release notes and commit everything together
 [Cutting a release](#cutting-a-release) says what happens next. For a
 prerelease, use a version like `0.2.0-beta.1`.
 
+The bump also lists the advisories in dependencies changed since the previous
+release, to weigh before tagging; they never fail the release (see
+[dependency advisories](dependency-advisories.md#at-a-release)).
+
 ## Checking the version
 
 ```sh

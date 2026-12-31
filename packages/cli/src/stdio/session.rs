@@ -7,16 +7,16 @@ use std::{
     sync::{Arc, Mutex},
 };
 
-use serde_json::Value;
+use serde_json::{Value, json};
 use tokio::{sync::mpsc, task::AbortHandle};
 
 use super::{
-    INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, MAX_INFLIGHT, MAX_LINE_BYTES, METHOD_NOT_FOUND, PARSE_ERROR, REQUEST_CANCELLED,
-    SERVER_BUSY,
+    EARLIER_PROTOCOL, INTERNAL_ERROR, INVALID_PARAMS, INVALID_REQUEST, MAX_INFLIGHT, MAX_LINE_BYTES, METHOD_NOT_FOUND, PARSE_ERROR,
+    REQUEST_CANCELLED, SERVER_BUSY,
     backend::{Backend, encode, request_params, tool_params},
     error,
     frame::Frame,
-    reply,
+    in_protocol, reply, spoken,
 };
 
 /// Requests being answered, by their ID's JSON text.
@@ -82,6 +82,7 @@ pub(super) async fn session<B: Backend>(
 ) -> End {
     let inflight: Inflight = Arc::default();
     let mut shut_down = false;
+    let mut protocol = EARLIER_PROTOCOL;
     tokio::pin!(stop);
     let end = loop {
         let frame = tokio::select! {
@@ -119,7 +120,7 @@ pub(super) async fn session<B: Backend>(
                     let cancelled = inflight.lock().unwrap_or_else(|error| error.into_inner()).remove(&key);
                     if let Some(task) = cancelled {
                         task.abort();
-                        let _ = output.send(error(&params["id"], REQUEST_CANCELLED, "Request cancelled")).await;
+                        let _ = output.send(error(&params["id"], REQUEST_CANCELLED, "Request canceled")).await;
                     }
                 }
                 _ => {}
@@ -128,7 +129,10 @@ pub(super) async fn session<B: Backend>(
         };
         match method {
             "initialize" => {
-                let _ = output.send(reply(&id, backend.initialize())).await;
+                protocol = spoken(&params);
+                let mut answer = backend.initialize();
+                answer["protocol"] = json!(protocol);
+                let _ = output.send(reply(&id, answer)).await;
             }
             "shutdown" => {
                 shut_down = true;
@@ -152,7 +156,10 @@ pub(super) async fn session<B: Backend>(
                 let backend = backend.clone();
                 let work = async move {
                     match backend.request(method, path, body).await {
-                        Ok(response) => encode(response).await.map_err(|message| (INTERNAL_ERROR, message)),
+                        Ok(response) => encode(response)
+                            .await
+                            .map(|value| in_protocol(protocol, value))
+                            .map_err(|message| (INTERNAL_ERROR, message)),
                         Err(failure) => Err((INTERNAL_ERROR, format!("{failure:#}"))),
                     }
                 };
@@ -189,6 +196,7 @@ pub(super) async fn session<B: Backend>(
                     backend
                         .call_tool(name, arguments)
                         .await
+                        .map(|value| in_protocol(protocol, value))
                         .map_err(|message| (INVALID_PARAMS, message))
                 };
                 if let Some((code, message)) = spawn_tracked(&inflight, &output, &id, work) {

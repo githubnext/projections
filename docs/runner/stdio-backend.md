@@ -47,11 +47,11 @@ redirected to standard error once the protocol starts so nothing else can write
 to it—while diagnostics go to standard error. Up to 64 requests can run
 concurrently and replies may arrive out of order, so match responses by `id`.
 
-- `initialize` returns
-  `{"protocol": 1, "version", "repository", "trusted", "explore", "mode"}`: the
-  CLI version, the repository's absolute path, whether `--trust` is active,
-  whether this is an explore session, and `mode` (`repository`, `document`, or
-  `fixtures`).
+- `initialize` takes `{"protocol": 2}`, returning
+  `{"protocol", "version", "repository", "trusted", "explore", "mode"}`: its
+  protocol (1, with a canceled status `cancelled`, to a host naming none, until
+  0.17.0), the CLI version, repository path, whether `--trust` is on, an explore
+  session, and `mode` (`repository`, `document`, or `fixtures`).
 - `request` takes `{"method": "GET"|"POST", "path", "body"?}` and returns
   `{"status", "contentType", "headers"?, "body"}` with the service's HTTP status
   and `headers` (`content-security-policy` and `x-content-type-options`, which
@@ -303,7 +303,7 @@ service tests validate these responses against it
   time (`409`), and `--trust` is required (`403`).
 - `GET /api/prepare/:id` and `POST /api/prepare/:id/cancel` inspect or cancel a
   prepare run:
-  `{"id", "status": "running"|"succeeded"|"failed"|"cancelled", "events": [{"step", "event": "start"|"skip"|"succeeded"|"failed", ...}], "report"?, "error"?, "log"?}`,
+  `{"id", "status": "running"|"succeeded"|"failed"|"canceled", "events": [{"step", "event": "start"|"skip"|"succeeded"|"failed", ...}], "report"?, "error"?, "log"?}`,
   where `log` holds the tail of the latest step's log. Cancelling kills the
   active step's entire process tree. The last four runs are retained.
 - `POST /api/jobs` starts either a single extraction

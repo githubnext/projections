@@ -356,7 +356,7 @@ fn failed_process_retains_bounded_raw_output_and_deadline_cleans_descendants() {
             .run_argv(&["/bin/sh".into()], root.path(), None, 1000, &env)
             .unwrap_err()
             .to_string()
-            .contains("cancelled")
+            .contains("canceled")
     );
 }
 
@@ -935,7 +935,7 @@ fn a_pull_request_too_large_for_its_cache_is_reported_as_such() {
     assert_eq!(error["code"], "ERROR", "{error}");
     let message = error["message"].as_str().unwrap();
     assert!(
-        message.contains("pull request #11") && message.contains("256 MiB") && !message.contains("cancelled"),
+        message.contains("pull request #11") && message.contains("256 MiB") && !message.contains("canceled"),
         "{message}"
     );
     assert!(error.get("stderr").is_none(), "{error}");
@@ -1003,7 +1003,7 @@ fn sigterm_cancels_the_native_cli_and_reaps_its_collector() {
     }
     assert!(!remaining, "Collector survived native CLI SIGTERM");
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("cancelled"), "{stderr}");
+    assert!(stderr.contains("canceled"), "{stderr}");
     // The CLI stopped the extractor; the extractor didn't fail.
     assert!(
         stderr.contains("A shutdown request") && !stderr.contains("The extractor failed"),

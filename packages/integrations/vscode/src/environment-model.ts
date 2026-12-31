@@ -8,7 +8,8 @@ import {msPerSecond, preparePollMs, statusAccepted, statusOk} from './constants.
 /** What `POST /api/prepare` and `GET /api/prepare/:id` return. */
 export interface PrepareRun {
   id: string
-  status: 'running' | 'succeeded' | 'failed' | 'cancelled'
+  /** `cancelled` from a CLI before 0.16 (deprecations: runner-cancelled-status). */
+  status: 'running' | 'succeeded' | 'failed' | 'canceled' | 'cancelled'
   revision?: string | null
   events: PrepareEvent[]
   error?: string

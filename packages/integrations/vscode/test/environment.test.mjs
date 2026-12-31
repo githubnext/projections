@@ -50,13 +50,13 @@ test("a refused preparation fails with the backend's reason, and aborting cancel
       return {
         status: 200,
         contentType: 'application/json',
-        body: {id: 'r2', status: requests.some(r => r.path.endsWith('/cancel')) ? 'cancelled' : 'running', events: []},
+        body: {id: 'r2', status: requests.some(r => r.path.endsWith('/cancel')) ? 'canceled' : 'running', events: []},
         size: 1,
       }
     },
   }
   const run = await prepareEnvironment(slow, {}, noop, abort.signal, 1)
-  assert.equal(run.status, 'cancelled')
+  assert.equal(run.status, 'canceled')
   assert.ok(requests.some(request => request.method === 'POST' && request.path === '/api/prepare/r2/cancel'))
 })
 

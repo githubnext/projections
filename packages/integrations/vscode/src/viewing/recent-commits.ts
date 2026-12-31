@@ -1,4 +1,5 @@
 import {decodeRunnerResponse, type Sweep} from '@githubnext/projections-schemas/runner'
+import {isCanceled} from '../canceled.ts'
 import * as vscode from 'vscode'
 import {recentCommitsChecked, recentPollMs, recentProjectionsLimit, refusalExcerptLength, statusAccepted, statusOk} from '../constants.ts'
 import {recentChanges} from '../choices/recent.js'
@@ -16,11 +17,12 @@ const themeOf = (): 'light' | 'dark' => {
 /** A run this extension hasn't heard of from the backend yet: none, or one it is starting. */
 const idle = (status: Sweep['status']): Sweep => ({id: '', status, error: null, changes: [], projections: [], cells: []})
 
-/** A run over the recent commits' state: none yet, running, failed or cancelled, else done. */
+/** A run over the recent commits' state: none yet, running, failed or canceled, else done. */
 function runStatus(sweep: Sweep | undefined): RecentState['status'] {
   if (!sweep) return 'none'
   if (sweep.status === 'running') return 'running'
-  return sweep.status === 'failed' || sweep.status === 'cancelled' ? sweep.status : 'done'
+  if (isCanceled(sweep.status)) return 'canceled'
+  return sweep.status === 'failed' ? 'failed' : 'done'
 }
 
 /** Each folder's run over the recent commits (`/api/sweep`), the thumbnails of what they change and those hidden. */
@@ -98,7 +100,7 @@ export class RecentCommits {
       this.changed()
       throw error
     }
-    if (recent.sweep.id === id && recent.sweep.status === 'running') recent.sweep = {...recent.sweep, status: 'cancelled'}
+    if (recent.sweep.id === id && recent.sweep.status === 'running') recent.sweep = {...recent.sweep, status: 'canceled'}
     this.changed()
     await this.renderThumbnails(model, recent)
   }

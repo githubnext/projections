@@ -138,10 +138,16 @@ pub fn relevance(inputs: &Value) -> Vec<String> {
 /// The programs this extractor runs with `inputs`, which `projections doctor` and `explore` check are installed: the
 /// Node.js the built-in runs on. A pre-exported snapshot is read without it.
 pub fn programs(inputs: &Value) -> Vec<Program> {
-    if inputs.get("snapshot").is_some() {
+    if !reads_with_node(inputs) {
         return vec![];
     }
     vec![Program::fixed("node", projections_extractor_typescript_support::INSTALL_NODE)]
+}
+
+/// Whether it reads the revision with Node, and so the project's installed Prisma, with `inputs`: anything but a
+/// snapshot, which it reads in Rust.
+pub fn reads_with_node(inputs: &Value) -> bool {
+    inputs.get("snapshot").is_none()
 }
 
 /// Whether Prisma treats a schema source as Prisma 8: its first line is `// use prisma-8`, or the legacy

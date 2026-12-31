@@ -3,7 +3,7 @@
 // extension conformance test (docs/design/built-ins-from-public-parts.md): a team's convention composed on top of the
 // default build, through the library, keeps every item the built-in draws.
 import assert from 'node:assert/strict'
-import {mkdir, mkdtemp, readFile, rm, writeFile} from 'node:fs/promises'
+import {copyFile, mkdir, mkdtemp, readFile, rm, symlink, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -141,6 +141,54 @@ test("the runner's request is read within its scope: a schema outside it isn't r
     assert.deepEqual(
       built.entities.filter(entity => entity.kind === 'table').map(entity => entity.label),
       ['Inside'],
+    )
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
+test("the runner's request is read through the SDK's reader: a schema behind a linked folder isn't read", async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-builtin-'))
+  const outside = await mkdtemp(path.join(tmpdir(), 'prisma-outside-'))
+  try {
+    await writeFile(path.join(outside, 'schema.prisma'), 'model Outside {\n  id Int @id\n}\n')
+    try {
+      await symlink(outside, path.join(root, 'prisma'), 'dir')
+    } catch {
+      t.skip('this file system makes no folder links')
+      return
+    }
+    // The runner lists the revision's files; a listing that names the linked schema is still read only through no link.
+    const listing = path.join(outside, 'files.json')
+    await writeFile(listing, JSON.stringify(['prisma/schema.prisma']))
+    const request = fixtureRequest(root, {inputs: {schema: 'prisma/schema.prisma'}}).toJSON()
+    await assert.rejects(
+      collectPrismaRequest({...request, repository: {...request.repository, files: {file: listing}}}, checkout),
+      /may not traverse symlinks/u,
+    )
+  } finally {
+    await rm(root, {recursive: true, force: true})
+    await rm(outside, {recursive: true, force: true})
+  }
+})
+
+test("a workspace's own Prisma, installed beside its schema, reads it from the repository's root", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-builtin-'))
+  try {
+    const installed = path.join(path.dirname(fileURLToPath(import.meta.resolve('prisma/package.json'))))
+    for (const file of ['package.json', 'build/prisma_schema_build_bg.wasm']) {
+      await mkdir(path.dirname(path.join(root, 'apps/api/node_modules/prisma', file)), {recursive: true})
+      await copyFile(path.join(installed, file), path.join(root, 'apps/api/node_modules/prisma', file))
+    }
+    await mkdir(path.join(root, 'apps/api/prisma'), {recursive: true})
+    await writeFile(path.join(root, 'apps/api/prisma/schema.prisma'), 'model Account {\n  id Int @id\n}\n')
+    const built = await collectPrisma({
+      ...run(root, ['apps/api/prisma/schema.prisma'], {schema: 'apps/api/prisma/schema.prisma'}),
+      checkout: root,
+    })
+    assert.deepEqual(
+      built.entities.filter(entity => entity.kind === 'table').map(entity => entity.label),
+      ['Account'],
     )
   } finally {
     await rm(root, {recursive: true, force: true})

@@ -95,6 +95,18 @@ fn a_prisma_8_schema_is_proposed_and_needs_the_contract_it_is_read_from_committe
 }
 
 #[test]
+fn the_template_s_proposal_needs_the_project_s_own_prisma_too() {
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("schema.prisma"), MODEL).unwrap();
+    let file = "schema.prisma".to_owned();
+    let needs = template_needs(root.path(), &[("**/*.prisma", &file)]).unwrap();
+    assert!(needs[0]["message"].as_str().unwrap().contains("isn't installed"), "{needs:?}");
+    std::fs::create_dir_all(root.path().join("node_modules/prisma")).unwrap();
+    std::fs::write(root.path().join("node_modules/prisma/package.json"), r#"{"version":"6.19.3"}"#).unwrap();
+    assert!(template_needs(root.path(), &[("**/*.prisma", &file)]).is_none());
+}
+
+#[test]
 fn a_prisma_5_to_7_schema_needs_the_project_s_own_prisma_installed() {
     let found = propose(&[("prisma/schema.prisma", DATASOURCE)]);
     let needs = found[0]["needs"].as_array().unwrap();

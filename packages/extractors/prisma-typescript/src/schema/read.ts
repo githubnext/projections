@@ -1,11 +1,11 @@
 // The Prisma 5–7 reader: the schema files a definition names (or every `.prisma` file), read together by the
 // project's own Prisma, as prisma-schema selects them, with the spans the scanner finds in them.
-import {lstatSync, readFileSync} from 'node:fs'
 import path from 'node:path'
 import type {Diagnostic, Request} from '@githubnext/projections-sdk/extractor'
 import {MAX_CONTRACT_BYTES} from '../constants.ts'
 import {PrismaFailure} from '../failure.ts'
 import {prisma8Schemas} from '../locate.ts'
+import {revisionReader, revisionText, type ReadRevision} from '../revision.ts'
 import {parseDatamodel, type Datamodel} from './dmmf.ts'
 import {loadEngine, type SchemaEngine, type SchemaFiles} from './engine.ts'
 import type {SchemaOptions} from './options.ts'
@@ -17,6 +17,8 @@ export interface SchemaRequest {
   readonly files: readonly string[]
   readonly inputs: Readonly<Record<string, unknown>>
   readonly checkout?: string | undefined
+  /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
+  readonly read?: ReadRevision | undefined
 }
 
 /** What stages share: the data model the project's Prisma resolved, its provider, its files and their spans. */
@@ -34,7 +36,13 @@ export interface SchemaAnalysis {
 
 /** What the reader reads of an extractor request: from stdin, or from `fixtureRequest` in a test. */
 export function schemaRequest(request: Request): SchemaRequest {
-  return {root: request.root, files: request.files(), inputs: request.inputs, checkout: request.checkout}
+  return {
+    root: request.root,
+    files: request.files(),
+    inputs: request.inputs,
+    checkout: request.checkout,
+    read: revisionReader(request),
+  }
 }
 
 /** The schema files discovered without `inputs.schema` or `inputs.schemas`. */
@@ -72,15 +80,6 @@ export function schemaFiles(request: SchemaRequest, options: SchemaOptions): {fi
     } else missing.push(entry)
   }
   return {files: [...new Set(files)], missing}
-}
-
-function readText(root: string, relative: string): string {
-  const file = path.join(root, relative)
-  const stat = lstatSync(file)
-  if (!stat.isFile() || stat.size > MAX_CONTRACT_BYTES) {
-    throw new Error(`${relative} must be a regular file of at most ${MAX_CONTRACT_BYTES} bytes`)
-  }
-  return readFileSync(file, 'utf8')
 }
 
 /** Prisma's validation error, from the engine's JSON, as its message: the file, line and what is wrong. */
@@ -131,7 +130,9 @@ function provider(engine: SchemaEngine, files: SchemaFiles, spans: Spans): strin
 
 /** The schema files `options` select (`schemaFiles`), read as text. */
 export function readSchemaFiles(request: SchemaRequest, options: SchemaOptions): SchemaFiles {
-  return schemaFiles(request, options).files.map(name => [name, readText(request.root, name)] as const)
+  return schemaFiles(request, options).files.map(
+    name => [name, revisionText(request.root, name, MAX_CONTRACT_BYTES, request.read)] as const,
+  )
 }
 
 /**
@@ -152,7 +153,9 @@ export function readFiles(request: SchemaRequest, files: SchemaFiles, given?: Sc
       `${marked} is a Prisma 8 schema, which this reader doesn't read: read it from the contract Prisma emits from it, with @githubnext/projections-prisma (or extractProject)`,
     )
   }
-  const engine = given ?? loadEngine(request.checkout ?? request.root)
+  // Resolved from the first schema's folder in the checkout, as Node resolves a package there: a workspace's own Prisma.
+  const [[first] = ['']] = files
+  const engine = given ?? loadEngine(path.join(request.checkout ?? request.root, path.dirname(first)))
   const started = performance.now()
   const label = `prisma ${engine.version}`
   let datamodel: Datamodel

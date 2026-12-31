@@ -3,7 +3,7 @@
 // docs check it in CI with `git diff --exit-code`), so reading it runs nothing. Emitting runs the project's
 // configuration and contract source, its own code, so it needs `--trust`. Neither installs or downloads anything.
 import {spawnSync} from 'node:child_process'
-import {lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
+import {mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import {tmpdir} from 'node:os'
 import path from 'node:path'
@@ -12,6 +12,7 @@ import type {Analysis} from './items.ts'
 import {EMIT_TIMEOUT_MS, MAX_CONTRACT_BYTES, MAX_EMIT_OUTPUT_BYTES} from './constants.ts'
 import type {Request} from '@githubnext/projections-sdk/extractor'
 import {parseContract} from './contract.ts'
+import {revisionReader, revisionText, type ReadRevision} from './revision.ts'
 import {nameEveryNamespace} from './ids.ts'
 import type {Options} from './options.ts'
 
@@ -27,11 +28,20 @@ export interface ContractRequest {
   readonly trusted: boolean
   /** Where the project's packages are installed, when not in `root`. */
   readonly checkout?: string | undefined
+  /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
+  readonly read?: ReadRevision | undefined
 }
 
 /** What the reader reads of an extractor request: from stdin, or from `fixtureRequest` in a test. */
 export function contractRequest(request: Request): ContractRequest {
-  return {root: request.root, files: request.files(), inputs: request.inputs, trusted: request.trusted, checkout: request.checkout}
+  return {
+    root: request.root,
+    files: request.files(),
+    inputs: request.inputs,
+    trusted: request.trusted,
+    checkout: request.checkout,
+    read: revisionReader(request),
+  }
 }
 
 /** The default `config` Prisma's CLI reads, named in evidence for an emitted contract. */
@@ -50,12 +60,7 @@ function inside(relative: string): string {
 }
 
 function readText(request: ContractRequest, relative: string): string {
-  const file = path.join(request.root, inside(relative))
-  const stat = lstatSync(file)
-  if (!stat.isFile() || stat.size > MAX_CONTRACT_BYTES) {
-    throw new Error(`${relative} must be a regular file of at most ${MAX_CONTRACT_BYTES} bytes`)
-  }
-  return readFileSync(file, 'utf8')
+  return revisionText(request.root, inside(relative), MAX_CONTRACT_BYTES, request.read)
 }
 
 /** Whether a file is a contract Prisma emitted rather than another `contract.json`: it has the contract's own fields. */

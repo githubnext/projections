@@ -1,5 +1,4 @@
 import ProjectionsExtractor
-import ProjectionsExtractorTesting
 
 /// A stage that records its name in the run's context; one named `fails` fails.
 func recording(_ name: String) -> Stage<[String]> {
@@ -32,26 +31,4 @@ func composition(_ testCase: JSONObject) throws -> JSONValue {
     var ran: [String] = []
     try pipeline.run(&ran)
     return .array(ran.map(JSONValue.string))
-}
-
-/// A preservation case: the harness over the built-in's extraction and the extension's (`again` the second time, when
-/// the case has it), each read afresh; the IDs the extension adds.
-func preservation(_ testCase: JSONObject) throws -> JSONValue {
-    var runs = 0
-    let composed = try Preservation.compose(
-        builtIn: { try (testCase["builtIn"] ?? .null).decode() },
-        extend: {
-            runs += 1
-            let drawn = runs > 1 && testCase.contains("again") ? testCase["again"] : testCase["extended"]
-            return try (drawn ?? .null).decode()
-        }
-    )
-    return ["added": .array(composed.added.map(JSONValue.string))]
-}
-
-/// A well-formed case: the harness over one extraction, as the built-in's and the extension's alike.
-func wellFormed(_ testCase: JSONObject) throws -> JSONValue {
-    let extraction = testCase["extraction"] ?? .null
-    _ = try Preservation.compose(builtIn: { try extraction.decode() }, extend: { try extraction.decode() })
-    return ["wellFormed": true]
 }

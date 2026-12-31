@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "githubnext/projections/testing"
 require "tmpdir"
 
 # Ruby literals as the Rust reader read them into column data.
@@ -27,7 +26,7 @@ class ValuesTest < Minitest::Test
           end
         end
       RUBY
-      columns = Projections::Rails::Schema.extract(Projections::Testing.fixture_request(root, id: "schema"))["entities"]
+      columns = Projections::Rails::Schema.extract(Fixtures.request(root))["entities"]
                                           .to_h { |entity| [entity["id"], entity["data"]] }
       assert_equal %w[0x10 0X10], %w[lower upper].map { |name| columns.fetch("column:table%3A%2Fflags/#{name}")["default"] }
     end

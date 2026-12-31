@@ -169,10 +169,9 @@ they're among the extractor's `sources`: a change to either changes the
 definition's digest, and `projections check` copies both.
 
 [`test/extend_test.rb`](test/extend_test.rb) is the built-in's extension
-conformance test: it composes these stages on top of the default and checks,
-with the SDK's `Testing.compose`, that every table, column and key the built-in
-draws is there, unchanged, beside the hypertable's data and the convention's
-foreign key.
+conformance test: it composes these stages on top of the default and checks that
+every table, column and key the built-in draws is there, unchanged, beside the
+hypertable's data and the convention's foreign key.
 
 ## Tests
 

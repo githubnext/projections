@@ -26,7 +26,7 @@ declares.**
   comparing them again in every reader's browser only costs size and time.
   GitHub's preview frame also allows no WebAssembly or Workers, so a comparator
   would run there only as slow JavaScript, and a page that held one would be
-  larger, closer to GitHub's 16 MiB limit for an artifact.
+  larger, further over GitHub's 1 MiB limit for an artifact.
 - **The projection's own comparator, always.** The compare job runs the
   comparator the definition declares: the default comparator with its options, a
   built-in comparator, or a custom comparator file, which reaches the job in the
@@ -65,10 +65,13 @@ one they do.
 
 ## Size
 
-GitHub takes an artifact of up to 16 MiB, and shows a page only once it has all
-of it: a 10 MB page took two to three minutes to appear. So the page carries
-only what its view needs, and as little of it as it can. Measured on typical
-pages, each one comparison drawn by one built-in renderer:
+GitHub takes an artifact of up to 1 MiB (1,048,576 bytes, measured on December
+31, 2026; it took 16 MiB until December 30), and shows a page only once it has
+all of it: a 10 MB page took two to three minutes to appear. The pages measured
+below are over the new limit, so the artifact command leaves them out and the
+comment says why. So the page carries only what its view needs, and as little of
+it as it can. Measured on typical pages, each one comparison drawn by one
+built-in renderer:
 
 | Part                        | Graph (before → after)  | Database (before → after) |
 | --------------------------- | ----------------------- | ------------------------- |

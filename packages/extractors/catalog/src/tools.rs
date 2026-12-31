@@ -123,10 +123,16 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
         projections_extractor_django_schema::programs,
         reaches_nothing,
     ),
-    // Its program uses only Ruby's standard library and reads the schema files as text, so it reaches nothing.
+    // Their programs use only Ruby's standard library and read the schema and routes files as text, so they reach
+    // nothing.
     (
         projections_extractor_rails_schema::ID,
         projections_extractor_rails_schema::programs,
+        reaches_nothing,
+    ),
+    (
+        projections_extractor_rails_routes::ID,
+        projections_extractor_rails_routes::programs,
         reaches_nothing,
     ),
     // These run the command or server the definition names, which declares its own network use (execution.network).

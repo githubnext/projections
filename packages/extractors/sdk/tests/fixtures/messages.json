@@ -29,6 +29,34 @@
       "english": "A command was stopped by a signal"
     },
     {
+      "id": "sdk.command-stopped",
+      "args": {
+        "by": "number",
+        "signal": 200
+      },
+      "english": "A command was stopped by signal 200"
+    },
+    {
+      "id": "sdk.command-timed-out",
+      "args": {},
+      "english": "A command timed out"
+    },
+    {
+      "id": "sdk.composition-stage-failed",
+      "args": {
+        "stage": "`restore`"
+      },
+      "english": "The stage `restore` failed"
+    },
+    {
+      "id": "sdk.composition-stage-failed-with-type",
+      "args": {
+        "stage": "`restore`",
+        "type": "System.InvalidOperationException"
+      },
+      "english": "The stage `restore` failed with System.InvalidOperationException"
+    },
+    {
       "id": "sdk.extractor-failed",
       "args": {},
       "english": "The extractor failed"
@@ -85,6 +113,13 @@
         "code": 3221226505
       },
       "english": "dotnet.exe exited with exit code 3221226505"
+    },
+    {
+      "id": "sdk.tool-failed",
+      "args": {
+        "tool": "dotnet"
+      },
+      "english": "dotnet failed"
     },
     {
       "id": "sdk.tool-not-started",

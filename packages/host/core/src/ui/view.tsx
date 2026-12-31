@@ -14,7 +14,7 @@ import {Alert, AlertDescription} from './components/alert.js'
 import {Button} from './components/button.js'
 import {ScopedRoot} from './components/scoped-root.js'
 import {useColorMode} from './lib/color-mode.js'
-import {shadcnRendererTokens} from './lib/tokens.js'
+import {projectorRendererTokens} from './lib/tokens.js'
 import {cn} from './lib/utils.js'
 import {viewOptions} from './view/options.js'
 import {RendererPaneStatus} from './view/pane-status.js'
@@ -39,7 +39,7 @@ const bannerBand = 'ph-banner pj:shrink-0 pj:p-2 pj:empty:hidden'
  */
 export function ProjectionView(props: ProjectionViewProps) {
   const colorMode = useColorMode(props.colorMode)
-  const themeTokens = useMemo(() => ({...shadcnRendererTokens(colorMode), ...props.themeTokens}), [colorMode, props.themeTokens])
+  const themeTokens = useMemo(() => ({...projectorRendererTokens(colorMode), ...props.themeTokens}), [colorMode, props.themeTokens])
   const projection = useProjection(viewOptions(props, colorMode, themeTokens))
   useImperativeHandle(props.controllerRef, () => projection, [projection])
   return <DefaultView projection={projection} props={props} />

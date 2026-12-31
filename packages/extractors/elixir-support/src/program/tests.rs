@@ -301,10 +301,11 @@ fn elixir_and_erl_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
     let only_checkout = checkout.join("bin").to_string_lossy().into_owned();
     let searched = launcher::search_path(&["absent"], Some(&only_checkout), &inside).unwrap();
     assert_eq!(searched, projections_extractor_sdk::programs::NO_SEARCH_PATH);
-    // Run from elsewhere, nothing names the checkout.
+    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
+    // repository's, so it's kept out from anywhere.
     let elsewhere = projections_extractor_sdk::programs::repository_directories_from(&cx, Some(&machine));
     let elixir = launcher::resolve(ELIXIR, Some(&path), &elsewhere).unwrap();
-    assert_eq!(elixir.parent(), Some(checkout.join("bin").as_path()));
+    assert_eq!(elixir.parent(), Some(machine.as_path()));
 }
 
 #[test]

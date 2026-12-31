@@ -245,7 +245,7 @@ test('errors are plain words, and the page names no files', async ({page}) => {
 
 test('an item selected in the viewer opens its card, with the rules it breaks and without the files that say so', async ({page}) => {
   // Rules in the working tree, enforced on the working tree the viewer shows: b may not use a, and does.
-  const rules = '.github/projections/packages.rules.yaml'
+  const rules = '.github/projections/packages/rules.yaml'
   write(
     rules,
     [

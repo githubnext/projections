@@ -443,7 +443,10 @@ test('pending removals are reported at their own entries when the removed list c
 
 /** Runs git in `root` as a test author, returning its trimmed output. */
 function gitIn(root: string, ...args: string[]): string {
-  const result = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], {cwd: root, encoding: 'utf8'})
+  const result = spawnSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+  })
   assert.equal(result.status, 0, result.stderr)
   return result.stdout.trim()
 }

@@ -8,10 +8,11 @@ import {ecosystemGates} from './ecosystem-gates.ts'
 import {affectedCrates, serdeJsonGate} from './rust-gates.ts'
 import {inDependencyOrder, npmName, readmeProblems, type Unit, unitsAt} from './packages.ts'
 import {parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail, type Problem} from './problems.ts'
-import {display, run, type Command} from './repo.ts'
+import {display, git, run, type Command} from './repo.ts'
 import {fastTypecheck, lintPlan, npm} from './typed-gates.ts'
 import {versionProblems} from './release-check.ts'
 import {changelogProblems, fragmentDirectory, fragmentFiles} from './changelog.ts'
+import {cargoVersion} from './release.ts'
 import {foldedOnMergedSide, releaseSince, type VersionChange} from './release-fragments.ts'
 import {existsSync} from 'node:fs'
 import {filesShownPerCommand, gateProblemLimit} from '../constants.ts'
@@ -87,8 +88,10 @@ function releaseFragmentsPlan(context: GateContext): Plan {
   const release = releaseSince(context.root, context.base)
   if (!release) return {skip: 'not a release: the release version is unchanged'}
   // A merge whose side folded fragments is a release branch coming back: fragments merged after its cut stay for the
-  // next release, and only one at a path it folded is left over. Otherwise every fragment still here is.
-  const folded = foldedOnMergedSide(context.root)
+  // next release, and only one at a path it folded is left over. Otherwise every fragment still here is, and so is
+  // every one under a bump not committed yet, which the merge at HEAD says nothing about.
+  const committed = cargoVersion(git(context.root, ['show', 'HEAD:./Cargo.toml']) ?? '') === release.to
+  const folded = committed ? foldedOnMergedSide(context.root) : undefined
   const mergingBack = folded !== undefined && folded.size > 0
   const leftOver = (file: string) => !mergingBack || folded.has(file)
   return {

@@ -42,6 +42,10 @@ test("a report's words say its summary in the catalog's English, else the case f
   assert.equal(failuresVerdict(testCase, report({summary, words: said}), matched), undefined)
   const otherwise = [said[0], {id: 'sdk.tool-exited', args: {tool: 'sh', code: 4}}]
   assert.match(failuresVerdict(testCase, report({summary, words: otherwise}), matched), /words to say/u)
+  // Arguments as a list rather than an object, which a report's reader drops.
+  const listed = [{id: 'sdk.extractor-failed', args: []}]
+  const failed = {expected: {exit: 1, report: {protocolVersion: 0, failure: {summary: 'The extractor failed'}}}}
+  assert.match(failuresVerdict(failed, report({summary: 'The extractor failed', words: listed}), matched), /list of messages/u)
   const unknown = [{id: 'sdk.never-said', args: {}}]
   assert.match(failuresVerdict(testCase, report({summary, words: unknown}), matched), /catalog hasn't: sdk\.never-said/u)
 })

@@ -17,9 +17,11 @@ const formatter = await import('../../../packages/renderers/sdk/dist/presentatio
 /** What joins a summary's messages, as every SDK joins their English. */
 const JOINED = ': '
 
-/** Whether `value` is a message: an ID and an object of arguments. */
-const isMessage = value =>
-  typeof value === 'object' && value !== null && typeof value.id === 'string' && typeof value.args === 'object' && value.args !== null
+/** Whether `value` is an object, as JSON writes one: never an array or null. */
+const isObject = value => typeof value === 'object' && value !== null && !Array.isArray(value)
+
+/** Whether `value` is a message, as a report's reader takes one: an ID and an object of arguments. */
+const isMessage = value => isObject(value) && typeof value.id === 'string' && isObject(value.args)
 
 /**
  * Why a report's `words` fail `testCase`: words beside a summary a `worded: false` case says isn't the SDK's own, none

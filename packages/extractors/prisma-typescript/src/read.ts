@@ -12,7 +12,7 @@ import type {Analysis} from './items.ts'
 import {EMIT_TIMEOUT_MS, MAX_CONTRACT_BYTES, MAX_EMIT_OUTPUT_BYTES} from './constants.ts'
 import type {Request} from '@githubnext/projections-sdk/extractor'
 import {parseContract} from './contract.ts'
-import {revisionReader, revisionText, type ReadRevision} from './revision.ts'
+import {isAbsolutePath, leavesProject, resolvedPath, revisionReader, revisionText, type ReadRevision, type RevisionHas} from './revision.ts'
 import {nameEveryNamespace} from './ids.ts'
 import type {Options} from './options.ts'
 
@@ -30,6 +30,8 @@ export interface ContractRequest {
   readonly checkout?: string | undefined
   /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
   readonly read?: ReadRevision | undefined
+  /** Whether a path, relative to the project, is the revision's: with it, a contract above the project is read. */
+  readonly exists?: RevisionHas | undefined
 }
 
 /** What the reader reads of an extractor request: from stdin, or from `fixtureRequest` in a test. */
@@ -41,6 +43,7 @@ export function contractRequest(request: Request): ContractRequest {
     trusted: request.trusted,
     checkout: request.checkout,
     read: revisionReader(request),
+    exists: relative => request.exists(relative),
   }
 }
 
@@ -60,7 +63,9 @@ function inside(relative: string): string {
 }
 
 function readText(request: ContractRequest, relative: string): string {
-  return revisionText(request.root, inside(relative), MAX_CONTRACT_BYTES, request.read)
+  // A path above the project only through the SDK's reader, which keeps it within the repository and the scope.
+  const above = request.read !== undefined && !isAbsolutePath(relative) && leavesProject(resolvedPath(relative))
+  return revisionText(request.root, above ? resolvedPath(relative) : inside(relative), MAX_CONTRACT_BYTES, request.read)
 }
 
 /** Whether a file is a contract Prisma emitted rather than another `contract.json`: it has the contract's own fields. */
@@ -85,8 +90,13 @@ function isCandidate(file: string): boolean {
  */
 export function committed(request: ContractRequest, options: Options): {source: string; text: string} | undefined {
   if (options.contract !== undefined) {
+    const above = isAbsolutePath(options.contract) ? undefined : resolvedPath(options.contract)
+    if (above !== undefined && leavesProject(above) && request.exists !== undefined && request.read !== undefined) {
+      return request.exists(above) ? {source: above, text: readText(request, above)} : undefined
+    }
     const source = inside(options.contract)
-    return request.files.includes(source) ? {source, text: readText(request, source)} : undefined
+    if (!request.files.includes(source)) return undefined
+    else return {source, text: readText(request, source)}
   }
   const found = request.files
     .filter(isCandidate)

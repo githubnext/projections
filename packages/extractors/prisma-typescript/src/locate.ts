@@ -45,14 +45,16 @@ function failure(summary: string, at: string, detail: string): PrismaFailure {
  * Prisma writes by default, else the revision's only `contract.json` (one a config's `output` put elsewhere). Fails when
  * the revision has none, or when the files have contracts of their own.
  */
-export function locateContract(files: readonly string[], marked: readonly string[]): string {
+export function locateContract(files: readonly string[], marked: readonly string[], exists?: (relative: string) => boolean): string {
   const [first = ''] = marked
-  const present = new Set(files)
+  const listed = new Set(files)
+  // A schema above the project (`../shared/schema.prisma`) has its contract beside it, which only the request can see.
+  const present = (path: string): boolean => listed.has(path) || (path.startsWith('../') && exists?.(path) === true)
   const found = [
     ...new Set(
       marked.flatMap(schema =>
         contractBeside(schema)
-          .filter(path => present.has(path))
+          .filter(path => present(path))
           .slice(0, 1),
       ),
     ),

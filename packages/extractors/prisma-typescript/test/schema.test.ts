@@ -213,6 +213,26 @@ test('annotate keeps a __proto__ data key as data, not as the prototype', async 
   }
 })
 
+test('a named path that goes into a folder and back out is the file it names', async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-schema-'))
+  try {
+    await writeFile(path.join(root, 'schema.prisma'), 'model User {\n  id Int @id\n}\n')
+    const built = await extractSchema({
+      root,
+      files: ['schema.prisma'],
+      inputs: {schema: 'dir/../schema.prisma'},
+      checkout,
+      checkoutRoot: checkout,
+    })
+    assert.deepEqual(
+      built.entities.filter(entity => entity.kind === 'table').map(entity => entity.label),
+      ['User'],
+    )
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
 test('a named schema the revision lacks is a missing input beside the ones read', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'prisma-schema-'))
   try {

@@ -30,7 +30,7 @@ pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
 fn template_needs(root: &Path, matched: &[(&str, &String)]) -> Option<Vec<Value>> {
     let project = crate::project::directory(root);
     let folder = matched.first().map_or("", |(_, file)| directory(file));
-    uninstalled_prisma(&project, folder).map(|need| vec![need])
+    uninstalled_prisma(root, &project, folder).map(|need| vec![need])
 }
 
 /// One schema: the detected `.prisma` files it holds, and its own folder when it is all of that folder's files.
@@ -154,7 +154,7 @@ pub(super) fn candidates(
                 let need = if prisma_8 {
                     uncommitted_contract(files, &schema.files)
                 } else {
-                    uninstalled_prisma(&project, directory(schema.shown()))
+                    uninstalled_prisma(root, &project, directory(schema.shown()))
                 };
                 if let Some(need) = need {
                     proposed["needs"] = json!([need]);
@@ -165,10 +165,11 @@ pub(super) fn candidates(
     )
 }
 
-/// What a Prisma 5–7 schema in `folder` needs to be read: the project's own Prisma 5, 6 or 7, installed where Node
-/// resolves it from the folder, which `prisma-schema` reads it with. `None` when it is installed.
-fn uninstalled_prisma(project: &Path, folder: &str) -> Option<Value> {
-    let Some(manifest) = super::typescript::package(project, folder, "prisma") else {
+/// What a Prisma 5–7 schema in `folder` needs to be read: the project's own Prisma 5, 6 or 7, installed in the
+/// folder or one above it up to the repository `root` (a workspace's own, or one hoisted to the root), as
+/// `prisma-schema` finds it. `None` when it is installed.
+fn uninstalled_prisma(root: &Path, project: &Path, folder: &str) -> Option<Value> {
+    let Some(manifest) = super::typescript::package_within(root, project, folder, "prisma") else {
         return Some(json!({"kind": "install", "message": format!(
             "the project's own Prisma isn't installed, which prisma-schema reads the schema with: run {}",
             super::typescript::install_command(project, folder)

@@ -225,6 +225,22 @@ test("a nested project's definition may name a schema file above it, read throug
       },
     }
     assert.deepEqual((await collectPrismaRequest(gone, path.join(root, 'apps/api'), root)).missingInputs, ['../../gone/schema.prisma'])
+    // A Prisma 8 schema above it is read from the contract beside it, which only the request lists.
+    const contract = await readFile(new URL('fixtures/shop/prisma/contract.json', import.meta.url), 'utf8')
+    await mkdir(path.join(root, 'next'))
+    await writeFile(path.join(root, 'next/schema.prisma'), '// use prisma-8\n')
+    await writeFile(path.join(root, 'next/schema.json'), contract)
+    await writeFile(listing, JSON.stringify(['apps/api/index.ts', 'next/schema.json', 'next/schema.prisma', 'shared/schema.prisma']))
+    const next = {
+      ...nested,
+      projection: {...nested.projection, definition: {...nested.projection.definition, inputs: {schema: '../../next/schema.prisma'}}},
+    }
+    const read = await collectPrismaRequest(next, path.join(root, 'apps/api'), root)
+    assert.ok(
+      read.entities.some(entity => entity.kind === 'table'),
+      JSON.stringify(read),
+    )
+    assert.ok(JSON.stringify(read).includes('../../next/schema.json'), 'evidence names the contract above the project')
   } finally {
     await rm(root, {recursive: true, force: true})
   }

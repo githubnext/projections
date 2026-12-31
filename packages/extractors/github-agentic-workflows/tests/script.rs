@@ -363,3 +363,76 @@ fn the_readme_s_script_runs() {
     let (extraction, _) = scripted(block);
     extraction.unwrap();
 }
+
+#[test]
+fn a_finding_s_parsed_facts_are_written_as_a_stage_gave_them() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(workflows.join("triage.md"), "---\non: issues\n---\nTriage.\n").unwrap();
+    // A team's stage: facts in the form `numbers::parse` gives, as read from front matter.
+    let audit = Stage::new("acme/audit", |agentic| {
+        let facts = projections_extractor_sdk::numbers::parse(r#"{"downloads": 18446744073709551616, "tag": "\uE0001"}"#)?;
+        for workflow in &mut agentic.workflows {
+            workflow.findings.push(projections_extractor_agentic_workflows::finding_with(
+                "acme",
+                facts.clone(),
+                "Audited.".to_owned(),
+            ));
+        }
+        Ok(())
+    });
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process::new(root.path());
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    let extraction = cx
+        .finish(extract(&cx, |options| defaults(options).before(STAGE_GRAPH, [audit])).unwrap())
+        .unwrap();
+    let workflow = items(&extraction, "entities", "workflow")[0];
+    let finding = workflow["data"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|finding| finding["kind"] == "acme")
+        .unwrap_or_else(|| panic!("{workflow}"));
+    assert_eq!(finding["downloads"], json!({"exactNumber": "18446744073709551616"}), "{finding}");
+    assert_eq!(finding["tag"], "\u{E000}1", "{finding}");
+}
+
+#[test]
+fn an_mcp_server_named_with_the_integer_mark_is_a_string_to_a_later_stage() {
+    let root = tempfile::tempdir().unwrap();
+    let workflows = root.path().join(".github/workflows");
+    fs::create_dir_all(&workflows).unwrap();
+    fs::write(
+        workflows.join("triage.md"),
+        "---\non: issues\nmcp-servers:\n  \"\u{E000}1\":\n    command: node\n---\nTriage.\n",
+    )
+    .unwrap();
+    let script = Script {
+        path: "extract.star".to_owned(),
+        source: r#"load("@projections/agentic", "agentic")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return agentic.defaults(options).after(agentic.GRAPH, stage("acme/check", check))
+
+def check(context):
+    for workflow in context.entities(kind = "workflow"):
+        if workflow["data"]["mcpServers"] != ["\uE0001"]:
+            fail("mcpServers are %r" % workflow["data"]["mcpServers"])
+"#
+        .to_owned(),
+    };
+    let definition = json!({"id": "agentic", "extractor": "github-agentic-workflows", "inputs": {}});
+    let process = Process {
+        trusted: true,
+        ..Process::new(root.path())
+    };
+    let cx = process
+        .context(root.path(), definition)
+        .with_files(repository_files(root.path()).unwrap());
+    collect_script(&cx, &script).unwrap();
+}

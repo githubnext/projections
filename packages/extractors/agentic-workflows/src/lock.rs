@@ -61,7 +61,13 @@ fn version(text: &str) -> Option<(u64, u64, u64)> {
 
 /// A finding about a workflow: `{kind, message}`, the message prose with inline code.
 pub fn finding(kind: &str, message: String) -> Value {
-    json!({"kind": kind, "message": message})
+    json!({"kind": kind, "message": literal(json!(message))})
+}
+
+/// `value`, literal text (a file's name, a field's), in the form the extraction's writer reads, so a string that starts
+/// with the integer mark is written as it is, never as a number. What's read from YAML is in that form already.
+pub fn literal(value: Value) -> Value {
+    projections_extractor_sdk::numbers::parse(&value.to_string()).unwrap_or(value)
 }
 
 /// A finding with the facts it states beside its `kind` and English `message`: `{kind, ...facts, message}`. A fact named
@@ -76,7 +82,7 @@ pub fn finding_with(kind: &str, facts: Value, message: String) -> Value {
             finding[name] = fact;
         }
     }
-    finding["message"] = json!(message);
+    finding["message"] = literal(json!(message));
     finding
 }
 
@@ -158,7 +164,8 @@ pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, re
     };
     let Some(content) = read(&lock.path) else {
         let message = format!("`{name}` is missing: compile the workflow with `gh aw compile`.");
-        lock.findings.push(finding_with("lock-missing", json!({"file": name}), message));
+        lock.findings
+            .push(finding_with("lock-missing", literal(json!({"file": name})), message));
         return lock;
     };
     let header = header(&content);
@@ -170,7 +177,7 @@ pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, re
         {
             lock.findings.push(finding_with(
                 "newer-compiler",
-                json!({"compiledWith": compiler, "knownUpTo": fields::release()}),
+                literal(json!({"compiledWith": compiler, "knownUpTo": fields::release()})),
                 format!(
                     "Compiled by gh-aw `{compiler}`, newer than `{}`, the release whose front matter this extractor knows: fields it doesn't know are listed as unrecognized.",
                     fields::release()
@@ -183,7 +190,7 @@ pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, re
         let reason = "it records no source hash";
         lock.findings.push(finding_with(
             "lock-unverified",
-            json!({"file": name, "reason": reason}),
+            literal(json!({"file": name, "reason": reason})),
             format!("Whether `{name}` is current can't be told: {reason}."),
         ));
         return lock;
@@ -192,7 +199,7 @@ pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, re
         Err(reason) => {
             lock.findings.push(finding_with(
                 "lock-unverified",
-                json!({"file": name, "reason": reason}),
+                literal(json!({"file": name, "reason": reason})),
                 format!("Whether `{name}` is current can't be told: {reason}."),
             ));
             lock.reason = Some(reason);
@@ -209,7 +216,7 @@ pub fn lock(path: &str, document: &Document, inlined: bool, full_check: bool, re
                 };
                 lock.findings.push(finding_with(
                     "lock-stale",
-                    json!({"file": name, "cause": cause}),
+                    literal(json!({"file": name, "cause": cause})),
                     format!("`{name}` is stale: {what} since it was compiled; run `gh aw compile`."),
                 ));
             }

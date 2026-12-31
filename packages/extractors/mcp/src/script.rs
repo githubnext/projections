@@ -62,6 +62,7 @@ const RULES: GraphRules = GraphRules {
         "size",
     ],
     drawn_ids: &["tool:", "prompt:", "resource:", "resource-template:"],
+    owns: &[],
 };
 
 /// The extraction `script` composes, of the server the definition names at the revision `cx` examines: as [`extract`]

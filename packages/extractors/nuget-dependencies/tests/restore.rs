@@ -249,6 +249,64 @@ fn a_restored_project_is_where_it_was_restored_whatever_its_assets_record() {
     );
 }
 
+/// The fixture's assets as `name`'s, restored at `/srv/ci/checkout/<directory>/<name>.csproj`, written beside it in
+/// `obj/`, and the project file.
+fn imported(fixture: &Fixture, directory: &str, name: &str) {
+    let mut assets: Value = serde_json::from_str(&fs::read_to_string(ASSETS).unwrap()).unwrap();
+    assets["project"]["restore"]["projectName"] = json!(name);
+    assets["project"]["restore"]["projectPath"] = json!(format!("/srv/ci/checkout/{directory}/{name}.csproj"));
+    fixture.put(&format!("{directory}/{name}.csproj"), "<Project />");
+    fixture.put(&format!("{directory}/obj/project.assets.json"), &assets.to_string());
+}
+
+/// Whether `extraction` relates the library `from` to the project `to`.
+fn references(extraction: &Value, from: &str, to: &str) -> bool {
+    extraction["relationships"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|edge| edge["kind"] == "references-project" && edge["from"] == from && edge["to"] == to)
+}
+
+#[test]
+fn an_import_scoped_to_its_assets_files_relates_references_by_the_paths_they_record() {
+    // Without the project files in scope, as the CLI scopes an import to its assets files by default, Web's reference
+    // to `../Domain/Domain.csproj` is matched by the paths the assets record; two projects are named Domain.
+    let fixture = Fixture::new("scoped-import");
+    for (directory, name) in [("src/Web", "Web"), ("src/Domain", "Domain"), ("test/Domain", "Domain")] {
+        imported(&fixture, directory, name);
+    }
+    let assets: Vec<String> = ["src/Web", "src/Domain", "test/Domain"]
+        .map(|d| format!("{d}/obj/project.assets.json"))
+        .to_vec();
+    let mut request = testing::request(&fixture.0, definition(json!({"assetsPaths": assets})), false);
+    request["repository"]["scope"] = json!(assets);
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "src/Web/obj/project.assets.json", "net8.0", "domain"]);
+    let domain = projections_extractor_sdk::key(&["nuget-project", "src/Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
+#[test]
+fn an_import_keeps_the_project_file_it_found() {
+    // The projection is `src`; a `checkout/src/Web/Web.csproj` elsewhere in the repository ends as Web's recorded path
+    // does, but the import found `Web/Web.csproj` in the projection, whose reference names `../Domain/Domain.csproj`.
+    let fixture = Fixture::new("found-import");
+    for (directory, name) in [("src/Web", "Web"), ("src/Domain", "Domain"), ("lib/Domain", "Domain")] {
+        imported(&fixture, directory, name);
+    }
+    fixture.put("checkout/src/Web/Web.csproj", "<Project />");
+    let inputs =
+        json!({"assetsPaths": ["Web/obj/project.assets.json", "Domain/obj/project.assets.json", "../lib/Domain/obj/project.assets.json"]});
+    let mut request = testing::request(&fixture.0, definition(inputs), false);
+    request["repository"]["project"] = json!("src");
+    let extraction = collect(&Context::new("nuget-dependencies", request).unwrap()).unwrap();
+    let web = projections_extractor_sdk::key(&["nuget-library", "Web/Web.csproj", "net8.0", "domain"]);
+    // Both Domains' recorded paths end in `Domain/Domain.csproj`, so the import identifies each by its assets file.
+    let domain = projections_extractor_sdk::key(&["nuget-project", "Domain/obj/project.assets.json"]);
+    assert!(references(&extraction, &web, &domain), "{extraction}");
+}
+
 #[test]
 fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let fixture = Fixture::new("restore");

@@ -44,7 +44,10 @@ export function npmPackages(lock) {
   return found
 }
 
-/** A Cargo.lock's packages: each `[[package]]`'s name, version, source and `dependencies` (`name` or `name version`). */
+/**
+ * A Cargo.lock's packages: each `[[package]]`'s name, version, source and `dependencies` (`name`, `name version` or
+ * `name version (source)`).
+ */
 function cargoBlocks(text) {
   return text
     .split(/^\[\[package\]\]$/mu)
@@ -52,10 +55,16 @@ function cargoBlocks(text) {
     .map(block => {
       const field = name => new RegExp(`^${name} = "([^"]*)"$`, 'm').exec(block)?.[1]
       const list = /^dependencies = \[(?<items>[^\]]*)\]/mu.exec(block)?.groups?.items ?? ''
-      const dependencies = [...list.matchAll(/"([^"]+)"/gu)].map(([, item]) => item.split(' '))
-      return {name: field('name'), version: field('version'), registry: Boolean(field('source')?.startsWith('registry+')), dependencies}
+      const dependencies = [...list.matchAll(/"(?<name>[^" ]+)(?: (?<version>[^" ]+))?(?: \((?<source>[^"]+)\))?"/gu)].map(
+        ({groups}) => groups,
+      )
+      const source = field('source')
+      return {name: field('name'), version: field('version'), source, registry: Boolean(source?.startsWith('registry+')), dependencies}
     })
 }
+
+/** Whether a field a dependency may leave out matches: left out, or the same. */
+const unnamedOr = (wanted, actual) => wanted === undefined || wanted === actual
 
 /**
  * crates.io packages in a Cargo.lock: each locked one, and each dependency of each package, workspace crates included
@@ -65,9 +74,10 @@ export function cratePackages(text) {
   const blocks = cargoBlocks(text)
   const found = blocks.filter(({registry}) => registry).map(({name, version}) => ({ecosystem: 'crates.io', name, version}))
   for (const dependant of blocks) {
-    for (const [name, version] of dependant.dependencies) {
-      // Cargo.lock names a dependency's version only when it locks more than one.
-      const target = blocks.find(block => block.name === name && (version === undefined || block.version === version))
+    for (const {name, version, source} of dependant.dependencies) {
+      // Cargo.lock names a dependency's version only when it locks more than one, and its source only when one version
+      // comes from more than one.
+      const target = blocks.find(block => block.name === name && unnamedOr(version, block.version) && unnamedOr(source, block.source))
       if (target?.registry) {
         found.push({ecosystem: 'crates.io', name, version: target.version, by: dependant.name, byVersion: dependant.version, as: name})
       }

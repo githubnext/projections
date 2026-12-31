@@ -431,10 +431,11 @@ proxy doesn't reliably serve npm's audit endpoint, so `.npmrc` and CI set
 - **OSV** (`npm run check:advisories`, run nightly by the **Advisories**
   workflow, `.github/workflows/advisories.yml`) scans every locked npm, Cargo,
   NuGet, Go and Python dependency for any known advisory, including maintenance
-  notices. It reports and blocks nothing: it's outside `ci-ok` and the release's
-  green-`main` requirement. Each finding is fixed by a version bump or allowed
-  in `.github/advisory-allowances.json` with a reason and the release by which
-  it's revisited; see
+  notices. A run fails when it finds an advisory that isn't allowed: that's the
+  report. It's outside `ci-ok` and the release's green-`main` requirement, so it
+  blocks no pull request and no release. Each finding is fixed by a version bump
+  or allowed in `.github/advisory-allowances.json` with a reason and the release
+  by which it's revisited; see
   [dependency advisories](docs/maintainers/dependency-advisories.md), which also
   covers overrides patching transitive dependencies.
 

@@ -271,6 +271,15 @@ test('a dependant that moves to a version locked elsewhere is a change, and one 
     ].join('\n'),
   })
   assert.deepEqual(changed(cargo('foo 2.0.0', ['1.0.0', '2.0.0']), cargo('foo', ['1.0.0'])), ['foo@1.0.0'])
+  // A path crate and a crates.io crate of one name and version: the source says which app depends on.
+  const sources = source => ({
+    'Cargo.lock': [
+      `[[package]]\nname = "app"\nversion = "0.1.0"\ndependencies = [\n "foo 1.0.0 (${source})",\n]\n`,
+      '[[package]]\nname = "foo"\nversion = "1.0.0"\n',
+      `[[package]]\nname = "foo"\nversion = "1.0.0"\n${registry}\n`,
+    ].join('\n'),
+  })
+  assert.deepEqual(changed(sources('path+file:///foo'), sources('registry+https://github.com/rust-lang/crates.io-index')), ['foo@1.0.0'])
 })
 
 test('an allowance is due at the release it names and every later one, a prerelease of it included', () => {

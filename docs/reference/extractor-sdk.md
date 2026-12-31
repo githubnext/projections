@@ -735,63 +735,6 @@ pub fn item_id(kind: &str, parts: &[&str]) -> String
 
 The ID of an item of `kind`: `<kind>:` and its percent-encoded `parts`, joined with `/`.
 
-### `execute`
-
-```rust
-pub fn execute(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> Result<String>
-```
-
-Runs a tool with the base environment, the definition's granted variables and
-`overrides`, after checking trust when `requires_trust`, and returns its stdout.
-A failure's summary leads with `purpose`, as `ToolCommand::purpose` says.
-
-Deprecated: use `Context::tool`. `argv`'s first part is the program, and the rest its `args`:
-
-```no_run
-# use std::{collections::BTreeMap, path::Path};
-# fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
-#     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
-let (program, args) = argv.split_first().expect("a program");
-let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
-if let Some(stdin) = stdin {
-    command = command.stdin(stdin);
-}
-if !requires_trust {
-    command = command.skip_trust_check();
-}
-let stdout = command.run()?.stdout;
-# Ok(stdout)
-# }
-```
-
-### `execute_reporting`
-
-```rust
-pub fn execute_reporting(cx: &Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>, overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> Result<String>
-```
-
-`execute` without its generic tool-installation advice, for helpers whose own
-error output already says what is missing.
-
-Deprecated: use `Context::tool` as for `execute`, ending in `ToolCommand::run_reporting`:
-
-```no_run
-# use std::{collections::BTreeMap, path::Path};
-# fn migrated(cx: &projections_extractor_sdk::Context, cwd: &Path, argv: Vec<String>, stdin: Option<&str>,
-#     overrides: BTreeMap<String, String>, requires_trust: bool, purpose: Option<&str>) -> anyhow::Result<String> {
-let (program, args) = argv.split_first().expect("a program");
-let mut command = cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default());
-if let Some(stdin) = stdin {
-    command = command.stdin(stdin);
-}
-if !requires_trust {
-    command = command.skip_trust_check();
-}
-let stdout = command.run_reporting()?.stdout;
-# Ok(stdout)
-# }
-```
-
 ### `exported`
 
 ```rust
@@ -2505,7 +2448,7 @@ same whoever starts it.
 | `compare` | `pub fn compare(&self, request: &ComparisonRequest<'_>) -> Result<Value>` | The comparison of two extractions (normalized, of one domain schema) by the default comparator or a comparator file, validated against them: for an extractor whose data includes comparisons, such as fixture scenarios. The runner computes it in the same sandbox as any comparison, so it runs no repository code and needs no trust. Only runners that provide the service (the `projections` CLI, for its built-in extractors) can; others fail with an error saying so. |
 | `definition` | `pub fn definition(&self) -> &Value` | The projection definition. |
 | `diagnose` | `pub fn diagnose(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, without the credentials of its URLs: removed before the diagnostics are cut to their end, which could keep a password without the `scheme://` that marks it as one. |
-| `diagnose_whole` | `pub fn diagnose_whole(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which `Context::diagnose` would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in the order it was added. Its size is what its writer kept, such as a tool's stderr as `Context::run` keeps it (`crate::MAX_STDERR`); the runner keeps the last 1 MiB of an extractor's stderr. |
+| `diagnose_whole` | `pub fn diagnose_whole(&self, text: &str)` | Adds text to the diagnostics written to stderr when the extractor finishes, whole, without the credentials of its URLs: for what a failure says is in the run's log, such as all a failed helper wrote, which `Context::diagnose` would cut to the end of the diagnostics. It comes before the rest of the diagnostics, in the order it was added. Its size is what its writer kept, such as a tool's stderr as `crate::ToolCommand` keeps it (`crate::MAX_STDERR`); the runner keeps the last 1 MiB of an extractor's stderr. |
 | `diagnostics` | `pub fn diagnostics(&self) -> String` | The diagnostics recorded so far: those kept whole (`Context::diagnose_whole`), then the last 32 KiB of the rest (`Context::diagnose`). |
 | `directory` | `pub fn directory(&self) -> Option<&Path>` | The project's directory, or `None` when the revision is read from Git objects. |
 | `entry` | `pub fn entry(&self, relative: &str) -> Result<FileEntry>` | One of the revision's files: whether it is a symlink, and its size. |
@@ -2538,7 +2481,6 @@ same whoever starts it.
 | `request` | `pub fn request(&self) -> &Value` | The request, with its repository root canonicalized. |
 | `require_trust` | `pub fn require_trust(&self) -> Result<()>` | Fails unless the invocation is trusted; call it immediately before running ecosystem tools or repository code. |
 | `root` | `pub fn root(&self) -> &Path` | The project's directory in the examined revision, canonicalized: in a temporary materialization, a workspace or the user's checkout read in place. It is the revision's root unless the definition belongs to a nested project (`repository.project`). |
-| `run` | `pub fn run(&self, cwd: &Path, argv: &[String], stdin: Option<&str>, environment: &BTreeMap<String, String>, purpose: Option<&str>) -> Result<Output>` | Runs a tool without a shell, with exactly `environment` and without checking trust, and records its stderr as a diagnostic. Its stdout is bounded by `Context::max_tool_output`, and a failure's summary leads with `purpose`. |
 | `scope` | `pub fn scope(&self) -> Option<&[String]>` | The declared scope, when the runner enforces one: repository-relative files and directories. Files outside it aren't listed and can't be read. |
 | `subject_exists` | `pub fn subject_exists(&self, relative: &str) -> Result<bool>` | Whether `relative`, an anchor of what the projection describes (its subject: a workflow, a manifest, a schema file), exists at the examined revision. When every anchor checked is missing, `Context::finish` marks the extraction absent and records them as its missing inputs; when any exists, it marks the extraction present, and those checked beside it (a fallback location, say) aren't missing. Check auxiliary inputs, whose absence leaves the subject in place, with `Context::input_exists`. |
 | `subject_found` | `pub fn subject_found(&self, anchor: &str, exists: bool)` | Records `anchor`, an anchor of the subject the extractor checked itself (with matching rules neither `Context::subject_exists` nor `Context::subject_matches` has, such as Node's subpath patterns), as they record theirs: toward the extraction's `presence`, and as a missing input when it doesn't `exist` and no anchor does (`Context::finish`). Check that `anchor` is one the extractor may read first, as they do. |

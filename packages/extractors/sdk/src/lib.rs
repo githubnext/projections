@@ -55,8 +55,7 @@ pub use projections_tokens::{
 };
 pub use report::{Diagnostic, Failed, MAX_WARNINGS, Summaries, fail, failure_report, read_failure_report, take_warnings};
 pub use source::{FileEntry, within};
-#[allow(deprecated)]
-pub use tools::{ToolCommand, execute, execute_reporting};
+pub use tools::ToolCommand;
 pub use values::{
     LabelFormat, array, database_extraction, exported, extraction, input, key, label_format, label_parts, normalize_extraction, object,
     parse_json, percent, pre_exported_schema, pre_exported_snapshot, relationship, review, stable, strings, text, unique_relationships,

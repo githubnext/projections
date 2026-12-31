@@ -78,17 +78,9 @@ npm run tools -- version 0.2.0 --at origin/last-known-good
 npm ci && cargo check --workspace --locked   # confirm both lockfiles
 ```
 
-Until the `last-known-good` branch exists, fetch `main` alone and pass the
-commit ID of a known good commit, found as
-[the `last-known-good` branch](last-known-good.md) says.
-
-`--at <commit>` prepares the release at a commit on `main` (the cut), such as
-[the last known good commit](last-known-good.md): it reads the commit's runs of
-the Projections workflow with `gh`, refuses it unless a full run of it passed
-and no run of it failed in any attempt, then creates the `release/<version>`
-branch there and bumps on it, so the release folds exactly the fragments the cut
-holds. It needs a clean working tree, and can't run with `--offline`. Without
-`--at`, the command bumps the current branch.
+`--at <commit>` bumps on a new `release/<version>` branch at a known good commit
+on `main`, the cut, and refuses any other; without it, the command bumps the
+current branch. [Releasing](last-known-good.md#releasing) says how it decides.
 
 It prints every file it touched, including `CHANGELOG.md` and the fragments it
 deleted. If a fragment is invalid, or
@@ -280,8 +272,8 @@ A release is cut on a `release/<version>` branch from a known good commit, so
 pull requests keep merging into `main` the whole time: nothing pauses
 ([decision 0124](../../.decisions/0124-releases-cut-on-a-branch-and-merged-back.md)).
 
-1. **Cut.** Pick the cut: a `main` commit whose own full CI run passed and no
-   run failed, usually [the last known good commit](last-known-good.md). Run
+1. **Cut.** Pick the cut, usually
+   [the last known good commit](last-known-good.md), and run
    `npm run tools -- version 0.2.0 --at <cut>` (see
    [bumping the version](#bumping-the-version)), review and edit the notes in
    `CHANGELOG.md`, commit the result as one commit, the version commit, and push
@@ -291,12 +283,10 @@ pull requests keep merging into `main` the whole time: nothing pauses
    commit's own full run. Wait for its `ci-ok` to pass: a release is tagged only
    on a commit whose own full run passed
    ([decision 0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)),
-   and the release approval refuses to publish without one. A cut from before
-   release branches ran CI on push has an older `ci.yml` that doesn't, so
-   `tools version --at` says to start the run by hand:
+   and the release approval refuses to publish without one. An older cut's push
+   runs nothing, so `tools version --at` says to start it by hand:
    `gh workflow run ci.yml --ref release/0.2.0`, which also runs it again. If it
-   fails, fix the cause on `main` and cut again from a newer good commit, rather
-   than adding commits to the release branch: the tag goes on the version commit
+   fails, fix it on `main` and cut again: the tag goes on the version commit
    itself.
 3. **Merge back.** Open a pull request from `release/0.2.0` into `main`, with
    the `no changelog` label, and have its notes approved. Merge it with **Create

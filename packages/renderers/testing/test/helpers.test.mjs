@@ -2327,6 +2327,18 @@ test("a built-in renderer's own craft isn't checked against a definition, unless
   assert.deepEqual(selectedChecks({builtInRenderer: true, checks: ['code-font']}), ['code-font'])
 })
 
+test('a run names a check by its earlier, UK-spelled ID until 0.17.0, and runs it under its ID', async () => {
+  assert.deepEqual(selectedChecks({checks: ['label-centring', 'centred-pixels', 'code-font']}), [
+    'label-centering',
+    'centered-pixels',
+    'code-font',
+  ])
+  await assert.rejects(
+    runChecks({}, {mode: 'extraction'}, {checks: ['label-centring', 'no-such-check']}),
+    /No renderer check is named no-such-check;/u,
+  )
+})
+
 test('stage-frame names an edge around the stage, a nested scroller and a tall item revealed past its start', async () => {
   const frameDriver = ({framing = [], scrollers = [], target = null, tall = true, top = 12, selectedFraming = framing}) => {
     const selections = []

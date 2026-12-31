@@ -63,3 +63,28 @@ export type CheckId =
   | 'label-lines'
   | 'wrap-before-cut'
   | 'drawn-reported'
+
+/**
+ * A check's ID under its earlier, UK spelling, which a caller may still name it by.
+ *
+ * @deprecated Name `label-centering` or `centered-pixels` (deprecations: renderer-testing-uk-names).
+ */
+export type EarlierCheckId = 'label-centring' | 'centred-pixels'
+
+/** A check as a caller names it: its ID, or until 0.17.0 its earlier spelling (`EarlierCheckId`). */
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled IDs stay until 0.17.0 (deprecations: renderer-testing-uk-names).
+export type CheckName = CheckId | EarlierCheckId
+
+/** The ID each earlier spelling names. */
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled IDs stay until 0.17.0 (deprecations: renderer-testing-uk-names).
+const earlierCheckIds: Readonly<Record<EarlierCheckId, CheckId>> = {
+  'label-centring': 'label-centering',
+  'centred-pixels': 'centered-pixels',
+}
+
+/** Whether a check's name is an earlier spelling of its ID. */
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- The UK-spelled IDs stay until 0.17.0 (deprecations: renderer-testing-uk-names).
+const isEarlier = (name: CheckName): name is EarlierCheckId => Object.hasOwn(earlierCheckIds, name)
+
+/** The checks named, by their IDs: an earlier spelling as the check it names, any other name as it is. */
+export const currentChecks = (names: readonly CheckName[]): CheckId[] => names.map(name => (isEarlier(name) ? earlierCheckIds[name] : name))

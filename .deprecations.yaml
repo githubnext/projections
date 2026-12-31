@@ -143,6 +143,17 @@ deprecations:
       - {path: packages/renderers/kit/src/scope-neighbor-ids.ts, contains: earlierNeighborGroupPrefix}
       - {path: packages/renderers/kit/src/react/shell/kit-renderer.tsx, contains: currentRowId}
 
+  - id: renderer-testing-uk-names
+    kind: api
+    what: "The renderer testing library's UK-spelled names: the `OffCentreLabel` type, and the check IDs `label-centring` and `centred-pixels` as a caller names them in `checks`."
+    replacement: '`OffCenterLabel`, and the check IDs `label-centering` and `centered-pixels`, which the results always carry.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/testing/src/types.ts, contains: OffCentreLabel}
+      - {path: packages/renderers/testing/src/types/check-id.ts, contains: EarlierCheckId}
+
   - id: tetragon-unmodelled-field
     kind: value
     what: "`tetragon-policies`' `data.unmodelled`, the fields it doesn't model, under their earlier spelling."

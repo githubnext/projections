@@ -358,3 +358,23 @@ fn a_rooted_path_fails_at_the_factory_s_line() {
         accepts("a:cache/project.assets.json");
     }
 }
+
+#[test]
+fn removing_a_project_removes_its_target_frameworks_and_what_they_resolve() {
+    let (extraction, _) = scripted(
+        r#"load("@projections/nuget", "nuget")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return nuget.defaults(options).after(nuget.GRAPH, stage("acme/drop", drop))
+
+def drop(context):
+    for project in context.entities(kind = "project"):
+        context.remove(project["id"])
+"#,
+    );
+    let extraction = extraction.unwrap();
+    // The fixture's one project owns every target framework and library: none is left behind.
+    assert_eq!(extraction["entities"], json!([]), "{extraction}");
+    assert_eq!(extraction["relationships"], json!([]), "{extraction}");
+}

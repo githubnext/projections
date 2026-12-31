@@ -67,6 +67,17 @@ fn git_objects_are_listed_only_when_first_needed() {
 }
 
 #[test]
+fn given_files_replace_a_listing_already_made() {
+    let (root, tree) = repository();
+    let cx = objects(root.path(), &tree, None);
+    assert_eq!(cx.files().unwrap(), [".gitignore", "a.txt", "src/b.json"]);
+    let cx = cx.with_files(vec!["a.txt".to_owned()]);
+    assert!(cx.files_given());
+    assert_eq!(cx.repository_files().unwrap(), ["a.txt"]);
+    assert_eq!(cx.files().unwrap(), ["a.txt"]);
+}
+
+#[test]
 fn git_objects_list_and_read_the_tree_with_nothing_on_disk() {
     let (root, tree) = repository();
     // Changing the working tree changes nothing: the tree is read from objects.

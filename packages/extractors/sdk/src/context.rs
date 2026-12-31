@@ -270,7 +270,9 @@ impl Context {
     /// Uses `files` (repository-relative) as the revision's files instead of
     /// walking the root.
     pub fn with_files(mut self, files: Vec<String>) -> Self {
-        let _ = self.repository_files.set(files);
+        // In place of any listing already made, and of the project's files derived from it.
+        self.repository_files = OnceLock::from(files);
+        self.files = OnceLock::new();
         self.files_given = true;
         self
     }

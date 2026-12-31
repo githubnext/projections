@@ -234,14 +234,17 @@ impl<'c> Results<'c> {
     fn extraction(self) -> Value {
         let mut metadata = Map::new();
         metadata.insert("ecosystem".into(), json!(ECOSYSTEM));
+        // What the server's initialization answer says is read as literal JSON, so it is drawn in the form the writer
+        // reads, as its declarations are. How it was launched, and what other stages add, are already in that form.
+        let literal = |value: Value| projections_extractor_sdk::numbers::parse(&value.to_string()).unwrap_or(value);
         if !self.surface.server.is_null() {
-            metadata.insert("server".into(), self.surface.server.clone());
+            metadata.insert("server".into(), literal(self.surface.server.clone()));
         }
         if !self.surface.protocol_version.is_empty() {
-            metadata.insert("protocolVersion".into(), json!(self.surface.protocol_version));
+            metadata.insert("protocolVersion".into(), literal(json!(self.surface.protocol_version)));
         }
         if let Some(instructions) = &self.surface.instructions {
-            metadata.insert("instructions".into(), json!(instructions));
+            metadata.insert("instructions".into(), literal(json!(instructions)));
         }
         if let Some(launch) = &self.launch {
             metadata.insert("launch".into(), launch.named.clone());

@@ -166,6 +166,16 @@ fn a_description_that_starts_with_the_integer_mark_is_written_as_the_server_list
     let extraction = testing::extract(&cx, |cx| extract(cx, |_| Pipeline::from(vec![listed]))).unwrap();
     let tool = of_kind(&extraction, "tool")[0];
     assert_eq!(tool["data"]["description"], "\u{E000}1", "{tool}");
+
+    // So is what its initialization answer says: its instructions, and its name and title.
+    let initialized = Stage::new("acme/initialized", |results| {
+        results.surface.server = json!({"name": "notes", "title": "\u{E000}1"});
+        results.surface.instructions = Some("\u{E000}1".to_owned());
+        Ok(())
+    });
+    let extraction = testing::extract(&cx, |cx| extract(cx, |_| Pipeline::from(vec![initialized]))).unwrap();
+    assert_eq!(extraction["metadata"]["instructions"], "\u{E000}1", "{extraction}");
+    assert_eq!(extraction["metadata"]["server"]["title"], "\u{E000}1", "{extraction}");
 }
 
 #[test]

@@ -10,10 +10,7 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "ProjectionsConformance",
-            dependencies: [
-                .product(name: "ProjectionsExtractor", package: "sdk-swift"),
-                .product(name: "ProjectionsExtractorTesting", package: "sdk-swift"),
-            ]
+            dependencies: [.product(name: "ProjectionsExtractor", package: "sdk-swift")]
         )
     ],
     swiftLanguageModes: [.v6]

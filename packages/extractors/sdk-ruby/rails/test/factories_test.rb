@@ -1,19 +1,17 @@
 # frozen_string_literal: true
 
 require_relative "test_helper"
-require "githubnext/projections/testing"
 
 # The factories work as their inputs do: a stage made by hand rejects what the definition's inputs reject, and reads
 # with what it was made with.
 class FactoriesTest < Minitest::Test
   Projections = GitHubNext::Projections
   Schema = Projections::Rails::Schema
-  Testing = Projections::Testing
 
   FIXTURES = File.join(__dir__, "fixtures")
 
   def extract(fixture, &compose)
-    request = Testing.fixture_request(File.join(FIXTURES, fixture), id: "schema")
+    request = Fixtures.request(File.join(FIXTURES, fixture))
     previous = $stderr
     $stderr = StringIO.new
     Schema.extract(request, &compose)

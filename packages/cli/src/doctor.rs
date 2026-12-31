@@ -309,7 +309,7 @@ const TOOLCHAIN_ONLY_WITH_TRUST: &[&str] = &["nuget-dependencies"];
 pub(crate) fn needs_toolchains(definitions: &[Value]) -> bool {
     definitions.iter().any(|definition| match extractors::builtin(definition) {
         None => true,
-        Some(id) if TOOLCHAIN_ONLY_WITH_TRUST.contains(&id) => extractors::runs_tools(definition),
+        Some(id) if TOOLCHAIN_ONLY_WITH_TRUST.contains(&id) => extractors::builtin_requires_trust(definition),
         Some(id) => !extractors::reads_files_only(id, &definition["inputs"]),
     })
 }

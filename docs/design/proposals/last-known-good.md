@@ -232,12 +232,14 @@ them) before approving again.
   two-commit checkout until it has the version commit's parent, only when the
   merge changes the root `Cargo.toml`.
 - **`tools version --at <commit>`**, a new option for the cut, so the maintainer
-  doesn't have to branch from the right commit by hand. It reads the commit's
-  full runs of the Projections workflow (through `gh`) and refuses the commit
-  unless one passed and no run of it failed in any attempt: the same rule
-  `last-known-good` uses. Then it creates `release/<version>` at that commit and
-  makes the version commit there, as `tools version <version>` does today.
-  Without `--at`, `tools version` works on the current branch as it does now.
+  doesn't have to branch from the right commit by hand. It reads every run of
+  the Projections workflow on the commit, and every attempt of each (through
+  `gh`), and refuses the commit unless a full run of it passed on its first
+  attempt and no run of it, full or smoke, failed in any attempt: the same rule
+  that moves `last-known-good`. Then it creates `release/<version>` at that
+  commit and makes the version commit there, as `tools version <version>` does
+  today. Without `--at`, `tools version` works on the current branch as it does
+  now.
 - **`tools version --from <commit>`**, a new option for cutting again: it starts
   the section from that version commit's approved section, rather than from the
   fragments, and folds only the fragments at the new cut that it didn't fold. It
@@ -253,16 +255,18 @@ them) before approving again.
   cut held is in the tag's notes. It still only reads files.
 - **`.github/workflows/release-approval.yml`**: one new check, before
   publishing, that the tagged commit is a cut's version commit:
-  - no full run of the tagged commit failed, so a commit that `last-known-good`
-    points at but that a later run failed on can't publish;
+  - no run of the tagged commit, full or smoke, failed in any attempt, and a
+    full run of it passed on its first attempt, so a commit a later run failed
+    on can't publish;
   - the tagged commit itself is on `main`'s history (`compare/main...<tag>` is
     `identical` or `behind`), so a version commit whose pull request hasn't
     merged can't publish;
-  - its first parent (the cut) is on `main` too, and has a full run of its own
-    that passed and none that failed, the rule `tools version --at` checks. This
-    reads the cut's own runs rather than asking whether `last-known-good`
-    contains it: a cut proved by a manual run while later merges keep `main` red
-    is still a good cut, though the branch can't reach it;
+  - its first parent (the cut) is on `main` too, and is known good by the rule
+    `tools version --at` checks: a full run of it passed on its first attempt,
+    and no run of it, full or smoke, failed in any attempt. This reads the cut's
+    own runs rather than asking whether `last-known-good` contains it: a cut
+    proved by a manual run while later merges keep `main` red is still a good
+    cut, though the branch can't reach it;
   - it differs from the cut only as `tools version <version>` makes it: running
     that at the cut gives the same files, except `CHANGELOG.md`, where the
     approver may have edited the new section's wording. That covers every file

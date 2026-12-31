@@ -290,7 +290,6 @@ test("credit that can't be resolved stops the release bump before it changes any
     mkdirSync(join(root, 'changelog.d'))
     writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
     writeFileSync(join(root, 'changelog.d/2.md'), '---\nsection: fixes\n---\n\n- **Fix** (#2).\n')
-    writeFileSync(join(root, 'changelog.d/credit.json'), JSON.stringify({team: [], agents: []}))
     const cargo = read(root, 'Cargo.toml')
     assert.throws(
       () =>

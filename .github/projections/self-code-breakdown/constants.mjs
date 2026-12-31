@@ -250,7 +250,7 @@ export const RULES = [
   {
     id: 'docs',
     applies: 'other',
-    rule: 'Markdown, text, licences and everything under `docs/`, `changelog.d/` and `notices/` are other (docs).',
+    rule: 'Markdown, text, licenses and everything under `docs/`, `changelog.d/` and `notices/` are other (docs).',
   },
   {id: 'examples', applies: 'other', rule: 'Everything under `examples/` is other (examples).'},
   {id: 'stories', applies: 'other', rule: 'Storybook stories (`*.stories.*`) and `tools/storybook/` are other (stories).'},

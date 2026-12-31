@@ -31,10 +31,26 @@ export function failuresVerdict(testCase, answer, matched) {
   // The whole error: each message a raised error has.
   const unlogged = (testCase.raise ?? []).filter(message => message && !stderr.includes(message))
   if (unlogged.length > 0) return `expected stderr to hold the whole error, ${unlogged.join(', ')} among it, got ${JSON.stringify(stderr)}`
-  const logged = {...answer, value}
-  return testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes
-    ? keptSecrets(testCase, logged)
-    : matched(logged)
+  // The summary's words as the SDKs' messages (decision 0119), checked where a case expects them.
+  const {words, value: worded} = withoutWords(value)
+  if (testCase.expected.words !== undefined && !isDeepStrictEqual(words, testCase.expected.words)) {
+    return `expected the summary's words to be ${JSON.stringify(testCase.expected.words)}, got ${JSON.stringify(words)}`
+  }
+  // The rest of the case judges the report as it was before words: its expectation without them too.
+  const {words: _expectedWords, ...expected} = testCase.expected
+  const judged = {...testCase, expected}
+  // Secrets are kept out of the whole report, its words' arguments included.
+  if (testCase.secrets || testCase.summaryStartsWith || testCase.summaryOfType || testCase.summaryIncludes) {
+    return keptSecrets(judged, {...answer, value})
+  } else return matched({...answer, value: worded}, judged)
+}
+
+/** `value`'s report without its failure's `words`, and those words: the rest of the case judges the report without them. */
+function withoutWords(value) {
+  const failure = value?.report?.failure
+  if (typeof failure !== 'object' || failure === null || !('words' in failure)) return {words: undefined, value}
+  const {words, ...rest} = failure
+  return {words, value: {...value, report: {...value.report, failure: rest}}}
 }
 
 export function keptSecrets(testCase, answer) {
@@ -69,7 +85,7 @@ export function keptSecrets(testCase, answer) {
   if (missing.length > 0) return `expected the summary to say ${JSON.stringify(missing)}, got ${JSON.stringify(summary)}`
   const said = (testCase.summaryExcludes ?? []).filter(words => summary.includes(words))
   if (said.length > 0) return `expected the summary not to say ${JSON.stringify(said)}, got ${JSON.stringify(summary)}`
-  const {summary: _summary, ...failure} = report.failure
+  const {summary: _summary, words: _words, ...failure} = report.failure
   const rest = {...report, failure}
   if (testCase.expected.report && !isDeepStrictEqual(rest, testCase.expected.report)) {
     return `expected ${JSON.stringify(testCase.expected.report)} besides its summary, got ${written}`

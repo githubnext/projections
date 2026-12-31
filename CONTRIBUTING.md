@@ -354,7 +354,7 @@ workspace's registry setting.
 | npm | `https://packagefeedproxy.microsoft.io/npm/` | `.npmrc`; CI also sets `npm_config_registry` for installs outside the workspace |
 | PyPI | `https://packagefeedproxy.microsoft.io/pypi/simple/` | `PIP_INDEX_URL` in CI (the Django helper's requirements) |
 | NuGet | `https://packagefeedproxy.microsoft.io/nuget/v3/index.json` | `nuget.config` (the .NET extractor SDK's restores too), and the `--source` of the native suites' own restores |
-| Maven | Maven Central and the Gradle Plugin Portal | The Spring fixture's `pom.xml`, `build.gradle` and `settings.gradle` (the defaults) |
+| Maven | Maven Central and the Gradle Plugin Portal | The Spring fixture's `pom.xml`, `build.gradle` and `settings.gradle`, and the POMs that `spring-routes`' checks write (the defaults) |
 
 Because pip has no committed config file here, set `PIP_INDEX_URL` the same way
 CI does when running the native Django suite locally. Maven currently uses Maven
@@ -539,6 +539,29 @@ request's authors (see [credit](changelog.d/README.md#credit)). Contributing
 source does not imply publication, deployment, repository administration, or
 credential changes. First-party contributions fall under the repository's
 [MIT license](LICENSE); keep third-party notices intact.
+
+### Deprecating something
+
+Before 1.0 a change may break at once; deprecating instead is a choice made
+change by change ([0048](.decisions/0048-deprecation-optional-before-1-0.md)).
+When you deprecate something (an API, a flag, a setting, a value Projections
+emits, a schema field, a built-in), keep the old form working with a warning
+that names its replacement, and, in the same pull request:
+
+- add its entry to [`.deprecations.yaml`](.deprecations.yaml): what it is, what
+  replaces it, the release that deprecates it, the release it must be gone by
+  (`remove`, usually the next minor), where it lives, and its removal's tracking
+  issue, which you open or cite (0048);
+- name that entry in every deprecation marker in code, `(deprecations: <id>)`:
+  ``@deprecated Use `newName` (deprecations: old-name).``, or
+  ``note = "use `new_name` (deprecations: old-name)"`` in Rust;
+- add a [changelog fragment](changelog.d/README.md) for the release notes'
+  behavior changes section that names the replacement.
+
+Removing it deletes the entry and closes the issue in the same pull request. A
+release can't be cut while an entry is due by it, and `tools check` fails a
+marker that names no entry or an entry whose locations no longer match (see
+[scheduled removals](docs/maintainers/scheduled-removals.md)).
 
 ## Licenses and notices
 

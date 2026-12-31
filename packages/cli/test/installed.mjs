@@ -256,7 +256,7 @@ try {
   await writeFile(path.join(repo, 'index.ts'), 'export function nativeExport(value: string): string { return value }\n')
   // TypeScript extractors use the repository's own compiler, which Projections never ships.
   assert.match(
-    spawnSync(binary, ['show', '-p', 'native-ts', '--json'], {
+    spawnSync(binary, ['show', '-p', 'native-ts', '--trust', '--json'], {
       cwd: repo,
       encoding: 'utf8',
       env: {PATH: process.env.PATH, LANG: 'C.UTF-8', ...isolated},
@@ -265,7 +265,7 @@ try {
   )
   await writeFile(path.join(repo, '.gitignore'), 'node_modules/\n')
   await cp(path.join(source, 'node_modules/typescript'), path.join(repo, 'node_modules/typescript'), {recursive: true})
-  const typed = JSON.parse(cli('show', '-p', 'native-ts', '--json'))
+  const typed = JSON.parse(cli('show', '-p', 'native-ts', '--trust', '--json'))
   assert.equal(typed.extraction.schema, 'api/v0')
   assert.ok(
     typed.extraction.entities.some(node => node.id.includes('nativeExport')),

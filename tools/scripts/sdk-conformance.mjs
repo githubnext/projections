@@ -88,7 +88,7 @@ const pick = (value, wanted) => Object.fromEntries(Object.keys(wanted).map(key =
 
 /** The families whose cases are judged their own way, beyond comparing a successful answer with what is expected. */
 const ownVerdicts = {
-  failures: (family, testCase, answer) => failuresVerdict(testCase, answer, logged => matched(family, testCase, logged)),
+  failures: (family, testCase, answer) => failuresVerdict(testCase, answer, (logged, judged) => matched(family, judged, logged)),
   result: (_family, testCase, answer) => resultVerdict(testCase, answer),
 }
 

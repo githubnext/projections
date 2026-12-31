@@ -340,6 +340,7 @@ fn a_project_whose_feed_refuses_access_is_skipped_with_a_limitation() {
                     message: "dotnet exited with exit code 1".into(),
                     stdout: said.into_bytes(),
                     stderr: Vec::new(),
+                    words: Vec::new(),
                 }
                 .into());
             }
@@ -393,6 +394,7 @@ fn host_paths(root: &Path, checkout: &Path, named: &Path, project: &str) -> Cont
                         )
                         .into_bytes(),
                         stderr: Vec::new(),
+                        words: Vec::new(),
                     }
                     .into());
                 }
@@ -471,6 +473,7 @@ fn build_properties(root: &Path) -> Context {
                             )
                             .into_bytes(),
                             stderr: Vec::new(),
+                            words: Vec::new(),
                         }
                         .into());
                     }

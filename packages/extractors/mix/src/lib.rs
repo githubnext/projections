@@ -41,6 +41,8 @@ mod graph;
 mod options;
 mod pipeline;
 mod read;
+#[cfg(feature = "scripts")]
+pub mod script;
 mod term;
 mod unreadable;
 

@@ -38,13 +38,19 @@ export function nameEveryNamespace(contract: Contract): Contract {
 /** The schema each target's database uses when a model names none: it is left out of IDs, as prisma-schema does. */
 const DEFAULT_NAMESPACES: Readonly<Record<string, string>> = {postgres: 'public'}
 
+/** The namespaces Prisma 8 binds late, to the database's default schema: `unbound`, and `__unbound__` as earlier releases spell it. */
+export const UNBOUND: readonly string[] = ['unbound', '__unbound__']
+
 /**
- * The database schema an item's ID and data name, or `null` for the target's default one (PostgreSQL's `public`, or
- * the only namespace of a contract for a target without schemas), as prisma-schema leaves out a model's schema unless
- * the model names one. A contract given to `nameEveryNamespace` names every one.
+ * The database schema an item's ID and data name, or `null` for the target's default one (PostgreSQL's `public`, the
+ * late-bound namespace (`UNBOUND`), or the only namespace of a contract for a target without schemas), as prisma-schema
+ * leaves out a model's schema unless the model names one. A contract given to `nameEveryNamespace` names every one, the
+ * late-bound namespace as the target's default (`public`).
  */
 export function namespaceOf(contract: Contract, namespaceId: string): string | null {
-  if (everyNamespace.has(contract)) return namespaceId
+  const unbound = UNBOUND.includes(namespaceId)
+  if (everyNamespace.has(contract)) return unbound ? (DEFAULT_NAMESPACES[contract.target] ?? namespaceId) : namespaceId
+  if (unbound) return null
   const fallback = DEFAULT_NAMESPACES[contract.target]
   if (fallback !== undefined) return namespaceId === fallback ? null : namespaceId
   return Object.keys(contract.storage.namespaces).length === 1 ? null : namespaceId

@@ -50,7 +50,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
           cache-dependency-path: package-lock.json
-      # Ruby 3.3, the Ruby SDK's floor, which its tests and rails-schema's Ruby program run on.
+      # Ruby 3.3, the Ruby SDK's floor, which its tests and the Rails built-ins' Ruby programs run on.
       - uses: ruby/setup-ruby@v1.349.0
         with:
           ruby-version: '3.3'

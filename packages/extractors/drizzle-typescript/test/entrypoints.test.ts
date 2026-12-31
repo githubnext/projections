@@ -43,7 +43,11 @@ function expectFailure(result: ReturnType<typeof run>, fix: RegExp, privateDetai
   assert.equal(result.status, 1, result.stderr)
   const report: unknown = JSON.parse(output)
   assert.ok(isObject(report) && isObject(report.failure))
-  assert.deepEqual(Object.keys(report.failure), ['summary'])
+  // Only the summary, and the SDK's words for it (decision 0119), never anything private.
+  assert.deepEqual(
+    Object.keys(report.failure).filter(key => key !== 'words'),
+    ['summary'],
+  )
   assert.ok(typeof report.failure.summary === 'string')
   assert.match(report.failure.summary, fix)
   if (privateDetail) {

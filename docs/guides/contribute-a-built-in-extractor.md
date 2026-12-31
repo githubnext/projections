@@ -70,10 +70,9 @@ In order of preference:
    list what it can't see under **Limitations** on its docs page
    (`docs/builtins/extractors/<id>.md`).
    [The extractors README](../../packages/extractors/README.md#runtime-requirements)
-   records the exceptions so far: `prisma-schema` parses schemas itself because
-   Prisma has no stable public API for them, and `rails-schema` reads
-   `db/schema.rb` rather than booting the application, so every revision can be
-   extracted without its gems.
+   records the exceptions so far: `rails-schema` reads `db/schema.rb` rather
+   than booting the application, so every revision can be extracted without its
+   gems.
 
 Some points to keep in mind:
 

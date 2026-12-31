@@ -720,10 +720,12 @@ test("a merge of main into the release branch can't bring back a fragment its ve
   git('switch', '--quiet', main)
   git('merge', '--quiet', '--no-ff', '--no-edit', 'release/0.3.2')
   const report = await checkReport(root, {only: ['release-fragments'], since: git('rev-parse', 'HEAD^1')})
+  const problems = report.failures[0]?.problems ?? []
   assert.deepEqual(
-    report.failures[0]?.problems.map(problem => problem.file),
+    problems.map(problem => problem.file),
     ['changelog.d/7.md'],
   )
+  assert.match(problems[0]?.message ?? '', /Delete it there \(git rm\).*don't fold again/u)
 })
 
 test('a change that keeps the release version passes the release-fragments gate with its fragments', async t => {

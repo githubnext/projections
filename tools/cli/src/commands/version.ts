@@ -12,10 +12,8 @@ import {setReleaseVersion} from '../lib/release-bump.ts'
 import {pendingRemovals} from '../lib/pending-removals.ts'
 import {versionProblems} from '../lib/release-check.ts'
 import {releaseNotesReport} from '../lib/release-notes.ts'
-import {commitVerdict, type CommitRun} from '../lib/last-known-good.ts'
-import {ghCommitRuns} from '../lib/last-known-good-github.ts'
-import {git} from '../lib/repo.ts'
-import {shortCommitLength} from '../constants.ts'
+import type {CommitRun} from '../lib/last-known-good.ts'
+import {prepareAt, pushSteps, unprepareAt, type PreparedAt} from './version-at.ts'
 import {feedbackRepository} from './feedback.ts'
 import {UsageError} from './work/change-set.ts'
 
@@ -38,79 +36,6 @@ export interface VersionOptions {
   at?: string | undefined
   /** How `--at` reads a commit's CI runs: `gh`, unless a test says otherwise. */
   runs?: ((commit: string) => CommitRun[]) | undefined
-}
-
-/** Where `--at` prepared the release: the commit, its new branch, and the commit's full runs that passed. */
-export interface PreparedAt {
-  commit: string
-  branch: string
-  runs: number[]
-  /** The branch, or detached commit, it switched from. */
-  from?: string
-}
-
-/** The commit's CI runs, read with `gh`, or a usage error saying why they couldn't be. */
-function commitRuns(root: string, commit: string, options: VersionOptions): CommitRun[] {
-  if (options.runs) return options.runs(commit)
-  try {
-    return ghCommitRuns(feedbackRepository(root), commit, root)
-  } catch (error) {
-    throw new UsageError(
-      `Couldn't read ${commit.slice(0, shortCommitLength)}'s CI runs: ${error instanceof Error ? error.message : String(error)}`,
-      'Install gh and sign in with gh auth login, then prepare again: nothing was changed',
-    )
-  }
-}
-
-/**
- * With --at: checks that the commit is on origin/main and known good and that the working tree is clean, then switches
- * to a new `release/<version>` branch at it, before anything else changes. A usage error otherwise.
- */
-function prepareAt(root: string, at: string, version: string, options: VersionOptions): PreparedAt {
-  if (options.offline) {
-    throw new UsageError(
-      "--at reads the commit's CI runs on GitHub, so it can't run with --offline",
-      'Drop --offline, or --at for a local preview',
-    )
-  }
-  const commit = git(root, ['rev-parse', '--verify', '--quiet', `${at}^{commit}`])
-  if (!commit) throw new UsageError(`${at} isn't a commit here`, 'Fetch it first: git fetch origin main last-known-good')
-  const short = commit.slice(0, shortCommitLength)
-  if (git(root, ['merge-base', '--is-ancestor', commit, 'origin/main']) === undefined) {
-    throw new UsageError(
-      `${at} (${short}) isn't on origin/main`,
-      'A release is prepared at a commit on main: git fetch origin main, then pick one',
-    )
-  }
-  if (git(root, ['status', '--porcelain']) !== '') {
-    throw new UsageError('The working tree has changes, or git status failed', 'Commit or stash them first: --at switches to a new branch')
-  }
-  const branch = `release/${version}`
-  if (git(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]) !== undefined) {
-    throw new UsageError(`${branch} already exists`, `Delete it, or switch to it and run npm run tools -- version ${version} there`)
-  }
-  const verdict = commitVerdict(commitRuns(root, commit, options))
-  if (!verdict.good) {
-    throw new UsageError(
-      `${short} isn't known good: ${verdict.reason ?? 'unknown'}`,
-      'Pick a commit with a green full run and no failed run, such as origin/last-known-good after git fetch, or run the Projections workflow on it (gh workflow run ci.yml --ref <branch>): nothing was changed',
-    )
-  }
-  const from = git(root, ['symbolic-ref', '--quiet', '--short', 'HEAD']) ?? git(root, ['rev-parse', 'HEAD'])
-  if (git(root, ['switch', '--quiet', '--create', branch, commit]) === undefined) {
-    throw new UsageError(`Couldn't create ${branch} at ${short}`, 'Check git status, then prepare again')
-  }
-  return {commit, branch, runs: verdict.passed, ...(from === undefined ? {} : {from})}
-}
-
-/** A commit ID, which `--at` started from when HEAD was detached rather than on a branch. */
-const detachedFrom = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u
-
-/** Undoes `prepareAt` when the bump stops before changing anything: back to where it started, without the branch. */
-function unprepareAt(root: string, at: PreparedAt): void {
-  if (at.from === undefined) return
-  const back = detachedFrom.test(at.from) ? ['switch', '--quiet', '--detach', at.from] : ['switch', '--quiet', at.from]
-  if (git(root, back) !== undefined) git(root, ['branch', '--quiet', '-D', at.branch])
 }
 
 /** The fragments `set` folds, credited, or a usage error naming every problem before anything changes. */
@@ -223,7 +148,7 @@ export function versionReport(root: string, options: VersionOptions): VersionRep
     noted: notes.length > 0,
   })
   // A prepared release goes up as the version pull request from its branch.
-  const next = at !== undefined && steps.some(step => step.startsWith('git commit')) ? [...steps, `git push -u origin ${at.branch}`] : steps
+  const next = at !== undefined && steps.some(step => step.startsWith('git commit')) ? [...steps, ...pushSteps(at)] : steps
   return {
     status: problems.length ? 'fail' : 'pass',
     version: version ?? 'none',

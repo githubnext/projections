@@ -86,6 +86,8 @@ exclude:
     - 'packages/extractors/sdk-ruby/lib/githubnext/projections/domains.rb'
     - 'packages/extractors/sdk-ruby/lib/githubnext/projections/domains/**'
     - '.github/workflows/release.yml'
+    # The CI planner's rules: configuration data that grows with each language and platform.
+    - '.github/ci-rules.json'
     - '.github/ci-rules.schema.json'
     - 'tools/cli/test/ci-plan.cases.schema.json'
     - 'docs/maintainers/ci-plan.md'
@@ -133,12 +135,6 @@ variances:
     metrics:
       scc.code_lines:
         max: 515
-  .github/ci-rules.json:
-    kind: declarative
-    reason: "The CI planner's rules: each condition names the paths it covers and each matrix entry the conditions it runs for, one per line, so a new language's OS-dependent paths (the Java SDK's, then the Swift and Ruby SDKs') add lines rather than logic."
-    metrics:
-      scc.code_lines:
-        max: 508
   docs/contracts/extractors.md:
     kind: declarative
     reason: "The extractor contract, with the SDK concept table tools/sdkgen writes from packages/schemas/src/sdk-concepts.ts: a row names a concept in every SDK, one column each, and a Markdown table row can't wrap."

@@ -22,11 +22,9 @@ by hairlines. The area outside the rounded corners is transparent with a pixel
 of breathing room around the card, so it blends cleanly onto any background,
 including GitHub's light and dark READMEs. Card surfaces, borders, and rules
 follow `--color-mode`; for a README, draw both with `--color-mode light,dark`
-and switch between them using `<picture>` and `prefers-color-scheme`.
-`--theme light|dark` is `--color-mode`'s former name, deprecated: it still
-works, with a warning, until a later minor release
-([#1935](https://github.com/githubnext/projections/issues/1935)). `--theme`
-itself names a theme, which colors the [`--html` page](html-pages.md#theme).
+and switch between them using `<picture>` and `prefers-color-scheme`. `--theme`
+names a [theme](../concepts/themes.md#theme), never a color mode: `--theme dark`
+is refused, with a hint to use `--color-mode dark`.
 
 To draw in a theme other than Projections' own, give `--theme` a
 [built-in theme](agent-tools.md#built-in-themes)'s name or a

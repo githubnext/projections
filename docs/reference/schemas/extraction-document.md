@@ -16,7 +16,7 @@ definitions into [`packages/schemas/schemas/extraction-document/v0.json`](../../
 | `projection.title` | string | Yes | At least 1 character. |
 | `projection.renderer` | [`renderer`](definition.md#renderer) | Yes |  |
 | `extraction` | [Projections extraction](extraction.md) | Yes |  |
-| `provenance` | object | Yes |  |
+| `provenance` | any or any | Yes |  |
 | `provenance.revision` | [`revision`](#revision) | Yes |  |
 | `provenance.extractor` | object | Yes |  |
 | `provenance.extractor.id` | string | Yes | At least 1 character. |
@@ -26,7 +26,7 @@ definitions into [`packages/schemas/schemas/extraction-document/v0.json`](../../
 | `provenance.definitionDigest` | string | Yes | `sha256:` digest of the canonical definition and its extractor's and comparator's declared sources. Pattern `^sha256:[0-9a-f]{64}$`. |
 | `provenance.definitionCatalogs` | map of [Projections definition catalog](definition-catalog.md) |  | The definition's catalogs (`messages/<locale>.json` beside it), by BCP 47 locale: its own text and the messages it rewords, in each language it has. Viewers word the projection from them; like `presentation`, they never keep two extractions from being compared, so they stay out of `definitionDigest`. Absent when it has none. At most 64 properties. |
 | `provenance.reproducibility` | [`reproducibility`](definition.md#reproducibility) | Yes |  |
-| `provenance.limitations` | array of string | Yes | What the run left out or relied on, in English alone: the messages of `limitationEntries`, in the same order. Deprecated for `limitationEntries`, which v1 keeps in its place; writers write both until then. |
+| `provenance.limitations` | array of string |  | What the run left out or relied on, in English alone: the messages of `limitationEntries`, in the same order. Deprecated for `limitationEntries`, which v1 keeps in its place; writers write both until then, and a document has at least one of the two. |
 | `provenance.limitationEntries` | array of [`limitationEntry`](#limitationentry) |  | The same limitations as `limitations`, in the same order: each its English and, where the CLI wrote it, its words, which hosts word in the viewer's language. Absent from extractions saved before Projections recorded it, whose `limitations` say them in English alone. |
 | `provenance.toolchain` | map of string |  |  |
 | `provenance.execution` | [`execution`](#execution) |  |  |

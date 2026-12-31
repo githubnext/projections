@@ -110,3 +110,28 @@ fn supplied_output_is_read_from_words_and_from_an_older_document_s_english() {
         None
     );
 }
+
+#[test]
+fn a_saved_extraction_reads_with_its_limitations_as_entries_alone_but_not_with_neither() {
+    let extraction = json!({"protocolVersion": 0, "schema": "graph/v0", "entities": [], "relationships": []});
+    let normalized = crate::engine("normalize", json!({"extraction": extraction})).unwrap();
+    let digest = crate::engine("canonicalize", json!({"extraction": normalized})).unwrap()["digest"].clone();
+    let document = |limitations: Value| {
+        let mut provenance = json!({
+            "revision": {"kind": "commit", "ref": "a".repeat(40), "commit": "a".repeat(40), "dirty": false},
+            "extractor": {"id": "executable", "version": "1"},
+            "definition": {"id": "services", "title": "Services", "renderer": "graph", "extractor": {"command": ["python3", "extract.py"]}},
+            "definitionDigest": format!("sha256:{}", "d".repeat(64)),
+            "reproducibility": "local",
+        });
+        provenance.as_object_mut().unwrap().extend(limitations.as_object().unwrap().clone());
+        json!({"format": "projections.extraction", "version": 0, "projection": {"id": "services", "title": "Services", "renderer": "graph"},
+            "extraction": extraction, "provenance": provenance, "digest": digest})
+    };
+    // As writers will write it once they stop writing the strings (decision 0093): kept as it is.
+    let entries = json!({"limitationEntries": [{"message": "External toolchains are not installed or pinned automatically."}]});
+    let read = crate::artifact::validate_extraction(&document(entries.clone())).unwrap();
+    assert_eq!(read["provenance"]["limitationEntries"], entries["limitationEntries"]);
+    assert!(read["provenance"].get("limitations").is_none(), "{read}");
+    assert!(crate::artifact::validate_extraction(&document(json!({}))).is_err());
+}

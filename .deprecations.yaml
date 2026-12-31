@@ -66,7 +66,7 @@ deprecations:
     what: "`--theme light|dark|light,dark` on `show`, `compare` and `view screenshot`, and `/api/sweep/thumbnail`'s `theme=`."
     replacement: '`--color-mode` and `color-mode=`; `--theme` then names a theme only.'
     deprecated: 0.15.0
-    remove: 0.16.0
+    remove: 0.17.0
     issue: 1935
     decision: '0079'
     note: Pull request 2089 removes it; it deletes this entry. The `theme` field of `projections.screenshot` JSON is a schema field, kept until that schema's next major (decision 0012).
@@ -80,7 +80,7 @@ deprecations:
     what: The embedding bridge `theme` message's `tokens`, its colors by GitHub design token names.
     replacement: "`colors`, keyed as a theme seed's mode is (`background`, `text`, `muted`, `border`, `accent`, `focus`)."
     deprecated: 0.15.0
-    remove: 0.16.0
+    remove: 0.17.0
     issue: 1956
     decision: '0079'
     note: Pull request 2089 removes it; it deletes this entry.
@@ -94,7 +94,7 @@ deprecations:
     what: The kit's `MassFoldOptions.locale` and `IdenticalFoldOptions.locale`, and the locale string `massFoldLabel` and `identicalGroupLabel` take in place of `messages`.
     replacement: The kit's words, `messages` (`useKitMessages()`).
     deprecated: 0.15.0
-    remove: 0.16.0
+    remove: 0.17.0
     issue: 1989
     decision: '0099'
     locations:
@@ -107,7 +107,7 @@ deprecations:
     what: kit/react's `useKitMessage`.
     replacement: "`useKitMessages()[id]` for a kit word, and `defineMessages`' `useMessage` for a renderer's own words."
     deprecated: 0.15.0
-    remove: 0.16.0
+    remove: 0.17.0
     issue: 2006
     decision: '0099'
     locations:
@@ -119,7 +119,7 @@ deprecations:
     what: The host's `shadcnPalette`, `projectorPalette` under its former name.
     replacement: '`projectorPalette`.'
     deprecated: 0.1.0
-    remove: 0.16.0
+    remove: 0.17.0
     note: Deprecated before the repository's history starts. The host workspace is private, so nothing outside this repository imports it.
     locations:
       - {path: packages/host/core/src/ui/lib/tokens.ts, contains: shadcnPalette}

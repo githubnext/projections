@@ -25,6 +25,8 @@ export type {
 } from '@githubnext/projections-typescript-support/api'
 export {analyze} from './analysis.ts'
 export type {Analysis} from './analysis.ts'
+export {revisionHost} from './host.ts'
+export type {RevisionHost, Served} from './host.ts'
 export {options, withOptions} from './options.ts'
 export type {Definition, Options} from './options.ts'
 export {Api, ENTITY, NAMESPACE, RELATIONSHIP, RESERVED} from './api.ts'

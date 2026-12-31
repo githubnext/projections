@@ -31,6 +31,11 @@ const PROGRAM: Program = Program {
 /// each missing in a revision where it reads none.
 const ANCHORS: [&str; 2] = ["**/database/migrations/*.php", "**/database/schema/*-schema.sql"];
 
+/// The files besides the migrations that decide which applications the library finds when the inputs name none
+/// (`Applications::find`): each one's `composer.json`, which must require `laravel/framework`, and the `artisan` or
+/// route file that marks its directory as one. They are relevance hints, never anchors: a manifest alone has no tables.
+const DISCOVERY: [&str; 3] = ["composer.json", "artisan", "routes/*.php"];
+
 /// The most the library reads of a file it reads as text (`Files::MAX_BYTES`), a `composer.json` among them.
 const MAX_MANIFEST_BYTES: usize = 32 * 1024 * 1024;
 
@@ -78,21 +83,18 @@ pub fn requires_trust(_inputs: &Value) -> bool {
 }
 
 /// The files whose changes may change what it shows, given `inputs`: its default relevance hints, globs relative to the
-/// project ([`projections_extractor_sdk::relevance`]). Soft: they never limit what it reads.
+/// project ([`projections_extractor_sdk::relevance`]), the files that find each application among them when the inputs
+/// name none. Soft: they never limit what it reads.
 pub fn relevance(inputs: &Value) -> Vec<String> {
     use projections_extractor_sdk::relevance::*;
 
     const FILES: [&str; 3] = ["database/migrations/*.php", "database/schema/*-schema.sql", "config/database.php"];
     let mut hints = match path(inputs, "application") {
         Some(application) => under(&application, &FILES),
-        None => under(
-            ".",
-            &FILES
-                .map(|file| format!("**/{file}"))
-                .iter()
-                .map(String::as_str)
-                .collect::<Vec<_>>(),
-        ),
+        None => {
+            let anywhere: Vec<String> = FILES.iter().chain(&DISCOVERY).map(|file| format!("**/{file}")).collect();
+            under(".", &anywhere.iter().map(String::as_str).collect::<Vec<_>>())
+        }
     };
     hints.extend(globs(inputs, &["paths"]).iter().map(|path| format!("{path}/*.php")));
     hints.extend(named(inputs, &["dump"]));

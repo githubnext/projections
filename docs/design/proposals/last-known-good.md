@@ -171,8 +171,12 @@ section, so the new cut carries it over:
 `npm run tools -- version 0.14.0 --at <new cut> --from <old V>` (a new option)
 keeps the old section as approved and folds only the fragments the old version
 commit didn't fold. The approver then reviews every difference from the approved
-section, `git diff <old V> <new V> -- CHANGELOG.md`, which should be the added
-entries alone.
+section, `git diff <old V> <new V> -- CHANGELOG.md`. A newer cut isn't always
+additive, though: `main` may have reverted a change and deleted its fragment
+since the first cut. So `--from` also lists every fragment the old version
+commit folded that is gone or changed at the new cut, and the approver
+reconciles the carried-over entries with the new cut (removing or rewording
+them) before approving again.
 
 ### What changes
 
@@ -209,7 +213,10 @@ entries alone.
   still deletes every fragment at the new cut, so `--tag`'s check below holds. A
   fragment the old commit folded but that changed on `main` since keeps its
   approved entry; `tools version` prints the change, and the approver decides
-  whether to fold it into the wording before approving again.
+  whether to fold it into the wording before approving again. A fragment the old
+  commit folded that's gone at the new cut (a revert deleted it, say) also keeps
+  its entry until someone removes it: `tools version` lists each one, and the
+  approver reconciles those entries with the new cut before approving again.
 - **`tools version --tag`**, which the release's inputs job runs: also fails if
   `changelog.d/` at the tagged commit holds any fragment, so every fragment the
   cut held is in the tag's notes. It still only reads files.
@@ -220,8 +227,11 @@ entries alone.
   - the tagged commit itself is on `main`'s history (`compare/main...<tag>` is
     `identical` or `behind`), so a version commit whose pull request hasn't
     merged can't publish;
-  - its first parent (the cut) is on `main` too, and, once `last-known-good`
-    exists, `last-known-good` contains it;
+  - its first parent (the cut) is on `main` too, and has a full run of its own
+    that passed and none that failed, the rule `tools version --at` checks. This
+    reads the cut's own runs rather than asking whether `last-known-good`
+    contains it: a cut proved by a manual run while later merges keep `main` red
+    is still a good cut, though the branch can't reach it;
   - it differs from the cut only as `tools version <version>` makes it: running
     that at the cut gives the same files, except `CHANGELOG.md`, where the
     approver may have edited the new section's wording. That covers every file
@@ -289,6 +299,9 @@ entries alone.
       alone, installed on this repository alone. Keep its private key in a
       `last-known-good` environment restricted to the default branch, with no
       required reviewers.
+- [ ] Limit `copilot-setup-steps.yml`'s `push` trigger to `main`. It's the only
+      workflow whose `push` trigger has no branch filter, so without that,
+      moving `last-known-good` past a change to it would start its run.
 - [ ] Create `last-known-good` at the newest `main` commit with a passing full
       run, and a ruleset for `refs/heads/last-known-good` that blocks deletion
       and non-fast-forward updates and restricts updates, with the App as its

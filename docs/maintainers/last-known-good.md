@@ -55,9 +55,10 @@ nightly run, manual runs and a version bump's push
 
 ## Using it
 
-- **Is `main` good everywhere right now?** It is when the two branches are
-  equal: `git fetch origin main last-known-good`, then compare `origin/main` and
-  `origin/last-known-good`.
+- **Is `main` good everywhere right now?** It is when the two branches are equal
+  (`git fetch origin main last-known-good`, then compare `origin/main` and
+  `origin/last-known-good`) and no full run of that commit has failed since the
+  branch moved to it.
 - **Building or testing on a known good commit:** check out
   `origin/last-known-good`, after checking that no full run of it has failed
   since it moved.

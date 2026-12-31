@@ -5,12 +5,13 @@ description: "The core of prisma-schema, public so a team composes its own docum
 # Prisma
 
 > **Deprecated**
-> ([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)),
-> with [`prisma-schema`](../prisma-schema/README.md): a team's Prisma stages are
-> TypeScript, on
-> [`@githubnext/projections-prisma`](../prisma-typescript/README.md).
+> ([decision 0116](../../../.decisions/0116-prisma-read-by-the-prisma-package.md)):
+> [`prisma-schema`](../prisma-schema/README.md) now runs
+> [`@githubnext/projections-prisma`](../prisma-typescript/README.md), and
+> nothing uses this crate. A team's Prisma stages are TypeScript, on that
+> package. The rest of this page describes the crate as the built-in used it.
 
-`projections-extractor-prisma` is the core of the
+`projections-extractor-prisma` was the core of the
 [`prisma-schema`](../prisma-schema/README.md) built-in, public so a team can
 encode its own schema conventions on top of it rather than fork it. The built-in
 is this crate's default composition:

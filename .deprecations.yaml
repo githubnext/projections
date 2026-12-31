@@ -1,0 +1,101 @@
+# yaml-language-server: $schema=packages/schemas/internal/deprecations.json
+# Scheduled removals: everything deprecated that still ships, and the release it must be gone by
+# (docs/maintainers/scheduled-removals.md). This file is their only schedule.
+#
+# - Deprecating something adds its entry here, in the same pull request. Its markers in code name the entry:
+#   `@deprecated <text> (deprecations: <id>)`, or `note = "<text> (deprecations: <id>)"` in Rust.
+# - `npm run tools -- version <v>` refuses to bump while an entry's `remove` is <v> or earlier, and the version check
+#   fails a release that has one, so nothing outlives its release unnoticed.
+# - `locations` are where it lives: a path or glob, or `{path: …, contains: …}` for text a file there must hold.
+# - Removing it deletes its entry, in the same pull request. A location that no longer matches fails `tools check`.
+# - Quote a value with characters YAML reads specially (`: `, `?`, `|`, `(`, or a leading backtick or quote).
+#
+# Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json (decision 0093).
+deprecations:
+  - id: flat-definition-layout
+    kind: layout
+    what: The flat definition layout, `.github/projections/<id>.json` with `<id>.rules.yaml`, `<id>.rules.test.yaml` and `<id>.comparator.yaml` beside it.
+    replacement: A folder per projection, `.github/projections/<id>/projection.json` (`projections migrate` moves a flat definition into one).
+    deprecated: 0.5.0
+    remove: 0.16.0
+    issue: 1563
+    note: Decide whether `projections migrate` stays after the reader goes, and make a flat file left behind an invalid definition that names it rather than ignoring it.
+    locations:
+      - {path: packages/cli/src/layout.rs, contains: Layout::Flat}
+      - {path: packages/cli/src/runtime/definitions.rs, contains: deprecated flat}
+      - {path: docs/contracts/definitions.md, contains: flat layout}
+
+  - id: rust-sdk-positional-tool-runners
+    kind: api
+    what: The Rust extractor SDK's positional tool runners, `tools::execute`, `tools::execute_reporting` and `Context::run`.
+    replacement: The `ToolCommand` builder, `cx.tool(program)…`, ending in `.run()` or `.run_reporting()`.
+    deprecated: 0.11.0
+    remove: 0.16.0
+    issue: 1562
+    decision: '0048'
+    locations:
+      - {path: packages/extractors/sdk/src/tools.rs, contains: 'pub fn execute_reporting('}
+
+  - id: ci-flag
+    kind: flag
+    what: The `--ci` flag and the user configuration's `"ci"` key.
+    replacement: '`--remote` and `"remote"`.'
+    deprecated: 0.12.0
+    remove: 0.16.0
+    issue: 1630
+    decision: '0041'
+    note: 'An old `"ci": true` in a user''s configuration should fail and name `"remote"`, rather than be ignored.'
+    locations:
+      - {path: packages/cli/src/network.rs, contains: ci_deprecated}
+      - {path: packages/cli/src/commands/mod.rs, contains: ci_deprecated}
+      - {path: packages/cli/src/network/remote.rs, contains: ci_deprecated}
+
+  - id: kit-fold-label-locale
+    kind: api
+    what: The kit's `MassFoldOptions.locale` and `IdenticalFoldOptions.locale`, and the locale string `massFoldLabel` and `identicalGroupLabel` take in place of `messages`.
+    replacement: The kit's words, `messages` (`useKitMessages()`).
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 1989
+    decision: '0099'
+    locations:
+      - {path: packages/renderers/kit/src/mass-fold/model.ts, contains: 'locale?'}
+      - {path: packages/renderers/kit/src/change-groups/fold.ts, contains: 'locale?'}
+      - {path: packages/renderers/kit/src/messages.ts, contains: givenMessages}
+
+  - id: kit-use-kit-message
+    kind: api
+    what: kit/react's `useKitMessage`.
+    replacement: "`useKitMessages()[id]` for a kit word, and `defineMessages`' `useMessage` for a renderer's own words."
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 2006
+    decision: '0099'
+    locations:
+      - {path: packages/renderers/kit/src/react/messages.ts, contains: exportedUseKitMessage}
+      - {path: packages/renderers/kit/src/react.ts, contains: useKitMessage}
+  - id: definition-conventions-input
+    kind: setting
+    what: A definition's `inputs.conventions`, which `prisma-schema` and `go-orm-schema` read.
+    replacement: Ready-made stages a built-in's library exports, or a stage of the team's own (decision 0120).
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 2052
+    decision: '0120'
+    note: Waits for registry publishing, as prisma-schema does. It goes with prisma-schema, and when go-orm-schema moves out as a Go module, whose goorm takes GORM's naming strategy as an option. `conventions/v0.json` stays additive within v0, in packages/schemas/removed-in-v1.json.
+    locations:
+      - packages/extractors/conventions
+      - docs/contracts/conventions.md
+
+  - id: prisma-schema-built-in
+    kind: built-in
+    what: The `prisma-schema` built-in extractor and its Rust `prisma` library.
+    replacement: '`@githubnext/projections-prisma`, run as the definition''s extractor (with `namespaces: "all"` for a Prisma 7 schema that declared `@@schema("public")`).'
+    deprecated: 0.15.0
+    remove: 0.17.0
+    issue: 2053
+    decision: '0116'
+    note: An interim registry bridge (decision 0102), so it stays until `@githubnext/projections-prisma` publishes to npm and covers what the built-in does. Pull request 2080 makes the built-in run the package and removes the Rust library.
+    locations:
+      - packages/extractors/prisma-schema
+      - .built-ins/extractors/prisma-schema.yaml

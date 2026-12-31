@@ -3075,6 +3075,7 @@ fn adopt_judges_a_schema_change_by_what_its_picture_draws() {
     let repo = tempfile::tempdir().unwrap();
     let root = repo.path();
     git(root, &["init", "--template=", "--quiet"]);
+    crate::support::install_prisma(root);
     fs::create_dir_all(root.join("prisma")).unwrap();
     let id = "  id Int @id\n";
     let stamped = "  id Int @id\n  stamp Int\n";

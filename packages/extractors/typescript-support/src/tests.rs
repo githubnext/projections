@@ -174,6 +174,14 @@ fn a_git_the_checkout_holds_at_the_project_root_never_runs_without_trust() {
     assert!(!marker.exists(), "the checkout's git ran");
 }
 
+/// A built-in that only reads an installed engine never loads the checkout's packages' code, so it isn't refused for trust.
+#[test]
+fn a_built_in_reads_an_installed_engine_or_loads_installed_packages_not_both() {
+    for id in READS_INSTALLED_ENGINES {
+        assert!(!LOADS_INSTALLED_PACKAGES.contains(&id), "{id}");
+    }
+}
+
 /// A built-in whose helper loads the checkout's installed packages is refused without trust before Node starts: here the
 /// checkout's `typescript` package writes a marker when it loads.
 #[test]

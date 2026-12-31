@@ -2,7 +2,7 @@
 // release step that credits their entries (changelog-credit.ts), writes them to CHANGELOG.md and deletes them.
 import {rmSync, writeFileSync} from 'node:fs'
 import {join} from 'node:path'
-import {changelogFile, readFragments, sectionHeading, sections, type Fragment, type SectionKey} from './changelog.ts'
+import {changelogFile, earlierTitles, readFragments, sectionHeading, sections, type Fragment, type SectionKey} from './changelog.ts'
 import {creditFragments, type CreditMode} from './changelog-credit.ts'
 import {readText} from './repo.ts'
 
@@ -49,6 +49,14 @@ export function renderSection(fragments: readonly Fragment[], release?: string):
   return `${parts.join('\n\n')}\n`
 }
 
+/** Every heading that names a section in `version`'s notes: the one it gets now, then those it had before. */
+function sectionHeadings(key: SectionKey, version: string): string[] {
+  const heading = sectionHeading(key, version)
+  const title = sections.find(section => section.key === key)?.title
+  if (!heading || !title) return []
+  return [heading, ...earlierTitles.filter(earlier => earlier.key === key).map(earlier => heading.replace(title, earlier.title))]
+}
+
 /** `## v<version>` sections in CHANGELOG.md: the line each starts at and the line after it ends. */
 function versionSections(lines: readonly string[]): {version: string; start: number; end: number}[] {
   const starts = lines.flatMap((line, index) => (line.startsWith('## ') ? [index] : []))
@@ -61,7 +69,8 @@ function versionSections(lines: readonly string[]): {version: string; start: num
 
 /**
  * Adds the fragments to an existing release section (a prerelease's): each list at the end of its section, new sections
- * in order. Headings name `version`, the base version; a new renderer authors section upgrades to `release`.
+ * in order. Headings name `version`, the base version; a new renderer authors section upgrades to `release`. A section
+ * the notes already have under an earlier title (changelog.ts) keeps that heading, so its anchor still works.
  */
 function mergeInto(existing: string[], fragments: readonly Fragment[], version: string, release: string): string[] {
   const result = existing.slice()
@@ -78,7 +87,8 @@ function mergeInto(existing: string[], fragments: readonly Fragment[], version: 
       result.splice(blockEnd(0), 0, '', sectionBody(key, lines, release))
       continue
     }
-    const at = result.indexOf(`### ${heading}`)
+    const named = new Set(sectionHeadings(key, version).map(title => `### ${title}`))
+    const at = result.findIndex(line => named.has(line))
     if (at >= 0) {
       result.splice(blockEnd(at), 0, ...lines)
       continue
@@ -86,7 +96,7 @@ function mergeInto(existing: string[], fragments: readonly Fragment[], version: 
     const order = sections.findIndex(section => section.key === key)
     const later = result.findIndex(line => {
       if (!line.startsWith('### ')) return false
-      const found = sections.findIndex(section => line === `### ${sectionHeading(section.key, version)}`)
+      const found = sections.findIndex(section => sectionHeadings(section.key, version).some(title => line === `### ${title}`))
       return found > order
     })
     const insertAt = later >= 0 ? later : result.length

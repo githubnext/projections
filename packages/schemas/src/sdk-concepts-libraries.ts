@@ -4,6 +4,8 @@
 import type {SdkConcept} from './sdk.js'
 
 const scriptFail = {gap: '`fail()` writes it and exits'}
+/** An SDK that ships no extension test harness: the per-SDK harnesses are being retired. */
+const unshippedHarness = {gap: 'no harness, as the per-SDK harnesses are being retired'}
 
 /** The shared concepts past the request and its extraction, and each SDK's names for them. */
 export const libraryConcepts: readonly SdkConcept[] = [
@@ -152,10 +154,10 @@ export const libraryConcepts: readonly SdkConcept[] = [
       go: ['pipeline.Preserve'],
       dotnet: ['Preservation.Compose()'],
       java: ['Preservation.compose()'],
-      swift: ['Preservation.compose()'],
+      swift: unshippedHarness,
       elixir: ['Preservation.compose()'],
       php: ['Preservation::compose()'],
-      ruby: ['Testing.compose'],
+      ruby: unshippedHarness,
     },
   },
   {

@@ -532,20 +532,20 @@ pub fn determinism(definition: &Value) -> projections_extractor_sdk::Determinism
 }
 
 /// The scope that applies to a definition, repository-relative: its own
-/// `execution.scope`, else the files a built-in's inputs name (not for a
-/// scripted built-in, whose script may read others through its stages), else,
-/// in a nested project, the project itself, unless the built-in's inputs name a
-/// file outside it, when it reads the whole revision. Its paths are relative to
-/// the project; one that resolves to the repository's root means the whole
-/// revision (`None`).
+/// `execution.scope`, else the files a built-in's inputs name, else, in a nested
+/// project, the project itself, unless the built-in's inputs name a file outside
+/// it, when it reads the whole revision. A built-in composed by a script has the
+/// built-in's scope, so a script that changes nothing reads what the built-in
+/// does; one that reads more declares it. Its paths are relative to the project;
+/// one that resolves to the repository's root means the whole revision (`None`).
 pub fn effective_scope(definition: &Value) -> Option<Vec<String>> {
-    let unscripted = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none());
-    if definition_scope(definition).is_none() && unscripted.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
+    let builtin = extractors::builtin(definition);
+    if definition_scope(definition).is_none() && builtin.is_some_and(|id| extractors::reads_beyond_project(id, &definition["inputs"])) {
         return None;
     }
     let paths = definition_scope(definition)
         .or_else(|| {
-            let builtin = extractors::builtin(definition).filter(|_| extractors::script(definition).is_none())?;
+            let builtin = builtin?;
             let scope = extractors::scope(builtin, &definition["inputs"])?;
             artifact::scope(&json!(scope)).ok().map(|value| {
                 value
@@ -633,13 +633,14 @@ mod tests {
     }
 
     #[test]
-    fn a_scripted_built_in_is_scoped_only_by_its_definition_s_declared_scope() {
+    fn a_scripted_built_in_reads_what_the_built_in_reads_unless_its_definition_declares_more() {
         let inputs = json!({"workflowPath": ".github/workflows/ci.yml"});
         let named = json!({"id": "jobs", "extractor": "github-actions-jobs", "inputs": inputs});
         assert_eq!(effective_scope(&named), Some(vec![".github/workflows/ci.yml".to_owned()]));
-        // Its script's stages may read files the inputs don't name.
+        // A script that changes nothing reads what the built-in does, so it can't rename what it draws.
         let mut scripted = json!({"id": "jobs", "extractor": {"builtin": "github-actions-jobs", "script": "jobs.star"}, "inputs": inputs});
-        assert_eq!(effective_scope(&scripted), None);
+        assert_eq!(effective_scope(&scripted), effective_scope(&named));
+        // One whose script reads more declares it.
         scripted["execution"] = json!({"scope": [".github/workflows"]});
         assert_eq!(effective_scope(&scripted), Some(vec![".github/workflows".to_owned()]));
     }

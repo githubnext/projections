@@ -2300,6 +2300,11 @@ const {parentPort, workerData} = require('node:worker_threads')
 const {spawn} = require('node:child_process')
 const {program, argv, env, signal, port, tree} = workerData
 const flag = new Int32Array(signal)
+// An error that ends the worker is posted where a read takes its answer, which it can do while it waits: the worker's
+// 'error' event reaches the extractor only once its event loop runs again.
+process.on('uncaughtExceptionMonitor', error => {
+  port.postMessage({failed: error instanceof Error ? error.message : String(error)})
+})
 // However the worker ends (an error, or code it was started with that exits), the reader waiting is woken to say so.
 process.on('exit', () => {
   Atomics.store(flag, 0, 2)
@@ -2413,6 +2418,20 @@ function awaitAnswer(flag, timeout) {
     Atomics.wait(flag, 0, WAITING, remaining)
   }
 }
+/** Why a read fails when the reader ended without saying why (`outcome`). */
+function unanswered(outcome) {
+  if (outcome === 'timed-out') return `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
+  else return 'The Git object reader stopped before it answered'
+}
+/** Every read's failure once the worker threw `reason`. */
+function failure(reason) {
+  return `The Git object reader failed: ${reason}`
+}
+/** The error the worker posted as it ended, when `message` is that post. */
+function failed(message) {
+  if (typeof message === 'object' && message !== null && 'failed' in message && typeof message.failed === 'string') return message.failed
+  else return void 0
+}
 /** What `message`, the worker's answer to a read, says: the blob's bytes, or why it can't read it. */
 function answered(message) {
   if (typeof message !== 'object' || message === null) return 'the reader gave no answer'
@@ -2446,7 +2465,7 @@ var Batch = class {
     })
     this.#worker.unref()
     this.#worker.on('error', error => {
-      this.#stopped ??= `The Git object reader failed: ${error instanceof Error ? error.message : String(error)}`
+      this.#stopped ??= failure(error instanceof Error ? error.message : String(error))
       this.close()
     })
     this.#port = port1
@@ -2465,19 +2484,29 @@ var Batch = class {
     })
     const outcome = awaitAnswer(this.#flag, READER_WAIT_MS)
     const message = receiveMessageOnPort(this.#port)?.message
-    if (message === void 0) this.#fail(outcome)
+    if (message === void 0 || failed(message) !== void 0) this.#fail(outcome, message)
     const answer = answered(message)
     if (answer instanceof Uint8Array) return answer
     throw new Error(answer)
   }
-  /** Stops the reader, which gave no answer (`outcome`), and fails the read: this one and every one after it. */
-  #fail(outcome) {
-    this.#stopped =
-      outcome === 'timed-out'
-        ? `The Git object reader gave no answer within ${READER_WAIT_MS / MILLISECONDS_PER_SECOND} seconds`
-        : 'The Git object reader stopped before it answered'
+  /**
+   * Stops the reader, which gave no answer (`outcome`), and fails the read: this one and every one after it, with the
+   * error that ended the worker when it posted one (`message`, or one still on the port).
+   */
+  #fail(outcome, message) {
+    this.#stopped = this.#reported(message) ?? unanswered(outcome)
     this.close()
     throw new Error(this.#stopped)
+  }
+  /** Why the worker ended, as it posted it: in `message`, or in a message still on the port. */
+  #reported(message) {
+    let reason = failed(message)
+    while (reason === void 0) {
+      const next = receiveMessageOnPort(this.#port)
+      if (next === void 0) break
+      else reason = failed(next.message)
+    }
+    return reason === void 0 ? void 0 : failure(reason)
   }
   /** Stops the reader: its worker, and with it the `git cat-file --batch` it runs, whose input then ends. */
   close() {

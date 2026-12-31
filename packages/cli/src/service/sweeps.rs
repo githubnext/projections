@@ -278,12 +278,8 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
             .filter(|value| !value.is_empty() && value.len() <= 200)
             .ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, format!("{name} is required")))
     };
-    // The color mode to draw in (`light`, the default, or `dark`): `color-mode`, or `theme`, its former name.
-    let asked = match query_value(query, "color-mode")? {
-        Some(mode) => Some(mode),
-        None => query_value(query, "theme")?,
-    };
-    let color_mode = match asked.as_deref() {
+    // The color mode to draw in: `light`, the default, or `dark`.
+    let color_mode = match query_value(query, "color-mode")?.as_deref() {
         None | Some("light") => crate::snapshot::ColorMode::Light,
         Some("dark") => crate::snapshot::ColorMode::Dark,
         Some(_) => {

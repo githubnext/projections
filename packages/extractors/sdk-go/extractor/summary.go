@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strings"
 	"unicode"
-	"unicode/utf8"
 )
 
 // bounded is text when it has at most maxSummaryChars characters, else at most that many of them followed by an
@@ -66,116 +65,61 @@ func failedOf(err error) *Failed {
 // failedWith is [failedOf], or with [SummariesMessages], the [Failed] err wraps, else how a program it holds ended,
 // else err's message (its %w chain included, as Go writes it), cut as [bounded] cuts it, or the shared words for one
 // that says nothing.
-func failedWith(err error, summaries Summaries) (failed *Failed) {
+func failedWith(err error, summaries Summaries) *Failed {
+	failed, _ := summarized(err, summaries)
+	return failed
+}
+
+// summarized is [failedWith] and, when its summary is all in the SDK's own words, those words as the SDKs' messages,
+// in order (.decisions/0119-producer-words-are-a-catalog-beside-it.md): none for a [Failed] err wraps, which is the
+// extractor's own, or with [SummariesMessages].
+func summarized(err error, summaries Summaries) (failed *Failed, words []message) {
 	defer func() {
-		if recover() != nil {
-			failed = &Failed{Summary: messageExtractorFailed}
+		if recover() == nil {
+			return
+		}
+		failed, words = &Failed{Summary: messageExtractorFailed}, nil
+		// Shared messages have no words, whatever the summary says.
+		if summaries == SummariesSDK {
+			words = wordsOf(said(wordsExtractorFailed, nil))
 		}
 	}()
 	if reported := failureIn(err); reported != nil {
-		return reported
+		return reported, nil
 	}
 	program, _ := held(err, isProgram)
 	if summaries == SummariesMessages {
-		return &Failed{Summary: led(program, messagesOf(err, program))}
+		return &Failed{Summary: led(program, messagesOf(err, program))}, nil
 	}
 	if program != nil {
-		return &Failed{Summary: led(program, ended(program))}
+		summary := ended(program)
+		return &Failed{Summary: led(program, summary)}, ledWords(program, summary, endedWords(program))
 	}
 	if kind := typeOf(err); kind != "" {
-		return &Failed{Summary: messageExtractorFailed + " with " + kind}
+		return &Failed{Summary: messageExtractorFailed + " with " + kind}, wordsOf(said(wordsExtractorFailedWithType, map[string]any{"type": kind}))
 	}
-	return &Failed{Summary: messageExtractorFailed}
-}
-
-// messagesOf is err's summary with [SummariesMessages]: each error's own words along its chain of Unwrap() error,
-// outermost first, then how program, the failed program err holds, ended, never its own message; when the chain
-// doesn't reach program, how it ended alone; when err holds none, its message.
-func messagesOf(err error, program error) string {
-	if program == nil {
-		if said := strings.TrimSpace(err.Error()); said != "" {
-			return bounded(said)
-		}
-		return messageExtractorFailed
-	}
-	var said []string
-	for depth := 0; err != nil && depth < maxFailureCauses; depth++ {
-		if err == program {
-			return bounded(strings.Join(append(said, ended(program)), ": "))
-		}
-		message := strings.TrimSpace(err.Error())
-		wrapper, ok := err.(interface{ Unwrap() error })
-		var next error
-		if ok {
-			next = wrapper.Unwrap()
-		}
-		if next != nil {
-			message = withoutRepeat(message, strings.TrimSpace(next.Error()))
-		}
-		message = withoutTool(message, program)
-		if message != "" && !slices.Contains(said, message) {
-			said = append(said, message)
-		}
-		if !ok {
-			break
-		}
-		err = next
-	}
-	return ended(program)
+	return &Failed{Summary: messageExtractorFailed}, wordsOf(said(wordsExtractorFailed, nil))
 }
 
 // led is summary led by the purpose of program, a tool [Request.Run] ran, when it has one: the author's words for what
 // the extractor was doing, cut as [bounded] cuts a summary.
 func led(program error, summary string) string {
-	ran, ok := program.(*ToolError)
-	if !ok || oneLine(ran.Purpose) == "" {
+	text, purpose := purposed(program, summary)
+	if purpose == "" {
 		return summary
 	}
-	return bounded(oneLine(ran.Purpose) + " failed: " + summary)
+	return bounded(text)
 }
 
-// separators are the marks besides white space that may separate a message's own words from its cause's message.
-const separators = ":;,-"
-
-// withoutRepeat is message without said, its cause's message, when it ends with it whole, after nothing or a separator
-// (white space, ":", ";", "," or "-"): the chain says it next. What's left loses its trailing separators. Words that only
-// end as the cause's message does are the author's own.
-func withoutRepeat(message, said string) string {
-	before, repeats := strings.CutSuffix(message, said)
-	if said == "" || !repeats {
-		return message
-	}
-	last, _ := utf8.DecodeLastRuneInString(before)
-	if before != "" && !unicode.IsSpace(last) && !strings.ContainsRune(separators, last) {
-		return message
-	}
-	return strings.TrimRightFunc(before, func(character rune) bool {
-		return unicode.IsSpace(character) || strings.ContainsRune(separators, character)
-	})
-}
-
-// withoutTool is message without the whole message of program, a tool [Request.Run] ran, which ends with what it
-// wrote: cut back to where that message starts, at message's start or after a ": " or "(", wherever it does. A message
-// that quotes only part of what the tool wrote is the author's own text, as in every SDK.
-func withoutTool(message string, program error) string {
+// purposed is summary led by the purpose of program, a tool [Request.Run] ran, uncut, and that purpose; summary and ""
+// when it has none.
+func purposed(program error, summary string) (text, purpose string) {
 	ran, ok := program.(*ToolError)
-	if !ok {
-		return message
+	if !ok || oneLine(ran.Purpose) == "" {
+		return summary, ""
 	}
-	whole := strings.TrimSpace(ran.Error())
-	for from := 0; whole != "" && from <= len(message); {
-		at := strings.Index(message[from:], whole)
-		if at < 0 {
-			break
-		}
-		at += from
-		before := message[:at]
-		if before == "" || strings.HasSuffix(before, ": ") || strings.HasSuffix(before, "(") {
-			return strings.TrimRight(before, " \t\n:(")
-		}
-		from = at + 1
-	}
-	return message
+	purpose = oneLine(ran.Purpose)
+	return purpose + " failed: " + summary, purpose
 }
 
 // ended is how program, an error [isProgram] holds, ended: for a tool [Request.Run] ran, which tool and how.

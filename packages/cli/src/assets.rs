@@ -67,6 +67,12 @@ pub fn embedded_helpers() -> bool {
     !HELPERS.is_empty()
 }
 
+/// The name of the directory this build's embedded helpers unpack into under `helpers` in the per-user cache
+/// ([`crate::cache::identity`]), or `None` for a source build, which embeds none.
+pub fn helpers_identity() -> Option<String> {
+    (!HELPERS.is_empty()).then(|| crate::cache::identity(env!("CARGO_PKG_VERSION"), HELPERS))
+}
+
 /// One embedded extractor helper file by its installed name (for example `helpers/java-sdk/projections-extractor.jar`),
 /// or `None` when this build doesn't embed it.
 pub fn embedded_helper(name: &str) -> Option<&'static [u8]> {

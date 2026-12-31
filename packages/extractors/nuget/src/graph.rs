@@ -113,10 +113,17 @@ impl Dependencies<'_> {
                     project_references.insert(library.name.to_lowercase());
                     // The project it references, by its path; else by its name, when only one project has it.
                     // `path` can name a project.json beside the project file `msbuildProject` names.
+                    // A unique match by repository path stands; when several projects are there (assets recording
+                    // different projects that end alike), the paths the assets record may still tell them apart.
                     let by_reference = library.reference.as_deref().and_then(|relative| {
                         let at =
                             |base: Option<String>, among: &BTreeMap<String, Vec<String>>| among.get(&joined(&base?, relative)?).cloned();
-                        at(location(project), &by_path).or_else(|| at(recorded(project), &by_recorded))
+                        let by_recorded = || at(recorded(project), &by_recorded);
+                        match at(location(project), &by_path) {
+                            Some(ids) if ids.len() == 1 => Some(ids),
+                            Some(ids) => by_recorded().filter(|ids| ids.len() == 1).or(Some(ids)),
+                            None => by_recorded(),
+                        }
                     });
                     let referenced = match by_reference.as_deref() {
                         Some([only]) => Some(only.clone()),

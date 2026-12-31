@@ -273,7 +273,7 @@ function writtenValue(value, path) {
  * safe-integer range (an integer-valued `number`, or a `bigint`) as an exact number, `{"exactNumber": "<text>"}`, and
  * each `bigint` within it as a `number`. A new document: `document` is unchanged.
  */
-function written(document) {
+function written$1(document) {
   const item = given =>
     isFields(given.data)
       ? {
@@ -369,6 +369,99 @@ const READER_WAIT_MS = 6e4
 const O_NOFOLLOW_ANY = 536870912
 /** The most bytes Git's listing of a revision may write: a tree of every file a repository can hold. */
 const MAX_GIT_LISTING_BYTES = 1024 * MEBIBYTE
+// src/extractor/scope-glob-nesting.ts
+/**
+ * What the runner's matcher writes for each token whose writing is fixed: `?` is `[^/]`, `*` is `[^/]*`, `**\/` is
+ * `(?:/?|.*\/)`, `/**\/` is `(?:/|/.*\/)` and a trailing `/**` is `/` then `.*`.
+ */
+const FIXED = {
+  any: {
+    items: 1,
+    nesting: 1,
+  },
+  zeroOrMore: {
+    items: 1,
+    nesting: 2,
+  },
+  recursivePrefix: {
+    items: 1,
+    nesting: 4,
+  },
+  recursiveZeroOrMore: {
+    items: 1,
+    nesting: 4,
+  },
+  recursiveSuffix: {
+    items: 2,
+    nesting: 1,
+  },
+}
+/** How many items the runner's matcher writes for `character`: its UTF-8 bytes, each one. */
+function bytes(character) {
+  return Buffer.byteLength(character)
+}
+/**
+ * What the runner's matcher writes for `token`: a literal is its bytes; a class is bracketed, and a union of its members'
+ * bytes when more than one (a range writes its start's bytes and its end's, the last of one and the first of the other
+ * a range); and alternatives are what their parser noted as it closed them.
+ */
+function written(token) {
+  if (token.kind === 'literal')
+    return {
+      items: bytes(token.character),
+      nesting: 0,
+    }
+  else if (token.kind === 'class')
+    return {
+      items: 1,
+      nesting:
+        token.ranges.reduce((sum, [start, end]) => sum + (start === end ? bytes(start) : bytes(start) + bytes(end) - 1), 0) === 1 ? 1 : 2,
+    }
+  else if (token.kind === 'alternates') return token.written
+  else return FIXED[token.kind]
+}
+/**
+ * How deep `tokens` nest as the runner's matcher writes them in a sequence, a level more when that holds more than one
+ * item, or `undefined` when they write nothing.
+ */
+function sequenceNesting(tokens) {
+  let items = 0
+  let nesting = 0
+  for (const token of tokens) {
+    const each = written(token)
+    items += each.items
+    nesting = Math.max(nesting, each.nesting)
+  }
+  if (items === 0) return void 0
+  else if (items === 1) return nesting
+  else return nesting + 1
+}
+/**
+ * What the runner's matcher writes for alternatives of `branches`: nothing when no branch writes anything, else a group,
+ * holding an alternation of those that do when more than one does.
+ */
+function alternatesWritten(branches) {
+  const parts = branches.map(sequenceNesting).filter(nesting => nesting !== void 0)
+  if (parts.length === 0)
+    return {
+      items: 0,
+      nesting: 0,
+    }
+  else if (parts.length === 1)
+    return {
+      items: 1,
+      nesting: Math.max(...parts) + 1,
+    }
+  else
+    return {
+      items: 1,
+      nesting: Math.max(...parts) + 2,
+    }
+}
+/** Whether the runner's matcher's regular expression for `tokens`, the sequence `(?-u)^…$`, nests too deep to parse. */
+function nestsTooDeep(tokens) {
+  return 1 + tokens.reduce((deepest, token) => Math.max(deepest, written(token).nesting), 0) > 250
+}
 // src/extractor/scope-glob-token.ts
 /** Thrown for a glob the runner's matcher doesn't compile, which then matches nothing. */
 var Unparsed = class extends Error {}
@@ -476,7 +569,10 @@ function close(group, parent) {
     parent.writes = true
   }
 }
-/** `glob`'s tokens, as globset parses them. */
+/**
+ * `glob`'s tokens, as globset parses them. Like the runner's matcher, it refuses a glob whose alternatives nest deeper
+ * than `MAX_ALTERNATES_DEPTH`, or whose regular expression nests deeper than its parser takes.
+ */
 function parse(glob) {
   const characters = Array.from(glob)
   let index = 0
@@ -518,9 +614,11 @@ function parse(glob) {
       const closed = groups.pop()
       if (start === void 0 || closed === void 0) throw new Unparsed()
       close(closed, groups.at(-1))
+      const closedBranches = branches.splice(start)
       push({
         kind: 'alternates',
-        branches: branches.splice(start),
+        branches: closedBranches,
+        written: alternatesWritten(closedBranches),
       })
     } else if (character === ',' && alternates.length > 0) branches.push([])
     else if (character === '\\') {
@@ -537,7 +635,9 @@ function parse(glob) {
       })
   }
   if (branches.length > 1) throw new Unparsed()
-  return last(branches)
+  const tokens = last(branches)
+  if (nestsTooDeep(tokens)) throw new Unparsed()
+  return tokens
 }
 // src/extractor/scope-glob-nfa.ts
 /** The byte `/`. */
@@ -564,9 +664,12 @@ function classBytes(ranges) {
   }
   return held
 }
-/** Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. */
+/**
+ * Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their parser
+ * noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
+ */
 function empty(tokens) {
-  return tokens.every(token => token.kind === 'alternates' && token.branches.every(empty))
+  return tokens.every(token => token.kind === 'alternates' && token.written.items === 0)
 }
 /** The states of a glob's automaton, with [`ACCEPT`] the state past its end. */
 var Automaton = class {
@@ -1960,7 +2063,7 @@ let resultWritten = false
  */
 function result(fields = {}) {
   if (resultWritten || extractionWritten()) throw new Error(say('resultWrittenTwice', {function: 'result()'}))
-  const document = written(extraction(fields))
+  const document = written$1(extraction(fields))
   const lists = /* @__PURE__ */ new Set([document.entities, document.relationships])
   const warned = warnings()
   const output = warned.length

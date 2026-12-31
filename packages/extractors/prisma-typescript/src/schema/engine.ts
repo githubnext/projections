@@ -36,10 +36,13 @@ function within(outer: string, inner: string): boolean {
   return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))
 }
 
-/** `directory`'s real path when it exists, else its absolute one: so the walk compares like with like. */
+/**
+ * `directory`'s real path when it exists, else its absolute one: so the walk compares like with like. The native form,
+ * which also expands Windows' short names (`RUNNER~1`), as the JavaScript one doesn't.
+ */
 function realDirectory(directory: string): string {
   try {
-    return realpathSync(directory)
+    return realpathSync.native(directory)
   } catch {
     return path.resolve(directory)
   }
@@ -47,8 +50,8 @@ function realDirectory(directory: string): string {
 
 /** `file`'s real path, which must stay within `boundary`'s: an installation linked from elsewhere is refused. */
 function inside(boundary: string, file: string, what: string): string {
-  const real = realpathSync(file)
-  if (!within(realpathSync(boundary), real)) {
+  const real = realpathSync.native(file)
+  if (!within(realpathSync.native(boundary), real)) {
     throw new PrismaFailure(
       `The project's ${what} resolved outside the repository checkout (${real}): install Prisma in the repository itself. ` +
         'Projections never uses an installation above the checkout, a global one or NODE_PATH.',

@@ -238,10 +238,10 @@ fn files_only_extractors_leave_repository_urls_inert() {
         if matches!(extractor.id, "php-public-api" | "laravel-schema" | "laravel-routes") {
             continue;
         }
-        // rails-schema reads its schema files through its program, which uses only Ruby's standard library and is run
-        // with the machine's Ruby outside the repository, isolated from the user's Ruby settings. That one tool run is its
-        // exception; its native tests run it.
-        if extractor.id == "rails-schema" {
+        // rails-schema and rails-routes read their schema and routes files through their programs, which use only Ruby's
+        // standard library and are run with the machine's Ruby outside the repository, isolated from the user's Ruby
+        // settings. That one tool run is each one's exception; their native tests run it.
+        if matches!(extractor.id, "rails-schema" | "rails-routes") {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and

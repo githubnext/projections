@@ -142,10 +142,11 @@ ecosystem's runtime on `PATH`: Python 3.9 or newer for `django-migrations`,
 Elixir 1.16 or newer for `ecto-schema` and `phoenix-routes`, Go 1.24 or newer
 for `go-orm-schema`, PHP 8.3 or newer for `php-public-api`, `laravel-schema` and
 `laravel-routes`, a JDK 17 or newer for `jpa-schema`, and Node.js for
-`prisma-schema` (Node.js 20 or newer for `nestjs-routes`). Projections assumes
-the runtime is already there, on CI machines and dev boxes, and never installs
-it. A moved built-in that still only reads files still needs no `--trust`. It's
-a deliberate trade: a team customizes the extractor in the language it already
+`prisma-schema` (Node.js 20 or newer for `nestjs-routes`, and 20.19 or newer, or
+22.12 or newer on Node.js 22, for `drizzle-schema`). Projections assumes the
+runtime is already there, on CI machines and dev boxes, and never installs it. A
+moved built-in that still only reads files still needs no `--trust`. It's a
+deliberate trade: a team customizes the extractor in the language it already
 writes
 ([decision 0092](../../.decisions/0092-built-ins-may-require-ecosystem-runtimes.md)).
 The table below says what each needs in this release.
@@ -180,7 +181,7 @@ The table below says what each needs in this release.
 | `prisma-schema` | Node.js 20+ and, for a Prisma 5, 6 or 7 schema, the repository's own installed `prisma`. A Prisma 8 schema is read from its committed `contract.json`, and a snapshot needs nothing. No `--trust` ([Prisma schema](prisma-schema/README.md), [0116](../../.decisions/0116-prisma-read-by-the-prisma-package.md)). It used to need nothing |
 | `nestjs-routes` | Node.js 20+: it reads the controllers' TypeScript source as files, with no TypeScript compiler, `node_modules` or `--trust` ([NestJS routes](nestjs-routes/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `go-orm-schema` | Nothing: it reads the xorm and GORM models' struct tags from Go source, with no Go toolchain, build or database ([Go ORM schema](go-orm-schema/README.md)) |
-| `drizzle-schema` | Nothing. It reads committed drizzle-kit snapshots ([Drizzle schema](drizzle-schema/README.md)) |
+| `drizzle-schema` | Node.js 20.19+ or 22.12+, as Drizzle Kit requires, on `PATH` outside the repository, unless there's no Drizzle config or migrations: it reads the committed snapshots as files, with Drizzle Kit's history reading bundled in, and needs no `node_modules`, database or `--trust` ([Drizzle schema](drizzle-schema/README.md)). Before this release it needed nothing ([0092][0092]) |
 | `xcode-modules` | Nothing: it reads project files and sources without Xcode ([Xcode modules](xcode-modules/README.md)) |
 | `openrewrite-data-tables` | Nothing: it reads the CSV data tables an OpenRewrite or Moderne run exported, with no JVM and no downloads ([OpenRewrite data tables](openrewrite-data-tables/README.md)) |
 | `scip-file-references` | The project's own SCIP indexer (`scip-typescript`, `rust-analyzer`, `scip-go`, `scip-python`, …) when not reading an existing index ([SCIP](scip-file-references/README.md)) |

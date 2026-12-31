@@ -54,7 +54,7 @@ pub fn search_path(programs: &[&str], path: Option<&str>, repositories: &[PathBu
         .map_err(|_| anyhow::anyhow!("a directory on PATH isn't UTF-8"))?;
     // Every program, found or not: one the repository holds beside another's mustn't run in its place.
     for program in programs {
-        let first = on_path(program, &joined).into_iter().next();
+        let first = first_on(program, &joined);
         let checked = resolved.iter().find(|(name, _)| name == program).map(|(_, file)| file);
         match (first, checked) {
             (None, None) => {}
@@ -93,29 +93,17 @@ fn names(program: &str, windows: bool) -> Vec<String> {
     }
 }
 
-/// Every file of `program`'s [`names`] in the directories of `path`, in order (each directory's in the names' order), as
-/// the child's own lookup finds one.
-fn on_path(program: &str, path: &str) -> Vec<PathBuf> {
-    let names = names(program, cfg!(windows));
+/// The file `program` runs as from `path`, as the child's own lookup finds it: on Windows, the first file of its
+/// [`names`] in `path`'s directories, in order (each directory's in the names' order), as `cmd.exe` takes any file; elsewhere,
+/// the first this process may start ([`programs::search`]), as the system's lookup passes over one it can't.
+fn first_on(program: &str, path: &str) -> Option<PathBuf> {
+    if !cfg!(windows) {
+        return programs::search(program, OsStr::new(path), false, None);
+    }
+    let names = names(program, true);
     std::env::split_paths(path)
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
-        .filter(|candidate| candidate.is_file() && runnable(candidate))
-        .collect()
-}
-
-/// Whether `file` may run: on Unix, one of its execute bits is set, so a non-executable file of the name earlier on
-/// `PATH` doesn't hide one that runs; elsewhere, any file.
-fn runnable(file: &Path) -> bool {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        file.metadata().is_ok_and(|metadata| metadata.permissions().mode() & 0o111 != 0)
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = file;
-        true
-    }
+        .find(|candidate| candidate.is_file())
 }
 
 #[cfg(test)]
@@ -206,6 +194,33 @@ mod tests {
         let path = std::env::join_paths([shared, erlang]).unwrap();
         let error = search_path(&["erl", "git"], path.to_str(), &[repository]).unwrap_err();
         assert!(format!("{error:#}").contains("would run in place of"), "{error:#}");
+    }
+
+    // A file of a program's name this process may not start, though it has an execute bit, is passed over by the check
+    // as the system's lookup passes over it, so the one found after it runs.
+    #[cfg(unix)]
+    #[test]
+    fn the_search_path_passes_over_a_program_this_process_may_not_start() {
+        use std::os::unix::fs::PermissionsExt;
+        let scratch = tempfile::tempdir().unwrap();
+        let base = scratch.path().canonicalize().unwrap();
+        let (shared, erlang) = (base.join("shared"), base.join("erlang"));
+        for directory in [shared.clone(), erlang.clone()] {
+            fs::create_dir_all(directory).unwrap();
+        }
+        // `shared` holds the machine's `git` and an `erl` only its group may run.
+        script(&shared, "git");
+        let blocked = script(&shared, "erl");
+        fs::set_permissions(&blocked, fs::Permissions::from_mode(0o010)).unwrap();
+        let machine = script(&erlang, "erl");
+        // As root, any execute bit lets a file run, and there is nothing to pass over.
+        if std::process::Command::new(&blocked).status().is_ok() {
+            return;
+        }
+        let path = std::env::join_paths([shared.clone(), erlang.clone()]).unwrap();
+        assert_eq!(resolve("erl", path.to_str(), &[]).unwrap(), machine);
+        let searched = search_path(&["erl", "git"], path.to_str(), &[]).unwrap();
+        assert_eq!(searched, std::env::join_paths([shared, erlang]).unwrap().into_string().unwrap());
     }
 
     #[cfg(unix)]

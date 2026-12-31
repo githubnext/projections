@@ -135,7 +135,8 @@ paused issues close.
   [0015](../../../.decisions/0015-synthetic-fixtures.md) and
   [0040](../../../.decisions/0040-no-surprise-network-use.md) Extractor tests
   run on the team's own machine or CI, in the job that built the commit, over
-  the commit's own synthetic fixtures, offline.
+  the commit's own synthetic fixtures. They use the network only as a real run
+  would, and with `--offline` a case that needs it is skipped, saying why.
 
 ## Two different suites
 
@@ -593,7 +594,8 @@ has:
 | Field                                 | Meaning                                                                                                                                                                                                                                                                                                                                                                             |
 | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `name`                                | Unique within the file.                                                                                                                                                                                                                                                                                                                                                             |
-| `repository`, or `before` and `after` | The project the case examines: a directory, relative to the file. Two give a comparison case.                                                                                                                                                                                                                                                                                       |
+| `repository`, or `before` and `after` | What the case examines: a directory, relative to the file. Two give a comparison case. By default the directory is the definition's project; with `project`, it's a whole repository.                                                                                                                                                                                               |
+| `project`                             | Optional: the project inside a whole-repository fixture, as a path relative to its root (`packages/app`), for a nested project that reads a root lockfile or a sibling package.                                                                                                                                                                                                     |
 | `inputs`                              | Merged over the definition's `inputs` for this case.                                                                                                                                                                                                                                                                                                                                |
 | `expect`                              | Partial expectations: `presence`, `missingInputs`, `entities` and `relationships` (each item selected by `id`, its listed fields matched), `count`, `metadata`, `warnings`, `failure` (text the extractor's failure summary contains; such a case expects nothing else). A comparison case uses the comparator tests' expectation language (`changes`, `steps`, `groups`, `count`). |
 | `snapshot`                            | A file holding the whole outcome: the Engine's normalized extraction, as `projections show --json` gives it at `.extraction`, or the failure report, or the comparison.                                                                                                                                                                                                             |
@@ -615,10 +617,14 @@ extractor's code and working directory come from, and the examined one, at
 ([exact source](../../runner/execution.md#exact-source-and-explicit-execution)).
 A case's directory is the examined revision's project:
 
-- **Where it goes.** The CLI writes the directory into a fresh temporary
-  repository at the definition's project path, so `repository.project` is what
-  it is in a real run, and a nested project's extractor reads its fixture as it
-  reads its project.
+- **Where it goes.** By default the CLI writes the directory into a fresh
+  temporary repository at the definition's project path, so `repository.project`
+  is what it is in a real run. A nested project that reads files outside itself
+  (a root lockfile, a sibling workspace package such as `packages/shared`, as
+  the [scope rules](../../runner/execution.md) allow) names a whole-repository
+  fixture and its `project` instead: the CLI writes the fixture as the
+  repository's root and examines that project in it, so those inputs are where a
+  real run finds them.
 - **How it runs.** Exactly as the runner places this definition's extractor on a
   commit that isn't checked out, in a temporary copy
   ([placement](../../runner/execution.md#exact-source-and-explicit-execution)):
@@ -638,16 +644,19 @@ A case's directory is the examined revision's project:
   that needs preparation fail in container mode, saying why, rather than run
   outside it. Preparing inside a container is out of scope for the first
   version, and outside the feasibility check.
-- **Preparation.** A case runs its definition's `execution.prepare` steps (the
-  [environment's prepare steps](../../runner/environments.md) it names, or all
-  of them when it names none) in its copy, under `--trust`, exactly as a real
-  run of another commit does, and gives the extractor the build outputs it
-  declares. An extractor that reads only files (`access: files`) runs none, as
-  in a real run. Without `--trust`, a case that needs preparation is listed as
-  skipped, with why. Extractors differ from comparators here: a comparator reads
-  two extractions and needs nothing set up, while an extractor often needs its
-  project installed, restored or built first, so preparation is part of a case
-  from the first version, as the
+- **Preparation.** A case runs the
+  [environment's prepare steps](../../runner/environments.md) its definition
+  selects, as a real run does
+  ([`environment/mod.rs`](../../../packages/cli/src/environment/mod.rs)): all of
+  them when `execution.prepare` is omitted, only those it names when it names
+  some, and none for an empty list. It runs them in its copy, under `--trust`,
+  exactly as a real run of another commit does, and gives the extractor the
+  build outputs it declares. An extractor that reads only files
+  (`access: files`) runs none, as in a real run. Without `--trust`, a case that
+  needs preparation is listed as skipped, with why. Extractors differ from
+  comparators here: a comparator reads two extractions and needs nothing set up,
+  while an extractor often needs its project installed, restored or built first,
+  so preparation is part of a case from the first version, as the
   [feasibility check](#feasibility-check-preparation) confirmed. A case decides
   whether it's skipped (offline, or without trust) from the definition before it
   runs any step. A case whose extractor reads Node packages always installs its
@@ -1140,9 +1149,13 @@ Five findings change the proposal, and four of them need runner work before step
 
 Two smaller points:
 
-- **Cases of one fixture may share a prepared copy.** Preparation depends on the
-  fixture's files, not on a case's inputs, so cases that differ only in inputs
-  can share one prepared copy, as the `worktree` strategy already shows
+- **Cases of one fixture may share a prepared copy**, when they need the same
+  preparation: the same selected steps and the same Node installs. Those
+  installs can depend on a case's inputs, since the runner finds the lockfiles
+  that govern them from the paths `inputs` name
+  ([`runtime/install.rs`](../../../packages/cli/src/runtime/install.rs)), so two
+  cases that select different subprojects share a copy only after each one's own
+  installs have run in it. The `worktree` strategy already shows the saving
   (`spring-di` 9.3 s, then 6.3 s). It's an optimization, not part of the format.
 - **Some built-ins don't need a step.** `efcore-schema` and `spring-di` restore
   or build what they read themselves, and extracted the same with no step; a

@@ -130,3 +130,27 @@ test("an entry point pattern matches only files the reader lists, so one outside
   const request = context.request ? scoped(context.request) : undefined
   assert.deepEqual(await labels({...context, input: scoped(context.input), ...(request ? {request} : {})}), ['shown'])
 })
+
+test('every link of a chain under node_modules is checked: none leaves the repository or skips the reader', async t => {
+  const leaving = revision(t, {files: {...PACKAGE, 'src/index.ts': "export {made} from 'pkg'\n"}})
+  const outside = path.join(path.dirname(leaving.root), 'outside')
+  writeFiles(outside, {
+    'package.json': JSON.stringify({name: 'pkg', type: 'module', types: './index.d.ts'}),
+    'index.d.ts': 'export declare const made: number\n',
+  })
+  const modules = path.join(leaving.root, 'node_modules')
+  symlinkSync(path.join(modules, 'bridge'), path.join(modules, 'pkg'), 'junction')
+  symlinkSync(outside, path.join(modules, 'bridge'), 'junction')
+  await assert.rejects(labels(leaving.context), /symlinks that leave the repository/u)
+  const files = {
+    ...PACKAGE,
+    'src/index.ts': "export {made} from 'pkg'\n",
+    'packages/shapes/package.json': JSON.stringify({name: 'pkg', type: 'module', types: './types/index.d.ts'}),
+    'packages/shapes/hidden/index.d.ts': 'export declare const made: number\n',
+  }
+  const {root, context} = revision(t, {files})
+  symlinkSync(path.join(root, 'node_modules/bridge'), path.join(root, 'node_modules/pkg'), 'junction')
+  symlinkSync(path.join(root, 'packages/shapes'), path.join(root, 'node_modules/bridge'), 'junction')
+  symlinkSync(path.join(root, 'packages/shapes/hidden'), path.join(root, 'packages/shapes/types'), 'junction')
+  await assert.rejects(labels(context), /TS2307/u)
+})

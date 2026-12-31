@@ -1,36 +1,41 @@
 // The reader a TypeScript project's analysis reads the examined revision's own files through, and the compiler host
 // built over it reads them through too: the request's own, as every SDK reads a revision.
+import {mkdtempSync, rmSync, writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import path from 'node:path'
 import type {ExtractorContext, RevisionReader} from '@githubnext/projections-typescript-support/api'
 import {Request} from '../extractor/request.ts'
 
-/** The folders holding `files`, `/`-separated, the project's own (`""`) included. */
-function foldersOf(files: readonly string[]): Set<string> {
-  const folders = new Set([''])
-  for (const file of files) {
-    for (let slash = file.indexOf('/'); slash >= 0; slash = file.indexOf('/', slash + 1)) folders.add(file.slice(0, slash))
+/** The private directory listings are written to, made the first time one is, and removed as the process exits. */
+let listings: string | undefined
+
+/** A file holding `files`, repository-relative, as the runner lists a revision's (`repository.files.file`). */
+function listingOf(files: readonly string[]): string {
+  if (listings === undefined) {
+    const directory = mkdtempSync(path.join(tmpdir(), 'projections-listing-'))
+    listings = directory
+    process.once('exit', () => {
+      rmSync(directory, {recursive: true, force: true})
+    })
   }
-  return folders
+  const file = path.join(mkdtempSync(path.join(listings, 'revision-')), 'files.json')
+  writeFileSync(file, JSON.stringify(files))
+  return file
 }
 
 /**
  * The revision reader for `context`: the request's (`Request.readText`, `exists`, `isDir` and `files`), as the runner
- * sent it when the helper kept it (`context.request`): one of the revision's own files or a declared build output,
- * within the declared scope, never through a link, and from the runner's link-free copy when the definition declares
- * one. A context built by hand has no such request, and its `input` may list nothing, so only the files it lists
- * (`context.files`) are the revision's, each still read as the request reads it.
+ * sent it when the helper kept it (`context.request`), or as `context.input` gives it: one of the revision's own files
+ * or a declared build output, within the declared scope, never through a link, and from the runner's link-free copy
+ * when the definition declares one. Without the runner's listing (`repository.files`), as when the helper runs on a
+ * checkout itself or a context is built by hand, the files the context lists (`context.files`, the helper's listing:
+ * Git's for a checkout, or the copy's) are the revision's own, so the reader and the helper agree on them.
  */
 export function revisionReader(context: Pick<ExtractorContext, 'input' | 'request' | 'files'>): RevisionReader {
-  if (context.request) return new Request(context.request)
-  const request = new Request(context.input)
-  const listed = new Set(context.files)
-  const folders = foldersOf(context.files)
-  return {
-    files: () => [...listed],
-    exists: relative => request.exists(relative) && (listed.has(relative) || folders.has(relative)),
-    isDir: relative => request.isDir(relative) && folders.has(relative),
-    readText: relative => {
-      if (!listed.has(relative)) throw new Error(`${relative} is not one of the files the context lists`)
-      return request.readText(relative)
-    },
-  }
+  const given = context.request ?? context.input
+  const {repository} = given
+  if (repository.files !== undefined || repository.mode === 'git-objects') return new Request(given)
+  const project = repository.project ?? ''
+  const names = context.files.map(file => (project ? `${project}/${file}` : file))
+  return new Request({...given, repository: {...repository, files: {file: listingOf(names)}}})
 }

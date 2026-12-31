@@ -175,7 +175,8 @@ export class SourceFiles {
       this.missing.add(file)
       if (error instanceof RefusedInput) this.refusals.set(file, error)
       if (!required) return false
-      throw this.missingInput(file, error)
+      // An input the revision lacks is missing, said in these words alone; one the reader refuses says why.
+      throw this.missingInput(file, error instanceof RefusedInput ? error : undefined)
     }
   }
 

@@ -27,7 +27,7 @@ function offsetIn(bases: readonly string[], file: string): string | undefined {
 /**
  * Resolves `relative`, a path under `base` through a `node_modules` folder, one name at a time: a link is followed only
  * where it sits inside a `node_modules` folder (or is one), by its target as written, and only while that stays under
- * `base` (whose other spellings `spellings` gives). The moment a link leads out of every `node_modules` folder, the rest
+ * `base` (whose other spellings `spellings` gives); the target is walked the same way, so every link of a chain is. The moment a link leads out of every `node_modules` folder, the rest
  * of the path is handed on as it is, never resolved further, so the revision's reader reads it and refuses a link on
  * it. A link that leaves `base` is an error.
  */
@@ -48,8 +48,11 @@ export async function resolveInstalled(base: string, relative: string, spellings
     if (++hops > MAX_INSTALLED_LINKS) throw new Error(`Too many links on the way to installed package file ${relative}`)
     const target = offsetIn([base, ...spellings], path.resolve(path.dirname(here), await readlink(here)))
     if (target === undefined) throw new Error(`Extractor input may not traverse symlinks that leave the repository: ${relative}`)
-    done = target.split('/').filter(Boolean)
-    if (!done.includes('node_modules')) return {revision: [...done, ...pending].join('/')}
+    const parts = target.split('/').filter(Boolean)
+    if (!parts.includes('node_modules')) return {revision: [...parts, ...pending].join('/')}
+    // Walked again from `base`, name by name, so each link on the target is checked as this one was.
+    pending.unshift(...parts)
+    done = []
   }
   return {installed: path.join(base, ...done), offset: done.join('/')}
 }

@@ -387,8 +387,8 @@ a host omits, and `applyEnvironment` writes the full resolved set as
 token existing.
 
 Different hosts map their own design systems onto these names—the default UI
-uses shadcn's neutral palette, VS Code maps its theme variables, and the GitHub
-Copilot app's canvas viewer maps its canvas theme variables
+uses the built-in theme `projector`, VS Code maps its theme variables, and the
+GitHub Copilot app's canvas viewer maps its canvas theme variables
 (`copilotCanvasThemeTokens`). Every mapping preserves the contrast guarantees
 and keeps change colors and the categorical palette consistent:
 

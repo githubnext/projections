@@ -192,7 +192,7 @@
       }
     },
     "platform-dependent": {
-      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust, Java, Swift, PHP and Elixir SDKs' processes, tools, paths, Java's spring, spring-routes and jpa libraries and tests, the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
+      "description": "OS-dependent code: the CLI's OS layer (processes, supervision, streams, signals, executables, links, toolchain caches), the Rust, Java, Swift, PHP and Elixir SDKs' processes, tools, paths, Java's Spring and JPA libraries and tests, the .NET SDK's no-follow reads, packaging, the GitHub Action and VS Code extension, files guarded for one OS, and edits to OS-conditional code",
       "when": {
         "any": [
           {"if": "java-os-specific"},

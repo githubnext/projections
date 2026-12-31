@@ -164,6 +164,17 @@ fn declarations_are_validated() {
             {"path": "/data/*/~0~1", "tolerance": {"spread": "/data/*/s"}},
         ]),
     );
+    // Kinds lists that would join to the same string, even in UTF-16 order,
+    // are still different kinds.
+    normalized(
+        json!([]),
+        json!([
+            {"path": "/data/x", "kinds": ["a", "b"]},
+            {"path": "/data/x", "kinds": ["a\u{0}b"]},
+            {"path": "/data/x", "kinds": ["\u{FFFF}", "\u{10000}"]},
+            {"path": "/data/x", "kinds": ["\u{10000}\u{0}\u{FFFF}"]},
+        ]),
+    );
 }
 
 #[test]

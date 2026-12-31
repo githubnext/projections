@@ -11,6 +11,12 @@ export interface ExtractorContext {
   /** The extractor this helper runs, from its invocation: the definition may name it through a command. */
   extractor: WorkerExtractorId
   input: ExtractorRequest
+  /**
+   * The request as the runner sent it, when the helper has it: repository-relative, with the revision's listing, its
+   * declared scope and build outputs and any link-free copy. A reader of the revision's files reads through it, as the
+   * SDK's `Request` reads; `input` is the helper's narrower view, rooted at the project.
+   */
+  request?: ExtractorRequest | undefined
   files: string[]
   /** Where the repository's own installed packages (its compiler) are resolved. */
   toolchain: Toolchain

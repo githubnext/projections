@@ -55,6 +55,8 @@ fn run(ceiling: u64, environment: &[(&str, &str)]) -> anyhow::Result<()> {
         result: None,
         workspace: None,
         own: false,
+        // This executable, as the runner launches a built-in: the only process it holds to a memory ceiling.
+        builtin: true,
     };
     runner
         .run_within(&argv, directory.path(), None, 120_000, &environment, &bounds)

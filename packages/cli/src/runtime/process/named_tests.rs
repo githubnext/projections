@@ -16,6 +16,21 @@ fn script(directory: &Path, name: &str, said: &str) -> PathBuf {
     file
 }
 
+/// What `argv` writes run by `runner` in `cwd` as the runner launches a built-in extractor (`Bounds::builtin`).
+fn launched_builtin(
+    runner: &crate::runtime::Runner,
+    argv: &[String],
+    cwd: &Path,
+    environment: &BTreeMap<String, String>,
+) -> anyhow::Result<String> {
+    let bounds = crate::runtime::process::Bounds {
+        builtin: true,
+        ..crate::runtime::process::Bounds::stdout(1024 * 1024)
+    };
+    let (stdout, _, _) = runner.run_within(argv, cwd, None, 30_000, environment, &bounds)?;
+    Ok(String::from_utf8(stdout)?)
+}
+
 #[test]
 fn without_trust_a_program_named_by_a_path_runs_only_outside_the_repository() {
     let scratch = tempfile::tempdir().unwrap();
@@ -46,13 +61,13 @@ fn without_trust_a_program_named_by_a_path_runs_only_outside_the_repository() {
     // Outside it, it runs without trust, named absolutely or from where it runs.
     assert_eq!(run(false, &installed, &repository).unwrap(), "installed\n");
     assert_eq!(run(false, Path::new("../machine/tool"), &elsewhere).unwrap(), "installed\n");
-    // The runner's own executable, which runs the built-ins, runs wherever it is.
+    // The runner's own executable runs wherever it is when it launches a built-in, and only then: named by a command
+    // that isn't a built-in's launch, it is a path like any other.
     let runner = crate::runtime::Runner::new(repository.clone(), false).with_executable(&planted);
     let argv = vec![planted.to_string_lossy().into_owned()];
-    assert_eq!(
-        runner.run_argv(&argv, &repository, None, 30_000, &environment).unwrap().stdout,
-        "planted\n"
-    );
+    assert_eq!(launched_builtin(&runner, &argv, &repository, &environment).unwrap(), "planted\n");
+    let error = format!("{:#}", runner.run_argv(&argv, &repository, None, 30_000, &environment).unwrap_err());
+    assert!(error.contains(inside), "{error}");
     // `located_on` says the same for a path, and leaves a path it isn't asked to check as it is.
     let excluded: [&Path; 1] = [&repository];
     let error = located_on("bin/tool", None, Finding::Untrusted(&excluded), Some(&repository), false).unwrap_err();
@@ -116,6 +131,6 @@ fn only_the_runners_own_executable_is_exempt_not_a_file_whose_name_reads_the_sam
     let runner = crate::runtime::Runner::new(repository.clone(), false).with_executable(&own);
     let argv = [planted.to_string_lossy().into_owned()];
     let environment = BTreeMap::from([("PATH".to_owned(), "/usr/bin:/bin".to_owned())]);
-    let error = format!("{:#}", runner.run_argv(&argv, &repository, None, 30_000, &environment).unwrap_err());
+    let error = format!("{:#}", launched_builtin(&runner, &argv, &repository, &environment).unwrap_err());
     assert!(error.contains("is inside the examined repository"), "{error}");
 }

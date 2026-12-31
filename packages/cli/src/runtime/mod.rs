@@ -542,12 +542,15 @@ impl Runner {
         }
     }
 
-    /// Whether `program` is the executable this runner starts built-in extractors with ([`Runner::executable`]), named
-    /// exactly: compared as the paths they are, so a file whose name only reads the same once made Unicode (`tool-\xFF`
-    /// and `tool-�`) is another.
-    fn runs_itself(&self, program: &str) -> bool {
-        self.executable()
-            .is_ok_and(|executable| executable.as_os_str() == std::ffi::OsStr::new(program))
+    /// Whether `program`, in a process that is a built-in's launch (`builtin`), is the executable this runner starts
+    /// built-in extractors with ([`Runner::executable`]), named exactly: compared as the paths they are, so a file whose
+    /// name only reads the same once made Unicode (`tool-\xFF` and `tool-�`) is another. Any other process naming it
+    /// starts it as it would any path.
+    fn launches_itself(&self, builtin: bool, program: &str) -> bool {
+        builtin
+            && self
+                .executable()
+                .is_ok_and(|executable| executable.as_os_str() == std::ffi::OsStr::new(program))
     }
 
     /// A runner for the Git checkout enclosing `path` (a working tree's top level,

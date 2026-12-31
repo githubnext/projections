@@ -58,6 +58,10 @@ pub(super) struct Bounds<'a> {
     pub(super) workspace: Option<&'a Path>,
     /// Whether the process is the runner's own (its `git`), found as without `--trust` whatever the run's trust.
     pub(super) own: bool,
+    /// Whether the process is a built-in extractor this runner launches with its own executable
+    /// ([`Runner::executable`]): only then does that executable start by its own path wherever it is, without the check a
+    /// program named by a path gets without trust.
+    pub(super) builtin: bool,
 }
 
 impl Bounds<'_> {
@@ -72,6 +76,7 @@ impl Bounds<'_> {
             result: None,
             workspace: None,
             own: false,
+            builtin: false,
         }
     }
 }
@@ -192,9 +197,9 @@ impl Runner {
         // Named in a failure as written, not as the file found for it (`node` or `git`, never `node.exe`): a bare
         // Python as the interpreter it runs as, as before.
         let shown = program_name(if bounds.own { argv } else { &launched });
-        // Without trust, a program named by a path runs only outside `excluded`, but for this executable, running a
+        // Without trust, a program named by a path runs only outside `excluded`, but for this executable launching a
         // built-in, which the runner starts by its own path.
-        let from = (!self.runs_itself(&launched[0])).then_some(cwd);
+        let from = (!self.launches_itself(bounds.builtin, &launched[0])).then_some(cwd);
         let found = program::found_bare(&launched, environment, finding, from).map_err(|error| super::StartFailure {
             program: launched[0].clone(),
             error,

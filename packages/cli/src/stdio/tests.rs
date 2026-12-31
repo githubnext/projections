@@ -229,10 +229,21 @@ fn a_host_that_asks_for_protocol_2_hears_canceled_and_one_that_names_none_hears_
     assert_eq!(super::spoken(&json!({"protocol": 3})), PROTOCOL);
     assert_eq!(super::spoken(&Value::Null), super::EARLIER_PROTOCOL);
     assert_eq!(super::spoken(&json!({"protocolVersion": "2025-06-18"})), super::EARLIER_PROTOCOL);
-    let reply = json!({"status": 200, "body": {"status": "canceled", "runs": [{"status": "canceled"}, {"status": "failed"}]}});
-    assert_eq!(super::in_protocol(PROTOCOL, reply.clone()), reply);
+    let job = json!({"status": 200, "body": {"id": "j", "status": "canceled", "outputs": [{"status": "canceled"}]}});
+    let sweep = json!({"status": 200, "body": {"sweep": {"id": "s", "status": "canceled"}}});
+    assert_eq!(super::in_protocol(PROTOCOL, "/api/jobs/j", job.clone()), job);
     assert_eq!(
-        super::in_protocol(super::EARLIER_PROTOCOL, reply),
-        json!({"status": 200, "body": {"status": "cancelled", "runs": [{"status": "cancelled"}, {"status": "failed"}]}})
+        super::in_protocol(super::EARLIER_PROTOCOL, "/api/jobs/j", job.clone())["body"],
+        json!({"id": "j", "status": "cancelled", "outputs": [{"status": "canceled"}]}),
+        "only the job's own status"
     );
+    assert_eq!(
+        super::in_protocol(super::EARLIER_PROTOCOL, "/api/sweep?x=1", sweep)["body"]["sweep"]["status"],
+        "cancelled"
+    );
+    // Any other route's reply, a document holding a `status` field say, is left as it is.
+    assert_eq!(super::in_protocol(super::EARLIER_PROTOCOL, "/api/saved/doc", job.clone()), job);
+    assert_eq!(super::in_protocol(super::EARLIER_PROTOCOL, "/api/jobsite", job.clone()), job);
+    let failed = json!({"status": 500, "body": "The job failed"});
+    assert_eq!(super::in_protocol(super::EARLIER_PROTOCOL, "/api/jobs/j", failed.clone()), failed);
 }

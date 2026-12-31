@@ -155,10 +155,11 @@ pub(super) async fn session<B: Backend>(
                 };
                 let backend = backend.clone();
                 let work = async move {
+                    let route = path.clone();
                     match backend.request(method, path, body).await {
                         Ok(response) => encode(response)
                             .await
-                            .map(|value| in_protocol(protocol, value))
+                            .map(|value| in_protocol(protocol, &route, value))
                             .map_err(|message| (INTERNAL_ERROR, message)),
                         Err(failure) => Err((INTERNAL_ERROR, format!("{failure:#}"))),
                     }
@@ -196,7 +197,6 @@ pub(super) async fn session<B: Backend>(
                     backend
                         .call_tool(name, arguments)
                         .await
-                        .map(|value| in_protocol(protocol, value))
                         .map_err(|message| (INVALID_PARAMS, message))
                 };
                 if let Some((code, message)) = spawn_tracked(&inflight, &output, &id, work) {

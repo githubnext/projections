@@ -60,29 +60,25 @@ pub(crate) fn spoken(params: &Value) -> u64 {
     }
 }
 
-/// A reply as `protocol` says it: under [`EARLIER_PROTOCOL`], every `status`
-/// of `canceled` spelled `cancelled`, as it was.
-pub(crate) fn in_protocol(protocol: u64, mut value: Value) -> Value {
-    if protocol == EARLIER_PROTOCOL {
-        earlier_statuses(&mut value);
-    }
-    value
-}
+/// Routes whose replies carry a job's, sweep's or prepare run's `status`.
+const STATUS_ROUTES: [&str; 4] = ["/api/jobs", "/api/enforce", "/api/prepare", "/api/sweep"];
 
-fn earlier_statuses(value: &mut Value) {
-    match value {
-        Value::Object(fields) => {
-            for (key, field) in fields.iter_mut() {
-                if key == "status" && field == "canceled" {
-                    *field = json!("cancelled");
-                } else {
-                    earlier_statuses(field);
-                }
+/// A `request`'s reply as `protocol` says it: under [`EARLIER_PROTOCOL`], a
+/// job's, sweep's or prepare run's `status` of `canceled` spelled `cancelled`,
+/// as it was. Only those routes' replies, and only that field, change.
+pub(crate) fn in_protocol(protocol: u64, path: &str, mut reply: Value) -> Value {
+    let route = path.split('?').next().unwrap_or_default();
+    let carries = STATUS_ROUTES
+        .iter()
+        .any(|prefix| route == *prefix || route.starts_with(&format!("{prefix}/")));
+    if protocol == EARLIER_PROTOCOL && carries {
+        for pointer in ["/body/status", "/body/sweep/status"] {
+            if let Some(status) = reply.pointer_mut(pointer).filter(|status| *status == "canceled") {
+                *status = json!("cancelled");
             }
         }
-        Value::Array(items) => items.iter_mut().for_each(earlier_statuses),
-        _ => {}
     }
+    reply
 }
 
 /// Whether `path` is a server-relative path the backend answers: under

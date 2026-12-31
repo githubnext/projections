@@ -6,22 +6,22 @@ import {longest} from './constants.js'
  * narrows, the lines under the total (the noun, and in a comparison what it was) go first, then the total steps down
  * one size, then it shows compact (styles.css, by the donut's width). The whole count is always the summary bar's.
  */
-export function DonutCentre({value, compact, label, was}: {value: string; compact: string; label: string; was?: string | undefined}) {
+export function DonutCenter({value, compact, label, was}: {value: string; compact: string; label: string; was?: string | undefined}) {
   // A count under a thousand is no longer than its compact form, so it stays whole.
   const whole = value.length <= longest
   const short = compact.length < value.length ? compact : value
   return (
-    <div className="stat-centre" aria-hidden="true">
+    <div className="stat-center" aria-hidden="true">
       {whole && short !== value ? (
         <>
-          <span className="stat-centre-value stat-centre-whole">{value}</span>
-          <span className="stat-centre-value stat-centre-compact">{short}</span>
+          <span className="stat-center-value stat-center-whole">{value}</span>
+          <span className="stat-center-value stat-center-compact">{short}</span>
         </>
       ) : (
-        <span className="stat-centre-value">{whole ? value : short}</span>
+        <span className="stat-center-value">{whole ? value : short}</span>
       )}
-      <span className="stat-centre-label">{label}</span>
-      {was !== undefined && <span className="stat-centre-label stat-centre-was">{was}</span>}
+      <span className="stat-center-label">{label}</span>
+      {was !== undefined && <span className="stat-center-label stat-center-was">{was}</span>}
     </div>
   )
 }

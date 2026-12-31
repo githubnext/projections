@@ -475,7 +475,7 @@ function SummaryBarContent({
       {/* Tight, the figures' "…" keeps its room, unless the presence lead is here to give way instead. */}
       <span
         className={cn(
-          'ph-summary-centre pj:flex pj:min-w-0 pj:items-center pj:gap-1',
+          'ph-summary-center pj:flex pj:min-w-0 pj:items-center pj:gap-1',
           !lead && !wrapping && 'pj:in-data-tight:shrink-0',
           wrapping && 'pj:flex-wrap pj:justify-center',
         )}

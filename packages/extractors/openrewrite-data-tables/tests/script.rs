@@ -203,6 +203,19 @@ fn a_version_that_starts_with_the_integer_mark_is_written_as_the_table_has_it() 
 }
 
 #[test]
+fn an_unplaced_project_that_starts_with_the_integer_mark_is_reported_as_the_table_names_it() {
+    let root = tempfile::tempdir().unwrap();
+    fs::create_dir_all(root.path().join("rewrite")).unwrap();
+    let table = "projectName,sourceSet,groupId,artifactId,version,datedSnapshotVersion,scope,count\n\
+                 \u{E000}1,main,org.example,odd,1.0,1.0,compile,1\n";
+    fs::write(root.path().join("rewrite/org.openrewrite.maven.table.DependenciesInUse.csv"), table).unwrap();
+    let definition = json!({"id": "openrewrite", "extractor": "openrewrite-data-tables", "inputs": {"tables": "rewrite"}});
+    let cx = testing::context(root.path(), definition).with_files(repository_files(root.path()).unwrap());
+    let extraction = testing::extract(&cx, projections_extractor_openrewrite_data_tables::collect).unwrap();
+    assert_eq!(extraction["metadata"]["unplacedProjects"], json!(["\u{E000}1"]), "{extraction}");
+}
+
+#[test]
 fn what_a_script_gets_wrong_fails_at_its_line() {
     let failed = first(
         r#"load("@projections/openrewrite", "openrewrite")

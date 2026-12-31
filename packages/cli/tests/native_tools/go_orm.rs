@@ -96,7 +96,11 @@ fn native_go_orm_schema_reads_a_commit_from_git_objects() {
     fs::create_dir_all(scratch.0.join(".projections")).unwrap();
     let definition = json!({"id": "schema", "extractor": "go-orm-schema", "renderer": "database",
         "execution": {"timeoutMs": 300000}});
-    fs::write(scratch.0.join(".projections/schema.json"), serde_json::to_vec(&definition).unwrap()).unwrap();
+    crate::support::write(
+        scratch.0.join(".projections/schema/projection.json"),
+        serde_json::to_vec(&definition).unwrap(),
+    )
+    .unwrap();
     let first = commit(&scratch.0);
     for entry in fs::read_dir(&scratch.0).unwrap() {
         let path = entry.unwrap().path();

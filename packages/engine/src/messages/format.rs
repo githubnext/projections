@@ -3,6 +3,7 @@
 
 use super::Arg;
 use super::list::list;
+use super::number::{bytes, integer};
 use super::syntax::{Expression, Function, Part, Source, Variant};
 use std::collections::BTreeMap;
 
@@ -88,15 +89,16 @@ fn no_options(function: &Function) -> Result<(), String> {
     }
 }
 
-/// An argument said by its function: a string as itself (`:string`, or none), a count with `:integer`, a list with
-/// `:kit:list`.
+/// An argument said by its function: a string as itself (`:string`, or none), a count with `:integer`, a byte count
+/// with `:kit:bytes`, a list with `:kit:list`.
 fn say(expression: &Expression, function: Option<&Function>, args: &BTreeMap<String, Arg>) -> Result<String, String> {
     let name = &expression.variable;
     let value = argument(args, name)?;
     match function {
         None => string(name, value),
         Some(function) if function.name == "string" => no_options(function).and_then(|()| string(name, value)),
-        Some(function) if function.name == "integer" => no_options(function).and_then(|()| integer(name, value)),
+        Some(function) if function.name == "integer" => integer(name, value, &function.options),
+        Some(function) if function.name == "kit:bytes" => bytes(name, value, &function.options),
         Some(function) if function.name == "kit:list" => list(name, value, &function.options),
         Some(function) => Err(format!("unknown function `:{}`", function.name)),
     }
@@ -109,22 +111,6 @@ fn string(name: &str, value: &Arg) -> Result<String, String> {
             "the argument `{name}` isn't a string: format a count with `:integer`, a list with `:kit:list`"
         )),
     }
-}
-
-/// A whole number with English's thousands separators (`1,234`), as `:integer` formats it in `en`.
-fn integer(name: &str, value: &Arg) -> Result<String, String> {
-    let Arg::Integer(number) = value else {
-        return Err(format!("the argument `{name}` isn't a whole number"));
-    };
-    let digits = number.unsigned_abs().to_string();
-    let mut grouped = String::new();
-    for (position, digit) in digits.chars().enumerate() {
-        if position > 0 && (digits.len() - position) % 3 == 0 {
-            grouped.push(',');
-        }
-        grouped.push(digit);
-    }
-    Ok(if *number < 0 { format!("-{grouped}") } else { grouped })
 }
 
 /// The variant whose keys match the selectors' values, exact keys preferred over `*` in selector order, as MF2

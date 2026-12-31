@@ -22,6 +22,7 @@ keywords:
   - violation message
 paths:
   - packages/comparators/rules/messages/**
+  - packages/extractors/sdk/messages/**
   - packages/comparators/rules/src/structural/evaluate/words/**
   - packages/engine/src/messages/**
   - packages/schemas/src/typebox/words.ts

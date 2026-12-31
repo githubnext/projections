@@ -49,7 +49,6 @@ keywords:
   - explore
   - release tarball
 paths:
-  - "packages/extractors/prisma/**"
   - "packages/extractors/prisma-schema/**"
   - "packages/extractors/prisma-typescript/**"
   - "packages/cli/src/explore/prisma*"

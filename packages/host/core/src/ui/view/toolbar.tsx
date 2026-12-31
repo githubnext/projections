@@ -98,8 +98,8 @@ export function ViewToolbar({
     },
     `${comparing}-${mode}-${view}-${views.join(',')}-${showPlayback}-${showZoom}-${p.controls.length}-${p.stepEnds.length > 0}-${Boolean(props.actions)}-${p.availableModes.join(',')}-${p.variation?.within ?? 0}-${p.variation?.regenerated ?? 0}-${showScope && p.scope}`,
   )
-  const centred = plan.cluster === 'centre'
-  const filterFits = () => Boolean(row.current && filterFitsRow(row.current, {centred, sliderMin}))
+  const centered = plan.cluster === 'center'
+  const filterFits = () => Boolean(row.current && filterFitsRow(row.current, {centered, sliderMin}))
   const inMore = (action: ToolbarAction) => plan.more.includes(action)
   const hasMore = plan.more.length > 0 || (showPlayback && plan.playback === 'minimal')
   const start = typeof props.toolbarStart === 'function' ? props.toolbarStart(plan.pair !== 'full', plan.pair) : props.toolbarStart
@@ -148,8 +148,8 @@ export function ViewToolbar({
       data-toolbar-region="mode"
       className={cn(
         'ph-toolbar-mode pj:flex pj:shrink-0 pj:items-center pj:gap-1.5 pj:empty:hidden',
-        // Centred, it keeps 24px (with the row's 6px gap) from the regions beside it, and the plan changes first.
-        centred && 'pj:justify-self-center pj:px-[18px]',
+        // Centered, it keeps 24px (with the row's 6px gap) from the regions beside it, and the plan changes first.
+        centered && 'pj:justify-self-center pj:px-[18px]',
       )}
     >
       {showModes && <ModeSwitch projection={p} modes={modes} form={plan.mode} />}
@@ -193,18 +193,18 @@ export function ViewToolbar({
   if (props.utilityArea) return <SidesToolbar toolbar={row} space={space} start={start} mode={modeBlock} end={endBlock} />
   return (
     <Toolbar ref={row} rows onKeyDown={space} className={cn(plan.rows === 2 && 'ph-toolbar-two-rows')}>
-      {/* The mode region is centred on the row while the row has room for it there, else it follows the start region. */}
-      <ToolbarRow centred={centred}>
+      {/* The mode region is centered on the row while the row has room for it there, else it follows the start region. */}
+      <ToolbarRow centered={centered}>
         {hasStart ? (
           <div data-toolbar-region="start" className="ph-toolbar-start pj:flex pj:min-w-0 pj:shrink-0 pj:justify-self-start">
             {start}
           </div>
         ) : (
           // Nothing at the start: an empty first cell, measured as nothing (it stretches across its half).
-          centred && <span aria-hidden="true" data-fit-min="0" />
+          centered && <span aria-hidden="true" data-fit-min="0" />
         )}
         {modeBlock}
-        {!centred && <span aria-hidden="true" data-fit-min="0" className="pj:flex-1" />}
+        {!centered && <span aria-hidden="true" data-fit-min="0" className="pj:flex-1" />}
         {endBlock}
       </ToolbarRow>
       {/* Ending in the slider (`minimal`), the row insets it so its thumb clears the border; a percent or button ends it at the edge inset. */}

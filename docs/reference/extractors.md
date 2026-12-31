@@ -21,7 +21,7 @@ timeout that applies.
 |---|---|---|---|
 | [`workspace-dependencies`](#workspace-dependencies) | `graph/v0` | `dependencies` | No (`none`) |
 | [`repository-map`](#repository-map) | `graph/v0` | `file-packing` | No (`none`) |
-| [`typescript-public-api`](#typescript-public-api) | `api/v0` | `api` | No (`none`) |
+| [`typescript-public-api`](#typescript-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`rust-public-api`](#rust-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`go-public-api`](#go-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`go-request-flows`](#go-request-flows) | `architecture/v0` | `architecture` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
@@ -47,7 +47,7 @@ timeout that applies.
 | [`tetragon-policies`](#tetragon-policies) | `architecture/v0` | `runtime-policy` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-public-api`](#dotnet-public-api) | `api/v0` | `api` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`dotnet-di`](#dotnet-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
-| [`effect-di`](#effect-di) | `architecture/v0` | `dependency-injection` | No (`none`) |
+| [`effect-di`](#effect-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`nestjs-di`](#nestjs-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`spring-di`](#spring-di) | `architecture/v0` | `dependency-injection` | When it runs ecosystem tools or repository code (`when-executing-tools`) |
 | [`openrewrite-data-tables`](#openrewrite-data-tables) | `graph/v0` | `architecture` | No (`none`) |
@@ -137,7 +137,7 @@ A definition to start from:
 
 - Schema: `api/v0`
 - Default renderer: `api`
-- Needs `--trust`: No (`none`)
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |
@@ -1033,7 +1033,7 @@ A definition to start from:
 
 - Schema: `architecture/v0`
 - Default renderer: `dependency-injection`
-- Needs `--trust`: No (`none`)
+- Needs `--trust`: When it runs ecosystem tools or repository code (`when-executing-tools`)
 - Default timeout: 3 minutes (`execution.timeoutMs` 180000)
 
 | Input | Meaning |

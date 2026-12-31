@@ -63,7 +63,7 @@ fn native_cargo_extracts_a_commit_alike_in_place_and_in_a_worktree() {
     write(".gitignore", "/Cargo.lock\n/target/\n");
     let mut deps = ecosystem("cargo-dependencies", json!({"cargoPath": tool("PROJECTIONS_CARGO", "cargo")}));
     deps["id"] = json!("deps");
-    write(".projections/deps.json", &deps.to_string());
+    write(".projections/deps/projection.json", &deps.to_string());
     let git = |args: &[&str]| {
         let output = Command::new("git")
             .args([
@@ -520,7 +520,7 @@ fn native_cargo_builds_a_harness_in_the_extractor_cache_and_never_takes_one_revi
     let log = root.join(".git/seen.log");
     write(".projections/harness.sh", &HARNESS.replace("LOG", &log.to_string_lossy()));
     write(
-        ".projections/harness.json",
+        ".projections/harness/projection.json",
         &serde_json::to_string(&json!({"id":"harness","renderer":"graph",
             "execution":{"environment":["HOME","RUSTUP_HOME","CARGO_HOME"],"timeoutMs":300000},
             "extractor":{"command":["/bin/sh",".projections/harness.sh"],"sources":[".projections/harness.sh"]}}))

@@ -430,6 +430,18 @@ console.log('alive')`,
   assert.equal(run.stdout, 'alpha\nCannot read extractor input a.txt: The Git object reader failed: boom\nalive\n')
 })
 
+test('a reader that throws while a read waits on it fails that read with its error', () => {
+  const run = withPreload(
+    // It throws as the second read arrives, while the extractor's thread waits and its event loop can't run.
+    "const threads = require('node:worker_threads')\nif (!threads.isMainThread) {\n  const on = threads.parentPort.on\n  let reads = 0\n  threads.parentPort.on = function (event, listener) {\n    return on.call(this, event, (...request) => {\n      if (++reads === 2) throw new Error('boom')\n      return listener(...request)\n    })\n  }\n}\n",
+    `console.log(read())
+console.log(read())
+console.log(read())`,
+  )
+  assert.equal(run.status, 0, run.stderr)
+  assert.equal(run.stdout, `alpha\n${'Cannot read extractor input a.txt: The Git object reader failed: boom\n'.repeat(2)}`)
+})
+
 test("a wake-up that finds no answer yet waits on, within the read's deadline", async () => {
   const flag = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT))
   // Notifies left over from an earlier read, then the answer.

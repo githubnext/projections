@@ -1,7 +1,7 @@
 import type {Meta, StoryObj} from '@storybook/react-vite'
 import {ProjectionView} from '@githubnext/projections-host/ui'
 import {withDefaultFrame} from '../../src/default-frame.js'
-import {themeOf} from '../../src/theme.js'
+import {colorModeOf} from '../../src/color-mode.js'
 import {
   mobile,
   preparedLoader,
@@ -73,7 +73,7 @@ const meta = {
           args.withoutRenderer ? 'No renderer bundle is available here, so the host offers its table and text views.' : resolution.notice
         }
         presentation={args.changesOnly === undefined ? presentation : {...presentation, changesOnly: args.changesOnly}}
-        colorMode={themeOf(globals)}
+        colorMode={colorModeOf(globals)}
         beforeLabel="Before"
         afterLabel="After"
         {...(args.notices

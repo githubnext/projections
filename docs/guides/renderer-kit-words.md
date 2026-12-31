@@ -47,12 +47,22 @@ export const options: ViewOptions = {
 ```
 
 `:kit:noun` says a noun's form for a count (`1 workflow`, `2 workflows`),
-`:kit:list` joins a list as the language does and `:kit:case` sets the case a
-word starts with; the
+`:kit:list` joins a list as the language does, `:kit:case` sets the case a word
+starts with and `:kit:bytes` says a whole number of bytes for people; the
 [functions](../design/proposals/internationalization.md#functions) lists them
-all. `:kit:list` takes `serial=false` to drop English's serial comma
-(`a, b and c`), `item=code` to say each item as code and `separator=|…|` to join
-the items with that literal instead of the language's words, as a path does
+all. `:kit:bytes` says whole mebibytes (`64 MiB`), else mebibytes to one decimal
+with a half rounded up (`1.5 MiB`), from one mebibyte; whole kibibytes, rounded
+down (`812 KiB`), from one kibibyte; and bytes below that, in the language's
+word for them (`2 octets`), except that English says `bytes` for every count
+(`1 bytes`), as the extractor SDKs' messages say the count beside it
+(`{$limit :integer useGrouping=never} bytes ({$limit :kit:bytes})`). Its number
+is in the message's language, its digits grouped only from five (`1023 KiB`,
+`10,240 MiB`), and it takes no options. A number a person types back, such as an
+exit code or a setting's byte count, is `:integer useGrouping=never`, whose
+digits a separator would make another number. `:kit:list` takes `serial=false`
+to drop English's serial comma (`a, b and c`), `item=code` to say each item as
+code and `separator=|…|` to join the items with that literal instead of the
+language's words, as a path does
 (`{$path :kit:list item=code separator=| → |}`). An identifier inside a message
 is `{#code}…{/code}` markup. The renderer SDK's `formatMessageParts` gives it,
 and each item of an `item=code` list, as a `code` piece, which the kit draws as
@@ -151,21 +161,25 @@ locale it was found in, so `:kit:noun` says its form by that language's plural
 rules: a Polish noun says `przepływ`, `przepływy` and `przepływów` for 1, 2
 and 5.
 
-These kit words with arguments still say their English, until the kit words them
-as messages too:
+A few kit words with arguments still say their English, put together in
+English's order rather than worded by a message:
 
 - What a summary line of a card says changed inside a value
-  (`details changed: {paths} and {count} more`), and a field's declared phrase
-  after its name (`@acme/web requires`), which definitions will word (step 3 of
-  the [proposal](../design/proposals/internationalization.md)).
-- A diff card's `and {count} more changes`.
+  (`details changed: {paths} and {count} more`).
+- A field's declared phrase after its name (`@acme/web requires`): a catalog may
+  word the phrase, but a card always puts it after the name, in English's order.
+- A diff card's `and {count} more changes`, and `and {count} more` after a
+  field's members.
 
-Until the kit has that message format
-([#1903](https://github.com/githubnext/projections/issues/1903)), translating
-`nouns` or the no-changes words gives sentences in two languages. `NoChanges`
-draws a translated `no-changes.explanation` under the English heading
-`No {noun} changes`, and the host's summary bar and PNG footer put translated
-nouns inside English sentences, such as `1 servicio added`.
+The host says its own words, the summary bar's and the PNG footer's included, as
+messages of `hostMessages`: a count and its noun (`summary.count`), a change
+count's accessible name (`summary.delta`: `3 tables added`) and what the Changes
+scope hides (`scope.hiding`, `scope.hidden-short`) agree with the viewer's noun.
+The host's settings menu, its scope switch's choices and their tooltips
+(`Show every item (412)`), the play button's name and what the summary bar says
+where a projection isn't present throughout (`Added in this change`) still say
+English. Each of these is tracked in
+[#1903](https://github.com/githubnext/projections/issues/1903).
 
 Words a renderer declares to the host and words the kit measures for layout
 can't be replaced yet either: the zoom and sort controls' labels (`Zoom in`,

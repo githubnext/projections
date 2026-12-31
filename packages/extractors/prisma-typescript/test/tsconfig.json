@@ -1,6 +1,6 @@
 {
   "extends": "../tsconfig.json",
-  "compilerOptions": {"rootDir": "..", "noEmit": true, "allowImportingTsExtensions": true},
-  "include": ["../src/**/*.ts", "**/*.ts"],
+  "compilerOptions": {"rootDir": "../..", "noEmit": true, "allowImportingTsExtensions": true},
+  "include": ["../src/**/*.ts", "**/*.ts", "../../prisma-schema/src/*.ts"],
   "exclude": ["fixtures"]
 }

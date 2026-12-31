@@ -1,8 +1,9 @@
 // A small repository for the smoke test and screenshots: npm workspaces whose dependencies change between commits,
 // with a workspace-dependencies projection (a built-in extractor, so it runs without trust) and a Prisma schema that
-// explore proposes.
+// explore proposes, with the project's Prisma installed (its schema engine, from this workspace), which prisma-schema
+// reads it with.
 import {execFileSync} from 'node:child_process'
-import {mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises'
+import {copyFile, mkdir, mkdtemp, readFile, writeFile} from 'node:fs/promises'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
 
@@ -65,6 +66,12 @@ export async function createDemoRepository(cli, {acme = false} = {}) {
   await write(root, 'packages/web/package.json', pkg('web', {'@demo/api': '1.0.0', '@demo/shared': '1.0.0'}))
   await write(root, 'packages/api/src/index.ts', 'export const api = 1\n')
   await write(root, 'packages/api/prisma/schema.prisma', prisma)
+  // Installed, as a project installs its packages, and ignored, as it ignores them.
+  await write(root, '.gitignore', 'node_modules\n')
+  for (const file of ['package.json', 'build/prisma_schema_build_bg.wasm']) {
+    await mkdir(join(root, 'node_modules/prisma', file, '..'), {recursive: true})
+    await copyFile(new URL(`../../../../../node_modules/prisma/${file}`, import.meta.url), join(root, 'node_modules/prisma', file))
+  }
   execFileSync(cli, ['init', 'packages', '--extractor', 'workspace-dependencies', '--title', 'Packages'], {cwd: root, stdio: 'pipe'})
   // A comparator file the Inspector's Comparator part offers to try.
   await write(

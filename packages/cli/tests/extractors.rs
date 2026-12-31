@@ -537,6 +537,67 @@ fn no_follow_inputs_and_untrusted_execution_are_enforced() {
     assert!(!fixture.0.join("executed").exists());
 }
 
+/// Shows the TypeScript built-in `id`'s projection without --trust, at a commit whose installed `typescript` package
+/// writes a marker when it loads, and checks it's refused naming --trust before the package loads.
+fn refuses_to_load_the_repository_s_typescript_untrusted(id: &str) {
+    let fixture = Fixture::new();
+    fixture.json("package.json", json!({"name": "app", "devDependencies": {"typescript": "5.4.0"}}));
+    fixture.json("tsconfig.json", json!({"compilerOptions": {"strict": true}, "files": ["index.ts"]}));
+    fixture.put("index.ts", "export const answer = 42\n");
+    fixture.json(
+        "node_modules/typescript/package.json",
+        json!({"name": "typescript", "version": "5.4.0", "main": "index.js"}),
+    );
+    fixture.put(
+        "node_modules/typescript/index.js",
+        "require('node:fs').writeFileSync(require('node:path').join(__dirname, '..', '..', 'loaded'), '')\n",
+    );
+    fixture.json(
+        ".projections/fixture/projection.json",
+        json!({"id": "fixture", "extractor": id, "renderer": "graph", "inputs": {"tsconfig": "tsconfig.json"}}),
+    );
+    for args in [
+        &["init", "-q"][..],
+        &["add", "--all"],
+        &[
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=test@example.invalid",
+            "commit",
+            "-qm",
+            "fixture",
+        ],
+    ] {
+        let status = std::process::Command::new("git")
+            .args(args)
+            .current_dir(&fixture.0)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?}");
+    }
+    assert!(extractors::requires_trust(&definition(id, json!({}))), "{id}");
+    let error = crate::support::runner(fixture.0.clone(), false)
+        .with_executable(env!("CARGO_BIN_EXE_projections"))
+        .show("fixture", "HEAD", None)
+        .unwrap_err();
+    assert!(format!("{error:#}").contains("--trust"), "{id}: {error:#}");
+    assert!(
+        !fixture.0.join("loaded").exists(),
+        "{id} loaded the repository's typescript package"
+    );
+}
+
+#[test]
+fn typescript_public_api_refuses_to_load_the_repository_s_typescript_untrusted() {
+    refuses_to_load_the_repository_s_typescript_untrusted("typescript-public-api");
+}
+
+#[test]
+fn effect_di_refuses_to_load_the_repository_s_typescript_untrusted() {
+    refuses_to_load_the_repository_s_typescript_untrusted("effect-di");
+}
+
 #[cfg(unix)]
 #[test]
 fn trusted_command_output_is_native_and_rejects_binary_or_oversize_stdout() {

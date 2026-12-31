@@ -131,6 +131,33 @@ fn a_nested_projection_restores_a_project_outside_it_in_the_repository() {
 }
 
 #[test]
+fn a_nested_projection_relates_a_reference_to_a_project_outside_it() {
+    // The fixture's assets are Web's, which references `../Domain/Domain.csproj`: outside the projection's directory,
+    // and named as another restored project is, so only its path tells which it is.
+    let fixture = Fixture::new("nested-reference");
+    fixture.put("src/Web/Web.csproj", "<Project />");
+    fixture.put("src/Domain/Domain.csproj", "<Project />");
+    fixture.put("test/Domain/Domain.csproj", "<Project />");
+    let inputs = json!({"projects": ["Web.csproj", "../Domain/Domain.csproj", "../../test/Domain/Domain.csproj"]});
+    let mut request = testing::request(&fixture.0, definition(inputs), true);
+    request["repository"]["project"] = json!("src/Web");
+    let cx = Context::new("nuget-dependencies", request)
+        .unwrap()
+        .with_environment(Default::default());
+    let extraction = collect(&stubbed(cx, Arc::default())).unwrap();
+    let domain = projections_extractor_sdk::key(&["nuget-project", "../Domain/Domain.csproj"]);
+    let web = projections_extractor_sdk::key(&["nuget-library", "Web.csproj", "net8.0", "domain"]);
+    assert!(
+        extraction["relationships"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|edge| edge["kind"] == "references-project" && edge["from"] == web.as_str() && edge["to"] == domain.as_str()),
+        "{extraction}"
+    );
+}
+
+#[test]
 fn without_assets_paths_each_project_is_restored_into_a_private_folder() {
     let fixture = Fixture::new("restore");
     fixture.put("src/App/App.csproj", "<Project />");

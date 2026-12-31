@@ -193,12 +193,14 @@ workflow's names match another's. Each input is in the
   with the built-in renderer instead, and says so, naming the renderer and its
   size against the limit. The `custom-renderers: false` input always draws with
   the built-in renderers.
-- **Large pages.** GitHub takes an artifact of up to 16 MiB, and shows a page
-  only once it has all of it. A typical page is 2 to 3 MB, most of it the
-  renderer, the viewer and the engine (see
-  [Size](../design/pull-request-artifact-pages.md#size)). A page larger than 16
-  MiB isn't published, and the compare and artifact commands warn which one; the
-  comment still shows that projection's images.
+- **Large pages.** GitHub takes an artifact of up to 1 MiB (1,048,576 bytes; it
+  took 16 MiB until December 30, 2026), and shows a page only once it has all of
+  it. A typical page is 2 to 3 MB, most of it the renderer, the viewer and the
+  engine (see [Size](../design/pull-request-artifact-pages.md#size)), so most
+  pages are now over the limit. A page larger than 1 MiB isn't published: the
+  compare and artifact commands warn which one, the artifact command lists it in
+  its `unpublished` output, and the comment says why and still shows that
+  projection's images.
 - **Pages GitHub refuses.** When GitHub refuses a page (a `422`, say), the
   artifact command warns with GitHub's answer, publishes the rest and lists that
   page in its `unpublished` output; the job doesn't fail. With

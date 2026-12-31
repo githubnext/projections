@@ -38,6 +38,7 @@ import {
   maxFailureText,
   maxNotices,
   maxNoticeText,
+  maxPrArtifactBytes,
 } from '../src/pull-request/lib.mjs'
 import {checkRenderers, rendererChoice, rendererStates, stageRenderers} from '../src/pull-request/renderers.mjs'
 import {rendererCopy} from '../src/artifact.mjs'
@@ -1860,8 +1861,8 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
     writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...push}}))
     const comparisonDirectory = path.join(directory, 'comparison')
     mkdirSync(path.join(comparisonDirectory, 'pr-artifacts'), {recursive: true})
-    const projection = (id, title) => {
-      const bytes = Buffer.from(`<!doctype html><title>${title}</title>`)
+    const projection = (id, title, size = 0) => {
+      const bytes = Buffer.from(`<!doctype html><title>${title}</title>${' '.repeat(size)}`)
       writeFileSync(path.join(comparisonDirectory, 'pr-artifacts', `${id}.html`), bytes)
       const counts = {added: 1, removed: 0, modified: 0}
       return {id, title, status: 'changed', notable: true, counts, prArtifact: {path: `pr-artifacts/${id}.html`, sha256: sha256(bytes)}}
@@ -1876,6 +1877,8 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
       projections: [
         projection('services', 'Services'),
         projection('teams', 'Teams'),
+        // Over GitHub's limit: left out before it is sent.
+        projection('large', 'Large', maxPrArtifactBytes),
         {id: 'stable', title: 'Stable', status: 'unchanged', notable: false},
       ],
       notes: [],
@@ -1906,13 +1909,19 @@ test("the artifact command leaves out a page GitHub refuses, with GitHub's answe
     )
     assert.ok(warning.length < 2 * maxErrorAnswer)
     assert.match(refused.stdout, /Published Teams projection as artifact 2 of pull request #3\./u)
-    assert.match(refused.stdout, /1 of 2 pages weren't published: Services projection\./u)
+    assert.match(refused.stdout, /2 of 3 pages weren't published: Services projection, Large projection\./u)
     assert.deepEqual(JSON.parse(refused.outputs.artifacts), [
       {id: 'teams', name: 'Teams projection', number: 2, url: `https://github.com/${repository}/pull/3/artifacts/2`},
     ])
     assert.deepEqual(JSON.parse(refused.outputs.unpublished), [
       {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
+      {
+        id: 'large',
+        name: 'Large projection',
+        reason: `its page is ${maxPrArtifactBytes + Buffer.byteLength('<!doctype html><title>Large</title>')} bytes, more than the ${maxPrArtifactBytes} GitHub takes`,
+      },
     ])
+    assert.ok(!api.state.requests.some(request => request.path.endsWith('/Large%20projection')))
     assert.deepEqual(
       api.state.prArtifacts.get(3).map(artifact => artifact.name),
       ['Stable projection', 'Teams projection'],

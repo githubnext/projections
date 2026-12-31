@@ -283,8 +283,11 @@ export const htmlName = id => `${id}.html`
 export const prArtifactDirectory = 'pr-artifacts'
 /** A projection's pull request artifact page, in `prArtifactDirectory`. */
 export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
-/** The largest artifact body GitHub accepts: 16 MiB (`422 body exceeds the size limit` above it). */
-export const maxPrArtifactBytes = 16 * 1024 * 1024
+/**
+ * The largest `embedded_html` artifact body GitHub accepts: 1 MiB, measured on 2026-12-31 (1,048,576 bytes are taken,
+ * one more gets a 422). GitHub lowered it from at least 16 MiB on 2026-12-30, between 18:54 and 21:57 UTC.
+ */
+export const maxPrArtifactBytes = 1024 * 1024
 /** The most characters of why a projection's pull request artifact wasn't published the comment shows. */
 export const maxUnpublishedText = 300
 

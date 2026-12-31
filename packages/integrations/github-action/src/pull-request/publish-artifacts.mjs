@@ -106,7 +106,8 @@ try {
     if (sha256(bytes) !== item.sha256) fail(`${item.path} doesn't match the comparison's index`)
     if (bytes.length > maxPrArtifactBytes) {
       warn(`${item.id}'s page is ${bytes.length} bytes, more than GitHub takes; it isn't published`)
-      unpublished.push({id: item.id, name: item.name, reason: `its page is ${bytes.length} bytes, more than GitHub takes`})
+      const reason = `its page is ${bytes.length} bytes, more than the ${maxPrArtifactBytes} GitHub takes`
+      unpublished.push({id: item.id, name: item.name, reason})
       continue
     }
     const body = JSON.stringify({type: 'embedded_html', body: bytes.toString('utf8'), commit_oid: index.head.head})

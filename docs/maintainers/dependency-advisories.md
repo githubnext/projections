@@ -43,6 +43,8 @@ change, and the scheduled scan finds any advisory it brings in by the next day.
   unchanged dependencies too.
 - Poetry's markers aren't read, so swapping them between two locked versions
   isn't reported.
+- Python markers are compared as text, not by the environments they cover, so
+  splitting a pin into marked pins reports the version it keeps too.
 - In an ecosystem the OSV check doesn't read (Ruby, PHP, Maven, Swift and the
   others only dependency review reads), dependency review's severity threshold
   passes an advisory that has no severity.

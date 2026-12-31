@@ -22,7 +22,7 @@ the branch is and how to use it. This proposal designs two parts it leaves open:
   the branch reads CI runs and artifacts. It never extracts or projects a
   commit. The release cut's own full run checks out that commit.
 - [0014](../../../.decisions/0014-failing-check-is-evidence.md), a failing check
-  is evidence: a commit that any full run failed on never moves
+  is evidence: a commit that any run failed on, full or not, never moves
   `last-known-good`, whatever passes later, and a re-run that passes doesn't
   count.
 - [0027](../../../.decisions/0027-no-merge-queue.md), no merge queue: the branch

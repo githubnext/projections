@@ -8,9 +8,9 @@ moved, and how a release could be cut from it, are designed in the
 Where this stands: the branch isn't set up yet; the proposal's
 [migration checklist](../design/proposals/last-known-good.md#migration) lists
 what's left. Until it exists, find the last known good commit by hand: the
-newest `main` commit with a full run that passed and none that failed (the full
-runs are the Projections workflow's runs on `main`). Don't create or move the
-branch by hand.
+newest `main` commit with a full run that passed and no run, full or not, that
+failed (the Projections workflow's runs of it). Don't create or move the branch
+by hand.
 
 ## Why
 
@@ -27,19 +27,21 @@ a release needs. `last-known-good` keeps that commit in one place.
 
 ## What "known good" means
 
-A commit is known good when a full CI run of it passed: every job, on every
-platform, with `ci-ok` green, on the run's first attempt. Full runs are the
-nightly run, manual runs and a version bump's push
+A commit is known good when a full CI run of it passed, every job on every
+platform on the run's first attempt, apart from jobs that only report (such as
+`renderer-coverage` and `advisories`), and no run of it, full or not, failed in
+any attempt. Full runs are the nightly run, manual runs and a version bump's
+push
 ([0051](../../.decisions/0051-ci-scope-linux-chromium-on-pull-requests.md)).
 
 - **Only a first pass counts.** Neither a re-run nor a second run does. A test
   that fails and then passes on the same commit, in the same run or another, is
   a flaky test ([0014](../../.decisions/0014-failing-check-is-evidence.md),
-  [flaky tests](flaky-tests.md)), not a pass, and a commit that any full run
-  failed on never becomes known good.
+  [flaky tests](flaky-tests.md)), not a pass, and a commit that any run failed
+  on, a smoke run included, never becomes known good.
 - **It's not a guarantee.** A later run can still fail on the commit the branch
   points at, and the branch can't move back. Before relying on its commit, check
-  that no full run of it has failed since.
+  that no run of it has failed since.
 
 ## How the branch behaves
 
@@ -57,11 +59,11 @@ nightly run, manual runs and a version bump's push
 
 - **Is `main` good everywhere right now?** It is when the two branches are equal
   (`git fetch origin main last-known-good`, then compare `origin/main` and
-  `origin/last-known-good`) and no full run of that commit has failed since the
+  `origin/last-known-good`) and no run of that commit has failed since the
   branch moved to it.
 - **Building or testing on a known good commit:** check out
-  `origin/last-known-good`, after checking that no full run of it has failed
-  since it moved.
+  `origin/last-known-good`, after checking that no run of it has failed since it
+  moved.
 - **Before a release:** see [releasing](#releasing) below.
 
 ## When a full run fails

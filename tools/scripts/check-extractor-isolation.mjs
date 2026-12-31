@@ -76,6 +76,12 @@ const exceptions = new Map([
       "The helper's memory bound reads the machine's memory (sysctl on macOS). The loopback canary skips it for the same reason.",
   ],
   [
+    'drizzle-schema:packages/extractors/typescript-support/src/lib.rs',
+    "Its one tool run is the machine's Node.js running the drizzle-schema program that ships with Projections (node_program), with no checkout: " +
+      "the program is its library's snapshot reader, on the TypeScript SDK, bundled with the parts of Drizzle Kit that read a migration history, which reads the revision's files through the request (from a directory, or from Git objects) and runs nothing else. " +
+      "The program's memory bound reads the machine's memory (sysctl on macOS). The loopback canary skips it for the same reason.",
+  ],
+  [
     'jpa-schema:packages/extractors/java-support/src/machine.rs',
     "Its one tool run is its program, a prebuilt jar of the Java SDK and the jpa library (first-party code, the JDK's standard library alone), which reads the revision's files through the Java SDK: " +
       "run with the machine's java from PATH outside the repository, in a directory of its own, with the base environment and none of the user's Java options, and a PATH without the repository's directories. The loopback canary skips it for the same reason.",

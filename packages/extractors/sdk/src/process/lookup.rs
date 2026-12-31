@@ -79,7 +79,7 @@ impl Lookup {
                 "{program} names a drive or a stream, which a tool never runs as without --trust: name the tool's .exe"
             )));
         }
-        if program.is_empty() || programs::has_directory(program) || (windows && program.contains(':')) {
+        if program.is_empty() || programs::runs_as_written(program, windows) {
             return Ok(as_written());
         }
         // Only a missing `PATH` falls back; an empty one, as any empty entry, searches nothing.

@@ -15,3 +15,12 @@ export const DRIZZLE_HASH_LENGTH = 12
 
 /** The multiplier of drizzle-kit 1.0's polynomial name hash. */
 export const DRIZZLE_HASH_MULTIPLIER = 53n
+
+/**
+ * The Node.js releases Drizzle Kit 1.0.0-rc.6 runs on, as its `engines` says (`^20.19.0 || >=22.12.0`): each entry is a
+ * major version and its lowest minor, and every major above the last entry runs too. Node.js 21 is in none.
+ */
+export const SUPPORTED_NODE: readonly (readonly [major: number, minor: number])[] = [
+  [20, 19],
+  [22, 12],
+]

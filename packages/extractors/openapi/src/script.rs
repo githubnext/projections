@@ -432,6 +432,11 @@ fn context_methods(builder: &mut MethodsBuilder) {
         let id = fields["id"].as_str().unwrap_or_default().to_owned();
         if host.api.object(&id).is_some() || host.api.relationships().iter().any(|r| r["id"] == id.as_str()) {
             bail!("Another item is already named {id:?}: give what the script adds a prefix of its own, such as \"team:\"");
+        } else if let Some(drawn) = projections_extractor_starlark::claimed(fields, built_in_id) {
+            bail!(
+                "{drawn:?} is an ID {} gives what it draws, in this revision or another: give what the script adds a prefix of its own, such as \"team:\"",
+                "openapi-spec"
+            );
         }
         let mut all = match fields.remove("evidence") {
             Some(Json::Array(items)) => items,
@@ -521,4 +526,20 @@ fn context_methods(builder: &mut MethodsBuilder) {
 fn script_evidence(eval: &mut Evaluator<'_, '_, '_>) -> anyhow::Result<Json> {
     let runtime = host(eval)?.runtime;
     Ok(runtime.evidence(eval))
+}
+
+/// The namespaces of the IDs `openapi-spec` gives what it draws: an inline declaration's ID starts with its operation's.
+const BUILT_IN_NAMESPACES: &[&str] = &[
+    "operation:",
+    "webhook:",
+    "schema:",
+    "security:",
+    "parameter:",
+    "request-body:",
+    "response:",
+];
+
+/// Whether `id` is one `openapi-spec` gives what it draws, in any revision.
+fn built_in_id(id: &str) -> bool {
+    BUILT_IN_NAMESPACES.iter().any(|namespace| id.starts_with(namespace))
 }

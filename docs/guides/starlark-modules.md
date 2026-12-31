@@ -1,8 +1,9 @@
 # Built-in modules for Starlark scripts
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0117](../../.decisions/0117-conventions-are-code.md)). What a
-> module offers may change in any release; the changelog says when it does.
+> ([decision 0120](../../.decisions/0120-every-built-in-can-be-customized.md)).
+> What a module offers may change in any release; the changelog says when it
+> does.
 
 [Customize a built-in with a Starlark script](starlark-scripts.md) says what a
 script is, what it has and what it can't do, with the modules of the built-ins

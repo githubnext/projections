@@ -965,3 +965,21 @@ test('the rules schema gives each body its own exception keys, and transitive ru
     assert.equal(validate('rules', invalid), false, JSON.stringify(invalid))
   }
 })
+
+test("a failed extractor's report carries its SDK's words beside its message, and only messages of that shape", () => {
+  const report = {
+    code: 'EXTRACTOR_FAILED',
+    message: 'Extractor api exited with exit status: 1: Reading the packages failed: npm exited with exit code 1',
+    diagnostics: [],
+  }
+  const failed = words => ({format: 'projections.error', version: 0, error: {...report, ...(words ? {words} : {})}})
+  const words = [
+    {id: 'sdk.purpose-failed', args: {purpose: 'Reading the packages'}},
+    {id: 'sdk.tool-exited', args: {tool: 'npm', code: '1'}},
+  ]
+  assert.equal(validate('cli/error', failed(words)), true)
+  assert.equal(validate('cli/error', failed()), true)
+  for (const wrong of [[], [{id: 'tool-exited', args: {}}], [{id: 'sdk.tool-exited'}], Array.from({length: 5}, () => words[1])]) {
+    assert.equal(validate('cli/error', failed(wrong)), false, JSON.stringify(wrong))
+  }
+})

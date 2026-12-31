@@ -1,7 +1,7 @@
-//! Colour in text the CLI writes for a person: whether to style it, by the
+//! Color in text the CLI writes for a person: whether to style it, by the
 //! conventions command-line tools share, and the styles it uses.
 //!
-//! Colour is on for a terminal and off otherwise (a pipe, a file, CI's log
+//! Color is on for a terminal and off otherwise (a pipe, a file, CI's log
 //! capture), and the environment overrides that as most tools let it:
 //! `FORCE_COLOR` (even empty, as Node reads it) or `CLICOLOR_FORCE` turn it on
 //! anywhere (`FORCE_COLOR=0` or `false` doesn't), then [`NO_COLOR`](https://no-color.org) or `TERM=dumb`
@@ -18,7 +18,7 @@ const MUTED_CODE: &str = "2";
 /// Resets every style.
 const RESET: &str = "\x1b[0m";
 
-/// What a piece of text means, which its colour says.
+/// What a piece of text means, which its color says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tone {
     /// Passed: green.
@@ -51,7 +51,7 @@ impl Tone {
     }
 }
 
-/// Styles text in its tone's colour, or leaves it plain.
+/// Styles text in its tone's color, or leaves it plain.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Paint {
     enabled: bool,
@@ -60,10 +60,10 @@ pub struct Paint {
 impl Paint {
     /// Plain text, for anything but a person's terminal.
     pub const PLAIN: Paint = Paint { enabled: false };
-    /// ANSI colour.
-    pub const COLOUR: Paint = Paint { enabled: true };
+    /// ANSI color.
+    pub const COLOR: Paint = Paint { enabled: true };
 
-    /// Colour for standard output, as the process's environment and terminal decide.
+    /// Color for standard output, as the process's environment and terminal decide.
     pub fn stdout() -> Paint {
         Paint {
             enabled: enabled(
@@ -83,7 +83,7 @@ impl Paint {
     }
 }
 
-/// Whether to colour text written to a terminal (`terminal`) or not, given the
+/// Whether to color text written to a terminal (`terminal`) or not, given the
 /// environment (`var` reads a variable): see the module's rules.
 pub fn enabled(var: &dyn Fn(&str) -> Option<String>, terminal: bool) -> bool {
     let set = |name: &str| var(name).filter(|value| !value.is_empty());
@@ -110,13 +110,13 @@ mod tests {
     }
 
     #[test]
-    fn colour_follows_the_terminal_unless_the_environment_forces_or_refuses_it() {
+    fn color_follows_the_terminal_unless_the_environment_forces_or_refuses_it() {
         assert!(with(&[], true));
         assert!(!with(&[], false));
         assert!(with(&[("FORCE_COLOR", "1")], false));
         assert!(
             with(&[("FORCE_COLOR", ""), ("NO_COLOR", "1")], false),
-            "an empty FORCE_COLOR forces colour, as Node reads it"
+            "an empty FORCE_COLOR forces color, as Node reads it"
         );
         assert!(with(&[("CLICOLOR_FORCE", "1")], false));
         assert!(!with(&[("FORCE_COLOR", "0")], false));
@@ -130,7 +130,7 @@ mod tests {
     #[test]
     fn plain_paint_leaves_text_as_it_is() {
         assert_eq!(Paint::PLAIN.paint(Tone::Fail, "fail"), "fail");
-        assert_eq!(Paint::COLOUR.paint(Tone::Fail, "fail"), "\x1b[31mfail\x1b[0m");
-        assert_eq!(Paint::COLOUR.paint(Tone::Muted, ""), "");
+        assert_eq!(Paint::COLOR.paint(Tone::Fail, "fail"), "\x1b[31mfail\x1b[0m");
+        assert_eq!(Paint::COLOR.paint(Tone::Muted, ""), "");
     }
 }

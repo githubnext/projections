@@ -74,6 +74,18 @@ deprecations:
     locations:
       - {path: packages/renderers/kit/src/react/messages.ts, contains: exportedUseKitMessage}
       - {path: packages/renderers/kit/src/react.ts, contains: useKitMessage}
+
+  - id: host-nothing-hidden-title
+    kind: api
+    what: The host's `nothingHiddenTitle`, the scope switch's English title when it has nothing to switch.
+    replacement: "`scopeChoice`'s `noteTitle`, the `scope.nothing-hidden-title` message with the number of changes, in the host's words (`nothingHiddenNote`)."
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: Deprecated in pull request 2129, which opened no tracking issue. The host workspace is private, so nothing outside this repository imports it.
+    locations:
+      - {path: packages/host/core/src/scope.ts, contains: nothingHiddenTitle}
+      - {path: packages/host/core/src/index.ts, contains: nothingHiddenTitle}
+
   - id: definition-conventions-input
     kind: setting
     what: A definition's `inputs.conventions`, which `prisma-schema` and `go-orm-schema` read.

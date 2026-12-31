@@ -1,6 +1,7 @@
 // What every CLI document shares: its kind and version, and the failure reports and diagnostics several carry.
 import Type, {type TProperties, type TSchema} from 'typebox'
 import {Closed, define} from './support.js'
+import {type StructuredMessage, wordsSchema} from './words.js'
 
 /** A non-negative safe integer. */
 export const Count = Type.Integer({minimum: 0, maximum: Number.MAX_SAFE_INTEGER})
@@ -75,6 +76,13 @@ export const CliErrorReportSchema = define(
       hint: Type.Optional(Type.String({description: 'What to do next.'})),
       diagnostics: Type.Array(CliDiagnosticSchema),
       stderr: Type.Optional(Type.String({description: "A failed extractor's standard error, for `EXTRACTOR_FAILED`."})),
+      words: Type.Optional(
+        Type.Unsafe<StructuredMessage[]>({
+          ...wordsSchema,
+          description:
+            "For `EXTRACTOR_FAILED`, the failure summary the extractor reported, as messages of the extractor SDKs' catalog (`packages/extractors/sdk/messages/en.json`), shown in order, when its SDK said it in its own words: a viewer words them in its language in place of the summary within `message`. Absent for a summary in the extractor's own words.",
+        }),
+      ),
     },
     {description: 'What failed (a stable code), where, the evidence and what to do next.'},
   ),

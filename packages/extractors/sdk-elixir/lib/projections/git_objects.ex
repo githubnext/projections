@@ -227,11 +227,12 @@ defmodule Projections.GitObjects do
     end
   end
 
-  # The batch's next line, and what it wrote after it.
+  # The batch's next line, and what it wrote after it, however long Git takes to start and find the object: only a blob
+  # it stops writing in the middle of is held to the idle budget.
   defp line(port, buffer) do
     case :binary.split(buffer, "\n") do
       [line, rest] -> {line, rest}
-      [_partial] -> line(port, buffer <> receive_data(port))
+      [_partial] -> line(port, buffer <> receive_data(port, @timeout))
     end
   end
 
@@ -239,21 +240,25 @@ defmodule Projections.GitObjects do
   defp take(_port, buffer, count) when byte_size(buffer) >= count,
     do: {binary_part(buffer, 0, count), binary_part(buffer, count, byte_size(buffer) - count)}
 
-  defp take(port, buffer, count), do: take(port, buffer <> receive_data(port), count)
+  defp take(port, buffer, count), do: take(port, buffer <> receive_data(port, idle()), count)
 
   # Reads and drops the batch's output until `count` bytes have come, `held` of them already.
   defp skip(_port, held, count) when held >= count, do: :ok
-  defp skip(port, held, count), do: skip(port, held + byte_size(receive_data(port)), count)
 
-  defp receive_data(port) do
-    idle =
-      Application.get_env(:githubnext_projections, :git_idle_milliseconds, @idle_milliseconds)
+  defp skip(port, held, count),
+    do: skip(port, held + byte_size(receive_data(port, idle())), count)
 
+  # How long the batch may write nothing in the middle of a blob, in milliseconds.
+  defp idle,
+    do: Application.get_env(:githubnext_projections, :git_idle_milliseconds, @idle_milliseconds)
+
+  # The batch's next output, waiting at most `wait` for it.
+  defp receive_data(port, wait) do
     receive do
       {^port, {:data, data}} -> data
       {^port, {:exit_status, status}} -> raise "git exited with exit code #{status}"
     after
-      idle -> raise "git wrote nothing for #{idle} ms in the middle of an object"
+      wait -> raise "git wrote nothing for #{wait} ms in the middle of an object"
     end
   end
 end

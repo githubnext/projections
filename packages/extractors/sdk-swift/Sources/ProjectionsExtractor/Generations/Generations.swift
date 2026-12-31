@@ -11,7 +11,9 @@ public struct Generations: Sendable {
     private let values: [Key: JSONValue]
 
     /// The store the request names (`generations`), read: empty when it names none or isn't UTF-8, and a line that isn't
-    /// an entry is skipped, as the runner reads it.
+    /// an entry is skipped, as the runner reads it. A stored value is read back as the extractor held it: each exact
+    /// number as the number it is (`JSONNumber(exactNumber:)`) and each escaped key with one `~` less, so writing
+    /// it again writes what was stored.
     public static func read(from request: Request) -> Generations {
         read(file: request.json.object("generations")?.string("file"))
     }
@@ -37,7 +39,8 @@ public struct Generations: Sendable {
             else {
                 continue
             }
-            values[Key(path: ExactString(path), digest: digest)] = value
+            // As the extractor held it: the store holds what Request.encode wrote ("Reserved forms").
+            values[Key(path: ExactString(path), digest: digest)] = ExactNumbers.decoded(value)
         }
         return Generations(values: values)
     }

@@ -482,9 +482,6 @@
     },
     "@typescript-eslint/no-unsafe-type-assertion": {
       "count": 3
-    },
-    "no-restricted-properties": {
-      "count": 1
     }
   },
   "packages/host/core/browser/swipe-divider.spec.ts": {

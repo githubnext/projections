@@ -164,6 +164,16 @@ fn declarations_are_validated() {
             {"path": "/data/*/~0~1", "tolerance": {"spread": "/data/*/s"}},
         ]),
     );
+    // Kinds that contain NUL are distinct from the kinds they would join.
+    normalized(
+        json!([]),
+        json!([
+            {"path": "/data/x", "kinds": ["a", "b"]},
+            {"path": "/data/x", "kinds": ["a\u{0}b"]},
+            {"path": "/data/y", "kinds": ["\u{FFFF}", "\u{10000}"]},
+            {"path": "/data/y", "kinds": ["\u{10000}\u{0}\u{FFFF}"]},
+        ]),
+    );
 }
 
 #[test]

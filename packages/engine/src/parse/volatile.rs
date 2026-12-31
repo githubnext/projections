@@ -27,12 +27,10 @@ pub(super) fn declarations(value: &Value, path: &str) -> Result<Vec<Declaration>
     for (index, item) in items.iter().enumerate() {
         let item_path = pointer(path, &index.to_string());
         let declaration = declaration(item, &item_path)?;
-        let kinds = declaration.kinds.as_ref();
         let key = (
             declaration.collection,
             declaration.path.as_str().to_owned(),
-            kinds.cloned().unwrap_or_default().join("\u{0}"),
-            kinds.is_some(),
+            declaration.kinds.clone(),
         );
         if !seen.insert(key) {
             return Err(fail(

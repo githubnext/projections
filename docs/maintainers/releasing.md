@@ -296,13 +296,9 @@ pull requests keep merging into `main` the whole time: nothing pauses
    the `no changelog` label, and have its notes approved. Merge it with **Create
    a merge commit**, not squash: only a release branch merging back uses a merge
    commit, so the version commit, and the tag on it, stay on `main`'s history.
-   CI fails any other merge commit on `main`. The `release-fragments` gate
-   checks the merge: fragments that merged into `main` after the cut stay in
-   `changelog.d/` for the next release, and only a fragment at a path the
-   version commit folded fails it. If the pull request conflicts, merge `main`
-   into the release branch and resolve it there (see
-   [merge-back conflicts](merging.md#merge-back-conflicts)); the version commit
-   stays the one to tag, not the branch's new head.
+   CI fails any other merge commit on `main`. Fragments that merged into `main`
+   after the cut stay for the next release. On a conflict, see
+   [merge-back conflicts](merging.md#merge-back-conflicts).
 4. **Tag the version commit**, by its full commit ID, before or after the merge
    back. Tag rulesets restrict `v*.*.*` creation to maintainers and prevent
    moving or deleting tags afterward:

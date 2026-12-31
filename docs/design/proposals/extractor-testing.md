@@ -17,13 +17,14 @@ per-SDK work to make each extension harness pass the shared `well-formed` family
 A team that writes a custom extractor, or extends a built-in with stages of its
 own, needs to know two things: that its own code does what it means, and that
 the extractor does the right thing when Projections runs it. Today each of our
-ten extractor SDKs answers with a testing package that does neither fully. It
-runs the extractor in the test's own process, against a fixture directory, with
-a request the test builds by hand, checks the output with a copy of some of the
-Engine's rules, and compares it with a golden file. That's an integration test
-that skips the integration. It is slower and less precise than a unit test, and
-it promises less than the Engine's own validation, which runs anyway the moment
-the extractor is used.
+extractor SDKs answers with a testing package that does neither fully (ten did
+when this was written; Ruby's and Swift's have since been removed). It runs the
+extractor in the test's own process, against a fixture directory, with a request
+the test builds by hand, checks the output with a copy of some of the Engine's
+rules, and compares it with a golden file. That's an integration test that skips
+the integration. It is slower and less precise than a unit test, and it promises
+less than the Engine's own validation, which runs anyway the moment the
+extractor is used.
 
 This proposal gives a team two layers instead, each doing one job fully:
 
@@ -65,14 +66,14 @@ paused issues close.
 
 ## Recommendation in brief
 
-| Question                                                                                           | Answer                                                                                                                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| How should a team test its extractor?                                                              | Unit-test its read and stage functions in memory, in its own language; test the extractor end to end with `extractor.test.yaml` cases that `projections test extractors` runs.                                                                                                       |
-| What do the SDKs provide?                                                                          | What they have now for unit tests (`Context`, `Graph`, `Pipeline`, stage factories), plus, in TypeScript and Python, a failure that is an error and per-request state. No fake file systems, no request builders, no validation.                                                     |
-| What does the CLI provide?                                                                         | `projections test extractors`: cases of fixture repositories with partial expectations and snapshots of the Engine's normalized extraction (or failure, or comparison), `--case` to run some, `--keep` to rerun a case under a debugger, and `preserves:` for extensions.            |
-| Where does preservation live?                                                                      | One Rust function in the Engine, run by the CLI on a case's two extractions, with a built-in's documented exceptions as data.                                                                                                                                                        |
-| What happens to `fixtureRequest`, `isolated`, `matchGolden`, `compose` and the well-formed checks? | Frozen now; deprecated in every SDK once their replacements ship, each deprecation with a removal issue ([0048](../../../.decisions/0048-deprecation-optional-before-1-0.md)); then removed. Ruby's and Swift's, which hadn't shipped, are removed before 0.15.0, the owner decided. |
-| What happens to #2026 and the paused issues?                                                       | The family leaves the SDK conformance suite now, taking 314 of the suite's 407 declared gaps with it; its cases stay as a test of the Engine's reading. The ten issues close as not planned, pointing here.                                                                          |
+| Question                                                                                           | Answer                                                                                                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| How should a team test its extractor?                                                              | Unit-test its read and stage functions in memory, in its own language; test the extractor end to end with `extractor.test.yaml` cases that `projections test extractors` runs.                                                                                                            |
+| What do the SDKs provide?                                                                          | What they have now for unit tests (`Context`, `Graph`, `Pipeline`, stage factories), plus, in TypeScript and Python, a failure that is an error and per-request state. No fake file systems, no request builders, no validation.                                                          |
+| What does the CLI provide?                                                                         | `projections test extractors`: cases of fixture repositories with partial expectations and snapshots of the Engine's normalized extraction (or failure, or comparison), `--case` to run some, `--keep` to rerun a case under a debugger, and `preserves:` for extensions.                 |
+| Where does preservation live?                                                                      | One Rust function in the Engine, run by the CLI on a case's two extractions, with a built-in's documented exceptions as data.                                                                                                                                                             |
+| What happens to `fixtureRequest`, `isolated`, `matchGolden`, `compose` and the well-formed checks? | Frozen now; deprecated in every SDK once their replacements ship, each deprecation with a removal issue ([0048](../../../.decisions/0048-deprecation-optional-before-1-0.md)); then removed. Ruby's and Swift's, which hadn't shipped, are removed before 0.15.0, the owner decided.      |
+| What happens to #2026 and the paused issues?                                                       | The family leaves the SDK conformance suite now, taking its gaps with it (258 of the suite's 351 now that Ruby's and Swift's harnesses are gone; 314 of 407 when this was written); its cases stay as a test of the Engine's reading. The ten issues close as not planned, pointing here. |
 
 ## Settled decisions this touches
 
@@ -170,8 +171,8 @@ Two things are called "conformance" today, and only one is in question here.
 | Ruby       | `GitHubNext::Projections::Testing` ([`testing.rb`](https://github.com/githubnext/projections/blob/1e0d7da8935cf1ce7f5dec195e98aeb411e53b6d/packages/extractors/sdk-ruby/lib/githubnext/projections/testing.rb) and [`testing/checks.rb`](https://github.com/githubnext/projections/blob/1e0d7da8935cf1ce7f5dec195e98aeb411e53b6d/packages/extractors/sdk-ruby/lib/githubnext/projections/testing/checks.rb), 329 lines) | `fixture_request`, `match_golden`, `compose`                                               | Never released: removed before 0.15.0 (owner's decision)                         |
 | Swift      | `ProjectionsExtractorTesting` ([`Sources/ProjectionsExtractorTesting/`](https://github.com/githubnext/projections/blob/1e0d7da8935cf1ce7f5dec195e98aeb411e53b6d/packages/extractors/sdk-swift/Sources/ProjectionsExtractorTesting/), 459 lines in seven files)                                                                                                                                                          | `Preservation.compose`                                                                     | Never released: removed before 0.15.0 (owner's decision)                         |
 
-About 3,000 lines across ten SDKs, most of it the same harness written ten
-times. The
+About 3,000 lines across ten SDKs when this was written, most of it the same
+harness written ten times; Ruby's and Swift's have since been removed. The
 [extractor contract's concept table](../../contracts/extractors.md#sdk-consistency)
 lists `compose` as a concept every SDK has ("Check an extension preserves the
 built-in's items"). None of the `projections init` starters uses these helpers.
@@ -228,29 +229,29 @@ built-in's items"). None of the `projections init` starters uses these helpers.
 `well-formed` family of 50 cases from the Engine's own reading
 ([`well-formed.json`](../../../packages/schemas/fixtures/sdk/well-formed.json))
 and asked every harness to report the Engine's first problem in the shared
-words. Of the 407 gaps
-[`gaps.json`](../../../packages/schemas/fixtures/sdk/gaps.json) declares, 314
-are cases of that family that a harness doesn't pass:
+words. When this proposal was written, 314 of the 407 gaps
+[`gaps.json`](../../../packages/schemas/fixtures/sdk/gaps.json) declared were
+cases of that family that a harness didn't pass. With Ruby's and Swift's
+harnesses removed since, 258 of 351 remain, across the eight harnesses left:
 
-| SDK        | `well-formed` gaps |
-| ---------- | ------------------ |
-| Rust       | 39                 |
-| Go         | 37                 |
-| .NET       | 37                 |
-| TypeScript | 34                 |
-| Java       | 34                 |
-| Swift      | 29                 |
-| Elixir     | 28                 |
-| Python     | 27                 |
-| Ruby       | 27                 |
-| PHP        | 22                 |
+| SDK                   | `well-formed` gaps                             |
+| --------------------- | ---------------------------------------------- |
+| Rust                  | 39                                             |
+| Go                    | 37                                             |
+| .NET                  | 37                                             |
+| TypeScript            | 34                                             |
+| Java                  | 34                                             |
+| Elixir                | 28                                             |
+| Python                | 27                                             |
+| PHP                   | 22                                             |
+| Ruby, Swift (removed) | 29 and 27, before their harnesses were removed |
 
 Most are not missed defects. The harness rejects the extraction, but with other
 words, or names another problem first (the reasons in `gaps.json`: "The harness
 says its own words", "The harness reports another problem first"). Even Rust,
-which depends on the Engine, gaps 39. Closing them means teaching ten languages
-the Engine's order of checks and its messages, and teaching them again whenever
-the Engine changes. A team gains nothing from it: the Engine reads the
+which depends on the Engine, gaps 39. Closing them means teaching eight
+languages the Engine's order of checks and its messages, and teaching them again
+whenever the Engine changes. A team gains nothing from it: the Engine reads the
 extraction with its own words the first time the extractor runs.
 
 ### The CLI already does more
@@ -292,11 +293,11 @@ runs built-ins by ID. Customers got the in-process helpers instead.
 
 ## The layers a team should have
 
-| Layer               | What it tests                                                                                                   | Runs                                                                                           | Catches                                                                                                                                                                                                                                |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. Unit tests       | The team's own functions: parsing a file's text into a model, each stage over a model, a pipeline's composition | The language's own test runner, in memory                                                      | Logic: a task left out, a relationship drawn to the wrong ID, a stage placed before the one it needs                                                                                                                                   |
-| 2. Extractor tests  | The extractor as a program, on small fixture repositories                                                       | `projections test extractors --trust`                                                          | Wiring: the request, the inputs as the definition gives them, reads through `repository.root`, the declared scope, failure reports, the Engine's validation, what a comparison shows, and that an extension keeps the built-in's items |
-| 3. The working tree | The projection on the real repository                                                                           | `projections test extractors --trust` (the extraction, its audits, the comparison with `HEAD`) | The definition, determinism, churn, the renderer                                                                                                                                                                                       |
+| Layer               | What it tests                                                                                                   | Runs                                                                                                                                 | Catches                                                                                                                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Unit tests       | The team's own functions: parsing a file's text into a model, each stage over a model, a pipeline's composition | The language's own test runner, in memory                                                                                            | Logic: a task left out, a relationship drawn to the wrong ID, a stage placed before the one it needs                                                                                                                                   |
+| 2. Extractor tests  | The extractor as a program, on small fixture repositories                                                       | `projections test extractors --trust`                                                                                                | Wiring: the request, the inputs as the definition gives them, reads through `repository.root`, the declared scope, failure reports, the Engine's validation, what a comparison shows, and that an extension keeps the built-in's items |
+| 3. The working tree | The projection on the real repository                                                                           | `projections test --trust`: the extraction, its audits and the comparison with `HEAD` (`extractors`), and the renderer (`renderers`) | The definition, determinism, churn, the renderer                                                                                                                                                                                       |
 
 Layer 1 is where most tests go: they're fast, precise, and need nothing but the
 SDK. Layer 2 has a few cases per extractor, each a small made-up repository.
@@ -575,10 +576,13 @@ its schema and runs nothing.
 
 **No vacuous passes.** A case that would run repository code needs `--trust`.
 Without it, `test` lists the case as skipped, with why, as it does every run it
-skips (0121). A `--case` that names no case fails, saying which, and so does a
-selected kind that runs no case at all. An expected `failure` matches only the
-extractor's own failure report: a launch error, a timeout, or output the Engine
-rejects always fails the case, naming which it was.
+skips (0121); a case skipped for trust stays a skip, never a pass. A `--case`
+that names no case fails, saying which. `test extractors` fails for running
+nothing only when it has neither a case to run nor a working-tree extraction to
+check; a custom extractor with no test file still gets its extraction and
+audits, and the note above. An expected `failure` matches only the extractor's
+own failure report: a launch error, a timeout, or output the Engine rejects
+always fails the case, naming which it was.
 
 **The file**, `extractor.test.yaml`, validated against a new
 `extractor-tests/v0.json`, in the same restricted YAML and with the same rules
@@ -667,9 +671,12 @@ Fixtures are files of the team's repository, which raises two risks:
   the documented layout declares a projection's whole folder as a source
   ([definitions](../../contracts/definitions.md)). So fixtures and snapshots
   have one reserved place, the `tests/` directory beside the test file, and
-  every path a case names must be inside it. The CLI leaves `tests/` and the
-  test file out of the digest and out of the copy of the definition's own files,
-  even inside a declared source, as comparator tests promise of their files
+  every fixture and snapshot path a case names must be inside it. A preservation
+  baseline's program (`preserves.extractor`'s command and sources) follows the
+  definition's own path rules instead, since it's code and its sources count in
+  its digest. The CLI leaves `tests/` and the test file out of the digest and
+  out of the copy of the definition's own files, even inside a declared source,
+  as comparator tests promise of their files
   ([comparator tests](../../contracts/comparisons.md#comparator-tests)). A test
   file is invalid if `tests/` holds the extractor's command or any of its
   declared sources other than the projection's folder itself, so a test file can
@@ -725,8 +732,9 @@ needs nothing else.
 
 An extension that adds stages to a built-in should keep every item the built-in
 finds, unchanged, and may add items of its own
-([the stage contract](../extractor-stages.md#conformance)). Today ten harnesses
-check that in-process. Instead, a case says what its extension preserves:
+([the stage contract](../extractor-stages.md#conformance)). Today eight
+harnesses check that in-process. Instead, a case says what its extension
+preserves:
 
 ```yaml
 preserves:
@@ -801,7 +809,7 @@ them doesn't name `preserves`; its expectations say what it changed.
 | `request`, `context`, `trusted`, `Process`, `extract`, `golden`                                                        | Rust                                                         | Extractor test cases                                                                                      | Removed, with no deprecation period, once the Rust built-ins' tests that use them (such as [`drizzle`'s](../../../packages/extractors/drizzle/tests/extend.rs)) have moved to cases (owner's decision) |
 
 **The `well-formed` family and the paused issues.** Stop all work on them now.
-Take the family out of the SDK conformance suite at once, with its 314 gaps
+Take the family out of the SDK conformance suite at once, with its 258 gaps
 (0011 allows that: a gap for a case that no longer exists must go). Keep its
 cases and their generator
 ([`tests/well_formed.rs`](../../../packages/extractors/sdk/tests/well_formed.rs))
@@ -949,10 +957,11 @@ acceptance. Step 2's format is final only after the
 
 ## Alternatives considered
 
-- **Finish #2027 to #2041.** Ten harnesses report the Engine's first problem in
-  its words. It's 314 cases of work, repeated on every Engine change, and it
-  still leaves out domain validation, the real request and the real process: the
-  result would be ten more faithful copies of a check a team gets anyway.
+- **Finish #2027 to #2041.** The eight remaining harnesses report the Engine's
+  first problem in its words. It's 258 cases of work, repeated on every Engine
+  change, and it still leaves out domain validation, the real request and the
+  real process: the result would be ten more faithful copies of a check a team
+  gets anyway.
 - **Give every SDK the Engine** (a native library or Wasm module), so the
   harness calls the real validation. It breaks 0111 for every SDK but Rust and
   TypeScript, and the CLI already is the Engine, installed.
@@ -964,8 +973,8 @@ acceptance. Step 2's format is final only after the
   and the rerun, with language-native assertions on both results. Its real
   appeal is those assertions, not speed. A unit test gets them by comparing two
   graphs over one analysis, with no helper; a case gets the same check on real
-  runs with `preserves`. A thin `compose` would still be nine copies, run on a
-  hand-made request.
+  runs with `preserves`. A thin `compose` would still be a copy per SDK, run on
+  a hand-made request.
 - **A thin wrapper per SDK** that runs `projections test --json` and reports
   each case as a test in the language's runner. Not now: it is ten small
   packages again, and the CLI's exit status and JSON already work in every test

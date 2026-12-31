@@ -3,7 +3,7 @@
 // canvas's width its header text is whole and its chrome lies flat, edge to edge, every control works, and a page that
 // loses its server says so and takes no input. A named viewer is a page of its own, and the person switches a page's
 // projection from its title. Where a browser won't load renderer frames' URLs, the page opens their documents itself.
-import {test, expect, chromium, type Page} from '@playwright/test'
+import {test, expect, chromium, type Page, type Request} from '@playwright/test'
 import {execFileSync, spawn, spawnSync, type ChildProcess} from 'node:child_process'
 import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
@@ -422,20 +422,23 @@ test("once the server at the viewer's address stops proving it holds the token, 
   const token = new URL(url).pathname.split('/').find(part => part !== '') ?? ''
   // The page asks for a proof before each request it sends with the token (its fetches, and its renderer frames'
   // loads), and sends the request once the proof is good. A request the viewer itself proved before another process took
-  // the port may still go out after (a report, proven on a slow machine just before): `proven` counts those, and a
-  // request beyond them is one sent without the viewer's proof.
+  // the port may still go out after (a report, proven on a slow machine just before): `proven` counts the proofs the
+  // viewer gave (not a proof request that failed or was cut off, nor another process's answer), and a request beyond
+  // them is one sent without the viewer's proof. The page reads a proof's answer before it sends the request, so its
+  // response comes first.
   let takenOver = false
   let proven = 0
+  const forged = new Set<Request>()
   const sent: string[] = []
+  page.on('response', answer => {
+    if (answer.url().includes('/proof?') && answer.ok() && !forged.has(answer.request())) proven++
+  })
   page.on('request', outgoing => {
     const requested = outgoing.url()
-    if (requested.includes('/proof?')) {
-      if (!takenOver) proven++
-      return
-    }
-    if (!requested.includes(token)) return
+    if (requested.includes('/proof?') || !requested.includes(token)) return
+    // The engine's worker loads its Wasm modules with its own fetch, which the page doesn't guard: they spend no proof.
     const guarded =
-      ['fetch', 'xhr'].includes(outgoing.resourceType()) ||
+      (['fetch', 'xhr'].includes(outgoing.resourceType()) && !new URL(requested).pathname.includes('/engine/')) ||
       (outgoing.resourceType() === 'document' && outgoing.frame() !== page.mainFrame())
     if (guarded && proven > 0) proven--
     else if (takenOver) sent.push(requested)
@@ -445,6 +448,7 @@ test("once the server at the viewer's address stops proving it holds the token, 
   let asked = 0
   await page.route(/\/proof\?/u, route => {
     asked++
+    forged.add(route.request())
     return route.fulfill({status: 200, contentType: 'text/plain', body: 'not a proof'})
   })
   takenOver = true

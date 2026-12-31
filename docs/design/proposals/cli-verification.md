@@ -4,7 +4,7 @@ Status: **decided** ([decided](#decided),
 [settled questions](#settled-questions)), and recorded in
 [0121](../../../.decisions/0121-check-validates-test-runs-tests.md). Nothing
 here is implemented. It precedes, and settles the first two open questions of,
-the [extractor testing proposal](extractor-testing.md) on its branch.
+the [extractor testing proposal](extractor-testing.md).
 
 When the CLI got `projections check`, it verified a definition, an extraction
 and a renderer. Since then the set has grown: comparator tests, structural rules

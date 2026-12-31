@@ -5,7 +5,7 @@ Status: **decided**: the owner settled every question
 [feasibility check](#feasibility-check-preparation) confirmed the
 `extractor.test.yaml` format, with runner changes it needs. Nothing here is
 implemented. The commands it uses follow
-[0121](../../../.decisions/0121-check-validates-test-runs-tests.md) :
+[0121](../../../.decisions/0121-check-validates-test-runs-tests.md):
 `projections check` validates and runs nothing, and `projections test` runs
 every test file and everything that runs code. While this is reviewed, the
 per-SDK work to make each extension harness pass the shared `well-formed` family

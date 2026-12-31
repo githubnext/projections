@@ -113,16 +113,19 @@ fn declared(root: &Path, part: &Value) -> Vec<PathBuf> {
 /// The definitions in the working tree, read leniently: a definition being
 /// edited may be invalid, and still changes `definitions`. The paths include
 /// each folder definition's catalogs
-/// ([`crate::layout::catalog_files_on_disk`]).
+/// ([`crate::layout::catalog_files_on_disk`]), and each file in the flat
+/// layout, which is never read as a definition but is reported as invalid.
 fn definitions(root: &Path) -> (Vec<PathBuf>, Vec<Value>) {
     let mut paths = Vec::new();
     let mut definitions = Vec::new();
     for directory in crate::project::directories() {
         paths.push(root.join(&directory));
         for (file, layout) in crate::layout::definition_files_on_disk(root, &directory) {
-            if layout == crate::layout::Layout::Folder
-                && let Some(folder) = file.parent()
-            {
+            if layout != crate::layout::Layout::Folder {
+                paths.push(file);
+                continue;
+            }
+            if let Some(folder) = file.parent() {
                 paths.extend(crate::layout::catalog_files_on_disk(&folder.join(crate::layout::MESSAGES)));
             }
             if let Some(definition) = fs::read(&file)

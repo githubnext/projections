@@ -204,13 +204,22 @@ pub fn find(program: &str, root: &Path) -> Option<Vec<String>> {
 
 /// The Python 3 a bare `program` runs as in a trusted run in the checkout at `root` (a custom extractor's command, a
 /// `prepare` step), as a report such as `projections doctor` says it without running repository code: each launcher in
-/// turn, found as the trusted run finds it ([`crate::runtime::trusted`]). One outside the checkout is asked its version
-/// as [`find`] asks it; one inside it (an activated `.venv`) counts as found, unverified, and never runs.
-pub fn find_trusted(program: &str, root: &Path) -> Option<Vec<String>> {
-    trusted_interpreter(program, &std::env::var_os("PATH")?, &own_environment(), root)
+/// turn, found on the search path `path` as the trusted run finds it ([`crate::runtime::trusted`]). One outside the
+/// checkout is asked its version as [`find`] asks it, but with part of `environment`, the command's own, so a version
+/// manager's shim selects the Python a variable the command is granted names (`PYENV_VERSION`); one inside it (an
+/// activated `.venv`) counts as found, unverified, and never runs.
+///
+/// The probe receives the runner's own variables and, of those granted, only the prepare steps' common ones
+/// (`HOME`, the `XDG_` directories, `TMPDIR`), `VIRTUAL_ENV` and the version managers' (`PYENV_`, `ASDF_`, `MISE_`,
+/// `UV_` and the like), never one that makes a shell, the loader or Python run code, and only when no path in its value
+/// is in the repository (`probe::environment`). It runs without `--trust`, and is safe only because a repository
+/// chooses which variables are granted, never their values: those always come from the user's own environment
+/// ([`crate::runtime::Runner::environment`]), never from repository data.
+pub fn find_trusted_on(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
+    trusted_interpreter(program, path, &probe::environment(environment, root, cfg!(windows)), root)
 }
 
-/// [`find_trusted`] on the search path `path`, a launcher outside the checkout asked with `environment`.
+/// [`find_trusted_on`], a launcher outside the checkout asked with `environment` as it is.
 fn trusted_interpreter(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
     let other = if program == "python3" { "python" } else { "python3" };
     [(program, None), (other, None), ("py", Some("-3"))]
@@ -231,7 +240,7 @@ fn trusted_interpreter(program: &str, path: &OsStr, environment: &BTreeMap<Strin
 }
 
 /// This process's `PATH` and `SystemRoot`, which a launcher needs to start, for reports such as `projections doctor`.
-fn own_environment() -> BTreeMap<String, String> {
+pub(crate) fn own_environment() -> BTreeMap<String, String> {
     ["PATH", "SystemRoot"]
         .into_iter()
         .filter_map(|name| Some((name.to_owned(), std::env::var(name).ok()?)))
@@ -469,6 +478,7 @@ fn reported_version(
 }
 
 mod constants;
+mod probe;
 
 #[cfg(test)]
 mod tests;

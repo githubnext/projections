@@ -38,9 +38,12 @@ function classBytes(ranges: [string, string][]): boolean[] {
   return held
 }
 
-/** Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. */
+/**
+ * Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their parser
+ * noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
+ */
 function empty(tokens: Token[]): boolean {
-  return tokens.every(token => token.kind === 'alternates' && token.branches.every(empty))
+  return tokens.every(token => token.kind === 'alternates' && token.written.items === 0)
 }
 
 /** The states of a glob's automaton, with [`ACCEPT`] the state past its end. */

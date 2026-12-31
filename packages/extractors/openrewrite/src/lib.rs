@@ -317,6 +317,9 @@ impl<'c> Database<'c> {
             metadata["unplacedProjects"] = json!(graph.unplaced);
             metadata["limitations"] = json!([UNPLACED]);
         }
+        // What the tables name (projects, types, paths) is literal text, marked as the writer reads it; an extension's
+        // metadata is its own stage's, in that form already.
+        let mut metadata = projections_extractor_sdk::numbers::parse(&metadata.to_string()).unwrap_or(metadata);
         if let Some(metadata) = metadata.as_object_mut() {
             metadata.extend(self.metadata);
         }

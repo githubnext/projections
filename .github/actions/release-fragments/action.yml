@@ -11,13 +11,15 @@ runs:
     - shell: bash
       run: npm ci --ignore-scripts --no-audit --no-fund
     # A merge that changes the release version (a release branch's pull request, or its merge commit on main) needs the
-    # commit where its two sides met, to see which fragments the release branch folded: deepen the two-commit checkout
-    # until Git finds it. Any other change skips this.
+    # release side's version commit and its parent, to see which fragments it folded: deepen the two-commit checkout
+    # until Git finds where the sides met and the parent of the release side's oldest commit. Any other change skips
+    # this.
     - shell: bash
       run: |
         if git rev-parse --verify --quiet 'HEAD^2' >/dev/null && ! git diff --quiet 'HEAD^1' HEAD -- Cargo.toml; then
           for _ in $(seq 1 30); do
-            git merge-base 'HEAD^1' 'HEAD^2' >/dev/null 2>&1 && break
+            oldest=$(git rev-list --first-parent 'HEAD^2' '^HEAD^1' | tail -1)
+            if git merge-base 'HEAD^1' 'HEAD^2' >/dev/null 2>&1 && { [ -z "$oldest" ] || git cat-file -e "$oldest^1" 2>/dev/null; }; then break; fi
             git fetch --quiet --no-tags --deepen=100 origin "$(git rev-parse HEAD)"
           done
         fi

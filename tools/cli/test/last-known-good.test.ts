@@ -8,7 +8,13 @@ const green: RunJob[] = [
   {name: 'mutants-diff (1)', conclusion: 'skipped'},
   {name: 'ci-ok', conclusion: 'success'},
 ]
-const run = (id: number, event: string, jobs: RunJob[], status = 'completed'): CommitRun => ({id, event, status, jobs})
+const run = (id: number, event: string, jobs: RunJob[], status = 'completed', full = event !== 'push'): CommitRun => ({
+  id,
+  event,
+  status,
+  full,
+  jobs,
+})
 
 test('a run is green when every job passed or was skipped, apart from the summaries and the report-only jobs', () => {
   assert.deepEqual(blockingJobs(green), [])

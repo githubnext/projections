@@ -23,16 +23,40 @@ export function releaseSince(root: string, base: string): VersionChange | undefi
   return from && to && from !== to ? {from, to} : undefined
 }
 
+/** The release version at a commit, read from its root `Cargo.toml`. */
+const versionAt = (root: string, commit: string): string | undefined => cargoVersion(git(root, ['show', `${commit}:./Cargo.toml`]) ?? '')
+
 /**
  * When the checkout is a merge (a pull request's merge commit, or a release branch merged back into main), the
- * fragments its second parent's side folded since the two sides last met: what the release branch's version commit
- * deleted from changelog.d/. Undefined for a commit with one parent, or when Git can't tell, so the gate stays strict.
+ * fragments the merged side's version commit folded: what it deleted from changelog.d/. The version commit is the
+ * oldest commit on the merged side's first-parent chain, since the sides met, that changes the release version. Read
+ * from that commit itself, so a later merge of main into the release branch that brings a folded fragment back doesn't
+ * hide it. Empty when the merged side folded nothing; undefined for a commit with one parent, or when Git can't tell,
+ * so the gate stays strict.
  */
 export function foldedOnMergedSide(root: string): Set<string> | undefined {
   const merged = git(root, ['rev-parse', '--verify', '--quiet', 'HEAD^2'])
-  const base = merged === undefined ? undefined : git(root, ['merge-base', 'HEAD^1', 'HEAD^2'])
-  if (merged === undefined || !base) return undefined
-  const deleted = git(root, ['diff', '--name-only', '--no-renames', '--diff-filter=D', base, merged, '--', `${fragmentDirectory}/`])
+  const side = merged === undefined ? undefined : git(root, ['rev-list', '--first-parent', merged, '^HEAD^1'])
+  if (side === undefined) return undefined
+  const version = side
+    .split('\n')
+    .filter(Boolean)
+    .toReversed()
+    .find(commit => {
+      const now = versionAt(root, commit)
+      return now !== undefined && now !== versionAt(root, `${commit}^1`)
+    })
+  if (version === undefined) return new Set()
+  const deleted = git(root, [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '--diff-filter=D',
+    `${version}^1`,
+    version,
+    '--',
+    `${fragmentDirectory}/`,
+  ])
   if (deleted === undefined) return undefined
   // Paths relative to the repository's top; changelog.d/ sits there, as in fragmentFiles.
   return new Set(deleted.split('\n').filter(line => line.startsWith(`${fragmentDirectory}/`)))

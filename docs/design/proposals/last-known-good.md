@@ -204,15 +204,15 @@ them) before approving again.
   change fails for a leftover fragment only if the version commit folded a
   fragment at the same path. Fragments that merged after the cut belong to the
   next release, and pass. On a merge (the merge-back pull request's merge
-  commit, or its merge commit on `main`), the gate reads which fragments the
-  release side folded: those deleted from `changelog.d/` between where the two
-  sides met (`git merge-base HEAD^1 HEAD^2`) and the second parent. A merge of
-  `main` into the release branch to resolve a conflict doesn't hide them: the
-  sides then meet at that `main` commit, which still has them. A merge that
-  folded nothing, and any change with one parent (`V` itself, or a version pull
-  request squash-merged by mistake), keeps today's strict rule. The CI job
-  deepens its two-commit checkout until Git finds where the sides met, only when
-  the merge changes the root `Cargo.toml`.
+  commit, or its merge commit on `main`), the gate finds the release side's
+  version commit: the oldest commit on the second parent's first-parent chain,
+  since the sides met, that changes the release version. The fragments it folded
+  are those it deleted from `changelog.d/` itself, so a merge of `main` into the
+  release branch that brings one back doesn't hide it. A merge that folded
+  nothing, and any change with one parent (`V` itself, or a version pull request
+  squash-merged by mistake), keeps today's strict rule. The CI job deepens its
+  two-commit checkout until it has the version commit's parent, only when the
+  merge changes the root `Cargo.toml`.
 - **`tools version --at <commit>`**, a new option for the cut, so the maintainer
   doesn't have to branch from the right commit by hand. It reads the commit's
   full runs of the Projections workflow (through `gh`) and refuses the commit

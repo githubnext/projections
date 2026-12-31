@@ -475,6 +475,7 @@ const fullRun = (id: number, conclusion = 'success'): CommitRun => ({
   id,
   event: 'schedule',
   status: 'completed',
+  full: true,
   jobs: [
     {name: 'changes', conclusion: 'success'},
     {name: 'windows (0)', conclusion},

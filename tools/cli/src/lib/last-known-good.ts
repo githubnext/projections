@@ -16,6 +16,8 @@ export interface CommitRun {
   event: string
   /** `completed` once every job has finished. */
   status: string
+  /** Whether it ran everything: a nightly or manual run, or a push whose plan was full (its `ci-plan` artifact). */
+  full: boolean
   jobs: RunJob[]
 }
 
@@ -29,7 +31,7 @@ export const ignoredJobs: ReadonlySet<string> = new Set(['ci-ok', 'ci-miss', 're
 /** The job that plans a run: it must succeed, since every other job can be skipped when it doesn't. */
 const planJob = 'changes'
 
-/** Events whose runs are full runs, everything on every platform (decision 0051). */
+/** Events whose runs are always full runs, everything on every platform (decision 0051). */
 export const fullRunEvents: ReadonlySet<string> = new Set(['schedule', 'workflow_dispatch'])
 
 /** Job conclusions that don't stop a commit from being good: a skipped job was left out by the run's plan. */
@@ -51,6 +53,17 @@ export function blockingJobs(jobs: readonly RunJob[]): string[] {
   return [...blocking]
 }
 
+/** The jobs of a run still in progress that already failed, in this attempt or an earlier one; unfinished ones wait. */
+function concludedFailures(jobs: readonly RunJob[]): string[] {
+  return [
+    ...new Set(
+      jobs
+        .filter(job => job.conclusion !== null && !ignoredJobs.has(job.name) && !passingConclusions.has(job.conclusion))
+        .map(job => job.name),
+    ),
+  ]
+}
+
 /** Whether a commit is known good, and the runs that say so or say otherwise. */
 export interface CommitVerdict {
   good: boolean
@@ -63,16 +76,17 @@ export interface CommitVerdict {
 }
 
 /**
- * A commit is known good when a full run of it finished green and no completed run of it on `main`, full or not, has a
- * blocking job in any attempt. Runs still in progress don't count either way.
+ * A commit is known good when a full run of it finished green and no run of it, full or not, has a failed job in any
+ * attempt. A run still in progress can't make it good, but a job it already failed, in this attempt or an earlier one,
+ * still counts.
  */
 export function commitVerdict(runs: readonly CommitRun[]): CommitVerdict {
   const completed = runs.filter(run => run.status === 'completed')
-  const failed = completed.flatMap(run => {
-    const jobs = blockingJobs(run.jobs)
+  const failed = runs.flatMap(run => {
+    const jobs = run.status === 'completed' ? blockingJobs(run.jobs) : concludedFailures(run.jobs)
     return jobs.length ? [{id: run.id, event: run.event, jobs}] : []
   })
-  const passed = completed.filter(run => fullRunEvents.has(run.event) && blockingJobs(run.jobs).length === 0).map(run => run.id)
+  const passed = completed.filter(run => run.full && blockingJobs(run.jobs).length === 0).map(run => run.id)
   if (failed.length) {
     const [first] = failed
     return {good: false, passed, failed, reason: `run ${first?.id ?? ''} (${first?.event ?? ''}) failed: ${first?.jobs.join(', ') ?? ''}`}

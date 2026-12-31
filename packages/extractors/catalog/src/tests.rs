@@ -403,9 +403,15 @@ fn every_built_in_that_may_run_a_tool_says_whose_packages_it_reads() {
     for (id, _) in PACKAGES {
         assert!(IDS.contains(id), "{id} is no built-in extractor");
     }
-    assert_eq!(packages("dotnet-public-api"), Packages::Of(&[Ecosystem::DotNet]));
-    assert_eq!(packages("github-actions-jobs"), Packages::Of(&[]));
-    assert_eq!(packages("no-such-extractor"), Packages::Any);
+    assert_eq!(packages("dotnet-public-api", &json!({})), Packages::Of(&[Ecosystem::DotNet]));
+    assert_eq!(packages("github-actions-jobs", &json!({})), Packages::Of(&[]));
+    assert_eq!(packages("no-such-extractor", &json!({})), Packages::Any);
+    // prisma-schema reads the project's Prisma, but a snapshot in Rust, with no packages.
+    let snapshot = json!({"snapshot": "schema.json"});
+    assert_eq!(packages("prisma-schema", &json!({})), Packages::Of(&[Ecosystem::JavaScript]));
+    assert_eq!(packages("prisma-schema", &snapshot), Packages::Of(&[]));
+    assert!(reads_node_packages("prisma-schema", &json!({"schema": "schema.prisma"})));
+    assert!(!reads_node_packages("prisma-schema", &snapshot));
 }
 
 #[test]
@@ -424,6 +430,8 @@ fn every_link_free_built_in_names_operating_systems_once() {
     assert!(link_free("jpa-schema", &json!({"snapshot": "schema.json"})).is_empty());
     // A built-in on the TypeScript SDK reads the runner's copy on Windows, where Node can't refuse a link itself.
     assert_eq!(link_free("nestjs-routes", &json!({})), ["windows"]);
+    assert_eq!(link_free("prisma-schema", &json!({})), ["windows"]);
+    assert!(link_free("prisma-schema", &json!({"snapshot": "schema.json"})).is_empty());
 }
 
 #[test]

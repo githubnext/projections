@@ -15,11 +15,23 @@ mod files;
 
 pub(super) const EXTRACTOR: &str = "prisma-schema";
 
-/// Proposed per independent schema ([`candidates`]).
-pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR).propose(|scan, matched| {
-    let found = candidates(scan.descriptor, scan.root, scan.listing.files, &matched, scan.authored);
-    Outcome::or_template(found, matched)
-})];
+/// Proposed per independent schema ([`candidates`]), else as the template, which still needs the project's Prisma
+/// ([`template_needs`]).
+pub(super) const POLICIES: &[Policy] = &[Policy::template(EXTRACTOR)
+    .propose(|scan, matched| {
+        let found = candidates(scan.descriptor, scan.root, scan.listing.files, &matched, scan.authored);
+        Outcome::or_template(found, matched)
+    })
+    .prepare(|_, scan, matched, _| template_needs(scan.root, matched))];
+
+/// What the template's proposal, which reads every detected schema file (Prisma 5–7 ones: explore proposes a Prisma 8
+/// schema on its own), needs: the project's own Prisma, where Node resolves it from the first file's folder, as the
+/// extractor resolves it.
+fn template_needs(root: &Path, matched: &[(&str, &String)]) -> Option<Vec<Value>> {
+    let project = crate::project::directory(root);
+    let folder = matched.first().map_or("", |(_, file)| directory(file));
+    uninstalled_prisma(&project, folder).map(|need| vec![need])
+}
 
 /// One schema: the detected `.prisma` files it holds, and its own folder when it is all of that folder's files.
 #[derive(Debug, PartialEq)]

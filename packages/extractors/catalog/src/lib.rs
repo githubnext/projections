@@ -378,11 +378,12 @@ pub fn reads_files_only(id: &str, inputs: &Value) -> bool {
     })
 }
 
-/// Whether the built-in extractor `id` reads the project's installed Node
+/// Whether the built-in extractor `id`, with `inputs`, reads the project's installed Node
 /// packages (its own TypeScript compiler and the types it resolves, or its own
 /// Prisma), so a revision whose JavaScript lockfile differs needs its own install.
-pub fn reads_node_packages(id: &str) -> bool {
-    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di" | "prisma-schema")
+pub fn reads_node_packages(id: &str, inputs: &Value) -> bool {
+    matches!(id, "typescript-public-api" | "nestjs-di" | "effect-di")
+        || (id == projections_extractor_prisma_schema::ID && projections_extractor_prisma_schema::reads_with_node(inputs))
 }
 
 /// A package ecosystem, as the lockfiles pinning the packages a project installs name it.
@@ -438,9 +439,13 @@ const PACKAGES: &[(&str, Packages)] = &[
     ("typescript-public-api", Packages::Of(&[Ecosystem::JavaScript])),
 ];
 
-/// Whose installed packages a run of the built-in extractor `id` may read: [`PACKAGES`]'s entry, none for one that
-/// reads only files, and any for an ID no built-in has.
-pub fn packages(id: &str) -> Packages {
+/// Whose installed packages a run of the built-in extractor `id` with `inputs` may read: [`PACKAGES`]'s entry, none for
+/// one that reads only files (`prisma-schema` with a snapshot, which it reads in Rust, among them), and any for an ID no
+/// built-in has.
+pub fn packages(id: &str, inputs: &Value) -> Packages {
+    if id == projections_extractor_prisma_schema::ID && !projections_extractor_prisma_schema::reads_with_node(inputs) {
+        return Packages::Of(&[]);
+    }
     match PACKAGES.iter().find(|(listed, _)| *listed == id) {
         Some((_, packages)) => *packages,
         None if find(id).is_some() => Packages::Of(&[]),
@@ -458,9 +463,14 @@ pub fn packages(id: &str) -> Packages {
 /// without following a link at some component of its path (`packages/extractors/sdk-elixir/README.md`). One in Java
 /// reads one on macOS and Windows, where the Java SDK reads without following links only from Java 22, and the
 /// machine's Java may be 17 to 21. Each entry also says, given the definition's inputs, whether its runtime reads the
-/// revision at all: `jpa-schema` reads a snapshot in Rust, with no copy.
+/// revision at all: `jpa-schema` and `prisma-schema` read a snapshot in Rust, with no copy.
 const LINK_FREE: &[(&str, &[&str], ReadsWithRuntime)] = &[
     ("nestjs-routes", &["windows"], always),
+    (
+        projections_extractor_prisma_schema::ID,
+        &["windows"],
+        projections_extractor_prisma_schema::reads_with_node,
+    ),
     (projections_extractor_ecto_schema::ID, &["linux", "macos", "windows"], always),
     (projections_extractor_phoenix_routes::ID, &["linux", "macos", "windows"], always),
     ("php-public-api", &["macos", "windows"], always),

@@ -1,9 +1,8 @@
 // A pre-exported schema (`inputs.snapshot`): a `database/v0` extraction the project's own tooling wrote, read as it is,
 // in place of reading Prisma's schema or contract. prisma-schema reads it the same way.
-import {lstatSync, readFileSync} from 'node:fs'
-import path from 'node:path'
 import type {Extraction} from '@githubnext/projections-sdk/schemas'
 import {MAX_SNAPSHOT_BYTES} from './constants.ts'
+import {revisionText, type ReadRevision} from './revision.ts'
 
 /** The authority a snapshot's extraction names, as prisma-schema's does. */
 export const SNAPSHOT_AUTHORITY = 'pre-exported database schema'
@@ -27,6 +26,8 @@ export function isPreExported(extraction: object): boolean {
 export interface SnapshotRequest {
   readonly root: string
   readonly files: readonly string[]
+  /** Reads a file of the revision: the SDK request's reader (`revisionReader`); absent, files are read under `root`. */
+  readonly read?: ReadRevision | undefined
 }
 
 type Json = null | boolean | number | string | Json[] | {[key: string]: Json}
@@ -87,15 +88,18 @@ export function readSnapshot(request: SnapshotRequest, snapshot: string): Extrac
     preExported.add(absent)
     return absent
   }
-  const file = path.join(request.root, relative)
-  const stat = lstatSync(file)
-  if (!stat.isFile() || stat.size > MAX_SNAPSHOT_BYTES) {
-    throw new Error(`The snapshot inputs.snapshot names, ${snapshot}, must be a regular file of at most ${MAX_SNAPSHOT_BYTES} bytes`)
+  let text: string
+  try {
+    text = revisionText(request.root, relative, MAX_SNAPSHOT_BYTES, request.read)
+  } catch (error) {
+    throw new Error(`The snapshot inputs.snapshot names, ${snapshot}, must be a regular file of at most ${MAX_SNAPSHOT_BYTES} bytes`, {
+      cause: error,
+    })
   }
   let value: unknown
   try {
     // A byte order mark before the JSON, which some tools write, is no part of it.
-    value = JSON.parse(readFileSync(file, 'utf8').replace(/^\uFEFF/u, ''))
+    value = JSON.parse(text.replace(/^\uFEFF/u, ''))
   } catch (error) {
     throw new Error(`The snapshot inputs.snapshot names, ${snapshot}, isn't JSON: export it again`, {cause: error})
   }

@@ -6,8 +6,10 @@ import type {Extraction} from '@githubnext/projections-sdk/schemas'
 import {
   extractProject,
   PRISMA,
+  revisionReader,
   schemaDefaults,
   tags,
+  type ReadRevision,
   type SchemaOptions,
   type TagKind,
   type TagSpec,
@@ -20,6 +22,8 @@ export interface PrismaRun {
   readonly inputs: Readonly<Record<string, unknown>>
   readonly checkout?: string | undefined
   readonly trusted: boolean
+  /** Reads a file of the revision, as the SDK request reads it (`revisionReader`). */
+  readonly read?: ReadRevision | undefined
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -66,5 +70,12 @@ export async function collectPrisma(run: PrismaRun): Promise<Extraction> {
  */
 export async function collectPrismaRequest(request: ExtractorRequest, checkout: string | undefined): Promise<Extraction> {
   const read = new Request(request)
-  return collectPrisma({root: read.root, files: read.files(), inputs: read.inputs, checkout, trusted: read.trusted})
+  return collectPrisma({
+    root: read.root,
+    files: read.files(),
+    inputs: read.inputs,
+    checkout,
+    trusted: read.trusted,
+    read: revisionReader(read),
+  })
 }

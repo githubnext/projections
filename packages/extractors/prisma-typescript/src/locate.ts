@@ -1,5 +1,6 @@
 // Where a Prisma 8 schema's contract is: Prisma 8 schema files (marked `// use prisma-8`) are read from the contract
 // Prisma emits from them, which the project commits. prisma-schema finds it the same way.
+import {PrismaFailure} from './failure.ts'
 
 /** The contract's file name when Prisma writes it for a folder of schema files, or to a configured `output` folder. */
 const CONTRACT = 'contract.json'
@@ -34,9 +35,9 @@ function isCandidate(file: string): boolean {
   return segments.at(-1) === CONTRACT && !segments.some(segment => NOT_THE_PROJECTS.has(segment))
 }
 
-/** A failure the built-in reports: its summary, then where and what. */
-function failure(summary: string, at: string, detail: string): Error {
-  return new Error(`${summary}\n${at}: ${detail}`)
+/** A failure the built-in reports: its summary, and the first error at the schema file it names. */
+function failure(summary: string, at: string, detail: string): PrismaFailure {
+  return new PrismaFailure(summary, {path: at, message: detail})
 }
 
 /**

@@ -102,4 +102,11 @@ fn a_built_in_given_a_script_that_reads_files_only_needs_no_toolchain() {
     assert!(super::needs_toolchains(&[
         json!({"id": "x", "extractor": {"command": ["node", "x.mjs"]}})
     ]));
+    // NuGet imports committed assets files without `dotnet`, and restores with it, scripted or not.
+    let nuget =
+        |inputs: Value| json!({"id": "deps", "extractor": {"builtin": "nuget-dependencies", "script": "extract.star"}, "inputs": inputs});
+    assert!(!super::needs_toolchains(&[nuget(
+        json!({"assetsPaths": ["obj/project.assets.json"]})
+    )]));
+    assert!(super::needs_toolchains(&[nuget(json!({}))]));
 }

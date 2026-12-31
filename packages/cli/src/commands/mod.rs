@@ -19,13 +19,14 @@ mod tokens;
 mod view;
 mod view_page;
 mod view_process;
+mod view_result;
 
 pub use authoring::{Check, Extractor, Init, Language, Validate, check, extractor, init, validate};
 pub use canvas::{Canvas, canvas};
 pub use enforce::{Enforce, enforce};
 pub use environment::{Cache, Doctor, Prepare, Workspace, cache, doctor, prepare, workspace};
 pub use explore::{Adopt, Explore, adopt, explore};
-pub use image::{ColorMode, FocusOn, ImageMode, Png, Side, ThemeArgument};
+pub use image::{ColorMode, FocusOn, ImageMode, Png, Side};
 pub use list::{List, list};
 pub use migrate::{Migrate, migrate};
 pub use review::{Bookmark, PullRequest, bookmark, pull_request};

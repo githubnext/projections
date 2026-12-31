@@ -104,7 +104,7 @@ const meta = {
         {...(args.annotations ? {annotations: sampleAnnotations(item)} : {})}
         {...(args.verification ? {verification: sampleVerification(item)} : {})}
         {...(args.details ? {renderDetails} : {})}
-        {...(args.tabStart ? {toolbarStart: () => <div className="tp-pair" data-form="full" />, centreModes: false} : {})}
+        {...(args.tabStart ? {toolbarStart: () => <div className="tp-pair" data-form="full" />, centerModes: false} : {})}
         {...(args.utilityArea ? {utilityArea: true} : {})}
         {...(args.running ? {running: args.running === 'idle' ? null : args.running} : {})}
         {...(args.outOfDate !== undefined

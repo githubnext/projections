@@ -26,12 +26,30 @@ pub fn structured(failure: &super::ProcessFailure) -> Option<projections_extract
 /// The failure an extractor reported itself, when `error` is a process that did, with what the runner knows about the
 /// run ([`Circumstance`]).
 pub fn reported_failure(error: &anyhow::Error) -> Option<String> {
-    let failed = error
+    Some(with_circumstances(error, reported_failed(error)?.to_string()))
+}
+
+/// The failure an extractor reported itself, when `error` is a process that did.
+fn reported_failed(error: &anyhow::Error) -> Option<projections_extractor_sdk::Failed> {
+    error
         .chain()
         .filter_map(|cause| cause.downcast_ref::<super::ProcessFailure>())
         .find(|failure| !failure.is_git())
-        .and_then(structured)?;
-    Some(with_circumstances(error, failed.to_string()))
+        .and_then(structured)
+}
+
+/// The words of the failure an extractor reported itself, as a report carries them, when its SDK said it in its own
+/// (decision 0119): the summary's messages, which a viewer words in its language. None for a summary in the
+/// extractor's own words.
+pub fn reported_words(error: &anyhow::Error) -> Option<serde_json::Value> {
+    let failed = reported_failed(error).filter(|failed| !failed.words.is_empty())?;
+    Some(
+        failed
+            .words
+            .iter()
+            .map(projections_extractor_sdk::StructuredMessage::json)
+            .collect(),
+    )
 }
 
 /// What the runner knows about a failed run that the extractor can't: what the revision borrowed (the working tree's
@@ -486,6 +504,37 @@ done";
         let report = r#"{"protocolVersion":0,"failure":{"summary":"go list failed","first":{"message":"go: missing go.sum entry"}}}"#;
         let error = super::with_circumstance(Some(borrowed), anyhow::Error::from(failed(report, "")));
         assert!(super::reported_failure(&error).unwrap().ends_with(borrowed));
+    }
+
+    #[test]
+    fn a_summary_in_its_sdks_words_carries_them_to_the_failure_report() {
+        let failed = |report: serde_json::Value| {
+            anyhow::Error::from(super::super::ProcessFailure {
+                message: "Extractor api exited with exit status: 1".into(),
+                stdout: report.to_string().into_bytes(),
+                stderr: Vec::new(),
+                timed_out: false,
+                overflow: None,
+                runner_git: false,
+                log: None,
+                printed: Vec::new(),
+            })
+        };
+        let words = serde_json::json!([
+            {"id": "sdk.purpose-failed", "args": {"purpose": "Reading the packages"}},
+            {"id": "sdk.tool-exited", "args": {"tool": "npm", "code": "1"}},
+        ]);
+        let summary = "Reading the packages failed: npm exited with exit code 1";
+        let error = failed(serde_json::json!({"protocolVersion": 0, "failure": {"summary": summary, "words": words}}));
+        let report = crate::diagnostics::report(&error);
+        assert_eq!(
+            (&report["code"], &report["words"]),
+            (&serde_json::json!("EXTRACTOR_FAILED"), &words)
+        );
+        assert!(report["message"].as_str().unwrap().contains(summary), "{report}");
+        // An extractor's own summary has none.
+        let error = failed(serde_json::json!({"protocolVersion": 0, "failure": {"summary": "Nothing to read"}}));
+        assert!(crate::diagnostics::report(&error).get("words").is_none());
     }
 
     #[test]

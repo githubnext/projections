@@ -47,12 +47,22 @@ export const options: ViewOptions = {
 ```
 
 `:kit:noun` says a noun's form for a count (`1 workflow`, `2 workflows`),
-`:kit:list` joins a list as the language does and `:kit:case` sets the case a
-word starts with; the
+`:kit:list` joins a list as the language does, `:kit:case` sets the case a word
+starts with and `:kit:bytes` says a whole number of bytes for people; the
 [functions](../design/proposals/internationalization.md#functions) lists them
-all. `:kit:list` takes `serial=false` to drop English's serial comma
-(`a, b and c`), `item=code` to say each item as code and `separator=|…|` to join
-the items with that literal instead of the language's words, as a path does
+all. `:kit:bytes` says whole mebibytes (`64 MiB`), else mebibytes to one decimal
+with a half rounded up (`1.5 MiB`), from one mebibyte; whole kibibytes, rounded
+down (`812 KiB`), from one kibibyte; and bytes below that, in the language's
+word for them (`2 octets`), except that English says `bytes` for every count
+(`1 bytes`), as the extractor SDKs' messages say the count beside it
+(`{$limit :integer useGrouping=never} bytes ({$limit :kit:bytes})`). Its number
+is in the message's language, its digits grouped only from five (`1023 KiB`,
+`10,240 MiB`), and it takes no options. A number a person types back, such as an
+exit code or a setting's byte count, is `:integer useGrouping=never`, whose
+digits a separator would make another number. `:kit:list` takes `serial=false`
+to drop English's serial comma (`a, b and c`), `item=code` to say each item as
+code and `separator=|…|` to join the items with that literal instead of the
+language's words, as a path does
 (`{$path :kit:list item=code separator=| → |}`). An identifier inside a message
 is `{#code}…{/code}` markup. The renderer SDK's `formatMessageParts` gives it,
 and each item of an `item=code` list, as a `code` piece, which the kit draws as

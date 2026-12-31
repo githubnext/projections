@@ -95,6 +95,16 @@ fn ignored(cx: &Context, relative: &str) -> bool {
             .is_some_and(|file| file.is_file())
 }
 
+/// The project files among `files` that a restore naming no projects restores: every C#, F# and Visual Basic project.
+/// `projections doctor` reads the `global.json` pins from their directories, as each restore runs from its own.
+pub fn project_files(files: &[String]) -> Vec<String> {
+    files
+        .iter()
+        .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
+        .cloned()
+        .collect()
+}
+
 /// Restores each project of the revision (`projects`, else every project file) with the repository's `dotnet`
 /// ([`crate::Assets::Restore`], each checked as its input is, after the trust it requires), writing its assets to a private folder rather than the project's `obj/`. Each restore covers only
 /// its project (`RestoreRecursive=false`): referenced projects are restored as projects of their own, and their assets
@@ -130,12 +140,7 @@ pub fn restore(cx: &Context, projects: Option<&[String]>, dotnet: &str) -> Resul
             present
         }
         None => {
-            let found: Vec<String> = cx
-                .files()?
-                .iter()
-                .filter(|file| PROJECT_EXTENSIONS.iter().any(|extension| file.ends_with(extension)))
-                .cloned()
-                .collect();
+            let found = project_files(cx.files()?);
             // A revision without any (before the first was added) has no packages.
             let patterns = PROJECT_EXTENSIONS.map(|extension| format!("**/*{extension}"));
             cx.subject_matches_any(&patterns.each_ref().map(String::as_str), &found)?;

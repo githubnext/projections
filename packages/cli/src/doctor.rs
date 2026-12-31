@@ -61,7 +61,7 @@ fn projection(
         toolchains::pinned_toolchain(&project),
         toolchains::granted(definition, variable),
     ));
-    items.extend(dotnet::need(root, &project, definition).map(|message| item("fail", ".NET SDK", message)));
+    items.extend(dotnet::need(root, &project, files, definition).map(|message| item("fail", ".NET SDK", message)));
     // aspire-app-model starts no program on a checkout without C#, so it needs nothing installed there, and nothing is asked.
     let reads_nothing = dotnet::reads_no_csharp(definition, files);
     if !reads_nothing {

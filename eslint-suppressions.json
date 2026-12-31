@@ -4962,11 +4962,6 @@
       "count": 1
     }
   },
-  "tools/scripts/sdk-conformance/tool-cases.mjs": {
-    "ternaries/no-returned-after-if": {
-      "count": 1
-    }
-  },
   "tools/scripts/test-evidence.mjs": {
     "ternaries/no-returned-after-if": {
       "count": 4

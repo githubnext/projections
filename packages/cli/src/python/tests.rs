@@ -784,24 +784,29 @@ fn receives(checkout: &Path, value: &str, home: Option<&Path>) -> bool {
     super::probe::environment(&granted, checkout, cfg!(windows)).contains_key("VIRTUAL_ENV")
 }
 
-/// A path is checked in the forms a tool may read it: after a `~`, which stands for the probe's `HOME`, and without a
-/// `path:` or `file://` before it.
+/// A path is checked in the forms a tool may read it: after a `~`, which stands for the probe's `HOME` on Unix, and
+/// without a `path:` or `file://` before it.
 #[test]
 fn a_probe_checks_a_path_written_with_a_tilde_or_a_scheme() {
     let (checkout, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     std::fs::create_dir_all(checkout.path().join(".venv")).unwrap();
     std::fs::create_dir_all(elsewhere.path().join("venv")).unwrap();
-    let (parent, name) = (
-        checkout.path().parent().unwrap(),
-        checkout.path().file_name().unwrap().to_string_lossy(),
-    );
-    assert!(!receives(checkout.path(), &format!("~/{name}/.venv"), Some(parent)));
-    assert!(receives(checkout.path(), "~", Some(elsewhere.path())));
-    assert!(receives(checkout.path(), "~/venv", Some(elsewhere.path())));
-    // With no `HOME`, a `~` can't be told apart from the checkout.
-    assert!(!receives(checkout.path(), "~/venv", None));
-    // Another user's home is never looked up.
-    assert!(!receives(checkout.path(), "~someone/venv", Some(elsewhere.path())));
+    // On Unix, `~` stands for the probe's `HOME`; on Windows, none is read
+    // (`a_probe_checks_a_windows_path_written_without_a_drive_or_with_a_scheme`).
+    #[cfg(unix)]
+    {
+        let (parent, name) = (
+            checkout.path().parent().unwrap(),
+            checkout.path().file_name().unwrap().to_string_lossy(),
+        );
+        assert!(!receives(checkout.path(), &format!("~/{name}/.venv"), Some(parent)));
+        assert!(receives(checkout.path(), "~", Some(elsewhere.path())));
+        assert!(receives(checkout.path(), "~/venv", Some(elsewhere.path())));
+        // With no `HOME`, a `~` can't be told apart from the checkout.
+        assert!(!receives(checkout.path(), "~/venv", None));
+        // Another user's home is never looked up.
+        assert!(!receives(checkout.path(), "~someone/venv", Some(elsewhere.path())));
+    }
     let inside = checkout.path().join(".venv").to_string_lossy().into_owned();
     assert!(!receives(checkout.path(), &format!("path:{inside}"), None));
     assert!(!receives(checkout.path(), &format!("file://{inside}"), None));
@@ -809,16 +814,23 @@ fn a_probe_checks_a_path_written_with_a_tilde_or_a_scheme() {
     assert!(receives(checkout.path(), &format!("path:{outside}"), None));
 }
 
-/// On Windows, a path from the top of the current drive and the `path:C:\…` and `file:///C:/…` forms are checked too.
+/// On Windows, the `path:C:\…` and `file:///C:/…` forms are checked, and a path from the top of whichever drive it's
+/// read on (`\x`) or one starting with `~`, which Python reads as `USERPROFILE` rather than `HOME`, is dropped whatever
+/// it names.
 #[cfg(windows)]
 #[test]
 fn a_probe_checks_a_windows_path_written_without_a_drive_or_with_a_scheme() {
     let (checkout, elsewhere) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     std::fs::create_dir_all(checkout.path().join(".venv")).unwrap();
+    std::fs::create_dir_all(elsewhere.path().join("venv")).unwrap();
     let inside = checkout.path().join(".venv").to_string_lossy().into_owned();
-    let outside = elsewhere.path().to_string_lossy().into_owned();
-    // `C:\…` without its drive.
+    let outside = elsewhere.path().join("venv").to_string_lossy().into_owned();
+    // `C:\…` without its drive, in the checkout or not.
     assert!(!receives(checkout.path(), &inside[2..], None));
+    assert!(!receives(checkout.path(), &outside[2..], None));
+    for tilde in ["~", "~\\venv", "~/venv"] {
+        assert!(!receives(checkout.path(), tilde, Some(elsewhere.path())), "{tilde}");
+    }
     assert!(!receives(checkout.path(), &format!("path:{inside}"), None));
     assert!(!receives(checkout.path(), &format!("file:///{}", inside.replace('\\', "/")), None));
     assert!(receives(checkout.path(), &format!("path:{outside}"), None));

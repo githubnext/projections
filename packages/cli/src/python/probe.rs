@@ -128,14 +128,14 @@ enum Element {
     Relative,
     /// A path from the top of a file system, to check.
     Path(PathBuf),
-    /// One whose location can't be told: a `~` with no `HOME`, another user's `~user`, a `file:` URL naming a host, a path relative to another
-    /// drive's working directory on Windows (`C:x`).
+    /// One whose location can't be told: a `~` with no `HOME`, another user's `~user`, a `file:` URL naming a host; on
+    /// Windows, any `~`, a path from the top of whichever drive it's read on (`\x`), or one relative to another drive's
+    /// working directory (`C:x`).
     Unresolvable,
 }
 
 /// The path `text` names as a tool might read it: without a leading `path:` or `file://` (and, on `windows`, the `/`
-/// before a drive in `file:///C:/x`), with a leading `~` alone or before a separator standing for `home`, and on Windows a path from the top of the
-/// current drive (`\Users\x`) taken as one.
+/// before a drive in `file:///C:/x`), and, elsewhere, with a leading `~` alone or before a `/` standing for `home`.
 fn element(text: &str, home: Option<&str>, windows: bool) -> Element {
     let mut text = Cow::Borrowed(text);
     if let Some(rest) = strip_prefix_ignoring_case(&text, "file://") {
@@ -147,13 +147,11 @@ fn element(text: &str, home: Option<&str>, windows: bool) -> Element {
     } else if let Some(rest) = strip_prefix_ignoring_case(&text, "path:") {
         text = Cow::Owned(rest.to_owned());
     }
-    let tilde = text == "~" || text.starts_with("~/") || (windows && text.starts_with("~\\"));
-    // Another user's home (`~user/x`) is never looked up.
-    if text.starts_with('~') && !tilde {
-        return Element::Unresolvable;
-    }
-    if tilde {
-        let Some(home) = home else {
+    if text.starts_with('~') {
+        // Only `~` alone or before a `/`, on Unix: another user's home (`~user/x`) is never looked up, and on Windows,
+        // where Python reads `~` as `USERPROFILE` rather than `HOME`, no `~` is.
+        let own = !windows && (text == "~" || text.starts_with("~/"));
+        let Some(home) = home.filter(|_| own) else {
             return Element::Unresolvable;
         };
         text = Cow::Owned(format!("{home}{}", &text[1..]));
@@ -161,9 +159,7 @@ fn element(text: &str, home: Option<&str>, windows: bool) -> Element {
     let path = Path::new(text.as_ref());
     if path.is_absolute() {
         Element::Path(path.to_path_buf())
-    } else if path.has_root() {
-        std::path::absolute(path).map_or(Element::Unresolvable, Element::Path)
-    } else if matches!(path.components().next(), Some(std::path::Component::Prefix(_))) {
+    } else if path.has_root() || matches!(path.components().next(), Some(std::path::Component::Prefix(_))) {
         Element::Unresolvable
     } else {
         Element::Relative

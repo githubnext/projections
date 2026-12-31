@@ -1,7 +1,7 @@
 // What the artifact command publishes and removes, from the compare command's index and the pull request's artifacts:
 // pure, so its rules are tested without GitHub. No dependencies.
-import {projectionId} from '../lib.mjs'
-import {artifactIdSeparator, artifactNoun, maxArtifactName, maxArtifactSuffix, prArtifactPath} from './lib.mjs'
+import {markdownText, projectionId} from '../lib.mjs'
+import {artifactIdSeparator, artifactNoun, maxArtifactName, maxArtifactSuffix, maxUnpublishedText, prArtifactPath} from './lib.mjs'
 
 /** The REST API version the pull request artifact endpoints need. */
 export const artifactsApiVersion = '2026-03-10'
@@ -179,4 +179,48 @@ export function prArtifactLinks(text, {server, repository, number}) {
     links[item.id] = item.url
   }
   return links
+}
+
+/**
+ * The artifact command's `unpublished` output as reasons by projection ID: why it couldn't publish each of those
+ * projections' pages this time (GitHub refused one, or it was too large), for the comment to say so. Empty, there are
+ * none; text that isn't that output is an error, as with prArtifactLinks.
+ * @returns {Record<string, string> | undefined}
+ */
+export function unpublishedArtifacts(text) {
+  if (!text) return undefined
+  const value = JSON.parse(text)
+  if (!Array.isArray(value)) {
+    throw new TypeError("pr-artifacts-unpublished isn't the artifact command's unpublished output: a JSON array")
+  }
+  const reasons = Object.create(null)
+  for (const item of value) {
+    if (typeof item?.id === 'string' && !Object.hasOwn(reasons, item.id)) reasons[item.id] = item.reason
+  }
+  return unpublishedReasons(reasons)
+}
+
+/**
+ * `reasons` (by projection ID) with only valid IDs and nonempty reasons, each shortened to maxUnpublishedText: as the
+ * artifact command's output gives them, or as a comment recorded them (comparisonIdentity).
+ * @returns {Record<string, string>}
+ */
+export function unpublishedReasons(reasons) {
+  const kept = Object.create(null)
+  if (!reasons || typeof reasons !== 'object' || Array.isArray(reasons)) return kept
+  for (const [id, reason] of Object.entries(reasons)) {
+    if (projectionId.test(id) && typeof reason === 'string' && reason.trim()) kept[id] = reason.trim().slice(0, maxUnpublishedText)
+  }
+  return kept
+}
+
+/**
+ * The comment's line saying projection `id`'s pull request artifact couldn't be published this time, and why (`unpublished`,
+ * the artifact command's reasons by ID), pointing to the run whose warning has the details; none when it was.
+ */
+export function unpublishedLine(unpublished, id, runUrl) {
+  if (!unpublished || !Object.hasOwn(unpublished, id)) return []
+  const reason = markdownText(String(unpublished[id]).slice(0, maxUnpublishedText))
+  const where = runUrl ? ` See the warning in the [comparison run](${runUrl}).` : ''
+  return ['', `This run couldn't publish it to the Artifacts tab: ${reason}.${where}`]
 }

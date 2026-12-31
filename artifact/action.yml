@@ -3,7 +3,8 @@ description: >-
   Publish each projection the compare command's comparison changes as a pull request artifact, in the pull request's
   Artifacts tab: its pr-artifacts page (compare with pr-artifacts), named after the projection's title (Code breakdown
   projection) and tied to the compared head, updated on each run, and removed once the pull request no longer changes
-  that projection. Skips a run the pull request has moved on from. Needs pull-requests: write, and nothing else.
+  that projection. Skips a run the pull request has moved on from. A page GitHub refuses is left out with a warning,
+  and listed in the unpublished output, while the others still publish. Needs pull-requests: write, and nothing else.
 author: GitHub Next
 branding:
   icon: layers
@@ -44,6 +45,11 @@ outputs:
     description: >-
       A JSON array of the artifacts published, [{id, name, number, url}], for the comment command's pr-artifacts input
     value: ${{ steps.publish.outputs.artifacts }}
+  unpublished:
+    description: >-
+      A JSON array of the pages it couldn't publish this time, [{id, name, reason}]: each GitHub refused, or too large
+      for it, with a warning. The others still publish. For the comment command's pr-artifacts-unpublished input
+    value: ${{ steps.publish.outputs.unpublished }}
 runs:
   using: composite
   steps:

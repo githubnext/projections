@@ -9,6 +9,7 @@ import {sha256, snapshotIndex} from '../src/lib.mjs'
 import {checkSnapshots, maxImageBytes} from '../src/publish-target.mjs'
 import {animateProjection} from '../src/pull-request/animations.mjs'
 import {cliFailure, runBounded} from '../src/pull-request/run-cli.mjs'
+import {maxErrorAnswer} from '../src/github.mjs'
 import {unzip} from '../src/zip.mjs'
 import {shortened, shortenedMinSummary} from '../src/shortened.mjs'
 import {checkComparators} from '../src/pull-request/comparators.mjs'
@@ -1807,6 +1808,81 @@ test('the images step adds images only to the comment its own comparison wrote, 
     )
     assert.equal((await addImages(3, '300')).status, 0)
     assert.equal(bodyOf(3), undefined)
+  } finally {
+    api.close()
+    rmSync(directory, {recursive: true, force: true})
+  }
+})
+
+test("the artifact command leaves out a page GitHub refuses, with GitHub's answer, and still publishes the rest", async () => {
+  const api = await fakeGitHub(repository)
+  const directory = mkdtempSync(path.join(tmpdir(), 'projections-pr-artifacts-'))
+  try {
+    const stack = stackedPullRequests(api, directory)
+    // A push run of main completes, and the workflow run compares pull request #3, which was waiting on it.
+    const eventPath = path.join(directory, 'event.json')
+    const push = {id: 50, event: 'push', head_sha: stack.trunk, head_branch: 'main', head_repository: stack.own, workflow_id: 7}
+    writeFileSync(eventPath, JSON.stringify({workflow_run: {repository: stack.own, ...push}}))
+    const comparisonDirectory = path.join(directory, 'comparison')
+    mkdirSync(path.join(comparisonDirectory, 'pr-artifacts'), {recursive: true})
+    const projection = (id, title) => {
+      const bytes = Buffer.from(`<!doctype html><title>${title}</title>`)
+      writeFileSync(path.join(comparisonDirectory, 'pr-artifacts', `${id}.html`), bytes)
+      const counts = {added: 1, removed: 0, modified: 0}
+      return {id, title, status: 'changed', notable: true, counts, prArtifact: {path: `pr-artifacts/${id}.html`, sha256: sha256(bytes)}}
+    }
+    const index = {
+      format: 'projections.pull-request-comparison',
+      version: 0,
+      repository,
+      number: 3,
+      head: {revision: stack.lowerMerge, head: stack.lower, run: stack.runs.lower.id},
+      base: {revision: stack.trunk, ref: 'main', run: 50},
+      projections: [projection('services', 'Services'), projection('teams', 'Teams')],
+      notes: [],
+    }
+    writeFileSync(path.join(comparisonDirectory, comparisonIndex), JSON.stringify(index))
+    const publish = () =>
+      script('pull-request/publish-artifacts.mjs', {
+        GITHUB_API_URL: api.url,
+        GITHUB_REPOSITORY: repository,
+        GITHUB_EVENT_PATH: eventPath,
+        GH_TOKEN: 'write-token',
+        RUNNER_TEMP: directory,
+        PROJECTIONS_COMPARISON: comparisonDirectory,
+      })
+    // GitHub answers 422 for one page, saying why at more length than a warning quotes.
+    const answer = {message: 'Validation Failed', errors: [{message: `Body is refused ${'x'.repeat(maxErrorAnswer)}`}]}
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\/Services%20projection$/u, {status: 422, body: answer})
+    const refused = await publish()
+    assert.equal(refused.status, 0, refused.stderr + refused.stdout)
+    const warning = refused.stdout.split('\n').find(line => line.includes("Services projection wasn't published"))
+    assert.match(
+      warning,
+      /^::warning title=Projections artifacts::Services projection wasn't published: GitHub returned 422 for PUT \/repos\/octo-org\/delivery\/pulls\/3\/artifacts\/Services%20projection: \{"message":"Validation Failed".*Body is refused x+…$/u,
+    )
+    assert.ok(warning.length < 2 * maxErrorAnswer)
+    assert.match(refused.stdout, /Published Teams projection as artifact 1 of pull request #3\./u)
+    assert.match(refused.stdout, /1 of 2 pages weren't published: Services projection\./u)
+    assert.deepEqual(JSON.parse(refused.outputs.artifacts), [
+      {id: 'teams', name: 'Teams projection', number: 1, url: `https://github.com/${repository}/pull/3/artifacts/1`},
+    ])
+    assert.deepEqual(JSON.parse(refused.outputs.unpublished), [
+      {id: 'services', name: 'Services projection', reason: 'GitHub answered 422'},
+    ])
+    assert.deepEqual(
+      api.state.prArtifacts.get(3).map(artifact => artifact.name),
+      ['Teams projection'],
+    )
+
+    // A token that can't write artifacts at all still stops them all, and says what the job needs.
+    api.state.fail.clear()
+    api.state.fail.set(/^PUT \/pulls\/3\/artifacts\//u, 403)
+    const forbidden = await publish()
+    assert.equal(forbidden.status, 0, forbidden.stderr)
+    assert.match(forbidden.stdout, /The job needs pull-requests: write\./u)
+    assert.equal(forbidden.outputs.artifacts, '[]')
+    assert.equal(forbidden.outputs.unpublished, '[]')
   } finally {
     api.close()
     rmSync(directory, {recursive: true, force: true})

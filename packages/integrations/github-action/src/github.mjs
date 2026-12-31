@@ -7,13 +7,26 @@ const apiVersion = '2022-11-28'
 const maxRedirects = 3
 /** The items a list reads per page: GitHub's most. */
 export const pageSize = 100
+/** The most characters of a failed request's answer an error quotes: GitHub's message and errors, never a whole page. */
+export const maxErrorAnswer = 500
 
-/** An error carrying the HTTP status GitHub answered with. */
+/** An error carrying the HTTP status GitHub answered with, and its answer (`answer`, shortened), which says why. */
 export class GitHubError extends Error {
-  /** @param {string} message @param {number} status */
-  constructor(message, status) {
-    super(message)
+  /** @param {string} message @param {number} status @param {string} [answer] */
+  constructor(message, status, answer = '') {
+    super(answer ? `${message}: ${answer}` : message)
     this.status = status
+    this.answer = answer
+  }
+}
+
+/** A failed response's body on one line, at most maxErrorAnswer characters of it; empty when it can't be read. */
+async function answerOf(response) {
+  try {
+    const text = (await response.text()).replaceAll(/\s+/gu, ' ').trim()
+    return text.length > maxErrorAnswer ? `${text.slice(0, maxErrorAnswer)}…` : text
+  } catch {
+    return ''
   }
 }
 
@@ -38,7 +51,9 @@ export function gitHub({api = 'https://api.github.com', repository, token, versi
   /** The JSON GitHub answers `route` with; undefined for 204 No Content. */
   async function request(route, init = {}) {
     const response = await fetch(url(route), {...init, headers})
-    if (!response.ok) throw new GitHubError(`GitHub returned ${response.status} for ${describe(init, route)}`, response.status)
+    if (!response.ok) {
+      throw new GitHubError(`GitHub returned ${response.status} for ${describe(init, route)}`, response.status, await answerOf(response))
+    }
     return response.status === 204 ? undefined : response.json()
   }
 
@@ -71,7 +86,8 @@ export function gitHub({api = 'https://api.github.com', repository, token, versi
         continue
       }
       if (!response.ok) {
-        throw new GitHubError(`GitHub returned ${response.status} for a download from ${new URL(url(route)).pathname}`, response.status)
+        const where = new URL(url(route)).pathname
+        throw new GitHubError(`GitHub returned ${response.status} for a download from ${where}`, response.status, await answerOf(response))
       }
       if (Number(response.headers.get('content-length') ?? 0) > limit) throw new Error(`The download from ${route} exceeds ${limit} bytes`)
       const chunks = []

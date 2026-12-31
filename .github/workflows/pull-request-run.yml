@@ -121,6 +121,7 @@ jobs:
       - uses: $/comment
         with:
           pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
+          pr-artifacts-unpublished: ${{ steps.artifact.outputs.unpublished }}
           artifact-name: projections-comparison-${{ inputs.run-id }}
           artifact-url: ${{ needs.compare.outputs.artifact-url }}
           html-artifact-url: ${{ needs.compare.outputs.html-artifact-url }}

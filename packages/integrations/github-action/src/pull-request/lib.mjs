@@ -285,6 +285,8 @@ export const prArtifactDirectory = 'pr-artifacts'
 export const prArtifactPath = id => `${prArtifactDirectory}/${id}.html`
 /** The largest artifact body GitHub accepts: 16 MiB (`422 body exceeds the size limit` above it). */
 export const maxPrArtifactBytes = 16 * 1024 * 1024
+/** The most characters of why a projection's pull request artifact wasn't published the comment shows. */
+export const maxUnpublishedText = 300
 
 /** A projection's image in the artifact and on the snapshots branch: a snapshot's own name. */
 export {snapshotName as imageName} from '../lib.mjs'

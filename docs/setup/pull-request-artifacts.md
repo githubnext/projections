@@ -126,7 +126,8 @@ Without the pull request workflow, wire the three commands in your own
    `pull-requests: write`. It downloads the comparison artifact from the run,
    publishes its pages, and lists what it published in its `artifacts` output.
 3. Give that output to the comment command's `pr-artifacts` input, so the
-   comment links each artifact.
+   comment links each artifact, and its `unpublished` output to
+   `pr-artifacts-unpublished`, so the comment says which pages GitHub refused.
 
 For example:
 
@@ -159,6 +160,7 @@ jobs:
         with:
           artifact-url: ${{ needs.compare.outputs.artifact-url }}
           pr-artifacts: ${{ steps.artifact.outputs.artifacts }}
+          pr-artifacts-unpublished: ${{ steps.artifact.outputs.unpublished }}
 ```
 
 Keep compare in a job of its own, without write permissions, as here: only the
@@ -203,6 +205,11 @@ workflow that gave it a prefix of its own.
   [Size](../design/pull-request-artifact-pages.md#size)). A page larger than 16
   MiB isn't published, and the compare and artifact commands warn which one; the
   comment still shows that projection's images.
+- **Pages GitHub refuses.** When GitHub refuses a page (a `422`, say), the
+  artifact command warns with GitHub's answer, publishes the rest and lists that
+  page in its `unpublished` output; the job doesn't fail. With
+  `pr-artifacts-unpublished`, the comment says which pages weren't published and
+  why, and the pull request's earlier artifact for that projection stays.
 - **Projections the comment doesn't draw.** Pages are written for the
   projections compare draws, at most 20 a comparison, the same ones the comment
   shows.

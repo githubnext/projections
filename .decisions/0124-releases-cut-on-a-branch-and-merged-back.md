@@ -37,6 +37,7 @@ paths:
   - tools/cli/src/commands/version.ts
   - tools/cli/src/lib/release-fragments.ts
 links:
+  - .decisions/0051-ci-scope-linux-chromium-on-pull-requests.md
   - docs/maintainers/merging.md
   - docs/maintainers/releasing.md
   - docs/design/proposals/last-known-good.md
@@ -89,12 +90,12 @@ test failed, retested code the cut's own full run had already passed.
   on a merge back, only for one at a path the release branch folded.
 - On a push to `main`, a merge commit that isn't a release branch's fails CI:
   GitHub can't limit a merge method to some pull requests.
-- The release approval accepts a version commit's passing release set only when
-  its cut is known good; it still accepts a passing full run of the tagged
-  commit. This narrows
-  [0051](0051-ci-scope-linux-chromium-on-pull-requests.md)'s rule that a release
-  is tagged only on a commit whose own full run passed: the cut's full run, and
-  the version commit's release set.
+- This replaces only one requirement of
+  [0051](0051-ci-scope-linux-chromium-on-pull-requests.md): that a release is
+  tagged only on a commit whose own full run passed. A version commit is tagged
+  once its release set passed, on a cut whose own full run passed on its first
+  attempt; the release approval checks both, and still accepts a passing full
+  run of the tagged commit. The rest of 0051 stands.
 - The release set is `release` in `.github/ci-rules.json`.
 - See [releasing](../docs/maintainers/releasing.md#cutting-a-release) and
   [merging](../docs/maintainers/merging.md).

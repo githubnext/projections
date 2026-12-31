@@ -81,7 +81,7 @@ pub(crate) use process::{
     Finding, admissible, batch_environment, is_bare, located, path_of, probe_directory, probe_path, runs_as_batch, spawned, trusted,
 };
 pub use process::{ProcessFailure, which, which_in};
-pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, with_circumstances};
+pub use reasons::{Circumstance, error_line, located_line, process_reason, reported_failure, reported_words, with_circumstances};
 pub use revision::read_regular;
 pub use shared::{cancelled, shortened, with_log_file};
 pub use supplied::{Accepted, Edited, INVALID_INPUT_STATUS, InvalidInput};

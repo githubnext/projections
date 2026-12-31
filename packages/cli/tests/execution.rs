@@ -1579,7 +1579,6 @@ fn pure_built_ins_give_identical_reruns() {
     .unwrap();
     fs::write(root.path().join("packages/a/package.json"), r#"{"name":"a","version":"1.0.0"}"#).unwrap();
     fs::write(root.path().join("packages/a/index.js"), "// a\nexport const a = 1\n").unwrap();
-    fs::write(root.path().join("schema.prisma"), "model User {\n  id Int @id\n}\n").unwrap();
     fs::write(
         root.path().join(".github/workflows/ci.yml"),
         "on: push\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n  test:\n    needs: build\n    runs-on: ubuntu-latest\n    steps: [{run: echo}]\n",
@@ -1589,7 +1588,6 @@ fn pure_built_ins_give_identical_reruns() {
         json!({"id":"map","extractor":"repository-map","renderer":"file-packing","inputs":{"lines":true}}),
         json!({"id":"lines","extractor":"code-statistics","renderer":"bar-chart"}),
         json!({"id":"packages","extractor":"workspace-dependencies","renderer":"dependencies"}),
-        json!({"id":"schema","extractor":"prisma-schema","renderer":"entity-relationship"}),
         json!({"id":"jobs","extractor":"github-actions-jobs","renderer":"graph","inputs":{"workflowPath":".github/workflows/ci.yml"}}),
     ];
     fs::create_dir_all(root.path().join(".projections")).unwrap();
@@ -1835,6 +1833,7 @@ fn a_built_in_reading_through_the_sdk_enforces_its_scope() {
 fn schema_added_later() -> (tempfile::TempDir, String, String) {
     let root = tempfile::tempdir().unwrap();
     git(root.path(), &["init", "--template=", "--quiet"]);
+    crate::support::install_prisma(root.path());
     fs::write(root.path().join("README.md"), "acme\n").unwrap();
     fs::create_dir_all(root.path().join(".projections")).unwrap();
     fs::write(
@@ -1967,8 +1966,9 @@ fn a_schema_that_exists_but_does_not_parse_fails_without_the_executables_path() 
     let error = runner.show("database", &broken, None).unwrap_err();
     let message = projections_cli::runtime::diagnostic(&error)["message"].as_str().unwrap().to_owned();
     // The built-in's own words, located at the schema, not the parser's message.
-    assert!(message.starts_with("A Prisma schema file doesn't parse"), "{message}");
-    assert!(message.contains("First: packages/api/prisma/schema.prisma:2"), "{message}");
+    assert!(message.starts_with("The project's prisma "), "{message}");
+    assert!(message.contains("rejects its schema"), "{message}");
+    assert!(message.contains("First: packages/api/prisma/schema.prisma:1"), "{message}");
     assert!(!message.contains(env!("CARGO_BIN_EXE_projections")), "{message}");
     assert!(!message.contains("exited with"), "{message}");
     // Once: the message isn't followed by the stderr it came from.
@@ -4346,6 +4346,47 @@ fn github_actions_jobs_composed_by_a_script_runs_with_trust() {
     assert!(ids.contains(&"job:build"), "{ids:?}");
     assert!(!ids.contains(&"job:label"), "{ids:?}");
     assert_eq!(shown["provenance"]["extractor"]["id"], "github-actions-jobs");
+}
+
+#[test]
+fn bundler_dependencies_composed_by_a_script_runs_with_trust() {
+    let root = tempfile::tempdir().unwrap();
+    git(root.path(), &["init", "--template=", "--quiet"]);
+    fs::write(
+        root.path().join("Gemfile.lock"),
+        "GEM\n  remote: https://rubygems.org/\n  specs:\n    acme-auth (1.2.0)\n      rack (>= 2.0)\n    rack (3.0.8)\n\nPLATFORMS\n  ruby\n\nDEPENDENCIES\n  acme-auth\n\nBUNDLED WITH\n   2.5.6\n",
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join(".projections")).unwrap();
+    fs::write(
+        root.path().join(".projections/gems.json"),
+        serde_json::to_vec(&json!({"id": "gems", "renderer": "graph",
+            "extractor": {"builtin": "bundler-dependencies", "script": "scripts/gems.star"}}))
+        .unwrap(),
+    )
+    .unwrap();
+    fs::create_dir_all(root.path().join("scripts")).unwrap();
+    fs::write(
+        root.path().join("scripts/gems.star"),
+        "load('@projections/bundler', 'bundler')\nload('@projections/sdk/extractor', 'stage')\n\ndef pipeline(options, inputs):\n    return bundler.defaults(options).after(bundler.GRAPH, stage('acme/owners', owners))\n\ndef owners(context):\n    for package in context.entities(kind = 'package'):\n        if package['label'].startswith('acme'):\n            context.value(package['id'], 'owner', 'platform')\n",
+    )
+    .unwrap();
+    let head = commit(root.path());
+    let untrusted = crate::support::runner(root.path().into(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let refused = untrusted.show("gems", &head, None).unwrap_err();
+    assert!(format!("{refused:#}").contains("--trust"), "{refused:#}");
+
+    let runner = crate::support::runner(root.path().into(), true).with_executable(env!("CARGO_BIN_EXE_projections"));
+    let shown = runner.show("gems", &head, None).unwrap_or_else(|error| panic!("{error:#}"));
+    let owned: Vec<&str> = shown["extraction"]["entities"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|entity| entity["data"]["owner"] == "platform")
+        .filter_map(|entity| entity["label"].as_str())
+        .collect();
+    assert_eq!(owned, ["acme-auth"], "{shown}");
+    assert_eq!(shown["provenance"]["extractor"]["id"], "bundler-dependencies");
 }
 
 #[test]

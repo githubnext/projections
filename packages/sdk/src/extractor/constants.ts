@@ -39,6 +39,8 @@ export const LONE_SURROGATE = /[\uD800-\uDFFF]/gu
 /** What a failure's summary calls a failed child process: Projections names a program only from its own tool runner. */
 export const A_COMMAND = 'A command'
 
+/** The most messages a failure's words have, as the schemas allow one `words` list (`maxWordsMessages`). */
+export const MAX_WORDS = 4
 /** The most characters a summary of an uncaught error keeps, as the Rust SDK's: a reason is one line someone reads. */
 export const MAX_SUMMARY_CHARS = 1000
 /**
@@ -53,6 +55,8 @@ export const MAX_EXTRACTION_DEPTH = 50
 export const KIBIBYTE = 1024
 /** A mebibyte, for sizes said to people. */
 export const MEBIBYTE = KIBIBYTE * KIBIBYTE
+/** Tenths in one: a size in mebibytes is said to one decimal. */
+export const TENTHS = 10
 /**
  * How much of a failed tool's output its message keeps, in bytes: with the extractor's context around it, it stays
  * inside the 4,096 characters of an extractor's stderr that the runner shows.

@@ -7,10 +7,14 @@
 //! them off before it reads the extraction. Everything here reads leniently: a report the runner can't read is ignored,
 //! never a reason to fail harder.
 
+use projections_engine::messages::Message;
 use serde_json::{Map, Value, json};
 use std::sync::Mutex;
 
+mod structured;
 mod tool_text;
+
+pub use structured::StructuredMessage;
 
 /// A message about the examined revision, located where the extractor knows where: the file (relative to the
 /// project, `/`-separated), and line and column (from 1) in it, and the tool's code for it (`TS2353`, `CS0246`).
@@ -108,10 +112,16 @@ impl std::fmt::Display for Diagnostic {
 
 /// An extractor's failure, as it reports it: a summary of what went wrong and the first error it found, located when
 /// it knows where. Return it with [`fail`]; [`crate::serve`] writes it as the failure report.
+///
+/// A summary in the SDK's own words also has them as `words`, messages of the SDKs' catalog shown in order
+/// (`[sdk.purpose-failed, sdk.tool-exited]`), whose English, joined with `: `, is the summary; a summary in anyone
+/// else's words (an author's [`fail`], [`Summaries::Messages`]) has none.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Failed {
     pub summary: String,
     pub first: Option<Diagnostic>,
+    /// The summary as the SDKs' messages, in order, when it is in the SDK's own words; empty for any other summary.
+    pub words: Vec<StructuredMessage>,
 }
 
 impl Failed {
@@ -121,15 +131,21 @@ impl Failed {
         if let Some(first) = &self.first {
             value["first"] = first.json();
         }
+        if !self.words.is_empty() {
+            value["words"] = structured::words_json(&self.words);
+        }
         value
     }
 
-    /// One read from a failure report's `failure`: `None` unless it has a nonempty `summary`.
+    /// One read from a failure report's `failure`: `None` unless it has a nonempty `summary`. Words it can't read
+    /// wholly are left out, the summary saying the failure as it would without them, and so are all of them when the
+    /// summary is cut to its bound, as they'd no longer say it.
     pub fn from_json(value: &Value) -> Option<Self> {
         let summary = value["summary"].as_str().map(str::trim).filter(|text| !text.is_empty())?;
         Some(Self {
             summary: bounded(summary),
             first: Diagnostic::from_json(&value["first"]),
+            words: fitting(summary, structured::words_in(&value["words"])),
         })
     }
 }
@@ -215,6 +231,7 @@ impl Failed {
                 summary.trim()
             }),
             first: None,
+            words: Vec::new(),
         }
     }
 }
@@ -244,7 +261,9 @@ impl Failed {
             Summaries::Sdk => Self::in_sdk_words(error),
         };
         if let Some(purpose) = error.downcast_ref::<Purposed>() {
-            failed.summary = bounded(&format!("{purpose}: {}", failed.summary));
+            let led = format!("{purpose}: {}", failed.summary);
+            failed.words = fitting(&led, structured::led_by(&purpose.message(), failed.words));
+            failed.summary = bounded(&led);
         }
         failed
     }
@@ -255,9 +274,13 @@ impl Failed {
         if let Some(failed) = failed_in(error) {
             return failed;
         }
-        let said = error.chain().find_map(crate::process::tool_said);
+        let (summary, words) = error.chain().find_map(crate::process::tool_said).unwrap_or_else(|| {
+            let failed = Message::new(crate::words::EXTRACTOR_FAILED);
+            (crate::words::english(&failed), vec![StructuredMessage::from(&failed)])
+        });
         Self {
-            summary: bounded(said.as_deref().unwrap_or(crate::contract::messages::EXTRACTOR_FAILED)),
+            words: fitting(&summary, words),
+            summary: bounded(&summary),
             first: None,
         }
     }
@@ -285,6 +308,7 @@ pub fn fail(summary: impl Into<String>, first: Option<Diagnostic>) -> anyhow::Er
     Failed {
         summary: summary.into(),
         first,
+        words: Vec::new(),
     }
     .into()
 }
@@ -372,9 +396,16 @@ pub(crate) fn reported_by_tool(cx: &crate::Context, error: anyhow::Error) -> any
 #[derive(Debug)]
 struct Purposed(String);
 
+impl Purposed {
+    /// What it says, as the SDKs' message.
+    fn message(&self) -> Message {
+        Message::new(crate::words::PURPOSE_FAILED).arg("purpose", self.0.as_str())
+    }
+}
+
 impl std::fmt::Display for Purposed {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(formatter, "{} failed", self.0)
+        formatter.write_str(&crate::words::english(&self.message()))
     }
 }
 
@@ -399,6 +430,15 @@ fn bounded(text: &str) -> String {
     }
 }
 
+/// The words of a summary whose whole text is `text`: none when [`bounded`] cuts it, as they'd no longer say it.
+fn fitting(text: &str, words: Vec<StructuredMessage>) -> Vec<StructuredMessage> {
+    if crate::redaction::without_credentials(text).chars().count() > MAX_TEXT_CHARS {
+        Vec::new()
+    } else {
+        words
+    }
+}
+
 pub use crate::contract::MAX_WARNINGS;
 /// The most characters a summary, message, path or code keeps: a reason is one line someone reads.
 const MAX_TEXT_CHARS: usize = 1000;
@@ -406,173 +446,4 @@ const MAX_TEXT_CHARS: usize = 1000;
 const MAX_REPORT_BYTES: usize = 256 * 1024;
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn by_default_a_summary_is_only_the_sdks_words() {
-        let error = anyhow::anyhow!("the file is empty").context("Cannot read s3cr3t.yaml");
-        assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "The extractor failed");
-        assert_eq!(
-            Failed::summarized(&error, Summaries::Messages).summary,
-            "Cannot read s3cr3t.yaml: the file is empty"
-        );
-        let said = fail("Nothing to read", None).context("Cannot read s3cr3t.yaml");
-        assert_eq!(Failed::summarized(&said, Summaries::Sdk).summary, "Nothing to read");
-    }
-
-    #[test]
-    fn a_tool_that_never_started_says_only_which() {
-        let argv = ["/nonexistent/tool".to_owned()];
-        let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
-        let error = missing.context("Token s3cr3t-wrapper failed");
-        assert_eq!(
-            Failed::summarized(&error, Summaries::Sdk).summary,
-            "Could not start /nonexistent/tool"
-        );
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn a_purpose_leads_either_summary_once_and_the_tool_s_error_stays_its_root() {
-        let argv = ["/nonexistent/tool".to_owned()];
-        let missing = crate::spawn_bounded(&argv, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
-        let purposed_twice = purposed(Some(" Reading\tthe\n packages "), purposed(Some("Reading the packages"), missing));
-        let error = crate::tool_failure("/nonexistent/tool", purposed_twice);
-        assert!(error.downcast_ref::<crate::process::NotStarted>().is_some(), "{error:#}");
-        assert_eq!(
-            Failed::summarized(&error, Summaries::Sdk).summary,
-            "Reading the packages failed: Could not start /nonexistent/tool"
-        );
-        let shared = Failed::of(&error).summary;
-        assert!(
-            shared.starts_with("Reading the packages failed: Extractor tool /nonexistent/tool failed"),
-            "{shared}"
-        );
-        assert_eq!(shared.matches("Reading the packages").count(), 1, "{shared}");
-        let exited = ["/bin/sh", "-c", "exit 3"].map(str::to_owned);
-        let failure = crate::spawn_bounded(&exited, std::path::Path::new("/"), None, &Default::default(), 10).unwrap_err();
-        let error = purposed(Some("Building the application"), failure);
-        assert!(error.downcast_ref::<crate::Failure>().is_some());
-        assert_eq!(
-            Failed::summarized(&error, Summaries::Sdk).summary,
-            "Building the application failed: /bin/sh exited with exit code 3"
-        );
-        let wordy = ["/bin/sh", "-c", "echo too much"].map(str::to_owned);
-        let over = crate::spawn_bounded(&wordy, std::path::Path::new("/"), None, &Default::default(), 1).unwrap_err();
-        assert!(purposed(Some("Listing"), over).downcast_ref::<crate::TooMuchOutput>().is_some());
-    }
-
-    #[test]
-    fn a_failure_a_purposed_tool_reported_is_led_by_its_purpose() {
-        let error = purposed(
-            Some("Reading the helper's answer"),
-            fail("The helper failed", Some(Diagnostic::new("why"))),
-        );
-        let failed = Failed::summarized(&error, Summaries::Sdk);
-        assert_eq!(failed.summary, "Reading the helper's answer failed: The helper failed");
-        assert_eq!(failed.first, Some(Diagnostic::new("why")));
-    }
-
-    #[test]
-    fn a_blank_purpose_is_none() {
-        for blank in [None, Some(""), Some(" \n\t ")] {
-            let error = purposed(blank, anyhow::anyhow!("Cannot read the schema"));
-            assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "The extractor failed");
-            assert_eq!(Failed::of(&error).summary, "Cannot read the schema");
-        }
-    }
-
-    #[test]
-    fn a_failure_reads_as_its_summary_then_its_first_located_error() {
-        let first = Diagnostic::new("Object literal may only specify known properties")
-            .at("src/plugins/build.ts", Some(924))
-            .code("TS2353");
-        let failed = Failed {
-            summary: "TypeScript reported 12 errors in the sources it reads".into(),
-            first: Some(first),
-        };
-        assert_eq!(
-            failed.to_string(),
-            "TypeScript reported 12 errors in the sources it reads. First: src/plugins/build.ts:924 TS2353: Object literal may only specify known properties"
-        );
-        let report = failure_report(&failed, &[Diagnostic::new("slow")]);
-        let (read, warnings) = read_failure_report(report.to_string().as_bytes()).expect("a report");
-        assert_eq!((read, warnings), (failed, vec![Diagnostic::new("slow")]));
-    }
-
-    #[test]
-    fn the_envelope_keeps_the_summary_location_and_code_and_leaves_the_tool_s_message() {
-        let failed = Failed {
-            summary: "The build of App.csproj failed with 2 errors".into(),
-            first: Some(Diagnostic::new("pj-canary-message").at("src/App.cs", Some(12)).code("CS0103")),
-        };
-        assert_eq!(
-            failed.envelope(),
-            "The build of App.csproj failed with 2 errors. First: src/App.cs:12 CS0103"
-        );
-        let unlocated = Failed {
-            summary: "It failed.".into(),
-            first: Some(Diagnostic::new("pj-canary-message")),
-        };
-        assert_eq!(unlocated.envelope(), "It failed.");
-    }
-
-    #[test]
-    fn a_failed_tool_s_output_is_no_part_of_the_failure_an_error_reports() {
-        let tool = crate::Failure {
-            message: "dotnet exited with exit code 1".into(),
-            stdout: b"pj-canary-stdout".to_vec(),
-            stderr: b"Unhandled exception: pj-canary-stderr".to_vec(),
-        };
-        let error = anyhow::Error::new(tool).context("Extractor tool dotnet failed");
-        assert!(format!("{error:#}").contains("pj-canary-stderr"), "the run's log keeps it");
-        // Sharing its messages, the error says the context's words and the tool's, never what the tool wrote.
-        let failed = Failed::of(&error);
-        assert_eq!(failed.summary, "Extractor tool dotnet failed: dotnet exited with exit code 1");
-        assert!(!failed.to_string().contains("pj-canary"), "{failed}");
-        // In the SDK's words, only the tool's.
-        assert_eq!(Failed::summarized(&error, Summaries::Sdk).summary, "dotnet exited with exit code 1");
-        // A failure the extractor reported is reported as it is, the context around it aside.
-        let reported = fail("It failed", Some(Diagnostic::new("why"))).context("outer");
-        assert_eq!(Failed::of(&reported).to_string(), "It failed. First: why");
-        let added = anyhow::anyhow!("pj-canary-inner").context(Failed {
-            summary: "It failed".into(),
-            first: None,
-        });
-        assert_eq!(Failed::of(&added).to_string(), "It failed");
-    }
-
-    #[test]
-    fn what_isnt_a_failure_report_is_none_and_bad_fields_are_left_out() {
-        assert_eq!(read_failure_report(b"not json"), None);
-        assert_eq!(read_failure_report(br#"{"protocolVersion":0,"schema":"graph/v0"}"#), None);
-        assert_eq!(read_failure_report(br#"{"protocolVersion":0,"failure":{"summary":"  "}}"#), None);
-        let (failed, _) =
-            read_failure_report(br#"{"protocolVersion":0,"failure":{"summary":"It failed","first":{"message":"x","line":0,"path":7}}}"#)
-                .expect("a report");
-        assert_eq!(failed.first, Some(Diagnostic::new("x")));
-        assert_eq!(failed.to_string(), "It failed. First: x");
-    }
-
-    #[test]
-    fn a_field_s_credentials_are_removed_before_it_is_cut() {
-        // Cut first, the field would keep the start of the password and lose the `@host` that marks it as one.
-        let text = format!("{} https://user:pj-canary-password@example.test/x", "x".repeat(MAX_TEXT_CHARS - 24));
-        let report = json!({"protocolVersion": 0, "failure": {"summary": text, "first": {"message": text}}});
-        let (failed, _) = read_failure_report(report.to_string().as_bytes()).expect("a report");
-        for field in [&failed.summary, &failed.first.as_ref().expect("a first error").message] {
-            assert!(!field.contains("pj-canary") && !field.contains("user:"), "{field}");
-        }
-        let error = anyhow::anyhow!(text);
-        assert!(!Failed::of(&error).summary.contains("pj-canary"));
-    }
-
-    #[test]
-    fn warnings_come_off_an_extraction() {
-        let mut document = json!({"protocolVersion": 0, "warnings": [{"message": "a", "path": "x.ts", "line": 2}, {"message": ""}]});
-        let warnings = take_warnings(document.as_object_mut().expect("an object"));
-        assert_eq!(warnings, vec![Diagnostic::new("a").at("x.ts", Some(2))]);
-        assert_eq!(document, json!({"protocolVersion": 0}));
-    }
-}
+mod tests;

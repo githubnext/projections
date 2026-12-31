@@ -50,6 +50,7 @@ fn search_path_from(programs: &[&str], path: Option<&str>, repositories: &[PathB
     let joined = std::env::join_paths(&directories)?
         .into_string()
         .map_err(|_| anyhow::anyhow!("a directory on PATH isn't UTF-8"))?;
+    let joined = projections_extractor_sdk::programs::or_no_search_path(joined);
     // Every program, found or not: one the repository holds beside another's mustn't run in its place.
     for program in programs {
         let first = on_path(program, Some(&joined), base).into_iter().next();
@@ -198,7 +199,10 @@ mod tests {
         let searched = search_path_from(&["erl", "git", "absent"], path.to_str(), &repositories, &base).unwrap();
         assert_eq!(searched, std::env::join_paths([git, erlang]).unwrap().into_string().unwrap());
         // Without a PATH, nothing is searched.
-        assert_eq!(search_path_from(&["erl"], None, &repositories, &base).unwrap(), "");
+        assert_eq!(
+            search_path_from(&["erl"], None, &repositories, &base).unwrap(),
+            projections_extractor_sdk::programs::NO_SEARCH_PATH
+        );
     }
 
     #[cfg(unix)]

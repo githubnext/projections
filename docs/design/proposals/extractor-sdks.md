@@ -1343,9 +1343,9 @@ extractors in Rust: their formats belong to no programming language, so there's
 no ecosystem language to write them in, and no ecosystem package manager to
 install them with. Their options say what they read, and a team's own
 conventions are a Starlark script that composes the bundled extractor's stages
-([0117](../../../.decisions/0117-conventions-are-code.md)), or a local Rust
-extractor. `aspire-app-model` is the exception: AppHosts are C#, so it moves out
-to a C# extractor
+([0120](../../../.decisions/0120-every-built-in-can-be-customized.md)), or a
+local Rust extractor. `aspire-app-model` is the exception: AppHosts are C#, so
+it moves out to a C# extractor
 ([0018](../../../.decisions/0018-integrations-as-extractors.md)) and stays
 bundled until then.
 

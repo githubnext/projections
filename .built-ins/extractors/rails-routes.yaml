@@ -1,7 +1,8 @@
 parts:
   extractors/rails-routes:
-    library: [packages/extractors/rails-routing]
-    entry: [packages/extractors/rails-routes/src/lib.rs]
+    library: [packages/extractors/sdk-ruby/rails/lib/githubnext/projections/rails/routes]
+    entry: [packages/extractors/rails-routes/src/lib.rs, packages/extractors/sdk-ruby/cmd/rails-routes/main.rb]
+    runtime: packages/extractors/ruby-support
     composition: defaults
-    conformance: packages/extractors/rails-routing/tests/extend.rs
+    conformance: packages/extractors/sdk-ruby/rails/test/routes/extend_test.rb
 pending: []

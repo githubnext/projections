@@ -64,7 +64,8 @@ export const projectorSurfaces = Object.fromEntries(
 /**
  * `projectorPalette` under its former name.
  *
- * @deprecated Use `projectorPalette`; the default UI's palette is the Projector theme.
+ * @deprecated Use `projectorPalette`; the default UI's palette is the Projector theme (deprecations:
+ * host-shadcn-palette).
  */
 export const shadcnPalette = projectorPalette
 

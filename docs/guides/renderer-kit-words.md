@@ -151,21 +151,25 @@ locale it was found in, so `:kit:noun` says its form by that language's plural
 rules: a Polish noun says `przepływ`, `przepływy` and `przepływów` for 1, 2
 and 5.
 
-These kit words with arguments still say their English, until the kit words them
-as messages too:
+A few kit words with arguments still say their English, put together in
+English's order rather than worded by a message:
 
 - What a summary line of a card says changed inside a value
-  (`details changed: {paths} and {count} more`), and a field's declared phrase
-  after its name (`@acme/web requires`), which definitions will word (step 3 of
-  the [proposal](../design/proposals/internationalization.md)).
-- A diff card's `and {count} more changes`.
+  (`details changed: {paths} and {count} more`).
+- A field's declared phrase after its name (`@acme/web requires`): a catalog may
+  word the phrase, but a card always puts it after the name, in English's order.
+- A diff card's `and {count} more changes`, and `and {count} more` after a
+  field's members.
 
-Until the kit has that message format
-([#1903](https://github.com/githubnext/projections/issues/1903)), translating
-`nouns` or the no-changes words gives sentences in two languages. `NoChanges`
-draws a translated `no-changes.explanation` under the English heading
-`No {noun} changes`, and the host's summary bar and PNG footer put translated
-nouns inside English sentences, such as `1 servicio added`.
+The host says its own words, the summary bar's and the PNG footer's included, as
+messages of `hostMessages`: a count and its noun (`summary.count`), a change
+count's accessible name (`summary.delta`: `3 tables added`) and what the Changes
+scope hides (`scope.hiding`, `scope.hidden-short`) agree with the viewer's noun.
+The host's settings menu, its scope switch's choices and their tooltips
+(`Show every item (412)`), the play button's name and what the summary bar says
+where a projection isn't present throughout (`Added in this change`) still say
+English. Each of these is tracked in
+[#1903](https://github.com/githubnext/projections/issues/1903).
 
 Words a renderer declares to the host and words the kit measures for layout
 can't be replaced yet either: the zoom and sort controls' labels (`Zoom in`,

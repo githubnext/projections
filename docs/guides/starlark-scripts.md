@@ -346,11 +346,14 @@ The lockfile readers offer the same, each as its own module, with the stage
 names and a factory for each stage that takes its inputs as named arguments,
 checked as the definition's are:
 
-| Built-in                | Module                  | Stages                           | Factories                                                       |
-| ----------------------- | ----------------------- | -------------------------------- | --------------------------------------------------------------- |
-| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`         | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`   |
-| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH` | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()` |
-| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`  | `projects(root = None)`, `lockfile()`, `graph()`                |
+| Built-in                | Module                  | Stages                              | Factories                                                                             |
+| ----------------------- | ----------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| `bundler-dependencies`  | `@projections/bundler`  | `FILES`, `READ`, `GRAPH`            | `files(gemspec = None, lockfile = None)`, `read()`, `graph()`                         |
+| `composer-dependencies` | `@projections/composer` | `PROJECTS`, `LOCKFILES`, `GRAPH`    | `projects(root = None, exclude = [])`, `lockfiles()`, `graph()`                       |
+| `mix-dependencies`      | `@projections/mix`      | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None)`, `lockfile()`, `graph()`                                      |
+| `cargo-dependencies`    | `@projections/cargo`    | `METADATA`, `PACKAGES`, `GRAPH`     | `metadata(path = None, manifest = None, cargo = None)`, `packages()`, `graph()`       |
+| `go-dependencies`       | `@projections/go`       | `MANIFEST`, `REQUIREMENTS`, `GRAPH` | `manifest(module = None)`, `requirements()`, `graph()`                                |
+| `python-dependencies`   | `@projections/python`   | `PROJECTS`, `LOCKFILE`, `GRAPH`     | `projects(root = None, manager = None, requirements = None)`, `lockfile()`, `graph()` |
 
 A team's stage goes after the graph stage, and its context is the graph context
 those built-ins share. Before the graph stage, the context fails.
@@ -441,6 +444,11 @@ extraction on every machine, so its extractions are cached like the built-in's.
 - **No files, network, processes, clock, randomness or environment.** It loads
   only the bundled modules above, and has no `print`. It reads the revision only
   through the context.
+- **No tool its definition doesn't run.** A stage that runs a tool (such as
+  `cargo metadata`) runs it only as the definition's own inputs say, because the
+  CLI checks the program, declares and gates its network and keys the cache by
+  them before the script runs. A factory that would run it otherwise fails
+  before anything runs; one that reads a saved file instead is fine.
 - **Bounded.** A script has an execution budget (ten million steps, each a
   function call or loop iteration) across its whole run, and a call depth of
   100, and it runs in the built-in's own process under its memory ceiling and

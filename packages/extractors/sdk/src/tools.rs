@@ -222,7 +222,7 @@ fn trusted_if(command: ToolCommand<'_>, requires_trust: bool) -> ToolCommand<'_>
 /// ```
 #[deprecated(
     since = "0.11.0",
-    note = "use `cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)` and `.skip_trust_check()` unless `requires_trust`, then `.run()?.stdout`"
+    note = "use `cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)` and `.skip_trust_check()` unless `requires_trust`, then `.run()?.stdout` (deprecations: rust-sdk-positional-tool-runners)"
 )]
 pub fn execute(
     cx: &Context,
@@ -261,7 +261,7 @@ pub fn execute(
 /// ```
 #[deprecated(
     since = "0.11.0",
-    note = "use `cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)` and `.skip_trust_check()` unless `requires_trust`, then `.run_reporting()?.stdout`"
+    note = "use `cx.tool(program).args(args).dir(cwd).envs(overrides).purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)` and `.skip_trust_check()` unless `requires_trust`, then `.run_reporting()?.stdout` (deprecations: rust-sdk-positional-tool-runners)"
 )]
 pub fn execute_reporting(
     cx: &Context,
@@ -306,7 +306,7 @@ impl Context {
     /// ```
     #[deprecated(
         since = "0.11.0",
-        note = "use `cx.tool(program).args(args).dir(cwd).env_clear().envs(environment.clone()).skip_trust_check().purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)`, then `.run_reporting()`"
+        note = "use `cx.tool(program).args(args).dir(cwd).env_clear().envs(environment.clone()).skip_trust_check().purpose(purpose.unwrap_or_default())` (`Context::tool`; `args` excludes the program), adding `.stdin(s)` when `stdin` is `Some(s)`, then `.run_reporting()` (deprecations: rust-sdk-positional-tool-runners)"
     )]
     pub fn run(
         &self,

@@ -2,11 +2,12 @@
 // steps (in the working tree, or the workspace for a commit) through the folder's backend, with progress, an output
 // channel and cancellation. The logic is in environment-model.ts.
 import * as vscode from 'vscode'
+import type {Disposable} from './disposable.js'
 import type {Lease} from './backends.js'
 import {prepareEnvironment} from './environment-model.js'
 import {logTailLines} from './constants.ts'
 
-export function registerEnvironment(lease: (folder: vscode.WorkspaceFolder) => Lease): vscode.Disposable[] {
+export function registerEnvironment(lease: (folder: vscode.WorkspaceFolder) => Lease): Disposable[] {
   const output = vscode.window.createOutputChannel('Projections: Prepare')
   const command = vscode.commands.registerCommand(
     'projections.prepareEnvironment',

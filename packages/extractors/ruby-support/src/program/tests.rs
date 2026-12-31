@@ -405,7 +405,10 @@ GitHubNext::Projections.run { |request| {"entities" => [], "relationships" => []
     script(&tools.join("rubyshim-tool"), &format!("exec '{}' \"$@\"", real.display()));
     let path = std::env::join_paths([&planted, &shims, &tools]).unwrap().into_string().unwrap();
     let cx = installed.context(vec!["notes.txt".to_owned()], echo(), &[("PATH", &path)]);
-    assert_eq!(found_ruby(&cx, &installed.root).unwrap(), shims.join("ruby"));
+    // Asked in a directory of its own, as the bridge asks it, which holds none of the programs it runs.
+    let away = installed.root.join("away");
+    fs::create_dir_all(&away).unwrap();
+    assert_eq!(found_ruby(&cx, &away).unwrap(), shims.join("ruby"));
     run(&cx, &ECHO).unwrap();
     assert!(!marker.exists(), "the checkout's tool ran");
 }
@@ -509,10 +512,47 @@ fn a_ruby_and_git_in_a_checkout_the_request_doesnt_name_are_passed_over_from_ins
         std::env::split_paths(&child.value).collect::<Vec<_>>(),
         std::slice::from_ref(&machine)
     );
-    // Run from elsewhere, nothing names the checkout, so its `bin` is searched first.
+    // Run from elsewhere, nothing under the Git directory names the checkout, but its own `.git` leads to the
+    // repository's, so it's kept out from anywhere.
     let elsewhere = programs::repository_directories_from(&cx, Some(&machine));
     let ruby = interpreter::resolve(LAUNCHER, Some(&path), &elsewhere).unwrap();
-    assert_eq!(ruby.parent(), Some(checkout.join("bin").as_path()));
+    assert_eq!(ruby.parent(), Some(machine.as_path()));
+}
+
+// The runner starts an extractor in the examined repository's checkout, which a request read from Git objects may not
+// name. This test runs in this repository's checkout, the crate's directory, examining another: a `ruby` and a `git`
+// planted in this checkout, first on PATH, are passed over because the process runs inside it, as the bridge's
+// `repository_directories` adds the checkout of the working directory.
+#[cfg(unix)]
+#[test]
+fn a_ruby_and_git_in_the_checkout_the_process_runs_in_are_passed_over() {
+    if !ruby_here() {
+        return;
+    }
+    let planted = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../target/ruby-support-working-directory")
+        .join(std::process::id().to_string())
+        .join("bin");
+    let _ = fs::remove_dir_all(&planted);
+    fs::create_dir_all(&planted).unwrap();
+    let planted = fs::canonicalize(&planted).unwrap();
+    let marker = planted.join("ran");
+    script(&planted.join(LAUNCHER), &format!("echo ran > '{}'\nexit 1", marker.display()));
+    script(&planted.join(programs::GIT), &format!("echo ran > '{}'\nexit 1", marker.display()));
+    let mut entries = vec![planted.clone()];
+    entries.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap_or_default()));
+    let path = std::env::join_paths(entries).unwrap().into_string().unwrap();
+    // A repository elsewhere: nothing in the request names this checkout.
+    let installed = Installed::new("working-directory", "");
+    let cx = installed.context(vec![], echo(), &[("PATH", &path)]);
+    let (environment, _) = confined(&cx).unwrap();
+    let searched: Vec<PathBuf> = std::env::split_paths(&environment["PATH"]).collect();
+    assert!(!searched.contains(&planted), "{searched:?}");
+    assert!(environment[programs::GIT_VARIABLE] != planted.join(programs::GIT).to_string_lossy());
+    let ruby = found_ruby(&cx, &installed.root).unwrap();
+    assert_ne!(ruby.parent(), Some(planted.as_path()));
+    assert!(!marker.exists(), "a planted program ran");
+    let _ = fs::remove_dir_all(planted.parent().unwrap());
 }
 
 #[test]

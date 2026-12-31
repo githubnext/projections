@@ -29,6 +29,7 @@ fn a_container_mounts_its_result_directory_each_file_bounded_by_the_kernel() {
             result: Some(&result),
             workspace: None,
             own: false,
+            builtin: false,
         },
     };
     let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
@@ -65,6 +66,7 @@ fn a_container_mounts_the_java_sdk_and_puts_it_on_a_bare_javas_class_path() {
             result: None,
             workspace: None,
             own: false,
+            builtin: false,
         },
     };
     let argv = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
@@ -146,6 +148,7 @@ fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_i
             result: None,
             workspace: None,
             own: false,
+            builtin: false,
         },
     };
     let created = super::create_argv("docker", "image", "name", &run, super::paths(&run).unwrap(), &[]).unwrap();
@@ -199,6 +202,7 @@ fn a_container_builds_a_swift_package_on_the_mounted_sdk_where_it_may_run_what_i
             result: None,
             workspace: None,
             own: false,
+            builtin: false,
         },
         ..unmounted
     };
@@ -253,6 +257,7 @@ fn under_trust_a_container_engine_the_revision_plants_on_path_is_never_started()
             result: None,
             workspace: Some(root.path()),
             own: false,
+            builtin: false,
         },
     };
     let created = super::ProcessOutput {

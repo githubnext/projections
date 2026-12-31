@@ -651,7 +651,7 @@ fn a_failing_step_is_named_with_its_log_and_timeouts_and_cancellation_stop_it() 
     });
     let error = runner.prepare_environment(None, &environment::Options::default()).unwrap_err();
     canceller.join().unwrap();
-    assert!(format!("{error:#}").contains("cancelled"), "{error:#}");
+    assert!(format!("{error:#}").contains("canceled"), "{error:#}");
     assert!(started.elapsed() < Duration::from_secs(10));
 
     // A step's timeout.

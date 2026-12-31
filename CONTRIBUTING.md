@@ -194,8 +194,8 @@ restore dependency build outputs from a cache populated on pushes to `main`.
   proof, and file-system checks, and `windows-integration` runs the CLI browser
   suite, a renderer smoke test and the GitHub Action end to end in one job and
   the VS Code extension in VS Code in another.
-- **macOS** runs the Rust suites in two nextest slices and everything else in a
-  third job, and also runs the renderers in WebKit.
+- **macOS** runs the Rust suites in two nextest slices, the checks and the Node
+  suites in a job each, and also runs the renderers in WebKit.
 
 Windows, macOS and WebKit run nightly and in every full run, and on a pull
 request only when its change is platform-dependent or it has the `ci:platforms`

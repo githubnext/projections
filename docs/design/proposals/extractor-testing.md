@@ -1,10 +1,10 @@
 # Proposal: testing an extractor
 
 Status: **decided**: the owner settled every question
-([settled questions](#settled-questions)), and one
-[feasibility check](#feasibility-check-preparation) remains before the
-`extractor.test.yaml` format is final. Nothing here is implemented. The commands
-it uses follow
+([settled questions](#settled-questions)), and the
+[feasibility check](#feasibility-check-preparation) confirmed the
+`extractor.test.yaml` format, with runner changes it needs. Nothing here is
+implemented. The commands it uses follow
 [0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)
 (in [#2084](https://github.com/githubnext/projections/pull/2084)):
 `projections check` validates and runs nothing, and `projections test` runs
@@ -647,12 +647,18 @@ A case's directory is the examined revision's project:
   skipped, with why. Extractors differ from comparators here: a comparator reads
   two extractions and needs nothing set up, while an extractor often needs its
   project installed, restored or built first, so preparation is part of a case
-  from the first version, pending the
-  [feasibility check](#feasibility-check-preparation). An extractor that builds
-  itself (a Swift package, which `swift run` builds in the projection's
-  extractor cache) may reuse that cache from case to case, but each case still
-  launches it.
-- **Offline.** Cases run with `--offline`'s rules. Outside a container that is
+  from the first version, as the
+  [feasibility check](#feasibility-check-preparation) confirmed. A case decides
+  whether it's skipped (offline, or without trust) from the definition before it
+  runs any step. A case whose extractor reads Node packages always installs its
+  fixture's own, unless a declared step does, so it never borrows the
+  developer's checkout. An extractor that builds itself (a Swift package, which
+  `swift run` builds in the projection's extractor cache) may reuse that cache
+  from case to case, but each case still launches it.
+- **Offline.** Cases follow the run: with `--offline` (or the configuration's
+  equivalent), a case whose extractor or prepare steps need the network is
+  listed as skipped, with why, before anything runs; without it, cases may use
+  the network as a real run does. Outside a container `--offline` is
   [best effort](../../runner/network.md): a tool that ignores the ecosystems'
   offline variables still reaches the network.
 - **Validated by the Engine.** The Engine reads and normalizes what the
@@ -945,8 +951,12 @@ from the gem). Nothing to deprecate there.
 2. Extractor tests in `projections test extractors` (after the `test` command of
    [0121](https://github.com/githubnext/projections/blob/agorischek-cli-verification/.decisions/0121-check-validates-test-runs-tests.md)):
    the schema, `--case`, `--keep` and `--update`, fixtures left out of the
-   digest, with the contract and guide pages. A changelog fragment: teams will
-   notice. Then deprecate the fixture and golden helpers.
+   digest, with the contract and guide pages. Before it, the runner changes the
+   [feasibility check](#feasibility-check-preparation) found: skips decided
+   before preparing, typed codes for a failed prepare step and an offline
+   refusal, a Node case's own install, and certificate variables for declared
+   steps. A changelog fragment: teams will notice. Then deprecate the fixture
+   and golden helpers.
 3. The Engine's preservation function, `preserves`, and exceptions in built-in
    descriptors. The Rust SDK's `testing::compose` calls it.
 4. TypeScript and Python: a failure that is an error, and subject anchors and
@@ -961,8 +971,8 @@ from the gem). Nothing to deprecate there.
    `preservation` family with the harnesses.
 
 Steps 2, 3 and 4 are independent. Step 1 needs nothing but this proposal's
-acceptance. Step 2's format is final only after the
-[feasibility check](#feasibility-check-preparation).
+acceptance. The [feasibility check](#feasibility-check-preparation) has
+confirmed step 2's format.
 
 ## Alternatives considered
 
@@ -1046,8 +1056,9 @@ The owner settled every question this proposal raised.
   trust ([how a case runs](#how-a-case-runs)). The owner's concern, recorded:
   extractors differ from comparators in needing preparation. Teams' own test
   frameworks were considered and rejected for now
-  ([alternatives](#alternatives-considered)). The format is final only after the
-  [feasibility check](#feasibility-check-preparation).
+  ([alternatives](#alternatives-considered)). The
+  [feasibility check](#feasibility-check-preparation) confirmed the format, with
+  the runner changes it lists.
 - **The Rust SDK's fixture helpers.** Removed once the Rust built-ins' tests
   (such as [`drizzle`'s](../../../packages/extractors/drizzle/tests/extend.rs))
   have moved to cases, with no deprecation period in between.
@@ -1056,35 +1067,88 @@ The owner settled every question this proposal raised.
 
 ## Feasibility check: preparation
 
-Before the `extractor.test.yaml` format is final, check that a case can run its
-definition's preparation as a real run does, on four built-ins that differ in
-what they need:
+Before the `extractor.test.yaml` format was final, a one-off check ran a
+definition's preparation as a case would, on four built-ins that differ in what
+they need. Each had a small synthetic fixture (0015): a two-commit repository
+with an `environment.json` whose prepare steps the definition names. The check
+extracted the commit that isn't checked out, so the runner prepared a temporary
+copy
+(`projections show <commit> -p <id> --trust --json --no-cache --workspace fresh`),
+and compared that with the same commit extracted in place after the same steps.
+It ran in a cloud sandbox, with the CLI built from `main` and the .NET 10 SDK, a
+JDK with Maven, and Node installed there.
 
-| Built-in                | What it needs                                                                                                      | Where it's checked                                                         |
-| ----------------------- | ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------- |
-| `spring-di`             | A JDK, and Maven or Gradle to resolve the project's dependencies                                                   | CI: this kind of check needs a JDK, which a contributor's machine may lack |
-| `efcore-schema`         | The .NET SDK the extractor targets, and `dotnet restore` (or a build) of the project                               | CI, where the pinned .NET SDK is installed                                 |
-| `prisma-schema`         | Nothing: it reads files (`access: files`), so it runs no prepare steps                                             | Locally: the control case, proving a files-only extractor is unaffected    |
-| `typescript-public-api` | The project's own Node packages, installed by a prepare step or by the runner's own install of a commit's packages | Locally                                                                    |
+### Results
 
-For each, the check builds a small synthetic fixture (0015) with an
-`environment.json` whose prepare steps the definition names, commits it, and
-extracts a commit that isn't checked out, so the runner prepares a temporary
-copy as a case would. It records:
+| Built-in                | Prepare steps                                                                     | Only in the copy                                                   | Matches in place                  | Preparation, cold / warm | Whole extraction, cold / warm   | `--offline`                                      | Without `--trust`                                                            | A failing step                                                         |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------ | --------------------------------- | ------------------------ | ------------------------------- | ------------------------------------------------ | ---------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `prisma-schema`         | None, even when the definition names one (`access: files`; read from Git objects) | Yes: no copy at all                                                | Yes, in all eight runs            | —                        | 0.4 to 0.5 s                    | Same result                                      | Same result                                                                  | Ignored                                                                |
+| `typescript-public-api` | `npm ci --ignore-scripts`                                                         | Yes; outside it only the npm cache and the CLI's own caches        | Yes                               | 0.6 s / 0.4 to 0.5 s     | 6.7 s / 5.4 s (4.8 s in place)  | Warm cache: same result. Cold: the step fails    | Runs unprepared and fails as `EXTRACTOR_FAILED`, not naming the skipped step | `ERROR`, naming the step and its log                                   |
+| `efcore-schema`         | `dotnet restore --locked-mode`                                                    | Yes; outside it the NuGet cache (92 MB) and .NET's telemetry files | Yes, and also with no step at all | 2.0 s / 1.2 s            | 9.5 s / 6.3 s (5.2 s in place)  | Refused, after preparing: it has no offline mode | `TRUST_REQUIRED`                                                             | `ERROR`, naming the step                                               |
+| `spring-di`             | `mvn dependency:resolve process-classes`                                          | Yes; outside it `~/.m2` (39 MB)                                    | Yes, and also with no step at all | 20.2 s / 2.7 to 3.0 s    | 26.8 s / 9.1 s (6.0 s in place) | Refused, after preparing: it has no offline mode | `TRUST_REQUIRED`                                                             | `ERROR`, but its quoted log tail is Maven's boilerplate, not the cause |
 
-- whether preparation ran in the copy and only there, with nothing written to
-  the checkout or to the fixture directory;
-- whether the extraction matches the same fixture extracted in place after the
-  same steps;
-- how long preparation took, cold and with the package managers' caches warm,
-  and so whether running it once per case is acceptable or cases need to share a
-  prepared copy;
-- what happens offline, without `--trust`, and when a step fails, so a case can
-  report each as skipped or failed in the runner's own words.
+Timings are wall clock on two cores with a fast network.
 
-The results either confirm the format or change it (for example, a case-level
-`prepare` override, or one prepared copy shared by the cases of one fixture)
-before step 2 of the [order of work](#order-of-work) ships. Heavy runs go
-through the machine's resource throttle locally, and the toolchains a machine
-lacks are covered by a CI job that installs them, as
-`PROJECTIONS_REQUIRE_TOOLCHAINS` does for the built-ins' cases.
+### What holds
+
+- **Preparation in a case's copy works.** For every built-in, the prepared
+  copy's extraction matched the in-place one, and nothing was written to the
+  fixture or the checkout. What's written outside is the package managers'
+  caches and the CLI's own, as in any run.
+- **Per case is affordable.** Warm preparation took 0.4 to 3 s, against 5 to 6 s
+  for the extractor's own run; the one expensive run was `spring-di` cold (about
+  20 s, once per machine).
+- **The format needs no case-level `prepare` override.** A case runs its
+  definition's steps; nothing in the check called for a case to change them.
+
+### What changes
+
+Five findings change the proposal, and four of them need runner work before step
+2 of the [order of work](#order-of-work) ships:
+
+1. **Offline is the run's choice, not every case's.** `efcore-schema` and
+   `spring-di` refuse `--offline` outright ("have no offline mode: set
+   inputs.snapshot"), so cases that always ran offline would never run for them.
+   Cases follow the run: with `--offline`, a case whose extractor or steps need
+   the network is listed as skipped, with that reason.
+2. **A case decides to skip before it prepares.** Today the runner prepares and
+   then refuses an offline run, and `--offline` doesn't stop declared steps'
+   network use: `dotnet restore` downloaded 92 MB and Maven 39 MB under it.
+   `test extractors` decides each case's skip (offline, trust) from the
+   definition before running any step, and the runner gains the same order.
+3. **Skips and failures have typed codes.** A failed prepare step and an offline
+   refusal are both an untyped `ERROR` today, and `typescript-public-api`
+   without trust runs unprepared and fails as `EXTRACTOR_FAILED` without naming
+   the step it skipped. The runner gains codes for a failed prepare step and an
+   offline refusal, a case that needs preparation is skipped up front without
+   trust, and a failed step's report quotes the lines that say why, not only its
+   last lines.
+4. **A Node case installs its fixture's packages.** With
+   `execution.prepare: []`, the runner's own install of a commit's Node packages
+   didn't fire, because the fixture's lockfile matched the checkout's, so the
+   case borrowed the checkout's (absent) `node_modules`. Whether a case passes
+   mustn't depend on the developer's checkout, so a case whose extractor reads
+   Node packages always installs its fixture's own, unless a declared step does.
+5. **Declared steps get the machine's certificate settings.** The runner's own
+   install passes `NODE_EXTRA_CA_CERTS` and declared steps don't, so behind a
+   TLS-intercepting proxy a declared `npm ci` failed until the fixture's
+   `environment.json` named the variable. A machine's settings don't belong in
+   the repository: declared steps get the same certificate variables the
+   runner's own install does
+   ([`environment/run.rs`](../../../packages/cli/src/environment/run.rs),
+   [`runtime/install.rs`](../../../packages/cli/src/runtime/install.rs)).
+
+Two smaller points:
+
+- **Cases of one fixture may share a prepared copy.** Preparation depends on the
+  fixture's files, not on a case's inputs, so cases that differ only in inputs
+  can share one prepared copy, as the `worktree` strategy already shows
+  (`spring-di` 9.3 s, then 6.3 s). It's an optimization, not part of the format.
+- **Some built-ins don't need a step.** `efcore-schema` and `spring-di` restore
+  or build what they read themselves, and extracted the same with no step; a
+  step only warms the caches the definition's environment grants. The guide says
+  so, so a team doesn't add steps it doesn't need.
+
+The check also found two problems with the install guide in a sandbox: GitHub's
+"latest release" redirect didn't redirect, and `gh attestation verify --bundle`
+couldn't reach Sigstore's trust roots. Both are outside this proposal.

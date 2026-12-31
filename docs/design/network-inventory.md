@@ -15,7 +15,7 @@ The rules, in short:
 
 - **R1 remote**: part of a command that is remote by name (`pr`, `prepare`, the
   Pull request… choice).
-- **R1 switch**: behind `--remote` (today `--ci`) or `projections.remote`.
+- **R1 switch**: behind `--remote` or `projections.remote`.
 - **R1 clone**: the fetches a partial clone makes anyway, batched and said.
 - **R2**: repository code or an ecosystem tool that runs with `--trust`, whose
   network need is declared rather than gated.
@@ -31,8 +31,8 @@ refused under `--offline` (R3 and R4). Every R2 row is shown by `explore`,
 <!-- prettier-ignore -->
 | # | Where | Contacts | Rule | Gate |
 |---|---|---|---|---|
-| 1 | `packages/cli/src/ci_artifacts/github.rs:165-178` (`gh`), called from `:223-237` (a workflow file on the default branch or at a commit), `:285` (a commit's runs), `:331` (a run's artifacts), `:346-356` (`gh run download`), `:416` (a run); reached from `packages/cli/src/ci_artifacts/mod.rs:160-190` | GitHub's API and artifact storage, through `gh` | R1 switch (`--ci`, the user configuration's `ci`) | `network::gh`, announced as a download from CI |
-| 2 | `packages/cli/src/ci_artifacts/github.rs:396-405` (`gh attestation verify`), reached from `packages/cli/src/ci_artifacts/mod.rs:291-310` | Sigstore's trust roots and GitHub's attestations API | R1 switch: only with `--ci` beside `--artifact DIR`, which alone reads a local directory | `network::gh` |
+| 1 | `packages/cli/src/ci_artifacts/github.rs:165-178` (`gh`), called from `:223-237` (a workflow file on the default branch or at a commit), `:285` (a commit's runs), `:331` (a run's artifacts), `:346-356` (`gh run download`), `:416` (a run); reached from `packages/cli/src/ci_artifacts/mod.rs:160-190` | GitHub's API and artifact storage, through `gh` | R1 switch (`--remote`, the user configuration's `remote`) | `network::gh`, announced as a download from CI |
+| 2 | `packages/cli/src/ci_artifacts/github.rs:396-405` (`gh attestation verify`), reached from `packages/cli/src/ci_artifacts/mod.rs:291-310` | Sigstore's trust roots and GitHub's attestations API | R1 switch: only with `--remote` beside `--artifact DIR`, which alone reads a local directory | `network::gh` |
 | 3 | `packages/cli/src/pull_request.rs:50-56` (`gh api repos/O/R/pulls/N`) | GitHub's API | R1 remote (`projections pr`, `packages/cli/src/commands/review.rs:126`) | `network::gh` |
 | 4 | `packages/cli/src/pull_request.rs:118-147` (`git fetch` of the base and head into a temporary bare repository) | The pull request's repository, with `gh` as credential helper | R1 remote (`projections pr`) | `network::git_fetch` |
 | 5 | `packages/cli/src/history/pulls.rs:74` (`gh pr list`), served as `GET /api/pulls` (`packages/cli/src/service/routes/reads.rs:84-86`) | GitHub's API | R1 remote when the Pull request… picker asks (`packages/integrations/vscode/src/pickers.ts:119-125`); R1 switch when the Viewing view asks for the current branch's (`packages/integrations/vscode/src/extension.ts:196-198`, `packages/integrations/vscode/src/viewing/pull-requests.ts:22-34`) | `network::gh`; the view's lookup asks only when remote is on |
@@ -67,7 +67,7 @@ and installs nothing.
 | 17 | `packages/extractors/dotnet-support/src/lib.rs:205-260` (`dotnet build`, for `dotnet-public-api`, `dotnet-di`, `efcore-schema`) | NuGet feeds, LibMan CDNs | R2, registry | Yes; `dotnet build --no-restore` under `--offline` |
 | 18 | `packages/extractors/cargo-packages/src/resolve.rs:76-95`, `packages/extractors/rust-api/src/cargo.rs:119-140` (`cargo metadata`) | crates.io | R2, registry | Yes; `CARGO_NET_OFFLINE=true` under `--offline` |
 | 19 | `packages/extractors/go-support/src/lib.rs:88-97`, `:170-174` (`go list`, `go run -mod=mod`) | The Go module proxy | R2, registry | Yes; `GOPROXY=off` under `--offline` |
-| 20 | `packages/extractors/swift-api/src/lib.rs:234-275` (`swift package dump-symbol-graph`) | Package dependencies' remotes | R2, registry | Yes; refused under `--offline` unless its scratch path holds a resolved build |
+| 20 | `packages/extractors/swift-api/Sources/ProjectionsSwiftAPI/Dumps.swift:127-228` (`swift package dump-symbol-graph`, run by `swift-public-api`'s Swift program; `packages/extractors/swift-runtime/src/lib.rs` builds that program from the CLI's copy of its package, which depends on the Swift SDK by path alone, so its build contacts nothing) | Package dependencies' remotes | R2, registry | Yes; refused under `--offline` unless its scratch path holds a resolved build |
 | 21 | `packages/extractors/swift-packages/src/packages.rs:142-174` (`dump-package`) | Possibly dependency remotes | R2, registry | Yes for `dump-package`; no for the static parser |
 | 22 | `packages/extractors/sdk-java/spring/src/main/java/com/githubnext/projections/extractors/spring/Toolchain.java` (`gradle` and `maven`, Maven and Gradle) | Maven and Gradle repositories, and whatever the application's startup reaches | R2, registry and the application's services | Yes; refused under `--offline`, since starting the application has no offline mode |
 | 23 | `packages/extractors/dotnet-support/helper/Hosting.cs:53-115` (building the application's host, as `dotnet ef` does, for `dotnet-di` and `efcore-schema`), `packages/extractors/dotnet-support/helper/Composition.Contexts.cs:11-35` (creating `efcore-schema`'s `DbContext`) | Whatever the application's startup reaches | R2, the application's services | Yes; refused under `--offline` |

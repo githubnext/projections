@@ -49,7 +49,11 @@ way, a tool run with a `purpose:`, what the extractor was doing in your words,
 leads the summary with it
 (`Listing the routes failed: bin/rails exited with exit code 1`). A command
 `Kernel#system` ran with `exception: true` is said by how it ended
-(`A command exited with exit code 1`), never by its command line.
+(`A command exited with exit code 1`), never by its command line. A summary in
+the SDK's words is also in the failure report as `words`, messages of the SDKs'
+catalog (`packages/extractors/sdk/messages/en.json`), so a viewer can say it in
+their language; one from `Projections.fail`, or with `summaries: :messages`, has
+none.
 
 ## Installing
 
@@ -142,11 +146,11 @@ The whole API is in the
 ## The Ruby built-ins
 
 The built-ins written in Ruby are here too: each one's program in [`cmd/`](cmd)
-(`cmd/rails-schema/main.rb`), and their library,
+(`cmd/rails-schema/main.rb`, `cmd/rails-routes/main.rb`), and their library,
 [`githubnext-projections-rails`](rails/README.md) (`rails/`), the core of
-`rails-schema`, public so a team composes its own conventions on top. Until they
-publish to RubyGems, the CLI bundles them with this SDK and runs each program
-with the machine's Ruby
+`rails-schema` and `rails-routes`, public so a team composes its own conventions
+on top. Until they publish to RubyGems, the CLI bundles them with this SDK and
+runs each program with the machine's Ruby
 ([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
 
 ## Why it is built this way

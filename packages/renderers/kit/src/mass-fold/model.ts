@@ -69,13 +69,20 @@ export interface MassFoldOptions {
   /**
    * BCP 47 locale for the count, before the kit's words could be replaced.
    *
-   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included.
+   * @deprecated Give the kit's words (`messages`, `useKitMessages()`): a label says them, its numbers included
+   * (deprecations: kit-fold-label-locale).
    */
   locale?: string
   /**
    * Whether items outside any container fold together only when they share their neighbours (the default), so a
    * dependency graph's scattered removals stay apart. False where the top-level items share one namespace, as a database
    * schema's tables do: they fold by status and kind alone.
+   */
+  byNeighbors?: boolean
+  /**
+   * `byNeighbors` under its earlier, UK spelling.
+   *
+   * @deprecated Use `byNeighbors` (deprecations: renderer-uk-names).
    */
   byNeighbours?: boolean
 }

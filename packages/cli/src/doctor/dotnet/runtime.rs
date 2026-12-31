@@ -125,7 +125,7 @@ pub(crate) fn runtime_need(root: &Path, project: &Path, definition: &Value) -> O
     }
     let checkout = root.canonicalize().ok()?;
     let base = project.canonicalize().ok()?;
-    built(id, inputs)?.into_iter().find_map(|file| {
+    built(id, inputs, &[])?.into_iter().find_map(|file| {
         let start = project.join(&file).canonicalize().ok()?;
         // The project built, then each project it references, nearest first: its build builds them too, for the target
         // frameworks of the referencing project's build they are nearest to.

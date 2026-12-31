@@ -387,7 +387,7 @@ to the original repo-visualizer Action's `should_push`. Unchanged images don't
 create empty commits, nothing is pushed if the branch moved in the meantime, and
 commits made with `GITHUB_TOKEN` won't trigger recursive workflows. Set `branch`
 to commit them to a dedicated branch instead of the default branch. Embed them
-with a picture element so they adapt to the reader's theme:
+with a picture element so they adapt to the reader's color mode:
 
 ```html
 <picture>

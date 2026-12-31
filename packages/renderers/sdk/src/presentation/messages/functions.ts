@@ -1,8 +1,9 @@
 // The `kit` namespace's MessageFormat 2 functions (decision 0099): a noun's form for a count, its gender and other
-// traits a language selects on, a list joined as a language joins one, and the case a word starts with.
+// traits a language selects on, a list joined as a language joins one, the case a word starts with, and a byte count.
 import {DefaultFunctions, getLocaleDir, type MessageFunction, type MessageValue} from 'messageformat/functions'
 import {nounLocale} from '../../constants.js'
 import type {NounForms, NounVariant} from '../../protocol/frame-messages.js'
+import {bytes} from './bytes.js'
 import {list} from './list.js'
 import {formOf} from './noun-forms.js'
 import {numberOf, plainOf, textOf} from './values.js'
@@ -174,7 +175,8 @@ const string: MessageFunction<string> = (context, options, input) => {
 
 /**
  * The `kit` namespace's message functions, which every message the kit or a host formats may use: `:kit:noun`,
- * `:kit:gender`, `:kit:trait`, `:kit:list` and `:kit:case`, and MF2's `:string`, which knows a `MessageWord`'s direction.
+ * `:kit:gender`, `:kit:trait`, `:kit:list`, `:kit:case` and `:kit:bytes`, and MF2's `:string`, which knows a
+ * `MessageWord`'s direction.
  */
 export const messageFunctions: Readonly<Record<string, MessageFunction<string>>> = {
   string,
@@ -183,4 +185,5 @@ export const messageFunctions: Readonly<Record<string, MessageFunction<string>>>
   'kit:trait': trait,
   'kit:list': list,
   'kit:case': kase,
+  'kit:bytes': bytes,
 }

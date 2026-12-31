@@ -245,7 +245,7 @@ final class ScopeGlobParser
                 $start = array_pop($this->alternates);
                 $branches = array_slice($this->branches, $start);
                 array_splice($this->branches, $start);
-                $this->push(['alternates', $branches]);
+                $this->push(['alternates', $branches, ScopeGlobNesting::alternates($branches)]);
             } elseif ($character === ',' && $this->alternates !== []) {
                 $this->branches[] = [];
             } elseif ($character === '\\') {
@@ -260,6 +260,6 @@ final class ScopeGlobParser
             $character = $this->bump();
         }
 
-        return count($this->branches) > 1 ? null : $this->branches[0];
+        return count($this->branches) > 1 || ScopeGlobNesting::tooDeep($this->branches[0]) ? null : $this->branches[0];
     }
 }

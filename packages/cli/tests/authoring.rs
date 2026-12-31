@@ -32,6 +32,7 @@ fn repository(manifest: Option<&str>) -> tempfile::TempDir {
     git(root.path(), &["init", "--template=", "--quiet"]);
     git(root.path(), &["config", "user.name", "Authoring fixture"]);
     git(root.path(), &["config", "user.email", "authoring@example.invalid"]);
+    crate::support::install_prisma(root.path());
     if let Some(manifest) = manifest {
         fs::write(root.path().join(manifest), "{}\n").unwrap();
     }
@@ -872,8 +873,8 @@ fn doctor_and_explore_report_an_sdk_global_json_pins_that_isnt_installed() {
     )
     .unwrap();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/app-api.json"),
+    crate::support::write(
+        root.join(".github/projections/app-api/projection.json"),
         r#"{"id": "app-api", "title": "App API", "extractor": "dotnet-public-api", "renderer": "api", "inputs": {"project": "src/App/App.csproj"}}"#,
     )
     .unwrap();
@@ -1264,7 +1265,7 @@ fn explore_proposes_applicable_projections_as_trials_without_writing() {
 }
 
 #[test]
-fn explore_excludes_prisma_8_contracts_from_proposals() {
+fn explore_proposes_a_prisma_8_schema_and_its_earlier_files_alone_beside_one() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join("db")).unwrap();
@@ -1274,21 +1275,15 @@ fn explore_excludes_prisma_8_contracts_from_proposals() {
 
     let list = || -> Value { serde_json::from_str(&succeed(cli(root, &["explore", "--list", "--json"]))).unwrap() };
     let only_new = list();
-    assert!(
-        only_new["candidates"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .all(|item| item["extractor"] != "prisma-schema"),
-        "{only_new}"
-    );
-    let omitted = only_new["notProposed"]
+    let proposed = only_new["candidates"]
         .as_array()
         .unwrap()
         .iter()
         .find(|item| item["extractor"] == "prisma-schema")
         .unwrap();
-    assert!(omitted["reason"].as_str().unwrap().contains("which explore doesn't propose yet"));
+    assert_eq!(proposed["definition"]["inputs"]["schema"], "db/contract.prisma", "{only_new}");
+    // Its contract isn't committed yet: the proposal says to emit and commit it.
+    assert!(proposed["needs"].to_string().contains("prisma contract emit"), "{proposed}");
 
     fs::write(
         root.join("db/schema.prisma"),
@@ -1563,15 +1558,15 @@ fn a_go_public_api_proposal_grants_home_so_go_finds_its_module_cache() {
     assert!(written["execution"]["timeoutMs"].is_null(), "{written}");
 
     // Initializing an existing definition with it keeps the definition's own execution settings.
-    fs::write(
-        root.join(".github/projections/mine.json"),
+    crate::support::write(
+        root.join(".github/projections/mine/projection.json"),
         serde_json::to_vec(&json!({"id": "mine", "renderer": "api", "extractor": "go-public-api",
             "execution": {"timeoutMs": 300000, "environment": ["GOMODCACHE", "HOME"]}}))
         .unwrap(),
     )
     .unwrap();
     succeed(cli(root, &["init", "mine", "--extractor", "go-public-api"]));
-    let mine: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/mine.json")).unwrap()).unwrap();
+    let mine: Value = serde_json::from_str(&fs::read_to_string(root.join(".github/projections/mine/projection.json")).unwrap()).unwrap();
     assert_eq!(mine["execution"]["timeoutMs"], 300000, "{mine}");
     assert_eq!(
         mine["execution"]["environment"],
@@ -2139,11 +2134,11 @@ fn an_invalid_definition_file_named_with_p_is_an_error_and_never_falls_back_to_a
     // The working tree, not yet committed, defines the candidate's ID with a definition that fails validation: explore
     // proposes the same ID, which the commands must never fall back to.
     let id = "github-actions-jobs-ci";
-    let file = format!(".github/projections/{id}.json");
+    let file = format!(".github/projections/{id}/projection.json");
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     let definition = json!({"id": id, "title": "CI jobs", "extractor": "github-actions-jobs", "renderer": "dag",
         "inputs": {"workflowPath": ".github/workflows/ci.yml"}, "comparator": "ci"});
-    fs::write(root.join(&file), format!("{definition:#}\n")).unwrap();
+    crate::support::write(root.join(&file), format!("{definition:#}\n")).unwrap();
 
     for command in [
         &["compare", "HEAD~1..HEAD", "-p", id][..],
@@ -2365,19 +2360,38 @@ fn swept_repository() -> tempfile::TempDir {
     repo
 }
 
+/// [`swept_repository`] with a GraphQL schema, which `graphql-schema` reads from its files alone: a pure built-in, whose
+/// sweep results adopt reuses in any environment.
+fn pure_swept_repository() -> tempfile::TempDir {
+    let repo = repository(None);
+    let root = repo.path();
+    fs::create_dir_all(root.join("schema")).unwrap();
+    let schema = "type User {\n  id: ID!\n}\n";
+    fs::write(root.join("schema/schema.graphql"), schema).unwrap();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "--quiet", "-m", "Start"]);
+    merge(root, "posts", 7, "Add posts", || {
+        fs::write(root.join("schema/schema.graphql"), format!("{schema}type Post {{\n  id: ID!\n}}\n")).unwrap();
+    });
+    merge(root, "docs", 8, "Write docs", || {
+        fs::write(root.join("README.md"), "# Docs\n").unwrap();
+    });
+    repo
+}
+
 #[test]
 fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
-    let repo = swept_repository();
+    let repo = pure_swept_repository();
     let root = repo.path();
-    let output = cli(root, &["explore", "--sweep", "--json", "-p", "prisma-schema"]);
+    let output = cli(root, &["explore", "--sweep", "--json", "-p", "graphql-schema"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     succeed(output);
     assert!(stderr.contains("Swept 1 of 2 changes\nSwept 2 of 2 changes\n"), "{stderr}");
 
     // Adopt looks for bookmarks across the latest sweep's range: here only #8, which touched none of the schema's
     // relevance hints. The sweep checked them on it, and adopt reads that result too, in case it changed the schema.
-    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "prisma-schema"]));
-    let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]);
+    succeed(cli(root, &["explore", "--sweep", "--json", "--last", "1", "-p", "graphql-schema"]));
+    let output = cli(root, &["adopt", "graphql-schema", "--dry-run", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     let notes = adopted["notes"].to_string();
@@ -2387,23 +2401,23 @@ fn a_json_sweep_reports_progress_and_adopt_bookmarks_across_its_range() {
     );
     assert!(
         notes.contains(
-            "prisma-schema showed no change in the 1 change of the last 1 change sampled outside its relevance hints, so nothing was bookmarked"
+            "graphql-schema showed no change in the 1 change of the last 1 change sampled outside its relevance hints, so nothing was bookmarked"
         ),
         "{notes}"
     );
     assert!(
-        notes.contains("results for prisma-schema on the 1 change, extracting nothing again"),
+        notes.contains("results for graphql-schema on the 1 change, extracting nothing again"),
         "{notes}"
     );
     assert!(!stderr.contains("Swept "), "{stderr}");
     // A wider range: the second sweep kept its result for #8 beside the first's for #7, so adopt sweeps nothing.
-    let output = cli(root, &["adopt", "prisma-schema", "--dry-run", "--json", "--last", "2"]);
+    let output = cli(root, &["adopt", "graphql-schema", "--dry-run", "--json", "--last", "2"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(!stderr.contains("Swept "), "{stderr}");
-    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
+    let reused = "Reused the latest `explore --sweep` results for graphql-schema on all 2 changes, extracting nothing again";
     assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
 }
 
 /// Adopting projections from two sweeps, a later one of only some of them over the same window: the note says the
@@ -2461,7 +2475,7 @@ fn adopt_across_two_sweeps_says_where_each_projections_bookmarks_come_from() {
 
 #[test]
 fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
-    let repo = swept_repository();
+    let repo = pure_swept_repository();
     let root = repo.path();
     let cache = tempfile::tempdir().unwrap();
     let run = |args: &[&str]| {
@@ -2473,9 +2487,9 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
             .output()
             .unwrap()
     };
-    succeed(run(&["explore", "--sweep", "--json", "-p", "prisma-schema"]));
-    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 2 changes, extracting nothing again";
-    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    succeed(run(&["explore", "--sweep", "--json", "-p", "graphql-schema"]));
+    let reused = "Reused the latest `explore --sweep` results for graphql-schema on all 2 changes, extracting nothing again";
+    let output = run(&["adopt", "graphql-schema", "--dry-run", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains(&format!("projections: note: {reused}\n")), "{stderr}");
@@ -2483,9 +2497,9 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     assert!(!stderr.contains("Swept "), "{stderr}");
     assert_eq!(adopted["notes"], json!([reused]), "{adopted}");
     // The reused results bookmark what a sweep would: #7, which changed the schema.
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
     // In text, the note is said once, on stderr.
-    let output = run(&["adopt", "prisma-schema", "--dry-run"]);
+    let output = run(&["adopt", "graphql-schema", "--dry-run"]);
     assert!(String::from_utf8_lossy(&output.stderr).contains(reused), "{output:?}");
     assert!(!succeed(output).contains(reused));
 
@@ -2498,13 +2512,13 @@ fn adopt_reuses_the_latest_sweeps_results_while_they_match() {
     let mut results: Value = serde_json::from_slice(&fs::read(&kept).unwrap()).unwrap();
     results["cliVersion"] = json!("0.0.0-older");
     fs::write(&kept, results.to_string()).unwrap();
-    let output = run(&["adopt", "prisma-schema", "--dry-run", "--json"]);
+    let output = run(&["adopt", "graphql-schema", "--dry-run", "--json"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let adopted: Value = serde_json::from_str(&succeed(output)).unwrap();
     assert!(stderr.contains("Swept 2 of 2 changes"), "{stderr}");
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("ran with projections 0.0.0-older, not "), "{notes}");
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
 }
 
 #[test]
@@ -2616,6 +2630,8 @@ fn adopt_after_a_sweep_extracts_an_environmental_projection_from_the_cache() {
     use std::os::unix::fs::PermissionsExt;
     let repo = repository(None);
     let root = repo.path();
+    // A Rust project, with no Node packages installed: Cargo's environment is the only one it extracts in.
+    fs::remove_dir_all(root.join("node_modules")).unwrap();
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(root.join("src/lib.rs"), "").unwrap();
     // Each change adds a local crate as a dependency, so Cargo needs no network.
@@ -2741,8 +2757,8 @@ fn scripted_repository(projections: &[(&str, &str)], commits: u32, subject: Opti
     let root = repo.path();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     for (id, script) in projections {
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             serde_json::to_vec(&json!({"id": id, "renderer": "graph", "extractor": {"command": ["/bin/sh", "-c", script]}})).unwrap(),
         )
         .unwrap();
@@ -2857,7 +2873,7 @@ fn a_json_lines_sweep_whose_reader_went_away_stops() {
 
 #[test]
 fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it() {
-    let repo = swept_repository();
+    let repo = pure_swept_repository();
     let root = repo.path();
     let output = cli(
         root,
@@ -2870,7 +2886,7 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
             "--last",
             "1",
             "-p",
-            "prisma-schema",
+            "graphql-schema",
         ],
     );
     let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
@@ -2895,7 +2911,7 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
         "{swept}"
     );
     // Adopt looks across the same window.
-    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "prisma-schema", "--dry-run", "--json"]))).unwrap();
+    let adopted: Value = serde_json::from_str(&succeed(cli(root, &["adopt", "graphql-schema", "--dry-run", "--json"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(
         notes.contains("Bookmarks are from the 2 changes the latest sweep swept, since 20")
@@ -2903,13 +2919,13 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
         "{notes}"
     );
     // It bookmarks the change sampled from the window that changed it, reusing the sweep's results.
-    assert!(adopted["bookmarked"].to_string().contains("prisma-schema-pr-7"), "{adopted}");
+    assert!(adopted["bookmarked"].to_string().contains("graphql-schema-pr-7"), "{adopted}");
     assert!(
-        notes.contains("results for prisma-schema on all 2 changes, extracting nothing again"),
+        notes.contains("results for graphql-schema on all 2 changes, extracting nothing again"),
         "{notes}"
     );
     // A window with no changes, and a --since that is neither a date nor a duration, say so.
-    let output = cli(root, &["explore", "--sweep", "--since", "2099-01-01", "-p", "prisma-schema"]);
+    let output = cli(root, &["explore", "--sweep", "--since", "2099-01-01", "-p", "graphql-schema"]);
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("No changes since 2099-01-01"),
         "{output:?}"
@@ -2920,13 +2936,13 @@ fn a_sweep_since_a_date_spreads_its_changes_across_the_window_and_adopt_keeps_it
     git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
     let output = cli(
         &clones.path().join("one"),
-        &["explore", "--sweep", "--since", "1d", "-p", "prisma-schema"],
+        &["explore", "--sweep", "--since", "1d", "-p", "graphql-schema"],
     );
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("git fetch --unshallow"),
         "{output:?}"
     );
-    let output = cli(root, &["explore", "--sweep", "--since", "soon", "-p", "prisma-schema"]);
+    let output = cli(root, &["explore", "--sweep", "--since", "soon", "-p", "graphql-schema"]);
     assert!(
         String::from_utf8_lossy(&output.stderr).contains("a date (2026-11-01) or a duration"),
         "{output:?}"
@@ -2939,12 +2955,14 @@ fn a_sweep_of_a_shallow_clone_says_to_fetch_its_history() {
     let url = format!("file://{}", repo.path().display());
     let clones = tempfile::tempdir().unwrap();
     git(clones.path(), &["clone", "--quiet", "--depth", "1", &url, "one"]);
+    crate::support::install_prisma(&clones.path().join("one"));
     let output = cli(&clones.path().join("one"), &["explore", "--sweep", "-p", "prisma-schema"]);
     assert!(!output.status.success());
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("shallow") && stderr.contains("git fetch --unshallow"), "{stderr}");
 
     git(clones.path(), &["clone", "--quiet", "--depth", "2", &url, "two"]);
+    crate::support::install_prisma(&clones.path().join("two"));
     let output = cli(&clones.path().join("two"), &["explore", "--sweep", "--json", "-p", "prisma-schema"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     let swept: Value = serde_json::from_str(&succeed(output)).unwrap();
@@ -2964,8 +2982,8 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
         serde_json::to_vec(&json!({"id": "broken", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", "echo 'cannot read the schema' >&2; exit 3"]}}))
         .unwrap(),
@@ -3006,8 +3024,8 @@ fn a_sweep_where_every_extraction_failed_says_so_and_fails() {
     assert!(text.contains("Every extraction failed (2 of 2)"), "{text}");
 
     // A timeout keeps the runner's reason, not progress the extractor wrote before it.
-    fs::write(
-        root.join(".github/projections/slow.json"),
+    crate::support::write(
+        root.join(".github/projections/slow/projection.json"),
         serde_json::to_vec(&json!({"id": "slow", "renderer": "graph", "execution": {"timeoutMs": 300},
             "extractor": {"command": ["/bin/sh", "-c", "echo 'Loading schema' >&2; sleep 5"]}}))
         .unwrap(),
@@ -3037,7 +3055,7 @@ fn a_sweep_of_an_unknown_projection_fails_and_suggests_the_nearest() {
     fs::create_dir_all(root.join(".github/workflows")).unwrap();
     workflow("build");
     fs::create_dir_all(root.join(".github/projections/custom")).unwrap();
-    fs::write(
+    crate::support::write(
         root.join(".github/projections/custom/projection.json"),
         serde_json::to_vec(&json!({"id": "custom", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", "exit 3"]}}))
@@ -3180,8 +3198,8 @@ fn a_spring_di_failure_is_summarized_by_its_diagnosis_not_the_builds_warnings() 
     );
     fs::write(root.join("build.gradle"), "plugins { id 'java' }\n").unwrap();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/beans.json"),
+    crate::support::write(
+        root.join(".github/projections/beans/projection.json"),
         serde_json::to_vec(&json!({"id": "beans", "extractor": "spring-di", "renderer": "dependency-injection",
             "execution": {"environment": ["JAVA_HOME"]}}))
         .unwrap(),
@@ -3239,8 +3257,8 @@ fn timing_out_repository(slow: [bool; 7]) -> (tempfile::TempDir, tempfile::TempD
         list.display()
     );
     for (id, wait) in [("slow", wait.as_str()), ("fast", "")] {
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             serde_json::to_vec(&json!({"id": id, "renderer": "graph", "execution": {"timeoutMs": 300},
                 "extractor": {"command": ["/bin/sh", "-c", format!("{wait}printf '%s' '{extraction}'")]}}))
             .unwrap(),
@@ -3398,8 +3416,8 @@ fn a_sweep_keeps_extracting_a_projection_whose_timeouts_are_not_consecutive() {
 fn a_sweep_skips_the_rest_of_a_projection_that_fails_the_same_way_three_times_running() {
     let (repo, _listed) = timing_out_repository([false; 7]);
     let root = repo.path();
-    fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
         serde_json::to_vec(&json!({"id": "broken", "renderer": "graph",
             "extractor": {"command": ["/bin/sh", "-c", "cat >/dev/null; echo 'error: no API to read here' >&2; exit 1"]}}))
         .unwrap(),
@@ -3546,8 +3564,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     );
     assert!(fail(cli(root, &["adopt", "repository-map"])).contains("already adopted"));
     // An extractor that reads one file is adopted for its template's file even when another file's is defined.
-    fs::write(
-        root.join(".github/projections/release-jobs.json"),
+    crate::support::write(
+        root.join(".github/projections/release-jobs/projection.json"),
         r#"{"id": "release-jobs", "title": "Release jobs", "extractor": "github-actions-jobs", "renderer": "dag", "inputs": {"workflowPath": ".github/workflows/release.yml"}}"#,
     )
     .unwrap();
@@ -3561,8 +3579,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         ("lib-api", "dotnet-public-api", r#"{"project": "src/Lib/Lib.csproj"}"#),
         ("sdk-api", "typescript-public-api", r#"{"tsconfig": "packages/sdk/tsconfig.json"}"#),
     ] {
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             format!(r#"{{"id": "{id}", "title": "{id}", "extractor": "{extractor}", "renderer": "api", "inputs": {inputs}}}"#),
         )
         .unwrap();
@@ -3572,8 +3590,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
             "{preview}"
         );
     }
-    fs::write(
-        root.join(".github/projections/app-api.json"),
+    crate::support::write(
+        root.join(".github/projections/app-api/projection.json"),
         r#"{"id": "app-api", "title": "App API", "extractor": "dotnet-public-api", "renderer": "api", "inputs": {"project": "src/App/App.csproj"}}"#,
     )
     .unwrap();
@@ -3585,14 +3603,14 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
     fs::write(root.join("src/App/App.csproj"), "<Project />\n").unwrap();
     fs::write(root.join("src/App/AppDbContext.cs"), "class AppDbContext : DbContext {}\n").unwrap();
     fs::write(root.join("tsconfig.json"), "{}\n").unwrap();
-    fs::write(
-        root.join(".github/projections/library.json"),
+    crate::support::write(
+        root.join(".github/projections/library/projection.json"),
         r#"{"id": "library", "title": "Library", "extractor": "efcore-schema", "renderer": "database", "inputs": {"project": "src/Lib/Lib.csproj"}}"#,
     )
     .unwrap();
     // A TypeScript definition with its own entrypoints is another program than the root tsconfig.json's.
-    fs::write(
-        root.join(".github/projections/cli-api.json"),
+    crate::support::write(
+        root.join(".github/projections/cli-api/projection.json"),
         r#"{"id": "cli-api", "title": "CLI API", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"entrypoints": ["src/cli.ts"]}}"#,
     )
     .unwrap();
@@ -3604,8 +3622,8 @@ fn adopting_writes_definitions_and_bookmarks_and_ci_is_left_to_the_person() {
         );
     }
     // The root program, named as a list of configurations, is the one the template reads.
-    fs::write(
-        root.join(".github/projections/root-api.json"),
+    crate::support::write(
+        root.join(".github/projections/root-api/projection.json"),
         r#"{"id": "root-api", "title": "Root API", "extractor": "typescript-public-api", "renderer": "api", "inputs": {"tsconfigs": ["tsconfig.json"]}}"#,
     )
     .unwrap();
@@ -3640,8 +3658,8 @@ fn a_nested_project_keeps_its_own_definitions() {
     let repo = repository(None);
     let root = repo.path();
     fs::create_dir_all(root.join(".projections")).unwrap();
-    fs::write(
-        root.join(".projections/whole.json"),
+    crate::support::write(
+        root.join(".projections/whole/projection.json"),
         r#"{"id":"whole","extractor":"repository-map","renderer":"file-packing"}"#,
     )
     .unwrap();
@@ -3650,8 +3668,8 @@ fn a_nested_project_keeps_its_own_definitions() {
     fs::create_dir_all(app.join("src")).unwrap();
     fs::write(app.join("src/index.ts"), "export {}\n").unwrap();
     // Its paths are relative to the project, as if it were the repository's root.
-    fs::write(
-        app.join(".github/projections/app.json"),
+    crate::support::write(
+        app.join(".github/projections/app/projection.json"),
         r#"{"id":"app","extractor":"repository-map","renderer":"file-packing","inputs":{"include":["src/**"]}}"#,
     )
     .unwrap();
@@ -3694,8 +3712,8 @@ fn a_root_outside_the_working_directory_s_repository_is_its_own_repository() {
     git(&clone, &["config", "user.name", "Authoring fixture"]);
     git(&clone, &["config", "user.email", "authoring@example.invalid"]);
     fs::create_dir_all(clone.join(".projections")).unwrap();
-    fs::write(
-        clone.join(".projections/map.json"),
+    crate::support::write(
+        clone.join(".projections/map/projection.json"),
         r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
     )
     .unwrap();
@@ -3759,7 +3777,11 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', rel
         if let Some(scope) = scope {
             definition["execution"] = json!({"scope": scope});
         }
-        fs::write(app.join(format!(".github/projections/{id}.json")), definition.to_string()).unwrap();
+        crate::support::write(
+            app.join(format!(".github/projections/{id}/projection.json")),
+            definition.to_string(),
+        )
+        .unwrap();
     };
     probe("probe", None);
     // A nested project reads outside itself only by widening its scope.
@@ -3767,7 +3789,7 @@ process.stdout.write(JSON.stringify({protocolVersion: 0, schema: 'graph/v0', rel
     // A path that leaves the repository is refused, naming the field.
     let escape = json!({"id": "escape", "renderer": "graph",
         "extractor": {"command": ["node", "x.mjs"], "sources": [format!("{}outside", "../".repeat(3))]}});
-    fs::write(app.join(".github/projections/escape.json"), escape.to_string()).unwrap();
+    crate::support::write(app.join(".github/projections/escape/projection.json"), escape.to_string()).unwrap();
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
     let data = |id: &str| -> Value {
@@ -3821,8 +3843,8 @@ fn definitions_in_two_projects_with_the_same_paths_do_not_share_cached_extractio
         fs::create_dir_all(directory.join(".projections")).unwrap();
         fs::create_dir_all(directory.join("src")).unwrap();
         fs::write(directory.join("src").join(file), "export {}\n").unwrap();
-        fs::write(
-            directory.join(".projections/map.json"),
+        crate::support::write(
+            directory.join(".projections/map/projection.json"),
             r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
         )
         .unwrap();
@@ -3861,8 +3883,8 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     let root = repo.path();
     let definitions = root.join(".github/projections");
     fs::create_dir_all(&definitions).unwrap();
-    fs::write(
-        definitions.join("map.json"),
+    crate::support::write(
+        definitions.join("map/projection.json"),
         r#"{"id":"map","extractor":"repository-map","renderer":"file-packing"}"#,
     )
     .unwrap();
@@ -3877,8 +3899,8 @@ fn a_package_manifest_or_lockfile_among_the_definitions_says_to_move_it_into_a_s
     )
     .unwrap();
     // A definition with a stray field gets the field's own diagnostic, not the advice to move it.
-    fs::write(
-        definitions.join("stray.json"),
+    crate::support::write(
+        definitions.join("stray/projection.json"),
         r#"{"id":"stray","extractor":"repository-map","renderer":"file-packing","lockfileVersion":3}"#,
     )
     .unwrap();
@@ -3961,7 +3983,11 @@ fn a_sweep_discounts_bot_updates_and_lockfile_churn_only_in_dependency_projectio
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     for definition in [deps, releases] {
         let id = definition["id"].as_str().unwrap();
-        fs::write(root.join(format!(".github/projections/{id}.json")), format!("{definition:#}\n")).unwrap();
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
+            format!("{definition:#}\n"),
+        )
+        .unwrap();
     }
     git(root, &["add", "-A"]);
     git(root, &["commit", "--quiet", "-m", "Start"]);
@@ -4192,7 +4218,7 @@ fn doctor_reports_the_configuration_an_adopted_definition_still_needs() {
     let file = root.join(".github/projections/terraform-infrastructure/projection.json");
     let mut definition: Value = serde_json::from_slice(&fs::read(&file).unwrap()).unwrap();
     definition["inputs"]["directory"] = json!("infra");
-    fs::write(&file, definition.to_string()).unwrap();
+    crate::support::write(&file, definition.to_string()).unwrap();
     let doctor: Value = serde_json::from_slice(&cli(root, &["doctor", "--json", "-p", "terraform-infrastructure"]).stdout).unwrap();
     assert!(!doctor.to_string().contains(need), "{doctor}");
 }
@@ -4275,8 +4301,8 @@ fn a_sweep_row_that_failed_before_any_change_has_the_failed_signal() {
     let repo = swept_repository();
     let root = repo.path();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
-    fs::write(
-        root.join(".github/projections/broken.json"),
+    crate::support::write(
+        root.join(".github/projections/broken/projection.json"),
         r#"{"id": "broken", "extractor": "repository-map", "renderer": 5}"#,
     )
     .unwrap();
@@ -4293,15 +4319,15 @@ fn a_sweep_row_that_failed_before_any_change_has_the_failed_signal() {
     assert!(text.contains("Failed before sweeping any change: broken."), "{text}");
 }
 
-/// Commits a change to the prisma schema in `root`, dated `seconds` since the Unix epoch.
+/// Commits a change to the GraphQL schema in `root`, dated `seconds` since the Unix epoch.
 fn commit_at(root: &Path, seconds: u64, model: &str) {
-    let schema = root.join("prisma/schema.prisma");
+    let schema = root.join("schema/schema.graphql");
     let mut text = if schema.exists() {
         fs::read_to_string(&schema).unwrap()
     } else {
         String::new()
     };
-    text.push_str(&format!("model {model} {{\n  id Int @id\n}}\n"));
+    text.push_str(&format!("type {model} {{\n  id: ID!\n}}\n"));
     fs::create_dir_all(schema.parent().unwrap()).unwrap();
     fs::write(&schema, text).unwrap();
     git(root, &["add", "-A"]);
@@ -4361,7 +4387,7 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         "--last",
         "3",
         "-p",
-        "prisma-schema",
+        "graphql-schema",
     ])))
     .unwrap();
     // The window says where it starts, as resolved.
@@ -4379,11 +4405,11 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
                 .as_secs(),
         ),
     ));
-    let reused = "Reused the latest `explore --sweep` results for prisma-schema on all 3 changes, extracting nothing again";
+    let reused = "Reused the latest `explore --sweep` results for graphql-schema on all 3 changes, extracting nothing again";
     // Twice: a dry run changes nothing a later adopt reuses. The sweep's own --since, however it is written, means
     // the same changes: resolved again, the window would hold 5 changes and spread 3 differently.
     for since in [None, None, Some("30d"), Some("30 days")] {
-        let mut args = vec!["adopt", "prisma-schema", "--dry-run", "--json"];
+        let mut args = vec!["adopt", "graphql-schema", "--dry-run", "--json"];
         args.extend(since.map(|since| ["--since", since]).into_iter().flatten());
         let output = run(&args);
         let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
@@ -4399,13 +4425,15 @@ fn adopt_after_a_window_sweep_reuses_its_very_changes_though_the_window_moved_on
         assert!(!stderr.contains("Swept "), "{since:?}: {stderr}");
     }
     // Another window is resolved now: its 5 changes, the 3 the sweep didn't cover swept.
-    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "29d"]))).unwrap();
+    let adopted: Value =
+        serde_json::from_str(&succeed(run(&["adopt", "graphql-schema", "--dry-run", "--json", "--since", "29d"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("Bookmarks are from 5 changes since 20"), "{notes}");
     assert!(notes.contains("on 2 of 5 changes, and swept the other 3"), "{notes}");
     // So is the sweep's own once HEAD has moved.
     commit_at(root, now, "G");
-    let adopted: Value = serde_json::from_str(&succeed(run(&["adopt", "prisma-schema", "--dry-run", "--json", "--since", "30d"]))).unwrap();
+    let adopted: Value =
+        serde_json::from_str(&succeed(run(&["adopt", "graphql-schema", "--dry-run", "--json", "--since", "30d"]))).unwrap();
     let notes = adopted["notes"].to_string();
     assert!(notes.contains("Bookmarks are from 6 changes since 20"), "{notes}");
 }
@@ -4778,13 +4806,13 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
         "-p",
         "github-actions-jobs-c",
     ];
-    let sweep = |format: Option<&str>| {
+    let sweep = |extra: &[&str]| {
         let mut args = vec!["explore", "--sweep", "--since", "1d", "--last", "2"];
-        args.extend(format);
+        args.extend(extra);
         args.extend(ids);
         run(&args)
     };
-    let swept: Value = serde_json::from_str(&succeed(sweep(Some("--json")))).unwrap();
+    let swept: Value = serde_json::from_str(&succeed(sweep(&["--json"]))).unwrap();
     assert_eq!(swept["window"], 6, "{swept}");
     let row = |id: &str| {
         swept["projections"]
@@ -4848,7 +4876,7 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
     );
 
     // In text, each says what it sampled.
-    let text = succeed(sweep(None));
+    let text = succeed(sweep(&[]));
     assert!(
         text.contains("  github-actions-jobs-a: changed in 2 of 2 (sampled 2 of 3 touching, 1 outside its relevance hints)"),
         "{text}"
@@ -4862,8 +4890,10 @@ fn each_candidate_sweeps_a_sample_of_the_changes_that_touch_its_files() {
         "{text}"
     );
 
-    // Streamed, `c` is finished first, after its one change, and every projection line carries its sample.
-    let streamed = succeed(sweep(Some("--json-lines")));
+    // Streamed, `c` is finished first, after its one change, and every projection line carries its sample. One worker
+    // extracts the revisions in order, newest first; with more, one still on #6's revisions when the others are done can
+    // finish `a` or `b` before `c`, since it finishes the projections on a revision in turn.
+    let streamed = succeed(sweep(&["--json-lines", "--concurrency", "1"]));
     let lines: Vec<Value> = streamed.lines().map(|line| serde_json::from_str(line).unwrap()).collect();
     assert_eq!(lines[0]["window"], 6);
     let first = lines.iter().find(|line| line["type"] == "projection").unwrap();
@@ -4976,8 +5006,8 @@ fn a_scoped_projection_stops_on_timeouts_among_its_own_revisions() {
         if let Some(scope) = scope {
             definition["execution"]["scope"] = scope;
         }
-        fs::write(
-            root.join(format!(".github/projections/{id}.json")),
+        crate::support::write(
+            root.join(format!(".github/projections/{id}/projection.json")),
             serde_json::to_vec(&definition).unwrap(),
         )
         .unwrap();
@@ -5228,7 +5258,7 @@ fn adopt_skips_the_rest_of_a_candidate_that_fails_the_same_way_three_times_runni
         .to_owned();
 
     for _ in 0..2 {
-        let adopted = fail_printing(cli(root, &["adopt", &id, "--dry-run"]));
+        let adopted = fail_printing(cli(root, &["adopt", &id, "--dry-run", "--trust"]));
         assert!(
             adopted.contains(&format!(
                 "{id} failed the same way on 3 consecutive revisions, so the sweep skipped its other "
@@ -5278,7 +5308,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{api}"
     );
 
-    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json"]))).unwrap();
+    let swept: Value = serde_json::from_str(&succeed(cli(root, &["explore", "--sweep", "--json", "--trust"]))).unwrap();
     let row = swept["projections"]
         .as_array()
         .unwrap()
@@ -5296,7 +5326,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
 
     // Adopting it tries it, as -p does; every extraction fails, so it isn't adopted, and adopt says whose extractions
     // those were (its own: the sweep made none) and what explore reported it needs.
-    let adopted = fail_printing(cli(root, &["adopt", id, "--dry-run"]));
+    let adopted = fail_printing(cli(root, &["adopt", id, "--dry-run", "--trust"]));
     assert!(
         !adopted.contains("swept again")
             && adopted.contains(&format!("{id} isn't adopted: every extraction of it adopt just made failed"))
@@ -5305,7 +5335,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
         "{adopted}"
     );
     // Adopting again without bookmarks sweeps nothing: it says those extractions were when it was last swept.
-    let again = fail_printing(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0"]));
+    let again = fail_printing(cli(root, &["adopt", id, "--dry-run", "--bookmarks", "0", "--trust"]));
     assert!(
         again.contains(&format!("{id} isn't adopted: every extraction of it failed when it was last swept"))
             && again.contains("explore reported it needs"),
@@ -5313,7 +5343,7 @@ fn a_sweep_blocks_a_candidate_whose_need_is_unmet_without_extracting_it() {
     );
 
     // Its extraction fails without TypeScript, so the sweep reports it as one that failed.
-    let named = cli(root, &["explore", "--sweep", "--json", "-p", id]);
+    let named = cli(root, &["explore", "--sweep", "--json", "-p", id, "--trust"]);
     let named: Value = serde_json::from_slice(&named.stdout).unwrap();
     assert!(
         named["cells"].as_array().unwrap().iter().any(|cell| cell["projection"] == id),
@@ -5508,7 +5538,7 @@ fn adopt_skips_a_candidate_with_an_unmet_need_and_adopts_the_others() {
 fn adopt_skips_a_candidate_whose_every_extraction_failed_and_exits_with_status_1() {
     let (repo, _, api) = repository_with_unadoptable_candidates();
     let root = repo.path();
-    let text = fail_printing(cli(root, &["adopt", "prisma-schema", &api, "--dry-run"]));
+    let text = fail_printing(cli(root, &["adopt", "prisma-schema", &api, "--dry-run", "--trust"]));
     assert!(
         text.contains("Would create .github/projections/prisma-schema/projection.json"),
         "{text}"
@@ -5531,7 +5561,7 @@ fn adopt_skips_a_candidate_whose_every_extraction_failed_and_exits_with_status_1
 fn adopts_json_reports_what_it_adopted_and_what_it_left_out() {
     let (repo, sql, api) = repository_with_unadoptable_candidates();
     let root = repo.path();
-    let output = cli(root, &["adopt", &sql, "prisma-schema", &api, "--json"]);
+    let output = cli(root, &["adopt", &sql, "prisma-schema", &api, "--json", "--trust"]);
     let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
     assert_eq!(output.status.code(), Some(1), "{stderr}");
     let adopted: Value = serde_json::from_slice(&output.stdout).unwrap_or_else(|_| panic!("{stderr}"));
@@ -5726,8 +5756,8 @@ fn doctor_reports_a_trusted_commands_program_in_the_repository_without_running_i
     }
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     fs::write(root.join("extract.mjs"), "").unwrap();
-    fs::write(
-        root.join(".github/projections/tooled.json"),
+    crate::support::write(
+        root.join(".github/projections/tooled/projection.json"),
         serde_json::to_vec(&json!({"id": "tooled", "renderer": "graph", "extractor": {"command": ["tool", "extract.mjs"]}})).unwrap(),
     )
     .unwrap();
@@ -5766,8 +5796,8 @@ fn doctor_checks_a_trusted_built_ins_program_as_its_run_finds_it_without_running
     fs::set_permissions(bin.join("report-tool"), fs::Permissions::from_mode(0o755)).unwrap();
     fs::create_dir_all(root.join(".github/projections")).unwrap();
     let commands = json!([{"id": "a", "label": "A", "command": ["report-tool"]}]);
-    fs::write(
-        root.join(".github/projections/reported.json"),
+    crate::support::write(
+        root.join(".github/projections/reported/projection.json"),
         serde_json::to_vec(
             &json!({"id": "reported", "renderer": "graph", "extractor": "command-output", "inputs": {"commands": commands}}),
         )

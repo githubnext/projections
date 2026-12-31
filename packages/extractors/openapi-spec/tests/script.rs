@@ -62,6 +62,7 @@ fn failure(result: anyhow::Result<Value>) -> Failed {
     Failed {
         summary: failed.summary.clone(),
         first: failed.first.clone(),
+        words: failed.words.clone(),
     }
 }
 

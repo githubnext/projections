@@ -12,5 +12,11 @@ definitions into [`packages/schemas/schemas/cli/cache-prune/v0.json`](../../../p
 | `format` | `"projections.cache-prune"` | Yes |  |
 | `version` | `0` | Yes |  |
 | `caches` | array of object | Yes | Each cache Projections keeps for extractors, trimmed least recently used entries first to three quarters of its budget when over it. |
+| `swiftBuilds` | object |  | The Swift built-ins' build directories (`swift-builds` in the per-user cache), present when they exist: the builds of an older Projections version, or of another build of this version, are removed. |
+| `swiftBuilds.path` | string | Yes |  |
+| `swiftBuilds.before` | integer | Yes | Their size in bytes before pruning. At least 0. At most 9007199254740991. |
+| `swiftBuilds.after` | integer | Yes | Their size in bytes after pruning. At least 0. At most 9007199254740991. |
+| `swiftBuilds.removed` | integer | Yes | At least 0. At most 9007199254740991. |
+| `swiftBuilds.busy` | boolean | Yes | Whether another Projections process was building or running a Swift built-in, so they were left alone. |
 
 No other properties are allowed.

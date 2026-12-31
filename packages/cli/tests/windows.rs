@@ -104,14 +104,14 @@ fn cancellation_terminates_the_whole_process_tree() {
     });
     let error = runner.run_argv(&tree(root.path()), root.path(), None, 60_000, &env).unwrap_err();
     canceller.join().unwrap();
-    assert!(error.to_string().contains("cancelled"), "{error:#}");
+    assert!(error.to_string().contains("canceled"), "{error:#}");
     assert!(!leaked(root.path()));
     assert!(
         runner
             .run_argv(&cmd("exit"), root.path(), None, 1000, &env)
             .unwrap_err()
             .to_string()
-            .contains("cancelled")
+            .contains("canceled")
     );
 }
 
@@ -173,8 +173,8 @@ fn an_abnormally_ended_cli_leaves_no_extractor_process_behind() {
     let root = fixture();
     tree(root.path());
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/tree.json"),
+    crate::support::write(
+        root.path().join(".projections/tree/projection.json"),
         serde_json::to_vec(&json!({"id":"tree","renderer":"graph","extractor":{"command":["cmd.exe","/d","/c","tree.cmd"]},"execution":{"timeoutMs":60000}})).unwrap(),
     )
     .unwrap();

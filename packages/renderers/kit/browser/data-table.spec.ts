@@ -186,10 +186,10 @@ test('a DataTable in a Group, and Tags, centre their labels on their capitals, s
     const words = await probe('statusText')
     const cut = Array.isArray(words) ? words.filter(entry => typeof entry === 'object' && entry !== null && 'outOfView' in entry) : words
     expect(cut, JSON.stringify(mode)).toEqual([])
-    // Each row's status (centred on whole pixels, `pk-pixel-centred`), in the Change column or at the end of its heading,
+    // Each row's status (centred on whole pixels, `pk-pixel-centered`), in the Change column or at the end of its heading,
     // is a whole number of pixels from its holder's top, at most a pixel above its centre: the gap below it is as large,
     // and less than two pixels larger.
-    const statuses = await target.locator(':is(.pk-change-status, .pk-table-glyph).pk-pixel-centred').evaluateAll(each =>
+    const statuses = await target.locator(':is(.pk-change-status, .pk-table-glyph).pk-pixel-centered').evaluateAll(each =>
       each.map(status => {
         const [box, cell] = [status.getBoundingClientRect(), (status.parentElement ?? status).getBoundingClientRect()]
         return {above: box.top - cell.top, below: cell.bottom - box.bottom}

@@ -9,12 +9,12 @@ you can pass `--definition-directory .projections` to use the alternative
 location. Discovery reads each folder's `projection.json` from **both**
 directories, sorts them by ID, and rejects a `projection.json` whose `id` isn't
 its folder's name, duplicate IDs (even if the files are identical), symlinked
-definitions or parent directories, and unknown configuration fields. For one
-release it also reads `.json` files directly in either directory, the deprecated
-flat layout, with a warning that names `projections migrate`; an ID defined in
-both layouts is a duplicate. Deeper directories are never searched for
-definitions. Projection IDs and renderer names must be filename-safe, while
-entity IDs can be any valid Unicode string allowed by the engine.
+definitions or parent directories, and unknown configuration fields. A `.json`
+file directly in either directory, other than `environment.json`, is in the flat
+layout, which is no longer read: it is an invalid definition that names
+`projections migrate`. Deeper directories are never searched for definitions.
+Projection IDs and renderer names must be filename-safe, while entity IDs can be
+any valid Unicode string allowed by the engine.
 
 When a repository has no definitions of its own, Projections falls back to the
 built-in default `workspace-dependencies` with a root `package.json`; otherwise

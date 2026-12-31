@@ -12,19 +12,6 @@
 #
 # Fields a published v0 schema marks deprecated are also in packages/schemas/removed-in-v1.json (decision 0093).
 deprecations:
-  - id: flat-definition-layout
-    kind: layout
-    what: The flat definition layout, `.github/projections/<id>.json` with `<id>.rules.yaml`, `<id>.rules.test.yaml` and `<id>.comparator.yaml` beside it.
-    replacement: A folder per projection, `.github/projections/<id>/projection.json` (`projections migrate` moves a flat definition into one).
-    deprecated: 0.5.0
-    remove: 0.16.0
-    issue: 1563
-    note: Decide whether `projections migrate` stays after the reader goes, and make a flat file left behind an invalid definition that names it rather than ignoring it.
-    locations:
-      - {path: packages/cli/src/layout.rs, contains: Layout::Flat}
-      - {path: packages/cli/src/runtime/definitions.rs, contains: deprecated flat}
-      - {path: docs/contracts/definitions.md, contains: flat layout}
-
   - id: ci-flag
     kind: flag
     what: The `--ci` flag and the user configuration's `"ci"` key.
@@ -102,6 +89,49 @@ deprecations:
       - packages/extractors/prisma-schema
       - .built-ins/extractors/prisma-schema.yaml
 
+  - id: renderer-uk-names
+    kind: api
+    what: >-
+      The renderer kit's and SDK's UK-spelled names: `NeighbourGroup`, `isNeighbourGroup`, `neighbourGroupMinimum`,
+      `neighbourGroupPrefix`, `MassFoldOptions.byNeighbours` (and `useMassFolds`' option), `LabelledEdge`,
+      `LabelledItem`, `gapCentre`, `align: 'centre'` in `contentStart` and `focusStart`, the `centre` field of
+      `PlacedEdgeLabel`, `RolledGlyph` and `changeArrowGlyph`, `StageZoomOptions.opening.centred` and the
+      `pk-pixel-centred` class.
+    replacement: >-
+      The US-spelled names: `NeighborGroup`, `isNeighborGroup`, `neighborGroupMinimum`, `neighborGroupPrefix`,
+      `byNeighbors`, `LabeledEdge`, `LabeledItem`, `gapCenter`, `align: 'center'`, `center`, `opening.centered` and
+      `pk-pixel-centered`.
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet.
+    locations:
+      - {path: packages/renderers/kit/src/scope-neighborhood.ts, contains: neighbourGroupMinimum}
+      - {path: packages/renderers/kit/src/scope-neighborhood.ts, contains: isNeighbourGroup}
+      - {path: packages/renderers/kit/src/index.ts, contains: NeighbourGroup}
+      - {path: packages/renderers/kit/src/mass-fold/model.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/react/mass-folds.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/mass-fold.ts, contains: byNeighbours}
+      - {path: packages/renderers/kit/src/graph-canvas/edge-labels.ts, contains: LabelledEdge}
+      - {path: packages/renderers/sdk/src/presentation/label-runs.ts, contains: LabelledItem}
+      - {path: packages/renderers/kit/src/edge-arrows/gaps.ts, contains: gapCentre}
+      - {path: packages/renderers/kit/src/content-start.ts, contains: "'centre'"}
+      - {path: packages/renderers/kit/src/graph-canvas/edge-label-placement.ts, contains: 'centre:'}
+      - {path: packages/renderers/kit/src/version-roll.ts, contains: withEarlierCentre}
+      - {path: packages/renderers/kit/src/change-arrow.ts, contains: 'centre:'}
+      - {path: packages/renderers/kit/src/zoom.ts, contains: centred}
+      - {path: packages/renderers/kit/styles/status.css, contains: pk-pixel-centred}
+      - {path: packages/renderers/kit/styles/diff.css, contains: pk-pixel-centred}
+
+  - id: changelog-behaviour-changes-key
+    kind: setting
+    what: "A changelog fragment's `section: behaviour-changes`, the behavior changes section's key under its earlier spelling."
+    replacement: '`section: behavior-changes`.'
+    deprecated: 0.16.0
+    remove: 0.17.0
+    note: No tracking issue yet. `tools changelog` reads it silently until then, so open pull requests' fragments keep passing; removing it makes the old key a problem that names the new one.
+    locations:
+      - {path: tools/cli/src/lib/changelog.ts, contains: earlierKeys}
+
   - id: runner-cancelled-status
     kind: value
     what: "`cancelled`, a canceled job's, sweep's or prepare run's `status` from a CLI before 0.16, which the runner schema, the VS Code extension and the Inspector still read."
@@ -137,13 +167,3 @@ deprecations:
     note: No tracking issue yet.
     locations:
       - {path: packages/comparators/runtime/js/src/abi.ts, contains: "'cancelled'"}
-
-  - id: changelog-behaviour-changes-key
-    kind: setting
-    what: "A changelog fragment's `section: behaviour-changes`, the behavior changes section's key under its earlier spelling."
-    replacement: '`section: behavior-changes`.'
-    deprecated: 0.16.0
-    remove: 0.17.0
-    note: No tracking issue yet. `tools changelog` reads it silently until then, so open pull requests' fragments keep passing; removing it makes the old key a problem that names the new one.
-    locations:
-      - {path: tools/cli/src/lib/changelog.ts, contains: earlierKeys}

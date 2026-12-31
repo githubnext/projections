@@ -234,6 +234,7 @@ fn definition_file(root: &std::path::Path, projection: &str) -> Option<String> {
     crate::project::directories().into_iter().find_map(|directory| {
         crate::layout::definition_files_on_disk(root, &directory)
             .into_iter()
+            .filter(|(_, layout)| *layout == crate::layout::Layout::Folder)
             .find_map(|(path, _)| {
                 let value: Value = serde_json::from_slice(&std::fs::read(&path).ok()?).ok()?;
                 let relative = path.strip_prefix(root).ok()?.to_string_lossy().replace('\\', "/");

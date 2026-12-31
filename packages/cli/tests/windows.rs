@@ -173,8 +173,8 @@ fn an_abnormally_ended_cli_leaves_no_extractor_process_behind() {
     let root = fixture();
     tree(root.path());
     fs::create_dir_all(root.path().join(".projections")).unwrap();
-    fs::write(
-        root.path().join(".projections/tree.json"),
+    crate::support::write(
+        root.path().join(".projections/tree/projection.json"),
         serde_json::to_vec(&json!({"id":"tree","renderer":"graph","extractor":{"command":["cmd.exe","/d","/c","tree.cmd"]},"execution":{"timeoutMs":60000}})).unwrap(),
     )
     .unwrap();

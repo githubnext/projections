@@ -19,6 +19,11 @@ final class SummaryText {
         return bounded(wellFormed(text));
     }
 
+    /** Whether {@code text} is a summary its bound keeps whole. */
+    static boolean fits(String text) {
+        return text.codePointCount(0, text.length()) <= Limits.MAX_SUMMARY_CHARS;
+    }
+
     /** What {@code error}'s message says of its own: without its cause's message, or a failed tool's whole one. */
     static String own(Throwable error, String toolMessage) {
         return without(ownWords(messageOf(error).strip(), error.getCause()), toolMessage);

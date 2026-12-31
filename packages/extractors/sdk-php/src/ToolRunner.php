@@ -88,8 +88,7 @@ final class ToolRunner
             throw new ToolFailedException($tool, $status['exitcode'], null, Text::wellFormed($stdout), $stderr, $purpose);
         }
         if (preg_match('//u', $stdout) !== 1) {
-            $words = 'Extractor tool stdout is not UTF-8';
-            throw new ToolException($words, $tool, $words, $purpose);
+            throw new ToolException(FailureWords::NOT_UTF8, $tool, FailureWords::NOT_UTF8, $purpose);
         }
 
         return new ToolOutput($stdout, $stderr);

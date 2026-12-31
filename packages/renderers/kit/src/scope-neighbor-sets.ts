@@ -14,7 +14,7 @@ export interface GroupedLine {
  * is drawn or counted once; and the rest by direction and kind (`sets`), keyed by the anchor, direction and kind as a
  * JSON array, a group's ID after its prefix.
  */
-export function neighbourSets<L extends GroupedLine>(
+export function neighborSets<L extends GroupedLine>(
   anchor: string,
   lines: readonly L[],
   apart: (line: L) => boolean,

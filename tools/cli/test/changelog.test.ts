@@ -715,6 +715,32 @@ test('a release branch merged back keeps fragments merged after its cut, but not
   )
 })
 
+test('main merged into a release branch keeps the fragments merged after the cut, checked from the release side', async t => {
+  const {root, git} = releaseRepository('0.3.1', {'7.md': fragment('fixes', '- **Fix** (#7).')})
+  t.after(() => rmSync(root, {recursive: true, force: true}))
+  const main = git('branch', '--show-current')
+  git('switch', '--quiet', '--create', 'release/0.3.2')
+  setVersion(root, '0.3.2')
+  releaseFragments(root, '0.3.2', byTeam)
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Release 0.3.2')
+  git('switch', '--quiet', main)
+  writeFileSync(join(root, 'changelog.d/8.md'), fragment('fixes', '- **After the cut** (#8).'))
+  git('add', '-A')
+  git('commit', '--quiet', '-m', 'Merged after the cut')
+  git('switch', '--quiet', 'release/0.3.2')
+  // The release branch is the first parent here, and main the second.
+  git('merge', '--quiet', '--no-edit', main)
+  const since = git('rev-parse', 'HEAD^2')
+  assert.equal((await releaseGate(root, since))?.status, 'pass')
+  writeFileSync(join(root, 'changelog.d/7.md'), fragment('fixes', '- **Fix, back again** (#7).'))
+  const report = await checkReport(root, {only: ['release-fragments'], since})
+  assert.deepEqual(
+    (report.failures[0]?.problems ?? []).map(problem => problem.file),
+    ['changelog.d/7.md'],
+  )
+})
+
 test("a merge of main into the release branch can't bring back a fragment its version commit folded", async t => {
   const {root, git} = releaseRepository('0.3.1', {
     '6.md': fragment('fixes', '- **Six** (#6).'),

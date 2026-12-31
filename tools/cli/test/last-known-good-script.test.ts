@@ -6,6 +6,9 @@ import {join} from 'node:path'
 import test from 'node:test'
 import {fileURLToPath} from 'node:url'
 
+// The fake gh is an extensionless Node launcher found through a POSIX PATH, which Windows can't run.
+const posixOnly = {skip: process.platform === 'win32' ? 'the fake gh is a POSIX launcher' : false}
+
 const script = fileURLToPath(new URL('../../scripts/last-known-good.mjs', import.meta.url))
 const repo = 'owner/repo'
 const commit = 'c'.repeat(40)
@@ -61,7 +64,7 @@ else { process.stderr.write('unexpected: ' + args.join(' ')); process.exit(1) }
   return {run, writes, cleanup: () => rmSync(directory, {recursive: true, force: true})}
 }
 
-test('the first known good nightly creates the branch at its commit', t => {
+test('the first known good nightly creates the branch at its commit', posixOnly, t => {
   const gh = fakeGh({onMain: 'identical'})
   t.after(gh.cleanup)
   const result = gh.run()
@@ -71,7 +74,7 @@ test('the first known good nightly creates the branch at its commit', t => {
   ])
 })
 
-test('a known good commit ahead of the branch fast-forwards it, with force off', t => {
+test('a known good commit ahead of the branch fast-forwards it, with force off', posixOnly, t => {
   const gh = fakeGh({onMain: 'behind', branch: current, ahead: 'ahead'})
   t.after(gh.cleanup)
   const result = gh.run()
@@ -82,7 +85,7 @@ test('a known good commit ahead of the branch fast-forwards it, with force off',
   ])
 })
 
-test('the branch stays put for a commit off main, behind or beside it, or in a dry run', t => {
+test('the branch stays put for a commit off main, behind or beside it, or in a dry run', posixOnly, t => {
   for (const world of [
     {onMain: 'ahead'},
     {onMain: 'diverged'},

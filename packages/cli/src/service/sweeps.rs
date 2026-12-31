@@ -279,13 +279,13 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
             .ok_or_else(|| HttpError::new(StatusCode::BAD_REQUEST, format!("{name} is required")))
     };
     // The color mode to draw in (`light`, the default, or `dark`): `color-mode`, or `theme`, its former name.
-    let color_mode = match query_value(query, "color-mode")? {
+    let asked = match query_value(query, "color-mode")? {
         Some(mode) => Some(mode),
         None => query_value(query, "theme")?,
     };
-    let theme = match color_mode.as_deref() {
-        None | Some("light") => crate::snapshot::Theme::Light,
-        Some("dark") => crate::snapshot::Theme::Dark,
+    let color_mode = match asked.as_deref() {
+        None | Some("light") => crate::snapshot::ColorMode::Light,
+        Some("dark") => crate::snapshot::ColorMode::Dark,
         Some(_) => {
             return Err(HttpError::new(StatusCode::BAD_REQUEST, "color-mode must be light or dark"));
         }
@@ -302,8 +302,8 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         })
         .ok_or_else(|| HttpError::new(StatusCode::NOT_FOUND, "That change has no comparison in the current sweep"))?;
     // Kept per sweep: a sweep again (after a renderer edit, say) renders its thumbnails again.
-    // Kept per theme too: a host shows thumbnails in its own colour mode.
-    let key = format!("{sweep_id}|{}|{key}", theme.name());
+    // Kept per color mode too: a host shows thumbnails in its own colour mode.
+    let key = format!("{sweep_id}|{}|{key}", color_mode.name());
     let png = |bytes: Arc<Vec<u8>>| {
         let mut response = Body::from(bytes.as_ref().clone()).into_response();
         response.headers_mut().insert("content-type", "image/png".parse().unwrap());
@@ -344,9 +344,9 @@ pub(super) async fn sweep_thumbnail(state: &Arc<ServiceState>, query: Option<&st
         mode,
         progress: None,
         focus: crate::snapshot::Focus::default(),
-        theme,
+        color_mode,
         // Thumbnails keep the Inspector's own look.
-        look: crate::snapshot::Look::Projections,
+        page_theme: None,
         fitted: true,
         frame: crate::snapshot::Frame::Page,
         matte: None,

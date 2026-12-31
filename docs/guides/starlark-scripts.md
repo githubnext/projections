@@ -1,18 +1,17 @@
 # Customize a built-in with a Starlark script
 
 > **Experimental.** Starlark scripts are an experiment
-> ([decision 0100](../../.decisions/0100-how-a-built-in-is-customized.md)),
-> offered by `openapi-spec`, `kubernetes-resources`, `sql-schema`,
-> `graphql-schema` and `terraform-modules`. What a script can call may change in
-> any release; the changelog says when it does.
+> ([decision 0117](../../.decisions/0117-conventions-are-code.md)), offered by
+> `openapi-spec`, `kubernetes-resources`, `sql-schema`, `graphql-schema`,
+> `terraform-modules` and `github-actions-jobs`. What a script can call may
+> change in any release; the changelog says when it does.
 
 Some built-in extractors read formats that belong to no programming language:
-OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL and Terraform
-configuration, and later others such as Dockerfiles. They're bundled with the
-CLI, in Rust. Until now, a team that wanted its own conventions on top of one
-(leave out internal operations, name the team that owns each one) had to write a
-custom extractor in Rust: a toolchain and a build for a few lines of house
-rules.
+OpenAPI documents, Kubernetes manifests, SQL DDL, GraphQL SDL, Terraform
+configuration and GitHub Actions workflows. They're bundled with the CLI, in
+Rust. Until now, a team that wanted its own conventions on top of one (leave out
+internal operations, name the team that owns each one) had to write a custom
+extractor in Rust: a toolchain and a build for a few lines of house rules.
 
 A **Starlark script** does the same in a few lines the CLI runs itself.
 [Starlark](https://github.com/bazelbuild/starlark/blob/master/spec.md) is the
@@ -68,6 +67,14 @@ it shouldn't be considered secure against malicious code, and its memory
 management uses `unsafe` Rust. Running scripts in a sandbox the operating system
 enforces is what would let them run without `--trust`
 ([0053](../../.decisions/0053-a-definition-names-its-script-and-built-in.md)).
+
+Otherwise the CLI treats a scripted definition as its built-in:
+`projections doctor` checks the programs the built-in runs with the definition's
+inputs, and the network it reaches with them is declared and gated (`--offline`,
+`--remote`) as the built-in's is. One difference: the files the built-in's
+inputs name don't limit what a script's stages read, so only the definition's
+own `execution.scope` scopes it, and `projections doctor` doesn't check the
+version of a lockfile the inputs name, since the script may read another.
 
 ## What a script has
 
@@ -308,6 +315,7 @@ checks that it gives exactly the extraction the library's Rust stage does.
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `entities(kind = None, type = None)` | The modules and declarations, each an `architecture/v0` entity, its arguments as written in `data["values"]`, secrets already replaced. `kind` is `module` (a module's directory or a module call), `resource`, `data-source`, `variable`, `output` or `local`; `type` a resource's or data source's type, such as `aws_s3_bucket`. |
 | `entity(id)`                         | One module or declaration, or `None`.                                                                                                                                                                                                                                                                                               |
+| `relationships(kind = None)`         | The relationships drawn, each a dict (`id`, `kind`, `from`, `to`, …). With `kind`, only those of it, such as `contains`.                                                                                                                                                                                                            |
 | `remove(id)`                         | Removes a module or declaration, what a module's directory contains, and every relationship to them.                                                                                                                                                                                                                                |
 | `value(id, name, value)`             | Sets one of an entity's values (`data[name]`): a string, number, bool or `None`. A value the graph stage draws from the files, such as `type` or `values`, isn't a script's to set.                                                                                                                                                 |
 | `add(entity, evidence_from = [])`    | Adds an entity: a dict with at least `id`, `kind` and `label`, as for OpenAPI.                                                                                                                                                                                                                                                      |
@@ -327,6 +335,55 @@ def pipeline(options, inputs):
 `terraform-modules`'
 [`tests/script.rs`](../../packages/extractors/terraform-modules/tests/script.rs)
 checks that it gives exactly the extraction the README's Rust stage does.
+
+## GitHub Actions workflows
+
+`github-actions-jobs` offers the same, as `@projections/github-actions`:
+`"extractor": {"builtin": "github-actions-jobs", "script": "<path>.star"}`. Its
+`options` are `workflowPath`, as the built-in read it.
+
+- **`load("@projections/github-actions", "actions")`** gives
+  `actions.defaults(options)`; the stage names `actions.WORKFLOW`,
+  `actions.JOBS` and `actions.GRAPH` (`"github-actions-jobs/jobs"` and so on); a
+  factory for each (`actions.workflow(path)`, `actions.jobs()`,
+  `actions.graph()`); and `actions.VERSION`.
+- **The context** reads the jobs the jobs stage read and changes them before the
+  graph stage draws them, so a team's stage goes between `actions.JOBS` and
+  `actions.GRAPH`. Before the jobs stage the context fails; after the graph
+  stage it reads, and changing a job fails.
+
+| Method                     | What it does                                                                                                                                                                                                                                                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `workflow()`               | The workflow: its `path`, `name` (or `None`) and `events`, what starts it, each `{"event": ..., "filters": ...}`.                                                                                                                                                          |
+| `jobs()`                   | The jobs, in the order of their IDs, each a dict: `id` (its key under `jobs`), `label`, `needs`, `declaration` (as the workflow writes it, but the values of every `env`, `credentials` and `secrets` mapping read `(sensitive value)`) and `data` (what it's drawn with). |
+| `job(id)`                  | One job, or `None`.                                                                                                                                                                                                                                                        |
+| `label(id, label)`         | Sets a job's label, as text its author wrote.                                                                                                                                                                                                                              |
+| `value(id, name, value)`   | Sets one of a job's values (`data[name]`): a string, number, bool or `None`. What the workflow declares about the job, such as its `runsOn`, isn't a script's to change.                                                                                                   |
+| `remove(id)`               | Leaves out a job no other job needs.                                                                                                                                                                                                                                       |
+| `warn(message, at = None)` | Reports a warning, at the workflow file when `at` names a job, else at the script's line.                                                                                                                                                                                  |
+
+The `github-actions` library's convention: a job that calls a shared deploy
+workflow records the environment it passes, and says what it does in its label:
+
+```python
+load("@projections/github-actions", "actions")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return actions.defaults(options).after(actions.JOBS, stage("acme/deploys", deploys))
+
+def deploys(context):
+    for job in context.jobs():
+        uses = job["declaration"].get("uses", "")
+        environment = job["declaration"].get("with", {}).get("environment")
+        if uses.startswith("shop/platform/.github/workflows/deploy.yml@") and environment:
+            context.label(job["id"], "Deploy to " + environment)
+            context.value(job["id"], "environment", environment)
+```
+
+`github-actions-jobs`'
+[`tests/script.rs`](../../packages/extractors/github-actions-jobs/tests/script.rs)
+checks that it gives exactly the extraction the same stage in Rust does.
 
 ## What a script can't do
 

@@ -81,6 +81,37 @@ plan. Remove both the flag and the entry once the fix lands.
   and its `starlark_map` and `starlark_syntax` depend on them directly;
   `derivative` and `paste` are proc macros that run only at build time. **Exit
   plan:** a `starlark` release that replaces them.
+- [GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr) flags
+  `minimatch` 11.0.0 to 11.0.24: compiling certain patterns takes superlinear
+  CPU time. The fix is 11.0.25, and the newest `minimatch` the npm feed in
+  `.npmrc` offers is 11.0.22. The locked 11.0.22 is a development dependency
+  only, through `glob`, `eslint`, `@eslint/config-array`,
+  `@typescript-eslint/typescript-estree`, `eslint-plugin-import-x` and
+  `eslint-plugin-jsx-a11y`. It compiles the repository's own lint and build
+  patterns, and nothing shipped depends on it. **Exit plan:** once the feed
+  offers 11.0.25 or later, update `minimatch` in the lockfile (and the overrides
+  above), then remove this entry and its `--allow`. Don't install from outside
+  the feed for this.
+- [GHSA-69rp-mmxg-f33g](https://github.com/advisories/GHSA-69rp-mmxg-f33g) flags
+  `minimatch` 11.0.0 to 11.0.22 and `@isaacs/nonrecursive-glob-match` 1.0.1 to
+  1.1.10: with fixed patterns, minimatch's DFA cache can retain more memory than
+  intended. The fixes are `minimatch` 11.0.23 and
+  `@isaacs/nonrecursive-glob-match` 1.1.11, and the newest versions the npm feed
+  offers are 11.0.22 and 1.1.10, which are locked. Both are development
+  dependencies only, reached through the same packages as GHSA-p9q2-3w37-w9wr
+  above, and match the repository's own lint and build patterns; nothing shipped
+  depends on them. **Exit plan:** once the feed offers the fixes, update both in
+  the lockfile, then remove this entry and its `--allow`. Don't install from
+  outside the feed for this.
+- [GHSA-w4g8-mp59-hhc3](https://github.com/advisories/GHSA-w4g8-mp59-hhc3) flags
+  `glob` 9.2.0 to 15.0.13: `ignore` patterns with literal path prefixes can fail
+  to skip ignored children. The fix is 15.0.14, and the newest `glob` the npm
+  feed offers is 15.0.10, which is locked. Its only dependant is
+  `@joshwooding/vite-plugin-react-docgen-typescript` (see the override below),
+  which calls `glob` only to collect files for Storybook docgen, and docgen is
+  disabled. **Exit plan:** once the feed offers 15.0.14 or later, update `glob`
+  in the lockfile, then remove this entry and its `--allow`. Don't install from
+  outside the feed for this.
 
 ## Overrides
 
@@ -88,13 +119,15 @@ The root `package.json` `overrides` block pins transitive dependencies to
 patched versions when their direct dependants haven't widened their ranges yet.
 Keep each override scoped to the specific dependant that needs it.
 
-- `@joshwooding/vite-plugin-react-docgen-typescript` is pinned to `glob` 14
-  (covering GHSA-3g3m-2fjr-6pw4, and transitively `minimatch` 11 for
-  GHSA-g3hv-75wg-m249). `@storybook/react-vite` pulls in this plugin, whose
-  latest release (0.7.0) still asks for `glob` 13. Storybook docgen is disabled
+- `@joshwooding/vite-plugin-react-docgen-typescript` is pinned to `glob` 15.0.5
+  or later (covering GHSA-3g3m-2fjr-6pw4, GHSA-hp5p-9wvv-f553,
+  GHSA-c2rc-mfgr-7g6v and GHSA-ph72-6qx5-m2gq, the last fixed only in 15, and
+  transitively `minimatch` 11 for GHSA-g3hv-75wg-m249). `@storybook/react-vite`
+  pulls in this plugin, whose latest release (0.7.0) still asks for `glob` 13.
+  It calls only `globSync`, which `glob` 15 keeps. Storybook docgen is disabled
   (`typescript.reactDocgen` in `tools/storybook/.storybook/main.ts`), and the
-  Storybook build passes with the override. Remove it once the plugin supports
-  `glob` 14.
+  Storybook build passes with the override. Remove it once the plugin supports a
+  patched `glob`.
 - `eslint`, `@eslint/config-array`, and `@typescript-eslint/typescript-estree`
   are pinned to `minimatch` 11 for GHSA-g3hv-75wg-m249.
 

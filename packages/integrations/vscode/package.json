@@ -524,6 +524,13 @@
       },
       {
         "fileMatch": [
+          ".github/projections/*/messages/*.json",
+          ".projections/*/messages/*.json"
+        ],
+        "url": "./dist/schemas/definition-catalog/v0.json"
+      },
+      {
+        "fileMatch": [
           ".github/projections/environment.json",
           ".projections/environment.json"
         ],
@@ -1483,6 +1490,12 @@
             "scenario": {
               "description": "A scenario from the projection's renderer scenarios (scenarios.json) to render instead of revisions; with neither before nor after, default the one the current view shows",
               "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            },
+            "theme": {
+              "description": "The theme to draw in, as projections view --theme takes one: a built-in theme's name (projector, Projections' own; github; claude; chatgpt; t3code) or a theme seed's JSON, {\"light\": {\"background\": …}, \"dark\": {…}}; default projector",
+              "maxLength": 4096,
               "minLength": 1,
               "type": "string"
             },

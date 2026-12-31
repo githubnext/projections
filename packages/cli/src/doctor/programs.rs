@@ -10,7 +10,7 @@ use std::path::Path;
 /// project at `project`, in the checkout at `root`, doesn't have on `PATH`, or under the directory its granted home variable names. `variable`
 /// reads this process's environment.
 pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable: impl Fn(&str) -> Option<String> + Copy) -> Vec<String> {
-    let extractor = definition["extractor"].as_str().unwrap_or_default();
+    let extractor = crate::extractors::builtin(definition).unwrap_or_default();
     let mut seen = std::collections::BTreeSet::new();
     // Found as the extractor's own run finds it: under --trust, which runs repository code anyway, the plain search.
     let trusted = crate::extractors::requires_trust(definition);
@@ -21,6 +21,8 @@ pub(crate) fn missing(root: &Path, project: &Path, definition: &Value, variable:
         .filter(|program| !(program.program == "dotnet" && super::dotnet::checks_its_own_dotnet(extractor)))
         // jpa-schema's `java` is the first outside the checkout, which its Java check finds and reports, where it starts it.
         .filter(|program| !(program.program == "java" && super::java::checks_its_own_java(extractor)))
+        // The Ruby built-ins' `ruby` is the first outside the checkout, at least Ruby 3.3, which the Ruby check finds.
+        .filter(|program| !super::ruby::checks_its_own_ruby(extractor, &program.program))
         .filter_map(|program| {
             unmet(
                 root,

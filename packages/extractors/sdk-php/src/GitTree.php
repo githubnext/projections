@@ -228,7 +228,7 @@ final class GitTree
      */
     private function started(array $arguments, array $descriptors, ?array &$pipes): mixed
     {
-        $command = ['git', '--git-dir', $this->directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...$arguments];
+        $command = [Git::program(), '--git-dir', $this->directory, '--no-pager', '-c', 'core.fsmonitor=false', '-c', 'core.hooksPath=/dev/null', ...$arguments];
         $environment = [
             ...getenv(),
             'GIT_CONFIG_NOSYSTEM' => '1',

@@ -74,6 +74,7 @@ test('every published schema is draft 2020-12 at its URL, compiles strictly and 
     'dag',
     'database',
     'definition',
+    'definition-catalog',
     'environment',
     'extraction',
     'extraction-document',
@@ -521,6 +522,36 @@ test("a definition's kinds present their fields: a phrase of 1 to 64 characters 
   ]) {
     assert.equal(validate('definition', presenting(presented)), valid, JSON.stringify(presented))
   }
+})
+
+test("a definition's catalog words its text by JSON Pointer and its nouns with their forms, and rewords message IDs", () => {
+  const noun = {forms: {one: 'flujo de trabajo', other: 'flujos de trabajo'}, gender: 'masculine'}
+  for (const [catalog, valid] of [
+    [{'/title': 'Flujos de trabajo', '/presentation/noun': noun, '/presentation/kinds/a~1b/fields/version/phrase': 'requiere'}, true],
+    [{'/presentation/noun': {...noun, cases: {accusative: {other: 'Kunden'}}, variants: {definite: {forms: {other: 'flödena'}}}}}, true],
+    [{'legend.entity-kinds': ''}, true],
+    [{'/presentation/noun': {forms: {one: 'flujo'}}}, false],
+    [{'/presentation/noun': {...noun, article: 'el'}}, false],
+    [{'/title': '  '}, false],
+    [{'/presentation/kinds/a~2b/noun': noun}, false],
+    [{'': 'x'}, false],
+    [{['x'.repeat(513)]: 'x'}, false],
+    [{'/title': 'x'.repeat(2001)}, false],
+  ]) {
+    assert.equal(validate('definition-catalog', catalog), valid, JSON.stringify(catalog))
+  }
+  const recorded = catalogs =>
+    validate('extraction-document', {...document, provenance: {...document.provenance, definitionCatalogs: catalogs}})
+  assert.equal(recorded({es: {'/title': 'Servicios'}, 'pt-BR': {'/title': 'Serviços'}}), true)
+  assert.equal(recorded({pt_BR: {'/title': 'Serviços'}}), false)
+  // Extensions and a private use name a locale; a variant said twice doesn't.
+  assert.equal(recorded({'en-u-nu-latn': {'/title': 'Services'}, 'en-x-ops': {'/title': 'Services'}}), true)
+  assert.equal(recorded({'de-DE-1996-u-nu-latn': {'/title': 'Dienste'}}), true)
+  assert.equal(recorded({'en-1996-1996': {'/title': 'Services'}}), false)
+  assert.equal(recorded({'sl-rozaj-biske-rozaj': {'/title': 'Storitve'}}), false)
+  assert.equal(recorded({'en-t-de': {'/title': 'Services'}}), false)
+  // An extension or a private use may repeat a subtag.
+  assert.equal(recorded({'en-x-hello-hello': {'/title': 'Services'}, 'en-a-hello-hello': {'/title': 'Services'}}), true)
 })
 
 test("a definition's graph metrics are structured options, without relaxing scalar controls", () => {

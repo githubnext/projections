@@ -5,6 +5,7 @@ import {join} from 'node:path'
 import test from 'node:test'
 import {normalizePath, parseConsidered, parseFormatCheck, parseProblems, parseStalePages, tail} from '../src/lib/problems.ts'
 import {counts} from '../src/commands/work/test.ts'
+import {crashBacktrace} from '../src/lib/swift-problems.ts'
 import {compareVersions, satisfies} from '../src/lib/versions.ts'
 import {isString, parseJson, present, recordOf, shape} from '../src/lib/guards.ts'
 
@@ -79,6 +80,31 @@ test("Swift's compiler errors, Swift Testing's issues and a fatal error, located
   } finally {
     await rm(repository, {recursive: true, force: true})
   }
+})
+
+test("a crash outside the package's sources keeps what ran before it and the crashed thread's frames", () => {
+  const output = [
+    ...Array.from({length: 12}, (_, index) => `◇ Test test${index}() started.`),
+    '',
+    '*** Program crashed: Bad pointer dereference at 0x0000000000000007 ***',
+    '',
+    'Thread 3 crashed:',
+    '',
+    '0 0x00007f0000000001 swift_release + 12 in libswiftCore.so',
+    '1 [ra] 0x00007f0000000002 closure in Process.run() + 40 in libFoundation.so at /swift/Process.swift:900:7',
+    '',
+    'Registers:',
+    'rax 0x0000000000000007',
+    '✘ Test run with 72 tests failed.',
+  ].join('\n')
+  assert.deepEqual(crashBacktrace(output), [
+    ...Array.from({length: 8}, (_, index) => `◇ Test test${index + 4}() started.`),
+    '*** Program crashed: Bad pointer dereference at 0x0000000000000007 ***',
+    'Thread 3 crashed:',
+    '0 0x00007f0000000001 swift_release + 12 in libswiftCore.so',
+    '1 [ra] 0x00007f0000000002 closure in Process.run() + 40 in libFoundation.so at /swift/Process.swift:900:7',
+  ])
+  assert.equal(crashBacktrace('✘ Test run with 72 tests failed.'), undefined)
 })
 
 test('ESLint stylish output', () => {

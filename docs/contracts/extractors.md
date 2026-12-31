@@ -54,16 +54,18 @@ revision (see [why](../design/local-execution.md)):
 
 Extractors read the examined revision from `repository.root`—or, when using the
 SDK, through the context (`files`, `entry`, `read_source`), which handles every
-mode transparently. **An extractor must behave correctly in place.** In
-`in-place` mode, `root` is the user's live checkout and may contain ignored
-files (installed dependencies, build artifacts, editor files) that are not part
-of the revision. In a workspace or temporary copy, the environment's
-[prepare steps](../runner/environments.md) may also have installed dependencies
-and generated files under `root` before the extractor ran. List the revision's
-files through the SDK or the helpers' `request.files()`, which read
-`repository.files` (below) and handle every mode. Otherwise, read the list that
-`repository.files.file` names; only for a request without one, list them the way
-Git does (`git ls-files --cached --others --exclude-standard`) in `in-place` and
+mode transparently. Read files only through the SDK's reader, which refuses a
+path through a link ([keep an extractor safe](../guides/extractor-safety.md)).
+**An extractor must behave correctly in place.** In `in-place` mode, `root` is
+the user's live checkout and may contain ignored files (installed dependencies,
+build artifacts, editor files) that are not part of the revision. In a workspace
+or temporary copy, the environment's [prepare steps](../runner/environments.md)
+may also have installed dependencies and generated files under `root` before the
+extractor ran. List the revision's files through the SDK or the helpers'
+`request.files()`, which read `repository.files` (below) and handle every mode.
+Otherwise, read the list that `repository.files.file` names; only for a request
+without one, list them the way Git does
+(`git ls-files --cached --others --exclude-standard`) in `in-place` and
 `workspace` mode, and walk `root` in `materialized` mode, whose copy has no
 `.git`. Never write into `root` except to ignored scratch or build directories.
 
@@ -440,7 +442,7 @@ from `packages/schemas/src/sdk.ts`), so edit the contract rather than the table:
 | Write a declaration's written form | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` | `Written` |
 | A written form's text | `writtenText()` | `written_text()` | `written_text` | `WrittenText` | `Written.Text()` | `Written.text()` | `Written.text()` | `Written.text()` | `Written::text()` | `Written.text` |
 | Compose a pipeline of stages | `Pipeline` | `Pipeline` | `pipeline::Pipeline` | `pipeline.Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` | `Pipeline` |
-| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation.compose()` | `Preservation::compose()` | `Testing.compose` |
+| Check an extension preserves the built-in's items | `compose()` | `compose()` | `testing::compose` | `pipeline.Preserve` | `Preservation.Compose()` | `Preservation.compose()` | — no harness, as the per-SDK harnesses are being retired | `Preservation.compose()` | `Preservation::compose()` | — no harness, as the per-SDK harnesses are being retired |
 | Report a warning | `warn()` | `warn()` | `Context::warn` | `Request.Warn` | `Request.Warn()` | `Request.warn()` | `Request.warn()` | `Request.warn()` | `Request::warn()` | `Request#warn` |
 | A located message | `Diagnostic` | — a dict with its fields, or a string for a message alone | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` | `Diagnostic` |
 | The most warnings kept | `MAX_WARNINGS` | `MAX_WARNINGS` | `MAX_WARNINGS` | `MaxWarnings` | `MaxWarnings` | `MAX_WARNINGS` | `maxWarnings` | `Contract.max_warnings()` | `MAX_WARNINGS` | `MAX_WARNINGS` |
@@ -486,7 +488,8 @@ lists both):
 | `paths-and-processes` | — none yet |
 | `generated-values` | — none yet |
 | `tokens` | `tokens` |
-| `pipeline` | `composition`, `preservation`, `well-formed` |
+| `pipeline` | `composition` |
+| `extension-harness` | `preservation`, `well-formed` |
 | `redaction` | — none yet |
 
 <!-- end generated: sdk-tiers -->

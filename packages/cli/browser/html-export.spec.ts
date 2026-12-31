@@ -759,6 +759,44 @@ test.describe('an --html page with a theme', () => {
     await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(255, 255, 255)')
   })
 
+  test('it opens in the color mode written into it, under the one its URL names', async ({page: tab}) => {
+    const pinned = join(root, 'pinned.html')
+    const written = spawnSync(
+      cli,
+      [
+        'compare',
+        '--before-extraction',
+        join(fixtures, 'npm-workspace-v1.json'),
+        '--after-extraction',
+        join(fixtures, 'npm-workspace-v2.json'),
+        '-p',
+        'deps',
+        '--html',
+        pinned,
+        '--theme',
+        JSON.stringify(seed),
+        '--color-mode',
+        'dark',
+      ],
+      {cwd: join(root, 'repo'), encoding: 'utf8', maxBuffer: 64 * 1024 * 1024},
+    )
+    if (written.status !== 0) throw new Error(`projections compare --html --color-mode failed: ${written.stderr}`)
+    // The written mode over the reader's system's.
+    await tab.emulateMedia({colorScheme: 'light'})
+    await tab.goto(pathToFileURL(pinned).href)
+    expect((await drawn(tab)).background).toBe('rgb(31, 30, 28)')
+    await expect(tab.locator('.pj-root').first()).toHaveAttribute('data-color-mode', 'dark')
+    // The URL's over the written one.
+    await tab.goto(`${pathToFileURL(pinned).href}?color-mode=light`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(247, 246, 243)')
+    // A page with none written takes the URL's, and anything but light or dark is ignored.
+    await tab.emulateMedia({colorScheme: 'dark'})
+    await tab.goto(`${pathToFileURL(seeded).href}?color-mode=light`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(247, 246, 243)')
+    await tab.goto(`${pathToFileURL(seeded).href}?color-mode=sepia`)
+    await expect.poll(async () => (await drawn(tab)).background).toBe('rgb(31, 30, 28)')
+  })
+
   test("a framing page's theme message overrides the seed's color mode and colors, keeping its families", async ({page: tab}) => {
     const embedder = `<!doctype html><html><body style="margin:0">
 <iframe id="artifact" sandbox="allow-scripts" src="https://artifact.test/page.html?theme=${encodeURIComponent(JSON.stringify({light: {background: '#eef6ff'}}))}" style="width:1000px;height:700px;border:0"></iframe>

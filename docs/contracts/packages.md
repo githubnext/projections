@@ -1,9 +1,10 @@
 # Packages
 
 The first open-source release ships the CLI, the VS Code extension, and the
-GitHub Action, along with a single npm
-package—**`@githubnext/projections-sdk`**—for developers building custom
-renderers.
+GitHub Action, along with the npm package **`@githubnext/projections-sdk`** for
+developers building custom renderers and extractors. Extractor packages a team
+installs ship beside it, starting with
+[`@githubnext/projections-prisma`](#githubnextprojections-prisma).
 
 > [!NOTE]
 > **Decided: a release asset, not npm, at first.** Because npm publishing is
@@ -60,16 +61,18 @@ Here is what each entry point in `@githubnext/projections-sdk` exports:
   version drifts. Every release attaches the tarball, and once npm publishing is
   approved and configured, releases will also publish it to npm with provenance
   (see [npm publishing](../maintainers/npm-publishing.md)).
-- **Not published.** Every other workspace in this repository stays private: the
-  hosts (`host`, `host-vscode`), the engine, the comparator runtime, the
-  Action's scripts, the built-in renderers (which are embedded in and served by
-  the CLI), and the internal SDK, kit, testing, and schemas workspaces that feed
-  the published package. Those are implementation details and may change freely
-  between releases. The CLI itself ships as a native executable through
-  installers and GitHub Releases—never npm—and no Rust crate is published
-  (`publish = false`). JSON Schemas are published separately on their own host,
-  as described in the contracts overview. To present saved extractions and
-  comparisons without the host, use the CLI's self-contained pages (see
+- **Not published.** Every other workspace in this repository but
+  [`@githubnext/projections-prisma`](#githubnextprojections-prisma) stays
+  private: the hosts (`host`, `host-vscode`), the engine, the comparator
+  runtime, the Action's scripts, the built-in renderers (which are embedded in
+  and served by the CLI), and the internal SDK, kit, testing, and schemas
+  workspaces that feed the published package. Those are implementation details
+  and may change freely between releases. The CLI itself ships as a native
+  executable through installers and GitHub Releases—never npm—and no Rust crate
+  is published (`publish = false`). JSON Schemas are published separately on
+  their own host, as described in the contracts overview. To present saved
+  extractions and comparisons without the host, use the CLI's self-contained
+  pages (see
   [viewing saved documents outside the CLI](../guides/embedding.md#viewing-saved-documents-outside-the-cli)).
 
 CI verifies the package in the exact form it will be shipped by running
@@ -83,6 +86,30 @@ passes all checks. The release workflow runs the same verification against the
 attached tarball using the release's own Linux executable, ensuring the
 scaffolded renderer works against the tarball's release URL
 (`node packages/sdk/scripts/check-pack.mjs --tarball FILE`).
+
+## @githubnext/projections-prisma
+
+The Prisma extractor, `@githubnext/projections-prisma`
+([`packages/extractors/prisma-typescript`](../../packages/extractors/prisma-typescript/README.md)),
+is an npm package a team installs and composes its own stages on, released with
+the CLI at its version. It requires `@githubnext/projections-sdk` at exactly
+that version, as a peer dependency. It ships as the SDK does: every release
+attaches `githubnext-projections-prisma-<version>.tgz` with a `.sha256` and the
+release's attestation, and a team installs it by URL together with the SDK's
+tarball
+([installing](../../packages/extractors/prisma-typescript/README.md#use-it)).
+Once npm publishing is approved, releases publish it to npm after the SDK.
+
+Every npm package a release attaches is listed in `NPM_PACKAGES`
+(`packages/sdk/scripts/manifest.mjs`), which the release packs each of, as
+published, with `node packages/sdk/scripts/release-asset.mjs`. CI checks the
+package as it would ship with
+`npm run check:pack --workspace packages/extractors/prisma-typescript`: the
+tarball's contents, every entry and its types under `moduleResolution` `bundler`
+and `node16`, and its default extractor extracting a contract, installed beside
+the SDK's tarball in a project outside the repository. The release proof runs
+the same check on the tarballs it attaches
+(`node packages/extractors/prisma-typescript/scripts/check-pack.mjs --release DIR`).
 
 ## .NET extractor packages
 
@@ -114,14 +141,14 @@ proof does it again on the attached zip.
 ## The Swift extractor SDK
 
 The Swift extractor SDK is a SwiftPM package, `projections-swift`, with the
-libraries `ProjectionsExtractor` and `ProjectionsExtractorTesting`, at the CLI's
-version. SwiftPM resolves a package from a repository with `Package.swift` at
-its root, so it ships from a mirror repository, `githubnext/projections-swift`,
-which each release syncs and tags with its version without the `v` once the
-owner configures it ([the Swift mirror](../maintainers/swift-mirror.md)). Every
-release also attaches `githubnext-projections-swift-<version>.tar.gz`, the same
-package in a `projections-swift/` directory, which a team unpacks and depends on
-by path until the mirror syncs
+library `ProjectionsExtractor`, at the CLI's version. SwiftPM resolves a package
+from a repository with `Package.swift` at its root, so it ships from a mirror
+repository, `githubnext/projections-swift`, which each release syncs and tags
+with its version without the `v` once the owner configures it
+([the Swift mirror](../maintainers/swift-mirror.md)). Every release also
+attaches `githubnext-projections-swift-<version>.tar.gz`, the same package in a
+`projections-swift/` directory, which a team unpacks and depends on by path
+until the mirror syncs
 ([installing](../../packages/extractors/sdk-swift/README.md#installing)). It
 depends on Foundation alone, from Swift 6.4
 ([why it is built this way](../../packages/extractors/sdk-swift/README.md#why-it-is-built-this-way)).

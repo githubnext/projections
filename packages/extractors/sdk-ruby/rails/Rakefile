@@ -1,0 +1,29 @@
+# frozen_string_literal: true
+
+# The Rails library's development tasks: `rake check` (every file parses, and the library loads, without a warning),
+# `rake test` (its tests, among them the golden test of every rails-schema golden; `TESTOPTS=--name=/pattern/` for
+# some), and `rake` for both. The SDK's library is beside it, in `../lib`.
+
+require "open3"
+require "rake/testtask"
+require "rbconfig"
+
+Rake::TestTask.new(:test) do |task|
+  task.libs = %w[lib test ../lib]
+  task.test_files = FileList["test/**/*_test.rb"]
+  task.warning = true
+end
+
+desc "Check that every Ruby file parses and the library loads, each without a warning"
+task :check do
+  files = FileList["lib/**/*.rb", "test/**/*.rb", "../cmd/rails-schema/*.rb", "*.gemspec", "Rakefile"]
+  problems = files.filter_map do |file|
+    _, said, status = Open3.capture3(RbConfig.ruby, "-wc", file)
+    "#{file}: #{said.strip}" unless status.success? && said.empty?
+  end
+  _, said, status = Open3.capture3(RbConfig.ruby, "-w", "-Ilib", "-I../lib", "-e", 'require "githubnext/projections/rails"')
+  problems << "lib/githubnext/projections/rails.rb loads with: #{said.strip}" unless status.success? && said.empty?
+  abort(problems.join("\n")) unless problems.empty?
+end
+
+task default: %i[check test]

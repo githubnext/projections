@@ -235,7 +235,7 @@ fn same_image_tolerates_only_rounding_in_a_few_pixels() {
 }
 
 #[test]
-fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
+fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_color_mode() {
     let Some(browser) = prerequisites("snapshot determinism") else {
         return;
     };
@@ -275,14 +275,14 @@ fn snapshots_of_one_revision_are_identical_and_follow_size_scale_and_theme() {
 }
 
 /// `--color-mode light,dark` lays the image out once and draws it in both color modes, beside `--png`'s name: each image is the one
-/// drawn in its theme alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
-/// card is captured, measured and captured again wider (each capture drawn in the other theme and switched back before
+/// drawn in its color mode alone, the same size, for one revision, a comparison, and a workflow wider than the image, whose
+/// card is captured, measured and captured again wider (each capture drawn in the other color mode and switched back before
 /// the page is measured again). Fitted to its content in dark alone, that workflow comes out a
 /// few pixels larger than in light, as the fit measures the drawn pixels; from one layout its dark image has the light
 /// one's size, and is the one drawn in dark at that size. With `--max-width`, the same holds of the image drawn smaller
 /// to fit the cap.
 #[test]
-fn both_themes_from_one_layout_are_each_the_image_drawn_alone() {
+fn both_color_modes_from_one_layout_are_each_the_image_drawn_alone() {
     let Some(browser) = prerequisites("snapshot in both themes") else {
         return;
     };
@@ -2010,11 +2010,13 @@ fn slow_graph_comparison(scripts: &[&str], options: &[&str]) -> (u32, u32, usize
     } else {
         file("compared.light.png")
     };
+    // What the CLI said, when it wrote no image: why it didn't.
+    let image = fs::read(&first).unwrap_or_else(|error| panic!("no image at {first} ({error}): {notes}"));
     // Keeps the image for a person to look at, as a pull request showing the fix does.
     if let Ok(kept) = std::env::var("PROJECTIONS_TEST_KEEP_PNG") {
         fs::copy(&first, kept).unwrap();
     }
-    let (width, height, channels, data) = pixels(&fs::read(&first).unwrap());
+    let (width, height, channels, data) = pixels(&image);
     (width, height, channels, data, notes, drawn.status)
 }
 
@@ -2281,6 +2283,17 @@ fn the_card_frame_is_transparent_outside_its_corners_unless_matted() {
     assert!(matted(0, 0).get(3).is_none_or(|alpha| *alpha == 255));
     let bare = draw("bare.png", &["--frame", "none"]);
     assert!(bare(0, 0).get(3).is_none_or(|alpha| *alpha == 255), "--frame none fills the image");
+    // A theme reaches the renderer: a seed's background is its stage, wherever the content leaves it showing.
+    let _ = draw(
+        "themed.png",
+        &["--frame", "none", "--theme", r##"{"light": {"background": "#ff00ff"}}"##],
+    );
+    let (width, height, channels, bytes) = pixels(&fs::read(file("themed.png")).unwrap());
+    let magenta = bytes.chunks(channels).filter(|pixel| pixel[..3] == [255, 0, 255]).count();
+    assert!(
+        magenta * 20 > (width * height) as usize,
+        "{magenta} of {width}×{height} pixels are the seed's background"
+    );
 }
 
 /// A definition's custom renderer is served from its definition revision, under
@@ -2656,8 +2669,8 @@ async fn the_port_and_pipe_transports_render_the_same_image() {
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
         focus: snapshot::Focus::default(),
-        theme: snapshot::Theme::Light,
-        look: snapshot::Look::Projections,
+        color_mode: snapshot::ColorMode::Light,
+        page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
@@ -2688,7 +2701,7 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
     let (repo, base, head) = repository();
     let runner = crate::support::runner(repo.path().to_owned(), false).with_executable(env!("CARGO_BIN_EXE_projections"));
     let document = runner.compare_with("files", &base, &head, DefinitionSource::Base).unwrap().document;
-    let request = |theme| snapshot::Request {
+    let request = |color_mode| snapshot::Request {
         document: document.clone(),
         repo: repo.path().to_owned(),
         trust: false,
@@ -2700,8 +2713,8 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         mode: Some(snapshot::Mode::SideBySide),
         progress: None,
         focus: snapshot::Focus::default(),
-        theme,
-        look: snapshot::Look::Projections,
+        color_mode,
+        page_theme: None,
         fitted: true,
         frame: snapshot::Frame::Card,
         matte: None,
@@ -2713,11 +2726,11 @@ async fn renders_sharing_a_browser_match_a_fresh_one() {
         timeout: Duration::from_secs(60),
         cancel: Arc::new(AtomicBool::new(false)),
     };
-    let fresh = snapshot::render(request(snapshot::Theme::Light)).await.unwrap();
+    let fresh = snapshot::render(request(snapshot::ColorMode::Light)).await.unwrap();
     let browsers = browser::Pool::new();
-    let first = snapshot::render_with(request(snapshot::Theme::Light), &browsers).await.unwrap();
-    let dark = snapshot::render_with(request(snapshot::Theme::Dark), &browsers).await.unwrap();
-    let again = snapshot::render_with(request(snapshot::Theme::Light), &browsers).await.unwrap();
+    let first = snapshot::render_with(request(snapshot::ColorMode::Light), &browsers).await.unwrap();
+    let dark = snapshot::render_with(request(snapshot::ColorMode::Dark), &browsers).await.unwrap();
+    let again = snapshot::render_with(request(snapshot::ColorMode::Light), &browsers).await.unwrap();
     tokio::task::spawn_blocking(move || browsers.close()).await.unwrap();
     for (name, png) in [("first", &first.png), ("again", &again.png)] {
         if let Err(difference) = same_image(&fresh.png, png) {
@@ -2790,7 +2803,10 @@ fn arguments_are_checked_before_any_work() {
     assert!(
         run(&["show", "-p", "files", "--png", "x.png", "--theme", "dark", "--color-mode", "light"]).contains("give --color-mode alone")
     );
-    assert!(run(&["view", "screenshot", "--out", "x.png", "--theme", "dark", "--color-mode", "light"]).contains("cannot be used with"));
+    assert!(
+        run(&["view", "screenshot", "--out", "x.png", "--theme", "dark", "--color-mode", "light"])
+            .contains("give --color-mode light or dark alone")
+    );
     assert!(
         run(&[
             "show",
@@ -3196,14 +3212,10 @@ fn a_theme_colors_the_html_page_alone() {
     };
     let page = file("page.html");
     refused(
-        &["--html", &page, "--png", &file("page.png"), "--theme", "claude"],
-        "write the image in another run",
-    );
-    refused(
         &["--pr-artifact", &page, "--theme", "claude"],
         "the --pr-artifact page is drawn in GitHub's theme",
     );
-    refused(&["--theme", "claude"], "needs --html FILE");
+    refused(&["--theme", "claude"], "needs --png, --apng, --frames or --html FILE");
     refused(&["--html", &page, "--theme", "dark"], "needs --png, --apng or --frames");
     refused(
         &["--html", &page, "--png", &file("page.png"), "--theme", "claude", "--theme", "dark"],
@@ -3268,6 +3280,42 @@ fn a_theme_colors_the_html_page_alone() {
     );
 }
 
+/// `--color-mode` with one mode is the color mode the `--html` page opens in, written into it; both leave it to the
+/// reader's system, as no `--color-mode` does. A pull request artifact page follows its reader, so it takes none, and
+/// `--color-mode` with nothing it colors is refused.
+#[test]
+fn a_color_mode_opens_the_html_page_in_it() {
+    if !assets().join("renderers/index.json").is_file() {
+        assert!(std::env::var_os("CI").is_none(), "build the Inspector client first (npm run build)");
+        eprintln!("skipping page color modes: the Inspector client is not built (npm run build -w @githubnext/projections-inspector)");
+        return;
+    }
+    let (repo, base, head) = repository();
+    let range = format!("{base}..{head}");
+    let output = tempfile::tempdir().unwrap();
+    let file = |name: &str| output.path().join(name).to_string_lossy().into_owned();
+    let run = |args: &[&str]| {
+        cli(
+            repo.path(),
+            Path::new("no-browser"),
+            &[&["compare", range.as_str(), "-p", "files"][..], args].concat(),
+        )
+    };
+    let refused = run(&["--pr-artifact", &file("artifact.html"), "--color-mode", "dark"]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--html"));
+
+    let twice = run(&["--html", &file("twice.html"), "--color-mode", "dark,dark"]);
+    assert!(!twice.status.success());
+    assert!(String::from_utf8_lossy(&twice.stderr).contains("both once each"));
+    let (dark, artifact, both) = (file("dark.html"), file("dark.artifact.html"), file("both.html"));
+    succeeded(&run(&["--html", &dark, "--pr-artifact", &artifact, "--color-mode", "dark"]));
+    assert_eq!(export_data(Path::new(&dark))["colorMode"], json!("dark"));
+    assert!(export_data(Path::new(&artifact)).get("colorMode").is_none());
+    succeeded(&run(&["--html", &both, "--color-mode", "light,dark"]));
+    assert!(export_data(Path::new(&both)).get("colorMode").is_none());
+}
+
 /// A bare frame drawn unfitted (a pull request artifact's still) is the stage at exactly its size, as a viewer opens it:
 /// content larger than it isn't drawn smaller to fit, as a fitted capture of the same size draws it. Only a bare frame
 /// of an exact size is drawn unfitted.
@@ -3312,8 +3360,8 @@ async fn an_unfitted_bare_frame_is_the_stage_at_its_size() {
         mode: None,
         progress: None,
         focus: snapshot::Focus::default(),
-        theme: snapshot::Theme::Light,
-        look: snapshot::Look::Github,
+        color_mode: snapshot::ColorMode::Light,
+        page_theme: Some("github".to_owned()),
         fitted,
         frame,
         matte: None,

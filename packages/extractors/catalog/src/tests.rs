@@ -232,16 +232,16 @@ fn files_only_extractors_leave_repository_urls_inert() {
         ) {
             continue;
         }
-        // php-public-api runs its program with the machine's PHP outside the repository, without php.ini, and the
-        // program reads the sources as text through the PHP SDK and runs nothing else. That one tool run is its
-        // exception; its own tests run it.
-        if extractor.id == "php-public-api" {
-            continue;
-        }
         // php-public-api, laravel-schema and laravel-routes run their programs with the machine's PHP outside the
         // repository, without php.ini, and each program reads the sources as text through the PHP SDK and runs nothing
         // else. That one tool run is each one's exception; their own tests run them.
         if matches!(extractor.id, "php-public-api" | "laravel-schema" | "laravel-routes") {
+            continue;
+        }
+        // rails-schema reads its schema files through its program, which uses only Ruby's standard library and is run
+        // with the machine's Ruby outside the repository, isolated from the user's Ruby settings. That one tool run is its
+        // exception; its native tests run it.
+        if extractor.id == "rails-schema" {
             continue;
         }
         // go-orm-schema reads every source through its program, the Go SDK's, which uses only Go's standard library and
@@ -464,6 +464,34 @@ fn every_built_in_that_runs_a_tool_says_what_it_reaches_over_the_network() {
     assert!(network(&definition("nestjs-routes", json!({}))).is_none());
     assert_eq!(programs(&definition("nestjs-routes", json!({})))[0].program, "node");
     assert!(network(&json!({"extractor": {"command": ["npx", "-y", "tool"]}})).is_none());
+}
+
+#[test]
+fn a_scripted_definition_is_looked_up_as_the_built_in_it_composes() {
+    let inputs = json!({"helm": {"chart": "charts/app"}});
+    let named = json!({"extractor": "kubernetes-resources", "inputs": inputs});
+    let scripted = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": inputs});
+    assert_eq!(builtin(&scripted), Some("kubernetes-resources"));
+    assert_eq!(programs(&scripted), programs(&named));
+    assert!(!programs(&scripted).is_empty());
+    assert_eq!(network(&scripted), network(&named));
+    assert!(network(&scripted).is_some());
+    assert_eq!(relevance(&scripted), relevance(&named));
+    // A script is repository code, even over inputs the built-in reads without trust.
+    let files = json!({"extractor": {"builtin": "kubernetes-resources", "script": "k8s.star"}, "inputs": {"paths": ["deploy/*.yaml"]}});
+    assert!(requires_trust(&files));
+    assert!(!requires_trust(
+        &json!({"extractor": "kubernetes-resources", "inputs": {"paths": ["deploy/*.yaml"]}})
+    ));
+    // A script may read another workspace, so the doctor doesn't judge the lockfile the inputs name.
+    let read = |path: &str| match path {
+        "package.json" => Some(r#"{"name": "app", "packageManager": "bun@1.2.0"}"#.to_owned()),
+        "bun.lock" => Some(r#"{"lockfileVersion": 4}"#.to_owned()),
+        _ => None,
+    };
+    assert!(unsupported_lockfile(&json!({"extractor": "workspace-dependencies"}), &read).is_some());
+    let scripted = json!({"extractor": {"builtin": "workspace-dependencies", "script": "deps.star"}});
+    assert_eq!(unsupported_lockfile(&scripted, &read), None);
 }
 
 #[test]

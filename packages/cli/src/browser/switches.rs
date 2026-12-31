@@ -18,6 +18,11 @@ pub(super) fn arguments(profile: &Path, transport: Transport, width: u32, height
         // out-of-process frame (Chrome isolates sandboxed frames, so every renderer's) would paint at 1 and be scaled
         // up, blurring the renderer's text in a high-density image.
         format!("--force-device-scale-factor={scale}"),
+        // Every renderer's frame in a process of its own, as Chrome's default already has it: Chrome for Testing's
+        // headless shell keeps them in the page's process without it. A capture reads each renderer's frame as a target of
+        // its own (what it scrolls sideways, whether it has painted), and a renderer still busy laying out would block
+        // the page, so a capture out of time couldn't save what it had drawn.
+        "--site-per-process".to_owned(),
         // No first-run UI, extensions, sync, updates, telemetry or keychain prompts.
         "--no-first-run".to_owned(),
         "--no-default-browser-check".to_owned(),

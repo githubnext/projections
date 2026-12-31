@@ -33,6 +33,7 @@ use crate::runtime::DefinitionSource;
 use crate::service::InspectorOptions;
 
 mod card;
+mod color_modes;
 mod drawn;
 mod fitting;
 mod height;
@@ -48,17 +49,16 @@ mod scrolled;
 mod settings;
 mod size;
 mod subjects;
-mod themes;
 mod width;
 
 pub use drawn::{Drawn, measure_with};
 pub use page::{PageRequest, page};
 pub use recording::{PlaybackFrame, Recording, record};
 
+pub use color_modes::render_color_modes;
 pub use late::paint_timeout;
-pub use settings::{CustomRenderer, Focus, FocusOn, Frame, Look, MAX_PIXELS, Mode, Theme, matte, validate_settings};
+pub use settings::{ColorMode, CustomRenderer, Focus, FocusOn, Frame, MAX_PIXELS, Mode, matte, validate_settings};
 pub use size::{Extent, Size};
-pub use themes::render_themes;
 pub use width::{NARROWEST, READABLE};
 
 /// What to render and how.
@@ -87,9 +87,11 @@ pub struct Request {
     pub progress: Option<f64>,
     /// Where the renderers open their view.
     pub focus: Focus,
-    pub theme: Theme,
-    /// Whose look it is drawn in.
-    pub look: Look,
+    /// The color mode it is drawn in.
+    pub color_mode: ColorMode,
+    /// The theme it is drawn in (decision 0079), as the page's `?theme=` takes it (`view::theme::read`): a built-in
+    /// theme's name or a seed's compact JSON; none for Projections' own, `projector`.
+    pub page_theme: Option<String>,
     /// Whether a card or bare frame is fitted to its content: hugging it, or drawn smaller to fit an exact size. False
     /// draws a bare frame at exactly its size, as a viewer opens it, whatever its content asks for.
     pub fitted: bool,
@@ -214,7 +216,7 @@ pub async fn render(request: Request) -> Result<Snapshot> {
 
 /// Renders as [`render`] does, in a browser from `browsers`, which keeps it for the next render.
 pub async fn render_with(request: Request, browsers: &browser::Pool) -> Result<Snapshot> {
-    let mut snapshots = render_themes(request, &[], browsers).await?;
+    let mut snapshots = render_color_modes(request, &[], browsers).await?;
     Ok(snapshots.remove(0))
 }
 
@@ -236,11 +238,11 @@ async fn prepare(request: Request) -> Result<Prepared> {
     let mut withheld = false;
     let mut parameters = format!(
         "?view=snapshot{}{}",
-        query("theme", request.theme.name()),
+        query("color-mode", request.color_mode.name()),
         query("frame", request.frame.name())
     );
-    if request.look == Look::Github {
-        parameters += "&look=github";
+    if let Some(theme) = &request.page_theme {
+        parameters += &query("theme", theme);
     }
     if let Some(matte) = &request.matte {
         parameters += &query("matte", matte);
@@ -313,7 +315,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         browser: request.browser,
         transport: request.transport,
         sandbox: request.sandbox,
-        theme: request.theme,
+        color_mode: request.color_mode,
         transparent: request.frame == Frame::Card && request.matte.is_none(),
         width: first[0],
         height: first[1],
@@ -336,7 +338,7 @@ async fn prepare(request: Request) -> Result<Prepared> {
         snapshot: true,
         step: None,
         also: Vec::new(),
-        themed: Vec::new(),
+        redrawn: Vec::new(),
         lent: Duration::ZERO,
         timeout: request.timeout,
         cancel: request.cancel,
@@ -357,7 +359,7 @@ struct Capture {
     browser: PathBuf,
     transport: Transport,
     sandbox: browser::Sandbox,
-    theme: Theme,
+    color_mode: ColorMode,
     /// Captures with alpha: the page has no background, so a card frame's corners stay transparent.
     transparent: bool,
     width: u32,
@@ -413,11 +415,11 @@ struct Capture {
     /// The sample of the playback a recording last asked the page to draw in place (`recording::step`), which only a
     /// mark for it is ready at (`readiness::readiness`); none for a page opened at the progress its URL names.
     step: Option<readiness::Step>,
-    /// The other themes each capture is drawn in too, from the same layout (see `themes`).
-    also: Vec<Theme>,
-    /// The captures drawn in their other themes so far (`themes::captured`).
-    themed: Vec<themes::Themed>,
-    /// How long capturing the other themes has taken so far, which a fit's own time leaves out (`width::fit`).
+    /// The other color modes each capture is drawn in too, from the same layout (see `color_modes`).
+    also: Vec<ColorMode>,
+    /// The captures drawn in their other color modes so far (`color_modes::captured`).
+    redrawn: Vec<color_modes::Redrawn>,
+    /// How long capturing the other color modes has taken so far, which a fit's own time leaves out (`width::fit`).
     lent: Duration,
     timeout: Duration,
     cancel: Arc<AtomicBool>,
@@ -433,16 +435,16 @@ fn pause(cancel: &AtomicBool, duration: Duration) -> Result<()> {
     Ok(())
 }
 
-/// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport, theme and recording step it was ready at), `failed` (with its
+/// The page's snapshot marker (`readiness::Mark`): `ready` (with the viewport, color mode and recording step it was ready at), `failed` (with its
 /// message) or empty (with what it waits for, when it says), which it also is while the page can't say yet (see `page::probe`).
 fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result<readiness::Mark> {
     let text = page::probe(
         browser,
         session,
         "(({projectionsSnapshot, projectionsSnapshotError, projectionsSnapshotViewport, projectionsSnapshotWaiting, \
-         projectionsSnapshotTheme, projectionsSnapshotStep}) => JSON.stringify([projectionsSnapshot ?? '', \
+         projectionsSnapshotColorMode, projectionsSnapshotStep}) => JSON.stringify([projectionsSnapshot ?? '', \
          projectionsSnapshotError ?? '', projectionsSnapshotViewport ?? '', projectionsSnapshotWaiting ?? '', \
-         projectionsSnapshotTheme ?? '', projectionsSnapshotStep ?? '']))(document.documentElement.dataset)",
+         projectionsSnapshotColorMode ?? '', projectionsSnapshotStep ?? '']))(document.documentElement.dataset)",
         deadline,
     )?;
     let value: Value = text
@@ -454,12 +456,12 @@ fn page_state(browser: &mut Browser, session: &str, deadline: Instant) -> Result
         error: field(1),
         viewport: field(2),
         waiting: field(3),
-        theme: field(4),
+        color_mode: field(4),
         step: field(5),
     })
 }
 
-/// Takes a browser from `browsers` and opens a page set up for capture: its size, density, theme and the served host.
+/// Takes a browser from `browsers` and opens a page set up for capture: its size, density, color mode and the served host.
 fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> {
     let mut browser = browsers.take(LaunchOptions {
         executable: &options.browser,
@@ -485,7 +487,7 @@ fn open(options: &Capture, browsers: &browser::Pool) -> Result<(Browser, Page)> 
         Some(session),
         deadline,
     )?;
-    themes::emulate_media(&mut browser, session, options.theme, deadline);
+    color_modes::emulate_media(&mut browser, session, options.color_mode, deadline);
     // Best effort: older browsers may lack some of these.
     for (method, params) in [
         ("Emulation.setTimezoneOverride", json!({"timezoneId": "UTC"})),
@@ -542,8 +544,8 @@ fn capture_hugging(browser: &mut Browser, session: &str, options: &mut Capture) 
     };
     // Out of time after the page was ready (capturing it, or settling its frames), it is out of time all the same.
     let captured = stages().map_err(|error| late::past(error, options, deadline))?;
-    // In its other themes too, before anything measures the page or opens it again, each in a time of its own.
-    themes::captured(browser, session, options, &captured.0)?;
+    // In its other color modes too, before anything measures the page or opens it again, each in a time of its own.
+    color_modes::captured(browser, session, options, &captured.0)?;
     Ok(captured)
 }
 
@@ -567,7 +569,7 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
             last,
             options.width,
             options.height,
-            options.theme,
+            options.color_mode,
             options.step.as_ref(),
             options.timeout,
         )
@@ -582,7 +584,7 @@ fn wait_ready(browser: &mut Browser, session: &str, options: &Capture, deadline:
             Err(_) if Instant::now() >= deadline => return Err(unready(&last).into()),
             Err(error) => return Err(error),
         };
-        match readiness::readiness(&last, options.width, options.height, options.theme, options.step.as_ref()) {
+        match readiness::readiness(&last, options.width, options.height, options.color_mode, options.step.as_ref()) {
             readiness::Readiness::Ready => return Ok(()),
             readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),
             readiness::Readiness::Waiting => pause(&options.cancel, READING_INTERVAL)?,
@@ -621,7 +623,7 @@ fn stable_capture(browser: &mut Browser, session: &str, options: &Capture, deadl
             &page_state(browser, session, deadline)?,
             options.width,
             options.height,
-            options.theme,
+            options.color_mode,
             options.step.as_ref(),
         ) {
             readiness::Readiness::Failed(message) => return Err(readiness::PageFailed(message).into()),

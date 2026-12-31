@@ -3,8 +3,7 @@
 # Swift extractor SDK API
 
 The public API of the Swift extractor SDK: the `ProjectionsExtractor` module (the request, the extraction, failures
-and warnings, tools, paths and reads, token estimates, generated values and the pipeline an extractor runs) and
-`ProjectionsExtractorTesting` (the check for stages added on top of an extractor's). Read with the
+and warnings, tools, paths and reads, token estimates, generated values and the pipeline an extractor runs). Read with the
 `swift-public-api` extractor, the same way it shows your packages' APIs; descriptions are the sources' documentation
 comments. Start with [the guide](../../packages/extractors/sdk-swift/README.md).
 
@@ -864,7 +863,7 @@ in the runner's supervision. `Extractor.run` reads it on stdin and gives it to t
 | `maxToolOutput` | `var maxToolOutput: Int { get }` | The most a tool may write to stdout: what the extractor itself may write, the definition's `execution.maxOutputBytes` (`Contract.defaultStdout` unless it says otherwise, never more than `Contract.maxStdout`). |
 | `message` | `var message: ExtractorRequest { get throws }` | The request as the protocol's types read it: every field the runner sent, typed, those this SDK doesn't model kept in each type's `unknownFields`. |
 | `project` | `var project: String { get }` | The definition's project, relative to the repository's root and `/`-separated; `""` for the root. |
-| `readBytes(_:maxBytes:)` | `func readBytes(_ relative: String, maxBytes: Int = RepositoryPaths.maxReadBytes) throws -> Data` | The bytes of `relative`, a file of the revision (a path in the project), at most `maxBytes`. It is never read through a symlink, and only when it is one of the revision's own files: within the declared scope, and among its files (a file Git ignores in a checkout isn't one). A commit the runner gives as Git objects, with nothing on disk, is read from them with `git`: a symbolic link is listed but never read. |
+| `readBytes(_:maxBytes:)` | `func readBytes(_ relative: String, maxBytes: Int = RepositoryPaths.maxReadBytes) throws -> Data` | The bytes of `relative`, a file of the revision (a path in the project), at most `maxBytes`. It is never read through a symlink, and only when it is one of the revision's own files: within the declared scope, and among its files (a file Git ignores in a checkout isn't one). A commit the runner gives as Git objects, with nothing on disk, is read from them with `git`: a symbolic link is listed but never read. When the runner gave a copy of the revision's files with no links in it (`repository.linkFree.root`), the file is read there by its path, on every platform; one the copy left out, a link or a special file, reads as absent. |
 | `readStandardInput()` | `static func readStandardInput() throws -> Request` | The extractor request on stdin, checked: one this SDK speaks. |
 | `readText(_:)` | `func readText(_ relative: String) throws -> String` | `relative`, a UTF-8 file of the revision (a path in the project), read as `readBytes` reads it. A leading byte order mark is kept. |
 | `repositoryPath(_:)` | `func repositoryPath(_ relative: String) throws -> String` | `relative`, a path in the project, as a repository-relative `/`-separated path: `..` may leave the project, never the repository. |
@@ -1114,46 +1113,3 @@ that join to exactly `data.signature`.
 | `pushing(_:of:kind:)` | `func pushing(_ text: String, of: String? = nil, kind: String? = nil) -> Written` | This written form with `text` appended, as `push` appends it, to build one in a chain. |
 | `signature` | `var signature: String { get }` | The declaration's text: the fragments' texts joined, `data.signature`. |
 | `text(_:of:)` | `static func text(_ fragments: [API.WrittenFragment], of structure: String? = nil) -> String` | A written form's text: only the fragments that belong to the structure whose JSON Pointer is `of` (whose `of` is that pointer or one inside it, segment by segment), or every fragment's when `of` is nil. |
-
-## Testing (`ProjectionsExtractorTesting`)
-
-### `Composition`
-
-```swift
-struct Composition
-```
-
-What `Preservation.compose` found: both extractions, normalized, and the IDs the
-extension adds, in UTF-16 code unit order.
-
-| Member | Signature | Description |
-|---|---|---|
-| `added` | `let added: [String]` | The IDs of the items the extension adds. |
-| `builtIn` | `let builtIn: Extraction` | The built-in's extraction. |
-| `extended` | `let extended: Extraction` | The extension's extraction. |
-
-### `Preservation`
-
-```swift
-enum Preservation
-```
-
-The extension conformance harness: checks that a team's extractor, extending a built-in, keeps every item the
-built-in draws, draws a well-formed extraction, and draws the same one again.
-
-| Member | Signature | Description |
-|---|---|---|
-| `compose(builtIn:extend:equivalent:)` | `static func compose(builtIn: () throws -> Extraction, extend: () throws -> Extraction, equivalent: ((JSONObject, JSONObject) -> Bool)? = nil) throws -> Composition` | Runs `builtIn` once and `extend` twice, and returns what the extension adds. |
-
-### `PreservationError`
-
-```swift
-struct PreservationError
-```
-
-An extension that doesn't preserve the built-in's items, in the shared words.
-
-| Member | Signature | Description |
-|---|---|---|
-| `description` | `var description: String { get }` |  |
-| `message` | `let message: String` | What the extension did, in the shared words. |

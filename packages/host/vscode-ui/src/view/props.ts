@@ -9,6 +9,7 @@ import type {
   Holds,
   PresentationDefaults,
   ProjectionController,
+  ProjectionOptions,
   ProjectionSelection,
   RendererDocuments,
   RendererEntry,
@@ -50,6 +51,11 @@ export interface VscodeProjectionViewProps {
   banner?: ReactNode
   /** Defaults for host and renderer settings from the projection definition. */
   presentation?: PresentationDefaults | undefined
+  /**
+   * The definition's catalogs by BCP 47 locale (`ProjectionOptions.definitionCatalogs`): the summary bar and the
+   * renderer say the definition's words in the viewer's language from them. Absent: its English.
+   */
+  definitionCatalogs?: ProjectionOptions['definitionCatalogs']
   beforeLabel?: string
   afterLabel?: string
   /** Overrides the color mode resolved from the VS Code theme. */

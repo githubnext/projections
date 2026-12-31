@@ -27,6 +27,11 @@ pub mod nestjs_routes {
 pub use projections_extractor_java_support::{machine_java as jpa_schema_java, machine_path as jpa_schema_path};
 /// Whether `jpa-schema`'s extraction of a definition over a project's files starts its program, and so needs Java.
 pub use projections_extractor_jpa_schema::starts_java as jpa_schema_starts_java;
+/// The Ruby the Ruby built-ins' bridge runs their programs with, and how it tells that Ruby is ready: `ruby` on `PATH`,
+/// outside the repository, at least Ruby 3.3.
+pub mod ruby_program {
+    pub use projections_extractor_ruby_support::program::{LAUNCHER, MINIMUM_RUBY, VERSION_PROBE, probe_path, ready};
+}
 /// The application a `mix.exs` names, as `mix-dependencies` reads it: `None` for an umbrella's.
 pub use projections_extractor_mix_dependencies::application as mix_application;
 /// How `php-public-api` reads a Composer package's sources from `composer.json`, and tells a library from an

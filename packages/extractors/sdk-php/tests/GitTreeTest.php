@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace GitHubNext\Projections\Extractor\Tests;
 
+use GitHubNext\Projections\Extractor\Git;
 use GitHubNext\Projections\Extractor\GitTree;
 
 /** A commit's tree read from Git's object store: listed in byte order, its blobs read through one batch. */
@@ -108,5 +109,80 @@ final class GitTreeTest
         Assert::throws(\InvalidArgumentException::class, 'repository.git.tree must be a Git object ID', static fn () => new GitTree('.git', 'HEAD'));
         Assert::throws(\InvalidArgumentException::class, 'repository.git.tree must be a Git object ID', static fn () => new GitTree('.git', str_repeat('g', 40)));
         Assert::throws(\InvalidArgumentException::class, 'A git-objects request names no repository.git.directory', static fn () => new GitTree('', str_repeat('0', 40)));
+    }
+
+    public function testTheGitProjectionsGitNamesIsTheOneStartedWhateverPathHolds(): void
+    {
+        [$root, $directory, $tree] = self::repository(['b.txt' => 'b']);
+        $path = getenv('PATH');
+        $named = getenv(Git::VARIABLE);
+        try {
+            $machine = self::machineGit((string) $path);
+            // The runner names the machine's Git by its path, so an empty PATH still finds it.
+            putenv(Git::VARIABLE . '=' . $machine);
+            putenv('PATH=');
+            Assert::same('b', (new GitTree($directory, $tree))->read('b.txt', 16));
+            // One it names that isn't there is never passed over for another on PATH.
+            putenv('PATH=' . $path);
+            putenv(Git::VARIABLE . '=' . $root . DIRECTORY_SEPARATOR . 'no-such-git');
+            Assert::throws(\RuntimeException::class, "Could not start git, which reading the revision needs", static fn () => (new GitTree($directory, $tree))->files());
+        } finally {
+            putenv('PATH=' . $path);
+            putenv($named === false ? Git::VARIABLE : Git::VARIABLE . '=' . $named);
+            self::remove($root);
+        }
+    }
+
+    public function testTheNamedGitRunsAndNeverTheOneOnPath(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            return;
+        }
+        [$root, $directory, $tree] = self::repository(['b.txt' => 'b']);
+        $named = getenv(Git::VARIABLE);
+        // A stand-in at a path nowhere on PATH, which still holds the machine's Git.
+        $stub = $root . DIRECTORY_SEPARATOR . 'stand-in-git';
+        $marker = $stub . '.ran';
+        file_put_contents($stub, "#!/bin/sh\ntouch '{$marker}'\nexit 1\n");
+        chmod($stub, 0o755);
+        try {
+            putenv(Git::VARIABLE . '=' . $stub);
+            try {
+                (new GitTree($directory, $tree))->files();
+            } catch (\RuntimeException) {
+            }
+            Assert::same(true, is_file($marker), 'the named Git ran');
+        } finally {
+            putenv($named === false ? Git::VARIABLE : Git::VARIABLE . '=' . $named);
+            self::remove($root);
+        }
+    }
+
+    public function testNoGitFoundRefusesRatherThanRunningOneByName(): void
+    {
+        [$root, $directory, $tree] = self::repository(['b.txt' => 'b']);
+        $named = getenv(Git::VARIABLE);
+        try {
+            // The runner says it found no Git outside the repository: one on PATH never runs in its place.
+            putenv(Git::VARIABLE . '=' . Git::NONE);
+            Assert::throws(\RuntimeException::class, Git::NEEDED, static fn () => (new GitTree($directory, $tree))->files());
+        } finally {
+            putenv($named === false ? Git::VARIABLE : Git::VARIABLE . '=' . $named);
+            self::remove($root);
+        }
+    }
+
+    /** The first `git` on `path`. */
+    private static function machineGit(string $path): string
+    {
+        foreach (explode(PATH_SEPARATOR, $path) as $directory) {
+            foreach (PHP_OS_FAMILY === 'Windows' ? ['git.exe'] : ['git'] as $name) {
+                $file = $directory . DIRECTORY_SEPARATOR . $name;
+                if ($directory !== '' && is_file($file)) {
+                    return $file;
+                }
+            }
+        }
+        throw new \RuntimeException('no git on PATH');
     }
 }

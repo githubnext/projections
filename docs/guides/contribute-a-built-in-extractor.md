@@ -139,8 +139,8 @@ plans the tiers in full:
 <!-- prettier-ignore -->
 | Level | What a team writes | Needs `--trust` | Today |
 |---|---|---|---|
-| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions`, or [conventions](../contracts/conventions.md) as data, never expressions ([0100](../../.decisions/0100-how-a-built-in-is-customized.md)) | No | Available. Each built-in declares its own inputs |
-| 2. Code | A custom extractor that composes the built-in's public library with a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
+| 1. Configuration | The built-in's `inputs` in a projection definition (the configuration that runs the extractor), such as `openapi-spec`'s `extensions` or how the framework it reads is configured, never expressions and never a team's own conventions ([0117](../../.decisions/0117-conventions-are-code.md)) | No | Available. Each built-in declares its own inputs |
+| 2. Code | A custom extractor that composes the built-in's public library with a ready-made stage the library exports for a common convention, or a named stage of its own (see [stages](built-in-extractor-library.md#the-library-and-its-stages)) | Yes | Available for every built-in with public parts |
 
 For a contributor, that means:
 
@@ -295,6 +295,9 @@ whether a change reads as a modification or as a removal and an addition:
   **Limitations**.
 
 ## Running safely and reproducibly
+
+Every rule in [keep an extractor safe](extractor-safety.md) applies to a
+built-in; this section adds what a built-in declares.
 
 ### Trust
 
@@ -545,6 +548,7 @@ A pull request that adds a built-in extractor merges when it has:
 
 ## Related
 
+- [Keep an extractor safe](extractor-safety.md)
 - [Write your first extractor](first-extractor.md), and the
   [Rust](../reference/extractor-sdk.md), [Go](../reference/go-extractor-sdk.md)
   and [Swift](../reference/swift-extractor-sdk.md) extractor SDK references

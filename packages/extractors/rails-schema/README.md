@@ -39,20 +39,36 @@ description: A Rails application's db/schema.rb or db/structure.sql as a databas
   `prisma-schema` reads one.
 
 The built-in is composable: it is the default composition of the public
-[`active-record`](../active-record/README.md) library's stages, and this crate
-only describes it. A gem's or a team's own schema statements, and the foreign
-keys a team's naming implies, are stages it adds in a small custom extractor;
-see [Extending](#extending).
+[`githubnext-projections-rails`](../sdk-ruby/rails/README.md) library's stages,
+a Ruby program
+([`cmd/rails-schema/main.rb`](../sdk-ruby/cmd/rails-schema/main.rb)) the CLI
+bundles and runs with the machine's Ruby 3.3 or newer, outside the repository
+and isolated from its Ruby settings
+([0102](../../../.decisions/0102-built-ins-bundled-until-their-package-publishes.md)).
+This crate describes it, reads `inputs.snapshot` itself (which needs no Ruby),
+and runs the program with [`ruby-support`](../ruby-support/README.md)'s runner.
+A gem's or a team's own schema statements, and the foreign keys a team's naming
+implies, are stages it adds in a small custom extractor; see
+[Extending](#extending).
+
+In a
+[partial clone](../../../docs/runner/execution.md#partial-and-shallow-clones),
+the runner fetches the files a commit holds in the definition's scope before the
+program reads it, as for every extractor. The program reads them through the
+Ruby SDK, which, like every SDK, never fetches a file itself: if the runner's
+fetch fails, the extraction fails saying a Git object is missing from the tree,
+where the Rust reader fetched each file as it read it. Fetch the clone's files
+once (`git backfill`, or `git fetch --refetch --no-filter origin`) and run
+again.
 
 ## How schemas are read
 
-Projections reads `db/schema.rb` itself, with
-[`ruby-support`](../ruby-support/README.md)'s reader: no Ruby, Bundler, gems,
-Rails boot or database, and no trust. The file is Active Record's schema
-dumper's output, so it is a small, regular part of Ruby, and reading it
-statically works on every revision, including those whose gems are no longer
-installed. Evaluating it against a stub of Active Record's DSL in Ruby would
-need Ruby on every machine and every revision for no more information.
+The library parses `db/schema.rb` with Prism, Ruby's own parser, and never runs
+it: no Bundler, gems, Rails boot or database, and no trust. The file is Active
+Record's schema dumper's output, so it is a small, regular part of Ruby, and
+reading it statically works on every revision, including those whose gems are no
+longer installed. Evaluating it against a stub of Active Record's DSL would run
+the repository's code for no more information.
 
 It reads `ActiveRecord::Schema.define` and `ActiveRecord::Schema[7.1].define`,
 and inside them:
@@ -87,15 +103,18 @@ line.
 ## How structure.sql is read
 
 `db/structure.sql` is the database's own dump (pg_dump, mysqldump or sqlite3's
-`.schema`), so Projections reads it with the [`sql-ddl`](../sql-ddl/README.md)
-library (which `sql-schema` is built on) and
-[sqlparser](https://crates.io/crates/sqlparser), in the dialect the dump shows
-(backquoted names or `ENGINE=` are MySQL, `pg_catalog` or `::` casts PostgreSQL,
-`AUTOINCREMENT` or `sqlite_` tables SQLite). The file is tokenized once and
-split at top-level semicolons (a function body's `$$...$$` is one token), and
-each statement is parsed on its own, so one the parser doesn't know is listed
-rather than fatal. The parser's tree says what a statement declares; the tokens
-give back expressions as the dump writes them.
+`.schema`), so the library reads it with its own reader of the statements those
+dumps write, a port of the [`sql-ddl`](../sql-ddl/README.md) library (which
+`sql-schema` is built on) and the part of
+[sqlparser](https://crates.io/crates/sqlparser) it used, in the dialect the dump
+shows (backquoted names or `ENGINE=` are MySQL, `pg_catalog` or `::` casts
+PostgreSQL, `AUTOINCREMENT` or `sqlite_` tables SQLite). A differential corpus
+the Rust reader wrote before it was removed pins the port
+([`tests/fixtures/README.md`](tests/fixtures/README.md)). The file is tokenized
+once and split at top-level semicolons (a function body's `$$...$$` is one
+token), and each statement is parsed on its own, so one the parser doesn't know
+is listed rather than fatal. The parser's tree says what a statement declares;
+the tokens give back expressions as the dump writes them.
 
 It reads, into the same declarations as `schema.rb`'s:
 
@@ -178,48 +197,43 @@ or a partitioning gem's, is skipped: the reader can't know what it declares.
 Teach it the statement instead, as a declaration of the schema DSL the `schemas`
 stage is made with. Foreign keys your naming implies but the database doesn't
 declare are keys a stage adds after `schemas`. The extension is a custom
-extractor: a small Rust program that runs the library's `run` with the default
+extractor: a small Ruby program that runs the library's `run` with the default
 composition, its schemas stage made with your DSL. It draws every table, column
 and key the built-in draws, under the same IDs, plus what your stages add:
 
-```rust
-use projections_extractor_active_record::{Declaration, Dsl, STAGE_SCHEMAS, defaults, schemas};
+```ruby
+require "githubnext/projections/rails"
 
-fn main() -> std::process::ExitCode {
-    let mut timescale = Dsl::active_record();
-    // `create_hypertable "metrics", time_column: "recorded_at"` marks the table it names.
-    timescale.define(
-        "create_hypertable",
-        Declaration::new(|schema, statement| {
-            let name = statement.call.positional().next().and_then(|name| name.name()).map(str::to_owned);
-            match name.and_then(|name| schema.table_mut(&name)) {
-                Some(table) => {
-                    table.data.insert("hypertable".into(), true.into());
-                }
-                None => schema.skip(statement.expr.line, &statement.expr.text),
-            }
-            Ok(())
-        }),
-    );
-    projections_extractor_active_record::run(|options| defaults(options).replace(STAGE_SCHEMAS, schemas(timescale)))
-}
+Schema = GitHubNext::Projections::Rails::Schema
+
+# `create_hypertable "metrics", time_column: "recorded_at"` marks the table it names.
+timescale = Schema::Dsl.active_record.define("create_hypertable") do |dump, statement|
+  table = dump.table(statement.call.positional.first&.name.to_s)
+  table ? table.data["hypertable"] = true : dump.skip(statement.expr.line, statement.expr.text)
+end
+
+Schema.run { |options| Schema.defaults(options).replace(Schema::STAGE_SCHEMAS, Schema.schemas(timescale)) }
 ```
 
 ```json
 {
   "id": "database",
   "extractor": {
-    "command": ["cargo", "run", "--quiet", "--manifest-path", "tools/database/Cargo.toml"],
-    "sources": ["tools/database"]
+    "command": ["bundle", "exec", "ruby", "tools/database/extract.rb"],
+    "sources": ["tools/database", "Gemfile", "Gemfile.lock"]
   },
   "renderer": "database"
 }
 ```
 
-The [`active-record` README](../active-record/README.md) describes the core (the
-readers, the `Dsl` and what a declaration uses), the stages, and the complete
-example its extension conformance test runs, which also adds a team's foreign
-keys.
+`bundle exec` loads the gems the project's `Gemfile` and `Gemfile.lock` name, so
+they're among the extractor's `sources`: a change to either changes the
+definition's digest, and `projections check` copies both.
+
+The [`githubnext-projections-rails` README](../sdk-ruby/rails/README.md)
+describes the core (the readers, the `Dsl` and what a declaration uses), the
+stages, how to install the gems, and the complete example its extension
+conformance test runs, which also adds a team's foreign keys.
 
 ## Tests
 
@@ -227,6 +241,12 @@ keys.
 cargo test -p projections-extractor-rails-schema
 ```
 
-`tests/output.rs` pins the extraction (or failure) and the diagnostics the
-built-in writes for each fixture and input in `tests/fixtures/goldens`, byte for
-byte.
+They run the program with the machine's Ruby 3.3 or newer, as an extraction
+does. `tests/output.rs` pins the extraction (or failure) and the diagnostics the
+built-in writes for each case of its differential corpus, packed as JSON Lines
+in `tests/fixtures/corpus`
+([`tests/fixtures/README.md`](tests/fixtures/README.md)), byte for byte, but for
+the order of the entities and relationships, which the Ruby SDK writes by ID,
+the order an extraction is read in. `tests/library.rs` runs the library's own
+tests, among them its extension conformance test and its golden test, which
+compares every capture byte for byte, in the order the Rust reader wrote it.

@@ -21,9 +21,9 @@ pub fn resolve(program: &str, path: Option<&str>, repositories: &[PathBuf]) -> R
     if let Some(file) = programs::search(program, path, cfg!(windows), Some(&excluded)) {
         return Ok(file);
     }
-    // Why not: one of its name in an absolute directory of `path` is inside, else there is none.
-    let absolute = std::env::join_paths(std::env::split_paths(path).filter(|directory| directory.is_absolute()))?;
-    match programs::search(program, &absolute, cfg!(windows), None) {
+    // Why not: one of its name in an absolute directory of `path` is inside, else there is none. Excluding nothing
+    // still searches absolute directories alone, never the working directory an empty entry names.
+    match programs::search(program, path, cfg!(windows), Some(&[])) {
         Some(file) => bail!(
             "{program} is on PATH only inside the repository ({}), which controls what it runs",
             file.display()
@@ -93,15 +93,17 @@ fn names(program: &str, windows: bool) -> Vec<String> {
     }
 }
 
-/// The file `program` runs as from `path`, as the child's own lookup finds it: on Windows, the first file of its
+/// The file `program` runs as from `path`'s absolute directories (all it holds, but for the working directory an empty
+/// `path` names), as the child's own lookup finds it: on Windows, the first file of its
 /// [`names`] in `path`'s directories, in order (each directory's in the names' order), as `cmd.exe` takes any file; elsewhere,
 /// the first this process may start ([`programs::search`]), as the system's lookup passes over one it can't.
 fn first_on(program: &str, path: &str) -> Option<PathBuf> {
     if !cfg!(windows) {
-        return programs::search(program, OsStr::new(path), false, None);
+        return programs::search(program, OsStr::new(path), false, Some(&[]));
     }
     let names = names(program, true);
     std::env::split_paths(path)
+        .filter(|directory| directory.is_absolute())
         .flat_map(|directory| names.iter().map(move |name| directory.join(name)))
         .find(|candidate| candidate.is_file())
 }
@@ -279,6 +281,25 @@ mod tests {
         assert_eq!(format!("{error:#}"), "elixir isn't on PATH");
         assert_eq!(search_path(&["elixir"], relative.to_str(), &repositories).unwrap(), "");
         assert_eq!(resolve("elixir", tools.to_str(), &repositories).unwrap(), machine);
+    }
+
+    // A PATH with no absolute directory finds nothing, though the working directory, which an empty or relative entry
+    // names, holds a program of the name; and nothing would run in its place.
+    #[test]
+    fn a_program_in_the_working_directory_isnt_on_a_path_with_no_absolute_directory() {
+        struct Planted(PathBuf);
+        impl Drop for Planted {
+            fn drop(&mut self) {
+                let _ = fs::remove_file(&self.0);
+            }
+        }
+        let name = format!("plantedprogram{}", std::process::id());
+        let _planted = Planted(script(&std::env::current_dir().unwrap(), &name));
+        for path in [None, Some(""), Some(".")] {
+            let error = resolve(&name, path, &[]).unwrap_err();
+            assert_eq!(format!("{error:#}"), format!("{name} isn't on PATH"), "{path:?}");
+            assert_eq!(search_path(&[&name], path, &[]).unwrap(), "", "{path:?}");
+        }
     }
 
     /// Runs `git` in `directory` with no system or global configuration.

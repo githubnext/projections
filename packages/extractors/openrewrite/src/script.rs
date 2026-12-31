@@ -49,7 +49,19 @@ const RULES: GraphRules = GraphRules {
     // Every name the drawing stage may write on what it draws, including ones it writes only when the source has
     // them: a script never supplies one, even where the built-in drew none.
     drawn_values: &["sourceSet", "qualifiedName", "version", "versions"],
-    drawn_ids: &["artifact:", "module:", "package:", "project:", "source:", "type:"],
+    // And the relationships, which share the items' IDs: an entity a script adds after the uses stage would take the ID
+    // of one the dependencies stage draws.
+    drawn_ids: &[
+        "artifact:",
+        "module:",
+        "package:",
+        "project:",
+        "source:",
+        "type:",
+        "contains:",
+        "depends-on:",
+        "uses:",
+    ],
 };
 
 /// The extraction `script` composes, of the data tables the definition selects at the revision `cx` examines: as

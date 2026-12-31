@@ -124,6 +124,21 @@ fn a_script_composes_the_same_extraction_as_the_same_stage_in_rust() {
 
 #[test]
 fn a_script_adds_its_own_values_but_never_changes_what_the_tables_say() {
+    // A relationship the dependencies stage draws later has an ID no entity a script adds takes.
+    let failed = first(
+        r#"load("@projections/openrewrite", "openrewrite")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return openrewrite.defaults(options).after(openrewrite.USES, stage("acme/note", note))
+
+def note(context):
+    context.add({"id": "depends-on:a:b", "kind": "note", "label": "note"})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("\"depends-on:a:b\" is an ID"), "{}", failed.message);
+
     let failed = first(
         r#"load("@projections/openrewrite", "openrewrite")
 load("@projections/sdk/extractor", "stage")

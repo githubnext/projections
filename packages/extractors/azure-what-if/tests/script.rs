@@ -382,6 +382,21 @@ def early(context):
     assert_eq!(failed.line, Some(8), "{}", failed.message);
     assert!(failed.message.contains("put this stage after it"), "{}", failed.message);
 
+    // An item's ID is a relationship's too: one the references stage draws later is never a script's.
+    let failed = first(
+        r#"load("@projections/azure", "azure")
+load("@projections/sdk/extractor", "stage")
+
+def pipeline(options, inputs):
+    return azure.defaults(options).after(azure.CONTAINMENT, stage("acme/note", note))
+
+def note(context):
+    context.add({"id": "references:a:b", "kind": "note", "label": "note"})
+"#,
+    );
+    assert_eq!(failed.line, Some(8), "{}", failed.message);
+    assert!(failed.message.contains("is an ID"), "{}", failed.message);
+
     let failed = first("load('@projections/azure', 'azure')\n\ndef pipeline(options, inputs):\n    return [azure.what_if(path = '')]\n");
     assert_eq!(failed.line, Some(4), "{}", failed.message);
     assert!(failed.message.contains("inputs.whatIfJsonPath"), "{}", failed.message);

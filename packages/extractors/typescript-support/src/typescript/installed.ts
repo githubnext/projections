@@ -1,8 +1,58 @@
 // Which installed packages a revision reads from the repository checkout rather than from its own `node_modules`.
 import path from 'node:path'
-import {lstat, realpath} from 'node:fs/promises'
+import {lstat, readlink, realpath} from 'node:fs/promises'
 import {containedIn, containedPath, type ExtractorContext} from '../shared.js'
+import {MAX_INSTALLED_LINKS} from '../constants.js'
 import {absent} from './model.js'
+
+/**
+ * Where an installed package's path leads: a file or folder of an installed package (`installed`, its path, and
+ * `offset`, that path relative to the directory it was found under), one of the revision's own files it leads back to
+ * (`revision`, relative to the project, for the revision's reader to read), or a link outside `node_modules`, which is
+ * never followed (`refused`).
+ */
+export type Resolved = {readonly installed: string; readonly offset: string} | {readonly revision: string} | {readonly refused: string}
+
+/** `file`'s path from one of `bases` (the same directory, spelled each way), `/`-separated; none outside all of them. */
+function offsetIn(bases: readonly string[], file: string): string | undefined {
+  for (const base of bases) {
+    const relative = path.relative(base, file)
+    if (relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))) {
+      return relative.split(path.sep).filter(Boolean).join('/')
+    }
+  }
+  return undefined
+}
+
+/**
+ * Resolves `relative`, a path under `base` through a `node_modules` folder, one name at a time: a link is followed only
+ * where it sits inside a `node_modules` folder (or is one), by its target as written, and only while that stays under
+ * `base` (whose other spellings `spellings` gives). The moment a link leads out of every `node_modules` folder, the rest
+ * of the path is handed on as it is, never resolved further, so the revision's reader reads it and refuses a link on
+ * it. A link that leaves `base` is an error.
+ */
+export async function resolveInstalled(base: string, relative: string, spellings: readonly string[] = []): Promise<Resolved> {
+  const pending = relative.split('/').filter(part => part !== '' && part !== '.')
+  let done: string[] = []
+  for (let hops = 0; pending.length > 0;) {
+    const part = pending.shift() ?? ''
+    if (part === '..') {
+      if (done.length === 0) throw new Error(`Extractor input may not traverse symlinks that leave the repository: ${relative}`)
+      done.pop()
+      continue
+    }
+    done.push(part)
+    const here = path.join(base, ...done)
+    if (!(await lstat(here)).isSymbolicLink()) continue
+    if (!done.includes('node_modules')) return {refused: done.join('/')}
+    if (++hops > MAX_INSTALLED_LINKS) throw new Error(`Too many links on the way to installed package file ${relative}`)
+    const target = offsetIn([base, ...spellings], path.resolve(path.dirname(here), await readlink(here)))
+    if (target === undefined) throw new Error(`Extractor input may not traverse symlinks that leave the repository: ${relative}`)
+    done = target.split('/').filter(Boolean)
+    if (!done.includes('node_modules')) return {revision: [...done, ...pending].join('/')}
+  }
+  return {installed: path.join(base, ...done), offset: done.join('/')}
+}
 
 /** Whether `file` is inside the directory `root`. */
 function within(root: string, file: string): boolean {

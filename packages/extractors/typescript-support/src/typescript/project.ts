@@ -144,11 +144,15 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
  * tsconfig that holds none of it adds nothing instead, as building its programs finds.
  */
 export async function projectFor(
-  requested: ExtractorContext,
+  given: ExtractorContext,
   {api = false, reader}: {api?: boolean; reader: RevisionReader},
 ): Promise<Project> {
-  const root = await sourcePath(requested, '.')
-  const files = new SourceFiles(requested, root, reader)
+  const root = await sourcePath(given, '.')
+  // The installed packages are decided by what the helper listed; everything the project reads is the reader's.
+  const files = new SourceFiles(given, root, reader)
+  // The revision's own files, as its reader lists them (within the scope, with the declared build outputs): an entry
+  // point pattern matches only these, so a file the reader refuses never becomes a required entry point.
+  const requested: ExtractorContext = {...given, files: reader.files()}
   await loadTracked(files)
   // Read alone (`--only`), the request names only that tsconfig's entry points, and only its programs are built.
   const requestedOptions = inputs(requested)

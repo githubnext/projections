@@ -1,9 +1,9 @@
 import path from 'node:path'
 import {lstat, readdir, readFile} from 'node:fs/promises'
-import {containedIn, containedPath, type ExtractorContext, type RevisionReader} from '../shared.js'
+import {repositoryRoot, type ExtractorContext, type RevisionReader} from '../shared.js'
 import {withoutBom} from '../json/parse.js'
 import {absent, code, slash} from './model.js'
-import {InstalledPackages} from './installed.js'
+import {InstalledPackages, resolveInstalled} from './installed.js'
 import {MAX_INPUT_FILE_BYTES} from '../constants.js'
 
 /** Whether a root-relative path goes through a `node_modules` folder: an installed package's, not the revision's own. */
@@ -71,16 +71,21 @@ export class SourceFiles {
   async locate(relative: string): Promise<Location> {
     if (!installedPath(relative)) return this.inRevision(relative)
     if (await this.installed.fromCheckout(relative)) {
-      const real = await containedIn(this.checkout, relative)
-      const offset = slash(path.relative(this.checkout, real))
-      if (installedPath(offset)) return {key: path.join(this.root, offset), installed: real}
-      return this.inRevision(offset)
+      const found = await resolveInstalled(this.checkout, relative)
+      if ('installed' in found) return {key: path.join(this.root, ...found.offset.split('/')), installed: found.installed}
+      return this.leftModules(relative, found)
     }
     this.ownerInRevision(relative)
-    const real = await containedPath(this.context, relative)
-    const offset = slash(path.relative(this.root, real))
-    if (installedPath(offset)) return {key: real, installed: real}
-    return this.inRevision(offset)
+    // The root as the request gives it, too: a link may name it so rather than by its real path.
+    const found = await resolveInstalled(this.root, relative, [path.resolve(repositoryRoot(this.context))])
+    if ('installed' in found) return {key: found.installed, installed: found.installed}
+    return this.leftModules(relative, found)
+  }
+
+  /** Where an installed package's path that left `node_modules` leads: one of the revision's files, or a refused link. */
+  private leftModules(relative: string, found: {readonly revision: string} | {readonly refused: string}): Location {
+    if ('revision' in found) return this.inRevision(found.revision)
+    else throw new RefusedInput(relative, new Error(`Extractor input may not traverse symlinks: ${found.refused}`))
   }
 
   /** `relative`, one of the revision's own files or folders, if its reader allows it; absent if the revision lacks it. */

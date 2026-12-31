@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {symlinkSync, writeFileSync} from 'node:fs'
+import {mkdirSync, symlinkSync, writeFileSync} from 'node:fs'
 import path from 'node:path'
 import test, {type TestContext} from 'node:test'
 import {
@@ -36,6 +36,7 @@ function revision(t: TestContext, {files, unlisted = {}, scope, buildOutputs}: R
   const parent = scratch(t, 'reads-')
   const root = path.join(parent, 'repository')
   writeFiles(root, {...files, ...unlisted})
+  mkdirSync(path.join(root, 'node_modules'), {recursive: true})
   const listing = path.join(parent, 'files.json')
   writeFileSync(listing, JSON.stringify(Object.keys(files).toSorted()))
   const base = {
@@ -97,4 +98,35 @@ test('a declared entry point the reader refuses fails with its reason', async t 
   const files = {...PACKAGE, 'src/index.ts': 'export const own = 1\n'}
   const {context} = revision(t, {files, scope: ['package.json', 'tsconfig.json', 'lib']})
   await assert.rejects(labels(context), /Cannot read TypeScript input \x60src\/index\.ts\x60: .*outside its declared scope/u)
+})
+
+test("a workspace package reached through node_modules is read under the revision's rules, its own links included", async t => {
+  const files = {
+    ...PACKAGE,
+    'src/index.ts': "export {made} from 'shapes'\n",
+    'packages/shapes/package.json': JSON.stringify({name: 'shapes', type: 'module', types: './types/index.d.ts'}),
+    'packages/shapes/hidden/index.d.ts': 'export declare const made: number\n',
+  }
+  const direct = {
+    ...files,
+    'packages/shapes/package.json': JSON.stringify({name: 'shapes', type: 'module', types: './hidden/index.d.ts'}),
+  }
+  // As a workspace install links it: its own files resolve through the link.
+  const installed = revision(t, {files: direct})
+  symlinkSync(path.join(installed.root, 'packages/shapes'), path.join(installed.root, 'node_modules/shapes'), 'junction')
+  assert.deepEqual(await labels(installed.context), ['made'])
+  // A link of the package's own, which the reader refuses, isn't followed.
+  const {root, context} = revision(t, {files})
+  symlinkSync(path.join(root, 'packages/shapes'), path.join(root, 'node_modules/shapes'), 'junction')
+  symlinkSync(path.join(root, 'packages/shapes/hidden'), path.join(root, 'packages/shapes/types'), 'junction')
+  await assert.rejects(labels(context), /TS2307/u)
+})
+
+test("an entry point pattern matches only files the reader lists, so one outside the scope isn't required", async t => {
+  const files = {...PACKAGE, 'src/public.ts': 'export const shown = 1\n', 'src/private.ts': 'export const hidden = 1\n'}
+  const {context} = revision(t, {files, scope: ['package.json', 'tsconfig.json', 'src/public.ts']})
+  const definition = {...DEFINITION, inputs: {entrypoints: {'./*': './src/*.ts'}}}
+  const scoped = (input: ExtractorContext['input']): ExtractorContext['input'] => ({...input, projection: {id: 'api', definition}})
+  const request = context.request ? scoped(context.request) : undefined
+  assert.deepEqual(await labels({...context, input: scoped(context.input), ...(request ? {request} : {})}), ['shown'])
 })

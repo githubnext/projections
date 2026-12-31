@@ -272,14 +272,9 @@ def _trampoline(steps):
 
 
 def _empty(tokens):
-    # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out.
-    for token in tokens:
-        if token[0] != "alternates":
-            return False
-        for branch in token[1]:
-            if not (yield _empty(branch)):
-                return False
-    return True
+    # Whether `tokens` write nothing: alternatives, each of whose branches does too, which globset leaves out. Their
+    # parser noted what each writes as it closed them, so this reads only `tokens`, never the groups inside them.
+    return all(token[0] == "alternates" and token[2][0] == 0 for token in tokens)
 
 
 class _Automaton:
@@ -314,7 +309,7 @@ class _Automaton:
         if kind == "alternates":
             branches = []
             for branch in token[1]:
-                if not (yield _empty(branch)):
+                if not _empty(branch):
                     branches.append((yield self.sequence(branch, following)))
             return self.add(None, branches) if branches else following
         if kind == "literal":

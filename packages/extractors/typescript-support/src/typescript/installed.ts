@@ -1,76 +1,8 @@
 // Which installed packages a revision reads from the repository checkout rather than from its own `node_modules`.
 import path from 'node:path'
-import {lstat, readlink, realpath} from 'node:fs/promises'
+import {lstat, realpath} from 'node:fs/promises'
 import {containedIn, containedPath, type ExtractorContext} from '../shared.js'
-import {MAX_INSTALLED_LINKS} from '../constants.js'
 import {absent} from './model.js'
-
-/**
- * Where an installed package's path leads: a file or folder of an installed package (`installed`, its path, and
- * `offset`, that path relative to the directory it was found under), one of the revision's own files it leads back to
- * (`revision`, relative to the project, for the revision's reader to read), or a link outside `node_modules`, which is
- * never followed (`refused`).
- */
-export type Resolved = {readonly installed: string; readonly offset: string} | {readonly revision: string} | {readonly refused: string}
-
-/** The names of `file`, split on either separator, as written: `.`, `..` and empty names kept for the walk to handle. */
-const namesOf = (file: string): string[] => file.split(/[\\/]/u)
-
-/** A Windows link target's long-path prefix, which names the same path. */
-const LONG_PATH = '\\\\?\\'
-
-/**
- * The names an absolute link target has below one of `bases` (the same directory, spelled each way), as written, `..`
- * included; none when it isn't written below any of them.
- */
-function belowBase(bases: readonly string[], target: string): string[] | undefined {
-  const names = namesOf(target.startsWith(LONG_PATH) ? target.slice(LONG_PATH.length) : target).filter(name => name !== '')
-  for (const base of bases) {
-    const prefix = namesOf(path.resolve(base)).filter(name => name !== '')
-    if (prefix.length <= names.length && prefix.every((name, index) => name === names[index])) return names.slice(prefix.length)
-  }
-  return undefined
-}
-
-/** The error for a link that leaves `base`. */
-const leaves = (relative: string): Error => new Error(`Extractor input may not traverse symlinks that leave the repository: ${relative}`)
-
-/**
- * Resolves `relative`, a path under `base` through a `node_modules` folder, one name at a time, as the file system
- * would, from folders already resolved: a link is followed only where it sits inside a `node_modules` folder (or is
- * one), by its target as written (a `..` in it is taken after the links before it), and only while that stays under
- * `base` (whose other spellings `spellings` gives). Every link of a chain is checked so. Once the path is outside every
- * `node_modules` folder, a link on it is never followed (`refused`), and the path it ends at is one of the revision's
- * own files (`revision`), for the revision's reader to read. A link that leaves `base` is an error.
- */
-export async function resolveInstalled(base: string, relative: string, spellings: readonly string[] = []): Promise<Resolved> {
-  const pending = namesOf(relative)
-  // The folders resolved so far, from `base`: none of them a link.
-  let done: string[] = []
-  for (let hops = 0; pending.length > 0;) {
-    const part = pending.shift() ?? ''
-    if (part === '' || part === '.') continue
-    if (part === '..') {
-      if (done.length === 0) throw leaves(relative)
-      done.pop()
-      continue
-    }
-    done.push(part)
-    if (!(await lstat(path.join(base, ...done))).isSymbolicLink()) continue
-    if (!done.includes('node_modules')) return {refused: done.join('/')}
-    if (++hops > MAX_INSTALLED_LINKS) throw new Error(`Too many links on the way to installed package file ${relative}`)
-    const target = await readlink(path.join(base, ...done))
-    done.pop()
-    if (path.isAbsolute(target) || target.startsWith(LONG_PATH)) {
-      const below = belowBase([base, ...spellings], target)
-      if (below === undefined) throw leaves(relative)
-      done = []
-      pending.unshift(...below)
-    } else pending.unshift(...namesOf(target))
-  }
-  if (done.includes('node_modules')) return {installed: path.join(base, ...done), offset: done.join('/')}
-  else return {revision: done.join('/')}
-}
 
 /** Whether `file` is inside the directory `root`. */
 function within(root: string, file: string): boolean {

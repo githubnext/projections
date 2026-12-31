@@ -3,7 +3,8 @@ import {lstat, readdir, readFile} from 'node:fs/promises'
 import {repositoryRoot, type ExtractorContext, type RevisionReader} from '../shared.js'
 import {withoutBom} from '../json/parse.js'
 import {absent, code, slash} from './model.js'
-import {InstalledPackages, resolveInstalled} from './installed.js'
+import {InstalledPackages} from './installed.js'
+import {resolveInstalled} from './links.js'
 import {MAX_INPUT_FILE_BYTES} from '../constants.js'
 
 /** Whether a root-relative path goes through a `node_modules` folder: an installed package's, not the revision's own. */

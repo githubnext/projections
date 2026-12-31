@@ -177,3 +177,19 @@ test(
     assert.equal(shape?.data?.signature, 'shape: { store: true }')
   },
 )
+
+test(
+  'a link target that goes through a file under node_modules leads nowhere, as the file system says',
+  {skip: process.platform === 'win32' && 'a relative link needs privilege'},
+  async t => {
+    const files = {...PACKAGE, 'src/index.ts': "export {made} from 'pkg'\n"}
+    const {root, context} = revision(t, {files})
+    writeFiles(root, {
+      'node_modules/bridge': 'not a folder\n',
+      'node_modules/safe/package.json': JSON.stringify({name: 'pkg', type: 'module', types: './index.d.ts'}),
+      'node_modules/safe/index.d.ts': 'export declare const made: number\n',
+    })
+    symlinkSync('bridge/../safe', path.join(root, 'node_modules/pkg'), 'dir')
+    await assert.rejects(labels(context), /TS2307/u)
+  },
+)

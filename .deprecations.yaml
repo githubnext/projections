@@ -70,7 +70,8 @@ deprecations:
     replacement: "`scopeChoice`'s `noteTitle`, the `scope.nothing-hidden-title` message with the number of changes, in the host's words (`nothingHiddenNote`)."
     deprecated: 0.16.0
     remove: 0.17.0
-    note: Deprecated in pull request 2129, which opened no tracking issue. The host workspace is private, so nothing outside this repository imports it.
+    issue: 2139
+    note: Deprecated in pull request 2129. The host workspace is private, so nothing outside this repository imports it.
     locations:
       - {path: packages/host/core/src/scope.ts, contains: nothingHiddenTitle}
       - {path: packages/host/core/src/index.ts, contains: nothingHiddenTitle}

@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 pub(super) struct Roots {
     /// Each excluded directory and its repository's other places, as named and with their links resolved.
     places: Vec<PathBuf>,
-    /// The common Git directory of each excluded one's repository, with its links resolved: a checkout whose `.git` leads
-    /// into one is that repository's, whether or not its Git directory records it ([`Roots::checkout_holds`]).
+    /// The common Git directory of each excluded one's repository, as named and with its links resolved: a checkout whose
+    /// `.git` leads into one is that repository's, whether or not its Git directory records it ([`Roots::checkout_holds`]).
     commons: Vec<PathBuf>,
 }
 
@@ -20,12 +20,13 @@ impl Roots {
         self.places.iter().any(|root| within(path, root, windows)) || self.checkout_holds(path, windows)
     }
 
-    /// Whether a directory at or above `path` has a `.git` (a directory, a file naming one, or a link to either, dangling
-    /// too) that leads into one of [`Roots::commons`]: its Git directory is in one (the common directory itself, or a
-    /// worktree's own under its `worktrees`, recorded there or not), or names one as its common directory. Every such directory is
-    /// asked, not only the nearest, so a checkout of another repository inside a missed one doesn't hide it. This finds
-    /// a checkout of the repository that nothing under its Git directory names, such as a main checkout whose `.git`
-    /// links to metadata elsewhere, examined from a linked worktree, or one only Git's own reading of its config names.
+    /// Whether a directory at or above `path` has a `.git` (a directory, a file naming one, or a link to either,
+    /// dangling too) that leads into one of [`Roots::commons`]: its Git directory, as named or as its links lead, is in
+    /// one (the common directory itself, or a worktree's own under its `worktrees`, recorded there or not), or can't be
+    /// placed, or names one as its common directory. Every such directory is asked, not only the nearest, so a checkout
+    /// of another repository inside a missed one doesn't hide it. This finds a checkout of the repository that nothing
+    /// under its Git directory names, such as a main checkout whose `.git` links to metadata elsewhere, examined from a
+    /// linked worktree, or one only Git's own reading of its config names.
     fn checkout_holds(&self, path: &Path, windows: bool) -> bool {
         if self.commons.is_empty() {
             return false;
@@ -46,7 +47,10 @@ impl Roots {
                 },
                 _ => return false,
             };
-            resolved_where_it_exists(&git).is_some_and(|git| leads_in(&git))
+            // As named and as followed both, and one that can't be placed (links that go round, a `..` after what
+            // doesn't exist) is held: excluding too much is safe, and too little isn't.
+            leads_in(&git)
+                || resolved_where_it_exists(&git).is_none_or(|git| leads_in(&git))
                 || common_directory(&git).canonicalize().is_ok_and(|common| leads_in(&common))
         })
     }
@@ -102,8 +106,8 @@ fn placed(path: &Path) -> Option<Placed> {
 
 /// Each of `excluded` as given and with its links resolved, so a path is matched however it's named, and for one at the
 /// top of a checkout or a Git directory, its repository's other places ([`repository_places`]) and its common Git
-/// directory ([`Roots::commons`]); `None` when one of `excluded` can't be resolved, so nothing is found rather than
-/// something in it.
+/// directory ([`Roots::commons`]); `None` when one of `excluded` can't be resolved, or has a `.git` that isn't a Git
+/// directory Git would take, so nothing is found rather than something in it.
 pub(super) fn roots(excluded: &[&Path]) -> Option<Roots> {
     let mut roots = Roots {
         places: Vec::new(),
@@ -113,10 +117,16 @@ pub(super) fn roots(excluded: &[&Path]) -> Option<Roots> {
         roots.places.push(root.to_path_buf());
         roots.places.push(root.canonicalize().ok()?);
         let Some(git) = git_directory_of(root) else {
+            // A `.git` Git wouldn't take (one whose `commondir` or `HEAD` isn't a file, say) names no repository whose
+            // other places could be kept out: nothing is found.
+            if std::fs::symlink_metadata(root.join(".git")).is_ok() {
+                return None;
+            }
             continue;
         };
         let common = common_directory(&git);
         roots.commons.extend(common.canonicalize().ok());
+        roots.commons.push(common.clone());
         for place in repository_places(common) {
             // One Git records that is gone (a removed worktree) is kept out as named.
             roots.places.extend(place.canonicalize().ok());

@@ -21,8 +21,8 @@ fn a_link_into_the_checkout_in_a_kept_directory_is_listed_and_an_ordinary_file_i
     // Out of the repository, or to a directory in it: not listed.
     std::os::unix::fs::symlink(machine.join("ordinary"), machine.join("elsewhere")).unwrap();
     std::os::unix::fs::symlink(main.join("bin"), machine.join("directory")).unwrap();
-    // A dangling target is resolved as far as it exists: one that only names the repository before a `..` isn't in it,
-    // and one through a link to a directory in it is.
+    // A dangling target is resolved as far as it exists, and taken as named too: one that names the repository before a
+    // `..` is listed as named, and one through a link to a directory in it as it resolves.
     std::os::unix::fs::symlink(main.join("..").join("elsewhere").join("missing"), machine.join("escaped")).unwrap();
     let outside = base.join("outside");
     fs::create_dir_all(&outside).unwrap();
@@ -31,6 +31,9 @@ fn a_link_into_the_checkout_in_a_kept_directory_is_listed_and_an_ordinary_file_i
     // A dangling link to another dangling link, outside the repository, that points into it.
     std::os::unix::fs::symlink(main.join("bin").join("gone"), base.join("hop")).unwrap();
     std::os::unix::fs::symlink(base.join("hop"), machine.join("chained")).unwrap();
+    // A `..` after a directory in the repository that doesn't exist: it can't be placed, but it's named there.
+    let stepped = main.join("missing").join("..").join("tool");
+    std::os::unix::fs::symlink(&stepped, machine.join("stepped")).unwrap();
     let path = std::env::join_paths([&machine, &main.join("bin")]).unwrap();
     assert_eq!(
         links_into(&path, &[&main], false),
@@ -38,7 +41,9 @@ fn a_link_into_the_checkout_in_a_kept_directory_is_listed_and_an_ordinary_file_i
             (machine.join("aliased"), main.join("bin").join("missing")),
             (machine.join("chained"), main.join("bin").join("gone")),
             (machine.join("dangling"), two.join("gone")),
-            (machine.join("linked"), tool)
+            (machine.join("escaped"), main.join("..").join("elsewhere").join("missing")),
+            (machine.join("linked"), tool),
+            (machine.join("stepped"), stepped)
         ]
     );
 }

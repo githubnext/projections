@@ -407,16 +407,20 @@ fn a_fifo_in_a_git_directory_is_never_read() {
         let checkout = super::git_directory(&gitfile.join(".git"));
         let checkouts = super::checkouts(&configured.join(".git"));
         let searched = path(&[&base.join("machine")]);
-        let found = search("git.exe", &searched, true, Some(&[&common, &head, &gitfile, &configured]));
-        sender.send((taken, checkout, checkouts, found, configured)).unwrap();
+        // Excluded, a `.git` Git wouldn't take names no repository to keep out, so nothing is found; one whose configs
+        // alone are FIFOs is kept out as any other.
+        let found = [&common, &head, &gitfile].map(|top| search("git.exe", &searched, true, Some(&[top])));
+        let beside = search("git.exe", &searched, true, Some(&[&configured]));
+        sender.send((taken, checkout, checkouts, found, beside, configured)).unwrap();
     });
-    let (taken, checkout, checkouts, found, configured) = receiver
+    let (taken, checkout, checkouts, found, beside, configured) = receiver
         .recv_timeout(std::time::Duration::from_secs(10))
         .expect("reading a FIFO blocked");
     assert_eq!(taken, [false, false]);
     assert!(!checkout);
     assert_eq!(checkouts, [configured]);
-    assert_eq!(found, Some(installed));
+    assert_eq!(found, [None, None, None]);
+    assert_eq!(beside, Some(installed));
 }
 
 #[cfg(unix)]
@@ -490,4 +494,57 @@ fn dangling_links_are_followed_but_never_round_a_cycle() {
     std::os::unix::fs::symlink(base.join("there"), base.join("here")).unwrap();
     std::os::unix::fs::symlink(base.join("here"), base.join("there")).unwrap();
     assert_eq!(resolved(&base.join("here").join("inside")), None);
+}
+
+#[test]
+fn an_excluded_root_whose_git_isnt_gits_finds_nothing() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let root = base.join("root");
+    git_directory_in(&root);
+    // A `commondir` that's a directory: Git wouldn't take the `.git` for a Git directory.
+    fs::create_dir_all(root.join(".git").join("commondir")).unwrap();
+    file(&base.join("machine"), "git.exe");
+    assert_eq!(search("git.exe", &path(&[&base.join("machine")]), true, Some(&[&root])), None);
+}
+
+#[test]
+fn a_checkout_whose_git_directory_cant_be_placed_or_is_named_into_the_repository_is_kept_out() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let (main, _, _) = linked_worktrees(&base);
+    let installed = file(&base.join("machine"), "git.exe");
+    let kept_out = |checkout: &Path| {
+        file(&checkout.join("bin"), "git.exe");
+        let searched = path(&[&checkout.join("bin"), &base.join("machine")]);
+        assert_eq!(
+            search("git.exe", &searched, true, Some(&[&main])),
+            Some(installed.clone()),
+            "{}",
+            checkout.display()
+        );
+    };
+    // A `.git` file naming a `..` after a directory that doesn't exist: it can't be placed.
+    let stepped = base.join("stepped");
+    fs::create_dir_all(&stepped).unwrap();
+    fs::write(stepped.join(".git"), "gitdir: missing/../elsewhere\n").unwrap();
+    kept_out(&stepped);
+    #[cfg(unix)]
+    {
+        // Naming links that point at each other.
+        let cycle = base.join("cycle");
+        fs::create_dir_all(&cycle).unwrap();
+        std::os::unix::fs::symlink(base.join("there"), base.join("here")).unwrap();
+        std::os::unix::fs::symlink(base.join("here"), base.join("there")).unwrap();
+        fs::write(cycle.join(".git"), format!("gitdir: {}\n", base.join("here").display())).unwrap();
+        kept_out(&cycle);
+        // Named into the repository's Git directory, though a link there leads elsewhere.
+        let redirected = base.join("redirected");
+        fs::create_dir_all(&redirected).unwrap();
+        fs::create_dir_all(base.join("elsewhere")).unwrap();
+        std::os::unix::fs::symlink(base.join("elsewhere"), main.join(".git").join("redirect")).unwrap();
+        let named = main.join(".git").join("redirect").join("own");
+        fs::write(redirected.join(".git"), format!("gitdir: {}\n", named.display())).unwrap();
+        kept_out(&redirected);
+    }
 }

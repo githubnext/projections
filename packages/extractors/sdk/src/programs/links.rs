@@ -11,10 +11,10 @@ use std::path::{Path, PathBuf};
 
 /// Each link in a directory of the search path `path` that a program started without trust may search
 /// ([`super::kept_directories`]) whose target is inside one of `excluded` or a checkout of their repositories, with the
-/// target: as it resolves, or, for one that doesn't, as far as the path it names resolves (its links and `..`), the
-/// rest as named. A link to a directory isn't one, as it runs nothing; nor is one that names nothing to read, such as a
-/// Windows app execution alias, nor a file that isn't a link, which no search path lookup can tell from any other
-/// installed program.
+/// target: as it resolves (for one that doesn't, as far as the path it names resolves, its links and `..`, the rest as
+/// named), or else as the link names it. A link to a directory isn't one, as it runs nothing; nor is one that names
+/// nothing to read, such as a Windows app execution alias, nor a file that isn't a link, which no search path lookup
+/// can tell from any other installed program.
 pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathBuf, PathBuf)> {
     let Some(roots) = roots(excluded) else {
         return Vec::new();
@@ -29,11 +29,14 @@ pub fn links_into(path: &OsStr, excluded: &[&Path], windows: bool) -> Vec<(PathB
                 continue;
             }
             let link = entry.path();
-            let target = link.canonicalize().ok().or_else(|| {
-                let named = std::fs::read_link(&link).ok()?;
-                resolved_where_it_exists(&directory.join(named))
-            });
-            if let Some(target) = target.filter(|target| !target.is_dir() && roots.hold(target, windows)) {
+            // As it resolves, and as the link names it: a target named in the repository is one, wherever it leads.
+            let named = std::fs::read_link(&link).ok().map(|named| directory.join(named));
+            let followed = link.canonicalize().ok().or_else(|| resolved_where_it_exists(named.as_deref()?));
+            let target = [followed, named]
+                .into_iter()
+                .flatten()
+                .find(|target| !target.is_dir() && roots.hold(target, windows));
+            if let Some(target) = target {
                 found.push((link, target));
             }
         }

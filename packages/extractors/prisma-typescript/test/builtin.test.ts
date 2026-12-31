@@ -195,6 +195,41 @@ test("a workspace's own Prisma, installed beside its schema, reads it from the r
   }
 })
 
+test("a nested project's definition may name a schema file above it, read through the runner's request", async () => {
+  const root = await mkdtemp(path.join(tmpdir(), 'prisma-builtin-'))
+  try {
+    const installed = path.dirname(fileURLToPath(import.meta.resolve('prisma/package.json')))
+    for (const file of ['package.json', 'build/prisma_schema_build_bg.wasm']) {
+      await mkdir(path.dirname(path.join(root, 'node_modules/prisma', file)), {recursive: true})
+      await copyFile(path.join(installed, file), path.join(root, 'node_modules/prisma', file))
+    }
+    await mkdir(path.join(root, 'shared'))
+    await mkdir(path.join(root, 'apps/api'), {recursive: true})
+    await writeFile(path.join(root, 'shared/schema.prisma'), 'model Shared {\n  id Int @id\n}\n')
+    await writeFile(path.join(root, 'apps/api/index.ts'), '')
+    const listing = path.join(root, 'files.json')
+    await writeFile(listing, JSON.stringify(['apps/api/index.ts', 'shared/schema.prisma']))
+    const request = fixtureRequest(root, {inputs: {schema: '../../shared/schema.prisma'}}).toJSON()
+    const nested = {...request, repository: {...request.repository, project: 'apps/api', files: {file: listing}}}
+    const built = await collectPrismaRequest(nested, path.join(root, 'apps/api'), root)
+    assert.deepEqual(
+      built.entities.filter(entity => entity.kind === 'table').map(entity => entity.label),
+      ['Shared'],
+    )
+    // Named, but not the revision's: a missing input, as the built-in reports one.
+    const gone = {
+      ...nested,
+      projection: {
+        ...nested.projection,
+        definition: {...nested.projection.definition, inputs: {schemas: ['../../shared/schema.prisma', '../../gone/schema.prisma']}},
+      },
+    }
+    assert.deepEqual((await collectPrismaRequest(gone, path.join(root, 'apps/api'), root)).missingInputs, ['../../gone/schema.prisma'])
+  } finally {
+    await rm(root, {recursive: true, force: true})
+  }
+})
+
 test('a Prisma 8 schema is read from the contract it commits, with no Prisma installed', async () => {
   const contract = await readFile(fileURLToPath(new URL('fixtures/qualified-indexes/prisma/contract.json', import.meta.url)), 'utf8')
   const root = await mkdtemp(path.join(tmpdir(), 'projections-prisma-builtin-'))

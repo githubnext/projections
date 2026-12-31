@@ -44,7 +44,8 @@ function annotated(context: Context<SchemaAnalysis>): Extraction['entities'] {
     const merged: Data = {...entity.data}
     for (const [key, value] of data) {
       if (Object.hasOwn(merged, key)) throw new Error(`${entity.id} already has data.${key}, which a stage gives it again`)
-      merged[key] = value
+      // An own data property, whatever the key: `__proto__` is a JSON key like any other, not the prototype.
+      Object.defineProperty(merged, key, {value, enumerable: true, writable: true, configurable: true})
     }
     return {...entity, data: merged}
   })
@@ -69,6 +70,15 @@ export async function buildSchema(analysis: SchemaAnalysis, pipeline: Pipeline<S
   }
 }
 
+/**
+ * `extraction`, with the schema files the definition names that the revision lacks (`schemaFiles`' `missing`) among its
+ * missing inputs, when some named ones were read: as the built-in reports them.
+ */
+export function withMissing(extraction: Extraction, options: SchemaOptions, missing: readonly string[]): Extraction {
+  if ((options.schema === undefined && options.schemas === undefined) || !missing.length) return extraction
+  return {...extraction, missingInputs: [...new Set([...(extraction.missingInputs ?? []), ...missing])]}
+}
+
 /** An absent extraction: the revision has none of the schema files `missing` names. */
 export function absentSchema(missing: readonly string[]): Extraction {
   return {protocolVersion: 0, schema: SCHEMA, presence: 'absent', missingInputs: [...missing], entities: [], relationships: []}
@@ -91,5 +101,5 @@ export async function extractSchemaWith(
   if (!selected.files.length) return absentSchema(selected.missing)
   const analysis = readFiles(request, readSchemaFiles(request, options), engine)
   if (analysis === undefined) throw new Error('The revision has no Prisma schema files')
-  return buildSchema(analysis, pipeline)
+  return withMissing(await buildSchema(analysis, pipeline), options, selected.missing)
 }

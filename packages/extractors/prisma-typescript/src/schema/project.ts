@@ -10,7 +10,7 @@ import {defaults, extractWith} from '../pipeline.ts'
 import {readSnapshot} from '../snapshot.ts'
 import type {SchemaEngine} from './engine.ts'
 import type {SchemaOptions} from './options.ts'
-import {absentSchema, buildSchema, schemaDefaults} from './pipeline.ts'
+import {absentSchema, buildSchema, schemaDefaults, withMissing} from './pipeline.ts'
 import {readFiles, readSchemaFiles, schemaFiles, type SchemaAnalysis, type SchemaRequest} from './read.ts'
 
 /** What reads a project: the revision, its inputs, where its packages are installed, and whether the run is trusted. */
@@ -46,9 +46,10 @@ export async function extractProject(
   const marked = prisma8Schemas(files)
   if (marked.length) {
     const contract = locateContract(request.files, marked)
-    return extractWith({...request, trusted: request.trusted ?? false}, {contract}, builds.contract ?? defaults)
+    const built = await extractWith({...request, trusted: request.trusted ?? false}, {contract}, builds.contract ?? defaults)
+    return withMissing(built, options, selected.missing)
   }
   const analysis = readFiles(request, files, engine)
   if (analysis === undefined) throw new Error('The revision has no Prisma schema files')
-  return buildSchema(analysis, schema)
+  return withMissing(await buildSchema(analysis, schema), options, selected.missing)
 }

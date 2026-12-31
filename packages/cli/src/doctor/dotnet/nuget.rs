@@ -106,6 +106,8 @@ pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, Str
 /// The granted variables that say where .NET and NuGet keep their files, which the probe passes on, in any case as
 /// Windows reads names. Doctor runs without trust, and a grant is not an execution grant: a granted variable that makes
 /// `dotnet` load code, such as `DOTNET_STARTUP_HOOKS`, could run the checkout's, so no other grant reaches the probe.
+/// A Python launcher's version probe takes every grant but those `PROBE_DENIED` in `python.rs` names, since a
+/// version manager's selectors have no fixed list.
 const LOCATING: [&str; 12] = [
     "DOTNET_ROOT",
     "DOTNET_CLI_HOME",

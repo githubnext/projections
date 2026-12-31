@@ -72,3 +72,29 @@ fn aspire_app_model_needs_nothing_installed_on_a_checkout_without_csharp() {
         "{report}"
     );
 }
+
+/// A custom extractor's bare Python launcher is asked with the variables its definition grants, as the command runs: a
+/// version manager's shim that runs Python 3 only for the version a variable selects is found once it's granted.
+#[cfg(unix)]
+#[test]
+fn a_custom_extractors_python_launcher_is_asked_with_its_granted_variables() {
+    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    crate::test_support::write_executable(
+        &machine.path().join("python"),
+        "#!/bin/sh\n[ \"$PYENV_VERSION\" = 3 ] && echo Python 3.12.0\n",
+    );
+    let runner = Runner::new(checkout.path().into(), false).with_variables(BTreeMap::from([("PYENV_VERSION".to_owned(), "3".to_owned())]));
+    let program = |definition: Value| {
+        let environment = granted_environment(&runner, &definition);
+        extractor_program(
+            checkout.path(),
+            checkout.path(),
+            "python3",
+            &environment,
+            machine.path().as_os_str(),
+        )
+    };
+    let found = program(json!({"execution": {"environment": ["PYENV_VERSION"]}})).unwrap();
+    assert_eq!(found, machine.path().join("python"));
+    assert!(program(json!({})).is_err());
+}

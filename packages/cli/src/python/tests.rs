@@ -734,3 +734,15 @@ fn a_shim_whose_python_is_installed_after_a_launch_runs_on_the_next() {
     std::fs::write(&installed, "").unwrap();
     assert!(launch(&written, &environment, Finding::Trusted, project.path()).is_ok());
 }
+
+#[test]
+fn a_probe_denies_code_running_variables_in_any_case_on_windows_alone() {
+    for windows in [false, true] {
+        assert!(probe_denied("PYTHONPATH", windows));
+        assert!(probe_denied("DYLD_INSERT_LIBRARIES", windows));
+        assert!(!probe_denied("PYENV_VERSION", windows));
+        assert!(!probe_denied("ENVIRONMENT", windows));
+    }
+    assert!(probe_denied("PythonPath", true) && probe_denied("dyld_library_path", true));
+    assert!(!probe_denied("PythonPath", false) && !probe_denied("dyld_library_path", false));
+}

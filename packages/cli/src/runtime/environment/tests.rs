@@ -71,3 +71,30 @@ fn a_python_launcher_is_asked_with_the_variables_its_step_is_granted() {
     assert_eq!(missing(json!(["PYENV_VERSION"])), Vec::<String>::new());
     assert_eq!(missing(serde_json::Value::Null), ["python3"]);
 }
+
+/// A variable that makes a shell, the loader or Python run code never reaches the probe, though the step declares it and
+/// the user's environment sets it, while a version manager's selector does.
+#[cfg(unix)]
+#[test]
+fn a_denied_variable_never_reaches_the_probe_while_a_selector_does() {
+    let (checkout, machine) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let seen = machine.path().join("seen.txt");
+    crate::test_support::write_executable(
+        &machine.path().join("python"),
+        &format!(
+            "#!/bin/sh\necho \"$PYENV_VERSION|${{BASH_ENV-unset}}|${{PYTHONPATH-unset}}|${{DYLD_INSERT_LIBRARIES-unset}}\" > '{}'\necho Python 3.12.0\n",
+            seen.display()
+        ),
+    );
+    let granted = ["PYENV_VERSION", "BASH_ENV", "PYTHONPATH", "DYLD_INSERT_LIBRARIES"];
+    let runner = Runner::new(checkout.path().into(), false)
+        .with_variables(granted.iter().map(|name| ((*name).to_owned(), "/nonexistent".to_owned())).collect());
+    let declared = json!({"format": "projections.environment", "version": 0, "prepare": [
+        {"id": "python", "run": ["python3", "-m", "pip", "install", "."], "key": ["pyproject.toml"], "environment": granted}]});
+    let environment = crate::environment::parse(".github/projections/environment.json", &declared.to_string()).unwrap();
+    let missing = runner
+        .missing_programs(&environment, checkout.path(), machine.path().as_os_str())
+        .unwrap();
+    assert_eq!(missing, Vec::<String>::new());
+    assert_eq!(std::fs::read_to_string(&seen).unwrap(), "/nonexistent|unset|unset|unset\n");
+}

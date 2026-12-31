@@ -6,7 +6,10 @@
 
 use crate::{browser, extractors, runtime::Runner, workspace};
 use serde_json::{Value, json};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeMap,
+    path::{Path, PathBuf},
+};
 
 mod charts;
 pub(crate) mod dotnet;
@@ -47,7 +50,12 @@ fn projection(
     if let Some(builtin) = extractor.as_str() {
         items.push(builtin_extractor(builtin, catalog));
     } else if let Some(command) = extractor["command"].as_array() {
-        items.push(command_extractor(root, &project, command));
+        items.push(command_extractor(
+            root,
+            &project,
+            command,
+            &granted_environment(&Runner::new(root.to_owned(), false), definition),
+        ));
     }
     items.push(timeout(definition));
     items.extend(prepare::item(definition, steps));
@@ -139,9 +147,9 @@ fn builtin_extractor(builtin: &str, catalog: &Value) -> Value {
     }
 }
 
-/// Whether the extractor command's program is on `PATH` and the files it
-/// names exist.
-fn command_extractor(root: &Path, project: &Path, command: &[Value]) -> Value {
+/// Whether the extractor command's program is on `PATH`, a bare Python launcher asked with `environment`, and the files
+/// it names exist.
+fn command_extractor(root: &Path, project: &Path, command: &[Value], environment: &BTreeMap<String, String>) -> Value {
     let program = command.first().and_then(Value::as_str).unwrap_or_default();
     let files: Vec<&str> = command
         .iter()
@@ -152,7 +160,8 @@ fn command_extractor(root: &Path, project: &Path, command: &[Value]) -> Value {
         })
         .collect();
     let missing: Vec<&&str> = files.iter().filter(|file| !project.join(file).is_file()).collect();
-    match (extractor_program(root, project, program), missing.is_empty()) {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    match (extractor_program(root, project, program, environment, &path), missing.is_empty()) {
         (Err(message), _) => item("fail", "Extractor", message),
         (Ok(_), false) => item(
             "fail",
@@ -170,12 +179,30 @@ fn command_extractor(root: &Path, project: &Path, command: &[Value]) -> Value {
     }
 }
 
+/// The environment a custom extractor's command runs with ([`Runner::environment`] of the names `definition` grants),
+/// which a bare Python launcher's version probe is given ([`crate::python::find_trusted_on`]); only this process's
+/// `PATH` and `SystemRoot` when a name is invalid, which fails the run anyway.
+fn granted_environment(runner: &Runner, definition: &Value) -> BTreeMap<String, String> {
+    let granted: Vec<String> = definition["execution"]["environment"]
+        .as_array()
+        .map(|names| names.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+        .unwrap_or_default();
+    runner.environment(&granted).unwrap_or_else(|_| crate::python::own_environment())
+}
+
 /// What an extractor command's `program` runs from the project at `project`, in the checkout at `root`, or why it can't
-/// run. A bare python3 or python runs whichever Python 3 the machine has (crate::python::launch).
-fn extractor_program(root: &Path, project: &Path, program: &str) -> Result<PathBuf, String> {
+/// run. A bare python3 or python runs whichever Python 3 the machine has (crate::python::launch), found on `path` and
+/// asked with `environment`, the command's own.
+fn extractor_program(
+    root: &Path,
+    project: &Path,
+    program: &str,
+    environment: &BTreeMap<String, String>,
+    path: &std::ffi::OsStr,
+) -> Result<PathBuf, String> {
     if crate::python::launches_python(program) {
         // The command runs under --trust: its interpreter is the trusted run's, one in the checkout reported unverified.
-        return crate::python::find_trusted(program, root)
+        return crate::python::find_trusted_on(program, path, environment, root)
             .map(|prefix| PathBuf::from(prefix.join(" ")))
             .ok_or_else(|| {
                 format!("{program} needs Python 3, but none of python3, python or py -3 on PATH runs it; Projections never installs it")

@@ -41,13 +41,14 @@ pub(super) struct Reads {
 }
 
 impl Reads {
-    /// What an extraction with `definition` may read. A built-in whose inputs have it run no tool (a NuGet import)
-    /// reads no installed package, with a script or without: a script reads only through the built-in's stages.
+    /// What an extraction with `definition` may read. A built-in reads its own ecosystems' installed packages, with a
+    /// script or without (a script runs its tools only as the definition's inputs say), and none when its inputs have
+    /// it run no tool (a NuGet import).
     pub(super) fn of(definition: &Value) -> Self {
-        let packages = match (crate::extractors::builtin(definition), &definition["extractor"]) {
-            (Some(id), _) if crate::extractors::runs_no_tool(id, &definition["inputs"]) => Packages::Of(&[]),
-            (_, Value::String(id)) => crate::extractors::packages(id),
-            _ => Packages::Any,
+        let packages = match crate::extractors::builtin(definition) {
+            Some(id) if crate::extractors::runs_no_tool(id, &definition["inputs"]) => Packages::Of(&[]),
+            Some(id) => crate::extractors::packages(id),
+            None => Packages::Any,
         };
         Self {
             packages,
@@ -126,8 +127,12 @@ mod tests {
         let import = Reads::of(&json!({"extractor": "nuget-dependencies", "inputs": inputs}));
         let scripted = Reads::of(&json!({"extractor": {"builtin": "nuget-dependencies", "script": "nuget.star"}, "inputs": inputs}));
         let restore = Reads::of(&json!({"extractor": "nuget-dependencies", "inputs": {}}));
+        let scripted_restore = Reads::of(&json!({"extractor": {"builtin": "nuget-dependencies", "script": "nuget.star"}, "inputs": {}}));
         assert!(!import.concerns("packages.lock.json"));
         assert!(!scripted.concerns("packages.lock.json"));
         assert!(restore.concerns("packages.lock.json"));
+        // A script runs `dotnet restore` only as the definition says: it reads .NET's packages alone, as the built-in does.
+        assert!(scripted_restore.concerns("packages.lock.json"));
+        assert!(!scripted_restore.concerns("package-lock.json"));
     }
 }

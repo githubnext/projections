@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict'
+import {symlinkSync, writeFileSync} from 'node:fs'
+import path from 'node:path'
+import test, {type TestContext} from 'node:test'
+import {
+  analyze,
+  build,
+  defaults,
+  type Extraction,
+  type ExtractorContext,
+} from '@githubnext/projections-sdk/extractors/typescript-public-api'
+import {scratch, writeFiles, type Files} from './typescript-public-api/package.ts'
+
+// The repository's root, where the workspace installs `typescript`, as a project's checkout would.
+const checkout = path.resolve(import.meta.dirname, '../../..')
+const REVISION = {kind: 'commit', commit: 'fixture', ref: 'HEAD', dirty: false} as const
+const DEFINITION = {id: 'api', extractor: 'typescript-public-api', renderer: 'api', inputs: {entrypoints: {'.': 'src/index.ts'}}}
+const PACKAGE: Files = {
+  'package.json': JSON.stringify({name: '@fixture/widgets', type: 'module'}),
+  'tsconfig.json': JSON.stringify({compilerOptions: {strict: true, module: 'nodenext', target: 'es2022', noEmit: true}, include: ['src']}),
+}
+
+interface Revision {
+  /** The revision's own files, as the runner lists them. */
+  readonly files: Files
+  /** Files on disk the revision doesn't list (Git ignores them, or a build wrote them). */
+  readonly unlisted?: Files
+  /** The definition's declared scope. */
+  readonly scope?: readonly string[]
+  /** The build outputs the definition declares. */
+  readonly buildOutputs?: readonly string[]
+}
+
+/** The repository written to a new directory, and the context the built-in reads it with, the runner's request kept. */
+function revision(t: TestContext, {files, unlisted = {}, scope, buildOutputs}: Revision): {root: string; context: ExtractorContext} {
+  const parent = scratch(t, 'reads-')
+  const root = path.join(parent, 'repository')
+  writeFiles(root, {...files, ...unlisted})
+  const listing = path.join(parent, 'files.json')
+  writeFileSync(listing, JSON.stringify(Object.keys(files).toSorted()))
+  const base = {
+    protocolVersion: 0,
+    projection: {id: 'api', definition: DEFINITION},
+    capabilities: {trusted: false, network: false},
+  } as const
+  const request: ExtractorContext['input'] = {
+    ...base,
+    repository: {
+      root,
+      mode: 'materialized',
+      revision: REVISION,
+      files: {file: listing},
+      ...(scope ? {scope: [...scope]} : {}),
+      ...(buildOutputs ? {buildOutputs: [...buildOutputs]} : {}),
+    },
+  }
+  const context: ExtractorContext = {
+    extractor: 'typescript-public-api',
+    files: Object.keys(files),
+    toolchain: {checkout},
+    input: {...base, repository: {root, mode: 'materialized', revision: REVISION}},
+    request,
+  }
+  return {root, context}
+}
+
+/** The labels of what the built-in draws from `context`. */
+async function labels(context: ExtractorContext): Promise<string[]> {
+  const extraction: Extraction = await build(await analyze(context), defaults())
+  return extraction.entities.map(entity => entity.label).toSorted()
+}
+
+const REEXPORTING = {...PACKAGE, 'src/index.ts': "export {made} from './generated.js'\nexport const own = 1\n"}
+const GENERATED = {'src/generated.ts': 'export const made = 1\n'}
+
+test("a file Git ignores isn't read, unless the definition declares it a build output", async t => {
+  await assert.rejects(labels(revision(t, {files: REEXPORTING, unlisted: GENERATED}).context), /TS2307/u)
+  const declared = revision(t, {files: REEXPORTING, unlisted: GENERATED, buildOutputs: ['src/generated.ts']})
+  assert.deepEqual(await labels(declared.context), ['made', 'own'])
+})
+
+test("a file outside the declared scope isn't read", async t => {
+  const files = {...PACKAGE, 'src/index.ts': "export {made} from '../shared/made.js'\n", 'shared/made.ts': 'export const made = 1\n'}
+  const scope = ['package.json', 'tsconfig.json', 'src']
+  await assert.rejects(labels(revision(t, {files, scope}).context), /TS2307/u)
+  assert.deepEqual(await labels(revision(t, {files, scope: [...scope, 'shared']}).context), ['made'])
+})
+
+test("a link inside the repository isn't followed", async t => {
+  const files = {...PACKAGE, 'src/index.ts': "export {made} from './linked/made.js'\n", 'shared/made.ts': 'export const made = 1\n'}
+  const {root, context} = revision(t, {files})
+  symlinkSync(path.join(root, 'shared'), path.join(root, 'src/linked'), 'junction')
+  await assert.rejects(labels(context), /TS2307/u)
+})
+
+test('a declared entry point the reader refuses fails with its reason', async t => {
+  const files = {...PACKAGE, 'src/index.ts': 'export const own = 1\n'}
+  const {context} = revision(t, {files, scope: ['package.json', 'tsconfig.json', 'lib']})
+  await assert.rejects(labels(context), /Cannot read TypeScript input \x60src\/index\.ts\x60: .*outside its declared scope/u)
+})

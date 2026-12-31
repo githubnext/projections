@@ -1,6 +1,6 @@
 import path from 'node:path'
 import type ts from 'typescript'
-import {containedPath, sourcePath, type ExtractorContext} from '../shared.js'
+import {requireContained, sourcePath, type ExtractorContext, type RevisionReader} from '../shared.js'
 import {compareIds} from '../values.js'
 import {entryMaps, inputs, native, slash, sourceExtension, strings, type Project} from './model.js'
 import {SourceFiles} from './files.js'
@@ -98,15 +98,17 @@ function selectedEntryFiles(options: ReturnType<typeof inputs>, tracked: readonl
   return [...new Set(files)]
 }
 
-/** Tracked sources, manifests and tsconfig files: what the compiler starts from. */
-async function loadTracked(context: ExtractorContext, files: SourceFiles): Promise<void> {
-  for (const file of context.files.toSorted()) {
+/**
+ * The revision's sources, manifests and tsconfig files, as its reader lists them: what the compiler starts from. One the
+ * reader refuses to read (a link the revision holds) is left out.
+ */
+async function loadTracked(files: SourceFiles): Promise<void> {
+  for (const file of files.reader.files().toSorted()) {
     if (
       (sourceExtension.test(file) || path.basename(file) === 'package.json' || /^tsconfig.*\.json$/u.test(path.basename(file))) &&
       !file.split('/').includes('node_modules')
     ) {
-      await containedPath(context, file)
-      await files.load(path.join(files.root, file), true)
+      await files.load(path.join(files.root, file))
     }
   }
 }
@@ -141,10 +143,13 @@ function programSources(files: SourceFiles, programs: Project['programs']): Proj
  * is built: no manifest declares it and `inputs.entrypoints` names none (`declaresApi`). Read alone (`--only`), one
  * tsconfig that holds none of it adds nothing instead, as building its programs finds.
  */
-export async function projectFor(requested: ExtractorContext, {api = false}: {api?: boolean} = {}): Promise<Project> {
+export async function projectFor(
+  requested: ExtractorContext,
+  {api = false, reader}: {api?: boolean; reader: RevisionReader},
+): Promise<Project> {
   const root = await sourcePath(requested, '.')
-  const files = new SourceFiles(requested, root)
-  await loadTracked(requested, files)
+  const files = new SourceFiles(requested, root, reader)
+  await loadTracked(files)
   // Read alone (`--only`), the request names only that tsconfig's entry points, and only its programs are built.
   const requestedOptions = inputs(requested)
   const context =
@@ -158,7 +163,7 @@ export async function projectFor(requested: ExtractorContext, {api = false}: {ap
   const entryFiles = selectedEntryFiles(options, context.files)
   const {configs, owners, adopt} = selectedConfigs(options, files, entryFiles)
   for (const file of [...configs, ...entryFiles]) {
-    await containedPath(context, file)
+    requireContained(file)
     await files.load(path.join(root, file), true)
   }
   if (api && requested.only === undefined && options.entrypoints === undefined && !declaresApi(files)) {
@@ -184,5 +189,6 @@ export async function projectFor(requested: ExtractorContext, {api = false}: {ap
     read: hosts.loaded,
     realpath: hosts.realpath,
     readDirectory: (...args) => hosts.configHost.readDirectory(...args),
+    reader,
   }
 }

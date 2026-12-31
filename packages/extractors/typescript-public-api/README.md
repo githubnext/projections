@@ -349,14 +349,15 @@ top in a custom extractor, without forking or patching the built-in.
     their nodes;
   - every text the analysis read, from memory: the compiler's own declaration
     libraries (`lib.*.d.ts`), which every program is checked against; the
-    revision's sources, manifests and tsconfig files; and the files of the
+    revision's sources, manifests and tsconfig files, which it read through the
+    project's reader (`analysis.project.reader`), as below; and the files of the
     installed packages its modules resolve, from the revision's `node_modules`
-    or the checkout's. The analysis follows a link only while it stays inside
-    the repository (or, for an installed package, the checkout), and fails on
-    one that leaves it;
-  - and any other file of the revision that the request's reader reads, as
-    `request.readText` reads it: one of the revision's own files or a declared
-    build output, within the declared scope, with no link on its way
+    or the checkout's. It follows a link only inside `node_modules`, only while
+    it stays inside the repository (or the checkout), and reads one that lands
+    back among the revision's own files through the reader again;
+  - and any other file of the revision that the project's reader (the request's)
+    reads, as `request.readText` reads it: one of the revision's own files or a
+    declared build output, within the declared scope, with no link on its way
     ([keep an extractor safe](../../../docs/guides/extractor-safety.md#1-read-the-revision-only-through-the-sdk)).
     Without the runner's request (`context.request`, which the helper and `run`
     give), only the files the context lists (`context.files`) count.

@@ -207,6 +207,10 @@ pub fn find(program: &str, root: &Path) -> Option<Vec<String>> {
 /// checkout is asked its version as [`find`] asks it, but with `environment`, the command's own, without
 /// [`PROBE_DENIED`], so a version manager's shim selects the Python a variable the command is granted names
 /// (`PYENV_VERSION`); one inside it (an activated `.venv`) counts as found, unverified, and never runs.
+///
+/// This runs without `--trust`, and is safe only because a repository chooses which variables are granted, never their
+/// values: those always come from the user's own environment ([`crate::runtime::Runner::environment`]), never from
+/// repository data.
 pub fn find_trusted_on(program: &str, path: &OsStr, environment: &BTreeMap<String, String>, root: &Path) -> Option<Vec<String>> {
     let mut environment = environment.clone();
     environment.retain(|name, _| !probe_denied(name, cfg!(windows)));
@@ -214,32 +218,25 @@ pub fn find_trusted_on(program: &str, path: &OsStr, environment: &BTreeMap<Strin
 }
 
 /// Variables a version probe without `--trust` never receives, whatever a definition or environment file grants: each
-/// makes a shell (a shim's `sh`), the dynamic loader or Python run code it names before the launcher answers. Names
-/// starting with [`PROBE_DENIED_PREFIX`] are denied too. Doctor's NuGet probe, which also takes granted variables,
+/// makes a shell (a shim's `sh`) or Python run code it names before the launcher answers. The `PYTHON` ones matter
+/// only to a shim that runs Python before it answers: an interpreter asked `--version` ignores them. Names starting
+/// with one of [`PROBE_DENIED_PREFIXES`] are denied too. Doctor's NuGet probe, which also takes granted variables,
 /// passes on only those it lists instead (`LOCATING` in `doctor/dotnet/nuget.rs`).
-const PROBE_DENIED: [&str; 9] = [
-    "BASH_ENV",
-    "ENV",
-    "LD_PRELOAD",
-    "LD_LIBRARY_PATH",
-    "LD_AUDIT",
-    "PYTHONSTARTUP",
-    "PYTHONPATH",
-    "PYTHONHOME",
-    "PYTHONINSPECT",
-];
+const PROBE_DENIED: [&str; 6] = ["BASH_ENV", "ENV", "PYTHONSTARTUP", "PYTHONPATH", "PYTHONHOME", "PYTHONINSPECT"];
 
-/// The prefix of macOS's dynamic loader variables (`DYLD_INSERT_LIBRARIES`), which a version probe never receives.
-const PROBE_DENIED_PREFIX: &str = "DYLD_";
+/// The prefixes of the dynamic loaders' variables, which a version probe never receives: `LD_` (`LD_PRELOAD`, and
+/// FreeBSD's `LD_32_PRELOAD` and `LD_LIBMAP`) and macOS's `DYLD_` (`DYLD_INSERT_LIBRARIES`).
+const PROBE_DENIED_PREFIXES: [&str; 2] = ["LD_", "DYLD_"];
 
-/// Whether `name` is one a version probe never receives ([`PROBE_DENIED`]), in any case when `windows`, as it reads names.
+/// Whether `name` is one a version probe never receives ([`PROBE_DENIED`], [`PROBE_DENIED_PREFIXES`]), in any case
+/// when `windows`, as it reads names.
 fn probe_denied(name: &str, windows: bool) -> bool {
     let name = if windows {
         Cow::Owned(name.to_ascii_uppercase())
     } else {
         Cow::Borrowed(name)
     };
-    PROBE_DENIED.contains(&name.as_ref()) || name.starts_with(PROBE_DENIED_PREFIX)
+    PROBE_DENIED.contains(&name.as_ref()) || PROBE_DENIED_PREFIXES.iter().any(|prefix| name.starts_with(prefix))
 }
 
 /// [`find_trusted_on`], a launcher outside the checkout asked with `environment` as it is.

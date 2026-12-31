@@ -520,8 +520,10 @@ impl Runner {
 
     /// Reads extractor environment variables other than `PATH`, `SystemRoot`
     /// and Windows' machine-wide ones ([`WINDOWS_MACHINE`]) from `variables`
-    /// instead of this process, for embedders and tests that
-    /// supply an extractor's environment explicitly. Absent names are unset.
+    /// instead of this process, for tests that supply an extractor's
+    /// environment explicitly. Absent names are unset. Only tests call it
+    /// (`variables_tests` checks): a granted value must always
+    /// be the user's own ([`Runner::environment`]).
     pub fn with_variables(mut self, variables: BTreeMap<String, String>) -> Self {
         self.variables = Some(Arc::new(variables));
         self
@@ -587,6 +589,11 @@ impl Runner {
         Ok(())
     }
 
+    /// The environment a process the runner starts gets: fixed locale and time zone, the machine's variables, and those
+    /// of `names` (what a definition or environment file grants) that are set. A repository chooses the names, never
+    /// the values: they always come from the user's own environment (this process's, or a test's
+    /// [`Runner::with_variables`]), never from repository data. Probes that run without `--trust` and take granted
+    /// variables ([`crate::python::find_trusted_on`], doctor's NuGet probe) are safe only because of that.
     pub fn environment(&self, names: &[String]) -> Result<BTreeMap<String, String>> {
         let mut environment = BTreeMap::from([
             ("LANG".into(), "C.UTF-8".into()),
@@ -679,6 +686,9 @@ pub fn utc(seconds: i64) -> String {
         time % 60
     )
 }
+
+#[cfg(test)]
+mod variables_tests;
 
 #[cfg(test)]
 mod environment_tests {

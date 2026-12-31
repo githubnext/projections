@@ -740,9 +740,13 @@ fn a_probe_denies_code_running_variables_in_any_case_on_windows_alone() {
     for windows in [false, true] {
         assert!(probe_denied("PYTHONPATH", windows));
         assert!(probe_denied("DYLD_INSERT_LIBRARIES", windows));
+        assert!(probe_denied("LD_PRELOAD", windows));
+        assert!(probe_denied("LD_32_PRELOAD", windows));
         assert!(!probe_denied("PYENV_VERSION", windows));
         assert!(!probe_denied("ENVIRONMENT", windows));
     }
-    assert!(probe_denied("PythonPath", true) && probe_denied("dyld_library_path", true));
-    assert!(!probe_denied("PythonPath", false) && !probe_denied("dyld_library_path", false));
+    for name in ["PythonPath", "dyld_library_path", "ld_preload"] {
+        assert!(probe_denied(name, true), "{name}");
+        assert!(!probe_denied(name, false), "{name}");
+    }
 }

@@ -214,7 +214,7 @@ pub(crate) const TOOLS: &[(&str, Programs, Reaches)] = &[
 
 /// The built-in that runs a tool `definition` names, from [`TOOLS`].
 fn tools(definition: &Value) -> Option<&'static (&'static str, Programs, Reaches)> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::builtin(definition)?;
     TOOLS.iter().find(|(tool, ..)| *tool == id)
 }
 

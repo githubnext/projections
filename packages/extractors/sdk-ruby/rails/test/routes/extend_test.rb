@@ -2,7 +2,6 @@
 
 require_relative "../test_helper"
 require "githubnext/projections/rails"
-require "githubnext/projections/testing"
 
 # The extension conformance test (docs/design/built-ins-from-public-parts.md): a team's routing helpers composed on top
 # of the built-in's default composition, through the public library alone, without changing the built-in. Its helpers
@@ -10,7 +9,6 @@ require "githubnext/projections/testing"
 class RoutesExtendTest < Minitest::Test
   Projections = GitHubNext::Projections
   Routes = Projections::Rails::Routes
-  Testing = Projections::Testing
 
   FIXTURES = File.join(__dir__, "..", "fixtures", "routes")
 
@@ -39,7 +37,7 @@ class RoutesExtendTest < Minitest::Test
   end
 
   def extract(fixture, inputs = {}, &compose)
-    request = Testing.fixture_request(File.join(FIXTURES, fixture), inputs:, id: "routes")
+    request = Fixtures.request(File.join(FIXTURES, fixture), inputs, id: "routes", extractor: "rails-routes")
     capture { Routes.extract(request, &compose) }
   end
 

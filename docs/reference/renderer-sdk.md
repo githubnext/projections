@@ -921,8 +921,9 @@ first-strong isolates (U+2068 and U+2069), so a right-to-left label can't reorde
 formatMessageParts(source: string, locale: string, args?: Readonly<Record<string, unknown>>, formatting?: MessageFormatting): Array<MessagePiece>
 ```
 
-`formatMessage`'s pieces: the message's text, and each argument given as anything but text (an element) as itself,
-in order, so a component can draw elements inside a message. An element is isolated as any other argument is, by the
+`formatMessage`'s pieces: the message's text, its code (`{#code}` markup, a `:kit:list item=code`'s items), and each
+argument given as anything but text (an element) as itself, in order, so a component can draw elements inside a
+message. An element is isolated as any other argument is, by the
 first-strong isolates in the text around it: an inline element is no bidirectional boundary of its own.
 
 ### `frameMessages`
@@ -1373,10 +1374,12 @@ interface MessageFormatting
 ```
 
 How a message is formatted: `isolate: false` for words that are spoken, never drawn (an accessible name, text for
-assistive technology), which have no bidirectional reordering to guard against.
+assistive technology), which have no bidirectional reordering to guard against; `code: 'prose'` for text shown as
+prose, the inline format comparators' messages are written in (`proseSpans`).
 
 | Member | Signature | Description |
 |---|---|---|
+| `code` | `code?: "prose" \| "text"` | How text says code (`{#code}` markup, a `:kit:list item=code`'s items): as its text, by default, or as prose's code span (`codeSpan`: in backticks, with each backtick and backslash in it escaped). |
 | `isolate` | `isolate?: boolean` | Whether each data argument is wrapped in first-strong isolates (U+2068, U+2069); true by default. |
 
 ### `messageFunctions`
@@ -1401,10 +1404,11 @@ A string is a noun with one form for every count.
 ### `MessagePiece`
 
 ```ts
-type MessagePiece = { type: "text"; value: string } | { type: "value"; value: unknown }
+type MessagePiece = { type: "code"; value: string } | { type: "text"; value: string } | { type: "value"; value: unknown }
 ```
 
-One piece of a formatted message (`formatMessageParts`): its own text, or an argument's value as it was given.
+One piece of a formatted message (`formatMessageParts`): its own text, an argument's value as it was given, or code:
+the text inside `{#code}…{/code}` markup, or an item of a `:kit:list item=code`, which a component draws as code.
 
 ### `messageResolver`
 
@@ -2191,7 +2195,7 @@ to leave is emphasized and read before it goes.
 | `hold` | `hold: number` | Length of the still interval between this window and a neighbouring one. |
 | `index` | `index: number` | The step's position in its order, from 0; a final step for unplaced changes comes last. |
 | `kind` | `kind: StepKind` | The kind the step animates as, inferred from its entity rows. |
-| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and travelling backward. |
+| `lead` | `lead?: number` | Length of the still part at the start of the step's window (lowest progress) in which what it removes is emphasized and read before it fades. 0 or absent for a step that removes nothing, and for explicit reverse steps played backward (`travel: -1`), which read in their `tail` instead. A `mirror` schedule played backward is the forward one, its leads included. |
 | `radius` | `radius: number` | Half-width of the step's window, its reading lead and tail included. |
 | `relationships` | `relationships: Array<string>` | Presented relationship row IDs that change in this step. |
 | `removes` | `removes?: boolean` | Whether the step removes an entity or relationship (absent: whether `kind` is `remove`). |
@@ -4264,8 +4268,8 @@ A renderer's summary: its figures in display order; no items returns the bar to 
 interface RendererTheme
 ```
 
-Host theme. Tokens are CSS values keyed by name without the leading
-dashes, for example `{"color-fg": "#1f2328"}`; `applyEnvironment` exposes
+The theme, resolved in the host's color mode. Tokens are CSS values keyed by
+name without the leading dashes, for example `{"color-fg": "#1f2328"}`; `applyEnvironment` exposes
 them to renderer CSS as `--projections-<name>`.
 
 | Member | Signature | Description |

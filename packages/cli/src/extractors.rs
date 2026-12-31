@@ -7,9 +7,9 @@ use serde_json::{Value, json};
 use std::path::Path;
 
 pub use projections_extractor_catalog::{
-    Ecosystem, IDS, Packages, Program, catalog, configuration, default_definitions, default_timeout_ms, determinism, field_phrases,
-    link_free, network, noun, packages, per_file_input, programs, reads_files_only, reads_node_packages, relevance, requires_trust, scope,
-    script_module, scripted, unsupported_lockfile,
+    Ecosystem, IDS, Packages, Program, builtin, catalog, configuration, default_definitions, default_timeout_ms, determinism,
+    field_phrases, link_free, network, noun, packages, per_file_input, programs, reads_files_only, reads_node_packages, relevance,
+    requires_trust, scope, script_module, scripted, unsupported_lockfile,
 };
 
 /// When the built-in extractor a catalog entry describes needs `--trust`, in the reference docs' words
@@ -57,13 +57,6 @@ pub fn command(runner: &Runner, id: &str) -> Result<Vec<String>> {
         argv.extend(["--cache-dir".into(), cache.to_string_lossy().into_owned()]);
     }
     Ok(argv)
-}
-
-/// The built-in extractor a definition runs: the one it names, or the one its Starlark script composes (experimental).
-pub fn builtin(definition: &Value) -> Option<&str> {
-    definition["extractor"]
-        .as_str()
-        .or_else(|| definition["extractor"]["builtin"].as_str())
 }
 
 /// The Starlark script that composes a definition's built-in extractor, as the definition names it (experimental).

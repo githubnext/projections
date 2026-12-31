@@ -63,11 +63,10 @@ or OS, so a commit packs to the same bytes on every machine.
 `node packages/extractors/sdk-swift/scripts/check-package.mjs [--archive FILE]`
 proves it: every entry is inside `projections-swift/`; the required files are
 there and the driver and scripts aren't; every README link is absolute and at
-the release's tag; `Package.swift` declares the `ProjectionsExtractor` and
-`ProjectionsExtractorTesting` libraries; and an extractor package outside the
-repository that depends on the unpacked archive by path builds with every
-warning an error, writes its extraction for a request, and passes the extension
-harness. The `swift` gate runs it on every change to the SDK, packing first.
+the release's tag; `Package.swift` declares the `ProjectionsExtractor` library;
+and an extractor package outside the repository that depends on the unpacked
+archive by path builds with every warning an error and writes its extraction for
+a request. The `swift` gate runs it on every change to the SDK, packing first.
 
 ## How a release attaches it
 

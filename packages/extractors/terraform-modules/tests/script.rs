@@ -182,6 +182,10 @@ def pipeline(options, inputs):
 def teams(context):
     context.add({"id": "team:platform", "kind": "group", "label": "platform"}, evidence_from = ["aws_s3_bucket.logs"])
     context.relate("owns", "team:platform", "aws_s3_bucket.logs")
+    owned = [r["to"] for r in context.relationships(kind = "owns")]
+    contained = [r["to"] for r in context.relationships(kind = "contains") if r["from"] == "module:modules/db"]
+    if owned != ["aws_s3_bucket.logs"] or contained != ["modules/db:aws_db_instance.this", "modules/db:local.reporting_dsn"]:
+        fail("unexpected relationships: {} {}".format(owned, contained))
 "#,
     );
     let extraction = extraction.unwrap();

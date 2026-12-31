@@ -150,6 +150,11 @@ exclude = [
   # reports.
   "packages/extractors/rails-schema/tests/fixtures/corpus/*.jsonl",
   "packages/extractors/sdk-ruby/rails/test/fixtures/snapshot/snapshot.json",
+  # A producer's English catalog (decision 0119): MessageFormat 2 sources by message ID, which its producer parses as
+  # it embeds the catalog, its tests format, and the renderer SDK's tests format with `messageformat`; and the sample
+  # arguments those tests format each message with, in a test-only format.
+  "packages/comparators/rules/messages/en.json",
+  "packages/comparators/rules/tests/fixtures/messages.json",
 ]
 
 [schemas]

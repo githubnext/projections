@@ -27,7 +27,7 @@ pub(crate) fn need(root: &Path, project: &Path, definition: &Value) -> Option<St
 
 /// [`need`], with the search path `path`.
 fn unmet(root: &Path, project: &Path, definition: &Value, path: Option<&str>) -> Option<String> {
-    let extractor = definition["extractor"].as_str().unwrap_or_default();
+    let extractor = crate::extractors::builtin(definition).unwrap_or_default();
     let runs_ruby = crate::extractors::programs(definition)
         .iter()
         .any(|program| checks_its_own_ruby(extractor, &program.program));

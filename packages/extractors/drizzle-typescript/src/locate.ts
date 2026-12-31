@@ -1,4 +1,4 @@
-import {readFile, realpath} from 'node:fs/promises'
+import {realpath} from 'node:fs/promises'
 import {isAbsolute, join, posix, relative, sep} from 'node:path'
 import {type Request, warn} from '@githubnext/projections-sdk/extractor'
 import {DrizzleError} from './failure.ts'
@@ -84,7 +84,7 @@ async function configuredFolders(request: Request, files: Set<string>, options: 
       inputExists(request, config, 'config file')
       return {missingInputs: [config]}
     }
-    const source = await readFile(join(root, config), 'utf8')
+    const source = request.readText(config)
     folders.add(await safePath(root, configuredOut(source, config), posix.dirname(config)))
   }
   return folders

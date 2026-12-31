@@ -10,7 +10,7 @@ allow:
     reason: Unit-test helper compiled only on Unix (cfg(test) and cfg(unix)); it writes stand-in executables from a sh child so no forked test thread inherits the write descriptor (ETXTBSY).
   - path: packages/extractors/drizzle-typescript/src/locate.ts
     rule: posix-path-module
-    reason: Config outputs and migration directories are matched against request.files(), which uses '/' on every platform. Filesystem reads use native paths.
+    reason: Config outputs and migration directories are matched against request.files(), which uses '/' on every platform. The link check resolves native paths; files are read through request.readText().
   - path: packages/extractors/typescript-support/src/nestjs/container.ts
     rule: posix-path-module
     reason: The module and entry inputs are repository paths, '/'-separated on every platform; startDirectory resolves the result natively.

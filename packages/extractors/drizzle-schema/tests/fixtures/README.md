@@ -49,6 +49,13 @@ npx drizzle-kit generate --dialect postgresql --schema ./after.ts --name rename 
 ]'
 ```
 
+The [edge cases](edge-cases/) are one PostgreSQL schema, generated the same
+way by drizzle-kit 0.31.11 into `edge-cases/0.x/` and by 1.0.0-rc.6 into
+`edge-cases/1.0/`, with `--name edge_cases`. Its foreign key names are longer
+than PostgreSQL's 63 bytes (two of them share their first 63 characters), and
+its check and partial index hold a backslash in a plain string. The TypeScript
+extractor's tests check that both read the same.
+
 Each run creates new snapshot IDs and, for 1.0 RC, new folder timestamps.
 After copying the migrations back into the fixtures, refresh the expected
 output from the repository root.

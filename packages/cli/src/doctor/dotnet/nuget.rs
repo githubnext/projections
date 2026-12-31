@@ -44,7 +44,7 @@ const PROBE_POLL: Duration = Duration::from_millis(10);
 /// failure saying why it fails, or a warning when `dotnet` didn't answer either time doctor asked. `None` when it
 /// works, when the extractor restores nothing, or when doctor doesn't ask (it would run the checkout's own `dotnet`).
 pub(crate) fn need(root: &Path, definition: &Value) -> Option<(&'static str, String)> {
-    let id = definition["extractor"].as_str()?;
+    let id = crate::extractors::builtin(definition)?;
     if !BUILTINS.contains(&id) || !crate::extractors::requires_trust(definition) {
         return None;
     }

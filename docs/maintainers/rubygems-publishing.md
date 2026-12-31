@@ -34,9 +34,9 @@ entry is stamped with it and building a commit twice gives the same bytes.
 and fails unless both are the same bytes, the gem holds exactly the library's
 files Git tracks, the README and the license, at the release version, for Ruby
 3.3 and later, depending on Fiddle alone, and, installed by RubyGems into an
-empty directory, it runs an extractor that reads a file of its revision and an
-extension test, outside the repository. The `ruby` gate runs it on every change
-to the SDK, except in `check --fast`, which builds nothing.
+empty directory, it runs an extractor that reads a file of its revision, outside
+the repository. The `ruby` gate runs it on every change to the SDK, except in
+`check --fast`, which builds nothing.
 
 ## How a release attaches it
 

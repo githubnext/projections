@@ -46,6 +46,11 @@ test("a report's words say its summary in the catalog's English, else the case f
   const listed = [{id: 'sdk.extractor-failed', args: []}]
   const failed = {expected: {exit: 1, report: {protocolVersion: 0, failure: {summary: 'The extractor failed'}}}}
   assert.match(failuresVerdict(failed, report({summary: 'The extractor failed', words: listed}), matched), /list of messages/u)
+  // An argument the reader can't take, though the message never says it.
+  for (const extra of [{nested: 'x'}, 1.5, [1], true, null]) {
+    const unread = [{id: 'sdk.extractor-failed', args: {extra}}]
+    assert.match(failuresVerdict(failed, report({summary: 'The extractor failed', words: unread}), matched), /list of messages/u)
+  }
   const unknown = [{id: 'sdk.never-said', args: {}}]
   assert.match(failuresVerdict(testCase, report({summary, words: unknown}), matched), /catalog hasn't: sdk\.never-said/u)
 })

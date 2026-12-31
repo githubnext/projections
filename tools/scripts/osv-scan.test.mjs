@@ -207,6 +207,42 @@ test('a check compares each lockfile with itself, and names as their ecosystem d
   assert.deepEqual(names(changedPackages(locked(before), locked(hoisted))), [])
 })
 
+test('a dependant that moves to a version locked elsewhere is a change, and one upgraded with the versions it keeps is not', () => {
+  const locked = files => lockedPackages(Object.keys(files), path => files[path])
+  const changed = (before, after) => names(changedPackages(locked(before), locked(after)))
+  const npm = packages => ({'package-lock.json': JSON.stringify({packages: {'': {dependencies: {a: '*', b: '*'}}, ...packages}})})
+  const b = {
+    'node_modules/b': {version: '1.0.0', dependencies: {a: '2'}},
+    'node_modules/b/node_modules/a': {version: '2.0.0', dependencies: {ws: '8'}},
+  }
+  // Two installed copies of a: a@1 moves from its own ws@7 to the ws@8 a@2 already uses.
+  assert.deepEqual(
+    changed(
+      npm({
+        ...b,
+        'node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}},
+        'node_modules/a/node_modules/ws': {version: '7.0.0'},
+        'node_modules/ws': {version: '8.0.0'},
+      }),
+      npm({...b, 'node_modules/a': {version: '1.0.0', dependencies: {ws: '*'}}, 'node_modules/ws': {version: '8.0.0'}}),
+    ),
+    ['ws@8.0.0'],
+  )
+  // a's upgrade is the change, not the ws it keeps.
+  const upgrade = version => npm({'node_modules/a': {version, dependencies: {ws: '*'}}, 'node_modules/ws': {version: '8.0.0'}})
+  assert.deepEqual(changed(upgrade('1.0.0'), upgrade('1.1.0')), ['a@1.1.0'])
+  // A workspace crate moves from foo 2 to the foo 1 bar already locks.
+  const registry = 'source = "registry+https://github.com/rust-lang/crates.io-index"'
+  const cargo = (app, foos) => ({
+    'Cargo.lock': [
+      `[[package]]\nname = "app"\nversion = "0.1.0"\ndependencies = [\n "bar",\n "${app}",\n]\n`,
+      `[[package]]\nname = "bar"\nversion = "1.0.0"\n${registry}\ndependencies = [\n "foo 1.0.0",\n]\n`,
+      ...foos.map(version => `[[package]]\nname = "foo"\nversion = "${version}"\n${registry}\n`),
+    ].join('\n'),
+  })
+  assert.deepEqual(changed(cargo('foo 2.0.0', ['1.0.0', '2.0.0']), cargo('foo', ['1.0.0'])), ['foo@1.0.0'])
+})
+
 test('an allowance is due at the release it names and every later one, a prerelease of it included', () => {
   const text = JSON.stringify({
     allowances: [

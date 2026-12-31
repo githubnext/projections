@@ -29,26 +29,48 @@ export function npmPackages(lock) {
   const packages = lock.packages ?? {}
   const found = []
   for (const [key, entry] of Object.entries(packages)) {
-    // By name alone: a dependant's own upgrade doesn't make the versions it keeps new.
-    const consumer = isRegistryPackage(key, entry) ? entryName(key, entry) : key
-    if (isRegistryPackage(key, entry)) found.push({ecosystem: 'npm', name: entryName(key, entry), version: entry.version, at: 'locked'})
+    const registry = isRegistryPackage(key, entry)
+    const dependant = registry ? {by: entryName(key, entry), byVersion: entry.version} : {by: key, byVersion: ''}
+    if (registry) found.push({ecosystem: 'npm', name: entryName(key, entry), version: entry.version})
     const wanted = {...entry.dependencies, ...entry.devDependencies, ...entry.optionalDependencies, ...entry.peerDependencies}
     for (const name of Object.keys(wanted)) {
       const target = resolveFrom(packages, key, name)
       if (target !== undefined && isRegistryPackage(target, packages[target])) {
-        found.push({ecosystem: 'npm', name: entryName(target, packages[target]), version: packages[target].version, at: consumer})
+        found.push({ecosystem: 'npm', name: entryName(target, packages[target]), version: packages[target].version, ...dependant})
       }
     }
   }
   return found
 }
 
-/** crates.io packages in a Cargo.lock; path and git dependencies have no registry source. */
+/** A Cargo.lock's packages: each `[[package]]`'s name, version, source and `dependencies` (`name` or `name version`). */
+function cargoBlocks(text) {
+  return text
+    .split(/^\[\[package\]\]$/mu)
+    .slice(1)
+    .map(block => {
+      const field = name => new RegExp(`^${name} = "([^"]*)"$`, 'm').exec(block)?.[1]
+      const list = /^dependencies = \[(?<items>[^\]]*)\]/mu.exec(block)?.groups?.items ?? ''
+      const dependencies = [...list.matchAll(/"([^"]+)"/gu)].map(([, item]) => item.split(' '))
+      return {name: field('name'), version: field('version'), registry: Boolean(field('source')?.startsWith('registry+')), dependencies}
+    })
+}
+
+/**
+ * crates.io packages in a Cargo.lock: each locked one, and each dependency of each package, workspace crates included
+ * (`by` the dependant's name, `byVersion` its version). Path and git dependencies have no registry source.
+ */
 export function cratePackages(text) {
-  const found = []
-  for (const block of text.split(/^\[\[package\]\]$/mu).slice(1)) {
-    const field = name => new RegExp(`^${name} = "([^"]*)"$`, 'm').exec(block)?.[1]
-    if (field('source')?.startsWith('registry+')) found.push({ecosystem: 'crates.io', name: field('name'), version: field('version')})
+  const blocks = cargoBlocks(text)
+  const found = blocks.filter(({registry}) => registry).map(({name, version}) => ({ecosystem: 'crates.io', name, version}))
+  for (const dependant of blocks) {
+    for (const [name, version] of dependant.dependencies) {
+      // Cargo.lock names a dependency's version only when it locks more than one.
+      const target = blocks.find(block => block.name === name && (version === undefined || block.version === version))
+      if (target?.registry) {
+        found.push({ecosystem: 'crates.io', name, version: target.version, by: dependant.name, byVersion: dependant.version})
+      }
+    }
   }
   return found
 }
@@ -196,17 +218,40 @@ export function lockedPackages(paths, read) {
 
 /** The packages, once each, without where they're locked: what OSV is asked about. */
 export function distinctPackages(entries) {
-  return [...new Map(entries.map(({file, at, ...item}) => [packageKey(item), item])).values()]
+  return [...new Map(entries.map(({file, at, by, byVersion, ...item}) => [packageKey(item), item])).values()]
+}
+
+/** The keys an entry is compared by: where it's locked, and for a dependency, its dependant and that one's version. */
+function entryKeys(entry) {
+  const place = `${entry.file} ${entry.at ?? ''}`
+  const dependant = `${place} ${entry.by ?? ''}`
+  return {
+    locked: `${place} ${packageKey(entry)}`,
+    dependant: `${dependant}@${entry.byVersion ?? ''}`,
+    edge: `${dependant}@${entry.byVersion ?? ''} ${packageKey(entry)}`,
+    anyVersion: `${dependant} ${packageKey(entry)}`,
+  }
 }
 
 /**
- * The packages `after` locks that the same place in `before` didn't: each dependency a lockfile adds, and each it moves
- * to another version, even one locked elsewhere already. A place is a lockfile and, where one file locks a package more
- * than once, where in it (`at`: the npm package that depends on it, NuGet's target framework). A renamed or new lockfile adds all of its
- * packages.
+ * The packages `after` locks that `before` didn't, in the same place: each dependency a lockfile adds, and each it moves
+ * to another version, even one locked elsewhere already. A place is a lockfile, a NuGet target framework (`at`), and
+ * for npm and Cargo, the package that depends on it. A dependant that was locked before changes when it depends on a
+ * version it didn't; one at a new version (an upgrade) when no version of it depended on that version before, so the
+ * versions an upgraded package keeps aren't new, and neither is a package npm only hoists or nests elsewhere. A renamed
+ * or new lockfile adds all of its packages.
  */
 export function changedPackages(before, after) {
-  const placeKey = entry => `${entry.file} ${entry.at ?? ''} ${packageKey(entry)}`
-  const known = new Set(before.map(placeKey))
-  return distinctPackages(after.filter(entry => !known.has(placeKey(entry))))
+  const known = {locked: new Set(), dependant: new Set(), edge: new Set(), anyVersion: new Set()}
+  for (const entry of before) {
+    for (const [kind, key] of Object.entries(entryKeys(entry))) known[kind].add(key)
+  }
+  return distinctPackages(
+    after.filter(entry => {
+      const keys = entryKeys(entry)
+      if (entry.by === undefined) return !known.locked.has(keys.locked)
+      if (known.dependant.has(keys.dependant)) return !known.edge.has(keys.edge)
+      return !known.anyVersion.has(keys.anyVersion)
+    }),
+  )
 }

@@ -54,15 +54,18 @@ impl Roots {
 
 /// `path` with the links (and `..`) of the part of it that exists resolved, and the rest, which doesn't, as named: a
 /// worktree's own Git directory that was pruned is still under the common directory it was in, and a dangling link's
-/// target is where it would be. `None` when nothing of it resolves, or
-/// the part that doesn't exist steps up (`..`).
+/// target is where it would be. `None` when nothing of it resolves, or the part that doesn't exist steps up (`..`) or
+/// names the current directory (`.`), which only the file system could place.
 pub(super) fn resolved_where_it_exists(path: &Path) -> Option<PathBuf> {
     let mut missing = Vec::new();
     for ancestor in path.ancestors() {
         if let Ok(resolved) = ancestor.canonicalize() {
             return Some(missing.iter().rev().fold(resolved, |resolved, name| resolved.join(name)));
         }
-        missing.push(ancestor.file_name()?);
+        match ancestor.components().next_back() {
+            Some(std::path::Component::Normal(name)) => missing.push(name),
+            _ => return None,
+        }
     }
     None
 }

@@ -435,3 +435,21 @@ fn a_worktree_whose_git_links_to_its_pruned_record_is_still_kept_out() {
     let searched = path(&[&two.join("bin"), &base.join("machine")]);
     assert_eq!(search("git.exe", &searched, true, Some(&[&main])), Some(installed));
 }
+
+#[test]
+fn a_path_is_resolved_only_as_far_as_it_exists_and_never_up_from_what_doesnt() {
+    let scratch = tempfile::tempdir().unwrap();
+    let base = crate::canonical(scratch.path()).unwrap();
+    let existing = base.join("existing");
+    fs::create_dir_all(existing.join("present")).unwrap();
+    let resolved = |path: &Path| super::roots::resolved_where_it_exists(path);
+    // What exists resolves, `..` included; the rest is kept as named.
+    let canonical = existing.canonicalize().unwrap();
+    assert_eq!(
+        resolved(&existing.join("present").join("..").join("missing")),
+        Some(canonical.join("missing"))
+    );
+    // A `..` after a part that doesn't exist can't be placed: it would read as inside `existing`.
+    assert_eq!(resolved(&existing.join("missing").join("..").join("outside")), None);
+    assert_eq!(resolved(&existing.join("missing").join("..")), None);
+}
